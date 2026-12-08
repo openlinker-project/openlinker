@@ -22,14 +22,10 @@
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Button, DataTable, EmptyState, ErrorState, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
 import { PeekArrow } from '../../shared/ui/capped-badges';
-import { shortenId } from '../../shared/ui/entity-label';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { usePermission } from '../../shared/auth/use-permission';
 import { ShipmentStatusBadge } from '../../features/shipments/components/shipment-status-badge';
 import { WaybillRelayStuckBadge } from '../../features/shipments/components/waybill-relay-stuck-badge';

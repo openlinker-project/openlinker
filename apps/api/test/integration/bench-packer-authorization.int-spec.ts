@@ -139,4 +139,30 @@ describe('Bench packer authorization (A5, #2413)', () => {
     await http.get('/v1/orders').set('Authorization', `Bearer ${token}`).expect(200);
     await http.get('/v1/connections').set('Authorization', `Bearer ${token}`).expect(200);
   });
+  it('lets a packer classify a scanned code and answers unknown for a code no shipment carries (#4340)', async () => {
+    // The positive half of the waybill answer (a seeded tracking number reads
+    // `waybill`) is covered at the service level; here the route is asserted
+    // reachable by a packer, closed to a viewer, and never an order lookup.
+    const http = harness.getHttp();
+    const packer = await loginAsPacker(http, harness.getDataSource());
+
+    const res = await http
+      .get('/v1/bench/scan/classify')
+      .query({ code: 'NO-SUCH-TRACKING-NUMBER' })
+      .set('Authorization', `Bearer ${packer}`)
+      .expect(200);
+    expect(res.body).toEqual({ kind: 'unknown', productName: null });
+
+    await http
+      .get('/v1/bench/scan/classify')
+      .set('Authorization', `Bearer ${packer}`)
+      .expect(400);
+
+    const viewer = await loginAsViewer(http, harness.getDataSource());
+    await http
+      .get('/v1/bench/scan/classify')
+      .query({ code: 'X' })
+      .set('Authorization', `Bearer ${viewer}`)
+      .expect(403);
+  });
 });

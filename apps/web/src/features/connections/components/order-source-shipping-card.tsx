@@ -15,6 +15,8 @@
 import { useState, type ReactElement } from 'react';
 
 import {
+  MappingPairingBar,
+  resolveMappingPairing,
   RoutingDialog,
   RoutingSplitBar,
   resolvePlatformLabel,
@@ -30,7 +32,7 @@ import {
 import { useDemoMode } from '../../system';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { usePlatforms } from '../../../shared/plugins';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { Connection } from '../api/connections.types';
 import { useConnectionsQuery } from '../hooks/use-connections-query';
 import { useConnectionShippingCopy } from '../hooks/use-connection-shipping-copy';
@@ -166,14 +168,15 @@ export function OrderSourceShippingCard({
   const { options, errors } = useMappingOptions(connection.id, DELIVERY_METHOD_OPTION_KEYS);
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
+
+  const connectionsQuery = useConnectionsQuery();
   const [open, setOpen] = useState(false);
 
   const methods = options.allegroDeliveryMethods;
-
-  // Unlistable source: one line instead of a card with nothing to route.
-  if (errors.allegroDeliveryMethods) {
-    return <p className="muted-text">{copy.shippingUnlisted}</p>;
-  }
+  // Where this channel's orders go, as on the edit form, so the card names both ends (#4451).
+  const pairing = resolveMappingPairing(connection, connectionsQuery.data ?? []);
+  // An unlistable source still gets its card: the sentence used to float on its own between sections.
+  const unlisted = Boolean(errors.allegroDeliveryMethods);
 
   return (
     <section className="panel panel--dense" aria-labelledby="order-source-shipping-title">
@@ -185,14 +188,19 @@ export function OrderSourceShippingCard({
           </h3>
         </div>
         {/* The one action sits with the title, where the other connection cards keep theirs. */}
-        {write.visible && methods.length > 0 ? (
+        {write.visible && !unlisted && methods.length > 0 ? (
           <Button tone="secondary" className="button--sm" onClick={() => setOpen(true)}>
             {copy.shippingChange}
           </Button>
         ) : null}
       </div>
+      {pairing.status === 'ready' ? <MappingPairingBar pairing={pairing} /> : null}
       <div className="source-shipping">
-        <OrderSourceShippingSummary connection={connection} />
+        {unlisted ? (
+          <p className="muted-text">{copy.shippingUnlisted}</p>
+        ) : (
+          <OrderSourceShippingSummary connection={connection} />
+        )}
       </div>
       <RoutingDialog
         open={open}

@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { SegmentedControl } from '@openlinker/ui';
 import { VariantThumbnail } from '../../products';
 import type { GiftReportGroup } from '../api/gift-report.types';
 import { groupByGiftProduct } from '../lib/gift-report-view';

@@ -309,6 +309,14 @@ export interface ConnectionUpdate {
   status?: ConnectionStatus;
   config?: ConnectionConfig;
   /**
+   * Top-level keys merged into the stored config under a row lock, leaving
+   * every other key as it is now (#4387). Two screens that each own one key
+   * (`autoDispatch`, `packPolicy`) cannot then revert each other's save, which
+   * `config` (a whole replacement built from an earlier read) allows. Shallow:
+   * a key's value is replaced whole. Mutually exclusive with `config`.
+   */
+  configPatch?: ConnectionConfig;
+  /**
    * `adapterKey` is immutable post-create. Passing a value different from the
    * persisted one must cause ConnectionService.update to throw. Kept optional
    * here so existing callers that pass the unchanged value still type-check.

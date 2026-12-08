@@ -98,6 +98,15 @@ export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetter
  */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
 
+/** Mirror of the BE `ShipmentParcelResponseDto` (mm / g, carrier size code). */
+export interface ShipmentParcel {
+  template: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+}
+
 export interface Shipment {
   id: string;
   orderId: string;
@@ -138,6 +147,23 @@ export interface Shipment {
   deliveredAt: string | null;
   cancelledAt: string | null;
   failedAt: string | null;
+  /**
+   * When a void the carrier did not confirm was recorded (#4334). Optional
+   * until the backend sends it: absent reads as "no in-doubt void".
+   */
+  voidInDoubtAt?: string | null;
+  /**
+   * The carrier service the label was bought with (#4337), e.g. an InPost ShipX
+   * service code. `null`/absent when not stored.
+   */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` when none. */
+  cashOnDelivery?: { amount: number; currency: string } | null;
+  /**
+   * The parcel the label was bought with (#4336). `null` for a shipment created
+   * before it was stored; absent on an older API.
+   */
+  parcel?: ShipmentParcel | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
@@ -238,6 +264,11 @@ export const KNOWN_CARRIER_VALUES = [
   'poczta-polska',
   'ups',
   'packeta',
+  'gls',
+  'fedex',
+  'ambro-express',
+  'meest',
+  'novapost',
 ] as const;
 export type KnownCarrier = (typeof KNOWN_CARRIER_VALUES)[number];
 
@@ -407,4 +438,22 @@ export interface ShipmentSummary {
   waybillRelayStuck: number;
   toSend: number;
   failedCauseGroups: ShipmentFailedCauseGroupSummary[];
+}
+
+/**
+ * One entry of a shipping connection's service catalog (#4497), from
+ * `GET /connections/:connectionId/shipping-services`. A broker (e.g. Furgonetka)
+ * resells several carrier services; a routing rule names one by `id`.
+ */
+export interface ShippingServiceOption {
+  id: string;
+  name: string;
+  /** Kebab-case carrier (`'dpd'`, `'inpost'`), or null when the provider does not say. */
+  carrier: string | null;
+  methods: ShippingMethod[];
+}
+
+/** Wire envelope of `GET /connections/:connectionId/shipping-services`. */
+export interface ShippingServicesResponse {
+  services: ShippingServiceOption[];
 }

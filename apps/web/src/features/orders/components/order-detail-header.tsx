@@ -2,7 +2,8 @@
  * Order Detail Header
  *
  * Operator-cockpit header for the order-detail page (#924): title + derived
- * health badge + lifecycle badge, an internal-id copy chip, the role-labelled
+ * health badge + lifecycle badge, the source's order number (its OpenLinker id
+ * behind a click, #4340), the role-labelled
  * source → destination route, received timestamp (absolute + relative), and a
  * one-line order-contents summary with a clickable product link. All values
  * come from data already on the `OrderRecord` / parsed snapshot — no new
@@ -10,13 +11,14 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ConnectionEntityLabel } from '../../connections';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
-import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
+import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { formatOrderNumber } from './order-number';
 import type { OrderRecord } from '../api/orders.types';
 import { minorUnitExponentFor } from '../../invoicing';
 import { paymentMethodChipLabel } from '../lib/payment-method';
@@ -61,6 +63,7 @@ const HEALTH_TONE: Record<OrderHealthLevel, StatusBadgeTone> = {
   attention: 'error',
   pending: 'warning',
   healthy: 'success',
+  not_applicable: 'neutral',
   unknown: 'neutral',
 };
 
@@ -90,20 +93,13 @@ export function OrderDetailHeader({
   const paymentLabels: Record<PaymentStatus, string> = copy.payment;
   const format = useFormat();
   const plural = usePlural();
-  const [copied, setCopied] = useState(false);
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
 
-  // A source number reads as is; an internal id or a UUID is shortened to 8 characters, the full id stays behind the copy chip.
-  const rawNumber = snapshot.orderNumber ?? order.internalOrderId;
-  const isLongId = rawNumber.length > 14;
-  const shortNumber = isLongId
-    ? `#${rawNumber.replace(/^ol_order_/, '').slice(0, 8)}`
-    : rawNumber.startsWith('#')
-      ? rawNumber
-      : `#${rawNumber}`;
-  const title = interpolate(copy.title, { number: shortNumber });
+  // The source's number leads (#4340); the internal id stands in only when the source gave none.
+  const sourceNumber = snapshot.orderNumber?.trim() || null;
+  const rawNumber = sourceNumber ?? order.internalOrderId;
 
   const firstItem = snapshot.items[0];
   const itemCount = snapshot.items.length;
@@ -115,28 +111,39 @@ export function OrderDetailHeader({
       <div className="order-header__body">
       <div className="order-header__main">
       <div className="order-header__top">
-        <h1 className="order-header__title" title={rawNumber}>
-          {title}
+        <h1 className="order-header__title">
+          {renderRich(copy.title, {
+            num: (text) => (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="order-header__number"
+                    title={rawNumber}
+                  >
+                    {text}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="order-ids-pop" align="start">
+                  <dl className="order-ids-pop__list">
+                    {sourceNumber === null ? null : (
+                      <>
+                        <dt>{copy.sourceNumber}</dt>
+                        <dd>
+                          <CopyCode text={sourceNumber} />
+                        </dd>
+                      </>
+                    )}
+                    <dt>{copy.openLinkerId}</dt>
+                    <dd>
+                      <CopyCode text={order.internalOrderId} />
+                    </dd>
+                  </dl>
+                </PopoverContent>
+              </Popover>
+            ),
+          }, { number: formatOrderNumber(rawNumber) })}
         </h1>
-        <button
-          type="button"
-          className="order-header__copy-id"
-          title={order.internalOrderId}
-          onClick={() => {
-            void navigator.clipboard?.writeText(order.internalOrderId).then(
-              () => {
-                setCopied(true);
-                window.setTimeout(() => { setCopied(false); }, 1500);
-              },
-              () => undefined,
-            );
-          }}
-        >
-          {copied ? copy.copiedId : copy.copyId}
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="order-header__icon"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M5 15V6a2 2 0 012-2h9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-        </button>
-        {/* The chip reads "Copy id"; the full id stays in the page text for assistive tech, search and tests. */}
-        <span className="sr-only">{order.internalOrderId}</span>
         <span className="order-header__channel">
           {channelName ? (
             <>

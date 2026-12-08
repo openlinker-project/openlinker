@@ -40,3 +40,19 @@ export function formatDateTime(iso: string, locale?: SupportedLocale): string {
 export function formatAbsoluteTime(iso: string, locale?: SupportedLocale): string {
   return formatWith(iso, { timeStyle: 'short' }, locale);
 }
+
+/**
+ * A date and time that leaves the year out while it is the current one ("27 lis, 16:05"),
+ * and spells it out otherwise. For cards where the year is noise for a recent event; the
+ * year comes back the moment the date could be mistaken for another one.
+ */
+export function formatDateTimeThisYear(
+  iso: string,
+  locale?: SupportedLocale,
+  now: Date = new Date(),
+): string {
+  const date = typeof iso === 'string' && iso !== '' ? new Date(iso) : null;
+  if (date === null || Number.isNaN(date.getTime())) return typeof iso === 'string' ? iso : '';
+  if (date.getFullYear() !== now.getFullYear()) return formatDateTime(iso, locale);
+  return formatWith(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale);
+}

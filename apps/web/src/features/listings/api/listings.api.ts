@@ -6,7 +6,7 @@
  *
  * @module apps/web/src/features/listings/api
  */
-import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
+import type { DescriptionFormat } from '@openlinker/ui';
 import type { RowsPage } from '../../../shared/api/paginated-total.types';
 import { listingRowFilters } from './listings.query-keys';
 import type {

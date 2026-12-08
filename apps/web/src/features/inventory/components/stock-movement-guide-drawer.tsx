@@ -10,10 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n';
-import { SidePanel } from '../../../shared/ui/side-panel';
-import { FilterSection } from '../../../shared/ui/filter-sheet';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { FilterSection, Input, SidePanel, StatusBadge } from '@openlinker/ui';
 import {
   buildStockGuide,
   guideSectionOf,

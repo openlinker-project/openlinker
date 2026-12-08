@@ -67,6 +67,11 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 import { NoOrderDestinationsAvailableException } from '../../domain/exceptions/no-order-destinations-available.exception';
+import {
+  PRODUCT_COVERAGE_ENTITY_TYPES,
+  VARIANT_COVERAGE_ENTITY_TYPES,
+  isOrderOutsideDestinationCatalogue,
+} from '../../domain/types/destination-catalogue-coverage.types';
 import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { deriveDestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { OrderCreateContendedException } from '../../domain/exceptions/order-create-contended.exception';
@@ -322,6 +327,27 @@ export class OrderSyncService implements IOrderSyncService {
       }));
     }
 
+    // #4455 — the catalogue-coverage gate. A destination with no mapping for ANY
+    // of the order's lines cannot create the order: every adapter resolves a
+    // line through a mapping on its own connection and throws without one. So
+    // it is not called, and the result is a neutral `skipped_unmapped` instead
+    // of a `failed` row the operator could never fix. Mixed orders still
+    // dispatch and fail explicitly (see `destination-catalogue-coverage.types`).
+    const { dispatchable, outsideCatalogue } = await this.partitionByCatalogueCoverage(
+      order.id,
+      order.items,
+      destinations,
+      record?.syncStatus ?? []
+    );
+    const skippedUnmapped: OrderSyncResult[] = outsideCatalogue.map((connectionId) => ({
+      destinationConnectionId: connectionId,
+      status: 'skipped_unmapped' as const,
+      unmappedLineCount: order.items.length,
+    }));
+    if (dispatchable.length === 0) {
+      return skippedUnmapped;
+    }
+
     // Resolve status mapping once — identical across all destinations
     const resolvedStatus = await this.mappingConfigService.resolveStatusMapping(
       sourceConnectionId,
@@ -433,7 +459,7 @@ export class OrderSyncService implements IOrderSyncService {
     // serialized per (order, destination) by a lock so converging triggers
     // (webhook + poll, or a job retry) on multiple workers can't double-create.
     const settled = await Promise.allSettled(
-      destinations.map(({ connectionId, adapter }) =>
+      dispatchable.map(({ connectionId, adapter }) =>
         this.createOrderIdempotently(adapter, connectionId, order.id, orderCreate).then(
           async ({ orderRef, created }): Promise<SettledDestination> => {
             // Outside the create lock (released by now) and only for an order
@@ -547,7 +573,7 @@ export class OrderSyncService implements IOrderSyncService {
       // Persist the permanent failures of this run first: the rethrow skips the
       // caller's settle step, and a destination that failed for good would
       // otherwise show no failed row until the budget is spent.
-      await this.settlePermanentFailuresBeforeDeferral(order.id, destinations, settled);
+      await this.settlePermanentFailuresBeforeDeferral(order.id, dispatchable, settled);
       this.logger.warn(
         `Order ${order.id} hit a transient destination failure; retrying sync job: ${
           transient.reason instanceof Error ? transient.reason.message : String(transient.reason)
@@ -556,8 +582,8 @@ export class OrderSyncService implements IOrderSyncService {
       throw transient.reason;
     }
 
-    return settled.map((outcome, index): OrderSyncResult => {
-      const destinationConnectionId = destinations[index].connectionId;
+    const dispatched = settled.map((outcome, index): OrderSyncResult => {
+      const destinationConnectionId = dispatchable[index].connectionId;
 
       if (outcome.status === 'fulfilled') {
         const { orderRef, created, delivery } = outcome.value;
@@ -586,6 +612,105 @@ export class OrderSyncService implements IOrderSyncService {
         error: { message },
       };
     });
+    return [...dispatched, ...skippedUnmapped];
+  }
+
+  /**
+   * #4455 — split the destinations into those that know at least one of the
+   * order's lines (dispatched as before) and those that know none (skipped).
+   *
+   * Never skips a destination that already holds this order (a `synced` row or
+   * an order mapping there): that copy exists and the update path must reach
+   * it even if its catalogue mappings were removed since.
+   *
+   * The mapping reads are shared by every destination, because
+   * `getExternalIds` answers for all connections at once. A read failure skips
+   * nothing: the old behaviour (call the adapter, let it decide) is the safe
+   * fallback, and an unreadable mapping must never turn into "not applicable".
+   */
+  private async partitionByCatalogueCoverage<D extends { connectionId: string }>(
+    internalOrderId: string,
+    lines: readonly OrderItem[],
+    destinations: readonly D[],
+    syncStatus: readonly OrderSyncStatus[]
+  ): Promise<{ dispatchable: D[]; outsideCatalogue: string[] }> {
+    let known: Map<string, Set<string>>;
+    try {
+      known = await this.readCatalogueCoverage(lines);
+    } catch (error) {
+      this.logger.warn(
+        `Order ${internalOrderId}: catalogue coverage could not be read, dispatching to every destination: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return { dispatchable: [...destinations], outsideCatalogue: [] };
+    }
+
+    const dispatchable: D[] = [];
+    const outsideCatalogue: string[] = [];
+    for (const destination of destinations) {
+      const outside =
+        isOrderOutsideDestinationCatalogue(lines, known, destination.connectionId) &&
+        !(await this.destinationAlreadyHoldsOrder(
+          internalOrderId,
+          destination.connectionId,
+          syncStatus
+        ));
+      if (outside) {
+        this.logger.log(
+          `Order ${internalOrderId}: destination ${destination.connectionId} has no mapping for any ` +
+            `of the ${lines.length} line(s); not mirroring it there`
+        );
+        outsideCatalogue.push(destination.connectionId);
+      } else {
+        dispatchable.push(destination);
+      }
+    }
+    return { dispatchable, outsideCatalogue };
+  }
+
+  private async destinationAlreadyHoldsOrder(
+    internalOrderId: string,
+    destinationConnectionId: string,
+    syncStatus: readonly OrderSyncStatus[]
+  ): Promise<boolean> {
+    if (
+      syncStatus.some(
+        (row) => row.destinationConnectionId === destinationConnectionId && row.status === 'synced'
+      )
+    ) {
+      return true;
+    }
+    return (await this.findDestinationMapping(internalOrderId, destinationConnectionId)) !== null;
+  }
+
+  /** Connection ids holding a coverage mapping, keyed by the line's product / variant id. */
+  private async readCatalogueCoverage(
+    lines: readonly OrderItem[]
+  ): Promise<Map<string, Set<string>>> {
+    const lookups = new Map<string, readonly string[]>();
+    for (const line of lines) {
+      // A catalogue-less (#4280) line has no catalogue product, so no mapping
+      // can exist for it anywhere; reading would only spend queries.
+      if (!isUnmatchedProductId(line.productId)) {
+        lookups.set(line.productId, PRODUCT_COVERAGE_ENTITY_TYPES);
+      }
+      if (line.variantId) {
+        lookups.set(line.variantId, VARIANT_COVERAGE_ENTITY_TYPES);
+      }
+    }
+    const known = new Map<string, Set<string>>();
+    await Promise.all(
+      [...lookups].map(async ([internalId, entityTypes]) => {
+        const connections = new Set<string>();
+        for (const entityType of entityTypes) {
+          const mappings = await this.identifierMapping.getExternalIds(entityType, internalId);
+          for (const mapping of mappings) connections.add(mapping.connectionId);
+        }
+        known.set(internalId, connections);
+      })
+    );
+    return known;
   }
 
   /**

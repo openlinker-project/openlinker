@@ -18,9 +18,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { DataTable, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import type { InventoryMovementRow } from '../api/inventory-movements.types';
 import {
   operatorReasonText,

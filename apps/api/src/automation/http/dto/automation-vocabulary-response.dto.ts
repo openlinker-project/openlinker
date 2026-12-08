@@ -23,6 +23,7 @@ import {
   AUTOMATION_ACTION_MIN_STEPS,
   AUTOMATION_LEGAL_ACTIONS,
   AUTOMATION_LEGAL_CONDITION_FIELDS,
+  AUTOMATION_TRIGGER_EMITTED,
   AUTOMATION_TRIGGER_FIRING_MODE,
   AutomationActionValues,
   AutomationAmountComparisonOpValues,
@@ -30,6 +31,7 @@ import {
   AutomationConditionOutcomeValues,
   AutomationNonFiringReasonValues,
   AutomationRunOutcomeValues,
+  AutomationStepReasonCodeValues,
   AutomationStepStatusValues,
   AutomationTriggerValues,
   availabilityForAction,
@@ -57,6 +59,10 @@ export class AutomationTriggerVocabularyDto {
     description: 'The single `triggerConfig` key this trigger takes, or null for the parameterless six.',
   })
   configKey!: string | null;
+  @ApiProperty({
+    description: 'Whether anything in this build emits the trigger. A rule on a trigger that is not emitted saves and never runs.',
+  })
+  emitted!: boolean;
   @ApiProperty({ type: [String], description: 'Actions legal for this trigger (§5.4).' })
   legalActions!: string[];
   @ApiProperty({ type: [String], description: 'Condition fields this trigger may be scoped by (§5.5).' })
@@ -89,6 +95,11 @@ export class AutomationVocabularyResponseDto {
   runOutcomes!: string[];
   @ApiProperty({ type: [String], description: 'Closed per-step statuses (§5.6).' })
   stepStatuses!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Closed machine reasons a step carries as `reasonCode` (#4417); old runs carry none.',
+  })
+  stepReasonCodes!: string[];
   @ApiProperty({ type: [String], description: 'Closed non-firing reasons — the dry run renders these.' })
   nonFiringReasons!: string[];
   @ApiProperty({ type: [String], description: 'Closed per-condition outcomes.' })
@@ -101,6 +112,7 @@ export class AutomationVocabularyResponseDto {
       entry.value = trigger;
       entry.firingMode = AUTOMATION_TRIGGER_FIRING_MODE[trigger];
       entry.configKey = TRIGGER_CONFIG_KEY[trigger] ?? null;
+      entry.emitted = AUTOMATION_TRIGGER_EMITTED[trigger];
       entry.legalActions = AutomationActionValues.filter(
         (action) => AUTOMATION_LEGAL_ACTIONS[trigger][action],
       );
@@ -130,6 +142,7 @@ export class AutomationVocabularyResponseDto {
     dto.stepBounds = { min: AUTOMATION_ACTION_MIN_STEPS, max: AUTOMATION_ACTION_MAX_STEPS };
     dto.runOutcomes = [...AutomationRunOutcomeValues];
     dto.stepStatuses = [...AutomationStepStatusValues];
+    dto.stepReasonCodes = [...AutomationStepReasonCodeValues];
     dto.nonFiringReasons = [...AutomationNonFiringReasonValues];
     dto.conditionOutcomes = [...AutomationConditionOutcomeValues];
     return dto;

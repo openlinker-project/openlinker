@@ -162,3 +162,44 @@ export function subjectVerdict(verdicts: readonly AutomationVerdict[]): Automati
 export function siblingVerdicts(verdicts: readonly AutomationVerdict[]): AutomationVerdict[] {
   return verdicts.filter((verdict) => !verdict.isSubject);
 }
+
+export type VerdictReason =
+  | 'conditions'
+  | 'inactive'
+  | 'new-rule'
+  | 'older'
+  | 'blocked'
+  | { code: string }
+  | null;
+
+export interface VerdictDescription {
+  headline: 'fire' | 'match-no-fire' | 'no-fire';
+  reason: VerdictReason;
+}
+
+/**
+ * The plain-words reading of the subject verdict (#4405).
+ *
+ * `wouldFire` alone is not the whole story: the dry run waives the
+ * retroactivity floor, so a waived verdict matched but would not have run. An
+ * existing rule (edit, evaluated against its real creation date) and a new one
+ * (created "now", so every order is older) read differently.
+ */
+export function describeVerdict(verdict: AutomationVerdict, editing: boolean): VerdictDescription {
+  if (verdict.wouldFire && !verdict.retroactivityFloorWaived) return { headline: 'fire', reason: null };
+  if (verdict.blockedBy !== null) return { headline: 'match-no-fire', reason: 'blocked' };
+  if (verdict.retroactivityFloorWaived || verdict.nonFiringReason === 'fact-precedes-rule') {
+    return { headline: 'match-no-fire', reason: editing ? 'older' : 'new-rule' };
+  }
+  const conditionsMet =
+    verdict.conditionTraces.length === 0 || verdict.conditionTraces.every((t) => t.outcome === 'true');
+  if (verdict.nonFiringReason === 'rule-inactive') {
+    return conditionsMet
+      ? { headline: 'match-no-fire', reason: 'inactive' }
+      : { headline: 'no-fire', reason: 'conditions' };
+  }
+  if (verdict.nonFiringReason === null || verdict.nonFiringReason === 'condition-not-met') {
+    return { headline: 'no-fire', reason: 'conditions' };
+  }
+  return { headline: 'no-fire', reason: { code: verdict.nonFiringReason } };
+}

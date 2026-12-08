@@ -17,9 +17,7 @@ import { useContext, useId, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { ThemeContext } from '../../../shared/theme/theme-provider';
-import { MotionPopover, useAnchoredPopover } from '../../../shared/ui/motion-popover';
-import { PeekButton } from '../../../shared/ui/peek-button';
-import { SegmentedSwitch } from '../../../shared/ui/segmented-switch';
+import { MotionPopover, PeekButton, SegmentedSwitch, useAnchoredPopover } from '@openlinker/ui';
 import { useThemeOptions } from '../hooks/use-theme-options';
 import { ThemeIcon } from './theme-icon';
 

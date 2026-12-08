@@ -26,6 +26,8 @@
 
 import type { DeliveredRelayState } from '../types/delivered-relay.types';
 import type { WaybillRelayFailure } from '../types/waybill-relay-failure.types';
+import type { ShipmentCod } from '../types/shipment-cod.types';
+import type { ShipmentParcelRecord } from '../types/shipment-parcel-record.types';
 import type { ShipmentDirection } from '../types/shipment-direction.types';
 import type { ShipmentStatus } from '../types/shipment-status.types';
 import type { ShippingMethod } from '../types/shipping-method.types';
@@ -191,5 +193,20 @@ export class Shipment {
     // A DISPLAY fact: the re-drive pass selects by query, not by reading this.
     // Appended last for the same anti-collision rationale as every field above.
     public readonly deliveredRelay: DeliveredRelayState,
+    // When a void the carrier did not confirm was recorded (#4334). The row
+    // stays in its old status because the carrier may or may not have voided it,
+    // so this is the only trace that the label must not be trusted. Optional
+    // and last so existing construction sites keep compiling; `null` = no
+    // in-doubt void.
+    public readonly voidInDoubtAt: Date | null = null,
+    // The parcel the label was bought with (#4336). `null` for a shipment that
+    // predates the columns - nothing is backfilled.
+    public readonly parcel: ShipmentParcelRecord | null = null,
+    // The carrier service the label was bought for (#4337), as the carrier names
+    // it. `null` when the carrier reported none or the row predates the column.
+    public readonly serviceCode: string | null = null,
+    // Cash on delivery the label was bought with (#4337); `null` = none. The
+    // amount is a decimal string, like the command it came from.
+    public readonly cod: ShipmentCod | null = null,
   ) {}
 }

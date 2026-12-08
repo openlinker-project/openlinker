@@ -49,6 +49,17 @@ export class UpdateConnectionDto {
   config?: Record<string, unknown>;
 
   @ApiPropertyOptional({
+    description:
+      'Top-level config keys to merge into the stored config; every other key is kept as stored (#4387). ' +
+      'A key\u2019s value is replaced whole. Use instead of `config` when saving one key, so a concurrent save ' +
+      'of another key is not reverted. Not allowed together with `config`.',
+    example: { packPolicy: { beforeReady: 'printed' } },
+  })
+  @IsObject()
+  @IsOptional()
+  configPatch?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
     description: 'Adapter key',
     example: 'prestashop.webservice.v2',
   })

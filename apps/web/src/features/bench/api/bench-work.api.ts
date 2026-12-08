@@ -58,10 +58,15 @@ import type {
   BenchVerificationResult,
 } from './bench-parcel.types';
 import { ApiError } from '../../../shared/api/api-error';
-import { parseBenchWorkList } from './bench-work.schema';
-import type { BenchWorkList } from './bench-work.types';
+import { parseBenchScanClassification, parseBenchWorkList } from './bench-work.schema';
+import type { BenchScanClassification, BenchWorkList } from './bench-work.types';
 
 export interface BenchApi {
+  /**
+   * What an unmatched scanned code IS (#4340, ADR-088 D11): `waybill` when it is
+   * exactly a shipment's tracking number, `unknown` otherwise. Never an order.
+   */
+  classifyScan: (code: string) => Promise<BenchScanClassification>;
   /**
    * Everything routed to this bench's packing connection and accepted there.
    *
@@ -126,6 +131,8 @@ export interface BenchApi {
   getReceiptLink: (workId: string) => Promise<BenchReceiptLink>;
   /** A registered receipt's file for this parcel's own order (#3646). Creates nothing. */
   downloadReceipt: (workId: string) => Promise<Blob>;
+  /** The priceless packing slip of a gift order's parcel (#4369). 404 when the order is not a gift. */
+  downloadPackingSlip: (workId: string) => Promise<Blob>;
   /**
    * The rendered label for this parcel's own shipment (#3340).
    *
@@ -137,6 +144,11 @@ export interface BenchApi {
    */
   downloadLabel: (workId: string) => Promise<Blob>;
   /**
+   * The same label, to LOOK at (#4335): served inline and never marks the label
+   * printed, so showing it in the box is not claimed as a print.
+   */
+  downloadLabelPreview: (workId: string) => Promise<Blob>;
+  /**
    * Cancel the box's label and buy a new one with corrected parcel data (#3655).
    *
    * Parcel data only - the server derives recipient and carrier method. A 409
@@ -147,6 +159,14 @@ export interface BenchApi {
     workId: string,
     input: BenchLabelReplaceInput
   ) => Promise<BenchLabelReplaceResult>;
+  /**
+   * The same replacement by SHIPMENT id, for the order page (admin and operator): `POST /shipments/:id/label/replace`.
+   * Same answers as {@link replaceLabel}; a refusal resolves, every other error rejects.
+   */
+  replaceShipmentLabel: (
+    shipmentId: string,
+    input: BenchLabelReplaceInput
+  ) => Promise<BenchLabelReplaceResult>;
   /** Finished boxes with no label on them, here and in dispatch. */
   listUnlabelledParcels: () => Promise<BenchUnlabelledParcelList>;
 
@@ -154,6 +174,15 @@ export interface BenchApi {
 
   /** Undo the single most recent scan on an OPEN parcel (#3405). */
   undoLastScan: (workId: string) => Promise<BenchUndoResult>;
+  /**
+   * A packer's "I cannot find this product" as a hold (#4353): the server fixes the reason to
+   * `stock-shortfall` and answers the parcel as it now stands (held).
+   */
+  placeBenchHold: (workId: string, input: { workLineId: string; version: number }) => Promise<BenchParcel>;
+  /** The same sentence as a note to the office, without stopping the box (#4353). */
+  reportProductNotFound: (workId: string, input: { workLineId: string }) => Promise<BenchParcel>;
+  /** Tick one packing step of a line (#4352). Idempotent; answers the parcel as it now stands. */
+  tickPackingStep: (workId: string, workLineId: string, index: number) => Promise<BenchParcel>;
   /**
    * "Done, I took it out" (#3961): the packer took the extra units of an item
    * the shop lowered back out of the box. Answers the parcel as it now stands.
@@ -191,6 +220,11 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
   const work = (workId: string): string => `/bench/work/${encodeURIComponent(workId)}`;
 
   return {
+    async classifyScan(code): Promise<BenchScanClassification> {
+      return parseBenchScanClassification(
+        await request<unknown>(`/bench/scan/classify?code=${encodeURIComponent(code)}`)
+      );
+    },
     async listWork(): Promise<BenchWorkList> {
       return parseBenchWorkList(await request<unknown>('/bench/work'));
     },
@@ -249,13 +283,39 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
     async downloadReceipt(workId): Promise<Blob> {
       return requestBlob(`${work(workId)}/documents/receipt`);
     },
+    async downloadPackingSlip(workId): Promise<Blob> {
+      return requestBlob(`${work(workId)}/documents/packing-slip`);
+    },
     async downloadLabel(workId): Promise<Blob> {
       return requestBlob(`${work(workId)}/documents/label`);
+    },
+    async downloadLabelPreview(workId): Promise<Blob> {
+      return requestBlob(`${work(workId)}/documents/label/preview`);
     },
     async replaceLabel(workId, input): Promise<BenchLabelReplaceResult> {
       try {
         return parseBenchLabelReplaceResult(
           await request<unknown>(`${work(workId)}/label/replace`, {
+            method: 'POST',
+            body: JSON.stringify(input),
+          })
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.isConflict()) {
+          return {
+            outcome: 'refused',
+            reason: readReplaceRefusalReason(error.details),
+            voidState: null,
+            keptTemplate: null,
+          };
+        }
+        throw error;
+      }
+    },
+    async replaceShipmentLabel(shipmentId, input): Promise<BenchLabelReplaceResult> {
+      try {
+        return parseBenchLabelReplaceResult(
+          await request<unknown>(`/shipments/${encodeURIComponent(shipmentId)}/label/replace`, {
             method: 'POST',
             body: JSON.stringify(input),
           })
@@ -282,6 +342,30 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
           method: 'POST',
           body: JSON.stringify({ workLineId }),
         })
+      );
+    },
+    async placeBenchHold(workId, input): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(`${work(workId)}/hold`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        })
+      );
+    },
+    async reportProductNotFound(workId, input): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(`${work(workId)}/office-notes`, {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'product-not-found', workLineId: input.workLineId }),
+        })
+      );
+    },
+    async tickPackingStep(workId, workLineId, index): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(
+          `${work(workId)}/lines/${encodeURIComponent(workLineId)}/steps/${String(index)}/tick`,
+          { method: 'POST' }
+        )
       );
     },
     async undoLastScan(workId): Promise<BenchUndoResult> {

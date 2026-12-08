@@ -21,6 +21,7 @@ export type {
   BulkGenerateLabelsInput,
   BulkDispatchResult,
   PerOrderDispatchResult,
+  ShippingServiceOption,
 } from './api/shipments.types';
 export {
   KNOWN_CARRIER_VALUES,
@@ -49,6 +50,10 @@ export { useOrderShipmentsQuery } from './hooks/use-order-shipments-query';
 export { useGenerateLabelMutation } from './hooks/use-generate-label-mutation';
 export { useCancelShipmentMutation } from './hooks/use-cancel-shipment-mutation';
 export { useNotifyDispatchedMutation } from './hooks/use-notify-dispatched-mutation';
+export {
+  useShippingServicesQuery,
+  isShippingServiceCatalogUnsupported,
+} from './hooks/use-shipping-services-query';
 export { useLabelDownload } from './hooks/use-label-download';
 export type { LabelDownloadResult } from './hooks/use-label-download';
 // Shared blob-download trigger (#3534) — orders' export dialog downloads a
@@ -59,8 +64,11 @@ export { resolveLabelDownloadError } from './lib/label-download-error';
 export type { LabelDownloadError } from './lib/label-download-error';
 export { useBulkGenerateLabelsMutation } from './hooks/use-bulk-generate-labels-mutation';
 export { useProtocolDownload } from './hooks/use-protocol-download';
+export { HandoverProtocolAction } from './components/handover-protocol-action';
 export { ShipmentStatusBadge } from './components/shipment-status-badge';
 export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tracking-url';
+export { resolveShipmentCarrierName } from './lib/shipment-carrier-name';
+export type { ShipmentCarrierNameInput } from './lib/shipment-carrier-name';
 export { pickActiveShipment } from './lib/pick-active-shipment';
 export { extractShippingFieldErrors } from './lib/extract-shipping-field-errors';
 export { extractShippingTraceId } from './lib/extract-shipping-trace-id';
@@ -84,3 +92,37 @@ export { CancelShipmentErrorAlert } from './components/cancel-shipment-error-ale
 export { deriveSeverityLabel } from './lib/shipment-severity';
 export type { ShipmentSeverity } from './lib/shipment-severity';
 export { ShipmentSeverityLabel } from './components/shipment-severity-label';
+export {
+  LOCKER_TEMPLATE_DIMENSIONS_CM,
+  LOCKER_TEMPLATE_GABARYT,
+  LOCKER_TEMPLATE_VALUES as SHIPMENT_LOCKER_TEMPLATE_VALUES,
+  isLockerTemplate,
+} from './lib/parcel-templates';
+export type { LockerTemplate as ShipmentLockerTemplate } from './lib/parcel-templates';
+export { LabelCard } from './components/label-card';
+export type { LabelCardFailure, LabelCardProps } from './components/label-card';
+export { resolveLabelCardState } from './lib/label-card-state';
+export {
+  LabelCardStageValues,
+  LabelCardStatusValues,
+  LabelCardRouteCaseValues,
+  LabelCardActionIdValues,
+  LabelRailStepValues,
+} from './lib/label-card-state.types';
+export type {
+  CardTone,
+  LabelCardAction,
+  LabelCardActionId,
+  LabelCardCallout,
+  LabelCardFacts,
+  LabelCardInput,
+  LabelCardParcel,
+  LabelCardRail,
+  LabelCardRouteCase,
+  LabelCardStage,
+  LabelCardState,
+  LabelCardStatus,
+  LabelCardVoidOutcome,
+  LabelRailStep,
+} from './lib/label-card-state.types';
+export { LabelPreview, type LabelPreviewProps } from './components/label-preview';

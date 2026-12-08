@@ -25,9 +25,7 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { Alert, Button, ConfirmDialog } from '@openlinker/ui';
 import type { PackerSummary } from '../../users';
 import type { SetupStepsView } from '../hooks/use-setup-steps';
 import {
@@ -321,6 +319,12 @@ export function PackingStatus(props: PackingStatusProps): ReactElement {
         <h2 className="oms-onboarding__panel-title">{COPY.status.setupTitle}</h2>
         <SetupChecklist rows={rows} testId="setup-status-list" />
       </section>
+
+      <p>
+        <Link className="button button--ghost button--sm" to="/settings/packing/rules" data-testid="packing-rules-link">
+          {COPY.status.packingRulesLink}
+        </Link>
+      </p>
 
       {shipping !== null ? (
         <ConfirmDialog

@@ -9,8 +9,7 @@ import type { ReactElement } from 'react';
 import { AmazonSetupForm } from '../../features/amazon';
 import { useMessages } from '../../shared/i18n';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Alert } from '../../shared/ui/alert';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { Alert, PageLayout } from '@openlinker/ui';
 
 export function AmazonSetupPage(): ReactElement {
   const copy = useMessages('amazon').setup;

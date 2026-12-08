@@ -27,6 +27,14 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     'ebee8ca', // text size switch in the user menu (#4264)
     'a0f7164', // order detail page tabs (#4288)
   ],
+  '0.22': [
+    '9d24630', // pack bench and automations redesigned (#4425)
+    '0d3dfd3', // order page shipping and documents tab (#4424)
+    'd80925e', // packing rules page and the bench pack policy (#4426)
+    'aeeaf86', // shared label and sales document cards (#4423)
+    '863ce5f', // subtle brand glow and a floating shell (#4306)
+    'd6ee111', // one shared copy button (#4318)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */

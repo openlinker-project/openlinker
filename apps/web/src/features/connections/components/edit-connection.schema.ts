@@ -682,6 +682,27 @@ export interface RateLimitFormValues {
 export type EditConnectionStructuredPatch = StructuredConfigPatch &
   Partial<PluginEditConnectionFields>;
 
+/** Config key a platform stores its OpenLinker callback URL under. */
+export type CallbackUrlConfigKey = 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
+
+/**
+ * #4451 - the edit form pre-fills the callback URL field with the platform's
+ * default when the connection has none, but submit sends `configText`, not the
+ * field. Without this, a pre-filled value the operator never touched is shown as
+ * if it were set and silently dropped on save. Seeding the same value into the
+ * JSON at hydration makes what the field shows and what Save sends agree.
+ */
+export function seedCallbackUrlDefault(
+  config: Record<string, unknown>,
+  key: CallbackUrlConfigKey,
+  fallback: string | undefined,
+): Record<string, unknown> {
+  const current = config[key];
+  if (typeof current === 'string' && current.length > 0) return config;
+  if (!fallback) return config;
+  return mergeStructuredIntoConfig(config, { [key]: fallback });
+}
+
 /**
  * Merge structured inputs into a raw config object. Preserves unknown keys so
  * operators can still drop in custom config fields via the JSON view without

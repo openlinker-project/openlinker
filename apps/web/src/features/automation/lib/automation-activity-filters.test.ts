@@ -22,7 +22,7 @@ describe('readAutomationActivityFilters', () => {
   it('should read every recognised filter', () => {
     const filters = readAutomationActivityFilters(
       params(
-        'ruleId=rule-1&trigger=order.packed&outcome=failed&from=2026-08-01T00:00:00.000Z&to=2026-08-20T00:00:00.000Z&orderId=ol_order_1',
+        'ruleId=rule-1&trigger=order.packed&outcome=failed&from=2026-08-01T00:00:00.000Z&to=2026-08-20T00:00:00.000Z&reference=ol_order_1',
       ),
     );
     expect(filters).toEqual({
@@ -31,7 +31,7 @@ describe('readAutomationActivityFilters', () => {
       outcome: 'failed',
       from: '2026-08-01T00:00:00.000Z',
       to: '2026-08-20T00:00:00.000Z',
-      orderId: 'ol_order_1',
+      reference: 'ol_order_1',
     });
   });
 
@@ -56,7 +56,7 @@ describe('readAutomationActivityFilters', () => {
   });
 
   it('should treat an empty value as absent, not as a filter on the empty string', () => {
-    expect(readAutomationActivityFilters(params('ruleId=&orderId=')).ruleId).toBeUndefined();
+    expect(readAutomationActivityFilters(params('ruleId=&reference=')).ruleId).toBeUndefined();
   });
 
   it('should accept `blocked` as a filter value even though nothing produces it', () => {
@@ -102,7 +102,7 @@ describe('offset and mutation helpers', () => {
 
   it('should clear every filter and the offset in one call', () => {
     const next = clearAutomationActivityFilters(
-      params('ruleId=r&trigger=order.packed&outcome=failed&from=x&to=y&orderId=o&offset=50&keep=1'),
+      params('ruleId=r&trigger=order.packed&outcome=failed&from=x&to=y&reference=o&offset=50&keep=1'),
     );
     expect(next.toString()).toBe('keep=1');
   });

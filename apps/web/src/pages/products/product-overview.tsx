@@ -18,9 +18,9 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18
 import { usePlatforms } from '../../shared/plugins';
 import { ComposerSection } from '../../shared/ui/composer-section';
 import { RichTextView } from '../../shared/ui';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
+import { CollapsibleList, OverflowChips, type OverflowItem } from '../../shared/ui/overflow-list';
 import {
   ConnectionChip,
   readConnectionEnvironment,
@@ -73,29 +73,29 @@ export function ConnectionChips({
   const connections = useConnectionsQuery();
   const platforms = usePlatforms();
   const byId = new Map((connections.data ?? []).map((c) => [c.id, c]));
-  return (
-    <span className="gift-chans">
-      {connectionIds.map((id) => {
-        const connection = byId.get(id);
-        return (
-          <ConnectionChip
-            key={id}
-            connectionId={id}
-            name={connection?.name ?? null}
-            loading={connections.isLoading}
-            channel={{
-              platformType: connection?.platformType,
-              label: connection ? resolvePlatformLabel(platforms, connection.platformType) : null,
-              shortLabel: connection
-                ? resolvePlatformShortLabel(platforms, connection.platformType)
-                : null,
-              environment: readConnectionEnvironment(connection?.config),
-            }}
-          />
-        );
-      })}
-    </span>
-  );
+  const items: OverflowItem[] = connectionIds.map((id) => {
+    const connection = byId.get(id);
+    return {
+      key: id,
+      searchText: `${connection?.name ?? ''} ${connection?.platformType ?? ''}`,
+      node: (
+        <ConnectionChip
+          connectionId={id}
+          name={connection?.name ?? null}
+          loading={connections.isLoading}
+          channel={{
+            platformType: connection?.platformType,
+            label: connection ? resolvePlatformLabel(platforms, connection.platformType) : null,
+            shortLabel: connection
+              ? resolvePlatformShortLabel(platforms, connection.platformType)
+              : null,
+            environment: readConnectionEnvironment(connection?.config),
+          }}
+        />
+      ),
+    };
+  });
+  return <OverflowChips className="gift-chans" items={items} />;
 }
 
 export function ProductOverview(props: ProductOverviewProps): ReactElement {
@@ -286,11 +286,17 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
           riseIndex={5}
           data-testid="product-offers"
         >
-          <ul className="cx-offers">
-            {offerRows.map(({ connection, listings }) => {
+          <CollapsibleList
+            title={copy.overview.offersAccordionTitle}
+            defaultOpen={offerRows.length <= 5}
+            itemsClassName="cx-offers"
+            items={offerRows.map(({ connection, listings }): OverflowItem => {
               const listing = listings[0];
-              return (
-                <li key={connection.id}>
+              return {
+                key: connection.id,
+                searchText: `${connection.name} ${connection.platformType}`,
+                node: (
+                <>
                   <span>
                     <ConnectionChips connectionIds={[connection.id]} />
                   </span>
@@ -339,10 +345,11 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
                       )}
                     </>
                   )}
-                </li>
-              );
+                </>
+                ),
+              };
             })}
-          </ul>
+          />
         </ComposerSection>
 
         {product.features && product.features.length > 0 ? (

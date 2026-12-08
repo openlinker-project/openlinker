@@ -77,6 +77,7 @@ import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { readNotifyOnLabelPurchase } from '../../domain/types/dispatch-notification.types';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
+import type { ShipmentInsuredValue } from '../../domain/types/shipment-insured-value.types';
 import { DISPATCH_BLOCKING_PAYMENT_STATUSES } from '../types/dispatch-payment-policy.types';
 import {
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
@@ -282,6 +283,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           input,
           resolution.processorConnectionId,
           cod,
+          resolution.providerServiceId,
+          toOrderValue(order),
         );
         return { kind: 'dispatched', shipment };
       }
@@ -368,6 +371,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     input: ShipmentDispatchInput,
     processorConnectionId: string | null,
     cod: CodToCollect | undefined,
+    providerServiceId: string | null,
+    orderValue: ShipmentInsuredValue | undefined,
   ): Promise<Shipment> {
     if (!processorConnectionId) {
       // A label-generating rule always carries a processor connection (it can't
@@ -384,7 +389,18 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // holds a per-order lock around the whole path (#1917), so the concurrent
     // window it used to leave open is closed by construction.
     const active = await this.shipments.findActiveByOrderId(input.orderId, 'outbound');
-    if (active) {
+    // A waybill-less `draft` on THIS carrier connection is not a shipment in
+    // flight: we hold the per-order lock, so no peer is mid-`generateLabel`.
+    // It is an attempt that reset the row and died before settling it (e.g.
+    // the `failed` write below lost its database connection). Handing it back
+    // would report a label that was never bought, so fall through to the retry
+    // path, which reuses this exact row (it is `priorBranchOne`) and first asks
+    // the carrier whether that attempt committed after all.
+    const abandonedAttempt =
+      active?.status === SHIPMENT_STATUS.Draft &&
+      active.providerShipmentId === null &&
+      active.connectionId === processorConnectionId;
+    if (active && !abandonedAttempt) {
       // #3340 follow-up: on a split order this "already active" row may
       // belong to a SIBLING work, not this one — see
       // `assertNotClaimedBySiblingWork`.
@@ -481,6 +497,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId ?? null,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? null,
+          parcel: input.parcel,
           failedAt: null,
           errorMessage: null,
         })
@@ -491,6 +508,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? undefined,
+          parcel: input.parcel,
           // Work linkage (#2402). Stamped at birth on the create branch.
           fulfillmentWorkId: linkedWorkId,
         });
@@ -565,12 +583,17 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         shippingMethod,
         paczkomatId: input.paczkomatId,
         deliveryMethodId: this.resolveProviderDeliveryMethodId(input),
+        // The routed rule's broker service (#4497); own-contract carriers ignore it.
+        providerServiceId: providerServiceId ?? undefined,
         recipient: input.recipient,
         parcel: input.parcel,
         // Declared-value / insurance (#1542) — caller-supplied pass-through,
         // not order-sourced (unlike COD below). Insurance-incapable adapters
         // ignore it; insurance-capable ones (InPost ShipX) translate it.
         insuredValue: input.insuredValue,
+        // Default insurance = the order value; adapters use it only when no
+        // insuredValue was given, and only in a currency they can insure.
+        orderValue,
         // Payment-status-authorized COD (#1435): stripped for non-COD orders,
         // sourced from the order when available, caller amount only as fallback.
         // COD-incapable adapters ignore it; COD-capable ones translate it.
@@ -583,6 +606,16 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // Some providers issue tracking asynchronously; leave null when absent.
         trackingNumber: result.trackingNumber ?? undefined,
         labelPdfRef: result.labelPdfRef,
+        // What the label was bought as (#4337): the carrier's own service name, and
+        // the COD that actually went to it. A carrier that reports no service
+        // leaves the column null rather than guessing one.
+        serviceCode: result.serviceCode ?? null,
+        cod: cod ?? null,
+        // The carrier-of-record when the adapter knows it at label time (#4496):
+        // a broker names its subcarrier here, so the tracking link and the
+        // marketplace waybill need not wait for a poll. Write-once, like the
+        // poll backfill: a carrier already on the row is never overwritten.
+        ...(shipment.carrier === null && result.carrier ? { carrier: result.carrier } : {}),
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);
@@ -872,4 +905,17 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     await this.fulfillmentProjection.recompute(orderId);
     return adopted;
   }
+}
+
+/** The order total as the parcel's default declared value, or nothing when the order carries none. */
+function toOrderValue(order: OrderRecord | null): ShipmentInsuredValue | undefined {
+  if (order === null) return undefined;
+  // The denormalized columns are filled only once the order is `ready`; an
+  // `awaiting_mapping` order can still be shipped, so fall back to the snapshot.
+  const total =
+    order.totalAmount !== null && order.currency !== null
+      ? { amount: order.totalAmount, currency: order.currency }
+      : order.nativeTotals;
+  if (total === undefined || !(total.amount > 0)) return undefined;
+  return { amount: total.amount.toFixed(2), currency: total.currency };
 }

@@ -14,9 +14,7 @@ import { useEffect, type ReactElement } from 'react';
 import { findMarketplace } from '../../../features/amazon';
 import { interpolate } from '../../../shared/i18n';
 import type { BulkConfigFormValues, BulkOfferConfigSectionProps } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Select } from '@openlinker/ui';
 import { useAmazonMessages } from '../messages';
 
 export function AmazonBulkConfigSection({ connection, form }: BulkOfferConfigSectionProps): ReactElement {

@@ -1,12 +1,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import type { KpiCardTone } from '../../shared/ui/kpi-card';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Alert, Button, ErrorState, LoadingState, PageLayout, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, TimeDisplay } from '@openlinker/ui';
+import type { KpiCardTone } from '@openlinker/ui';
 import { ContentEditor } from '../../features/content/components/content-editor';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
@@ -24,13 +19,18 @@ import {
 } from '../../features/inventory';
 import { ApiError } from '../../shared/api/api-error';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
-import { usePermission, useWriteAccess } from '../../shared/auth/use-permission';
+import { useIsAdmin, usePermission, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useBundleProbeQuery } from '../../features/bundles/hooks/use-bundle-queries';
 import { BundleGuide, BundleGuideButton } from '../../features/bundles/components/bundle-guide';
 import { useBundleUsedInManyQuery } from '../../features/bundles/hooks/use-bundle-queries';
 import { BundleProductView } from '../../features/bundles/components/bundle-product-view';
 import { SalesChannelsSection } from '../../features/listings';
+import {
+  PackingStepsSection,
+  PackingStepsVariantOverride,
+} from '../../features/products/components/packing-steps-section';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ProductOverview, ConnectionChips } from './product-overview';
 import { VariantStockTable, VariantDetailPanel } from './variant-stock-table';
 import { MarketplacePickerModal } from './marketplace-picker-modal';
@@ -58,12 +58,61 @@ type HeadlineStock =
 const VIEW_PARAM = 'view';
 const VIEW_OVERVIEW = 'overview';
 const VIEW_CONTENT = 'content';
+const VIEW_PACKING = 'packing';
 
 function deriveAvailableTone(totalAvailable: number, shortCount: number): KpiCardTone {
   if (totalAvailable <= 0) return 'error';
   if (shortCount > 0) return 'warning';
   if (totalAvailable <= DEFAULT_LOW_STOCK_THRESHOLD) return 'warning';
   return 'success';
+}
+
+/**
+ * Packing steps run at the pack bench, which exists only once fulfilment routing is on. With it
+ * off the tab says so and points at the setup (the bench's own not-set-up wording); `unknown`
+ * renders nothing so the editor never flashes, and `unreadable` shows the editor, as the nav does.
+ */
+function PackingTab({
+  productId,
+  variants,
+  canWrite,
+}: {
+  readonly productId: string;
+  readonly variants: readonly { readonly id: string; readonly label: string }[];
+  readonly canWrite: boolean;
+}): ReactElement | null {
+  const copy = useMessages('products').productDetailPage.packingTab;
+  const benchCopy = useMessages('bench').work.emptyNotSetUpAdmin;
+  const isAdmin = useIsAdmin();
+  const routing = useOmsRoutingState();
+  if (routing === 'unknown') return null;
+  if (routing === 'off') {
+    return (
+      <Alert
+        tone="info"
+        title={copy.offTitle}
+        data-testid="product-packing-off"
+        action={
+          isAdmin ? (
+            <Link className="button button--secondary" to="/settings/packing">
+              {benchCopy.action}
+            </Link>
+          ) : undefined
+        }
+      >
+        {copy.offBody}
+        {isAdmin ? null : <> {benchCopy.showSupervisor}</>}
+      </Alert>
+    );
+  }
+  return (
+    <>
+      <PackingStepsSection productId={productId} canWrite={canWrite} />
+      {variants.length > 1 ? (
+        <PackingStepsVariantOverride productId={productId} variants={variants} canWrite={canWrite} />
+      ) : null}
+    </>
+  );
 }
 
 export function ProductDetailPage(): ReactElement {
@@ -82,7 +131,9 @@ export function ProductDetailPage(): ReactElement {
   const [historyVariantId, setHistoryVariantId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const activeView = searchParams.get(VIEW_PARAM) === VIEW_CONTENT ? VIEW_CONTENT : VIEW_OVERVIEW;
+  const requestedView = searchParams.get(VIEW_PARAM);
+  const activeView =
+    requestedView === VIEW_CONTENT || requestedView === VIEW_PACKING ? requestedView : VIEW_OVERVIEW;
   const setActiveView = useCallback(
     (value: string): void => {
       const next = new URLSearchParams(searchParams);
@@ -114,6 +165,7 @@ export function ProductDetailPage(): ReactElement {
   const canAdjustStock = usePermission('inventory:write');
   const bundleCopy = useMessages('bundles');
   const bundleWrite = useWriteAccess('bundles:write', demoMode);
+  const packingWrite = useWriteAccess('products:write', demoMode);
   // A lookup that answers an empty list for a plain product, so an ordinary
   // product page never prints a 404. Only the first variant is asked, so a
   // multi-variant product whose later variant is the bundle still offers the action.
@@ -494,6 +546,7 @@ export function ProductDetailPage(): ReactElement {
         <TabsList aria-label={copy.tabs.label}>
           <TabsTrigger value={VIEW_OVERVIEW}>{copy.tabs.overview}</TabsTrigger>
           <TabsTrigger value={VIEW_CONTENT}>{copy.tabs.content}</TabsTrigger>
+          {isBundle ? null : <TabsTrigger value={VIEW_PACKING}>{copy.tabs.packing}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value={VIEW_OVERVIEW}>
@@ -572,6 +625,16 @@ export function ProductDetailPage(): ReactElement {
         <TabsContent value={VIEW_CONTENT}>
           <ContentEditor productId={product.id} />
         </TabsContent>
+
+        {isBundle ? null : (
+          <TabsContent value={VIEW_PACKING}>
+            <PackingTab
+              productId={product.id}
+              variants={variants.map((v) => ({ id: v.id, label: v.sku ?? v.id }))}
+              canWrite={packingWrite.canWrite}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       <MarketplacePickerModal

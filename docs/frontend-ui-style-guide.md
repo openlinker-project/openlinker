@@ -179,13 +179,21 @@ Avoid:
 - over-rounded cards
 - decorative glow effects
 
+One exception: the brand glow behind the login page and the signed-in app (`DashboardGlow`, #4305). It is allowed because it stays behind content, at low intensity, and never competes with data:
+
+- two dim accent orbs (light 10% / 6%, dark 9% / 7% of the accent), with muted text over an orb's centre keeping 4.5:1;
+- it moves only by `transform` and does no layout work;
+- its pointer parallax is off for touch input, it breathes for about half a minute after a page change and then stops, so an idle page draws no frames, and it is fully still under reduced motion.
+
+Do not add a second glow or reuse this one as a highlight on a component.
+
 ### FE-001 Visual Correction
 
 The FE-001 baseline should move away from a dark SaaS concept-shot aesthetic and toward a light, enterprise e-commerce operations console.
 
 Corrective direction:
 
-- use a warm-neutral light base with restrained accent usage
+- use a cool-grey light base with restrained accent usage (warm hue 80 reversed by #4341)
 - reduce panel padding and decorative empty space
 - replace roadmap or product-planning content with operator-facing queues, health lists, and activity views
 - prefer tables, compact lists, and timelines over large descriptive cards
@@ -196,7 +204,8 @@ Corrective direction:
 The current visual system supersedes the monochrome stance from #371. The flat monochrome accent surfaced as the "doesn't feel like a designed product" complaint — #775 reintroduces a brand accent and rebuilds the palette on a perceptual model.
 
 - **Signal-orange accent** — `--accent-primary` is `oklch(68% 0.18 50)` in light, `oklch(72% 0.18 50)` in dark. Used sparingly: primary buttons, active-tab underline, KPI top-rule, pulsing live dot, focus rings, stepper done state, chip-active fill. Status hues remain reserved for status meaning.
-- **OKLCH-driven palette** — both themes share a single perceptual model. Warm neutrals in light (hue 80), cool neutrals in dark (hue 270).
+- **OKLCH-driven palette** — both themes share a single perceptual model. Cool-grey neutrals in both themes (light hue 260, dark hue 270).
+- **Cool greys and toned statuses (#4341, partial reversal of #775)** — PO decision for the pack bench v7 redesign (#4340): neutrals move from warm cream (hue 80) to cool grey (hue 260), status `-soft` / `-border` tones are barely tinted and warning moves from yellow (hue 85) to a low-chroma amber (hue 70), the signal-orange accent stays. Colour is left for status and the accent. New tokens: `--bg-selected`, `--ink` / `--on-ink`, `--ring-hairline`, `--elev-1..3` (ring plus shadow used instead of a border).
 - **Live reference** — navigate to `/dev/ui` in the running app (admin tree, hidden from nav). Three tabs: Brandbook (every token), Primitives (kitchen sink), Patterns (composed cockpit examples). Use it as the canonical visual reference.
 
 ## Theme Tokens
@@ -208,11 +217,11 @@ Light theme tokens (canonical source: `apps/web/src/index.css :root`):
 ```css
 :root,
 [data-theme='light'] {
-  /* Surfaces — warm-neutral OKLCH ramp (hue 80) */
-  --bg-canvas: oklch(99% 0.003 80);
-  --bg-shell: oklch(97.5% 0.004 80);
+  /* Surfaces — cool-grey OKLCH ramp (hue 260, #4341) */
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-shell: oklch(96.6% 0.003 260);
   --bg-surface: #ffffff;
-  --bg-surface-elevated: oklch(99% 0.003 80);
+  --bg-surface-elevated: #ffffff;
   --bg-surface-muted: oklch(96% 0.005 80);
   --bg-surface-hover: oklch(93% 0.006 80);
   --bg-muted: oklch(96% 0.005 80);
@@ -419,13 +428,34 @@ Use monospace for:
 
 Use the strict 4 px spacing scale via `var(--space-{n})` tokens (1=4 / 2=8 / 3=12 / 4=16 / 5=24 / 6=32 / 7=48 / 8=64). Avoid raw rem values where a token exists — keeps the grid honest at refactor time.
 
-Use restrained radii and avoid overly soft shapes. Canonical scale (#775):
+Radii come from one four-step scale, named by role. Pick the token by **what the element is**, never by how round it should look:
 
-- form controls + buttons: `var(--radius-md)` — 8 px
-- cards (KPI/metric, feedback-state, table container): `var(--radius-lg)` — 10 px
-- dialogs, toasts, dev-ui section surface: `var(--radius-xl)` — 14 px
-- pills, chips, channel-pill: `var(--radius-pill)` — 9999 px
-- status badges (mono+caps treatment): `var(--radius-sm)` — 6 px
+| Token | Value | Use for |
+|---|---|---|
+| `var(--radius-inner)` | 4 px | small parts inside a control: checkbox, kbd, swatch, chart mark, a focus ring hugging inline text |
+| `var(--radius-control)` | 6 px | anything clicked or typed into (button, input, select, chip, status badge, tab, menu item) and any box nested inside a card (callout, inline note, list row) |
+| `var(--radius-surface)` | 10 px | a standalone container: card, panel, table container, popover, dialog, drawer, toast, sheet |
+| `var(--radius-pill)` | 9999 px | only shapes round by nature: toggle track, progress bar, count bubble |
+
+The pack bench and automations (#4340) are drawn on a softer, larger scale and have their own roles. Use them only inside that family:
+
+| Token | Size | Use for |
+|---|---|---|
+| `var(--radius-kbd)` | 5 px | keyboard-shortcut caps |
+| `var(--radius-control-lg)` | 8 px | large selects and icon buttons |
+| `var(--radius-callout)` | 12 px | toasts, rule cards, attention callouts |
+| `var(--radius-panel)` | 14 px | side panels, suggestion and empty-state panels |
+| `var(--radius-dialog)` | 16 px | dialogs and blocking overlays |
+| `var(--radius-2xl)` | 18 px | the floating bench card, the phone-width stage |
+| `var(--radius-stage)` | 20 px | the packing stage and the lock card |
+
+`--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg` and `--radius-xl` (the size names v0.22.0 published) stay declared as deprecated aliases of `inner`, `control`, `control-lg`, `surface` and `panel`, at the same pixels, so a plugin stylesheet that reads them keeps its corners. They are declared in `libs/ui/src/styles/tokens.css`. `scripts/check-css-radius.mjs` rejects them inside `apps/web` and `libs/ui`.
+
+Every role points at a raw size step (`--radius-2` ... `--radius-20`). The steps exist so every radius that already shipped has an exact token; write a role, not a step. `scripts/check-css-radius.mjs` caps how many raw steps may appear (`RAW_STEP_BUDGET`), so the count can only go down.
+
+`0`, `50%` (circles), `1px` and `inherit` stay legal. A part that paints its own background inside a rounded container (a table header band, a card footer) takes the container's radius on its outer corners or is clipped by the container; it never shows a square corner inside a round one. `scripts/check-css-radius.mjs` (in `pnpm check:invariants`) fails the build on any other `border-radius` value, so the scale cannot drift back.
+
+Control heights use one ladder on the 4 px grid: `var(--control-h-xs)` 24 / `var(--control-h-sm)` 28 / `var(--control-h)` 32 / `var(--control-h-lg)` 40. A button and the field beside it take the same step. Chips and status badges keep at least `2px var(--space-2)` of padding.
 
 Recommended defaults:
 
@@ -483,14 +513,15 @@ Required implementation rules:
 - add or extend shared primitives before introducing page-specific one-off styling
 - narrow-viewport table-to-cards (#1784): where a dense mapping/config table must stay usable on small screens, opt the table into `.data-table--stackable` and add a `data-label` to each `<td>`. At `<= 640px` a scoped block collapses each row into a card (source cell as the heading; remaining cells stack under their `data-label`). Prefer this over a "desktop-only" banner — the mapping page dropped `DesktopOnlyBanner` for it. The rule is scoped to the modifier so the app-wide `DataTable` is untouched.
 
-Recommended CSS structure for `apps/web/src/index.css`:
+Where CSS lives and how it ranks (#4436):
 
-- tokens
-- base element defaults
-- layout primitives
-- shared component primitives
-- state modifiers
-- responsive overrides
+- A shared component's CSS lives next to it in `@openlinker/ui`: `libs/ui/src/components/<name>/<name>.css`. `libs/ui/src/styles/block-owners.json` says which component owns each BEM block.
+- Page and feature CSS lives in the app: `apps/web/src/styles/app/*.css`, imported in order by `apps/web/src/index.css`.
+- The cascade order is stated once, as layers: `@layer ol.tokens, ol.base, ol.components, app;`. App CSS always wins over the package, whatever the specificity, so restyle a component in its page context (`.orders-page .button`) without raising specificity.
+- CSS imported from a component file instead of `index.css` must wrap itself in `@layer app { ... }`. Unlayered CSS beats every layer.
+- `scripts/check-component-css-layers.mjs` (in `pnpm lint`) enforces the layer order, the imports, the lazy-CSS wrapper, and that no app rule styles a package component on its own.
+
+The layering rules and the known gaps are in `libs/ui/DESIGN.md`.
 
 Markup conventions:
 
@@ -529,7 +560,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 ### Controls (unstyled wrappers over native HTML)
 
 - `Button` — tones: `primary` (signal orange + `--text-on-primary`), `secondary` (surface + border), `ghost`, `danger`. Sizes via `className="button--{xs|sm|md|lg}"` (24 / 28 / 32 / 38 px). Icon-only via `button--icon`. Trailing keyboard shortcut affordance via `<span className="button__shortcut">⌘K</span>`.
-- `Input` / `Textarea` / native `Select` — 32 px height, `var(--radius-md)`. Invalid state via `aria-invalid` or the `invalid` prop (mirrors danger-tone focus ring).
+- `Input` / `Textarea` / native `Select` — 32 px height (`var(--control-h)`), `var(--radius-control)`. Invalid state via `aria-invalid` or the `invalid` prop (mirrors danger-tone focus ring).
 - Native `<input type="checkbox|radio">` — styled via `accent-color: var(--accent-primary)`. The form-controls rule excludes non-text input types so checkboxes keep their native 14 px size.
 - `FormField` — label + control + description + error wiring (`aria-invalid`, `aria-describedby`). **Two contracts** (#2435): a single control element (`Input`, `Select`, `Textarea`, or a wrapper that forwards `id` / `aria-*` to the native element) is cloned with the wiring, as always. Anything else — a fragment, an array, several controls on one row, a conditional that can render `null` — is rendered as-is and nothing is cloned; the one control the label and error belong to takes its props from `useFormFieldControl()`, called in a child component and spread onto it. A control wrapped in a `div` alongside a sibling is NOT a single control (the `div` would receive the props), so use a fragment instead. `/dev/ui` → Primitives → Form controls shows both.
 - `RangeNumberInput` — a bounded whole number as a restyled range slider (4 px `--border-default` track, accent fill, 16 px thumb, `--shadow-focus` ring on the thumb) beside a 6.5 rem number box, kept in step both ways. Drag and keyboard snap to a zero-anchored `step` grid (native `step` stays 1); typed out-of-range / empty text shows an inline error and leaves the slider alone until blur / Enter clamps it. An optional `marker` draws a "suggested" tick on the track and tints the fill past it in the warning tone. 44 px tall below 768 px. Never put `.control` on the range itself.
@@ -543,18 +574,20 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 
 ### Status & data surfaces
 
+- Bounded lists (list-overflow audit) - a list that grows with the tenant (one chip per connection, one row per connection or failure signature) never renders whole. `OverflowChips` (`shared/ui/overflow-list.tsx`) shows the first three chips and a `+N more` affordance styled like `CappedBadges`, which opens the full list in a popover; `CollapsibleList` is a native `<details>` with a count for a section that has room. Both show a `.list-search` box past 10 items. A client-side list uses `useClientList` with `ClientListSearch` / `ClientListPager`, which render the same `.list-search` and the same `ListPagination` as a server-paged list. `ListPagination variant="quiet"` is the secondary-button pager for a list inside a panel. `SearchableSelect` adds a filter box over a native `<select>` past 10 options. `DataTableSort` is the controlled-sort type for a page that sorts before it pages. A health or failure table (`.bounded-table`, the Insights panels) follows the `/dev/ui` Structured-error-list language on a `DataTable`: severity is a 3 px tone strip on the row's first cell, counts are plain mono numbers in the tone's ink rather than a pill in every row, row actions appear on hover or focus (always on a touch device), and a new tab, page or sort brings its rows in with one short stagger that `prefers-reduced-motion` switches off.
 - `StatusBadge` — tones: `success` / `warning` / `error` / `info` / `review` / `neutral`. Dot + text; never color alone.
 - `MetricCard` — label + value + hint + optional sparkline. Severity-tinted via `--kpi--error` / `--kpi--warning` modifiers when the metric carries operational alarm.
 - `KeyValueList` — definition list with `120px auto` grid, monospace values where appropriate, inline copy-to-clipboard buttons on hover.
-- `DetailSection` (#3096) — one card on a detail page: `--border-default`, `--radius-lg`, `--shadow-xs`, `--bg-surface`, 20 × 24 px inset, and a 12 px / 700 uppercase `--text-muted` title. `tone="hero"` (22 × 24 px) and `tone="actions"` (18 × 24 px) are the mockups' other two insets. Carries no outer margin — the parent stack's `gap` spaces the cards. Distinct from the order page's older unboxed `.detail-section` wrapper.
+- `DetailSection` (#3096) — one card on a detail page: `--border-default`, `--radius-surface`, `--shadow-xs`, `--bg-surface`, 20 × 24 px inset, and a 12 px / 700 uppercase `--text-muted` title. `tone="hero"` (22 × 24 px) and `tone="actions"` (18 × 24 px) are the mockups' other two insets. Carries no outer margin — the parent stack's `gap` spaces the cards. Distinct from the order page's older unboxed `.detail-section` wrapper.
 - `KpiGrid` + `KpiCard density="compact"` (#3096) — a wrapping row of KPI cards on grid tracks (`repeat(auto-fit, minmax(160px, 1fr))`) at the mockups' metric-card scale (16 px inset, 28 px value), for operational boards; the default density stays the Insights headline scale.
 - `AccessDeniedState` / `QueryErrorState` (#3096) — a 403 renders as a fact about the session's role, `role="status"`, with no Retry; `QueryErrorState` picks it, a not-found or the ordinary error-with-Retry from one failed read.
 - `Alert density="compact"` (#3096) — the mockups' in-card banner (`.hold-banner`): 8 px radius, 13 × 15 px inset, no inset rule, a 14 px title in the tone's own ink. For a notice that sits inside a card.
 - `EntityLabel` — **name-first resolver** that takes an internal UUID + entity type and renders human name + monospace ID + copy button. Consumes `useConnectionsQuery` / `useCustomersQuery` / etc. Used on every list row and detail heading where an internal UUID would otherwise leak. `nameTitle` overrides the `title` on the rendered name — pass it whenever the caller SHORTENS what it hands to `name`, or the tooltip shows the shortened form and the full value becomes unreachable to a sighted user (#2089). `copyLabel` / `copiedLabel` mirror `CopyableId`'s and must name what Copy actually writes, which is always the `id`. The copy button also carries `title={id}` so a sighted operator can see the target on a row whose visible identity is something else — deliberately the raw id rather than a mirror of the accessible name, which would make `title` the accessible *description* of a control that already has that string as its name (#2091). `showCopy` (default `true`) suppresses the built-in copy button for a composite that pairs the label with its own copy affordance, so one id never grows two copy controls (#2027). The id-shortening rule is exported as `shortenId(id)` from `shared/ui` so such a composite reuses the exact algorithm instead of growing a second one.
 - `CopyableId` — monospace id + copy button. `copyLabel` / `copiedLabel` override the copy button's accessible name, which otherwise defaults to `Copy {id}` and is read out as a spelled-out UUID; a caller that can resolve the id to something human should pass it (`"Copy connection ID for Erli Demo"`, #1996).
+- `CopyButton` — the ONE copy-to-clipboard control (#4317); every other copy affordance is built on it and on `useCopy` (`shared/hooks/use-copy.ts`), so no file outside the hook calls `navigator.clipboard`. A flat mono chip (`--radius-control`, `--border-default`): the value, or any node such as a link, then a hairline and a small copy cell. Only the cell copies, so a link inside the chip keeps navigating. Hover or focus warms the cell to the accent and fades the `Copy` label in as an absolutely positioned overlay over the end of the value - it must never change the chip's width, or the table around it reflows. Copying sweeps a `--status-success-soft` fill across the text, draws a tick and swaps the label to `Copied`. `compact` keeps the icon cell only (narrow cells, e.g. the orders Order column), `labelAlways` keeps the label open (the one-time MCP token reveal), `variant="icon"` is the bare cell (bench). A refused clipboard write is reported through `onFailure`, never shown as `Copied`.
 - `ConnectionCell` (`features/connections`) — the standard table cell for a connection reference: an optional leading `adornment` + resolved name + shortened, copyable id + an attention-only status note, driven by **one batched `useConnectionsQuery` for the whole page**. The identity is pluggable and per-page: a `channel` renders the cell's first line as a `ConnectionChip` where the platform is the point (Products, #3670), an `adornment` such as a `ConnectionDot` where a carrier is (Shipments), nothing where a dedicated Channel column already carries it (Listings). Never resolve a connection per row (#1996/#2027). Its `connection` prop distinguishes `undefined` (still loading) from `null` (resolved, not found) — coalesce with `?? null` at the call site or a per-row fetch is silently reinstated.
 
-- `ConnectionChip` (`features/connections`, #3670, reversed by #4232) — a connection's channel as ONE clickable chip, the only component that should render connection identity as a chip. **At rest the face shows the name the operator gave the connection** (`e-box`), because two connections of one platform look identical otherwise; a sandbox connection adds a small `SANDBOX` tag on the face so it never reads like its production twin. **The integration slides out on hover or keyboard focus** (`Shoper`, `Allegro (sandbox)`), absolutely positioned so the row never reflows. The face name is capped at 15 rem with an ellipsis and the full text stays in the native `title` (`{name} - {platform}`); the accessible name is name first (`{name}, {platform}`). With no platform label the chip is the name alone. On a device with no hover both parts render statically. A surface that already prints the connection name beside the chip (the Insights connection-health and system-health tables) passes `lead="platform"` to keep the platform on the face rather than show the name twice - use it only for that case.
+- `ConnectionChip` (`features/connections`, #3670, reversed by #4232) — a connection's channel as ONE clickable chip, the only component that should render connection identity as a chip. **At rest the face shows the name the operator gave the connection** (`e-box`), because two connections of one platform look identical otherwise; a sandbox connection adds a small `SANDBOX` tag on the face so it never reads like its production twin. **The integration slides out on hover or keyboard focus** (`Shoper`, `Allegro (sandbox)`), absolutely positioned so the row never reflows. The face name is capped at 15 rem with an ellipsis and the full text stays in the native `title` (`{name} - {platform}`); the accessible name is name first (`{name}, {platform}`). With no platform label the chip is the name alone. On a device with no hover both parts render statically. A surface that already prints the connection name beside the chip passes `lead="platform"` to keep the platform on the face rather than show the name twice - use it only for that case. The Insights connection-health and system-health tables no longer do: the chip IS the name cell there, so it leads with the name like everywhere else.
 - `OrderIdentityCell` (`features/orders`) — the standard table cell for an order reference on any list that shows one: 24 px `ProductThumbnail` + the marketplace order number (shortened past 18 chars, falling back to `shortenId` of the internal id) + first item name and a `+N` line-item chip. Copy writes the **internal** id and says so; the full order number is the line's `title`. Fed from the `orderSummary` projection (#1995) on Shipments and Invoices; `/orders` adopted it in #2091.
 - `ProductThumbnail` — 24 px (`sm`) / 32 px (`md`) square with a 6 px radius over `--bg-surface-muted`. Renders the product image (`loading="lazy"`, `decoding="async"`) when `src` is provided, otherwise a monospace first-letter placeholder derived from `name`; falls back to the placeholder on image load error. `alt=""` by default so it stays decorative next to an adjacent name label (`aria-hidden` set on the wrapper); callers pass an explicit `alt` when the thumbnail is the sole label. **Always render a `ProductThumbnail` when a product appears in a list/row** — the placeholder keeps row heights stable while images load and doubles as a visual affordance that the row is a product.
 - `RichTextEditor` — WYSIWYG description editor over Tiptap. Its toolbar, document schema and byte counter are all **derived from the destination's declared `DescriptionFormat`** (ADR-046), fetched per connection: a bold button exists because the destination declared `<b>`, and a byte counter appears only where the destination declared a cap. Before the declaration arrives it renders a loading surface (`aria-busy`, with no toolbar at all) — never a default toolbar. A control whose tag the destination *rewrites* (Allegro rewrites italic to bold) carries a lossy note so the operator is not surprised by what publishes. Also exposes a source (HTML) mode; leaving it commits on the toggle. Wires `aria-invalid` / `aria-describedby` like every other control primitive.
@@ -688,6 +721,7 @@ Defaults (FE-002):
 | Analytics KPI card (`.status-strip--analytics .kpi-card`, #1990) | auto, ~152 px | Documented carve-out — the six-card sales strip stacks a headline+metric+delta block on top of one-or-more qualifier rows pinned to the card floor by a hairline, provably taller than the ~96 px default. See the carve-out note below. |
 | Status banner | auto, ~64 px | Icon + title + message + actions. |
 | Fulfilment worklist row (`.fulfilment-worklist-row`, #2410) | auto, ~52 px | Documented carve-out — a two-line identity stack (task id + order id) beside status, a line counter and the server-supplied action strip. See the carve-out note below. |
+| `CollapsibleList` summary (`.overflow-accordion__summary`) | `36 px` | Same as a `DataTable` row, so a folded list sits flush in a table-density surface. |
 | Analytics trust-header row (`.trust-header__row`) | auto, ~52 px | `var(--space-3) var(--space-4)` padding. Per-connection freshness list, denser than a status banner because it repeats per row. Collapses to one column, auto height on mobile. |
 | Who-decides question row (`.who-decides-row`, #2354) | auto, ~76 px | Documented **non-`DataTable`** carve-out — question + answer + why-line + optional extras + badge. See the carve-out below. |
 | Sales-document market row (`.sales-document-market-row`, #2540) | `4.25 rem` min | Settings list row, not a `DataTable` row. Status dot + market identity (name + meta line) + outcome (headline + optional reason line) + one action, in a 4-column grid; the floor keeps a one-line row the same height as a row carrying a reason, so the list does not step as rows resolve. Collapses to a single column, auto height below 768 px. |
@@ -860,7 +894,7 @@ Registered selection-row surfaces:
 | `.offer-product-picker__prow-main` / `__vrow` (#1754/#1779) | auto, ≥ 44 px | thumbnail + two text lines; checkbox tap target |
 | `.category-search-results__item` (#2075) | `min-height: 44px` | category name + its root→leaf breadcrumb + a Select action, in the category pickers' search results |
 
-The category-search row takes the same `≥ 44 px` tap-target floor and, below 767 px, **stacks** (`flex-direction: column`) rather than truncating: the breadcrumb is the only thing that makes a hit from an unvisited branch intelligible, so squeezing it to keep one line would defeat the row's purpose. It shares `var(--radius-sm)` with `.bulk-editor__catpick-item`, the drill-down row it swaps places with in the same modal slot.
+The category-search row takes the same `≥ 44 px` tap-target floor and, below 767 px, **stacks** (`flex-direction: column`) rather than truncating: the breadcrumb is the only thing that makes a hit from an unvisited branch intelligible, so squeezing it to keep one line would defeat the row's purpose. It shares `var(--radius-control)` with `.bulk-editor__catpick-item`, the drill-down row it swaps places with in the same modal slot.
 
 ### Saved views styling (#4241)
 

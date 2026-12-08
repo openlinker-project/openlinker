@@ -13,10 +13,8 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { FieldArrayWithId, UseFieldArrayReturn, UseFormReturn } from 'react-hook-form';
 import { formatPlural, interpolate, useFormat, useLocale, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button, EASE_OUT, Input, SNAPPY_SPRING } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
-import { Input } from '../../../shared/ui/input';
-import { EASE_OUT, SNAPPY_SPRING } from '../../../shared/ui/motion-presets';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { VariantThumbnail } from '../../products';
 import {

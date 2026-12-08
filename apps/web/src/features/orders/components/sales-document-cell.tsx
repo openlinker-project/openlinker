@@ -29,8 +29,8 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
-import { DocumentKindGlyph, type DocumentKind } from '../../../shared/ui/document-kind-glyph';
+import { DocumentKindGlyph, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
+import type { DocumentKind } from '@openlinker/ui';
 import {
   interpolate,
   useFormat,

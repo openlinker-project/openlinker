@@ -166,6 +166,42 @@ module.exports = {
       },
     },
     {
+      // @openlinker/ui (#4436): the design system the app is built from. Same
+      // browser/JSX setup and the same syntax restrictions as the app's own
+      // code, and it may not reach back into the app - the dependency points
+      // from apps/web to the package, never the other way.
+      files: ['libs/ui/**/*.{ts,tsx}'],
+      env: {
+        browser: true,
+      },
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+      rules: {
+        '@typescript-eslint/no-redundant-type-constituents': 'off',
+        '@typescript-eslint/no-unsafe-argument': 'off',
+        '@typescript-eslint/no-unsafe-assignment': 'off',
+        '@typescript-eslint/no-unsafe-call': 'off',
+        '@typescript-eslint/no-unsafe-member-access': 'off',
+        '@typescript-eslint/no-unsafe-return': 'off',
+        '@typescript-eslint/require-await': 'off',
+        'no-restricted-syntax': ['error', ...WEB_RESTRICTED_SYNTAX],
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/apps/web/**', '@openlinker/web', '@openlinker/web/*'],
+                message: '@openlinker/ui must not import from the app. Take what the component needs as a prop, or move the helper into the package.',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Layer boundary: shared/ must not import from higher layers.
       // Exception: shared/auth/ is exempt from the fetch restriction (see override below).
       files: ['apps/web/src/shared/**/*.{ts,tsx}'],
@@ -234,6 +270,8 @@ module.exports = {
       //     return page's pre-fill for the shared `CorrectionLineGrid` (#3090)
       //   - `IssueInvoiceOptions` — `InvoiceIssueOptionsProps.value` (DEF-20), the
       //     per-issue options a provider plugin collects and the host sends.
+      //   - `Shipment` — `shipmentDetailsSection` slot props (#4326), the carrier-specific
+      //     facts a shipping plugin renders on the order's label card.
       // Each is a deliberate pinhole. Hoisting all of them into `shared/types/`
       // would invert the dependency direction and inflate `shared/` with
       // feature-private surface — keeping the exemption narrow + explicit
@@ -247,9 +285,9 @@ module.exports = {
               {
                 group: ['**/features/**', '**/pages/**', '**/app/**'],
                 importNamePattern:
-                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$).+',
+                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$|Shipment$).+',
                 message:
-                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions) from features/app. All other feature/app imports remain banned.',
+                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions, Shipment) from features/app. All other feature/app imports remain banned.',
               },
             ],
           },
@@ -540,6 +578,15 @@ module.exports = {
             ],
           },
         ],
+      },
+    },
+    {
+      // Design-book stories (#4436): each export is a CSF render fixture whose
+      // return type is JSX by construction. Annotating dozens of them adds noise
+      // and catches nothing; the rule stays on for every component file.
+      files: ['libs/ui/src/**/*.stories.tsx'],
+      rules: {
+        '@typescript-eslint/explicit-function-return-type': 'off',
       },
     },
     {
@@ -842,6 +889,7 @@ module.exports = {
         'libs/integrations/shoper/**/*.ts',
         'libs/integrations/amazon/**/*.ts',
         'libs/integrations/shopify/**/*.ts',
+        'libs/integrations/furgonetka/**/*.ts',
         // #2390 / ADR-055: `libs/oms` ships no HTTP client by design — the
         // OL-OMS answers from OpenLinker's own tables. Banned here (and
         // scanned by scripts/check-outbound-http.mjs) so that stays enforced.
@@ -1082,10 +1130,11 @@ module.exports = {
         'apps/web/src/pages/**/*.tsx',
         'apps/web/src/plugins/**/*.tsx',
         'apps/web/src/shared/**/*.tsx',
+        'libs/ui/src/**/*.tsx',
       ],
       // `pages/dev-ui` is the hidden design-system route (`/dev/ui`): its text
       // describes components to developers and is never shown to an operator.
-      excludedFiles: ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
+      excludedFiles: ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
       plugins: ['i18next'],
       rules: {
         'i18next/no-literal-string': [

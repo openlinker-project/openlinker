@@ -33,6 +33,10 @@ export const FULFILLMENT_HANDSHAKE_SERVICE_TOKEN = Symbol('IFulfillmentHandshake
 /** Progress ingress (#2400). `FulfillmentProgressService` binds here. */
 export const FULFILLMENT_PROGRESS_SERVICE_TOKEN = Symbol('IFulfillmentProgressService');
 
+/** Packing-step ticks (#4371). Repository port is intra-context; the service is the seam. */
+export const FULFILLMENT_STEP_TICK_REPOSITORY_TOKEN = Symbol('FulfillmentStepTickRepositoryPort');
+export const FULFILLMENT_STEP_TICK_SERVICE_TOKEN = Symbol('IFulfillmentStepTickService');
+
 /** At-most-once progress claim (#2400). Intra-context; not on the barrel's port surface. */
 export const FULFILLMENT_PROGRESS_CLAIM_REPOSITORY_TOKEN = Symbol(
   'FulfillmentProgressClaimRepositoryPort'

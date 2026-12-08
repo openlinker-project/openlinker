@@ -26,13 +26,7 @@
  * @module plugins/eparagony/components
  */
 import { useMemo, type ReactElement } from 'react';
-import { FieldError } from '../../../shared/ui/field-error';
-import { FormField } from '../../../shared/ui/form-field';
-import { InlineDisclosure } from '../../../shared/ui/inline-disclosure';
-import { Infotip } from '../../../shared/ui/infotip';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Select } from '../../../shared/ui/select';
+import { FieldError, FormField, Infotip, InlineDisclosure, Input, SegmentedControl, Select } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import {
   EPARAGONY_DEFAULT_PAYMENT_FORM,

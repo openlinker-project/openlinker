@@ -26,7 +26,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { OrderDeliveryRider } from '../api/orders.types';
 import type { DeliveryOutcome } from '../lib/delivery-outcome';
 import type { DeliveryOwner } from '../lib/delivery-owner';

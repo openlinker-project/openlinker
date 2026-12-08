@@ -10,6 +10,7 @@
  */
 import type { IFulfillmentRelayGateService } from '@openlinker/core/fulfillment';
 
+import type { IOrderShippingNoticeService } from '../../interfaces/order-shipping-notice.service.interface';
 import type { IOrderLifecycleRelayService } from '../../interfaces/order-lifecycle-relay.service.interface';
 import {
   FULFILLMENT_DISPATCH_RELAY_ORIGIN,
@@ -21,6 +22,7 @@ const intent = { kind: 'dispatch', workId: 'ol_fulfillmentwork_1' } as const;
 describe('FulfillmentDispatchRelayService', () => {
   let gate: jest.Mocked<IFulfillmentRelayGateService>;
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
+  let notice: jest.Mocked<IOrderShippingNoticeService>;
   let service: FulfillmentDispatchRelayService;
 
   beforeEach(() => {
@@ -29,7 +31,12 @@ describe('FulfillmentDispatchRelayService', () => {
       releaseDispatch: jest.fn(),
     } as unknown as jest.Mocked<IFulfillmentRelayGateService>;
     relay = { relay: jest.fn() } as unknown as jest.Mocked<IOrderLifecycleRelayService>;
-    service = new FulfillmentDispatchRelayService(gate, relay);
+    notice = {
+      markPending: jest.fn(),
+      recordResults: jest.fn(),
+      markRetrying: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<IOrderShippingNoticeService>;
+    service = new FulfillmentDispatchRelayService(gate, relay, notice);
 
     gate.claimDispatch.mockResolvedValue({
       status: 'claimed',
@@ -48,8 +55,10 @@ describe('FulfillmentDispatchRelayService', () => {
       originConnectionId: FULFILLMENT_DISPATCH_RELAY_ORIGIN,
       authoredByConnectionId: 'threepl-conn',
       event: { type: 'dispatched' },
+      recordShippingNotice: true,
     });
     expect(gate.releaseDispatch).not.toHaveBeenCalled();
+    expect(notice.markRetrying).not.toHaveBeenCalled();
   });
 
   it('releases the claim when every target REJECTED — the failure production actually produces', async () => {
@@ -61,6 +70,22 @@ describe('FulfillmentDispatchRelayService', () => {
 
     expect(result.status).toBe('released');
     expect(gate.releaseDispatch).toHaveBeenCalledWith('ol_fulfillmentwork_1');
+    // The claim went back, so the sweep retries: that is the only time "retry" is shown (#4384).
+    expect(notice.markRetrying).toHaveBeenCalledWith('ol_order_1', ['allegro-conn']);
+  });
+
+  it('does not mark a retry when the result is mixed and the claim is kept', async () => {
+    relay.relay.mockResolvedValue({
+      targets: [
+        { connectionId: 'allegro-conn', outcome: 'rejected', detail: '422' },
+        { connectionId: 'ps-conn', outcome: 'applied' },
+      ],
+    });
+
+    await service.relayDispatch(intent);
+
+    expect(gate.releaseDispatch).not.toHaveBeenCalled();
+    expect(notice.markRetrying).not.toHaveBeenCalled();
   });
 
   it('releases the claim when every target is the TRANSIENT adapter-unresolved', async () => {

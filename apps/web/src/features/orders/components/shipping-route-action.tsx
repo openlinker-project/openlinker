@@ -18,7 +18,7 @@ import { useState, type ReactElement } from 'react';
 
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useConnectionsQuery } from '../../connections';
 import { RoutingDialog } from '../../mappings';
@@ -40,7 +40,7 @@ interface ShippingRouteActionProps {
    * `rider` renders the delivery rider banner's own button style, so the
    * action sits in that banner like the Connect / Enable links beside it.
    */
-  appearance?: 'button' | 'rider';
+  appearance?: 'button' | 'rider' | 'card-primary';
 }
 
 export function ShippingRouteAction({
@@ -68,7 +68,16 @@ export function ShippingRouteAction({
   return (
     <>
       <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-        {appearance === 'rider' ? (
+        {appearance === 'card-primary' ? (
+          <button
+            type="button"
+            className="card-actions__btn card-actions__btn--primary"
+            disabled={write.demoReadOnly}
+            onClick={() => setOpen(true)}
+          >
+            {label}
+          </button>
+        ) : appearance === 'rider' ? (
           <button
             type="button"
             className="delivery-rider-banner__button"

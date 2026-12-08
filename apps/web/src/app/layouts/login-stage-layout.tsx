@@ -41,7 +41,7 @@ import { BENCH_PATH, resolveSessionSurface } from '../../shared/auth/session-sur
 import { useSession } from '../../shared/auth/use-session';
 import { useLocale, useMessages } from '../../shared/i18n';
 import { resolveNextPath } from '../../shared/lib/resolve-next-path';
-import { LoadingState } from '../../shared/ui/feedback-state';
+import { LoadingState } from '@openlinker/ui';
 import { useToast } from '../../shared/ui/toast-provider';
 import { LoginBackdrop } from './login-backdrop';
 

@@ -39,7 +39,10 @@ export function BenchConnectivityIndicator(): ReactElement {
       title={copy.detail}
     >
       <span className="bench-conn__dot" aria-hidden="true" />
+      {/* The phone shows the short form (the bar has no room for "scans
+          paused"); CSS swaps the two so there is one reading at any width. */}
       <span className="bench-conn__label">{copy.label}</span>
+      <span className="bench-conn__short">{copy.short}</span>
     </span>
   );
 }

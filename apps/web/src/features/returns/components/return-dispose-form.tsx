@@ -28,13 +28,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { z } from 'zod/v4';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, FormErrorSummary, FormField, Input, SegmentedControl, Textarea } from '@openlinker/ui';
 import { BundleReturnPicker } from './bundle-return-picker';
 import { usePlural, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { outstandingToDispose } from '../lib/return-line-quantities';

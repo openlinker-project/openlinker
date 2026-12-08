@@ -1,17 +1,13 @@
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import type { Connection, ConnectionFilters, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { canArchive } from '../../features/connections/api/connections.types';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { Button, DataTable, EmptyState, ErrorState, Input, ListPagination, LoadingState, PageLayout, Select, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { useTableSort } from '../../shared/ui/use-table-sort';
-import { ErrorState, LoadingState, EmptyState } from '../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Button } from '../../shared/ui/button';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Select } from '../../shared/ui/select';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { captureDemoEvent } from '../../features/demo';
@@ -23,6 +19,8 @@ import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n
 import { describeApiError } from '../../shared/api/describe-api-error';
 
 type PageCopy = ResolvedCopy<Messages['connections']>['connectionsListPage'];
+
+const PAGE_SIZE = 20;
 
 const CONNECTION_STATUSES = ['active', 'disabled', 'error', 'needs_reauth', 'archived'] as const;
 
@@ -179,6 +177,37 @@ export function ConnectionsListPage(): ReactElement {
 
   const query = useConnectionsQuery(filters);
 
+  // The API returns a bare array, so search and paging are client-side. Both
+  // live in the URL like the sibling lists, and either one resets the other.
+  const search = searchParams.get('search') ?? '';
+  const rawOffset = Number(searchParams.get('offset') ?? '0');
+  const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+  const allRows = query.data ?? [];
+  const matchedRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter((c) =>
+      [c.name, c.id, c.platformType, resolvePlatformLabel(plugins, c), c.adapterKey ?? '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [allRows, search, plugins]);
+  const pageOffset = offset >= matchedRows.length ? 0 : offset;
+  const pageRows = matchedRows.slice(pageOffset, pageOffset + PAGE_SIZE);
+
+  function setOffset(next: number): void {
+    setSearchParams((prev) => {
+      const n = new URLSearchParams(prev);
+      if (next > 0) n.set('offset', String(next));
+      else n.delete('offset');
+      return n;
+    });
+  }
+  useEffect(() => {
+    if (offset !== pageOffset) setOffset(pageOffset);
+  }, [offset, pageOffset]);
+
   function handleFilterChange(key: string, value: string): void {
     captureDemoEvent('demo_connections_filtered', { filter: key, value });
     setSearchParams((prev) => {
@@ -188,6 +217,7 @@ export function ConnectionsListPage(): ReactElement {
       } else {
         next.delete(key);
       }
+      next.delete('offset');
       return next;
     });
   }
@@ -197,11 +227,13 @@ export function ConnectionsListPage(): ReactElement {
       const next = new URLSearchParams(prev);
       next.delete('platformType');
       next.delete('status');
+      next.delete('search');
+      next.delete('offset');
       return next;
     });
   }
 
-  const filtersActive = Boolean(filters.platformType || filters.status);
+  const filtersActive = Boolean(filters.platformType || filters.status || search.trim());
 
   return (
     <PageLayout
@@ -219,6 +251,13 @@ export function ConnectionsListPage(): ReactElement {
       {/* Filters */}
       <div className="toolbar">
         <div className="toolbar__group">
+          <Input
+            type="search"
+            aria-label={copy.filters.searchLabel}
+            placeholder={copy.filters.searchPlaceholder}
+            value={search}
+            onChange={(e) => { handleFilterChange('search', e.target.value); }}
+          />
           <Select
             aria-label={copy.filters.platform}
             value={platformType}
@@ -256,7 +295,7 @@ export function ConnectionsListPage(): ReactElement {
             <Button onClick={() => { void query.refetch(); }}>{common.retry}</Button>
           }
         />
-      ) : (query.data ?? []).length === 0 ? (
+      ) : matchedRows.length === 0 ? (
         <EmptyState
           title={copy.empty.title}
           message={
@@ -275,11 +314,12 @@ export function ConnectionsListPage(): ReactElement {
           }
         />
       ) : (
+        <>
         <DataTable
           caption={copy.caption}
           columns={columns}
           rowKey={(connection) => connection.id}
-          rows={query.data ?? []}
+          rows={pageRows}
           rowHref={(connection) => `/connections/${connection.id}`}
           sort={sort}
           onSortChange={setSort}
@@ -300,6 +340,19 @@ export function ConnectionsListPage(): ReactElement {
               : undefined,
           }}
         />
+        {matchedRows.length > PAGE_SIZE ? (
+          <ListPagination
+          variant="quiet"
+            offset={pageOffset}
+            limit={PAGE_SIZE}
+            rowCount={pageRows.length}
+            total={matchedRows.length}
+            totalState="known"
+            showTotalLoader={false}
+            onOffsetChange={setOffset}
+          />
+        ) : null}
+        </>
       )}
     </PageLayout>
   );

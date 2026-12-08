@@ -310,6 +310,10 @@ function buildQuery(
   if (filters?.paymentNotSent !== undefined) {
     params.set('paymentNotSent', String(filters.paymentNotSent));
   }
+  // #4440 - a list of payment states, comma-separated.
+  if (filters?.paymentStatus && filters.paymentStatus.length > 0) {
+    params.set('paymentStatus', filters.paymentStatus.join(','));
+  }
   // #2997 — boolean, same `!== undefined` guard: `false` ("exclude packed
   // orders") is a real predicate.
   if (filters?.packed !== undefined) {

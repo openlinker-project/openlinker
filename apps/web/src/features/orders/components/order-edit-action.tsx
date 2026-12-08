@@ -17,7 +17,7 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -41,6 +41,8 @@ export interface OrderEditActionProps {
   acceptedWork: boolean;
   /** The parcel is on its way: only the discount can still be edited. */
   shipped?: boolean;
+  /** The order's products are not matched yet: the server refuses every edit (#4517). */
+  notReady?: boolean;
   /** The order is already in a terminal state, so no action is offered. */
   terminal: boolean;
   /** A change (an open cancel request) is already waiting for the channel. */
@@ -54,6 +56,7 @@ export function OrderEditAction({
   amending,
   packed,
   shipped = false,
+  notReady = false,
   ...dialogProps
 }: OrderEditActionProps): ReactElement | null {
   const copy = useMessages('orders').orderEditAction;
@@ -83,7 +86,9 @@ export function OrderEditAction({
       <OrderEditDialog
         open={open}
         onOpenChange={setOpen}
-        predictedRefusal={packed ? 'ORDER_PACKED' : shipped ? 'ORDER_ALREADY_SHIPPED' : null}
+        predictedRefusal={
+          packed ? 'ORDER_PACKED' : notReady ? 'ORDER_NOT_READY' : shipped ? 'ORDER_ALREADY_SHIPPED' : null
+        }
         {...dialogProps}
       />
     </>

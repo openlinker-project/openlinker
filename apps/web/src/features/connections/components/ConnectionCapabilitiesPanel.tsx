@@ -34,17 +34,18 @@ import {
 } from '../lib/capability-metadata';
 import { MCP_TOOL_CAPABILITIES, useMcpConnectionChangeHint } from '../../mcp-tokens';
 import { AccessGate } from '../../../shared/ui/access-gate';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, Switch } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { CapabilityName } from './capability-name';
+import { OwnShopPackingSection } from './own-shop-packing-section';
 
 interface ConnectionCapabilitiesPanelProps {
   connection: Connection;
   /** Shows the roles without letting them be toggled (a connection managed from its own settings page). */
   readOnly?: boolean;
+  /** OpenLinker routes orders: opens the own-shop packing question under "Order source" (#4452). */
+  omsRoutingOn?: boolean;
 }
 
 const CORE_CAPABILITY_SET = new Set<string>(CORE_CAPABILITY_VALUES);
@@ -104,6 +105,7 @@ function salesDocumentKind(
 export function ConnectionCapabilitiesPanel({
   connection,
   readOnly = false,
+  omsRoutingOn = false,
 }: ConnectionCapabilitiesPanelProps): ReactElement {
   const copy = useMessages('connections').connectionCapabilitiesPanel;
   const format = useFormat();
@@ -252,21 +254,6 @@ export function ConnectionCapabilitiesPanel({
         </AccessGate>
       ) : null}
 
-      {supported.length > 0 ? (
-        <div className="capability-list__pills" aria-label={copy.supported}>
-          {supported.map((capability) => (
-            <StatusBadge
-              key={`pill-${capability}`}
-              tone={enabled.has(capability) ? 'success' : 'neutral'}
-              withDot
-              compact
-            >
-              {capability}
-            </StatusBadge>
-          ))}
-        </div>
-      ) : null}
-
       {supported.length === 0 ? (
         <p className="muted-text">{copy.none}</p>
       ) : (
@@ -278,30 +265,46 @@ export function ConnectionCapabilitiesPanel({
             // pair with a 400, so keep the invalid state unreachable here.
             const conflict = getCapabilityConflict(enabled, capability);
             const isBlocked = conflict !== null && !isChecked;
+            // #4452 - an unticked catalogue role on a shop that brings in orders
+            // is a choice, not a fault: its row says what that means.
+            const catalogueElsewhere =
+              capability === 'ProductMaster' && !isChecked && enabled.has('OrderSource');
             return (
               <li
                 key={capability}
-                className="capability-list__item"
+                className="capability-list__item capability-list__item--switch"
                 data-testid={capabilityRowTestId(capability)}
               >
-                <label htmlFor={id} className="capability-list__label">
-                  <input
-                    id={id}
-                    type="checkbox"
-                    data-testid={capabilityToggleTestId(capability)}
-                    checked={isChecked}
-                    disabled={
-                      readOnly || isBlocked || pending === capability || updateMutation.isPending
-                    }
-                    onChange={(e) => void handleToggle(capability, e.target.checked)}
-                  />
-                  <CapabilityName capability={capability} />
-                </label>
-                <p className="capability-list__help muted-text">
-                  {isBlocked && conflict
-                    ? capabilityConflictMessage(conflict)
-                    : CAPABILITY_HELP[capability]}
-                </p>
+                {/* A role reads as a switch with what it does, not a checkbox
+                    beside a technical name (#4451). */}
+                <div className="capability-list__text">
+                  <span id={`${id}-label`} className="capability-list__label">
+                    <CapabilityName capability={capability} />
+                  </span>
+                  <p
+                    className="capability-list__help muted-text"
+                    data-testid={catalogueElsewhere ? 'capability-catalogue-elsewhere' : undefined}
+                  >
+                    {isBlocked && conflict
+                      ? capabilityConflictMessage(conflict)
+                      : catalogueElsewhere
+                        ? interpolate(copy.catalogueElsewhereHelp, { connection: connection.name })
+                        : CAPABILITY_HELP[capability]}
+                  </p>
+                  {capability === 'OrderSource' && !readOnly ? (
+                    <OwnShopPackingSection connection={connection} omsRoutingOn={omsRoutingOn} />
+                  ) : null}
+                </div>
+                <Switch
+                  id={id}
+                  aria-labelledby={`${id}-label`}
+                  data-testid={capabilityToggleTestId(capability)}
+                  checked={isChecked}
+                  disabled={
+                    readOnly || isBlocked || pending === capability || updateMutation.isPending
+                  }
+                  onCheckedChange={(next) => void handleToggle(capability, next)}
+                />
               </li>
             );
           })}

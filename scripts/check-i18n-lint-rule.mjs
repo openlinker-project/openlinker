@@ -57,10 +57,12 @@ const EXPECTED_SCOPE = [
   'apps/web/src/pages/**/*.tsx',
   'apps/web/src/plugins/**/*.tsx',
   'apps/web/src/shared/**/*.tsx',
+  'libs/ui/src/**/*.tsx',
 ];
 // The only files left out: tests, copy files and the developer-only `/dev/ui`
 // route. A new entry here is a folder that operators read and nobody checks.
-const EXPECTED_EXCLUDED = ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'];
+// Stories are design-book fixtures with demo copy, never operator UI.
+const EXPECTED_EXCLUDED = ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'];
 const actualScope = globs(override.files);
 if (JSON.stringify([...actualScope].sort()) !== JSON.stringify([...EXPECTED_SCOPE].sort())) {
   fail(
@@ -85,23 +87,24 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const webFiles = walk(join(ROOT, 'apps', 'web', 'src'));
+// The shared components live in @openlinker/ui, so both trees count.
+const webFiles = [...walk(join(ROOT, 'apps', 'web', 'src')), ...walk(join(ROOT, 'libs', 'ui', 'src'))];
 
 // 1. Every `files` glob must match something, and `excludedFiles` must too.
 for (const key of ['files', 'excludedFiles']) {
   for (const glob of globs(override[key])) {
     const matcher = new Minimatch(glob, { matchBase: !glob.includes('/') });
     if (!webFiles.some((file) => matcher.match(file))) {
-      fail(`${key} glob "${glob}" matches no file under apps/web/src (a typo switches the rule off)`);
+      fail(`${key} glob "${glob}" matches no file under apps/web/src or libs/ui/src (a typo switches the rule off)`);
     }
   }
 }
 
 const eslint = new ESLint({ cwd: ROOT });
-const realFile = webFiles.find((f) => /^apps\/web\/src\/shared\/ui\/[^/]+\.tsx$/.test(f) && !f.endsWith('.test.tsx'));
-const testFile = webFiles.find((f) => /^apps\/web\/src\/shared\/ui\/[^/]+\.test\.tsx$/.test(f));
-const copyFile = webFiles.find((f) => /^apps\/web\/src\/shared\/ui\/[^/]+\.copy\.ts$/.test(f));
-for (const [label, file] of [['a shared/ui component', realFile], ['a shared/ui test', testFile], ['a shared/ui copy file', copyFile]]) {
+const realFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.tsx$/.test(f) && !/\.(test|stories)\.tsx$/.test(f));
+const testFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.test\.tsx$/.test(f));
+const copyFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.copy\.ts$/.test(f));
+for (const [label, file] of [['a libs/ui component', realFile], ['a libs/ui test', testFile], ['a libs/ui copy file', copyFile]]) {
   if (!file) fail(`found no real file to stand in for ${label}`);
 }
 

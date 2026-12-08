@@ -170,6 +170,19 @@ describe('InventorySyncService', () => {
     expect(result.failed[0].cause?.message).toBe('boom');
   });
 
+  it('should write nothing to the marketplace when OL_OUTBOUND_STOCK_WRITES_ENABLED is false (#4517)', async () => {
+    process.env.OL_OUTBOUND_STOCK_WRITES_ENABLED = 'false';
+    try {
+      const result = await service.updateOfferQuantities(connectionId, {
+        items: [{ offerId: 'o1', quantity: 1, idempotencyKey: 'k1' }],
+      });
+      expect(result).toEqual({ succeeded: [], failed: [] });
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.OL_OUTBOUND_STOCK_WRITES_ENABLED;
+    }
+  });
+
   it('should short-circuit with an empty result when items is empty (no adapter resolution)', async () => {
     const result = await service.updateOfferQuantities(connectionId, { items: [] });
 

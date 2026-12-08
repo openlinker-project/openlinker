@@ -54,6 +54,10 @@ export const ksefPlugin: OpenLinkerPlugin = definePlugin({
   platform: {
     displayName: 'KSeF (e-invoicing)',
     shortLabel: 'KSeF',
+    regulatoryAuthorityName: 'KSeF',
+    get documentRouteNote(): string {
+      return getKsefMessages().plugin.documentRouteNote;
+    },
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {

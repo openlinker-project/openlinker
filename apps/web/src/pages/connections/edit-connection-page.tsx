@@ -2,18 +2,19 @@ import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { EmptyState, ErrorState, LoadingState, PageLayout, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
 import { describeConnectionStatus } from '../oms/oms-connection';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
 import type { ConnectionStatus } from '../../features/connections/api/connections.types';
+import {
+  ConnectionPlatformMark,
+} from '../../features/connections/components/connection-platform-mark';
 
 const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
   active: 'success',
@@ -22,15 +23,6 @@ const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
   needs_reauth: 'warning',
   archived: 'neutral',
 };
-
-/** Platforms with a hue of their own; the rest get a neutral tile. */
-const KNOWN_HUES = new Set(['allegro', 'prestashop', 'erli', 'woocommerce', 'amazon', 'shopify']);
-
-function initials(label: string): string {
-  const words = label.split(/[\s-]+/).filter(Boolean);
-  const letters = words.length > 1 ? words.slice(0, 2).map((w) => w[0]) : [label.slice(0, 2)];
-  return letters.join('').toUpperCase();
-}
 
 export function EditConnectionPage(): ReactElement {
   const { connectionId = '' } = useParams();
@@ -47,15 +39,7 @@ export function EditConnectionPage(): ReactElement {
   const status = connection ? describeConnectionStatus(connection, STATUS_TONE[connection.status]) : null;
 
   if (connection && status && canWrite) {
-    const mark = (
-      <span
-        className="settings-page__mark"
-        data-channel={KNOWN_HUES.has(connection.platformType) ? connection.platformType : undefined}
-        aria-hidden="true"
-      >
-        {initials(platformLabel)}
-      </span>
-    );
+    const mark = <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} />;
     return (
       <EditConnectionForm
         connection={connection}

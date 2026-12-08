@@ -9,7 +9,7 @@
  * @module apps/web/src/features/cursors/components
  */
 import { useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { CursorOverviewItem } from '../api/cursors.types';
 import { useRewindCursorMutation } from '../hooks/use-rewind-cursor-mutation';

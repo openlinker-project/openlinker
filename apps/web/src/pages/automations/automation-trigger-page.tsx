@@ -1,180 +1,265 @@
 /**
- * The rules on one trigger (#2364)
+ * One event: what it does, its rules, its recent runs (#4401)
  *
- * Reached from the index. `GET /automations` refuses to list without a trigger,
- * so this route's param IS the query — an unrecognised value is a 400 from the
- * API, and is caught here first so the operator gets a page rather than a
- * failed fetch.
- *
- * ## The fired-log probe, and what it is for
- *
- * One `GET /automations/:id/runs` for the FIRST rule only, purely to read
- * `recordingAvailable`. It is a build-wide fact, not a per-rule one, so asking
- * every rule would be N requests for one answer. While it reports false, the
- * list says OpenLinker cannot yet tell whether a rule has ever matched —
- * because an empty log then means the run write path has not landed, not that
- * nothing fired. Inferring "never matched" from it would be precisely the
- * false claim the flag exists to prevent.
+ * The route param IS the query, so an unrecognised value is caught here and
+ * answered with a page rather than a failed fetch. `?compose=suggested|new`
+ * still opens the composer.
  *
  * @module apps/web/src/pages/automations
  */
 import { useState, type ReactElement } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
+import { AccessGate } from '../../shared/ui/access-gate';
+import { Button } from '@openlinker/ui';
+import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { navDemoRestrictedMessage } from '../../shared/config/demo-mode';
 import { useMessages, usePlural } from '../../shared/i18n';
 import {
+  AutoIcon,
+  AutomationRunList,
   AutomationComposerDialog,
-  AutomationRulesList,
+  AutomationNote,
+  AutomationPageHead,
+  AutomationRuleCard,
   describeTrigger,
+  describeActionReason,
+  isActionWorking,
   isAutomationTrigger,
+  isClockTrigger,
+  isTriggerEmitted,
+  useAutomationConnectionLookup,
+  useAutomationRuleActions,
   useAutomationRulesQuery,
+  useAutomationRunFeedQuery,
   useAutomationVocabularyQuery,
-  useSetAutomationActiveMutation,
   type AutomationRule,
+  type AutomationTrigger,
 } from '../../features/automation';
-import { describeApiError } from '../../shared/api/describe-api-error';
 
 export function AutomationTriggerPage(): ReactElement {
+  const copy = useMessages('automation').access;
+  return (
+    <AccessGate
+      require="automations:read"
+      fallback={
+        <section className="page-section page-layout">
+          <div className="auto-deny">
+            <AutoIcon.Lock size={20} />
+            <h1>{copy.deniedTitle}</h1>
+            <p>{copy.deniedBody}</p>
+          </div>
+        </section>
+      }
+    >
+      <AutomationTriggerBody />
+    </AccessGate>
+  );
+}
+
+function AutomationTriggerBody(): ReactElement {
   const messages = useMessages('automation');
-  const rulesCopy = messages.rules;
-  const errorCopy = messages.errors;
+  const copy = messages.triggerPage;
   const plural = usePlural();
   const { trigger } = useParams<{ trigger: string }>();
   const demoMode = useDemoMode();
-  // The documented primitive, never an inline `role === 'admin'` compare: the
-  // role field is typed `string`, so a typo would type-check and silently
-  // evaluate false. `automations:write` mirrors the controller's admin-only
-  // writes exactly; reads stay open to operators.
   const write = useWriteAccess('automations:write', demoMode);
-
-  const isKnownTrigger = isAutomationTrigger(trigger);
-  // The placeholder satisfies the union so the hook can run unconditionally;
-  // `enabled` is what stops it being FETCHED. Without the flag an unrecognised
-  // route param issues a real request for `order.packed` and caches it under
-  // that trigger's key — data for a page the operator never opened.
-  const rulesQuery = useAutomationRulesQuery(
-    isKnownTrigger ? trigger : 'order.packed',
-    isKnownTrigger,
-  );
-  const setActive = useSetAutomationActiveMutation();
+  const known = isAutomationTrigger(trigger);
   const vocabularyQuery = useAutomationVocabularyQuery();
-
-  // `?compose=suggested` pre-fills the §5.1 rule; `?compose=new` opens it empty.
-  // URL state, so the #2364 suggestion card can route straight into the
-  // composer — and so nothing is created merely by arriving here.
+  // The placeholder only satisfies the union so the hook can run; `enabled`
+  // stops it being fetched for a trigger the operator never asked for.
+  const rulesQuery = useAutomationRulesQuery(known ? trigger : 'order.packed', known);
+  const runsQuery = useAutomationRunFeedQuery(known ? { trigger } : {}, { limit: 20 }, { enabled: known });
+  const lookup = useAutomationConnectionLookup();
+  const actions = useAutomationRuleActions();
   const [searchParams, setSearchParams] = useSearchParams();
   const composeParam = searchParams.get('compose');
   const [composerOpen, setComposerOpen] = useState(composeParam !== null);
+  const [composerSource, setComposerSource] = useState<{
+    rule?: AutomationRule;
+    duplicateOf?: AutomationRule;
+  }>({});
 
-  const described = describeTrigger(trigger ?? '');
+  const back = (
+    <Link className="auto-back" to="/automations">
+      <AutoIcon.Back size={14} />
+      {copy.back}
+    </Link>
+  );
+
+  if (!known) {
+    return (
+      <section className="page-section page-layout auto-page">
+        {back}
+        <AutomationNote tone="err" icon={<AutoIcon.Alert size={14} />}>
+          {copy.unknown}
+        </AutomationNote>
+      </section>
+    );
+  }
+
+  const vocabulary = vocabularyQuery.data;
+  const described = describeTrigger(trigger);
+  const entry = vocabulary?.triggers.find((candidate) => candidate.value === trigger);
+  const clock = isClockTrigger(vocabulary, trigger);
+  const ModeIcon = clock ? AutoIcon.Clock : AutoIcon.Bolt;
+  const rules = rulesQuery.data?.items ?? [];
+  const lock = { readOnlyLocked: write.demoReadOnly, readOnlyMessage: navDemoRestrictedMessage() };
 
   function closeComposer(): void {
     setComposerOpen(false);
+    setComposerSource({});
     if (composeParam === null) return;
-    // Clear the param so a refresh does not reopen a dialog the operator closed.
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
     setSearchParams(next, { replace: true });
   }
 
-  const backLink = (
-    <>
-      {write.canWrite ? (
-        <Button onClick={() => setComposerOpen(true)}>{rulesCopy.addRule}</Button>
-      ) : null}
-      <Link className="button button--secondary" to="/automations">
-        {rulesCopy.backToIndex}
-      </Link>
-    </>
-  );
-
-  if (!isKnownTrigger) {
-    return (
-      <PageLayout
-        eyebrow={rulesCopy.eyebrow}
-        title={described.label}
-        actions={backLink}
-      >
-        <ErrorState
-          title={errorCopy.rulesTitle}
-          message={errorCopy.vocabularyMessage}
-        />
-      </PageLayout>
-    );
-  }
-
-  function handleSetActive(
-    rule: AutomationRule,
-    isActive: boolean,
-    moneyAcknowledged?: boolean,
-  ): void {
-    setActive.mutate({ rule, isActive, moneyAcknowledged });
-  }
+  // The empty state offers the same action as a quiet button, as in the design.
+  const newRuleButton = (quiet: boolean): ReactElement | null =>
+    write.canWrite || write.demoReadOnly ? (
+      <ReadOnlyLock active={write.demoReadOnly} message={navDemoRestrictedMessage()}>
+        <Button
+          className={quiet ? 'auto-btn auto-btn--quiet' : 'auto-btn auto-btn--primary'}
+          tone={quiet ? 'secondary' : 'primary'}
+          disabled={write.demoReadOnly}
+          onClick={() => {
+            setComposerSource({});
+            setComposerOpen(true);
+          }}
+        >
+          <AutoIcon.Plus size={quiet ? 14 : 16} />
+          {copy.newRule}
+        </Button>
+      </ReadOnlyLock>
+    ) : null;
+  const newRule = newRuleButton(false);
 
   return (
-    <PageLayout
-      eyebrow={rulesCopy.eyebrow}
-      title={described.label}
-      description={described.description ?? undefined}
-      actions={backLink}
-    >
-      {rulesQuery.isLoading ? (
-        <LoadingState
-          title={errorCopy.loadingTitle}
-          message={errorCopy.loadingMessage}
-        />
-      ) : rulesQuery.error ? (
-        <ErrorState
-          title={errorCopy.rulesTitle}
-          message={describeApiError(rulesQuery.error, 'automation')}
-        />
-      ) : (
-        <>
-          {rulesQuery.data?.envelopeUnreadable === true ? (
-            // An unreadable envelope yields zero rules and zero drops, which the
-            // list below renders as "no rules for this trigger" — a false claim.
-            <ErrorState
-              title={errorCopy.unreadableTitle}
-              message={errorCopy.unreadableEnvelopeMessage}
-            />
+    <section className="page-section page-layout">
+      <div className="auto-page">
+        {back}
+        <AutomationPageHead
+          title={described.label}
+          description={described.description ?? undefined}
+          eyebrow={
+            <p className="auto-mode">
+              <ModeIcon size={13} />
+              {clock ? messages.firingModes['deadline-sweep'] : messages.firingModes.edge}
+            </p>
+          }
+          actions={newRule}
+        >
+          {vocabulary && !isTriggerEmitted(vocabulary, trigger) ? (
+            <AutomationNote tone="warn" icon={<AutoIcon.Info size={14} />}>
+              {messages.index.soonNote}
+            </AutomationNote>
           ) : null}
-          {(rulesQuery.data?.droppedCount ?? 0) > 0 ? (
-            <Alert tone="warning">
-              {plural(rulesQuery.data?.droppedCount ?? 0, messages.index.droppedRows)}
-            </Alert>
-          ) : null}
-          <AutomationRulesList
-            rules={rulesQuery.data?.items ?? []}
+        </AutomationPageHead>
+        {vocabulary && entry ? (
+          <p className="auto-can">
+            {copy.canDo}
+            {entry.legalActions.map((action) => (
+              <span
+                key={action}
+                className={['auto-can__a', isActionWorking(vocabulary, action) ? '' : 'is-off']
+                  .filter(Boolean)
+                  .join(' ')}
+                title={describeActionReason(vocabulary, action) ?? undefined}
+              >
+                {(messages.actions as Record<string, string>)[action] ?? action}
+              </span>
+            ))}
+          </p>
+        ) : null}
+        {write.canWrite || write.demoReadOnly ? null : (
+          <p className="auto-order-note">
+            <AutoIcon.Lock size={15} />
+            {messages.access.readOnly}
+          </p>
+        )}
+        {actions.dialogs}
+        {(rulesQuery.data?.droppedCount ?? 0) > 0 ? (
+          <AutomationNote tone="warn" icon={<AutoIcon.Alert size={14} />}>
+            {plural(rulesQuery.data?.droppedCount ?? 0, messages.index.partialRules)}
+          </AutomationNote>
+        ) : null}
+        {rulesQuery.isLoading || vocabularyQuery.isLoading ? (
+          <div className="auto-skel" aria-busy="true">
+            {[0, 1].map((index) => (
+              <span key={index} className="auto-sk" style={{ height: 96 }} />
+            ))}
+          </div>
+        ) : rulesQuery.error || vocabularyQuery.error || vocabulary === undefined ? (
+          <AutomationNote tone="err" role="alert" icon={<AutoIcon.Alert size={14} />}>
+            {messages.index.loadError}
+          </AutomationNote>
+        ) : (
+          <div className="auto-list">
+            {rules.length ? (
+              rules.map((rule) => (
+                <AutomationRuleCard
+                  key={rule.id}
+                  rule={rule}
+                  vocabulary={vocabulary}
+                  canWrite={write.canWrite}
+                  {...lock}
+                  connectionName={lookup.connectionName}
+                  autoDispatchOn={lookup.autoDispatchOn}
+                  pending={actions.pendingRuleId === rule.id}
+                  onToggle={actions.toggle}
+                  onEdit={(target) => {
+                    setComposerSource({ rule: target });
+                    setComposerOpen(true);
+                  }}
+                  onDuplicate={(target) => {
+                    setComposerSource({ duplicateOf: target });
+                    setComposerOpen(true);
+                  }}
+                  onDelete={actions.requestDelete}
+                />
+              ))
+            ) : (
+              <div className="auto-empty">
+                <AutoIcon.Bolt size={20} />
+                <b>{copy.emptyTitle}</b>
+                <p>{copy.emptyBody}</p>
+                {newRuleButton(true)}
+              </div>
+            )}
+          </div>
+        )}
+        <h2 className="auto-h2">{copy.recentRuns}</h2>
+        {runsQuery.isLoading ? (
+          <div className="auto-skel" aria-busy="true">
+            <span className="auto-sk" style={{ height: 64 }} />
+          </div>
+        ) : runsQuery.error ? (
+          <p className="auto-fine">{copy.runsFailed}</p>
+        ) : (runsQuery.data?.runs.length ?? 0) > 0 ? (
+          <AutomationRunList
+            runs={runsQuery.data?.runs ?? []}
             canWrite={write.canWrite}
             readOnlyLocked={write.demoReadOnly}
             readOnlyMessage={navDemoRestrictedMessage()}
-            onSetActive={handleSetActive}
-            pendingRuleId={setActive.isPending ? (setActive.variables?.rule.id ?? null) : null}
-            writeError={setActive.error ? describeApiError(setActive.error, 'automation') : null}
           />
-        </>
-      )}
+        ) : (
+          <p className="auto-fine">{copy.noRuns}</p>
+        )}
+      </div>
 
-      {/*
-        Mounted only once the vocabulary has loaded: it is the ONLY source of the
-        legality matrix, the availability of each action and the step cap, and a
-        composer that opened without it would have to invent all three.
-      */}
-      {isKnownTrigger && vocabularyQuery.data ? (
+      {vocabulary ? (
         <AutomationComposerDialog
           open={composerOpen}
           onOpenChange={(next) => (next ? setComposerOpen(true) : closeComposer())}
-          trigger={trigger}
-          vocabulary={vocabularyQuery.data}
+          trigger={trigger as AutomationTrigger}
+          vocabulary={vocabulary}
           prefillSuggested={composeParam === 'suggested'}
+          rule={composerSource.rule}
+          duplicateOf={composerSource.duplicateOf}
         />
       ) : null}
-    </PageLayout>
+    </section>
   );
 }

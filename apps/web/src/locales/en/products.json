@@ -162,6 +162,7 @@
     "openConnection": "Open connection for {platform} {externalId}"
   },
   "listingsCoveragePills": {
+    "accordionTitle": "Listings by connection",
     "pillTitle": {
       "one": "{label}: {listed} of {n} variant listed",
       "other": "{label}: {listed} of {n} variants listed"
@@ -176,6 +177,23 @@
     },
     "railLabel": "Publish destination",
     "title": "Where should these publish?"
+  },
+  "packingSteps": {
+    "add": "Add step",
+    "down": "Move down",
+    "empty": "This product has no packing steps.",
+    "hint": "What the packer must do before the box closes. The pack bench shows the steps under the product and accepts no scan until all are ticked. Up to 9 steps.",
+    "loadFailed": "Could not load the packing steps.",
+    "remove": "Remove step",
+    "save": "Save steps",
+    "saveFailed": "Could not save the steps. Nothing changed.",
+    "saved": "Saved.",
+    "saving": "Saving…",
+    "step": "Step",
+    "title": "Packing steps",
+    "up": "Move up",
+    "variantPick": "Variant",
+    "variantTitle": "Packing steps of this variant"
   },
   "productDetailPage": {
     "attributes": "Attributes",
@@ -244,6 +262,7 @@
       "moreSummary": "stock correction, cost, history",
       "moreTitle": "More about stock and variants",
       "noSource": "No source",
+      "offersAccordionTitle": "Offers by connection",
       "photoCount": {
         "one": "{n} photo",
         "other": "{n} photos"
@@ -256,12 +275,17 @@
       "variantCol": "Variant",
       "vat": "VAT rate"
     },
+    "packingTab": {
+      "offBody": "Turn on packing in OpenLinker OMS (Connections) to use them.",
+      "offTitle": "Packing steps run at the pack bench"
+    },
     "retry": "Retry",
     "source": "Source",
     "tabs": {
       "content": "Content",
       "label": "Product views",
-      "overview": "Overview"
+      "overview": "Overview",
+      "packing": "Packing"
     },
     "variants": {
       "empty": "No variants found for this product.",
@@ -319,6 +343,8 @@
     },
     "noVariants": "No variants found for this product.",
     "reservedShort": "/ res {n}",
+    "showAllVariants": "Show all {n} variants",
+    "showFewerVariants": "Show first {n} variants",
     "stockError": "Unable to load stock",
     "variantsError": {
       "notFound": "Product not found",
@@ -514,6 +540,8 @@
     "row": {
       "capReached": "Maximum {max} products per batch reached",
       "capTooltip": "Max {max} per batch",
+      "packingStepsMark": "Packing steps",
+      "packingStepsTitle": "This product has packing steps the bench shows the packer",
       "publish": "+ Publish",
       "select": "Select {name}",
       "sku": "SKU: <value>{sku}</value>",
@@ -603,12 +631,14 @@
       "other": "{n} gaps"
     },
     "listings": {
+      "accordionTitle": "Offers",
       "empty": "No marketplace listings reference this variant yet.",
       "heading": "Listings",
       "headingWithCount": "Listings ({n})",
       "legend": "Sends = what OpenLinker publishes. Qty = what the offer shows now, read live when you open this row. Last check = the offer status sync, which goes through 100 offers an hour.",
       "loadError": "Couldn’t load listings.",
-      "loading": "Loading listings…"
+      "loading": "Loading listings…",
+      "truncated": "Showing the first {shown} of {total} offers."
     },
     "meta": {
       "ean": "EAN {ean}",
@@ -649,6 +679,8 @@
       "plain": "Sends {n}",
       "withBuffer": "Sends {n} ({buffer} kept as buffer)"
     },
+    "showAllVariants": "Show all {n} variants",
+    "showFewerVariants": "Show first {n} variants",
     "table": {
       "caption": "Product variants, stock levels, and marketplace listings",
       "columns": {

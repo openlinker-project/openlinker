@@ -1,0 +1,57 @@
+/* sort-field: moved verbatim from the app stylesheet, original order kept. */
+.sort-stack { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; max-width: 100%; }
+.sort-stack--end { justify-content: flex-end; }
+.sort-field,
+.sort-field:hover,
+.sort-field:active {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: auto;
+  padding: 2px 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  font: 600 0.6875rem var(--font-mono);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  transition: color 0.16s ease;
+}
+.sort-field:hover:not(.sort-field--static) { color: var(--text-primary); }
+.sort-field--static,
+.sort-field--static:hover { cursor: default; }
+.sort-field--active,
+.sort-field--active:hover { color: var(--accent-primary-soft-strong); }
+.sort-field:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 3px; box-shadow: none; }
+.sort-field:not(.sort-field--static)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sort-stack--end .sort-field::after { transform-origin: right; }
+.sort-field--active::after { transform: scaleX(1); }
+.sort-arrow { display: inline-flex; width: 10px; height: 10px; opacity: 0; transform: translateY(2px) rotate(0); transition: opacity 0.16s ease, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.sort-field:not(.sort-field--static):hover .sort-arrow { opacity: 0.45; transform: none; }
+.sort-arrow--on,
+.sort-field:not(.sort-field--static):hover .sort-arrow--on { opacity: 1; transform: none; }
+.sort-arrow--desc,
+.sort-field:not(.sort-field--static):hover .sort-arrow--desc { transform: rotate(180deg); }
+@media (pointer: coarse) {
+.sort-field { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+.sort-field, .sort-field::after, .sort-arrow { transition: none; }
+}

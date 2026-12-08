@@ -346,6 +346,58 @@ describe('AllegroOrderSourceAdapter', () => {
       });
     });
 
+    it.each([
+      ['ups', 'UPS'],
+      ['gls', 'GLS'],
+      ['fedex', 'FEDEX'],
+      ['poczta-polska', 'POCZTA_POLSKA'],
+      ['orlen', 'ORLEN'],
+      ['allegro-one-box', 'ALLEGRO'],
+      ['ambro-express', 'AMBRO_EXPRESS'],
+      ['packeta', 'PACKETA'],
+    ])(
+      'dispatched: a broker shipment with carrier %s reaches Allegro as %s, not OTHER (#4496)',
+      async (carrier, carrierId) => {
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: 'cf-1',
+          trackingNumber: '680',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+        expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+          carrierId,
+          waybill: '680',
+        });
+      },
+    );
+
+    it('dispatched: names a known carrier Allegro has no id for instead of the broker (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'OTHER',
+        waybill: '680',
+        carrierName: 'Meest',
+      });
+    });
+
+    it('dispatched: falls back to the platformType map when the carrier is unmapped (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'inpost', carrier: 'some-new-carrier' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'INPOST',
+        waybill: '680',
+      });
+    });
+
     it('dispatched: treats a 409 on fulfillment as already-sent (applied) and still attaches the waybill', async () => {
       httpClient.put.mockRejectedValueOnce(new AllegroApiException('conflict', 409));
       const result = await adapter.write({
@@ -909,6 +961,38 @@ describe('AllegroOrderSourceAdapter', () => {
 
       expect(incoming.shippingAddress).toBeUndefined();
       expect(incoming.billingAddress).toBeUndefined();
+    });
+
+    it('should hydrate a BOUGHT checkout with payment null as pending and awaiting (#4454)', async () => {
+      // Allegro sends `payment: null` until the buyer fills in the checkout
+      // form. Every read of `payment.*` used to throw here, so the order sync
+      // job died ten times and the order never reached OpenLinker.
+      const checkoutForm: AllegroCheckoutForm = {
+        id: 'e01a5111-eead-11f1-bdba-a97fa060b581',
+        status: 'BOUGHT',
+        updatedAt: '2026-12-03T00:06:45.890Z',
+        buyer: { id: 'b-null', email: 'b-null@example.com', login: 'bnull' },
+        lineItems: [
+          {
+            id: 'l1',
+            offer: { id: 'o1', name: 'O1' },
+            quantity: 1,
+            price: { amount: '10.00', currency: 'PLN' },
+          },
+        ],
+        summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+        payment: null,
+      };
+      httpClient.get.mockResolvedValueOnce({ data: checkoutForm, status: 200, headers: {} });
+
+      const incoming = await adapter.getOrder({ externalOrderId: checkoutForm.id });
+
+      expect(incoming.status).toBe('pending');
+      expect(incoming.paymentStatus).toBe('awaiting');
+      expect(incoming.paymentMethod).toBe('unknown');
+      expect(incoming.codToCollect).toBeUndefined();
+      expect(incoming).not.toHaveProperty('sourcePaymentMethod');
+      expect(checkPaymentFactsConsistency(incoming)).toEqual([]);
     });
 
     it('should report pending status when the buyer has not yet completed payment', async () => {

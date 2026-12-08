@@ -13,8 +13,7 @@ import type { ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { EditConnectionFormValues } from '../../../features/connections';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { FormField, Input } from '@openlinker/ui';
 import { useAllegroMessages } from '../messages';
 
 type SenderPath =

@@ -36,6 +36,7 @@ import type { ReservationShortfallEpisode } from '../../domain/entities/reservat
 import type { Reservation } from '../../domain/entities/reservation.entity';
 import type {
   DetectShortfallsResult,
+  OpenedShortfallEpisode,
   ShortfallAttribution,
   ShortfallPositionRow,
 } from '../../domain/types/reservation-shortfall.types';
@@ -66,6 +67,7 @@ export class ReservationShortfallService implements IReservationShortfallService
     return {
       positionsExamined: detection.positionsExamined,
       episodesOpened: detection.episodesOpened,
+      openedEpisodes: detection.openedEpisodes,
       episodesStillOpen: detection.episodesStillOpen,
       episodesExamined: closing.episodesExamined,
       episodesClosed: closing.episodesClosed,
@@ -117,6 +119,7 @@ export class ReservationShortfallService implements IReservationShortfallService
   ): Promise<{
     positionsExamined: number;
     episodesOpened: number;
+    openedEpisodes: OpenedShortfallEpisode[];
     episodesStillOpen: number;
     unattributed: number;
     failed: number;
@@ -133,6 +136,7 @@ export class ReservationShortfallService implements IReservationShortfallService
       return {
         positionsExamined: 0,
         episodesOpened: 0,
+        openedEpisodes: [],
         episodesStillOpen: 0,
         unattributed: 0,
         failed: 0,
@@ -147,6 +151,7 @@ export class ReservationShortfallService implements IReservationShortfallService
     const skuByVariantId = await this.resolveSkus(positions);
 
     let episodesOpened = 0;
+    const openedEpisodes: OpenedShortfallEpisode[] = [];
     let episodesStillOpen = 0;
     let unattributed = 0;
     let failed = 0;
@@ -191,6 +196,7 @@ export class ReservationShortfallService implements IReservationShortfallService
             episodesStillOpen += 1;
           } else {
             episodesOpened += 1;
+            openedEpisodes.push({ orderRecordId: attribution.orderRecordId, openedAt: now });
           }
         } catch (error) {
           // Per-candidate, never fatal: one bad row must not abort a run that
@@ -209,6 +215,7 @@ export class ReservationShortfallService implements IReservationShortfallService
     return {
       positionsExamined: positions.length,
       episodesOpened,
+      openedEpisodes,
       episodesStillOpen,
       unattributed,
       failed,

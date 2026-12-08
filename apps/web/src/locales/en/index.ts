@@ -50,6 +50,7 @@ import mappings from './mappings.json';
 import mcpTokens from './mcp-tokens.json';
 import omsCore from './oms-core.json';
 import omsOnboarding from './oms-onboarding.json';
+import packingRules from './packing-rules.json';
 import orders from './orders.json';
 import posthogSettings from './posthog-settings.json';
 import priceChanges from './price-changes.json';
@@ -110,6 +111,7 @@ export const en = {
   'mcp-tokens': mcpTokens,
   'oms-core': omsCore,
   'oms-onboarding': omsOnboarding,
+  'packing-rules': packingRules,
   orders,
   'posthog-settings': posthogSettings,
   'price-changes': priceChanges,

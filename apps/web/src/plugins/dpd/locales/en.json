@@ -18,6 +18,13 @@
   "dpdSetupRoute": {
     "crumb": "Connect DPD Polska"
   },
+  "dpdShipmentDetails": {
+    "cod": "Cash on delivery",
+    "none": "none",
+    "notStored": "not stored",
+    "reference": "Reference",
+    "service": "Service"
+  },
   "plugin": {
     "setupCard": {
       "badge": "DPDServices REST",

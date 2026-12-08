@@ -70,14 +70,20 @@ const BENCH_HTTP_ROOT = resolve(__dirname, '..', 'http');
  * leaves the box exactly full the box closes, as a CONSEQUENCE of the count
  * matching, the same way the last scan closes it - never because a control
  * asked it to. All listed as deliberate writes rather than silently exempted
- * from the guard this file exists to be.
+ * from the guard this file exists to be. `hold` (#4364) is the packer's stop-this-parcel (a
+ * hold, never a close), `office-notes` (#4365) is a note to the office, and
+ * `lines/:workLineId/steps/:index/tick` (#4371) records that a packing step was done - none
+ * of them touches a scan or `parcelClosedAt`.
  */
 const EXPECTED_BENCH_WRITES = [
   'POST bench/work/:workId/buyer-note/acknowledge',
   'POST bench/work/:workId/claim',
   'POST bench/work/:workId/complete',
   'POST bench/work/:workId/complete/undo',
+  'POST bench/work/:workId/hold',
   'POST bench/work/:workId/label/replace',
+  'POST bench/work/:workId/lines/:workLineId/steps/:index/tick',
+  'POST bench/work/:workId/office-notes',
   'POST bench/work/:workId/presence',
   'POST bench/work/:workId/reopen',
   'POST bench/work/:workId/source-change/taken-out',

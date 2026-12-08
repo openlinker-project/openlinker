@@ -20,6 +20,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const WEB_SRC = join(__dirname, '..', '..');
 const PREFIX = 'fulfilment-work-detail';
@@ -54,7 +55,7 @@ function detailClassNames(source: string): string[] {
 }
 
 function readCss(): string {
-  return readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+  return readAppStylesheet();
 }
 
 /** A commented-out rule is the exact vector a naive regex matches. */
@@ -174,7 +175,7 @@ describe('fulfilment work detail stylesheet coverage', () => {
       const body = ruleBody(stripComments(readCss()), '.detail-card');
 
       expect(body).toMatch(/border:\s*1px solid var\(--border-default\)/);
-      expect(body).toMatch(/border-radius:\s*var\(--radius-lg\)/);
+      expect(body).toMatch(/border-radius:\s*var\(--radius-surface\)/);
       expect(body).toMatch(/box-shadow:\s*var\(--shadow-xs\)/);
       expect(body).toMatch(/background:\s*var\(--bg-surface\)/);
       expect(body).toMatch(/padding:\s*1\.25rem var\(--space-5\)/);

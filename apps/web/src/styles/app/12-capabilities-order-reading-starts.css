@@ -1,0 +1,486 @@
+/* ── Capabilities: where order reading starts (#4228) ── */
+.capability-list__order-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.capability-list__order-start-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ── RateLimitSection (#1810) ── */
+.rate-limit-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rate-limit-section__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rate-limit-section__help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* Payment-method mapping (#3775): one stacked row per gateway, so the select sits
+   under its id and the section needs no horizontal scroll at 390 px. */
+.payment-methods-section__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-methods-section__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.payment-methods-section__summary {
+  overflow-wrap: anywhere;
+}
+
+.rate-limit-section__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+/* ── Catalogue mode fieldset (#4281) ──
+ * Semantic grouping only: the visible chrome is the inner `.rate-limit-section`,
+ * so the user-agent fieldset border and legend never show. */
+.catalogue-mode-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The two choices are the shared RadioCardGroup; below them sits what the
+ * chosen one needs. Only opacity and transform move, so the entrance never
+ * shifts the layout around it. */
+.catalogue-mode__panel {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.catalogue-mode__panel--enter {
+  animation: catalogue-mode-panel-in var(--duration-normal) var(--ease-out) both;
+}
+
+@keyframes catalogue-mode-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.catalogue-mode__note {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalogue-mode__panel--enter {
+    animation: none;
+  }
+}
+
+/* ── Guided setup: capability choice + lanes (#3769) ────────────────
+ * A setup wizard that lets the operator pick what a connection does, then
+ * groups the fields each choice needs. A lane opens with a rule, so the
+ * groups read as separate jobs without a card around each one.
+ */
+.capability-fieldset--invalid {
+  border-color: var(--status-error);
+}
+
+.capability-list__code {
+  margin-left: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.setup-lane {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.setup-lane__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.setup-lane__help {
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.setup-lane__toggle {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.setup-lane__toggle--inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.setup-lane__toggle-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.setup-lane__toggle-label input {
+  margin-top: 0.2rem;
+}
+
+/* A native <fieldset> grouping one setting (a toggle plus its explanation).
+ * Keeps the semantics - a screen reader announces the legend with the control -
+ * and drops the browser's etched border, so it reads as the same quiet card
+ * the rest of the app uses. The legend sits inside the card (floated, since a
+ * legend otherwise straddles the border). A turned-on setting picks up a thin
+ * accent edge, the one thing that changes. */
+.setting-card {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.setting-card__legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.setting-card__legend + * { clear: both; }
+.setting-card > :not(legend) + * { margin-top: var(--space-2); }
+.setting-card .form-field__description { max-width: 60ch; }
+.setting-card:has(input:checked) {
+  border-color: color-mix(in oklab, var(--accent-primary) 45%, var(--border-subtle));
+  background: color-mix(in oklab, var(--accent-primary) 5%, var(--bg-surface-muted));
+}
+.setting-card:disabled { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .setting-card { transition: none; }
+}
+
+.next-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* ── eparagony.pl seller on invoices ────────────────────────────────
+ * Lives inside an InlineDisclosure like the other eparagony.pl groups; these
+ * rules lay out its panel only. The address is two rows sized to their
+ * content: a street is long and a building number is short, a city is long
+ * and a country code is two letters. Below 640px the street takes a whole row
+ * and the country code wraps under the postal code.
+ */
+.eparagony-seller__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.eparagony-seller__address {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.eparagony-seller__address > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.eparagony-seller__address-row {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* The parts are subordinate to the "Seller address" legend, so they step down
+   a tone rather than repeating its weight and colour. */
+.eparagony-seller__address-row .form-field__label {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.eparagony-seller__address-row--street {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.eparagony-seller__address-row--city {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 3fr) minmax(0, 1fr);
+}
+
+.eparagony-seller__readiness {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.eparagony-seller__readiness--complete {
+  color: var(--status-success-fg);
+}
+
+@media (max-width: 599.98px) {
+  .eparagony-seller__address-row--street {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .eparagony-seller__address-row--street > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Postal code and city stay side by side, as they are written on an
+     envelope; the country code drops to its own row at half width. */
+  .eparagony-seller__address-row--city {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+}
+
+.capability-list__name {
+  font-weight: 500;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.capability-list__help {
+  margin: 0;
+  font-size: 0.8125rem;
+  padding-left: 1.5rem;
+}
+
+.capability-list__hint {
+  color: var(--accent-primary);
+}
+
+/* The code name is for support and docs; the plain label carries the choice. */
+.capability-list__code {
+  margin-left: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.capability-fieldset {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: 1rem;
+  margin: 0;
+}
+
+.capability-fieldset__legend {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+  padding: 0 0.5rem;
+}
+
+.capability-fieldset__help {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.8125rem;
+}
+
+/* ── Touch target minimum ────────────────────────────────────────────
+ * Style guide §Responsive: interactive elements are ≥ 44 px on coarse
+ * pointers (phones, tablets). Mouse-driven surfaces keep their existing
+ * 32 / 36 px compact sizes.
+ *
+ * Buttons also carry a min-width so icon-only buttons don't stay narrow
+ * slivers. Phase 3 primitives that opt into smaller compact sizes
+ * (.button--sm at 36 px, icon-only at 40 px per style guide) will
+ * override the defaults via more specific selectors.
+ */
+@media (hover: none) and (pointer: coarse) {
+  .nav-link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .control,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  .status-pill,
+  .context-chip,
+  .toolbar-chip {
+    min-height: var(--control-h-sm); /* badges stay compact — not primary tap targets */
+  }
+
+  /*
+   * Inline marks carved down explicitly (#2668 review, SUGGESTION 12).
+   *
+   * `.gap-mark--clickable` and `.analytics-coverage-alert-badge__trigger` are
+   * real `<button>`s rendered INSIDE running text — a dagger beside "GMV" in a
+   * KPI card label, a badge beside the page title, a mark inside a table
+   * header cell. They therefore inherit the 44px floor above and blow a 44px
+   * box into the middle of a line, wrecking the label's baseline at 360px.
+   *
+   * They keep a real tap target through generous padding rather than a box:
+   * the surrounding label is the affordance, and the mark itself is a
+   * secondary "why is this figure low?" disclosure, not a primary action —
+   * the same reasoning the badge carve-down above states.
+   */
+  .gap-mark--clickable,
+  .analytics-coverage-alert-badge__trigger {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .gap-mark--clickable {
+    padding: var(--space-1);
+    margin: calc(var(--space-1) * -1);
+  }
+
+  /*
+   * `.section-infotip` joins them (#3268 review). It is the ⓘ mark beside a KPI
+   * eyebrow and, since the eparagony.pl connection form, inside a field's
+   * `<p class="form-field__description">` — running text in both cases, so the
+   * 44px floor blows a box into the middle of a wrapped paragraph.
+   *
+   * It carries MORE padding than `.gap-mark--clickable` rather than the same,
+   * because here the surrounding label is NOT also an affordance: the mark is
+   * the only route to the hazard text it opens, so it has to stay comfortably
+   * tappable on its own. The negative margin restores the original 2px left
+   * gap and takes the rest back out of the line box, so nothing reflows.
+   */
+
+  /*
+   * Inline toast/status-note actions carved down the same way (#3148
+   * review, finding 11): `.toast__action` ("Undo" beside a toast
+   * description) and `.status-note .undo` sit inline beside running text,
+   * not as the toast/row's primary action — a 44px box here would blow out
+   * the toast's compact layout exactly like the marks above.
+   */
+  .toast__action,
+  .status-note .undo {
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
+/*
+ * ── Phase 3 primitives ───────────────────────────────────────────────
+ * EntityLabel, MetricCard, KeyValueList, RawPayloadPanel, Radix-backed
+ * Dialog / DropdownMenu / Tooltip / Popover / Tabs.
+ */
+
+/* EntityLabel ------------------------------------------------------- */
+
+/* When EntityLabel sits inside a page title, inherit the title weight so the
+   name reads as the heading, not a quieter 500. */
+.page-title .entity-label__name {
+  font-weight: inherit;
+}
+
+
+
+/* ── CopyButton chip (shared/ui/copy-button.tsx) ────────────────────────
+ * Same family as the mono status chips: radius-sm, hairline, quiet at rest.
+ * Hover warms the copy cell to the accent and slides the label open; copying
+ * sweeps a success fill across the text like a selection and draws a tick.
+ * Every layer sits in one box so nothing reflows except the label track.
+ * Tokens only. */
+
+/* Beats the later generic `.entity-label { display: inline-flex; gap }`. */
+.entity-label.copy-pill {
+  align-items: stretch;
+  gap: 0;
+}
+
+/* Icon swap: copy glyph blurs out, tick blurs in and draws. */
+
+/* Label: an overlay that fades in over the end of the value, so opening it
+ * never changes the chip's width and nothing around it reflows (absolute, out
+ * of flow; the chip itself clips it). */
+
+/* Bare icon cell (bench). */
+
+/* MetricCard -------------------------------------------------------- */
+
+/* ── MetricCard (#775) ──────────────────────────────────────────────
+ * Compact metric tile. Mono+caps label, tabular display value, optional
+ * tone tinting (success/warning/error/info) for high-emphasis dashboard
+ * cards. For the severity-aware variant with sparkline, prefer KpiCard.
+ *
+ * `height: 100%` so cards in a grid line up vertically even when some
+ * carry a description and others don't (no jagged bottom edge).
+ */
+
+/* ── KpiCard + Sparkline (#775) ─────────────────────────────────────
+ * Severity-aware KPI primitive used on the Insights page. Top accent rule
+ * (`.kpi-card::before`) is shipped in the design-system extras block at
+ * the end of this file. The mono+caps label sits across from the
+ * sparkline; the value below is large and tabular.
+ */
+

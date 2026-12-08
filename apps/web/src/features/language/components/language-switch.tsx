@@ -23,11 +23,8 @@ import { interpolate } from '../../../shared/i18n/interpolate';
 import type { SupportedLocale } from '../../../shared/i18n/i18n.types';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { useOptionalLocale } from '../../../shared/i18n/use-locale';
-import { LanguageFlag } from '../../../shared/ui/language-flag';
-import { MotionPopover, useAnchoredPopover } from '../../../shared/ui/motion-popover';
-import { SNAPPY_SPRING } from '../../../shared/ui/motion-presets';
-import { OptionList, type OptionListItem } from '../../../shared/ui/option-list';
-import { PeekButton } from '../../../shared/ui/peek-button';
+import { LanguageFlag, MotionPopover, OptionList, PeekButton, SNAPPY_SPRING, useAnchoredPopover } from '@openlinker/ui';
+import type { OptionListItem } from '@openlinker/ui';
 import { LANGUAGE_OPTIONS } from '../hooks/use-language-options';
 
 const POPOVER_WIDTH = 200;

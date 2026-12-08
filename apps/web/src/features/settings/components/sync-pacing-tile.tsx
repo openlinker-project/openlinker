@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { useOperationalSettingsQuery } from '../hooks/use-operational-settings-query';
 
 function SyncPacingLive(): ReactElement {

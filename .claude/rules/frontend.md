@@ -47,13 +47,14 @@ Never write `session.user?.role === 'admin'` inline — `role` is typed `string`
 
 ## Styling
 
-- **No Tailwind, no CSS-in-JS** — pure vanilla CSS with OKLCH-driven design tokens in `index.css`
+- **No Tailwind, no CSS-in-JS** — pure vanilla CSS with OKLCH-driven design tokens in `libs/ui/src/styles/tokens.css`
 - All colors, spacing, typography via CSS custom properties (`var(--token-name)`) — use `var(--space-*)` not hardcoded rem values where a token exists
 - Spacing on 4px grid: `--space-1` (4px) through `--space-8` (64px)
 - CSS class naming: `.component-name`, `.component-name--modifier`, `.component-name__child`
-- New styles go in `apps/web/src/index.css` in the appropriate section. Use bounded section comments (`/* ── Component (#issue) ── */`) so reviewers can chunk large diffs.
+- **Where CSS goes (#4436):** a shared component's styles in its own `libs/ui/src/components/<name>/<name>.css`; page and feature styles in the matching `apps/web/src/styles/app/*.css` (imported by `index.css` in the `app` layer, which always wins over the package). CSS a component imports itself must be wrapped in `@layer app { }`. See `libs/ui/DESIGN.md`.
+- **Shared components** live in `libs/ui` with a story each; follow `.claude/rules/ui-components.md` and scaffold with `/component`.
 - **Signal-orange accent (#775)** — `--accent-primary` is the brand colour. Use sparingly: primary buttons, active-tab underline, KPI top-rule, pulsing live dot, focus rings. Status hues stay reserved for status meaning.
-- **Drift checker** runs under `pnpm lint` — every CSS var must appear in `apps/web/src/shared/theme/tokens.ts`. Add to `index.css` first, then `tokens.ts`.
+- **Drift checker** runs under `pnpm lint` — every CSS var must appear in `apps/web/src/shared/theme/tokens.ts`. Add to `libs/ui/src/styles/tokens.css` first, then `tokens.ts`.
 
 ## Component Patterns
 
@@ -109,7 +110,7 @@ Never write `session.user?.role === 'admin'` inline — `role` is typed `string`
 
 - Follow `docs/frontend-ui-style-guide.md` for layout, spacing, and component patterns
 - The **live design system** lives at `/dev/ui` (hidden admin route). Three tabs: Brandbook (every token), Primitives (kitchen sink), Patterns (composed examples). Use it as the visual source of truth when polishing a feature.
-- Use shared UI components from `shared/ui/` — check existing inventory before creating new
+- Use shared UI components from `shared/ui/` (which re-exports `@openlinker/ui`) — check Storybook before creating new
 - Status-first, dense-but-readable operator cockpit style
 - Shopify admin clarity + Linear polish + signal-orange accent (#775) — no glassmorphism, heavy gradients, or glow effects
 - Monospace (`.mono-text` or `var(--font-mono)`) for identifiers, payload fields, system references, mono+caps eyebrows. Tabular figures (`font-variant-numeric: tabular-nums` or `.tabular`) on every numeric.

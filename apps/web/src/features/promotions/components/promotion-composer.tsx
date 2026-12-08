@@ -14,19 +14,9 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { Alert, Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, PageLayout, StatusBadge } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SaveButton, useSaveButtonState } from '../../../shared/ui/save-button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
 import { GuideButton } from '../../../shared/ui/guide-drawer';
 import { useConnectionsQuery } from '../../connections';
 import type { Promotion } from '../api/promotions.types';

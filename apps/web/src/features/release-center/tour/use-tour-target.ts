@@ -14,8 +14,13 @@ import { useEffect, useState } from 'react';
 const BASE_TIMEOUT_MS = 1500;
 const MAX_EXTENSIONS = 4;
 
+/**
+ * The first match that takes room: one anchor may sit on several elements (a column on a desk, a
+ * button on a phone, or every group of a list), and only one of them is on screen.
+ */
 export function findTourTarget(target: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-tour="${target.replace(/"/g, '')}"]`);
+  const all = document.querySelectorAll<HTMLElement>(`[data-tour="${target.replace(/"/g, '')}"]`);
+  return Array.from(all).find(hasRoom) ?? null;
 }
 
 /** An element that is in the DOM but takes no room (a control that hides itself on this screen) cannot be pointed at. */
@@ -35,7 +40,11 @@ export function useTourTarget(
   stepKey: string | number
 ): TargetResult {
   const queryClient = useQueryClient();
-  const [result, setResult] = useState<TargetResult>({ state: 'waiting' });
+  const [result, setResultFor] = useState<{ key: string; value: TargetResult }>({ key: '', value: { state: 'waiting' } });
+  // Every answer is stamped with the step it was found for: in the render right after a step change the
+  // effect below has not run yet, and the previous step's answer must not be read as this step's.
+  const key = `${String(stepKey)}:${target ?? ''}:${String(enabled)}`;
+  const setResult = (value: TargetResult): void => setResultFor({ key, value });
 
   useEffect(() => {
     setResult({ state: 'waiting' });
@@ -70,8 +79,7 @@ export function useTourTarget(
     // node is detached, look again instead of keeping a ring on nothing.
     const check = (): void => {
       if (current?.isConnected) return;
-      const found = findTourTarget(target);
-      const element = found && hasRoom(found) ? found : null;
+      const element = findTourTarget(target);
       if (!element) {
         if (current) {
           current = null;
@@ -97,5 +105,5 @@ export function useTourTarget(
     };
   }, [target, enabled, stepKey, queryClient]);
 
-  return result;
+  return result.key === key ? result.value : { state: 'waiting' };
 }

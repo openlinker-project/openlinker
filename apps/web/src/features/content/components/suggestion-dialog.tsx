@@ -12,20 +12,7 @@ import { useCallback, useState, type ReactElement, type ReactNode } from 'react'
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { RichTextView } from '../../../shared/ui';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-  DialogTrigger,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger, FormField, Input, Textarea } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

@@ -28,12 +28,8 @@ import {
 } from '../../features/gift-report';
 import { useConnectionsQuery } from '../../features/connections';
 import { interpolate, useActiveLocale, useMessages, getBcp47Locale } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
+import { Button, EmptyState, ErrorState, LoadingState, PageLayout, SegmentedControl, Select } from '@openlinker/ui';
 import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SegmentedControl } from '../../shared/ui/segmented-control';
-import { Select } from '../../shared/ui/select';
 import { StatusTabs } from '../../shared/ui/status-tabs';
 
 type GiftView = 'gifts' | 'bundles' | 'movements';

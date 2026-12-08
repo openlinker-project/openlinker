@@ -144,6 +144,7 @@
     "selectMarketplaceTitle": "Wybierz marketplace",
     "sharedMapping": "Wspólne dla wszystkich katalogów",
     "sharedMappingHint": "Używane dla każdego katalogu bez własnego mapowania. Wybierz kategorię poniżej, żeby ustawić osobną tylko dla tego katalogu.",
+    "showMoreRows": "Pokaż więcej (pozostało: {count})",
     "sourceColumn": "Kategorie {platform}",
     "targetColumn": "Kategoria {marketplace}",
     "thisConnection": "To połączenie",
@@ -282,6 +283,13 @@
     "processorSelectLabel": "Obsługa realizacji dla {method}",
     "save": "Zapisz przypisanie",
     "saving": "Zapisywanie…",
+    "service": {
+      "connectionDefault": "Domyślna usługa połączenia",
+      "loadFailed": "Nie udało się wczytać usług przewoźników. Zapisany wybór zostaje.",
+      "option": "{carrier} · {name}",
+      "selectLabel": "Usługa przewoźnika dla {method}",
+      "unavailable": "{id} (już niedostępna)"
+    },
     "title": "Kto wysyła każdą metodę dostawy",
     "tryAgain": "Spróbuj ponownie",
     "unavailableBucket": "{name} (niedostępne)",

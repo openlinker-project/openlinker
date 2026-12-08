@@ -2,16 +2,11 @@ import type { ReactElement } from 'react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { Button, DataTable, EmptyState, EmptyValue, ErrorState, PageLayout, Select, SortField, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { useTableSort } from '../../shared/ui/use-table-sort';
-import { SortField } from '../../shared/ui/sort-field';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { Select } from '../../shared/ui/select';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { EmptyValue } from '../../shared/ui/empty-value';
+import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { formatDurationMs } from '../../shared/format/format-duration-ms';
 import { SyncJobStatusBadge } from '../../features/sync-jobs/components/SyncJobStatusBadge';
 import { useSyncJobsQuery } from '../../features/sync-jobs/hooks/use-sync-jobs-query';
@@ -592,7 +587,7 @@ export function SyncJobsPage(): ReactElement {
 
         <div className="sync-jobs-filters__field">
           <label htmlFor="sync-jobs-filter-connection">{copy.filters.connection}</label>
-          <Select
+          <SearchableSelect
             id="sync-jobs-filter-connection"
             className={connectionId ? 'control--active' : ''}
             value={connectionId ?? ''}
@@ -606,7 +601,7 @@ export function SyncJobsPage(): ReactElement {
                 {c.name}
               </option>
             ))}
-          </Select>
+          </SearchableSelect>
         </div>
 
         <ColumnsPanel {...view.columnsPanel} />

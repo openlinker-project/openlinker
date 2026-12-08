@@ -8,6 +8,7 @@ import { PosthogSettingsTile } from '../../features/posthog-settings/components/
 import { McpTokensTile } from '../../features/mcp-tokens/components/mcp-tokens-tile';
 import { SalesDocumentsTile } from '../../features/sales-documents';
 import { WhoDecidesTile } from '../../features/fulfillment-authority';
+import { PackingRulesTile } from '../../features/packing-rules';
 import { SourcingRulesTile } from '../../features/oms';
 import { ReleaseCenterRow, SyncPacingTile } from '../../features/settings';
 import { InventoryLocationsTile } from '../../features/inventory';
@@ -15,11 +16,9 @@ import { OrderTagsSettingsTile } from '../../features/orders/components/order-ta
 import { BuyerDataTile } from '../../features/buyer-data';
 import { BuyerEmailsTile } from '../../features/buyer-emails';
 import { LoginPageSettingsTile } from '../../features/login-page-settings';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
-import { SettingsIndexList } from '../../shared/ui/settings-index-row';
-import { SettingsFactsBar } from '../../shared/ui/settings-facts-bar';
+import { SettingsFactsBar, SettingsIndexList, SettingsPageFrame } from '@openlinker/ui';
+import type { SettingsPageSection } from '@openlinker/ui';
 import { APP_VERSION } from '../../shared/config/app-version';
-import type { SettingsPageSection } from '../../shared/ui/settings-page-template';
 import { interpolate, useMessages } from '../../shared/i18n';
 
 /**
@@ -114,6 +113,8 @@ export function SettingsPage(): ReactElement {
       <SalesDocumentsTile key="documents" locked={locked} />,
       // Deliberately NOT locked for a read-only role - see `WhoDecidesTile`'s docblock.
       <WhoDecidesTile key="who" />,
+      // Also NOT locked: an operator and a viewer can read connections, so they can read the rules.
+      <PackingRulesTile key="packing" />,
       <OrderTagsSettingsTile key="tags" locked={locked} />,
       <BuyerEmailsTile key="emails" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,

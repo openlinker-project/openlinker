@@ -15,7 +15,7 @@
  * @module apps/web/src/features/listings/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { usePlatforms } from '../../../shared/plugins';
 import { resolvePlatformLabel } from '../../mappings';

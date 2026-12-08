@@ -232,6 +232,7 @@ describe('OrderIngestionService', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       }),
     } as unknown as jest.Mocked<IFulfillmentRoutingService>;
 
@@ -574,6 +575,7 @@ describe('OrderIngestionService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       await service.syncOrderFromSource(connectionId, externalOrderId);
@@ -590,6 +592,7 @@ describe('OrderIngestionService', () => {
         source: 'rule',
         processorAvailable: false,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       await service.syncOrderFromSource(connectionId, externalOrderId);
@@ -2008,6 +2011,28 @@ describe('OrderIngestionService', () => {
           status: 'skipped_cancelled',
           error: 'Order cancelled at source before destination create',
         })
+      );
+    });
+
+    it('should call updateSyncStatus with skipped_unmapped when the destination knows none of the lines (#4455)', async () => {
+      orderSyncService.syncOrder.mockResolvedValue([
+        { status: 'skipped_unmapped', destinationConnectionId: 'dest-conn-1', unmappedLineCount: 2 },
+      ]);
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(orderRecordService.updateSyncStatus).toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({
+          status: 'skipped_unmapped',
+          error: 'No product of this order exists in this destination',
+        })
+      );
+      expect(orderRecordService.updateSyncStatus).not.toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({ status: 'failed' })
       );
     });
 
@@ -4336,15 +4361,21 @@ describe('OrderIngestionService', () => {
     // #3487 — an order from the operator's own shop (a product master) is not
     // routed: it stays in the shop and is packed there. Otherwise the same
     // parcel would be on the pack bench AND in the shop's back office.
-    describe("an order from the operator's own shop (#3487)", () => {
+    describe("an order from the operator's own shop (#3487, #4452)", () => {
       const router = { route: jest.fn() };
 
-      /** The connection the order was ingested through. */
-      const sourceConnection = (enabledCapabilities: string[]) => ({
+      /**
+       * The connection the order was ingested through. Marked as packed in the
+       * shop by default (#4452): without that answer a catalogue shop routes.
+       */
+      const sourceConnection = (
+        enabledCapabilities: string[],
+        config: Record<string, unknown> = { ownShopOrdersBypassRouting: true }
+      ) => ({
         id: connectionId,
         status: 'active',
         enabledCapabilities,
-        config: {},
+        config,
       });
 
       beforeEach(() => {
@@ -4356,7 +4387,7 @@ describe('OrderIngestionService', () => {
         });
       });
 
-      it("should not route the order and should follow today's path when its source has ProductMaster enabled", async () => {
+      it("should not route the order and should follow today's path when its source is a catalogue shop marked as packed in the shop", async () => {
         connections.list.mockResolvedValue([
           routerConnection('conn-oms'),
           sourceConnection(['ProductMaster', 'InventoryMaster', 'OrderSource']),
@@ -4417,6 +4448,32 @@ describe('OrderIngestionService', () => {
 
         expect(routingCommit.route).not.toHaveBeenCalled();
         expect(orderSyncService.syncOrder).toHaveBeenCalledTimes(1);
+      });
+
+      // #4452 — the bug: a sales channel that is also the catalogue used to be
+      // skipped on ProductMaster alone. No answer (every pre-#4452 connection)
+      // now routes, which is the safe direction for an un-migrated install.
+      it('should route an order from a catalogue shop the operator never marked as packed in the shop', async () => {
+        connections.list.mockResolvedValue([
+          routerConnection('conn-oms'),
+          sourceConnection(['ProductMaster', 'OrderSource'], {}),
+        ] as never);
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(routingCommit.route).toHaveBeenCalledTimes(1);
+        expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+      });
+
+      it('should route an order from a catalogue shop marked as packed in OpenLinker', async () => {
+        connections.list.mockResolvedValue([
+          routerConnection('conn-oms'),
+          sourceConnection(['ProductMaster', 'OrderSource'], { ownShopOrdersBypassRouting: false }),
+        ] as never);
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(routingCommit.route).toHaveBeenCalledTimes(1);
       });
 
       it('should still route a marketplace order whose source has no ProductMaster', async () => {
@@ -4588,7 +4645,11 @@ describe('OrderIngestionService', () => {
       it('should record own-shop-order when an own-shop order is also source-fulfilled', async () => {
         connections.list.mockResolvedValue([
           routerConnection('conn-oms'),
-          { ...marketplaceSource, enabledCapabilities: ['ProductMaster', 'OrderSource'] },
+          {
+            ...marketplaceSource,
+            enabledCapabilities: ['ProductMaster', 'OrderSource'],
+            config: { ownShopOrdersBypassRouting: true },
+          },
         ] as never);
         orderSource.getOrder.mockResolvedValue({
           ...interceptIncoming,
@@ -4753,11 +4814,12 @@ describe('OrderIngestionService', () => {
     describe('the persisted routing skip reason (#3455)', () => {
       const router = { route: jest.fn() };
 
+      // Marked as packed in the shop, so a ProductMaster source is an own shop (#4452).
       const source = (enabledCapabilities: string[]) => ({
         id: connectionId,
         status: 'active',
         enabledCapabilities,
-        config: {},
+        config: { ownShopOrdersBypassRouting: true },
       });
 
       const markSkip = () =>
@@ -4811,6 +4873,7 @@ describe('OrderIngestionService', () => {
           source: 'rule',
           processorAvailable: true,
           parcelProfile: null,
+          providerServiceId: null,
         });
 
         await service.syncOrderFromSource(connectionId, externalOrderId);
@@ -5153,7 +5216,6 @@ describe('OrderIngestionService', () => {
       const heldOutcomes: [RoutingCommitOutcome, FulfillmentBlockReason][] = [
         [{ status: 'in-doubt', decisionId: 'dec-1', cause: 'timeout' }, 'routing-in-doubt'],
         [{ status: 'contended' }, 'routing-contended'],
-        [{ status: 'skipped', reason: 'already-routed' }, 'routing-already-live-elsewhere'],
         [{ status: 'skipped', reason: 'already-live-elsewhere' }, 'routing-already-live-elsewhere'],
         // #3485 — a refused plan is held too: with the OMS as the router the
         // order stays in OpenLinker instead of being created in every master.
@@ -5231,6 +5293,17 @@ describe('OrderIngestionService', () => {
         });
         await service.syncOrderFromSource(connectionId, externalOrderId);
 
+        expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
+      });
+
+      it('clears the block of a re-ingested order whose routing answers already-routed (#4034)', async () => {
+        routingCommit.route.mockResolvedValue({ status: 'contended' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        routingCommit.route.mockResolvedValue({ status: 'skipped', reason: 'already-routed' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
         expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
       });
 

@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { translateAllegroError } from './translate-allegro-error';
-import type { StructuredError } from '../../../shared/ui/structured-error-list';
+import type { StructuredError } from '@openlinker/ui';
 
 describe('translateAllegroError', () => {
   it.each([

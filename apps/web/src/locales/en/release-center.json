@@ -44,6 +44,7 @@
     "ctaShowWhere": "Show me where",
     "ctaTour": "Start the tour",
     "ctaTourAgain": "Replay the tour",
+    "detailsToggle": "More details",
     "doneAuto": "Detected automatically",
     "doneManual": "Marked manually",
     "doneOf": "{done} of {total} done",
@@ -61,6 +62,7 @@
     "menuMarkRead": "Mark as read",
     "menuRestore": "Restore from archive",
     "moreActions": "More step actions",
+    "moreHeading": "Other changes",
     "moreLabel": "Optional and to view",
     "naChip": "Marked not applicable",
     "needsAdmin": "Needs an administrator",
@@ -140,6 +142,24 @@
     }
   },
   "showcases": {
+    "automations-index": {
+      "stops": {
+        "0": {
+          "body": "Each rule sits under the event that starts it. The “Add rule” button next to an event creates a rule for it.",
+          "title": "Rules by event"
+        },
+        "1": {
+          "body": "This mark is on steps that cannot be undone: generating a label and issuing a document. If two rules with such a step match one order, neither runs.",
+          "title": "Cannot be undone"
+        },
+        "2": {
+          "body": "Pick a real order and see whether the rule would run and which steps it would take. The test does nothing for real.",
+          "title": "Test before you turn it on"
+        }
+      },
+      "title": "Automations",
+      "why": "Rules by event, a warning on steps that cannot be undone, and a test on a real order."
+    },
     "first-steps": {
       "stops": {
         "0": {
@@ -154,6 +174,62 @@
       },
       "title": "Get to know OpenLinker",
       "why": "See where orders are and how to set the list columns."
+    },
+    "order-shipping-tab": {
+      "details": {
+        "0": "Under the cards you see which sales channel got the shipping notice, and when.",
+        "1": "When a carrier rejects a label, the card lists the fields to fix."
+      },
+      "stops": {
+        "0": {
+          "body": "Open any order.",
+          "followBody": "The label and the sales document are now in the Shipping and documents tab.",
+          "title": "Orders"
+        }
+      },
+      "title": "New Shipping and documents tab",
+      "why": "The order's label and sales document in one tab, on the same cards as at the pack bench."
+    },
+    "pack-bench-setup": {
+      "stops": {
+        "0": {
+          "body": "Click this row, then “Turn packing on”.",
+          "title": "This is where you turn packing on"
+        }
+      },
+      "title": "Where to turn packing on",
+      "why": "Settings › Packing rules. Setup takes about 5 minutes."
+    },
+    "pack-bench-view": {
+      "stops": {
+        "0": {
+          "body": "Parcels wait in three columns: assigned, unassigned and on hold. The most urgent are on top.",
+          "title": "Queue"
+        },
+        "1": {
+          "body": "A packer scans each unit. A counter shows what is left, and the last scan closes the box.",
+          "title": "Open parcel"
+        },
+        "2": {
+          "body": "The box contents, the label and the sales document, each with a print button.",
+          "title": "Box"
+        }
+      },
+      "title": "The pack bench's new look",
+      "why": "The three parts of the packer's screen. A preview that changes nothing."
+    },
+    "packing-rules": {
+      "details": {
+        "0": "Print mode and sound are set on each bench separately."
+      },
+      "stops": {
+        "0": {
+          "body": "This column shows the packer's work under these rules. Each rule shows when it takes effect.",
+          "title": "Preview of the packer's work"
+        }
+      },
+      "title": "Packing rules",
+      "why": "Label, printing, next parcel and missing products: rules shared by every bench."
     },
     "release-center-tour": {
       "stops": {
@@ -177,6 +253,13 @@
       "tourTitle": "When is the marketplace told \"shipped\"?",
       "viewBody": "Here you set when the marketplace is told \"shipped\" after an InPost label is bought.",
       "why": "Buying a label does not mean the parcel has been handed over, so by default the marketplace is told \"shipped\" only after you click \"Mark dispatched\". If you prefer, it is told shortly after the label is bought."
+    },
+    "own-shop-packing": {
+      "title": "Say where you pack orders from this shop",
+      "tourBody": "Choose where orders from this shop are packed: in OpenLinker or in the shop itself.",
+      "tourTitle": "Where do you pack these orders?",
+      "viewBody": "Here you set where orders from this shop are packed: in OpenLinker or in the shop itself.",
+      "why": "OpenLinker no longer assumes your catalogue shop is the shop you pack in. If you pack this shop's orders in its own panel, choose that, or they will also appear on the pack bench."
     },
     "packing-owner": {
       "title": "Say whether another system packs parcels",

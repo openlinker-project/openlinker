@@ -13,7 +13,9 @@
  * @module features/release-center
  */
 import type {
+  ReleaseShowcaseContext,
   ReleaseShowcaseEntry,
+  ReleaseStepContext,
   ReleaseStepEntry,
   ReleaseStepImportance,
 } from '../catalog/release-step.types';
@@ -136,12 +138,13 @@ export function buildStepInstances(
     capabilities: readonly string[];
     config: Readonly<Record<string, unknown>>;
   }[],
-  unassignedCarrierMethods: (connectionId: string) => number | null
+  unassignedCarrierMethods: (connectionId: string) => number | null,
+  omsRouting: ReleaseStepContext['omsRouting']
 ): StepInstance[] {
   const out: StepInstance[] = [];
   for (const step of visibleSteps(steps, appVersion)) {
     if (step.scope === 'installation') {
-      const ctx = { connection: null, unassignedCarrierMethods: null };
+      const ctx = { connection: null, unassignedCarrierMethods: null, omsRouting };
       if (!step.appliesWhen(ctx)) continue;
       out.push({
         step,
@@ -161,6 +164,7 @@ export function buildStepInstances(
           config: connection.config,
         },
         unassignedCarrierMethods: unassignedCarrierMethods(connection.id),
+        omsRouting,
       };
       if (!step.appliesWhen(ctx)) continue;
       out.push({
@@ -254,10 +258,11 @@ export function showcaseItemKey(id: string): string {
   return `showcase-${id}`;
 }
 
-/** Visible showcases that apply to this installation. */
+/** Visible showcases that apply to this session (role, permissions, whether packing is on). */
 export function buildShowcaseInstances(
   showcases: readonly ReleaseShowcaseEntry[],
-  appVersion: string
+  appVersion: string,
+  ctx: ReleaseShowcaseContext
 ): ShowcaseInstance[] {
   const released = visibleSteps(
     showcases.filter((showcase): showcase is ReleaseShowcaseEntry & { introducedIn: string } =>
@@ -267,7 +272,7 @@ export function buildShowcaseInstances(
   );
   const standalone = showcases.filter((showcase) => !showcase.introducedIn);
   return [...released, ...standalone]
-    .filter((showcase) => showcase.appliesWhen())
+    .filter((showcase) => showcase.appliesWhen(ctx))
     .map((showcase) => ({ showcase, itemKey: showcaseItemKey(showcase.id) }));
 }
 

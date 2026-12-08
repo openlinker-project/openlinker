@@ -36,6 +36,7 @@ import { RELEASE_HIGHLIGHTS } from '../catalog/release-highlights';
 import { RELEASE_SHOWCASES } from '../catalog/release-showcases';
 import { RELEASE_STEPS } from '../catalog/release-steps';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
+import { useReleaseOmsRouting } from '../hooks/use-release-oms-routing';
 import { useReleaseCenterEnabled, useReleaseStateQuery } from '../hooks/use-release-state-query';
 import { useNotificationMessages } from '../hooks/use-notification-messages';
 import { useNotificationRules } from '../hooks/use-notification-rules';
@@ -90,6 +91,10 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
   const { showToast } = useToast();
   const copy = useMessages('release-center');
   const state = stateQuery.data ?? EMPTY_STATE;
+  const { session } = useSession();
+  const role = session.status === 'authenticated' ? session.user?.role : undefined;
+  const permissions = session.user?.permissions;
+  const oms = useReleaseOmsRouting();
 
   const instances = useMemo(
     () => {
@@ -107,17 +112,22 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
         })),
         // The carrier-method count needs the mapping reads, which the bell does
         // not issue; a step that is required only because of it reads optional.
-        () => 0
+        () => 0,
+        oms
       );
       // With the switch off only what belongs to no release is left (a recommended first setup).
       return enabled ? all : all.filter((instance) => instance.step.introducedIn === undefined);
     },
-    [connectionsQuery.data, enabled]
+    [connectionsQuery.data, enabled, oms]
   );
   const showcases = useMemo(() => {
-    const all = buildShowcaseInstances(RELEASE_SHOWCASES, APP_VERSION);
+    const all = buildShowcaseInstances(RELEASE_SHOWCASES, APP_VERSION, {
+      oms,
+      role,
+      can: (permission) => permissions?.includes(permission) ?? false,
+    });
     return enabled ? all : all.filter((instance) => instance.showcase.introducedIn === undefined);
-  }, [enabled]);
+  }, [enabled, oms, role, permissions]);
   const notifications = useMemo(
     () =>
       buildReleaseNotifications(
@@ -129,7 +139,6 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
     [instances, showcases, enabled]
   );
   const now = useMemo(() => Date.now(), [state]);
-  const { session } = useSession();
   const userId = session.user?.id ?? null;
   const ready = canRead && stateQuery.data !== undefined;
   const active = ready;

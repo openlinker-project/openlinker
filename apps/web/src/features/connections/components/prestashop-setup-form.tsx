@@ -37,14 +37,7 @@ import { PrestashopSetupSummary } from './prestashop-setup-summary';
 import { CORE_CAPABILITY_VALUES, type CoreCapability } from '../api/connections.types';
 import { CAPABILITY_HELP } from '../lib/capability-metadata';
 import { useAdaptersQuery } from '../../adapters';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select, SetupStepper } from '@openlinker/ui';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {

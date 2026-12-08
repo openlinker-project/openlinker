@@ -33,18 +33,20 @@ RUN npm install -g pnpm@10.33.4
 WORKDIR /app
 
 # Workspace manifests + the shared tsconfig the web tsconfig extends.
-# @openlinker/web has no workspace dependencies, so only its own
-# package.json is needed for install resolution.
+# @openlinker/web depends on one workspace package, @openlinker/ui (the design
+# system, consumed from source), so both manifests are needed for install.
 COPY package.json pnpm-workspace.yaml .npmrc pnpm-lock.yaml tsconfig.base.json ./
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
-# Only apps/web is present as a workspace member (it has no @openlinker/*
-# deps), so the workspace here is a strict subset of the lockfile's importer
+# Only apps/web and libs/ui are present as workspace members, so the
+# workspace here is a strict subset of the lockfile's importer
 # set. --no-frozen-lockfile lets pnpm resolve that subset instead of erroring;
 # without it a CI=true build (pnpm auto-enables --frozen-lockfile) would fail.
 # --ignore-scripts: skips the root husky `prepare` hook (not needed in Docker).
 RUN pnpm install --no-frozen-lockfile --ignore-scripts
 
+COPY libs/ui ./libs/ui
 COPY apps/web ./apps/web
 # The release center is built from release-please's changelog (#4144); the
 # build fails loudly when this file is missing.
@@ -52,6 +54,11 @@ COPY CHANGELOG.md ./CHANGELOG.md
 
 ARG VITE_API_BASE_URL=http://localhost:3000
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+# Labels the top-bar environment badge (#4432). Defaults to development so a
+# plain local build and staging keep the Dev badge; the demo deploy passes demo.
+ARG VITE_APP_ENV=development
+ENV VITE_APP_ENV=$VITE_APP_ENV
 
 ARG VITE_OG_TITLE_PREFIX=
 ENV VITE_OG_TITLE_PREFIX=$VITE_OG_TITLE_PREFIX

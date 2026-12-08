@@ -46,19 +46,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
 import type { SourcingRule } from '../api/sourcing-rules.types';
 import { useCreateSourcingRuleMutation } from '../hooks/use-create-sourcing-rule-mutation';
 import { useUpdateSourcingRuleMutation } from '../hooks/use-update-sourcing-rule-mutation';

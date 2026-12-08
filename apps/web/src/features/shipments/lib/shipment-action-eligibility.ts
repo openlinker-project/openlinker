@@ -13,6 +13,7 @@
  * @module apps/web/src/features/shipments/lib
  */
 import type { Shipment, ShipmentStatus } from '../api/shipments.types';
+import { readTrackingException } from './tracking-exception';
 
 /**
  * Statuses from which a *new* label may be minted.
@@ -58,12 +59,16 @@ export function isPreWaybill(shipment: Pick<Shipment, 'providerShipmentId'>): bo
  * path for a post-waybill failure.
  */
 export function canRegenerateLabel(
-  shipment: Pick<Shipment, 'status' | 'providerShipmentId'>,
+  shipment: Pick<Shipment, 'status' | 'providerShipmentId'> & { providerCode?: string | null },
   canWrite: boolean,
 ): boolean {
   if (!canWrite) return false;
   if (!CAN_GENERATE.has(shipment.status)) return false;
-  if (shipment.status === 'failed') return isPreWaybill(shipment);
+  // A parcel the carrier reports sent back or not delivered (#4517) has ended its
+  // journey: a new label is the deliberate re-send, not an accidental second one.
+  if (shipment.status === 'failed') {
+    return isPreWaybill(shipment) || readTrackingException(shipment.providerCode) !== null;
+  }
   return true;
 }
 

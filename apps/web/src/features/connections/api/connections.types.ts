@@ -202,6 +202,12 @@ export interface UpdateConnectionInput {
   name?: string;
   status?: ConnectionStatus;
   config?: Record<string, unknown>;
+  /**
+   * Top-level config keys the server merges into the stored config, keeping
+   * every other key (#4387). Use it to save one key without reverting a
+   * concurrent save of another. Never sent together with `config`.
+   */
+  configPatch?: Record<string, unknown>;
   adapterKey?: string;
   enabledCapabilities?: CoreCapability[];
   /** Stored when order reading is being switched on for the connection (#4228). */

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@openlinker/ui": "workspace:*",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@radix-ui/react-popover": "^1.1.15",
@@ -47,6 +48,7 @@
     "cmdk": "^1.1.1",
     "dompurify": "^3.4.11",
     "motion": "^14.8.0",
+    "pdfjs-dist": "6.5.438",
     "posthog-js": "^1.398.3",
     "qrcode-generator": "^1.5.2",
     "react": "^19.2.4",

@@ -18,7 +18,7 @@ import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
-import { LoadingState } from '../../shared/ui/feedback-state';
+import { LoadingState } from '@openlinker/ui';
 import { resolveNextPath } from '../../shared/lib/resolve-next-path';
 import { LoginStageScreen } from './login-stage-layout';
 import { useMessages } from '../../shared/i18n';

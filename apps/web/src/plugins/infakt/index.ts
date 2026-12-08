@@ -39,6 +39,9 @@ export const infaktPlugin: OpenLinkerPlugin = definePlugin({
     routes: [infaktSetupRoute],
   },
   platform: {
+    get documentRouteNote(): string {
+      return getInfaktMessages().plugin.documentRouteNote;
+    },
     displayName: 'inFakt',
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
