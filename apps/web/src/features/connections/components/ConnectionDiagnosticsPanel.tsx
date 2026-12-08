@@ -31,12 +31,15 @@ import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/conne
 import {
   Alert,
   ChevronRightIcon,
+  DataTable,
   ErrorState,
+  KpiCard,
+  KpiGrid,
   LoadingState,
   StatusBadge,
   WarningIcon,
 } from '@openlinker/ui';
-import type { StatusBadgeTone } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { jobTypeLabel } from '../../sync-jobs';
 
@@ -104,6 +107,42 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
   const data = diagnosticsQuery.data;
   const errorGroups = data ? groupErrors(data.recentErrors) : [];
 
+  const jobColumns: DataTableColumn<RecentJobSummary>[] = [
+    {
+      id: 'jobType',
+      header: copy.columns.jobType,
+      // The readable name, with the code kept as a tooltip for support tickets (#4451).
+      cell: (job) => <span title={job.jobType}>{jobTypeLabel(job.jobType)}</span>,
+    },
+    {
+      id: 'status',
+      header: copy.columns.status,
+      cell: (job) => (
+        <StatusBadge tone={toJobStatusTone(job.status)} compact>
+          {(copy.jobStatuses as Record<string, string>)[job.status] ?? job.status}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'attempts',
+      header: copy.columns.attempts,
+      align: 'right',
+      cell: (job) => <span className="connection-table__num">{job.attempts}</span>,
+    },
+    {
+      id: 'lastError',
+      header: copy.columns.lastError,
+      cell: (job) =>
+        job.lastError ?? <span className="connection-table__quiet">-</span>,
+    },
+    {
+      id: 'updated',
+      header: copy.columns.updated,
+      align: 'right',
+      cell: (job) => <span className="connection-table__num">{formatJobTime(job)}</span>,
+    },
+  ];
+
   return (
     <div className="connection-health">
       {diagnosticsQuery.isLoading ? (
@@ -132,23 +171,28 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
             </Alert>
           ) : null}
 
-          <dl className="connection-tiles">
-            <div>
-              <dt>{copy.lastSucceeded}</dt>
-              <dd>{formatActivityDate(data.lastSucceededAt, hasUnreadableSources)}</dd>
-            </div>
-            <div className={data.lastFailedAt ? 'is-bad' : undefined}>
-              <dt>{copy.lastFailed}</dt>
-              <dd>{formatActivityDate(data.lastFailedAt, hasUnreadableSources)}</dd>
-            </div>
+          <KpiGrid className="connection-tiles">
+            <KpiCard
+              density="compact"
+              label={copy.lastSucceeded}
+              value={formatActivityDate(data.lastSucceededAt, hasUnreadableSources)}
+            />
+            <KpiCard
+              density="compact"
+              tone={data.lastFailedAt ? 'error' : 'neutral'}
+              label={copy.lastFailed}
+              value={formatActivityDate(data.lastFailedAt, hasUnreadableSources)}
+            />
             {/* Only once the queue is read: a missing read must not look like an empty queue. */}
             {waiting !== null ? (
-              <div className={syncStatus.data?.alerting ? 'is-warn' : undefined}>
-                <dt>{copy.queue}</dt>
-                <dd>{waiting === 0 ? copy.queueEmpty : plural(waiting, copy.queueWaiting, { n: waiting })}</dd>
-              </div>
+              <KpiCard
+                density="compact"
+                tone={syncStatus.data?.alerting ? 'warning' : 'neutral'}
+                label={copy.queue}
+                value={waiting === 0 ? copy.queueEmpty : plural(waiting, copy.queueWaiting, { n: waiting })}
+              />
             ) : null}
-          </dl>
+          </KpiGrid>
 
           {errorGroups.length > 0 ? (
             <section className="connection-card connection-card--error">
@@ -172,35 +216,13 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
             {data.recentJobs.length === 0 ? (
               <p className="connection-card__hint">{copy.noJobs}</p>
             ) : (
-              <div className="connection-table-wrap">
-                <table className="connection-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{copy.columns.jobType}</th>
-                      <th scope="col">{copy.columns.status}</th>
-                      <th scope="col" className="connection-table__r">{copy.columns.attempts}</th>
-                      <th scope="col">{copy.columns.lastError}</th>
-                      <th scope="col" className="connection-table__r">{copy.columns.updated}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentJobs.map((job) => (
-                      <tr key={job.id}>
-                        {/* The readable name, with the code kept as a tooltip for support tickets (#4451). */}
-                        <td><span title={job.jobType}>{jobTypeLabel(job.jobType)}</span></td>
-                        <td>
-                          <StatusBadge tone={toJobStatusTone(job.status)} compact>
-                            {(copy.jobStatuses as Record<string, string>)[job.status] ?? job.status}
-                          </StatusBadge>
-                        </td>
-                        <td className="connection-table__r connection-table__num">{job.attempts}</td>
-                        <td className={job.lastError ? undefined : 'connection-table__quiet'}>{job.lastError ?? '-'}</td>
-                        <td className="connection-table__r connection-table__num">{formatJobTime(job)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                className="connection-table"
+                caption={copy.recentJobs}
+                columns={jobColumns}
+                rows={data.recentJobs}
+                rowKey={(job) => job.id}
+              />
             )}
           </section>
         </>
@@ -234,7 +256,8 @@ function ErrorGroup({ message, count }: { message: string; count: number }): Rea
               <ChevronRightIcon size={13} />
               {copy.rawLabel}
             </button>
-            <div className="connection-error__raw" data-open={raw}>
+            {/* Collapsed by grid rows alone, so keep the raw text out of the accessibility tree. */}
+            <div className="connection-error__raw" data-open={raw} inert={!raw} aria-hidden={!raw || undefined}>
               <code>{message}</code>
             </div>
           </>

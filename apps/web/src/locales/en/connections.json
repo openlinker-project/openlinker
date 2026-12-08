@@ -264,6 +264,7 @@
       "other": "{n} keys"
     },
     "open": "Open settings",
+    "rawConfig": "Raw config",
     "title": "Saved configuration"
   },
   "connectionDetailPage": {
@@ -1337,6 +1338,7 @@
       "ok": "Up to date",
       "unknown": "Unknown"
     },
+    "verdictLine": "<b>{label}</b>. {text}",
     "verdictNext": {
       "behind": "Click Check for new orders. If the shop is still not checked, look at the Health tab.",
       "notChecked": "Click Check for new orders, or wait for the next scheduled check.",

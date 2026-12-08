@@ -1,12 +1,16 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { RawPayloadPanel } from '@openlinker/ui';
 
 interface ConnectionConfigPanelProps {
   config: Record<string, unknown>;
   /** Where the config is changed; omitted when the connection has no edit form. */
   editPath?: string;
 }
+
+// A short config is read at a glance; a long one starts folded so the card stays a card.
+const AUTO_OPEN_KEY_THRESHOLD = 6;
 
 export function ConnectionConfigPanel({
   config,
@@ -29,7 +33,11 @@ export function ConnectionConfigPanel({
       {keys.length === 0 ? (
         <p className="muted-text">{copy.empty}</p>
       ) : (
-        <pre className="connection-config__json">{JSON.stringify(config, null, 2)}</pre>
+        <RawPayloadPanel
+          title={copy.rawConfig}
+          payload={config}
+          defaultOpen={keys.length <= AUTO_OPEN_KEY_THRESHOLD}
+        />
       )}
       {editPath ? (
         <Link className="button button--secondary connection-config__open" to={editPath}>

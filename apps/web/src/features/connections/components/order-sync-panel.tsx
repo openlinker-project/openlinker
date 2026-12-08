@@ -28,7 +28,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { usePlatform } from '../../../shared/plugins';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useEnqueueSyncJobMutation, useRetryGroupedSyncJobsMutation } from '../../sync-jobs';
-import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import { ErrorState, LoadingState } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -276,8 +276,15 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
             <span>{verdictText}</span>
           ) : (
             <span>
-              <strong>{verdictLabel}</strong>
-              {verdictText !== null ? `. ${verdictText}` : null}
+              {verdictText !== null ? (
+                renderRich(
+                  copy.verdictLine,
+                  { b: (label) => <strong>{label}</strong> },
+                  { label: verdictLabel, text: verdictText }
+                )
+              ) : (
+                <strong>{verdictLabel}</strong>
+              )}
             </span>
           )}
         </p>

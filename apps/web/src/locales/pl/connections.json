@@ -266,6 +266,7 @@
       "other": "{n} klucza"
     },
     "open": "Otwórz ustawienia",
+    "rawConfig": "Surowa konfiguracja",
     "title": "Zapisana konfiguracja"
   },
   "connectionDetailPage": {
@@ -1369,6 +1370,7 @@
       "ok": "Aktualne",
       "unknown": "Nieznany"
     },
+    "verdictLine": "<b>{label}</b>. {text}",
     "verdictNext": {
       "behind": "Kliknij Sprawdź nowe zamówienia. Jeśli sklep nadal nie jest sprawdzany, zajrzyj do zakładki Kondycja.",
       "notChecked": "Kliknij Sprawdź nowe zamówienia albo poczekaj na następne zaplanowane sprawdzenie.",

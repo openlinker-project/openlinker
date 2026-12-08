@@ -44,6 +44,7 @@
     "cancel": "Anuluj",
     "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
     "done": "Token wymieniony przed chwilą. Połączenie znów jest aktywne.",
+    "doneReplaced": "Token wymieniony przed chwilą.",
     "doneStill": "Token zapisany, ale połączenie nadal czeka na ponowne logowanie.",
     "env": "Token jest ustawiony w zmiennej środowiskowej serwera. Wymienia go administrator serwera, a potem ponownie uruchamia API.",
     "envValue": "Ustawiony na serwerze",

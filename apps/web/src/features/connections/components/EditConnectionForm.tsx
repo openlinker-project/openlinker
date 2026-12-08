@@ -1300,7 +1300,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       />
       {/* Outside the template's card so the bar spans the contents and every section
           card; it disables Save itself, so it does not need the card's fieldset. */}
-      <div className="edit-connection__savebar" data-dirty={unsavedCount > 0 || undefined}>
+      <div className="edit-connection__savebar" data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}>
         <span className="edit-connection__dirty" aria-live="polite">
           {unsavedCount > 0
             ? plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })

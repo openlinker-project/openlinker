@@ -13,6 +13,8 @@ describe('ConnectionConfigPanel', () => {
     expect(screen.getByRole('heading', { name: 'Saved configuration' })).toBeInTheDocument();
     expect(screen.getByText(/example\.com/)).toBeInTheDocument();
     expect(screen.getByText('2 keys')).toBeInTheDocument();
+    // The shared raw-payload panel, so the config can be copied and folded like any payload.
+    expect(screen.getByRole('button', { name: 'Copy payload' })).toBeInTheDocument();
   });
 
   it('shows empty message when config is empty', () => {

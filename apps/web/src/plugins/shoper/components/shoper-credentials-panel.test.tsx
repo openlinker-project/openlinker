@@ -78,6 +78,33 @@ describe('ShoperCredentialsPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not claim a disabled connection is active again after a replaced token', async () => {
+    const updateCredentials = vi.fn().mockResolvedValue(undefined);
+    const apiClient = createMockApiClient({ connections: { updateCredentials } });
+    renderWithProviders(
+      <ShoperCredentialsPanel connection={{ ...shoperConnection, status: 'disabled' }} />,
+      { apiClient }
+    );
+
+    fireEvent.click(replaceButton() as HTMLElement);
+    fireEvent.change(tokenInput(), { target: { value: 'shp_new_token_123456789' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save token' }));
+
+    expect(await screen.findByText('Token replaced just now.')).toBeInTheDocument();
+    expect(screen.queryByText(/active again/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the collapsed help steps out of the accessibility tree', () => {
+    const { container } = renderWithProviders(
+      <ShoperCredentialsPanel connection={shoperConnection} />
+    );
+    fireEvent.click(replaceButton() as HTMLElement);
+    const steps = container.querySelector('.shoper-token__how');
+    expect(steps).toHaveAttribute('inert');
+    fireEvent.click(screen.getByRole('button', { name: 'Where do I find the token?' }));
+    expect(steps).not.toHaveAttribute('inert');
+  });
+
   it('cannot send an empty token or one made of spaces', () => {
     renderWithProviders(<ShoperCredentialsPanel connection={shoperConnection} />);
     fireEvent.click(replaceButton() as HTMLElement);
@@ -85,7 +112,9 @@ describe('ShoperCredentialsPanel', () => {
     expect(save).toBeDisabled();
     fireEvent.change(tokenInput(), { target: { value: '   ' } });
     expect(save).toBeDisabled();
-    expect(screen.getByText('The token cannot be only spaces.')).toBeInTheDocument();
+    const message = screen.getByText('The token cannot be only spaces.');
+    expect(tokenInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(tokenInput().getAttribute('aria-describedby')).toContain(message.id);
   });
 
   it('keeps the value and shows the server reason when the token is rejected', async () => {

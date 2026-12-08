@@ -241,6 +241,138 @@
 .edit-connection .settings-page__title { margin: 0; font-size: 1.625rem; line-height: 1.2; font-weight: 650; letter-spacing: var(--tracking-tight); }
 .edit-connection .settings-page__description { margin: 4px 0 0; gap: 4px 16px; font-size: 0.9375rem; max-width: 72ch; }
 
+/* ── Connection edit (#4447) ──
+   Each section is a card with its own heading; the contents mark the current
+   section with a raised pill instead of a rail; the save bar sits below the
+   cards and spans the contents too, so it reads as the page's, not a card's. */
+.edit-connection .settings-page__layout { grid-template-columns: 13rem minmax(0, 1fr); }
+.edit-connection .settings-page__card {
+  max-width: 52rem;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.edit-connection .settings-page__fields { gap: var(--space-4); }
+.edit-connection .settings-page__fields > .settings-page__section {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+}
+.edit-connection .settings-page__section-head h3 {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+/* A section component that draws its own heading: that heading is the card's. */
+.edit-connection .settings-page__section > .rate-limit-section { padding-top: 0; border-top: 0; gap: var(--space-3); }
+.edit-connection .rate-limit-section__title { font-size: 1.0625rem; font-weight: 650; }
+.edit-connection .settings-page__section > .rate-limit-section > .rate-limit-section__help { font-size: 1rem; line-height: 1.55; }
+/* Buyer data draws its own panel elsewhere; here the section card already is that panel. */
+.edit-connection .buyer-data-summary__card { padding: 0; border: 0; background: none; }
+.edit-connection .settings-page__toc { top: calc(var(--shell-topbar-height) + 20px); font-size: 0.9375rem; }
+.edit-connection .settings-page__toc-page { display: none; }
+.edit-connection .settings-page__toc-title { font-size: 0.8125rem; font-weight: 400; padding: 0 12px 6px; }
+.edit-connection .settings-page__toc-list { gap: 2px; border-left: 0; }
+.edit-connection .settings-page__toc-mark { display: none; }
+.edit-connection .settings-page__toc-link {
+  position: relative;
+  /* The global button height would clip the label; padding plus the pill's 1px border is the mockup's 7px 12px. */
+  height: auto;
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control-lg);
+  line-height: 1.5;
+}
+.edit-connection .settings-page__toc-link[data-visible='true'] { color: var(--text-secondary); font-weight: 400; }
+.edit-connection .settings-page__toc-link[aria-current='true'],
+.edit-connection .settings-page__toc-link[aria-current='true']:hover:not(:focus-visible) {
+  color: var(--text-primary);
+  font-weight: 600;
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+.edit-connection .settings-page__toc-link[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+}
+.edit-connection .form-rows > .form-field { padding: 14px 0; column-gap: var(--space-6); }
+.edit-connection .form-rows > .form-field > .form-field__label { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
+.edit-connection .form-rows > .form-field > .form-field__description { font-size: 0.8125rem; line-height: 1.5; max-width: 52ch; }
+.edit-connection .form-rows > .form-field:first-of-type { padding-top: 0; }
+.edit-connection .form-rows > .form-field > .edit-connection__platform {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.edit-connection__platform .settings-page__mark {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-control-lg);
+  font-size: 0.5625rem;
+}
+/* A platform without a hue of its own reads as an ink tile, as in the page header. */
+.edit-connection__platform .settings-page__mark:not([data-channel]) { background: var(--ink); color: var(--on-ink); }
+.edit-connection__savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: 12px var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: color-mix(in oklab, var(--bg-surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-md);
+}
+.edit-connection__dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.edit-connection__savebar[data-dirty] .edit-connection__dirty { color: var(--text-primary); font-weight: 600; }
+.edit-connection__savebar[data-dirty] .edit-connection__dirty::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+@media (max-width: 1023px) {
+  .edit-connection__savebar {
+    margin-inline: calc(var(--space-4) * -1);
+    padding: 12px var(--space-4);
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+@media (max-width: 767px) {
+  .edit-connection .settings-page__layout { grid-template-columns: minmax(0, 1fr); }
+  .edit-connection .settings-page__toc-link[aria-current='true']::before { display: none; }
+  .edit-connection .settings-page__fields > .settings-page__section { padding: var(--space-4); }
+}
+
 .edit-connection__fallback-warning {
   margin-top: -0.5rem;
   margin-bottom: 1rem;
@@ -573,8 +705,6 @@
 .connection-card__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; color: var(--text-primary); }
 .connection-card__count { font-size: 0.8125rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .connection-card__hint { margin: 0; max-width: 72ch; font-size: 0.875rem; line-height: 1.5; color: var(--text-muted); }
-.connection-config__json { margin: 0; padding: 14px 16px; border-radius: var(--radius-surface); background: var(--ink); color: var(--on-ink); font: 0.8125rem/1.65 var(--font-mono); overflow: auto; max-height: 360px; }
-:root[data-theme='dark'] .connection-config__json { background: var(--bg-muted); color: var(--text-primary); }
 .connection-config__open { justify-self: start; }
 .connection-card .capability-list { margin: 0; }
 .connection-card .capability-list__item.capability-list__item--switch { padding: 12px 0; border-top: 1px solid var(--border-subtle); border-bottom: 0; }
@@ -598,13 +728,8 @@
 .connection-cols { display: grid; gap: var(--space-4); align-items: start; }
 .connection-cols--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .connection-cols--one { grid-template-columns: minmax(0, 1fr); }
-.connection-tiles { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
-.connection-tiles > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); }
-.connection-tiles dt { font-size: 0.8125rem; color: var(--text-muted); }
-.connection-tiles dd { margin: 0; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.connection-tiles .is-bad { border-color: var(--status-error-border); background: var(--status-error-soft); }
-.connection-tiles .is-bad dd { color: var(--status-error-fg); }
-.connection-tiles .is-warn dd { color: var(--status-warning-fg); }
+/* KpiCard's compact value is sized for a number; these tiles hold dates and short phrases. */
+.connection-tiles .kpi-card__value { font-size: 1rem; }
 .connection-card--error { border-color: var(--status-error-border); }
 .connection-errors { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .connection-error { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-3); }
@@ -620,13 +745,8 @@
 .connection-error__raw[data-open='true'] { grid-template-rows: 1fr; }
 .connection-error__raw > code { display: block; min-height: 0; overflow: hidden; font: 0.8125rem/1.5 var(--font-mono); color: var(--text-secondary); }
 .connection-error__raw[data-open='true'] > code { margin-top: 8px; padding: 10px 12px; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); overflow-wrap: anywhere; }
-.connection-table-wrap { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); }
-.connection-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.connection-table th { padding: 10px 14px; text-align: left; white-space: nowrap; background: var(--bg-surface-muted); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; }
-.connection-table td { padding: 10px 14px; border-top: 1px solid var(--border-subtle); vertical-align: middle; color: var(--text-primary); }
-.connection-table .connection-table__r { text-align: right; }
 .connection-table__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.connection-table td.connection-table__quiet { color: var(--text-muted); }
+.connection-table__quiet { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .connection-error__disclose svg, .connection-error__raw { transition: none; } }
 @media (max-width: 1100px) { .connection-cols--even { grid-template-columns: minmax(0, 1fr); } }
 .connection-card--danger { border-color: var(--border-subtle); }
@@ -671,8 +791,8 @@
 .shoper-token.is-editing .shoper-token__inner { padding-top: 14px; overflow: visible; }
 .shoper-token .alert { margin: 0 0 4px; }
 .shoper-token__code { display: block; margin-top: 6px; font: 0.75rem/1.4 var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; }
-.shoper-token__lab { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
-.shoper-token__hint { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.shoper-token .form-field__label { font-size: 0.875rem; font-weight: 600; }
+.shoper-token .form-field__description { font-size: 0.8125rem; }
 .shoper-token__secret { position: relative; }
 .shoper-token__secret .control { width: 100%; padding-right: 40px; font-family: var(--font-mono); box-sizing: border-box; }
 .shoper-token__eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-control-lg); background: none; box-shadow: none; color: var(--text-muted); cursor: pointer; }

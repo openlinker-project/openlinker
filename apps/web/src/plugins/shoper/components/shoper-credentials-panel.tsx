@@ -17,7 +17,7 @@
  *
  * @module plugins/shoper/components
  */
-import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { Connection } from '../../../features/connections';
 import {
@@ -33,13 +33,28 @@ import {
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
+  FormField,
   InfoIcon,
   Input,
   KeyIcon,
+  useFormFieldControl,
   WarningIcon,
+  type FormFieldControlProps,
 } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useShoperMessages } from '../messages';
+
+/**
+ * The token row is an input plus a show/hide button, so `FormField` cannot clone its wiring
+ * onto the input; the hook must run in a child of the field to reach it.
+ */
+function FieldControl({
+  children,
+}: {
+  children: (control: FormFieldControlProps) => ReactNode;
+}): ReactElement {
+  return <>{children(useFormFieldControl())}</>;
+}
 
 function cx(...names: (string | false)[]): string {
   return names.filter(Boolean).join(' ');
@@ -50,7 +65,6 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
   const location = useLocation();
   const { showToast } = useToast();
   const rotate = useUpdateConnectionCredentialsMutation();
-  const id = useId();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [token, setToken] = useState('');
@@ -98,9 +112,8 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
 
   const trimmed = token.trim();
   const onlySpaces = token.length > 0 && trimmed.length === 0;
+  const invalid = Boolean(rotate.error) || onlySpaces;
   const canSubmit = trimmed.length > 0 && !rotate.isPending;
-  const inputId = `${id}-token`;
-  const hintId = `${id}-hint`;
 
   const open = (): void => {
     setSaved(false);
@@ -161,7 +174,12 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
           role="status"
         >
           {rejected ? <WarningIcon size={14} /> : <CheckIcon size={14} />}
-          {rejected ? copy.doneStill : copy.done}
+          {/* "Active again" only when it is; a disabled or failing connection just gets the fact. */}
+          {rejected
+            ? copy.doneStill
+            : connection.status === 'active'
+              ? copy.done
+              : copy.doneReplaced}
         </p>
       ) : null}
 
@@ -176,50 +194,55 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
               </code>
             </Alert>
           ) : null}
-          <label className="shoper-token__lab" htmlFor={inputId}>
-            {copy.newLabel}
-          </label>
-          <div className="shoper-token__secret">
-            <Input
-              id={inputId}
-              ref={inputRef}
-              type={visible ? 'text' : 'password'}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={copy.placeholder}
-              value={token}
-              disabled={rotate.isPending}
-              invalid={Boolean(error) || onlySpaces}
-              aria-describedby={hintId}
-              onChange={(event) => {
-                setToken(event.target.value);
-                if (rotate.error) rotate.reset();
-              }}
-              onKeyDown={(event) => {
-                // The panel sits inside the edit form: Enter saves the token, never the form.
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void save();
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  close();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="shoper-token__eye"
-              onClick={() => setVisible((value) => !value)}
-              aria-label={visible ? copy.hideAria : copy.showAria}
-              title={visible ? copy.hideAria : copy.showAria}
-            >
-              {visible ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-            </button>
-          </div>
-          <p className="shoper-token__hint" id={hintId}>
-            {onlySpaces ? copy.blank : copy.hint}
-          </p>
+          <FormField
+            label={copy.newLabel}
+            name="shoperToken"
+            description={onlySpaces ? copy.blank : copy.hint}
+          >
+            <FieldControl>
+              {(control) => (
+                <div className="shoper-token__secret">
+                  <Input
+                    {...control}
+                    ref={inputRef}
+                    type={visible ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={copy.placeholder}
+                    value={token}
+                    disabled={rotate.isPending}
+                    invalid={invalid}
+                    // After the spread: the field's own aria-invalid only knows about `error`.
+                    aria-invalid={invalid}
+                    onChange={(event) => {
+                      setToken(event.target.value);
+                      if (rotate.error) rotate.reset();
+                    }}
+                    onKeyDown={(event) => {
+                      // The panel sits inside the edit form: Enter saves the token, never the form.
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void save();
+                      }
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        close();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="shoper-token__eye"
+                    onClick={() => setVisible((value) => !value)}
+                    aria-label={visible ? copy.hideAria : copy.showAria}
+                    title={visible ? copy.hideAria : copy.showAria}
+                  >
+                    {visible ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                  </button>
+                </div>
+              )}
+            </FieldControl>
+          </FormField>
 
           <div>
             <button
@@ -231,7 +254,8 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
               <InfoIcon size={14} />
               {copy.how}
             </button>
-            <div className={cx('shoper-token__how', help && 'is-open')}>
+            {/* Collapsed by grid rows alone, so keep the steps out of the accessibility tree. */}
+            <div className={cx('shoper-token__how', help && 'is-open')} inert={!help}>
               <ol>
                 <li>{copy.howSteps.step1}</li>
                 <li>{copy.howSteps.step2}</li>

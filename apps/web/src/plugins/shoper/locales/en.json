@@ -44,6 +44,7 @@
     "cancel": "Cancel",
     "description": "Stored securely on the server and never shown after saving.",
     "done": "Token replaced just now. The connection is active again.",
+    "doneReplaced": "Token replaced just now.",
     "doneStill": "Token saved, but the connection is still waiting to be signed in again.",
     "env": "The token is set in a server environment variable. A server administrator replaces it there and restarts the API.",
     "envValue": "Set on the server",

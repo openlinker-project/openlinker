@@ -174,6 +174,10 @@ describe('EditConnectionForm', () => {
     // Not an operator change, so it is not counted, but the bar still says Save writes it.
     expect(screen.getByText('No changes of yours. Saving also stores the default callback URL.')).toBeInTheDocument();
     expect(screen.queryByText('No unsaved changes')).not.toBeInTheDocument();
+    // Styled as unsaved too, or the bar looks clean while Save would still write something.
+    expect(
+      screen.getByText('No changes of yours. Saving also stores the default callback URL.').closest('.edit-connection__savebar'),
+    ).toHaveAttribute('data-dirty', 'true');
     fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
     expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
   });
