@@ -159,6 +159,7 @@
       "title": "Archiwizuj połączenie"
     },
     "archived": "To połączenie jest zarchiwizowane.",
+    "dangerTitle": "Wyłączenie i archiwizacja",
     "disable": {
       "action": "Wyłącz",
       "cancel": "Zostaw aktywne",
@@ -206,6 +207,7 @@
     "title": "Akcje"
   },
   "connectionCapabilitiesPanel": {
+    "catalogueElsewhereHelp": "Wyłączone: produkty, ceny i opisy nie pochodzą z {connection}.",
     "count": "Włączone: {enabled} z {total}",
     "disabledToast": "Wyłączono {capability}.",
     "enabledToast": "Włączono {capability}.",
@@ -238,7 +240,6 @@
       },
       "title": "Włączenie roli niczego do niej nie kieruje"
     },
-    "supported": "Obsługiwane możliwości",
     "title": "Włączone role",
     "updatedTitle": "Zaktualizowano możliwości"
   },
@@ -279,6 +280,7 @@
       "categoryMappings": "Mapowania kategorii",
       "edit": "Edytuj połączenie",
       "mappings": "Mapowania",
+      "more": "Więcej",
       "pricingSync": "Ceny i synchronizacja"
     },
     "archivedBanner": {
@@ -287,13 +289,24 @@
     },
     "backLabel": "Połączenia",
     "catalogBanner": {
-      "ambiguousBody": "Istnieje kilka połączeń z katalogiem produktów - wybierz jedno wprost, w przeciwnym razie synchronizacja kodów kreskowych zostanie pominięta. <link>Edytuj połączenie</link>.",
-      "autoLinkedBody": "Łączenie po kodach kreskowych użyje <strong>{name}</strong> (jedynego połączenia z katalogiem produktów). <link>Edytuj połączenie</link>, aby ustawić to na stałe.",
-      "autoLinkedTitle": "Katalog produktów połączony automatycznie",
+      "cancel": "Anuluj",
+      "choose": "Wybierz katalog",
+      "dialogDescription": "Oferty w <strong>{name}</strong> dostaną nazwy, opisy, zdjęcia i ceny z wybranego sklepu.",
+      "dialogNote": "Zmienisz to później w edycji połączenia.",
+      "dialogOptionsLabel": "Sklepy z katalogiem produktów",
+      "dialogTitle": "Skąd brać dane produktów?",
       "disabledBody": "Łączenie po kodach kreskowych jest wyłączone dla tego połączenia. <link>Edytuj połączenie</link>, aby wybrać katalog.",
       "disabledTitle": "Łączenie po kodach kreskowych wyłączone",
+      "multipleCandidatesBody": "Bez katalogu każda tworzona oferta kończy się błędem. Masz kilka sklepów z katalogiem, wybierz, z którego brać dane produktów.",
       "noCandidatesBody": "Brak aktywnych połączeń z katalogiem produktów do powiązania. Najpierw <link>dodaj połączenie ze sklepem</link>.",
-      "notLinkedTitle": "Katalog produktów nie jest połączony"
+      "notLinkedTitle": "Katalog produktów nie jest połączony",
+      "save": "Zapisz katalog",
+      "searchEmpty": "Żaden sklep nie pasuje do „{query}”.",
+      "searchLabel": "Szukaj sklepu",
+      "singleCandidateBody": "Bez katalogu każda tworzona oferta kończy się błędem. Jedyny sklep z katalogiem to <strong>{name}</strong>.",
+      "unlinkedTitle": "Oferty nie powstaną: brak katalogu produktów",
+      "unused": "Żadne połączenie jeszcze z niego nie korzysta",
+      "usedBy": "Korzysta z niego: {names}"
     },
     "created": "Utworzono <date></date>",
     "credentialsBanner": {
@@ -306,7 +319,6 @@
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },
-    "eyebrow": "Szczegóły integracji",
     "fallbackTitle": "Połączenie {id}",
     "loading": {
       "message": "Pobieranie najnowszego podsumowania i diagnostyki połączenia.",
@@ -324,10 +336,11 @@
       "credentialsServer": "Ustawione na serwerze",
       "credentialsStored": "Zapisane w OpenLinker",
       "defaultAdapter": "adapter domyślny",
-      "eyebrow": "Podsumowanie połączenia",
+      "details": "Dane połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
-      "platform": "Platforma"
+      "platform": "Platforma",
+      "shop": "Adres sklepu"
     },
     "packingSettings": "Ustawienia pakowania",
     "pausedBanner": {
@@ -341,12 +354,39 @@
       "updateCredentials": "Zaktualizuj dane uwierzytelniające"
     },
     "reauthenticate": "Uwierzytelnij ponownie",
+    "summary": {
+      "catalog": {
+        "name": "Katalog",
+        "sub": "ostatnie uzgodnienie"
+      },
+      "jobs": {
+        "name": "Zadania",
+        "sub": "ostatnie udane zadanie"
+      },
+      "never": "Jeszcze nie",
+      "orders": {
+        "name": "Zamówienia",
+        "sub": "ostatni import"
+      },
+      "paused": "Wstrzymane",
+      "pausedSub": "połączenie zmieniono <date></date>",
+      "title": "Wymiana danych ze sklepem",
+      "webhooks": {
+        "action": "Włącz",
+        "name": "Webhooki",
+        "off": "Wyłączone",
+        "offSub": "zmiany docierają przy kolejnym odpytaniu",
+        "on": "Włączone",
+        "onSub": "zmiany docierają od razu"
+      }
+    },
     "tabs": {
       "actions": "Akcje",
       "config": "Konfiguracja",
       "gifts": "Gratisy na dokumentach",
       "health": "Kondycja",
-      "orders": "Synchronizacja",
+      "healthAttention": "Są nieudane zadania",
+      "orders": "Zamówienia",
       "overview": "Przegląd"
     }
   },
@@ -373,9 +413,25 @@
     "loadingTitle": "Wczytywanie diagnostyki",
     "meta": "Ostatnia aktywność",
     "never": "Nigdy",
+    "queue": "Kolejka",
+    "queueEmpty": "Nic nie czeka",
+    "queueWaiting": {
+      "few": "{n} zadania czekają",
+      "many": "{n} zadań czeka",
+      "one": "{n} zadanie czeka",
+      "other": "{n} zadania czeka"
+    },
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
+    "remedy": {
+      "auth": "Platforma odrzuciła zapisane dane logowania: są nieprawidłowe albo wygasły. Zaloguj się ponownie albo wpisz nowe dane w ustawieniach połączenia.",
+      "permission": "Platforma odmówiła tej operacji dla zapisanych danych logowania. Nadaj im potrzebny dostęp na platformie, a potem zaloguj się ponownie albo zapisz nowe dane w połączeniu.",
+      "rateLimit": "Platforma ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
+      "unavailable": "Platforma nie odpowiedziała. Sprawdź, czy działa, a w przypadku sklepu także, czy jego adres jest poprawny. Zadanie ponowi się samo."
+    },
+    "repeated": "powtórzone {count} razy",
     "retry": "Ponów",
+    "showRaw": "Pokaż pełną treść błędów",
     "sourceLabels": {
       "fiscalRegistrations": "paragonów fiskalnych",
       "invoices": "faktur",
@@ -638,6 +694,8 @@
       "allPlatforms": "Wszystkie platformy",
       "allStatuses": "Wszystkie statusy",
       "platform": "Filtruj według platformy",
+      "searchLabel": "Szukaj połączeń",
+      "searchPlaceholder": "Nazwa, platforma lub ID",
       "status": "Filtruj według statusu"
     },
     "loading": {
@@ -903,6 +961,15 @@
       "stockPricing": "Stany i ceny"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
+    "unsaved": {
+      "none": "Brak niezapisanych zmian",
+      "some": {
+        "few": "{n} niezapisane zmiany",
+        "many": "{n} niezapisanych zmian",
+        "one": "{n} niezapisana zmiana",
+        "other": "{n} niezapisanej zmiany"
+      }
+    },
     "updatedDescription": "Ustawienia połączenia zostały zapisane.",
     "updatedTitle": "Połączenie zaktualizowane",
     "warningsTitle": "Zapisano, ale coś wymaga sprawdzenia"
@@ -1398,6 +1465,22 @@
     "dateRequired": "Wybierz pierwszy dzień importu",
     "dateTooOld": "Wybierz dzień z ostatnich 5 lat"
   },
+  "ownShopPacking": {
+    "errorTitle": "Nie udało się zapisać",
+    "inOpenLinker": {
+      "hint": "Zamówienia trafiają na stanowisko pakowania.",
+      "title": "Pakuję w OpenLinker"
+    },
+    "inShop": {
+      "hint": "OpenLinker nie wysyła ich na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
+      "title": "Pakuję w panelu sklepu"
+    },
+    "note": "Dotyczy zamówień, które wpłyną od teraz.",
+    "saved": "Zapisano",
+    "saving": "Zapisywanie…",
+    "title": "Gdzie pakujesz zamówienia z tego sklepu?",
+    "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
+  },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",
     "factCod": "Zamówienia za pobraniem i anulowane nigdy nie są oznaczane jako opłacone.",
@@ -1617,6 +1700,7 @@
       "notFound": "Powiązane źródło nie należy do obecnych źródeł tego połączenia, więc nie ma tu nic do pokazania.",
       "ownMode": "Użyj innego trybu synchronizacji dla tego źródła",
       "ownRule": "Użyj innej reguły dla tego źródła",
+      "showMore": "Pokaż jeszcze {count} źródeł",
       "title": "Nadaj źródłu własne ustawienia",
       "usingDefault": "(domyślnie: {parts})"
     },

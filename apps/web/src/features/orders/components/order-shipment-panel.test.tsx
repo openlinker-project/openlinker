@@ -5,7 +5,7 @@
  * status matrix, empty-state CTA, tracking link, paczkomat caption keyed on
  * shipping connection's platformType.
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
@@ -767,7 +767,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
   });
 });
 
-describe('OrderShipmentPanel — default-open form on the Shipping tab (#4286)', () => {
+describe('OrderShipmentPanel — label form dialog (#4450)', () => {
   function emptyShipmentsClient(): ReturnType<typeof createMockApiClient> {
     return createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
@@ -777,41 +777,44 @@ describe('OrderShipmentPanel — default-open form on the Shipping tab (#4286)',
     });
   }
 
-  it('should open the label form by itself when nothing is shipped and dispatch is allowed', async () => {
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} defaultFormOpen />, {
-      apiClient: emptyShipmentsClient(),
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    expect(await screen.findByRole('heading', { name: 'Generate label', level: 4 })).toBeInTheDocument();
-  });
-
-  it('should not open the form by itself on a payment-blocked order, the Generate button refuses it too (#928)', async () => {
-    const order = makeOrder({
-      orderSnapshot: {
-        ...(makeOrder().orderSnapshot as Record<string, unknown>),
-        paymentStatus: 'awaiting',
-      },
-    });
-
-    renderWithProviders(<OrderShipmentPanel order={order} defaultFormOpen />, {
-      apiClient: emptyShipmentsClient(),
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    // The empty state renders (the shipments read finished) and the form stays closed.
-    await screen.findByTestId('label-card-panel');
-    expect(screen.queryByRole('heading', { name: 'Generate label', level: 4 })).toBeNull();
-  });
-
-  it('should not open the form by itself when the caller withholds it (a held order)', async () => {
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} defaultFormOpen={false} />, {
+  it('should not open the label dialog by itself when the panel mounts', async () => {
+    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
       apiClient: emptyShipmentsClient(),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
     await screen.findByTestId('label-card-panel');
-    expect(screen.queryByRole('heading', { name: 'Generate label', level: 4 })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('should open the label form in a dialog and close it on Cancel', async () => {
+    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+      apiClient: emptyShipmentsClient(),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Generate a label/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Generate label' });
+    expect(dialog.querySelector('form.generate-label-form')).not.toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('should open the label dialog when the page bumps openFormSignal', async () => {
+    const view = renderWithProviders(<OrderShipmentPanel order={makeOrder()} openFormSignal={0} />, {
+      apiClient: emptyShipmentsClient(),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await screen.findByTestId('label-card-panel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    view.rerender(<OrderShipmentPanel order={makeOrder()} openFormSignal={1} />);
+
+    expect(await screen.findByRole('dialog', { name: 'Generate label' })).toBeInTheDocument();
   });
 });
 
@@ -834,7 +837,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     });
   }
 
-  it('should auto-expand the form when autoOpenForShipmentId matches a retry-eligible shipment', async () => {
+  it('should auto-open the form dialog when autoOpenForShipmentId matches a retry-eligible shipment', async () => {
     const shipment = makeRetryTarget();
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
@@ -901,7 +904,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     );
 
     await screen.findByTestId('label-card-panel');
-    expect(screen.queryByText('Recipient')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByDisplayValue('POZ08A')).toBeNull();
   });
 
@@ -922,7 +925,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     expect(
       await screen.findByText('That shipment is no longer on this order.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Recipient')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('should not pre-fill the pickup-point id when the failed attempt used a different connection (#1905)', async () => {
@@ -956,7 +959,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
 
     // The form still opens (the retry itself is eligible) — only the pre-fill
     // is withheld.
-    await screen.findByText('Recipient');
+    await screen.findByRole('dialog', { name: 'Generate label' });
     expect(screen.queryByDisplayValue('PL11033')).toBeNull();
   });
 
@@ -1076,7 +1079,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     const paczkomatInput = await screen.findByDisplayValue('POZ08A');
     // Two "Cancel" buttons are on screen — `ShipmentActionButtons`'s (disabled,
     // cancels the shipment itself) and `GenerateLabelForm`'s own (enabled,
-    // dismisses the inline form). Scope to the enabled one.
+    // dismisses the dialog). Scope to the enabled one.
     const formCancelButton = screen
       .getAllByRole('button', { name: 'Cancel' })
       .find((button) => !button.hasAttribute('disabled'));

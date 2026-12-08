@@ -16,6 +16,7 @@
       "failed": "Nie udało się zsynchronizować zamówienia z <connection></connection>",
       "pending": "Zamówienie w kolejce do <connection></connection>",
       "skipped_cancelled": "Pominięto zamówienie (anulowane w źródle) dla <connection></connection>",
+      "skipped_unmapped": "Nie dotyczy <connection></connection> - nie ma tam produktów z tego zamówienia",
       "synced": "Zamówienie zsynchronizowane z <connection></connection>",
       "syncing": "Synchronizacja zamówienia z <connection></connection>",
       "unknown": "Zamówienie {status} <connection></connection>",
@@ -60,7 +61,8 @@
       "sourceDeleted": "Produkt usunięty w źródle - to zamówienie wskazuje produkt, który usunięto w systemie głównym.",
       "sourceDeletedRemedy": "Nie można go zrealizować, dopóki produkt nie wróci albo pozycja nie zostanie anulowana.",
       "title": "Zamówienie otrzymane"
-    }
+    },
+    "showEarlier": "Pokaż wcześniejsze zdarzenia ({count})"
   },
   "afterIssueAttention": {
     "cancelled": {
@@ -732,9 +734,11 @@
     "heading": "Wygeneruj etykietę",
     "insurance": {
       "amountAria": "Deklarowana wartość do ubezpieczenia",
-      "badge": "Ubezpieczenie",
       "currencyAria": "Waluta ubezpieczenia",
-      "note": "Deklarowana wartość, na jaką ubezpieczyć paczkę. Zostaw puste, aby użyć wartości domyślnej przewoźnika."
+      "none": "domyślne przewoźnika",
+      "note": "Deklarowana wartość, na jaką ubezpieczyć paczkę. Zostaw puste, aby użyć wartości domyślnej przewoźnika.",
+      "optional": "opcjonalne",
+      "summary": "Ubezpieczenie: {value}"
     },
     "lockerSize": {
       "description": "Gabaryt skrytki - wymagany dla przesyłki do automatu paczkowego.",
@@ -778,7 +782,8 @@
       "noPrefill": "Nie udało się odczytać z zamówienia - operator musi skontaktować się z kupującym.",
       "phone": "Telefon",
       "sectionLabel": "Odbiorca",
-      "street": "Ulica"
+      "street": "Ulica",
+      "summary": "Odbiorca: {who}"
     },
     "slowNotice": "Etykieta jest przetwarzana. Zwykle trwa to 10-30 sekund.",
     "submit": "Wygeneruj etykietę",
@@ -1021,6 +1026,7 @@
     "anyFulfilment": "Dowolna realizacja",
     "anyHold": "Dowolny powód wstrzymania",
     "anyPacking": "Dowolne pakowanie",
+    "anyPayment": "Dowolna płatność",
     "anyPhase": "Dowolny etap",
     "anySla": "Dowolny",
     "anyStatus": "Wszystkie zamówienia",
@@ -1108,6 +1114,7 @@
     "checks": {
       "buyerNote": "Z notatką kupującego",
       "hidden": "Ukryte zamówienia",
+      "hideCancelled": "Ukryj anulowane zamówienia",
       "omsStopped": "Zatrzymane przez OpenLinker",
       "openReturn": "Otwarty zwrot",
       "packBench": "Na stanowisku pakowania",
@@ -1121,6 +1128,8 @@
       "blocked": "Zablokowane",
       "buyerNote": "Notatka klienta",
       "buyerNoteValue": "Jest",
+      "cancelled": "Anulowane",
+      "cancelledHidden": "Ukryte",
       "conflict": "Konflikt",
       "created": "Utworzono",
       "createdFrom": "od {date}",
@@ -1138,6 +1147,7 @@
       "packBench": "Pakowanie",
       "packBenchValue": "Do spakowania lub pakowane",
       "packing": "Pakowanie",
+      "payment": "Płatność",
       "phase": "Etap",
       "return": "Zwrot",
       "routing": "Kierowanie",
@@ -1168,6 +1178,7 @@
       "fulfilment": "Realizacja",
       "hold": "Powód wstrzymania",
       "packing": "Pakowanie",
+      "payment": "Płatność",
       "shipBy": "Termin wysyłki",
       "source": "Źródło"
     },
@@ -1214,6 +1225,7 @@
     },
     "packedNo": "Jeszcze niespakowane",
     "packedYes": "Spakowane",
+    "paidOrCod": "Opłacone lub za pobraniem",
     "panelHint": "Filtry działają od razu po zmianie i zostają w pasku adresu.",
     "quick": {
       "aria": "Szybkie filtry",
@@ -1234,6 +1246,7 @@
         "other": "Jeszcze {n} jest wystawiane na żądanie - czekają na Ciebie zgodnie z konfiguracją, nie są zablokowane."
       },
       "shopChanged": "Zmienione w sklepie",
+      "toFulfil": "Opłacone lub za pobraniem, do realizacji",
       "waiting": "Czeka w OpenLinker"
     },
     "results": {
@@ -1725,6 +1738,14 @@
       },
       "showAll": "Pokaż wszystkie"
     },
+    "notApplicableDestinations": {
+      "few": "{n} kanały docelowe nie dotyczą tego zamówienia",
+      "many": "{n} kanałów docelowych nie dotyczy tego zamówienia",
+      "one": "{n} kanał docelowy nie dotyczy tego zamówienia",
+      "other": "{n} kanału docelowego nie dotyczy tego zamówienia"
+    },
+    "notApplicableReason": "Żaden produkt z tego zamówienia nie istnieje w tym sklepie, więc OpenLinker nie tworzy tam kopii. To nie jest błąd. Gdy opublikujesz te produkty w tym sklepie, kliknij Sprawdź ponownie, aby utworzyć zamówienie.",
+    "notApplicableRecheck": "Sprawdź ponownie",
     "notFound": "Nie znaleziono zamówienia",
     "parseWarnings": {
       "label": {
@@ -1749,7 +1770,7 @@
     "rawSnapshotTitle": "Surowe dane zamówienia",
     "retry": "Spróbuj ponownie",
     "retryFailedTitle": "Ponowienie nie powiodło się",
-    "retryQueuedDescription": "Synchronizacja z kanałem docelowym z błędem jest w kolejce.",
+    "retryQueuedDescription": "Synchronizacja z kanałem docelowym jest w kolejce.",
     "retryQueuedTitle": "Ponowienie w kolejce",
     "retrying": "Ponawianie…",
     "routedNote": "To zamówienie obsługuje routing OMS, więc nie jest kopiowane do miejsc docelowych i nie można go tu ponowić.",
@@ -1787,6 +1808,7 @@
         "failed": "błąd",
         "pending": "oczekuje",
         "skipped_cancelled": "pominięte (anulowane)",
+        "skipped_unmapped": "nie dotyczy",
         "synced": "zsynchronizowane",
         "syncing": "synchronizacja"
       },
@@ -2363,6 +2385,7 @@
       "attention": "Wymaga uwagi",
       "healthy": "Zsynchronizowane",
       "noDestinations": "Brak kanałów docelowych",
+      "notApplicable": "Nie dotyczy",
       "pending": "W toku"
     },
     "sla": {
@@ -2372,6 +2395,7 @@
     },
     "syncCell": {
       "failed": "Nieudane: {failed} z {total}",
+      "notApplicable": "Nie dotyczy",
       "synced": "Zsynchronizowane: {synced} z {total}",
       "syncedSkipped": "Zsynchronizowane: {synced} z {total} (pominięte: {skipped})"
     },
@@ -2756,12 +2780,15 @@
     "total": "Razem"
   },
   "packedControl": {
+    "changeWhere": "Zmień, gdzie pakujesz",
     "clearing": "Usuwanie…",
     "markPacked": "Oznacz jako spakowane",
     "marking": "Oznaczanie…",
     "notPacked": "Jeszcze niespakowane.",
     "packedAt": "Spakowano <time></time>",
     "packedAtBy": "Spakowano <time></time>, <user></user>",
+    "packedInShop": "To zamówienie pakujesz w panelu {connection}.",
+    "packedInShopUnnamed": "To zamówienie pakujesz w panelu sklepu.",
     "title": "Pakowanie",
     "toasts": {
       "cleared": "Usunięto oznaczenie spakowania.",

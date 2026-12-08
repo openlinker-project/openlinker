@@ -50,6 +50,33 @@ describe('ConnectionDiagnosticsPanel', () => {
     expect(screen.getByText('Never')).toBeInTheDocument(); // lastFailedAt is null
   });
 
+  it('shows a repeated error once with a count and keeps the full text behind a disclosure (#4451)', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        getDiagnostics: vi.fn().mockResolvedValue({
+          ...diagnostics,
+          recentErrors: ['HTTP 401 Unauthorized', 'HTTP 401 Unauthorized', 'Timeout'],
+          recentJobs: [
+            {
+              id: 'job_1',
+              jobType: 'marketplace.orders.poll',
+              status: 'dead',
+              attempts: 3,
+              lastError: null,
+              createdAt: '2026-01-15T10:00:00.000Z',
+              updatedAt: '2026-01-15T10:00:00.000Z',
+            },
+          ],
+        }),
+      },
+    });
+    renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+    expect(await screen.findByText('repeated 2 times')).toBeInTheDocument();
+    expect(screen.getByText('Show the full error text')).toBeInTheDocument();
+    expect(screen.getByTitle('marketplace.orders.poll')).not.toHaveTextContent('marketplace.orders.poll');
+  });
+
   // #3179 — a null timestamp means two different things, and only one of them
   // is a claim about the operator's data.
   describe('unreadable sources', () => {
@@ -128,5 +155,21 @@ describe('ConnectionDiagnosticsPanel', () => {
       expect(screen.getAllByText('Never')).toHaveLength(2);
       expect(screen.queryByText(/could not be checked/i)).not.toBeInTheDocument();
     });
+  });
+
+  it('should show the queue as a tile and say what to do about a token error (#4451)', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        getDiagnostics: vi.fn().mockResolvedValue({
+          ...diagnostics,
+          recentErrors: ['Shoper API returned HTTP 401: Provided access token is invalid'],
+        }),
+        getSyncStatus: vi.fn().mockResolvedValue({ queuedCount: 2, runningCount: 1, deferredCount: 0, alerting: false }),
+      },
+    });
+    renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+    expect(await screen.findByText('3 jobs waiting')).toBeInTheDocument();
+    expect(screen.getByText(/The platform rejected the stored credentials/)).toBeInTheDocument();
   });
 });

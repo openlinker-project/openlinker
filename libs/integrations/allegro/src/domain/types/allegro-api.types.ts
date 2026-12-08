@@ -63,6 +63,11 @@ export interface AllegroCheckoutForm {
       countryCode?: string;
     };
   };
+  /**
+   * `null` while the buyer has not chosen a payment yet: Allegro sends it on a
+   * `BOUGHT` checkout form (bought, checkout form not filled in). Seen on the
+   * sandbox for checkout e01a5111 (#4454).
+   */
   payment: {
     type: string;
     provider?: string;
@@ -71,7 +76,7 @@ export interface AllegroCheckoutForm {
       amount: string;
       currency: string;
     };
-  };
+  } | null;
   lineItems: Array<{
     id: string;
     offer: {

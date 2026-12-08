@@ -29,6 +29,7 @@ import {
   BulkRetryMissingSnapshotException,
   DuplicateBulkBatchIdempotencyKeyError,
   EmptyBulkSubmissionException,
+  MasterCatalogConnectionNotConfiguredException,
   NoFailedChildrenToRetryException,
 } from '@openlinker/core/listings';
 import type {
@@ -265,6 +266,30 @@ describe('BulkListingController', () => {
           statusCode: 400,
           code: 'BULK_VARIANTS_ALREADY_LISTED',
           params: { skippedCount: 3 },
+        },
+      });
+    });
+
+    it('maps MasterCatalogConnectionNotConfiguredException to UnprocessableEntityException (HTTP 422) (#4457)', async () => {
+      bulkSubmit.submit.mockRejectedValue(
+        new MasterCatalogConnectionNotConfiguredException('00000000-0000-4000-8000-000000000000')
+      );
+
+      const submitPromise = controller.submit(
+        {
+          connectionId: '00000000-0000-4000-8000-000000000000',
+          productIds: ['v-a'],
+          sharedConfig: { stock: 1, publishImmediately: false },
+        },
+        adminUser
+      );
+
+      await expect(submitPromise).rejects.toBeInstanceOf(UnprocessableEntityException);
+      await expect(submitPromise).rejects.toMatchObject({
+        response: {
+          statusCode: 422,
+          code: 'MASTER_CATALOG_CONNECTION_NOT_CONFIGURED',
+          params: { connectionId: '00000000-0000-4000-8000-000000000000' },
         },
       });
     });

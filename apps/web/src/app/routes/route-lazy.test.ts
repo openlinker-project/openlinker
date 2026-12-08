@@ -168,11 +168,13 @@ const lazyRoutes = collectLazyRoutes([
  *
  * The Amazon plugin adds its guided setup route (`connections/new/amazon`), from 91 to 92.
  * The packing rules page (`settings/packing/rules`, #4387) is lazy and takes it from 92 to 93.
+ * Furgonetka's setup page (`connections/new/furgonetka`) and OAuth callback
+ * (`integrations/furgonetka/connect/callback`, #4501) take it from 93 to 95.
  *
  * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
- * a connection's batches, gifts), from 93 to 99.
+ * a connection's batches, gifts), from 95 to 101.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 99;
+const EXPECTED_LAZY_ROUTE_COUNT = 101;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

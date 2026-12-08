@@ -9,6 +9,7 @@
 import type { OrderRecord } from '../entities/order-record.entity';
 import type { SlaState } from './order-sla.types';
 import type { FulfillmentRollupState } from './order-fulfillment.types';
+import type { PaymentStatus } from './payment-status.types';
 import type { HoldReason, OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import type { AuthorityAttentionReason } from '@openlinker/core/fulfillment-authority';
 
@@ -31,6 +32,14 @@ import type { AuthorityAttentionReason } from '@openlinker/core/fulfillment-auth
  * Health partitioning is deliberately unchanged: a cancelled-and-skipped order
  * falls into the residual `awaiting_dispatch` bucket. A dedicated bucket needs
  * the SQL twin plus the FE KPI cards and is out of scope for #2284.
+ *
+ * `'skipped_unmapped'` (#4455) is NOT terminal: the destination has no mapping
+ * for any of the order's lines, so it cannot create the order and none was
+ * attempted. Coverage is re-checked on every sync of the order, but mapping or
+ * publishing a product starts no such sync: the order is picked up again only
+ * when the source order changes, or when the operator uses "Check again"
+ * (`OrderDestinationRetryService` accepts `'skipped_unmapped'` as well as
+ * `'failed'`). Like `'skipped_cancelled'` it is never a failure.
  */
 export const OrderSyncStatusFilterValues = [
   'pending',
@@ -38,6 +47,7 @@ export const OrderSyncStatusFilterValues = [
   'synced',
   'failed',
   'skipped_cancelled',
+  'skipped_unmapped',
 ] as const;
 
 /**
@@ -512,6 +522,14 @@ export interface OrderRecordFilters {
    * folded into it. Reads the denormalised `paymentWritebackProblem` flag.
    */
   paymentNotSent?: boolean;
+  /**
+   * Restrict to orders whose effective payment state is one of these (#4440).
+   * Cash on delivery follows `isCashOnDeliveryOrder`: `cod` also matches an
+   * order whose `paymentMethod` is `cash_on_delivery`. An order whose source
+   * reported no payment state matches no value. `undefined` or empty means
+   * "don't filter".
+   */
+  paymentStatus?: readonly PaymentStatus[];
   /**
    * Restrict to orders whose OPEN hold carries this reason (#2342).
    * `undefined` means "don't filter".

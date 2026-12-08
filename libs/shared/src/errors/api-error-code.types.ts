@@ -330,6 +330,10 @@ export const ApiErrorCodeValues = [
   'PICKUP_POINT_LOOKUP_UNSUPPORTED',
   /** The pickup-point search failed at the provider; its words are logged only. params: `connectionId`. */
   'PICKUP_POINT_SEARCH_FAILED',
+  /** The connection's shipping adapter has no service catalog. params: `connectionId`. */
+  'SHIPPING_SERVICE_CATALOG_UNSUPPORTED',
+  /** Reading the service catalog failed at the provider; its words are logged only. params: `connectionId`. */
+  'SHIPPING_SERVICE_CATALOG_FAILED',
 
   // ── Customers (#3865) ──
   /** No customer has this id. params: `customerId`. */
@@ -408,6 +412,8 @@ export const ApiErrorCodeValues = [
   'ROUTING_RULE_DUPLICATE',
   /** A routing rule's parcel profile is invalid. params: `sourceDeliveryMethodId`. */
   'ROUTING_PARCEL_PROFILE_INVALID',
+  /** A routing rule names a provider service its processor does not offer. params: `sourceDeliveryMethodId`, `processorConnectionId`, `providerServiceId`. */
+  'ROUTING_PROVIDER_SERVICE_UNKNOWN',
   /** No attribute mapping rule has this id. params: `ruleId` (when the request named one). */
   'ATTRIBUTE_MAPPING_RULE_NOT_FOUND',
   /** The connection has no source connection paired to it for the mappings page. params: `connectionId`, `connectionName`. */

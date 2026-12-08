@@ -118,7 +118,7 @@ export class ShipmentDispatchNotificationService
     }
 
     const record = await this.orderRecords.getOrderRecord(shipment.orderId);
-    const carrier = await this.resolveCarrierHint(shipment.connectionId);
+    const carrier = await this.resolveCarrierHint(shipment.connectionId, shipment.carrier);
 
     if (shipment.trackingNumber === null) {
       // The single most common cause of "marketplace shows shipped but has no
@@ -172,12 +172,16 @@ export class ShipmentDispatchNotificationService
   }
 
   /**
-   * Carrier hint = the shipping processor connection's platformType (#837 Q5).
+   * Carrier hint = the shipping processor connection's platformType (#837 Q5),
+   * plus the shipment's carrier-of-record when known (#4496).
    * Shared with the tracking-backfill relay (#1947) — see the helper for why an
    * absent hint is not merely cosmetic on every source.
    */
-  private async resolveCarrierHint(connectionId: string): Promise<DispatchCarrierHint | undefined> {
-    return resolveCarrierHint(this.integrations, connectionId, this.logger);
+  private async resolveCarrierHint(
+    connectionId: string,
+    carrier: string | null,
+  ): Promise<DispatchCarrierHint | undefined> {
+    return resolveCarrierHint(this.integrations, connectionId, this.logger, carrier);
   }
 
   /**

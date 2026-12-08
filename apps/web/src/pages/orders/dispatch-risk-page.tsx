@@ -33,7 +33,7 @@ import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { Button } from '../../shared/ui/button';
 import { Chip } from '../../shared/ui/chip';
-import { Select } from '../../shared/ui/select';
+import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
@@ -251,7 +251,7 @@ export function DispatchRiskPage(): ReactElement {
             );
           })}
         </div>
-        <Select
+        <SearchableSelect
           aria-label={copy.filterByConnection}
           value={connectionId ?? ''}
           onChange={(event) => {
@@ -264,7 +264,7 @@ export function DispatchRiskPage(): ReactElement {
               {connection.name}
             </option>
           ))}
-        </Select>
+        </SearchableSelect>
       </div>
 
       {query.isLoading ? (

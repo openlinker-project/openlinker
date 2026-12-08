@@ -35,7 +35,9 @@ import {
   ORDER_FILTER_DESCRIPTORS,
   ORDER_FILTER_PARAMS,
   ORDER_TOGGLE_FILTER_VALUES,
+  PAID_OR_COD_PAYMENT_PARAM,
   activeOrderFilterKeys,
+  isToFulfilPresetActive,
   parseOrderListFilterState,
   toOrderQueryFilters,
   type NarrowingOrderFilterKey,
@@ -75,6 +77,11 @@ export interface UseOrderListFiltersResult {
   setFilter: (key: NarrowingOrderFilterKey, value: string | null) => void;
   /** Flip a present-only toggle. */
   toggle: (key: OrderToggleFilterKey) => void;
+  /**
+   * Apply or clear the "paid or cash on delivery, to fulfil" shortcut (#4439):
+   * `paymentStatus=paid,cod&packed=false&cancelled=false` in ONE URL write.
+   */
+  toggleToFulfilPreset: () => void;
   setHealth: (next: OrderHealthValue | null) => void;
   /** Select a phase; selecting the active one clears it. */
   togglePhase: (next: OrderLifecyclePhaseValue) => void;
@@ -155,10 +162,30 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       write((p) => {
         if (on) p.delete(param);
         else p.set(param, ORDER_TOGGLE_FILTER_VALUES[key]);
+        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+        if (!on && key === 'cancelled' && p.get('phase') === 'cancelled') p.delete('phase');
       });
     },
     [state, write],
   );
+
+  const toFulfilActive = isToFulfilPresetActive(state);
+  const toggleToFulfilPreset = useCallback((): void => {
+    captureDemoEvent('demo_orders_filtered', { filter: 'to_fulfil', value: String(!toFulfilActive) });
+    write((p) => {
+      if (toFulfilActive) {
+        p.delete('paymentStatus');
+        p.delete('packed');
+        p.delete('cancelled');
+        return;
+      }
+      p.set('paymentStatus', PAID_OR_COD_PAYMENT_PARAM);
+      p.set('packed', 'false');
+      p.set('cancelled', 'false');
+      // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+      if (p.get('phase') === 'cancelled') p.delete('phase');
+    });
+  }, [toFulfilActive, write]);
 
   const setHealth = useCallback(
     (next: OrderHealthValue | null): void => {
@@ -178,6 +205,8 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       write((p) => {
         if (clearing) p.delete('phase');
         else p.set('phase', next);
+        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+        if (!clearing && next === 'cancelled') p.delete('cancelled');
       });
     },
     [state.phase, write],
@@ -287,6 +316,7 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
     setOffset,
     setFilter,
     toggle,
+    toggleToFulfilPreset,
     setHealth,
     togglePhase,
     setTagFilter,

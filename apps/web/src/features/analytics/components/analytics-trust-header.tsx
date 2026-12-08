@@ -20,7 +20,7 @@
  * @module apps/web/src/features/analytics/components
  */
 import type { ReactElement } from 'react';
-import { renderRich, useMessages } from '../../../shared/i18n';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import {
   Popover,
   PopoverContent,
@@ -29,6 +29,7 @@ import {
   TimeDisplay,
   type StatusBadgeTone,
 } from '../../../shared/ui';
+import { CollapsibleList } from '../../../shared/ui/overflow-list';
 import type {
   ConnectionIngestionStatus,
   ConnectionIngestionTrust,
@@ -56,30 +57,13 @@ const STATUS_LABEL_KEY: Record<ConnectionIngestionStatus, StatusLabelKey> = {
   unknown: 'unknown',
 };
 
+/** Rows shown before the rest fold into a searchable accordion. */
+const TRUST_ROW_LIMIT = 6;
+
 export function AnalyticsTrustHeader({ connections }: AnalyticsTrustHeaderProps): ReactElement {
   const copy = useMessages('analytics').analyticsTrustHeader;
-  return (
-    <article className="panel panel--dense">
-      <div className="panel__header">
-        <div className="trust-header__title-group">
-          <h3 className="section-title">{copy.title}</h3>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="analytics-info-popover-trigger"
-                aria-label={copy.aboutDates}
-              >
-                &#9432;
-              </button>
-            </PopoverTrigger>
-            <PopoverContent>{copy.aboutDatesBody}</PopoverContent>
-          </Popover>
-        </div>
-      </div>
-      <div className="trust-header">
-        {connections.map((entry) => (
-          <div className="trust-header__row" key={entry.connectionId}>
+  const renderRow = (entry: ConnectionIngestionTrust): ReactElement => (
+    <div className="trust-header__row" key={entry.connectionId}>
             <span className="trust-header__name">
               <span
                 className="trust-header__dot"
@@ -105,8 +89,39 @@ export function AnalyticsTrustHeader({ connections }: AnalyticsTrustHeaderProps)
               </StatusBadge>
             </span>
           </div>
-        ))}
+  );
+  return (
+    <article className="panel panel--dense">
+      <div className="panel__header">
+        <div className="trust-header__title-group">
+          <h3 className="section-title">{copy.title}</h3>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="analytics-info-popover-trigger"
+                aria-label={copy.aboutDates}
+              >
+                &#9432;
+              </button>
+            </PopoverTrigger>
+            <PopoverContent>{copy.aboutDatesBody}</PopoverContent>
+          </Popover>
+        </div>
       </div>
+      <div className="trust-header">
+        {connections.slice(0, TRUST_ROW_LIMIT).map(renderRow)}
+      </div>
+      {connections.length > TRUST_ROW_LIMIT ? (
+        <CollapsibleList
+          title={interpolate(copy.showAll, { count: connections.length })}
+          items={connections.slice(TRUST_ROW_LIMIT).map((entry) => ({
+            key: entry.connectionId,
+            searchText: `${entry.connectionName} ${entry.platformType}`,
+            node: renderRow(entry),
+          }))}
+        />
+      ) : null}
     </article>
   );
 }

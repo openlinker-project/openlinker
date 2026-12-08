@@ -12,7 +12,7 @@
  * @module shared/ui
  */
 import type { ReactElement, ReactNode } from 'react';
-import { PopoverOnHover } from './popover-on-hover';
+import { PopoverOnHover, type PopoverOnHoverPanelApi } from './popover-on-hover';
 import type { PopoverAlign, PopoverPlacement } from './motion-popover';
 
 export type IconTooltipTone = 'warning' | 'error' | 'info' | 'neutral';
@@ -29,7 +29,13 @@ export interface IconWithOnHoverPopoverTooltipProps {
   placement?: PopoverPlacement;
   align?: PopoverAlign;
   className?: string;
-  children: ReactNode;
+  /**
+   * A number shown after the glyph (how many errors, how many warnings). Say it
+   * in `label` too: the visible digit alone is not read out as a count.
+   */
+  count?: number;
+  /** The panel content, or a function of the panel's api for content with actions. */
+  children: ReactNode | ((panel: PopoverOnHoverPanelApi) => ReactNode);
 }
 
 export function IconWithOnHoverPopoverTooltip({
@@ -41,9 +47,16 @@ export function IconWithOnHoverPopoverTooltip({
   placement,
   align,
   className,
+  count,
   children,
 }: IconWithOnHoverPopoverTooltipProps): ReactElement {
-  const classes = ['button--bare', 'icon-tip', `icon-tip--${tone}`, className]
+  const classes = [
+    'button--bare',
+    'icon-tip',
+    `icon-tip--${tone}`,
+    count === undefined ? '' : 'icon-tip--count',
+    className,
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -57,6 +70,11 @@ export function IconWithOnHoverPopoverTooltip({
       trigger={(triggerProps) => (
         <button type="button" className={classes} aria-label={label} {...triggerProps}>
           {icon}
+          {count === undefined ? null : (
+            <span className="icon-tip__count" aria-hidden="true">
+              {count}
+            </span>
+          )}
         </button>
       )}
     >

@@ -174,7 +174,11 @@ export type {
   PopoverAlign,
 } from './motion-popover';
 export { PopoverOnHover } from './popover-on-hover';
-export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from './popover-on-hover';
+export type {
+  PopoverOnHoverPanelApi,
+  PopoverOnHoverProps,
+  PopoverOnHoverTriggerProps,
+} from './popover-on-hover';
 export { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
 export type {
   IconWithOnHoverPopoverTooltipProps,
@@ -184,9 +188,11 @@ export { WarningPopoverTooltip } from './warning-popover-tooltip';
 export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
 export { ActionIcon } from './action-icon';
 export type { ActionIconProps, ActionIconTone } from './action-icon';
+export { ErrorPopoverTooltip } from './error-popover-tooltip';
+export type { ErrorPopoverTooltipProps } from './error-popover-tooltip';
 export { PopoverCard } from './popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon, TestRunIcon, TrashIcon, EnableIcon, RestOfWorldIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
+export { WarningIcon, ErrorIcon, InfoIcon, TestRunIcon, TrashIcon, EnableIcon, RestOfWorldIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
 export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';
@@ -220,6 +226,8 @@ export { StageRail } from './stage-rail';
 export type { StageRailProps, StageRailStep } from './stage-rail';
 export { FactList } from './fact-list';
 export type { FactListProps, FactRow } from './fact-list';
+export { Fold } from './fold';
+export type { FoldProps } from './fold';
 export { Callout } from './callout';
 export type { CalloutProps } from './callout';
 export { CardActions } from './card-actions';
