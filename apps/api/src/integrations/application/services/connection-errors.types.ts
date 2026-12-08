@@ -19,5 +19,6 @@ export type ConnectionConfigRule =
   | 'set-together'
   | 'known-template'
   | 'shop-only-template'
+  | 'unique'
   // #4507: a fiscal receipt must exist at the sale, so it is never batched.
   | 'not-batched-for-receipt';
