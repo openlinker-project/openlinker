@@ -646,6 +646,8 @@ export interface PickupPoint {
   name: string;
   address: { line1: string; city: string; postalCode: string; country: string };
   status: string;
+  /** `apm` = an unattended locker, `pop` = a staffed point; absent when the carrier does not say. */
+  pointType?: string;
 }
 
 /** GET /pickup-points query (`ListPickupPointsQueryDto`). */
