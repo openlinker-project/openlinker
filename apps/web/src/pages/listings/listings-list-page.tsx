@@ -23,22 +23,11 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { AbsentValue, ActiveFilterChips, Button, DataTable, EmptyState, EmptyValue, ErrorState, Input, KeyValueList, ListPagination, PageLayout, ProductThumbnail, SegmentedControl, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { ActiveFilterChip, DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { AbsentValue } from '../../shared/ui/absent-value';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { Input } from '../../shared/ui/input';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../shared/ui/active-filter-chips';
 import { PeekArrow } from '../../shared/ui/capped-badges';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
-import { SegmentedControl } from '../../shared/ui/segmented-control';
-import { KeyValueList } from '../../shared/ui/key-value-list';
-import { ProductThumbnail } from '../../shared/ui/product-thumbnail';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import {
   interpolate,
   type Messages,
@@ -57,7 +46,6 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { useProductsQuery, type Product } from '../../features/products';
 import { useListingRowsQuery } from '../../features/listings/hooks/use-listings-query';
 import { useListingsTotal } from '../../features/listings/hooks/use-listings-total';
-import { ListPagination } from '../../shared/ui/list-pagination';
 import { OfferProductPickerModal } from '../../features/listings/components/offer-product-picker-modal';
 import {
   listingRowAlert,

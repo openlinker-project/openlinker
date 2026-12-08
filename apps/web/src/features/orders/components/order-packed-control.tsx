@@ -26,10 +26,8 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button, TimeDisplay } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -37,6 +35,7 @@ import { useDemoMode } from '../../system';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { useMarkPackedMutation } from '../hooks/use-mark-packed-mutation';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { Link } from 'react-router-dom';
 
 export interface OrderPackedControlProps {
   internalOrderId: string;

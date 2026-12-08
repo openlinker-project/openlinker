@@ -29,7 +29,7 @@ import {
   useMessages,
   usePlural,
 } from '../../../shared/i18n';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { ConfirmDialog } from '@openlinker/ui';
 import type { PublishDestinationKind } from '../lib/publish-destinations';
 
 interface DuplicateGuardModalProps {

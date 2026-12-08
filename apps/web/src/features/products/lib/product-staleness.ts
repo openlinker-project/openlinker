@@ -11,7 +11,7 @@
  */
 import type { Product } from '../api/products.types';
 import { formatPlural, getLocale, getMessages } from '../../../shared/i18n';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 export interface ProductStalenessView {
   /** True when EVERY variant is stale — the product has nothing sellable left. */

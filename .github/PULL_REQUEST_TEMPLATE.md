@@ -95,6 +95,10 @@ breakpoints:
 - **Tablet** (768 × 1024):
 - **Desktop** (1440 × 900):
 
+- [ ] Touched `libs/ui/`? Stories added or updated, claude.ai preview
+      checked, and `/design-sync` run after merge (see
+      [`libs/ui/DESIGN.md`](../libs/ui/DESIGN.md)).
+
 </details>
 
 ---

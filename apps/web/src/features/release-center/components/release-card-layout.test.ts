@@ -6,11 +6,10 @@
  * left a blank band above them) and the step list takes the height it needs instead of scrolling
  * in a box of its own inside the scrolling panel.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
-const css = readFileSync(resolve(__dirname, '../../../index.css'), 'utf8');
+const css = readAppStylesheet();
 
 describe('release card layout', () => {
   it('should place the actions at the end of the card in the panel and on the rail', () => {

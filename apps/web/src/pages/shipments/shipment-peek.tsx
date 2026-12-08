@@ -17,9 +17,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages } from '../../shared/i18n';
-import { CopyableId } from '../../shared/ui/copyable-id';
+import { CopyableId, TimeDisplay } from '@openlinker/ui';
 import { PeekPanel, PeekStateCard } from '../../shared/ui/peek-panel';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import type { Shipment } from '../../features/shipments/api/shipments.types';
 
 export interface ShipmentPeekView {

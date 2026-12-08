@@ -12,7 +12,7 @@ import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import { ComposerSection } from '../../../shared/ui/composer-section';
 import { HelpHint } from '../../../shared/ui/help-hint';
-import { Input } from '../../../shared/ui/input';
+import { Input } from '@openlinker/ui';
 import {
   GiftDocumentFormCards,
   useGiftDocumentSettingsQuery,

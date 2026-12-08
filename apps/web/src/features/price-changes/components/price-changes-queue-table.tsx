@@ -52,18 +52,10 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../../shared/ui/active-filter-chips';
+import { ActiveFilterChips, BulkActionBar, Button, DataTable, EmptyState, ErrorState, KeyValueList, ProductThumbnail, StatusBadge, TimeDisplay, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
+import type { ActiveFilterChip, DataTableColumn } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../../shared/ui/filter-dropdown';
-import { ErrorState, EmptyState } from '../../../shared/ui/feedback-state';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
 import { DataTableSkeleton } from '../../../shared/ui/data-table-skeleton';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
-import { BulkActionBar } from '../../../shared/ui/bulk-action-bar';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess, type WriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

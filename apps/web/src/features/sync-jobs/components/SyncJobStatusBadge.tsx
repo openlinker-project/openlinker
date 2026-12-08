@@ -18,7 +18,8 @@
  * @module apps/web/src/features/sync-jobs/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { getMessages } from '../../../shared/i18n';
 import type { JobOutcome, JobOutcomeReason, JobStatus } from '../api/sync-jobs.types';
 

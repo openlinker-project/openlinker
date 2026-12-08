@@ -31,20 +31,25 @@ import { useConnectionsQuery } from '../../connections';
 import { captureDemoEvent } from '../../demo';
 import { interpolate, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
-import { FieldError } from '../../../shared/ui/field-error';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
-import { ProviderDetails } from '../../../shared/ui/provider-details';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { StructuredErrorList } from '../../../shared/ui/structured-error-list';
+import {
+  Alert,
+  Button,
+  CopyableId,
+  FieldError,
+  FormErrorSummary,
+  FormField,
+  Input,
+  KeyValueList,
+  SegmentedControl,
+  Select,
+  StatusBadge,
+  StructuredErrorList,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  ProviderDetails,
+} from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 
 import type { OrderRecord } from '../api/orders.types';

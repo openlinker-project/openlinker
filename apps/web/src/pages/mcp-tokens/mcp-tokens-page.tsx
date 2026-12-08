@@ -10,9 +10,7 @@
 import type { ReactElement } from 'react';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
-import { ErrorState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { ErrorState, PageLayout, SettingsPageFrame } from '@openlinker/ui';
 import { McpTokensPanel } from '../../features/mcp-tokens/components/mcp-tokens-panel';
 
 export function McpTokensPage(): ReactElement {

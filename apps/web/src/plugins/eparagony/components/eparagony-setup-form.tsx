@@ -54,15 +54,7 @@ import {
   type EparagonySetupFormSubmission,
   type EparagonySetupFormValues,
 } from './eparagony-setup.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FieldError } from '../../../shared/ui/field-error';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, BackLink, Button, FieldError, FormErrorSummary, FormField, Input, Select, StatusBadge } from '@openlinker/ui';
 import { interpolate, renderRich } from '../../../shared/i18n';
 import { useEparagonyMessages } from '../messages';
 import { describeApiError } from '../../../shared/api/describe-api-error';

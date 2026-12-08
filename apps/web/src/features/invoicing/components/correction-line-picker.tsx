@@ -31,7 +31,7 @@
  * @module apps/web/src/features/invoicing/components
  */
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import { interpolate, useMessages, useNumberFormat } from '../../../shared/i18n';
 import type { IssuedDocumentLine } from '../api/invoicing.types';
 import { useInvoiceContentQuery } from '../hooks/use-invoice-content-query';

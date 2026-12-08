@@ -15,7 +15,7 @@
 import type { ReactElement } from 'react';
 import { Navigate, Outlet, useSearchParams } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
-import { LoadingState } from '../../shared/ui/feedback-state';
+import { LoadingState } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 import { resolveNextPath } from '../../shared/lib/resolve-next-path';
 

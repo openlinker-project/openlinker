@@ -45,8 +45,8 @@ import type { LiHTMLAttributes, ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { formatShipBy, type ShipByLevel } from '../../../shared/format/format-ship-by';
-import { shortenId } from '../../../shared/ui/entity-label';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { shortenId, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { formatOrderRef } from '../../orders';
 import type { FulfillmentTask } from '../api/fulfillment.types';
 import { formatUnassignedAge } from '../lib/assign-packing-work-duration';

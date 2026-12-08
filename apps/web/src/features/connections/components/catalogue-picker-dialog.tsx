@@ -16,16 +16,16 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { usePlatforms } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Input } from '../../../shared/ui/input';
 import {
+  Alert,
+  Button,
+  Input,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from '../../../shared/ui/dialog';
+} from '@openlinker/ui';
 import { resolvePlatformLabel } from '../../mappings';
 import type { Connection } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';

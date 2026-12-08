@@ -78,7 +78,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { bundleBlockingClose } from '../lib/bench-bundle-groups';
 
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';

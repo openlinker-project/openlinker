@@ -66,11 +66,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ApiError } from '../../../shared/api/api-error';
 import { usePlatforms } from '../../../shared/plugins';
 import { distinguishingAttributeKeys, narrowAttributes } from '../../../shared/lib/variant-attributes';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { DetailSection } from '../../../shared/ui/detail-section';
-import { shortenId } from '../../../shared/ui/entity-label';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, DetailSection, shortenId, TimeDisplay } from '@openlinker/ui';
 import { ConnectionEntityLabel, useConnectionQuery } from '../../connections';
 import { resolvePlatformLabel } from '../../mappings';
 import {

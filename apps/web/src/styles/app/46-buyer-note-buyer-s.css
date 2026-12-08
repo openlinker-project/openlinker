@@ -1,0 +1,627 @@
+/* ── Buyer note (#3539, mockup M2) ─────────────────────────────────────────
+   The buyer's voice, not a system message: a neutral surface with a blue
+   edge, never an Alert. Text is verbatim (`pre-wrap`) and clamped by line
+   count, not by characters. */
+.buyer-note {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--status-info);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-xs);
+}
+.buyer-note--unread {
+  border-left-width: 4px;
+}
+.buyer-note__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.buyer-note__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.buyer-note__title svg {
+  color: var(--status-info);
+}
+.buyer-note__meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.buyer-note__actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-2);
+}
+.buyer-note__text {
+  margin: 0;
+  max-width: 75ch;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.buyer-note__text--clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.buyer-note__error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-error-fg);
+}
+.buyer-note__bench {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.buyer-note__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Orders list: the row indicator is an icon and a line, not a badge. */
+.buyer-note-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 13rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.buyer-note-hint svg {
+  flex: none;
+  color: var(--status-info);
+}
+.buyer-note-hint__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.buyer-note-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+}
+
+/* Pack bench: info tone, larger text, read from arm's length. */
+.bench-buyer-note {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--status-info-border);
+  background: var(--status-info-soft);
+  border-radius: var(--radius-surface);
+}
+.bench-buyer-note__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+.bench-buyer-note__head .bench-parcel__field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-info-fg);
+}
+.bench-buyer-note__meta {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.bench-buyer-note__text {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bench-buyer-note__text--clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.bench-buyer-note__others {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.bench-buyer-note__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.bench-buyer-note__foot .button {
+  min-height: 2.75rem;
+}
+.bench-buyer-note__hint {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.bench-buyer-note__error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-error-fg);
+}
+.bench-buyer-note--read {
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2);
+}
+.bench-buyer-note--read .bench-buyer-note__text {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.bench-buyer-note--read .bench-buyer-note__text--clamped {
+  -webkit-line-clamp: 1;
+}
+.bench-buyer-note--read .bench-buyer-note__foot .button {
+  min-height: 2.25rem;
+}
+
+
+
+
+/* Order cancel dialog and result notice (#3541, mockup M1) */
+.order-cancel-impact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+
+.order-cancel-impact__row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+  padding: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+
+.order-cancel-impact__row:first-child {
+  border-top: 0;
+}
+
+.order-cancel-impact__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.order-cancel-impact__what {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.order-cancel-impact__sub {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.order-cancel-impact__how {
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.order-cancel-list {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 2px;
+}
+
+.order-cancel-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: 0.8125rem;
+  margin-top: var(--space-2);
+}
+
+.order-cancel-diff del {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--status-error);
+}
+
+.order-cancel-diff ins {
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (max-width: 599.98px) {
+  .order-cancel-impact__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .order-cancel-impact__head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+}
+
+.variant-card__header .variant-stock-table__name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Analytics: margin panel and CSV export (#3588, #3590) ─────────────── */
+.analytics-export {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  max-width: 32rem;
+}
+
+.analytics-export__note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.analytics-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.analytics-margin {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.analytics-margin__basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.analytics-margin__basis strong {
+  color: var(--text-primary);
+}
+
+.analytics-margin__subheader {
+  margin-bottom: var(--space-2);
+}
+
+.analytics-margin__subtitle {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.analytics-margin__sku {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.analytics-margin__num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.analytics-margin__gap-cell {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.analytics-margin__total-row td {
+  font-weight: 600;
+  border-top: 1px solid var(--border-default);
+}
+
+.analytics-margin__coverage {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.analytics-margin__coverage-detail {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.analytics-margin__trend {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.analytics-margin__trend svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  min-width: 360px;
+  height: auto;
+}
+
+.analytics-margin__trend text {
+  fill: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+.analytics-margin__trend .analytics-margin__bar-value {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.analytics-margin__grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.analytics-margin__bar {
+  fill: var(--viz-cat-1);
+}
+
+.analytics-margin__empty-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analytics-margin__empty-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.analytics-margin__empty-list .mono-text {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* Cost prices work list (#3588, M30) */
+.cost-worklist {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.cost-worklist__tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cost-worklist__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.cost-worklist__toolbar .control {
+  min-width: 0;
+}
+
+.cost-worklist__name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cost-worklist__sku {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.cost-worklist__num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cost-worklist__check {
+  width: 2.5rem;
+}
+
+.cost-worklist__inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cost-worklist__saved {
+  color: var(--status-success);
+  font-size: 0.8125rem;
+}
+
+.cost-worklist__row-saved {
+  background: var(--status-success-soft);
+}
+
+.cost-worklist__preview {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+}
+
+.cost-worklist__preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cost-coverage {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cost-coverage__track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  overflow: hidden;
+}
+
+.cost-coverage__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--status-success);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.cost-coverage__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.insights-gaps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.insights-gaps li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.insights-gaps__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+/* ── Switch primitives (#4029; first built for the language switch, #3858) ──
+ * PeekButton: a pill that slides out its name on hover. MotionPopover: the
+ * floating panel it opens. OptionList: a pick-one list for that panel.
+ * SegmentedSwitch: a horizontal pick-one switch with a springing thumb.
+ * Composed by features/language and features/appearance. */
+
+/* The hover pill: a copy of the trigger laid over it, right edges aligned,
+ * that widens leftwards while the name unrolls to the right of the flag (the
+ * connection chip's reveal, Source column on /products). Out of flow, so the
+ * row around the switch never reflows, and growing leftwards keeps it inside
+ * the sidebar's clipped right edge and the login page's corner. */
+
+/* `reveal="end"`: left edges aligned, so the pill widens rightwards and leaves
+ * a neighbour on the left (the login top bar's theme switch) uncovered. */
+
+/* The login top bar's language switch unrolls rightwards so it leaves the
+ * theme switch beside it uncovered; on a narrower desktop screen the bar's
+ * right edge is close, so with a mouse it unrolls leftwards there instead. */
+@media (hover: hover) and (pointer: fine) and (max-width: 1349.98px) {
+  .login-topbar .peek-button--reveal-end .peek-button__peek {
+    right: 0;
+    left: auto;
+  }
+}
+
+/* Opening is slower and eased out so the name reads as unrolling; closing (the
+ * base rules) is quicker. Not while the list is open: the list names it already. */
+
+/* Positioned behind the row's content and outside the grid flow, so the
+   flag and name sit in the same place on every row. */
+
+/* SegmentedSwitch: icons in a track, a raised thumb springing to the chosen
+ * one (motion layoutId). The names sit in a row under the icons, one under
+ * each, so they never crowd the options. */
+
+/* `slideThumb`: one thumb moved by option index with a CSS transition, so it
+ * needs no measuring (see the prop). Same box as the option it sits behind:
+ * track padding 3px, gap 2px between the --seg-count columns. */
+
+/* The unchosen icons sit a little smaller; `scale` (not `transform`) so it
+ * does not fight the press animation Motion runs on the transform. */
+
+/* Same columns as the track (3px padding + 1px border), so each name sits
+ * under its own icon. */
+
+/* `size="sm"`: the compact variant for a crowded popover. Same track padding
+ * and gap as the default, so the sliding thumb's arithmetic still holds. */
+
+/* A long name may use the gap beside it rather than be cut: in a narrow menu
+   the Polish "Największy" is a few px wider than its column, and its
+   neighbour ("Duży") leaves the room. Centred, so it spills evenly. */
+
+/* PeekButton `touchSize`: the global 44px button floor turned the pill into a
+ * lumpy near-circle with a tiny icon. A proper 40px capsule with a larger icon
+ * instead; a 2px invisible ring brings the tap target to 44px. */
+@media (hover: none) and (pointer: coarse) {
+
+  .peek-button--touch .language-flag {
+    width: 26px;
+    height: 18px;
+  }
+}
+

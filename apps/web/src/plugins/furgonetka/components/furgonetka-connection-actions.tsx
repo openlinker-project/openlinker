@@ -14,7 +14,7 @@ import { HandoverProtocolAction } from '../../../features/shipments';
 import type { Connection } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useFurgonetkaMessages } from '../messages';

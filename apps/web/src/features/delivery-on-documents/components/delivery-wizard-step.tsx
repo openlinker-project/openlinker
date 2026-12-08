@@ -15,9 +15,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { Infotip } from '../../../shared/ui/infotip';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Button, Infotip, StatusBadge } from '@openlinker/ui';
 import type { DeliveryLineSuggestion } from '../api/delivery-on-documents.types';
 import {
   countryName,

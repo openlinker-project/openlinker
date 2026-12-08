@@ -11,7 +11,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { OrderRecord } from '../api/orders.types';
 import { deriveWaiting } from '../lib/handled-in-openlinker';
 import { OrderPhaseBadge } from './order-phase-badge';

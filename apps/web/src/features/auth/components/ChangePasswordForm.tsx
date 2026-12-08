@@ -18,11 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useChangePasswordMutation } from '../hooks/use-change-password-mutation';
 import { useSession } from '../../../shared/auth/use-session';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, FormErrorSummary, FormField, Input } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import {
   createChangePasswordFormSchema,

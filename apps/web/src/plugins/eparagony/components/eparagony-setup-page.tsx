@@ -11,7 +11,7 @@ import {
   EPARAGONY_SETUP_DEFAULT_VALUES,
   type EparagonyDocumentCapability,
 } from './eparagony-setup.schema';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { useEparagonyMessages } from '../messages';
 
 export function EparagonySetupPage(): ReactElement {

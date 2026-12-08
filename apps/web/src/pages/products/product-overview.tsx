@@ -18,10 +18,9 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18
 import { usePlatforms } from '../../shared/plugins';
 import { ComposerSection } from '../../shared/ui/composer-section';
 import { RichTextView } from '../../shared/ui';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList, OverflowChips, type OverflowItem } from '../../shared/ui/overflow-list';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import {
   ConnectionChip,
   readConnectionEnvironment,

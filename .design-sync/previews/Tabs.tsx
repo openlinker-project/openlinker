@@ -1,4 +1,4 @@
-import { KeyValueList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/web';
+import { KeyValueList, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/ui';
 
 export const ConnectionDetail = () => (
   <Tabs defaultValue="overview">

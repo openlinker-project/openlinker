@@ -13,8 +13,7 @@ import { Link } from 'react-router-dom';
 import type { Connection } from '../../../features/connections';
 import { useDemoMode } from '../../../features/system';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { FormField, Input } from '@openlinker/ui';
 import { useFurgonetkaMessages } from '../messages';
 
 export function FurgonetkaCredentialsPanel({ connection }: { connection: Connection }): ReactElement {

@@ -46,10 +46,7 @@ import { PlatformChip } from '../../../shared/ui';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
-import { Alert } from '../../../shared/ui/alert';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
 
 import type { OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';

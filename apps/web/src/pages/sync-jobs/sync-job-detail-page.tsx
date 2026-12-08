@@ -1,13 +1,8 @@
 import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
-import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Alert, Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import { formatDurationMs } from '../../shared/format/format-duration-ms';
 import { useToast } from '../../shared/ui/toast-provider';
 import { SyncJobStatusBadge } from '../../features/sync-jobs/components/SyncJobStatusBadge';

@@ -7,20 +7,20 @@ import { useDisableConnectionMutation } from '../hooks/use-disable-connection-mu
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { EnableConnectionButton } from './EnableConnectionButton';
 import { ArchiveConnectionButton } from './archive-connection-button';
+import { RestoreConnectionButton } from './restore-connection-button';
+import { usePlatform } from '../../../shared/plugins';
+import { TriggerSyncDialog } from '../../sync-jobs';
 import {
+  Alert,
+  Button,
+  ConfirmDialog,
   ArchiveIcon,
   EditIcon,
   PauseIcon,
   PlayIcon,
   PlugIcon,
   SyncIcon,
-} from '../../../shared/ui/icons';
-import { RestoreConnectionButton } from './restore-connection-button';
-import { usePlatform } from '../../../shared/plugins';
-import { TriggerSyncDialog } from '../../sync-jobs';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { Alert } from '../../../shared/ui/alert';
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';

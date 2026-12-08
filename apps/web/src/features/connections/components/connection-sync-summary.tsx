@@ -16,7 +16,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { renderRich, useMessages } from '../../../shared/i18n';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import type { Connection } from '../api/connections.types';
 import { useCatalogTrustQuery } from '../hooks/use-catalog-trust-query';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';

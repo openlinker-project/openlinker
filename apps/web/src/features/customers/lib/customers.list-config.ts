@@ -13,7 +13,7 @@
  * @module apps/web/src/features/customers/lib
  */
 import { createElement, type ReactNode } from 'react';
-import { SortField } from '../../../shared/ui/sort-field';
+import { SortField } from '@openlinker/ui';
 import { withColumnLayout } from '../../saved-views';
 import type { ListRegistry, ViewHeaderContext } from '../../saved-views';
 import type { CustomerProjection } from '../api/customers.types';

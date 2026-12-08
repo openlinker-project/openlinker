@@ -21,8 +21,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { EmptyState } from '../../../shared/ui/feedback-state';
+import { AbsentValue, Button, DataTable, EmptyState, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { OrderLineItemIdentity } from './order-line-item-identity';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import {
@@ -34,9 +34,6 @@ import {
   type PluralFn,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { AbsentValue } from '../../../shared/ui/absent-value';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
 import type { ParsedOrderItem, ParsedOrderTotals } from '../api/order-snapshot.schema';
 import type {
   OrderBundleComponent,

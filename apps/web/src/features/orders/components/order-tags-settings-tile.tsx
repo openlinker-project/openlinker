@@ -7,7 +7,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { ORDER_TAG_LIMIT } from '../lib/order-tags';
 
 export function OrderTagsSettingsTile({ locked = false }: { locked?: boolean }): ReactElement {

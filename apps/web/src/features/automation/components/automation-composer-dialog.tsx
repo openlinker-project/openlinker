@@ -31,8 +31,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button } from '../../../shared/ui/button';
-import { SidePanel } from '../../../shared/ui/side-panel';
+import { Button, SidePanel } from '@openlinker/ui';
 import { useConnectionsQuery, type Connection } from '../../connections';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';
 import { describeAutomationWriteError } from '../lib/automation-write-error';

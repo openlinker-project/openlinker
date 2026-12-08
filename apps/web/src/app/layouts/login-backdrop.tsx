@@ -21,11 +21,8 @@ import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode
 import { AnalyticsKpiCard, type AnalyticsKpiDelta } from '../../features/analytics';
 import { interpolate, useFormat, useLocale, useMessages, type Messages } from '../../shared/i18n';
 import type { ResolvedCopy } from '../../shared/i18n/copy.types';
-import { Button } from '../../shared/ui/button';
-import { CommandPaletteTrigger } from '../../shared/ui/command-palette';
-import { DataTable } from '../../shared/ui/data-table';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
+import { Button, CommandPaletteTrigger, DataTable, PageLayout, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { SidebarBrand, SidebarNav } from '../app-shell';
 import type { NavCounts } from '../hooks/use-nav-counts';
 import type { NavGroup } from '../nav-registry.types';
