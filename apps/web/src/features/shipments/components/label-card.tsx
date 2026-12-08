@@ -30,6 +30,7 @@ import {
 import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
 import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
+import { readTrackingException } from '../lib/tracking-exception';
 import { isOfficeRole } from '../../../shared/types/card-role.types';
 import type {
   LabelCardInput,
@@ -112,6 +113,14 @@ function carrierOrFallback(
   return name === null ? unnamed : interpolate(named, { [key]: name });
 }
 
+/** The panel badge; a failed parcel the carrier sent back or could not deliver says so (#4517). */
+function panelBadgeLabel(state: LabelCardState, copy: LabelCardCopy, providerCode: string | null | undefined): string {
+  const exception = state.stage === 'failed' ? readTrackingException(providerCode) : null;
+  if (exception === 'returned') return copy.badge.returned;
+  if (exception === 'delivery-problem') return copy.badge.undelivered;
+  return copy.badge[state.badge.key];
+}
+
 /** The panel callout's words for a stage. */
 function calloutText(
   state: LabelCardState,
@@ -119,6 +128,7 @@ function calloutText(
   copy: LabelCardCopy['callout'],
   channelName: string | null,
   cancelledAtText: string | null,
+  handedOver: boolean,
 ): { title?: string; body?: string } {
   const carrier = input.carrierName;
   switch (state.stage) {
@@ -130,13 +140,16 @@ function calloutText(
       return {
         body: carrierOrFallback(carrier, copy.buying, copy.buyingNoCarrier, 'carrier'),
       };
-    case 'cancelled':
-      return {
-        body:
-          cancelledAtText === null
-            ? copy.cancelled
-            : interpolate(copy.cancelledAt, { at: cancelledAtText }),
-      };
+    case 'cancelled': {
+      const base =
+        cancelledAtText === null ? copy.cancelled : interpolate(copy.cancelledAt, { at: cancelledAtText });
+      // No marketplace API withdraws a tracking number once it was sent (#4517), so say where it still shows.
+      if (!handedOver || input.trackingNumber === null) return { body: base };
+      const left = channelName === null
+        ? interpolate(copy.cancelledChannelKeepsNoName, { tracking: input.trackingNumber })
+        : interpolate(copy.cancelledChannelKeeps, { tracking: input.trackingNumber, channel: channelName });
+      return { body: `${base} ${left}` };
+    }
     case 'doubt':
       return { title: copy.doubtTitle, body: copy.doubt };
     case 'shop':
@@ -201,24 +214,37 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const { state, copy, input } = props;
   const rows: FactRow[] = [];
   const { facts } = state;
+  const exception = readTrackingException(props.failure?.providerCode);
+  // A parcel sent back or not delivered is not a label the carrier refused (#4517):
+  // it went the whole way, so its number and its place on the rail stay.
+  const failedAfterTransit = state.stage === 'failed' ? exception : null;
 
-  rows.push({
-    key: 'carrier',
-    label: copy.facts.carrier,
-    value:
-      facts.carrier === 'unassigned' ? (
-        <span className="status-card__nochip">{copy.facts.notAssigned}</span>
-      ) : (
-        <span className="fact-list__row">
-          {chip(props)}
-          {props.carrierDetail != null ? (
-            <span>{props.carrierDetail}</span>
-          ) : facts.carrier === 'connection' && input.methodLabel !== null ? (
-            <span>{input.methodLabel}</span>
-          ) : null}
-        </span>
-      ),
-  });
+  // The order page states what the buyer chose; which connection buys the label,
+  // and why, sits under "More details" (operators rarely need it to act).
+  const more: FactRow[] = [];
+  if (facts.carrier === 'unassigned') {
+    rows.push({
+      key: 'carrier',
+      label: copy.facts.carrier,
+      value: <span className="status-card__nochip">{copy.facts.notAssigned}</span>,
+    });
+  } else {
+    if (input.methodLabel !== null) {
+      rows.push({ key: 'delivery', label: copy.facts.delivery, value: input.methodLabel });
+    }
+    // A broker names the carrier that really delivers ("DPD" through Furgonetka).
+    if (props.carrierDetail != null) {
+      rows.push({ key: 'carrier', label: copy.facts.carrier, value: props.carrierDetail });
+    }
+    const through = chip(props);
+    if (through !== null) {
+      if (input.methodLabel === null && props.carrierDetail == null) {
+        rows.push({ key: 'carrier', label: copy.facts.carrier, value: <span className="fact-list__row">{through}</span> });
+      } else {
+        more.push({ key: 'through', label: copy.facts.shippedThrough, value: <span className="fact-list__row">{through}</span> });
+      }
+    }
+  }
   rows.push(
     facts.destination === 'pickup'
       ? {
@@ -242,7 +268,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   if (facts.parcel && parcel !== null) {
     const dims =
       parcel.lengthMm !== null && parcel.widthMm !== null && parcel.heightMm !== null
-        ? ` · ${Math.round(parcel.lengthMm / 10)} × ${Math.round(parcel.widthMm / 10)} × ${Math.round(parcel.heightMm / 10)} cm`
+        ? `${parcel.template === null ? '' : ' · '}${Math.round(parcel.lengthMm / 10)} × ${Math.round(parcel.widthMm / 10)} × ${Math.round(parcel.heightMm / 10)} cm`
         : '';
     rows.push({
       key: 'parcel',
@@ -263,7 +289,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     key: 'tracking',
     label: copy.facts.tracking,
     value:
-      facts.tracking === 'value' && input.trackingNumber !== null ? (
+      (facts.tracking === 'value' || failedAfterTransit !== null) && input.trackingNumber !== null ? (
         <span className="fact-list__row">
           <CopyCode text={input.trackingNumber} />
           {props.trackUrl == null ? null : (
@@ -299,7 +325,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     });
   }
   if (facts.chosenBy !== null) {
-    rows.push({
+    more.push({
       key: 'chosenBy',
       label: copy.facts.chosenBy,
       // No method name means the bare phrase: never a placeholder dash.
@@ -330,9 +356,16 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   };
   const rail = state.rail;
   const callout = state.callout;
-  const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
+  const text = calloutText(
+    state,
+    input,
+    copy.callout,
+    props.channelName ?? null,
+    props.cancelledAtText ?? null,
+    (props.handedOverAt ?? null) !== null,
+  );
   const failure = props.failure ?? null;
-  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
 
   return (
     <>
@@ -340,33 +373,64 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <StageRail
           ariaLabel={copy.rail.label}
           steps={rail.steps.map((step) => ({ key: step, label: railLabels[step] ?? step }))}
-          at={rail.at}
+          at={failedAfterTransit === null ? rail.at : rail.steps.indexOf('delivered')}
           stop={
             rail.stop === null
               ? undefined
-              : { tone: rail.stop.tone, label: copy.rail[rail.stop.key] }
+              : {
+                  tone: rail.stop.tone,
+                  label:
+                    failedAfterTransit === 'returned'
+                      ? copy.badge.returned
+                      : failedAfterTransit === 'delivery-problem'
+                        ? copy.badge.undelivered
+                        : copy.rail[rail.stop.key],
+                }
           }
         />
       )}
       <FactList rows={rows} />
-      {callout === null ? null : state.stage === 'failed' ? (
+      {more.length === 0 ? null : (
+        <details className="status-card__more" data-testid="label-card-more">
+          <summary>{copy.facts.moreDetails}</summary>
+          <FactList rows={more} />
+        </details>
+      )}
+      {state.stage === 'inTransit' && exception === 'delivery-problem' ? (
+        <Callout tone="warn" title={copy.callout.deliveryProblemTitle}>
+          {copy.callout.deliveryProblemBody}
+        </Callout>
+      ) : null}
+      {callout === null ? null : failedAfterTransit !== null ? (
+        <Callout
+          tone={callout.tone}
+          title={failedAfterTransit === 'returned' ? copy.callout.returnedTitle : copy.callout.undeliveredTitle}
+        >
+          {failedAfterTransit === 'returned' ? copy.callout.returnedBody : copy.callout.undeliveredBody}
+        </Callout>
+      ) : state.stage === 'failed' ? (
         <Callout
           tone={callout.tone}
           title={
-            props.failedAtText == null
-              ? copy.callout.failedTitle
-              : `${copy.callout.failedTitle} · ${props.failedAtText}`
+            (() => {
+              const title = panelRefusal?.own === true ? copy.callout.failedTitleOwn : copy.callout.failedTitle;
+              return props.failedAtText == null ? title : `${title} · ${props.failedAtText}`;
+            })()
           }
         >
           {!callout.detailVisible ? (
             copy.callout.failedHidden
           ) : panelRefusal !== null ? (
             <>
-              {isOfficeRole(input.role) ? `${panelRefusal.reason} ${panelRefusal.fix}` : panelRefusal.reason}
-              {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+              <p className="status-card__reason">{panelRefusal.reason}</p>
+              {isOfficeRole(input.role) ? <p>{panelRefusal.fix}</p> : null}
+              {(failure?.carrierMessage != null && failure.carrierMessage.trim() !== '') || failure?.providerCode ? (
                 <details className="status-card__raw">
-                  <summary>{copy.refusal.carrierSaid}</summary>
-                  <CarrierMessage message={failure.carrierMessage} />
+                  <summary>{panelRefusal.own ? copy.refusal.technical : copy.refusal.carrierSaid}</summary>
+                  {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' && failure.carrierMessage.trim() !== panelRefusal.reason.replace(/\.$/, '') ? (
+                    <CarrierMessage message={failure.carrierMessage} />
+                  ) : null}
+                  {failure?.providerCode ? <p><code>{failure.providerCode}</code></p> : null}
                 </details>
               ) : null}
             </>
@@ -375,7 +439,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           ) : (
             copy.callout.failedNoText
           )}
-          {callout.detailVisible && failure?.providerCode ? (
+          {callout.detailVisible && panelRefusal === null && failure?.providerCode ? (
             <span className="callout__ref">
               <code>{failure.providerCode}</code>
             </span>
@@ -444,7 +508,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   })();
 
   const office = isOfficeRole(input.role);
-  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
   const carrierText =
     failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? failure.carrierMessage : null;
 
@@ -637,7 +701,7 @@ export function LabelCard(props: LabelCardProps): ReactElement {
       title={copy.title}
       aside={
         <StatusCardBadge tone={state.badge.tone} pulse={state.badge.pulse}>
-          {copy.badge[state.badge.key]}
+          {panelBadgeLabel(state, copy, props.failure?.providerCode)}
         </StatusCardBadge>
       }
       className={props.className}

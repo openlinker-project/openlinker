@@ -142,7 +142,7 @@ export class WebhookService implements IWebhookService {
       this.logger.debug(
         `Webhook ignored (no publish): provider=${provider}, connectionId=${connectionId}: ${decoded.reason}`
       );
-      return;
+      return decoder.acknowledgement?.();
     }
 
     const envelope = decoded.envelope;
@@ -222,7 +222,8 @@ export class WebhookService implements IWebhookService {
       this.logger.warn(
         `Duplicate webhook event (Postgres gate): provider=${provider}, connectionId=${connectionId}, eventId=${correlationId}`
       );
-      return; // 202 idempotent ack.
+      // Idempotent ack: 202, or the provider's required acknowledgement.
+      return decoder.acknowledgement?.();
     }
     if (redisSaidDuplicate) {
       // Postgres said new, Redis said duplicate — trust Postgres (the
@@ -255,5 +256,6 @@ export class WebhookService implements IWebhookService {
         markDoneError instanceof Error ? markDoneError.message : String(markDoneError)
       );
     }
+    return decoder.acknowledgement?.();
   }
 }

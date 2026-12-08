@@ -12,6 +12,7 @@
  */
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
+import { ordersQueryKeys } from '../../orders';
 import { shipmentsQueryKeys } from '../api/shipments.query-keys';
 import type { BulkDispatchResult, BulkGenerateLabelsInput } from '../api/shipments.types';
 
@@ -25,8 +26,12 @@ export function useBulkGenerateLabelsMutation(): UseMutationResult<
 
   return useMutation({
     mutationFn: (input) => apiClient.shipments.bulkGenerateLabels(input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all });
+    // A refused purchase still records a failed shipment, so refresh on either outcome (#4517).
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),
+      ]);
     },
   });
 }

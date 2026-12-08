@@ -567,7 +567,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel the label (sales channel already notified)' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Cancel label 6800000001?');
-    expect(dialog).toHaveTextContent(/Cancelling does not withdraw it/);
+    expect(dialog).toHaveTextContent(/Cancelling here does not remove the number there/);
   });
 
   it('should offer a viewer no action at all', async () => {
