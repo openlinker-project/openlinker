@@ -38,7 +38,7 @@ export interface DhlSandboxLabelData {
   readonly reference: string | null;
   readonly shipmentDate: string | null;
   readonly product: string | null;
-  /** Label header DHL prints; `DHL PUNKT ODBIORU` marks a service-point shipment. */
+  /** Label header DHL prints: `DHL PUNKT ODBIORU` for a POP point, `DHL AUTOMAT` for a DHL BOX locker. */
   readonly labelHeader: string | null;
   readonly servicePointAccountNumber: string | null;
   readonly collectOnDelivery: boolean;
