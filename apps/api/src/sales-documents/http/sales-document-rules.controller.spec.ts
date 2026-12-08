@@ -77,7 +77,7 @@ describe('SalesDocumentRulesController', () => {
       listConfiguredCountries: jest.fn(),
       acknowledgeNoDocument: jest.fn(),
       clearAcknowledgment: jest.fn(),
-      getRule: jest.fn(),
+      getRule: jest.fn().mockResolvedValue({ ...ruleFixture, status: 'draft' }),
       updateRule: jest.fn(),
       enableRule: jest.fn(),
       disableRule: jest.fn(),
@@ -129,6 +129,32 @@ describe('SalesDocumentRulesController', () => {
 
       expect(dto.status).toBe('active');
       expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(ruleFixture, { wasActive: false });
+    });
+
+    it('should check the draft connection can still issue its kind before enabling', async () => {
+      service.enableRule.mockResolvedValue(ruleFixture);
+
+      await controller.enableRule('rule-1');
+
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-1', 'invoice');
+    });
+
+    it('should not enable a draft whose connection lost the capability', async () => {
+      capabilityGuard.assertConnectionSupportsKind.mockRejectedValue(new BadRequestException('no capability'));
+
+      await expect(controller.enableRule('rule-1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(service.enableRule).not.toHaveBeenCalled();
+    });
+
+    it('should re-check the capability when a PATCH keeps the rule active', async () => {
+      service.getRule.mockResolvedValue(ruleFixture);
+      service.updateRule.mockResolvedValue(ruleFixture);
+
+      await controller.updateRule('rule-1', {
+        conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: true }],
+      } as unknown as UpdateSalesDocumentRuleDto);
+
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-1', 'invoice');
     });
 
     it('should answer 409 with overlapsWith while enabling would collide', async () => {

@@ -294,6 +294,12 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
    * The gate every write to `active` passes (#4488): no active rule may match
    * an order this one matches, and the exact-duplicate guard `createRule`
    * already runs. A draft skips both - that is what a draft is for.
+   *
+   * Check-then-write with no lock and no DB constraint: two concurrent writes
+   * to `active` can both pass. Accepted because it fails safe - the engine
+   * holds any order both rules match as `conflicting-rules-equal-priority`,
+   * and the rules page lists the pair as overlapping. A per-country advisory
+   * lock would close it if that ever stops being enough.
    */
   private async assertCanBeActive(
     id: string | undefined,

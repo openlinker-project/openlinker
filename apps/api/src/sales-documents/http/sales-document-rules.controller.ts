@@ -153,7 +153,13 @@ export class SalesDocumentRulesController {
   ): Promise<SalesDocumentRuleResponseDto> {
     try {
       const existing = await this.service.getRule(id);
-      if (dto.connectionId !== undefined || dto.documentKind !== undefined) {
+      // An edit that leaves the rule active is re-checked too: its connection
+      // may have lost the capability since the rule was saved.
+      if (
+        dto.connectionId !== undefined ||
+        dto.documentKind !== undefined ||
+        (dto.status ?? existing.status) === 'active'
+      ) {
         await this.capabilityGuard.assertConnectionSupportsKind(
           dto.connectionId ?? existing.connectionId,
           dto.documentKind ?? existing.documentKind,
@@ -185,6 +191,12 @@ export class SalesDocumentRulesController {
   @ApiResponse({ status: 409, description: 'Would collide with active rules; body carries overlapsWith' })
   async enableRule(@Param('id') id: string): Promise<SalesDocumentRuleResponseDto> {
     try {
+      // A draft's connection may have lost the capability since it was saved;
+      // a 400 here is clearer than an order held later.
+      const existing = await this.service.getRule(id);
+      if (existing.status !== 'active') {
+        await this.capabilityGuard.assertConnectionSupportsKind(existing.connectionId, existing.documentKind);
+      }
       return await this.respondAfterWrite(await this.service.enableRule(id));
     } catch (error) {
       throw this.toHttpException(error);
