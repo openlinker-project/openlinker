@@ -24,16 +24,16 @@ import {
   useUpdateConnectionCredentialsMutation,
 } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Fold } from '../../../shared/ui/fold';
 import {
+  Alert,
+  Button,
+  Fold,
   FormField,
   useFormFieldControl,
   type FormFieldControlProps,
-} from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+  Input,
+  StatusBadge,
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useShoperMessages } from '../messages';
 

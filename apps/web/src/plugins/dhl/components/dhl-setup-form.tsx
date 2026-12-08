@@ -33,14 +33,7 @@ import { captureDemoEvent } from '../../../features/demo';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, renderRich, useFormat } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select, SetupStepper } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import {

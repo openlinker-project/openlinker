@@ -19,8 +19,7 @@
  */
 import { type ReactElement, useState } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { FormField } from '../../../shared/ui/form-field';
-import { Textarea } from '../../../shared/ui/textarea';
+import { FormField, Textarea } from '@openlinker/ui';
 
 export const CORRECTION_REASON_MAX_LENGTH = 256;
 

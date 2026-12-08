@@ -24,23 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, t
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../../shared/api/api-error';
 import { interpolate, useFormat, useMessages, type Formatters } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Textarea } from '../../../shared/ui/textarea';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, SegmentedControl, Select, StatusBadge, Textarea, TimeDisplay } from '@openlinker/ui';
 import type { CorrectStockResult } from '../api/inventory-correction.types';
 import { CorrectionReasonValues } from '../api/inventory-correction.types';
 import { useCorrectStockMutation } from '../hooks/use-correct-stock-mutation';

@@ -30,9 +30,7 @@ import {
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import type { Messages, ResolvedCopy } from '../../../../shared/i18n';
-import { Alert } from '../../../../shared/ui/alert';
-import { Button } from '../../../../shared/ui/button';
-import { Input } from '../../../../shared/ui/input';
+import { Alert, Button, Input } from '@openlinker/ui';
 import type { LoginStageCopy } from '../../lib/login-stage-copy';
 import {
   loginStageSchema,

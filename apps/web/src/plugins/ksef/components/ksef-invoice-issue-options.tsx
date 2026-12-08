@@ -17,10 +17,7 @@
 import type { ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n';
 import { useKsefMessages } from '../messages';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { Button } from '../../../shared/ui/button';
+import { Button, FormField, Input, Select } from '@openlinker/ui';
 import type { InvoiceIssueOptionsProps } from '../../../shared/plugins/plugin.types';
 import type {
   IssueInvoiceAdditionalPartyInput,

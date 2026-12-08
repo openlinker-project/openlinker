@@ -2,10 +2,9 @@ import type { ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useHandleAllegroCallback } from '../../features/allegro/hooks/use-handle-allegro-callback';
 import { ApiError } from '../../shared/api/api-error';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
+import { ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { TargetShopRow } from '../../features/connections/components/wizard-created-screen';
 import { ShippingNextStep } from '../../features/connections/components/shipping-next-step';
-import { PageLayout } from '../../shared/ui/page-layout';
 import { useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 

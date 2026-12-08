@@ -23,7 +23,7 @@
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { ReactElement } from 'react';
 import { useRateLimitStatusQuery } from '../hooks/use-rate-limit-status-query';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 
 export interface PrestashopRateLimitReadoutProps {
   connectionId: string;

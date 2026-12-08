@@ -10,11 +10,9 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
-const CSS_PATH = join(__dirname, '..', '..', '..', 'index.css');
 
 /** Rule bodies whose selector list contains `selector` as a WHOLE token (#2589). */
 function ruleBodiesFor(css: string, selector: string): string[] {
@@ -36,7 +34,7 @@ function declaredValues(css: string, selector: string, property: string): string
 }
 
 describe('invoice connection lock stylesheet contract (#3484)', () => {
-  const css = readFileSync(CSS_PATH, 'utf8');
+  const css = readAppStylesheet();
 
   it('should place the hint in the text column', () => {
     expect(declaredValues(css, '.invoice-connection-lock__hint', 'grid-column')).toContain('2');

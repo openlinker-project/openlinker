@@ -18,7 +18,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactNode } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import type { OrderOpenReturn } from '../api/orders.types';
 

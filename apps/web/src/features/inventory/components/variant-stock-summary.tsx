@@ -12,7 +12,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { StockViewChannel, StockViewVariant } from '../api/inventory.types';
 import type { StockGuideId, StockHistoryCopy } from '../lib/stock-movement-view-model';
 

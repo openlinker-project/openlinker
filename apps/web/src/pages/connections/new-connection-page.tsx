@@ -13,7 +13,7 @@ import {
   OMS_SETUP_RETURN_PATH,
   isFromOmsSetup,
 } from '../../features/connections/lib/oms-setup-return';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 
 export function NewConnectionPage(): ReactElement {
   const copy = useMessages('connections');

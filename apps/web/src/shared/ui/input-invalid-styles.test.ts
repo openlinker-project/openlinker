@@ -14,11 +14,10 @@
  *
  * @module apps/web/src/shared/ui
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
-const CSS = readFileSync(join(__dirname, '..', '..', 'index.css'), 'utf8').replace(
+const CSS = readAppStylesheet().replace(
   /\/\*[\s\S]*?\*\//g,
   ''
 );

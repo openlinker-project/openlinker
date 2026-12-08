@@ -16,13 +16,10 @@ import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
+import { Alert, Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, StatusBadge, Tabs, TabsContent, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { Tabs, TabsContent } from '../../shared/ui/tabs';
 import { OrderNextStepCard } from '../../features/orders/components/order-next-step-card';
 import { deriveOrderIssues } from '../../features/orders/lib/order-next-step';
 import { hasLiveOlCarrierRoute } from '../../features/orders/lib/delivery-outcome';
@@ -37,7 +34,6 @@ import {
   tabForAnchor,
   type OrderDetailTabId,
 } from '../../features/orders/lib/order-detail-tabs';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
 import { ShippingNoticeList } from '../../features/orders/components/shipping-notice-list';
 import {
   buildShippingNoticeRows,
@@ -46,9 +42,6 @@ import {
 } from '../../features/orders/lib/shipping-notice-rows';
 import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
 import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
-import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
 import { useOrderQuery } from '../../features/orders/hooks/use-order-query';

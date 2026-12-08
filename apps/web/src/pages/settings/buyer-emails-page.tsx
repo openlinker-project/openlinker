@@ -14,13 +14,8 @@
 import { useId, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
-import { Alert } from '../../shared/ui/alert';
-import { FormField } from '../../shared/ui/form-field';
-import { Select } from '../../shared/ui/select';
-import { AccessDeniedState, EmptyState, LoadingState } from '../../shared/ui/feedback-state';
+import { AccessDeniedState, Alert, EmptyState, FormField, LoadingState, Select, SettingsPageFrame, StatusBadge } from '@openlinker/ui';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
 import { useMessages } from '../../shared/i18n';

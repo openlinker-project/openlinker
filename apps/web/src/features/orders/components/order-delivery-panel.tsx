@@ -28,7 +28,8 @@ import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
+import { KeyValueList } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import type {
   ParsedAddress,
   ParsedOrderPickupPoint,

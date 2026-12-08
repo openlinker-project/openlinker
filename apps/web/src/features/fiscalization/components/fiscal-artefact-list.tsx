@@ -15,7 +15,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { FiscalArtefact } from '../api/fiscalization.types';
 
 interface FiscalArtefactListProps {

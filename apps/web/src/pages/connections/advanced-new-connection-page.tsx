@@ -9,7 +9,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { CreateConnectionForm } from '../../features/connections/components/create-connection-form';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { renderRich, useMessages } from '../../shared/i18n';
 
 export function AdvancedNewConnectionPage(): ReactElement {

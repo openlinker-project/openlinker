@@ -15,7 +15,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { interpolate } from '../../../shared/i18n';
 import { useMessages } from '../../../shared/i18n';
 import { usePlatforms } from '../../../shared/plugins';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import {
   ConnectionChip,
   readConnectionEnvironment,

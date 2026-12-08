@@ -9,13 +9,11 @@
  *
  * @module features/connections/components
  */
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConnectionFold } from './ConnectionFold';
 import { renderWithProviders } from '../../../test/test-utils';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
 const CONNECTION_ID = 'aa966882-0d21-4e2f-9d5a-71c4a5f14cfb';
 
@@ -107,10 +105,7 @@ describe('ConnectionFold', () => {
     // if the two breakpoints ever drift by a pixel, an operator either sees the
     // connection twice or loses it in the gap. Neither unit tests nor type
     // checks would notice — so the guard reads the stylesheet.
-    const css = readFileSync(
-      resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.css'),
-      'utf8',
-    );
+    const css = readAppStylesheet();
 
     // Brace-matched, so only the media block's OWN body is searched. A naive
     // `split('@media ')` also sweeps up every rule that follows a block until

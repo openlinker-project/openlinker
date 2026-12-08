@@ -10,7 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import { OMS_SETUP_RETURN_PATH, isFromOmsSetup } from '../../../features/connections';
 import { interpolate } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { DHL_PLATFORM_TYPE } from '../dhl-setup.schema';
 import { useDhlMessages } from '../messages';
 import { DhlSetupForm } from './dhl-setup-form';

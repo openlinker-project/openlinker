@@ -1,0 +1,23 @@
+/* utilities: moved verbatim from the app stylesheet, original order kept. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.mono-text {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+  /* Long space-free tokens (redirect URIs, IDs) must wrap, not overflow — without
+     this they escape cards with `overflow: visible` and collide with neighbouring
+     layout (e.g. the Allegro setup callout's redirect URI overlapping the wizard
+     summary card). `anywhere` only breaks when needed and feeds min-content sizing
+     so grid/flex tracks behave. The `.data-table td .mono-text` variant keeps its
+     own max-width + ellipsis. */
+  overflow-wrap: anywhere;
+}

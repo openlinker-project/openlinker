@@ -14,9 +14,7 @@
  */
 import type { ReactElement } from 'react';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { dhlSenderFormField } from '../dhl-connection-config';
 import { DHL_LABEL_TYPE_VALUES, DHL_SENDER_FIELDS } from '../dhl-setup.schema';
 import { useDhlMessages } from '../messages';

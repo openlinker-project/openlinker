@@ -79,10 +79,8 @@ import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../.
 import { useState, type ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { FormField } from '../../../shared/ui/form-field';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { HelpLink } from '../../../shared/ui/help-link';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
 import { useInventoryLocationsQuery } from '../../inventory';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 import {

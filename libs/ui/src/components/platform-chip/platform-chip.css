@@ -1,0 +1,298 @@
+/* platform-chip: moved verbatim from the app stylesheet, original order kept. */
+.connection-chip {
+  --chip-hue: var(--text-muted);
+  --chip-rest-bg: var(--bg-surface-muted);
+  --chip-rest-edge: var(--border-subtle);
+  --chip-tint: color-mix(in oklab, var(--chip-hue) 13%, var(--bg-surface));
+  --chip-tint-strong: color-mix(in oklab, var(--chip-hue) 24%, var(--bg-surface));
+  --chip-edge: color-mix(in oklab, var(--chip-hue) 55%, var(--border-subtle));
+  --chip-overlap: 12px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  /* Several hosts are column flex stacks (`.orders-cell-stack`), which would
+   * otherwise stretch the chip across the whole cell. */
+  align-self: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.connection-chip[data-channel='allegro']     { --chip-hue: var(--channel-allegro); }
+.connection-chip[data-channel='prestashop']  { --chip-hue: var(--channel-prestashop); }
+.connection-chip[data-channel='erli']        { --chip-hue: var(--channel-erli); }
+.connection-chip[data-channel='woocommerce'] { --chip-hue: var(--channel-woocommerce); }
+.connection-chip[data-channel='amazon']      { --chip-hue: var(--channel-amazon); }
+.connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
+.connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
+.connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
+.connection-chip[data-channel='dhl']           { --chip-hue: oklch(84% 0.17 95); }
+.connection-chip[data-channel='furgonetka']    { --chip-hue: oklch(62% 0.17 45); }
+.connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
+.connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
+.connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
+.connection-chip[data-channel='subiekt-gt'],
+.connection-chip[data-channel='subiekt-nexo']  { --chip-hue: oklch(58% 0.14 30); }
+.connection-chip__face {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-h-xs);
+  padding: 0 8px 0 7px;
+  border: 1px solid var(--chip-rest-edge);
+  border-radius: var(--radius-pill);
+  background: var(--chip-rest-bg);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.connection-chip__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--chip-hue);
+  transition:
+    box-shadow var(--duration-normal) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.connection-chip__platform {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+}
+.connection-chip__reveal {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: calc(100% - var(--chip-overlap));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--control-h-xs);
+  max-width: 18rem;
+  padding: 0 8px 0 calc(var(--chip-overlap) + 7px);
+  border: 1px solid var(--chip-edge);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--chip-tint);
+  box-shadow: 0 4px 12px -6px color-mix(in oklab, var(--chip-hue) 45%, transparent);
+  /* Rolled up to its left edge, i.e. entirely behind the face. */
+  clip-path: inset(-12px 100% -12px 0);
+  pointer-events: none;
+  transition:
+    clip-path var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.connection-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--text-primary);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.connection-chip__chevron {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--chip-hue);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.connection-chip--link {
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+  transform-origin: left center;
+}
+.connection-chip--link:hover,
+.connection-chip--link:focus-visible {
+  z-index: 3;
+}
+.connection-chip--link:hover .connection-chip__face,
+.connection-chip--link:focus-visible .connection-chip__face {
+  border-color: var(--chip-edge);
+  background: var(--chip-tint);
+}
+.connection-chip--link:hover .connection-chip__dot,
+.connection-chip--link:focus-visible .connection-chip__dot {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--chip-hue) 28%, transparent);
+}
+.connection-chip--link:hover .connection-chip__reveal,
+.connection-chip--link:focus-visible .connection-chip__reveal {
+  clip-path: inset(-12px -12px -12px 0);
+  pointer-events: auto;
+  transition:
+    clip-path var(--duration-slow) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.connection-chip--link:hover .connection-chip__name,
+.connection-chip--link:focus-visible .connection-chip__name {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-normal) var(--ease-out) 60ms,
+    transform var(--duration-slow) var(--ease-out) 40ms;
+}
+.connection-chip--link:hover .connection-chip__chevron,
+.connection-chip--link:focus-visible .connection-chip__chevron {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-normal) var(--ease-out) 120ms,
+    transform var(--duration-slow) var(--ease-out) 120ms;
+}
+.connection-chip--link:focus-visible {
+  outline: none;
+}
+.connection-chip--float:active { transform: none; }
+.connection-chip--float .connection-chip__reveal {
+  position: fixed;
+  top: var(--reveal-y, 0);
+  left: var(--reveal-x, 0);
+}
+.connection-chip--float[data-side='below'] .connection-chip__reveal {
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  clip-path: inset(0 0 100% 0);
+}
+.connection-chip--float[data-side='below']:hover .connection-chip__reveal,
+.connection-chip--float[data-side='below']:focus-visible .connection-chip__reveal {
+  clip-path: inset(-12px -12px -12px -12px);
+}
+.connection-chip--float[data-side='left'] .connection-chip__reveal {
+  padding: 0 calc(var(--chip-overlap) + 7px) 0 8px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  clip-path: inset(-12px 0 -12px 100%);
+}
+.connection-chip--float[data-side='left']:hover .connection-chip__reveal,
+.connection-chip--float[data-side='left']:focus-visible .connection-chip__reveal {
+  clip-path: inset(-12px 0 -12px -12px);
+}
+.connection-chip--link:focus-visible .connection-chip__face {
+  box-shadow: var(--shadow-focus);
+}
+.connection-chip--link:active {
+  transform: scale(0.96);
+  transition-duration: 60ms;
+}
+.connection-chip--link:active .connection-chip__face,
+.connection-chip--link:active .connection-chip__reveal {
+  background: var(--chip-tint-strong);
+}
+.connection-chip--link:active .connection-chip__dot {
+  transform: scale(1.35);
+}
+.connection-chip--name-only .connection-chip__name {
+  opacity: 1;
+  transform: none;
+}
+.connection-chip--name-only .connection-chip__chevron {
+  margin-left: -2px;
+}
+.connection-chip--unknown .connection-chip__name {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.connection-chip--name-first .connection-chip__label,
+.connection-chip--static .connection-chip__label {
+  min-width: 0;
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.connection-chip--name-first .connection-chip__env,
+.connection-chip--static .connection-chip__env {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-inner);
+  background: color-mix(in oklab, var(--chip-hue) 14%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.connection-chip--name-first .connection-chip__reveal .connection-chip__name {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.connection-chip--name-first.connection-chip--unknown .connection-chip__label {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.connection-chip--static {
+  align-self: auto;
+  cursor: inherit;
+}
+@media (hover: none) {
+.connection-chip__reveal {
+    position: relative;
+    left: auto;
+    margin-left: calc(var(--chip-overlap) * -1);
+    clip-path: none;
+    pointer-events: auto;
+    box-shadow: none;
+    border-color: var(--chip-rest-edge);
+    background: var(--chip-rest-bg);
+  }
+}
+@media (hover: none) {
+.connection-chip__name,
+  .connection-chip__chevron {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (hover: none) {
+.connection-chip--float .connection-chip__reveal,
+  .connection-chip--float[data-side='left'] .connection-chip__reveal,
+  .connection-chip--float[data-side='below'] .connection-chip__reveal {
+    position: relative;
+    top: auto;
+    left: auto;
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    padding: 0 8px 0 calc(var(--chip-overlap) + 7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.connection-chip,
+  .connection-chip *,
+  .connection-chip--link:hover *,
+  .connection-chip--link:focus-visible * {
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.connection-chip--link:active {
+    transform: none;
+  }
+}

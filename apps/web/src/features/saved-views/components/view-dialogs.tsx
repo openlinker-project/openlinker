@@ -11,17 +11,7 @@ import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { usePlural } from '../../../shared/i18n/use-plural';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input, SegmentedControl } from '@openlinker/ui';
 import type { ListView, StoredViewScope } from '../lib/saved-view.types';
 import { isNameTaken, VIEW_NAME_MAX_LENGTH } from '../lib/view-name';
 

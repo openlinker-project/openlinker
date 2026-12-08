@@ -1,12 +1,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import type { KpiCardTone } from '../../shared/ui/kpi-card';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Alert, Button, ErrorState, LoadingState, PageLayout, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, TimeDisplay } from '@openlinker/ui';
+import type { KpiCardTone } from '@openlinker/ui';
 import { ContentEditor } from '../../features/content/components/content-editor';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
@@ -36,7 +31,6 @@ import {
   PackingStepsVariantOverride,
 } from '../../features/products/components/packing-steps-section';
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
-import { Alert } from '../../shared/ui/alert';
 import { ProductOverview, ConnectionChips } from './product-overview';
 import { VariantStockTable, VariantDetailPanel } from './variant-stock-table';
 import { MarketplacePickerModal } from './marketplace-picker-modal';

@@ -33,11 +33,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';
 import { formatRelativeTime } from '../../../shared/format/format-relative-time';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { PageLayout } from '../../../shared/ui/page-layout';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
+import { Button, ErrorState, LoadingState, PageLayout, SetupStepper } from '@openlinker/ui';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
-import { Button } from '../../../shared/ui/button';
 import type { Connection } from '../../connections';
 import { useWhoDecidesStatusQuery } from '../../fulfillment-authority';
 import type { InventoryLocation } from '../../inventory';

@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ViewIcon } from './view-icons';
 
 export interface RepairBannerProps {

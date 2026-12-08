@@ -12,9 +12,7 @@
  * @module apps/web/src/features/buyer-emails/components
  */
 import type { ReactElement } from 'react';
-import { DetailSection } from '../../../shared/ui/detail-section';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { DetailSection, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { BuyerEmailDelivery } from '../api/buyer-emails.types';
 import { useOrderBuyerEmailsQuery } from '../hooks/use-order-buyer-emails-query';
 import { useMessages } from '../../../shared/i18n';

@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type ReactElement,
 } from 'react';
-import type { AlertTone } from './alert';
+import type { AlertTone } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 

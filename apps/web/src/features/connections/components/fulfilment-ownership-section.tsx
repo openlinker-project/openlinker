@@ -18,7 +18,7 @@
 import type { ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useMessages } from '../../../shared/i18n';
-import { Infotip } from '../../../shared/ui/infotip';
+import { Infotip } from '@openlinker/ui';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 
 export interface FulfilmentOwnershipSectionProps {

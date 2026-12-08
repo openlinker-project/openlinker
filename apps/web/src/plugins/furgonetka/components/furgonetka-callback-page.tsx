@@ -14,8 +14,7 @@ import { useHandleFurgonetkaCallback } from '../../../features/furgonetka';
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate } from '../../../shared/i18n';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { useFurgonetkaMessages } from '../messages';
 
 /** Codes meaning Furgonetka refused the code itself, usually because it expired. */

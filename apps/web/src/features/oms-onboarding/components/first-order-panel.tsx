@@ -19,7 +19,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { formatRelativeTime } from '../../../shared/format/format-relative-time';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { FulfillmentTask } from '../../fulfillment';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 

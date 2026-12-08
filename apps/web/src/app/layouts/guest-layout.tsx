@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { BENCH_PATH, resolveSessionSurface } from '../../shared/auth/session-surface';
 import { useSession } from '../../shared/auth/use-session';
 import { resolveNextPath } from '../../shared/lib/resolve-next-path';
-import { LoadingState } from '../../shared/ui/feedback-state';
+import { LoadingState } from '@openlinker/ui';
 import { LanguageSwitch } from '../../features/language';
 import { useMessages } from '../../shared/i18n';
 

@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import { WhatsNewContent } from '../../features/release-center';
 import { useMessages } from '../../shared/i18n';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 
 export function WhatsNewPage(): ReactElement {
   const copy = useMessages('release-center').whatsNew;

@@ -10,7 +10,7 @@
  * @module shared/ui
  */
 import { useState, type ComponentPropsWithoutRef, type ReactElement } from 'react';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 
 export type FilterOptionDot = 'error' | 'warning' | 'info' | 'success' | 'neutral';
 
