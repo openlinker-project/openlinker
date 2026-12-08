@@ -20,6 +20,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { getMessages } from '../../../shared/i18n';
 import type * as ReactRouterDom from 'react-router-dom';
 import { TriggerSyncDialog } from './TriggerSyncDialog';
+import type { SyncJobsApi } from '../api/sync.api';
 
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -349,10 +350,14 @@ describe('TriggerSyncDialog', () => {
       });
 
       describe('opened from "Get orders from a period"', () => {
-        function renderGuided(guidedEntrance = true) {
+        function renderGuided(guidedEntrance = true, lookupJobByIdempotencyKey?: SyncJobsApi['lookupJobByIdempotencyKey']) {
           const mockApi = createMockApiClient({
             ...adapter(true),
-            syncJobs: { enqueue: vi.fn().mockResolvedValue({ jobId: 'job_77', status: 'queued' }) },
+            syncJobs: {
+              // The enqueue answers with a stream entry id, never the job UUID (#4516).
+              enqueue: vi.fn().mockResolvedValue({ jobId: '1796684533271-0', status: 'queued' }),
+              ...(lookupJobByIdempotencyKey ? { lookupJobByIdempotencyKey } : {}),
+            },
           });
           renderWithProviders(
             <TriggerSyncDialog
@@ -425,15 +430,36 @@ describe('TriggerSyncDialog', () => {
           expect(screen.getByLabelText('Import order')).toBeInTheDocument();
         });
 
-        it('should offer a View job action in the success toast that opens the job', async () => {
-          renderGuided();
+        it('should open the persisted job when View job finds it by its idempotency key', async () => {
+          const lookup = vi.fn().mockResolvedValue({ id: '6f1c2b0e-0000-4000-8000-000000000077' });
+          renderGuided(true, lookup);
           fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2026-10-01' } });
 
           fireEvent.click(screen.getByRole('button', { name: 'Get orders' }));
 
           const action = await screen.findByText('View job', { selector: '.toast__action' });
           fireEvent.click(action);
-          expect(navigateMock).toHaveBeenCalledWith('/jobs-logs/job_77');
+          await waitFor(() =>
+            expect(navigateMock).toHaveBeenCalledWith('/jobs-logs/6f1c2b0e-0000-4000-8000-000000000077')
+          );
+          expect(lookup).toHaveBeenCalledWith(
+            expect.stringMatching(new RegExp(`^manual:${source.id}:marketplace\\.orders\\.import:`))
+          );
+        });
+
+        it('should open the filtered jobs list when View job runs before the worker created the row', async () => {
+          renderGuided(true, vi.fn().mockRejectedValue(new Error('not found')));
+          fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2026-10-01' } });
+
+          fireEvent.click(screen.getByRole('button', { name: 'Get orders' }));
+
+          fireEvent.click(await screen.findByText('View job', { selector: '.toast__action' }));
+          await waitFor(() =>
+            expect(navigateMock).toHaveBeenCalledWith(
+              `/jobs-logs?connectionId=${source.id}&jobType=marketplace.orders.import`
+            )
+          );
+          expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('1796684533271-0'));
         });
       });
     });
