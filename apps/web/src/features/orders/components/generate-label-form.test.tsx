@@ -575,6 +575,37 @@ describe('GenerateLabelForm — happy path', () => {
     expect(screen.queryByText(/Could not download the label\. Try again\./i)).not.toBeInTheDocument();
   });
 
+  it('should unlock the buyer-selected point when the carrier refuses it inside the form (#4517)', async () => {
+    const apiClient = createMockApiClient({
+      shipments: {
+        generateLabel: vi.fn().mockRejectedValue(
+          new ApiError('/receiver/point: Wybierz poprawny punkt.', 502, {
+            statusCode: 502,
+            code: 'SHIPPING_PROVIDER_REJECTED',
+            providerCode: 'target_point',
+            message: '/receiver/point: Wybierz poprawny punkt.',
+          }),
+        ),
+      },
+    });
+
+    renderWithProviders(
+      <GenerateLabelForm order={makeOrder()} onSuccess={vi.fn()} onCancel={vi.fn()} />,
+      { apiClient },
+    );
+    const field = await screen.findByLabelText('Paczkomat');
+    expect(field).toHaveAttribute('readonly');
+
+    fireEvent.change(screen.getByLabelText(/Length in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/Width in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/Height in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/^Weight \(g\)$/i), { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Generate label$/ }));
+
+    await waitFor(() => expect(screen.getByLabelText('Paczkomat')).not.toHaveAttribute('readonly'));
+    expect(screen.getByText(/The buyer chose POZ08A and the carrier refused it/)).toBeInTheDocument();
+  });
+
   it('captures demo_label_generate_attempted with the routed carrier on submit (#1788)', async () => {
     const generateLabel = vi.fn().mockResolvedValue({ kind: 'dispatched', shipment: null });
     const apiClient = createMockApiClient({ shipments: { generateLabel } });

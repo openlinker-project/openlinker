@@ -177,6 +177,18 @@ export function GenerateLabelForm({
   );
 
   const mutation = useGenerateLabelMutation();
+
+  // The carrier refused the buyer's point inside this form (#4517): the point is
+
+  // what has to change, so it stays editable for the rest of the dialog's life.
+
+  const [pointRefused, setPointRefused] = useState(false);
+
+  useEffect(() => {
+
+    if (rejectionProviderCode(mutation.error) === 'target_point') setPointRefused(true);
+
+  }, [mutation.error]);
   const labelDownload = useLabelDownload();
   const { showToast } = useToast();
 
@@ -509,8 +521,9 @@ export function GenerateLabelForm({
 
   // Field labels (paczkomatId is operator-typed for InPost, pre-filled
   // read-only display for Allegro — distinguish copy via shippingMethod).
+  const pointReplaceable = pickupPointEditable || pointRefused;
   const paczkomatIsBuyerSelected =
-    shippingMethod === 'paczkomat' && hasPickupPoint && !pickupPointEditable;
+    shippingMethod === 'paczkomat' && hasPickupPoint && !pointReplaceable;
 
   const submitDisabled = mutation.isPending || missingFields.length > 0;
   const carrierDetail = carrierRejectionDetail(mutation.error);
@@ -728,7 +741,7 @@ export function GenerateLabelForm({
                 label={pickupFieldLabel}
                 name="paczkomatId"
                 description={
-                  pickupPointEditable && hasPickupPoint
+                  pointReplaceable && hasPickupPoint
                     ? interpolate(copy.pickup.replaceRefused, {
                         id: snapshot.pickupPoint?.id ?? '',
                         pointKind: pickupFieldLabel,
@@ -936,6 +949,15 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** The carrier's own refusal code (`target_point`, ...) from a label purchase error, if any. */
+function rejectionProviderCode(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'SHIPPING_PROVIDER_REJECTED') return undefined;
+  const details = error.details;
+  if (typeof details !== 'object' || details === null) return undefined;
+  const code = (details as { providerCode?: unknown }).providerCode;
+  return typeof code === 'string' ? code : undefined;
 }
 
 /** The order total as a declared value, or '' when the order's currency cannot be insured. */

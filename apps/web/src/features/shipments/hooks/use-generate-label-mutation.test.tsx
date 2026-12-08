@@ -32,4 +32,21 @@ describe('useGenerateLabelMutation', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: shipmentsQueryKeys.all });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ordersQueryKeys.all });
   });
+
+  it('should re-read the order after a refused purchase too, which still records a failed shipment', async () => {
+    generateLabel.mockRejectedValue(new Error('refused'));
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useGenerateLabelMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ orderId: 'ol_order_1' } as GenerateLabelInput).catch(() => undefined);
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: shipmentsQueryKeys.all });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ordersQueryKeys.all });
+  });
 });

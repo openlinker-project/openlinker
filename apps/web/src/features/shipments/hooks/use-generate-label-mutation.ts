@@ -23,7 +23,8 @@ export function useGenerateLabelMutation(): UseMutationResult<
 
   return useMutation({
     mutationFn: (input) => apiClient.shipments.generateLabel(input),
-    onSuccess: async () => {
+    // A refused purchase still records a failed shipment, so refresh on either outcome (#4517).
+    onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),
