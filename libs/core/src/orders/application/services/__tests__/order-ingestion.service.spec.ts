@@ -5216,7 +5216,6 @@ describe('OrderIngestionService', () => {
       const heldOutcomes: [RoutingCommitOutcome, FulfillmentBlockReason][] = [
         [{ status: 'in-doubt', decisionId: 'dec-1', cause: 'timeout' }, 'routing-in-doubt'],
         [{ status: 'contended' }, 'routing-contended'],
-        [{ status: 'skipped', reason: 'already-routed' }, 'routing-already-live-elsewhere'],
         [{ status: 'skipped', reason: 'already-live-elsewhere' }, 'routing-already-live-elsewhere'],
         // #3485 — a refused plan is held too: with the OMS as the router the
         // order stays in OpenLinker instead of being created in every master.
@@ -5294,6 +5293,17 @@ describe('OrderIngestionService', () => {
         });
         await service.syncOrderFromSource(connectionId, externalOrderId);
 
+        expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
+      });
+
+      it('clears the block of a re-ingested order whose routing answers already-routed (#4034)', async () => {
+        routingCommit.route.mockResolvedValue({ status: 'contended' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        routingCommit.route.mockResolvedValue({ status: 'skipped', reason: 'already-routed' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
         expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
       });
 
