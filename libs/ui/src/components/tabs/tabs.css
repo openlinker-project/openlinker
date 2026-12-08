@@ -227,7 +227,7 @@
   right: 0;
   bottom: -2px;
   height: 2px;
-  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  border-radius: 1px 1px 0 0;
   background: var(--accent-primary);
   pointer-events: none;
 }
