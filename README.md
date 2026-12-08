@@ -205,7 +205,7 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Pickup-point handling *(Paczkomat, etc.)* | ✅ | Through `OrderSourcePort` order shape |
 | Buyer-paid shipping cost round-trip | ✅ | `OrderProcessorManagerPort` + plugin-owned shop module |
 | Generate shipping labels + handover protocols | ✅ | `ShippingProviderManagerPort` - InPost, DPD, DHL Parcel, Allegro, Furgonetka |
-| Fetch tracking + push status back to the sales channel | ✅ | `ShippingProviderManagerPort` tracking + order-status writeback *(ADR-027)*. The real carrier and tracking number reach Allegro, Erli, Amazon, Shopify, Shoper and Subiekt GT; a Furgonetka parcel is reported under its carrier. PrestaShop shows the number under the order's carrier; WooCommerce has no tracking field. |
+| Fetch tracking + push status back to the sales channel | ✅ | `ShippingProviderManagerPort` tracking + order-status writeback *(ADR-027)*. The real carrier and tracking number reach Allegro, Amazon, Shopify, Shoper, Subiekt GT and Erli (Erli only with `OL_ERLI_DISPATCH_WRITEBACK_ENABLED=true`, off by default); a Furgonetka parcel is reported under its carrier. PrestaShop shows the number under the order's carrier; WooCommerce has no tracking field. |
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |

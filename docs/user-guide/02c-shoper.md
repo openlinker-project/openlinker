@@ -53,7 +53,7 @@ Paste the **Token API** from the Shoper panel. It is stored encrypted on the ser
 
 ### Replacing the token later
 
-If Shoper rejects the token (the connection shows **Needs re-authorization**), or you issue a new one, you do not need to create the connection again:
+If Shoper rejects the token (the connection shows **Needs reauthorisation**), or you issue a new one, you do not need to create the connection again:
 
 1. Click **Paste a new token** in the banner, or open the connection's settings and the **API token** section.
 2. Click **Replace token**, paste the new token and save. **Where do I find the token?** lists the steps in the Shoper panel.
