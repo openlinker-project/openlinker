@@ -63,6 +63,7 @@ import {
   buildPointSearchBody,
   decodeLabel,
   extractShipmentId,
+  interleavePointTypes,
   toGenerateLabelResult,
   toPickupPoint,
   validateGenerateLabelCommand,
@@ -165,7 +166,9 @@ export class DhlShippingAdapter
       { idempotent: true },
     );
     const points = typeof result?.points === 'object' ? result.points.item ?? [] : [];
-    const mapped = points.map(toPickupPoint).filter((p): p is PickupPoint => p !== null);
+    const mapped = interleavePointTypes(
+      points.map(toPickupPoint).filter((p): p is PickupPoint => p !== null),
+    );
     return query.limit !== undefined ? mapped.slice(0, query.limit) : mapped;
   }
 
