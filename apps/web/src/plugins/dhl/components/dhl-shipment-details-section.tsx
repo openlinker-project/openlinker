@@ -1,9 +1,9 @@
 /**
  * DHL Parcel shipment details
  *
- * The DHL-specific facts on the order's label card: the service, cash on delivery
- * and the DHL shipment number. Content only - the host owns the "Details from
- * DHL" disclosure.
+ * The DHL-specific facts on the order's label card: the service, cash on delivery,
+ * the DHL shipment number and what DHL's handover protocol covers. Content only -
+ * the host owns the "Details from DHL" disclosure.
  *
  * @module plugins/dhl/components
  */
@@ -40,6 +40,8 @@ export function DhlShipmentDetailsSection({
       value: shipment.providerShipmentId ? <code>{shipment.providerShipmentId}</code> : copy.notStored,
       muted: !shipment.providerShipmentId,
     },
+    // DHL's getPnp reports the whole account's day, not the shipments the operator picked.
+    { key: 'protocol', label: copy.protocol, value: copy.protocolScope, muted: true },
   ];
   return <FactList rows={rows} bare />;
 }

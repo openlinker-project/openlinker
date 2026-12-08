@@ -24,6 +24,7 @@ describe('DhlShipmentDetailsSection', () => {
     expect(screen.getByText('AH')).toBeInTheDocument();
     expect(screen.getByText('none')).toBeInTheDocument();
     expect(screen.getByText('90000001234')).toBeInTheDocument();
+    expect(screen.getByText(/every DHL parcel booked for that day/)).toBeInTheDocument();
   });
 
   it('should say a missing service and shipment number are not stored', () => {

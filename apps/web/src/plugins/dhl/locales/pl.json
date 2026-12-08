@@ -155,6 +155,8 @@
     "cod": "Pobranie",
     "none": "brak",
     "notStored": "nie zapisano",
+    "protocol": "Protokół przekazania",
+    "protocolScope": "Obejmuje wszystkie paczki DHL nadane tego dnia na tym koncie DHL, także niezaznaczone i nadane poza OpenLinkerem",
     "reference": "Numer przesyłki",
     "service": "Usługa"
   },

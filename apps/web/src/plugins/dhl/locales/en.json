@@ -155,6 +155,8 @@
     "cod": "Cash on delivery",
     "none": "none",
     "notStored": "not stored",
+    "protocol": "Handover protocol",
+    "protocolScope": "Covers every DHL parcel booked for that day on this DHL account, including ones not selected or not sent through OpenLinker",
     "reference": "Shipment number",
     "service": "Service"
   },
