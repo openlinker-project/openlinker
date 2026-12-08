@@ -335,7 +335,8 @@ describe('InsightsPage', () => {
       expect(failedCard).toHaveClass('kpi-card');
     });
     const failedCard = findCardByLabel(container, 'Failed jobs');
-    expect(failedCard.tagName).toBe('DIV');
+    // #4526: every card goes somewhere; with no failures it opens the job list.
+    expect(failedCard).toHaveAttribute('href', '/jobs-logs');
     expect(failedCard).not.toHaveClass('kpi-card--error');
     expect(failedCard).not.toHaveClass('kpi-card--success');
   });

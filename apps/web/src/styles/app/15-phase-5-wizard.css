@@ -526,6 +526,11 @@
   }
 }
 
+/* The panels the System health cards jump to clear the sticky top bar (#4526). */
+.insights-anchor {
+  scroll-margin-top: calc(var(--shell-topbar-height, 52px) + var(--space-4));
+}
+
 /*
  * "What's broken right now" — primary triage surface. Stacks the retry /
  * view actions below the row body on mobile so neither button wraps off-

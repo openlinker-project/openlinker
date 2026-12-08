@@ -577,6 +577,7 @@ export function InsightsPage(): ReactElement {
                 })
           }
           tone={integrationTone}
+          href="#insights-connections"
           description={integrationDescription}
         />
 
@@ -588,6 +589,7 @@ export function InsightsPage(): ReactElement {
             Boolean(healthQuery.error)
           )}
           tone={mapHealthTone(core.status, Boolean(healthQuery.error))}
+          href="#insights-infrastructure"
           description={systemHealthDescription}
         />
 
@@ -602,6 +604,7 @@ export function InsightsPage(): ReactElement {
                 })
           }
           tone={testedSystems.length > 0 ? mapHealthTone(testedWorst, Boolean(healthQuery.error)) : 'neutral'}
+          href="#insights-infrastructure"
           description={connectedSystemsDescription}
         />
 
@@ -618,6 +621,7 @@ export function InsightsPage(): ReactElement {
             label={copy.kpis.failedJobs}
             value={deadGroupsQuery.isLoading ? '—' : 0}
             tone="neutral"
+            to="/jobs-logs"
             description={copy.kpis.noFailures}
           />
         )}
@@ -635,6 +639,7 @@ export function InsightsPage(): ReactElement {
             label={copy.kpis.queuedJobs}
             value={queuedJobsQuery.isLoading ? '—' : 0}
             tone="neutral"
+            to="/jobs-logs"
             description={copy.kpis.queueEmpty}
           />
         )}
@@ -844,7 +849,7 @@ export function InsightsPage(): ReactElement {
 
       {/* ── Connection + system health ───────────────────────────── */}
       <div className="workspace-grid workspace-grid--primary">
-        <article className="panel panel--dense">
+        <article id="insights-connections" className="panel panel--dense insights-anchor">
           <div className="panel__header">
             <div>
               <p className="eyebrow">{copy.connections.eyebrow}</p>
@@ -878,7 +883,7 @@ export function InsightsPage(): ReactElement {
           )}
         </article>
 
-        <article className="panel panel--dense">
+        <article id="insights-infrastructure" className="panel panel--dense insights-anchor">
           <div className="panel__header">
             <div>
               <p className="eyebrow">{copy.infrastructure.eyebrow}</p>

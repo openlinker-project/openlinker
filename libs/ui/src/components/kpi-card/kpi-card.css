@@ -19,14 +19,67 @@
     box-shadow var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out);
 }
+/* A linked card lifts on hover and settles on press; its corner arrow wakes up.
+   Only links move: a card that goes nowhere stays still (#4526). */
+a.kpi-card {
+  cursor: pointer;
+}
 a.kpi-card:hover {
+  box-shadow: var(--shadow-md), var(--shadow-inset-top);
+  transform: translateY(-2px);
+}
+a.kpi-card:not(.kpi-card--error, .kpi-card--warning):hover {
   border-color: var(--border-default);
-  box-shadow: var(--shadow-sm), var(--shadow-inset-top);
-  transform: translateY(-1px);
+}
+a.kpi-card:active {
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+  transform: translateY(0) scale(0.99);
+  transition-duration: var(--duration-fast);
 }
 a.kpi-card:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
+}
+.kpi-card__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* In the card's corner, out of the label's flow, so a long label keeps its width. */
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  opacity: 0.55;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out),
+    background-color var(--duration-normal) var(--ease-out),
+    color var(--duration-normal) var(--ease-out);
+}
+a.kpi-card:is(:hover, :focus-visible) .kpi-card__go {
+  opacity: 1;
+  color: var(--text-primary);
+  background: var(--bg-surface-muted);
+  transform: translate(2px, -2px);
+}
+a.kpi-card:hover .kpi-card__icon {
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .kpi-card__go,
+  .kpi-card__icon {
+    transition-duration: 0ms;
+  }
+  a.kpi-card:is(:hover, :active),
+  a.kpi-card:hover .kpi-card__icon,
+  a.kpi-card:is(:hover, :focus-visible) .kpi-card__go {
+    transform: none;
+  }
 }
 .kpi-card__label {
   display: flex;
@@ -54,6 +107,7 @@ a.kpi-card:focus-visible {
   border-radius: var(--radius-inner);
   background: var(--bg-surface-muted);
   color: var(--text-secondary);
+  transition: transform var(--duration-normal) var(--ease-out);
 }
 .kpi-card__value {
   font-size: 2rem;

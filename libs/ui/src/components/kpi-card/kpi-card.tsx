@@ -81,6 +81,26 @@ function ToneIcon({ tone }: { tone: KpiCardTone }): ReactNode {
   return null;
 }
 
+/** The corner arrow a linked card carries, so it reads as a way somewhere before hover (#4526). */
+function GoIcon(): ReactNode {
+  return (
+    <span className="kpi-card__go" aria-hidden="true">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M5 11 11 5M6 5h5v5" />
+      </svg>
+    </span>
+  );
+}
+
 export type KpiCardTone = 'error' | 'neutral' | 'success' | 'warning';
 
 /**
@@ -144,6 +164,9 @@ export const KpiCard = forwardRef<HTMLElement, KpiCardProps>(function KpiCard(
     .filter(Boolean)
     .join(' ');
 
+  const linked =
+    ('to' in rest && rest.to !== undefined) || ('href' in rest && Boolean(rest.href));
+
   const body = (
     <>
       <div className="kpi-card__label">
@@ -161,6 +184,7 @@ export const KpiCard = forwardRef<HTMLElement, KpiCardProps>(function KpiCard(
             className="kpi-card__sparkline"
           />
         ) : null}
+        {linked ? <GoIcon /> : null}
       </div>
       <div className="kpi-card__value">
         <span>{value}</span>
