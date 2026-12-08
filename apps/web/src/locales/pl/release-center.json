@@ -248,6 +248,27 @@
       },
       "title": "Nowości i powiadomienia",
       "why": "Zobacz, gdzie znajdziesz zmiany w każdym wydaniu i rzeczy do ustawienia."
+    },
+    "sales-documents-per-channel": {
+      "details": {
+        "0": "Połączenie oznaczone jako główne przed tą wersją wystawia teraz dokument dla Pozostałych krajów, więc te zamówienia dostają ten sam dokument co wcześniej."
+      },
+      "stops": {
+        "0": {
+          "body": "Wybierz kraj dostawy. Wybierz kanał, żeby zobaczyć tylko reguły, które go dotyczą. Reguła może teraz wskazać kanał sprzedaży, metodę płatności, prośbę kupującego o fakturę i walutę.",
+          "title": "Kraj i kanał"
+        },
+        "1": {
+          "body": "Ten wiersz decyduje o zamówieniach, do których nie pasuje żadna reguła: dokument i wystawca, „Jak pozostałe kraje” albo „Wstrzymaj”.",
+          "title": "Pozostałe zamówienia"
+        },
+        "2": {
+          "body": "Zobacz, co dostanie każde zamówienie według obecnych reguł i która reguła zdecydowała. Tutaj nic nie zostanie wystawione.",
+          "title": "Sprawdź zamówienia"
+        }
+      },
+      "title": "Dokumenty sprzedaży według kanału",
+      "why": "Reguły dla kraju dostawy i kanału sprzedaży, ostatni wiersz dla zamówień bez pasującej reguły i sprawdzenie, co dostanie każde zamówienie."
     }
   },
   "steps": {

@@ -95,6 +95,7 @@ The header shows the platform, the connection name with its status, the shop add
 - **Health** - status tiles, a recurring error with what to do about it (the raw platform response is under a disclosure), and the recent jobs
 - **Actions** - Test connection, Configure webhooks, Trigger sync and other platform actions, plus a separate **Pause and archive** card
 - **Config** - the saved configuration as JSON, with **Open settings**
+- **Gifts on documents** (when the connection brings in orders) - how free gifts from this channel show on sales documents
 
 **Edit** in the header opens the connection settings, one card per section, with the save bar below the cards.
 

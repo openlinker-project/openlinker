@@ -365,7 +365,7 @@ export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreen
                   </button>
                 </p>
               </div>
-              <div className="sd-head__ctl">
+              <div className="sd-head__ctl" data-tour="sales-documents-check">
                 <Button tone="secondary" className="sd-headbtn" onClick={() => toCheck(checkSearch())}>
                   {mk.checkOrders}
                 </Button>
@@ -373,7 +373,7 @@ export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreen
               </div>
             </header>
             <SalesDocumentsSubNav current="rules" />
-            <div className="sd-viewbar" role="group" aria-label={mk.view}>
+            <div className="sd-viewbar" role="group" aria-label={mk.view} data-tour="sales-documents-scope">
               <CountryPicker
                 value={country}
                 onPick={(code) => patch({ country: code === DEFAULT_COUNTRY ? null : code })}
@@ -542,7 +542,7 @@ export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreen
                   </>
                 )}
 
-                <div className="sd-rest">
+                <div className="sd-rest" data-tour="sales-documents-last-row">
                   <SalesDocumentLastRow
                     id={LAST_ROW_ID}
                     key={`${country}:${lastRowOpen ? 'o' : ''}`}

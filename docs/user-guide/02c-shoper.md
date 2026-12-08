@@ -56,7 +56,7 @@ Paste the **Token API** from the Shoper panel. It is stored encrypted on the ser
 If Shoper rejects the token (the connection shows **Needs reauthorisation**), or you issue a new one, you do not need to create the connection again:
 
 1. Click **Paste a new token** in the banner, or open the connection's settings and the **API token** section.
-2. Click **Replace token**, paste the new token and save. **Where do I find the token?** lists the steps in the Shoper panel.
+2. Click **Replace token**, paste the new token and click **Save token**. **Where do I find the token?** lists the steps in the Shoper panel.
 
 After the save the connection goes back to active and paused imports start again. A token set through an environment variable is shown read-only here.
 
@@ -137,7 +137,7 @@ Run it again after turning on another role. Each run creates a new secret, and e
 - **Variants**: each Shoper stock row is a variant, with its option names (for example `Colour: black`). The base row of a product with variants is not a variant: nobody can buy it.
 - **Stock**: one pooled number per variant. A shop with the multi-warehouse module on is refused for stock, so keep such a connection to **Product catalog** only.
 - **Marketplace orders** are created at the price the buyer paid. Shoper lowers its own stock for each line; OpenLinker never lowers it a second time. If the marketplace has not shown the buyer's phone yet, the order gets the placeholder `100000000` and the real number is filled in on the next sync.
-- **Dispatch**: when OpenLinker ships an order, Shoper gets a parcel with the tracking number, under the order's own delivery method. For a carrier-integrated method (InPost, Poczta Polska, DPD, DHL), which Shoper does not let outside integrations use, OpenLinker creates a disabled copy of the method once and puts the parcel there. You see these copies in the Shoper panel; the cart never offers them.
+- **Dispatch**: when OpenLinker ships an order, Shoper gets a parcel with the tracking number, under the order's own delivery method. For a carrier-integrated method (InPost, Poczta Polska, DPD, DHL), which Shoper does not let outside integrations use, OpenLinker creates a disabled copy of the method once and puts the parcel there. You see these copies in the Shoper panel; the cart never offers them. If a copy cannot be created, the parcel goes under the **Delivery method for shipments**, as before.
 - **Tax rate** is read from the product's tax row in Shoper; a row whose name and value disagree is treated as unknown, never guessed.
 
 Not supported yet: locker pickup points on orders created in the shop (the warehouse reads the point from the source order), and cancelling a Shoper order from OpenLinker, so a cancelled marketplace order keeps its units taken in Shoper until you cancel it in the shop.

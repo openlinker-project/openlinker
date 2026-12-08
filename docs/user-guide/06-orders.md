@@ -168,7 +168,7 @@ The shipment panel is on the right side of the order detail. Before dispatch it 
 - **Dimensions (mm)** — Length, Width, Height fields
 - **Weight (g)**
 - **Cash on delivery (optional)** — amount and currency to collect on delivery
-- **Insurance** - the declared value. For an order in PLN it is filled with the order total; clear the field for no insurance. Labels bought without this form (bulk dispatch, the pack bench, automations) are insured for the order total too.
+- **Insurance** - the declared value. For an order in PLN it is filled with the order total; clear the field for no insurance. InPost, DPD and Furgonetka labels bought without this form (bulk dispatch, the pack bench, automations) are insured for the order total too.
 
 Once a shipment label is generated and the order is dispatched, the panel shows:
 - **Carrier** — the physical carrier (InPost, DHL, etc.)
@@ -187,7 +187,7 @@ Shipment data is pushed to the destination shop automatically. For InPost, track
 | **Furgonetka.pl** | a shipping broker: one connection buys labels from many carriers (DPD, InPost, UPS, DHL, Poczta Polska, GLS, ORLEN, FedEx and more) from your Furgonetka balance |
 | **Allegro** | Allegro Delivery for Allegro orders |
 
-**Furgonetka:** connect it with OAuth from **Connections**. Each routing rule can name the carrier service to buy, for example DPD for courier orders and InPost for locker orders; without one, the connection's default service is used. The label card then shows the carrier that delivers (DPD, not Furgonetka), and cash on delivery reaches the carrier. Furgonetka, DPD and InPost connections have a **Handover protocol** action on the connection page: pick the days, untick parcels you do not hand over, and download one protocol.
+**Furgonetka:** connect it with OAuth from **Connections**. Each routing rule can name the carrier service to buy, for example DPD for courier orders and InPost for locker orders; without one, the connection's default service is used. The label card then shows the carrier that delivers (DPD, not Furgonetka), and cash on delivery reaches the carrier. Furgonetka, DPD and InPost connections have a **Handover protocol** action on the connection page: click **Prepare protocol**, pick the days, untick parcels you do not hand over, and download one protocol.
 
 If OpenLinker refuses a label itself before buying it (for example, no carrier service is chosen), the card says that OpenLinker did not buy it and what to set. "The carrier rejected the label" is shown only when the carrier answered with an error.
 
@@ -198,10 +198,10 @@ After a label is bought and the order is dispatched, OpenLinker sends the carrie
 Limits:
 
 - **Erli** receives it only when the deployment sets `OL_ERLI_DISPATCH_WRITEBACK_ENABLED=true` (off by default).
-- **PrestaShop** shows the tracking number under the carrier chosen when the order was created. With no delivery-method mapping that is "OpenLinker Dynamic", without a tracking link.
-- **WooCommerce** has no tracking field, so the number does not reach the shop.
+- **PrestaShop** shows the tracking number under the carrier chosen when the order was created. With no delivery-method mapping that is "OpenLinker Dynamic", without a tracking link, and the order's shipping notice warns you to map the carrier in the connection's mappings.
+- **WooCommerce** has no tracking field, so OpenLinker adds a customer note to the order with the carrier, the tracking number and its link.
 
-In Shoper, a carrier-integrated delivery method (InPost, Poczta Polska, DPD, DHL) does not accept parcels from outside. OpenLinker creates a disabled copy of that method once per shop, with the same name and tracking link, and puts the parcel under it. The buyer never sees it in the cart; you see it in the Shoper panel as a second method with the same name.
+In Shoper, a carrier-integrated delivery method (InPost, Poczta Polska, DPD, DHL) does not accept parcels from outside. OpenLinker creates a disabled copy of that method once per shop, with the same name and tracking link, and puts the parcel under it. The buyer never sees it in the cart; you see it in the Shoper panel as a second method with the same name. If the copy cannot be created (for example, the API token may not write delivery methods), the parcel goes under the **Delivery method for shipments** set on the connection, as before.
 
 ### Invoice panel
 

@@ -48,9 +48,9 @@ choose to issue by hand.
 
 ## The Sales documents screens
 
-Open **Settings → Sales documents**. The page has three tabs: **Rules**,
-**Countries** and **Connections**. **Check orders** in the header opens the list
-of orders waiting for a document.
+Open **Settings → Sales documents**. The page has four tabs: **Rules**,
+**Countries**, **Connections** and **Gifts**. **Check orders** in the header
+opens a preview of what orders get under the current rules.
 
 <!-- screenshot: Sales documents - Rules tab for Poland, with the header counters, the country picker, the channel switch, the rules card and the "Other orders from Poland" row -->
 
@@ -62,15 +62,15 @@ how many are **held**. Click either to open **Check orders** filtered to them.
 Pick a delivery country with the country picker. The rules card lists that
 country's rules, top to bottom, and ends with the country's last row.
 
-- **View** switches between the rule list and the **view by channel**. Both show
-  the same rules. The list says what is set; the view by channel says what an
-  order from each of your sales channels gets. Click a line to see an example
+- **View** switches between the **Rule list** and **What an order gets (by
+  channel)**. Both show the same rules. The list says what is set; the view by
+  channel says what an order from each of your sales channels gets. Click a line to see an example
   order and the path of the decision.
 - **Channel** narrows the page to one sales channel (one connection, for example
   one Allegro account). "No channel" covers orders added by hand or from a
   channel OpenLinker does not know; only rules with no channel condition match
   them.
-- **Show only problems** hides the lines that work.
+- **Problems only** hides the lines that work.
 
 #### A rule
 
@@ -87,7 +87,7 @@ country's rules, top to bottom, and ends with the country's last row.
 - **An amount is compared in its own currency, never converted.** An order in
   another currency does not match the amount condition and falls to the next
   rule.
-- **Since when.** A rule covers orders placed from its start date, including
+- **From when.** A rule covers orders placed from its start date, including
   earlier ones still waiting for a document. Before you save, the composer says
   how many waiting orders it will cover. Issued documents never change.
 - **Overlaps.** If two rules can match the same order, the composer says so
@@ -111,10 +111,10 @@ settings:
 | Setting | What happens |
 |---|---|
 | A document and its issuer | Every unmatched order gets it |
-| As the other countries | The order gets what **Other countries** gets (set on the Countries tab) |
+| Like the other countries | The order gets what **Other countries** gets (set on the Countries tab) |
 | Hold | The order waits without a document until you change something. Before you save, you see how many orders would stop |
 
-A new country starts on **as the other countries**. Adding a rule does not
+A new country starts on **Like the other countries**. Adding a rule does not
 change this row. Countries that had rules but no default before this release
 were set to **Hold** on upgrade, so they behave exactly as before.
 
@@ -122,8 +122,14 @@ were set to **Hold** on upgrade, so they behave exactly as before.
 
 One row per delivery country: its rules, its last row, and its orders in the
 last 30 days. **Other countries** at the bottom is one setting that covers every
-country with nothing set, and every country whose last row is "as the other
+country with nothing set, and every country whose last row is "like the other
 countries". Click a country to open its rules.
+
+### Gifts
+
+A free gift enters an order at 0.00 PLN. **Gifts** sets how it shows on the
+invoice and the receipt. A sales channel can override it on its connection page,
+in the **Gifts on documents** tab.
 
 ### Connections
 
@@ -132,8 +138,8 @@ issues:
 
 | Mode | Meaning |
 |---|---|
-| By hand | The document waits in the order until someone clicks **Issue** |
-| Once paid | The issuer issues the document once the order is paid |
+| Manually | The document waits in the order until someone clicks **Issue** |
+| After payment | The issuer issues the document once the order is paid |
 | In batches | Invoices only: once a day at a set time, all at once. A receipt goes out at the sale, so it has no batches |
 
 A change applies to all documents of that issuer. The confirmation says how many
@@ -143,8 +149,10 @@ waiting orders it affects before you save.
 
 ## Check orders
 
-**Check orders** lists the orders that have no document yet, with filters for
-country, channel, payment, tax number, invoice request, currency and amount.
+**Check orders** is a preview of what orders get under the current rules;
+nothing is issued there. Its tabs are **Waiting for a document**, **Issued** and
+**All**, with filters for country, channel, payment, tax number, invoice
+request, currency and amount.
 Open an order to see the path of the decision: the facts OpenLinker had, each
 rule of the order's channel and why it matched or not, and which row decided.
 
@@ -173,22 +181,24 @@ reference; the states below are the ones you will meet most.
 
 ### Held - no document without a settings change
 
-If routing cannot give the order a document, the panel says it is held and why:
-**Rules overlap** or **Nothing set** (see [Check orders](#check-orders)). Below
-it, the path of the decision lists the facts OpenLinker had and each rule of the
-order's channel with the reason it matched or not.
+If routing cannot give the order a document, the panel shows one red **Order
+held** card with the reason: **Rules overlap** or **Nothing set** (see
+[Check orders](#check-orders)). **Why held** lists the facts OpenLinker had and
+each rule of the order's channel with the reason it matched or not.
 
-**Fix routing settings** goes to Settings → Sales documents. For overlapping
-rules it opens the composer on one of them; for "Nothing set" it opens the
-country's last row.
+The card's button goes to Settings → Sales documents. For overlapping rules,
+**Fix the rule** opens the composer on one of them with the other marked beside
+it. For "Nothing set" it opens the country's last row (**Set the rest of the
+orders from {country}**), or **Set the rest of the world** when the order went
+on to Other countries.
 
-Issuing this particular order by hand is still available, one disclosure down -
-see the next section.
+The held card is all the panel shows: issuing by hand is not offered until the
+setting is fixed.
 
 ### Not issued — issuing by hand
 
 Where the connection is configured to issue by hand, the panel says nothing is
-wrong: *This connection issues sales documents by hand. Nothing is wrong — no
+wrong: *This connection issues sales documents by hand. Nothing is wrong - no
 document is issued automatically here. Issue this one whenever you are ready.*
 
 Issuing by hand is a **secondary** path, so it sits behind a collapsed
@@ -203,14 +213,13 @@ Each half notes that it **applies to this order only** — issuing here changes
 nothing about the market's routing. The connection pickers appear only where
 there is more than one candidate to choose between.
 
-The same disclosure is how you issue by hand from *any* not-issued state,
-including the unresolved one in the previous section — it is not exclusive to a
-manual connection.
+The same disclosure is how you issue by hand from any not-issued state that
+is not held. It is not exclusive to a manual connection.
 
 Only one of the two can be exercised per order. Once either has been used, the
 other simply disappears from the panel, because an order gets **one**
 originating sales document, never both. For an issued invoice the rule is
-spelled out under **Why this document?** at the bottom of the panel.
+spelled out under **Why this document** at the bottom of the panel.
 
 ### In progress
 
@@ -225,7 +234,7 @@ even if you navigate away, and the panel says so:
 Once a document is issued, the panel's heading names the **document type and the
 stage it has reached**, and the body shows a **lifecycle stepper** and every
 provider-reported field. The connection that issued it is already in the
-heading, so it is not repeated in the body; **Why this document?** at the
+heading, so it is not repeated in the body; **Why this document** at the
 bottom of the panel explains where every further action goes. Two lifecycle
 states, from two different invoices:
 
@@ -282,8 +291,9 @@ Put together, this is the decision an order goes through:
 5. The issuer's mode decides **when**: by hand, once paid, or in a batch.
 
 A connection marked "primary" before this release no longer takes part. On
-upgrade it became the document of **Other countries**, so orders that relied on
-it keep getting the same document.
+upgrade it became the document of **Other countries** (unless Other countries
+already had a document or a rule of its own), so orders that relied on it keep
+getting the same document.
 
 ---
 
