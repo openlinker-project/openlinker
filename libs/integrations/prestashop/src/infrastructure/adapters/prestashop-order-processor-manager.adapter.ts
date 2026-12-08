@@ -1627,7 +1627,13 @@ export class PrestashopOrderProcessorManagerAdapter
         0
       );
       return rows.some((r) => Number(r.id) === Number(idCarrier));
-    } catch {
+    } catch (error) {
+      // Logged so an unreadable carrier list is not mistaken for a mapped carrier.
+      this.logger.warn(
+        `Could not read the OpenLinker Dynamic carrier to check carrier ${idCarrier}; ` +
+          `no carrier-not-mapped warning reported (connection: ${this.connection.id}): ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
       return false;
     }
   }
