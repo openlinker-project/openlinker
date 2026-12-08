@@ -37,9 +37,16 @@ import { useShipmentsSummaryQuery } from '../../features/shipments/hooks/use-shi
 import { groupFailedShipmentsByCause } from '../../features/shipments/lib/group-failed-shipments-by-cause';
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
-import { ConnectionCell, ConnectionFold } from '../../features/connections';
+import {
+  ConnectionCell,
+  ConnectionFold,
+  readConnectionEnvironment,
+} from '../../features/connections';
+import type { ConnectionChipChannel } from '../../features/connections';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { usePlatforms } from '../../shared/plugins';
 import { CustomerEntityLabel } from '../../features/customers/components/CustomerEntityLabel';
-import { ConnectionDot, OrderIdentityCell } from '../../features/orders';
+import { OrderIdentityCell } from '../../features/orders';
 // Pure view-model helpers + the wire-mirrored redaction constant live in the
 // owning feature (they're unit-tested there); the page only composes them.
 import { REDACTED_ERROR_MESSAGE, ShipmentSeverityLabel } from '../../features/shipments';
@@ -222,6 +229,7 @@ export function ShipmentsPage(): ReactElement {
   const summaryQuery = useShipmentsSummaryQuery(filters);
   const summary = summaryQuery.data;
   const connectionsQuery = useConnectionsQuery();
+  const platforms = usePlatforms();
   const connections = useMemo(() => connectionsQuery.data ?? [], [connectionsQuery.data]);
   // One batched read, indexed once — `ConnectionCell` must never fetch per row
   // (#1996). `.get()` returns `undefined` on a miss, which the cell reads as
@@ -246,17 +254,18 @@ export function ShipmentsPage(): ReactElement {
       />
     );
 
-    const renderConnectionDot = (s: Shipment): ReactElement => {
-      const connection = connectionsById.get(s.connectionId) ?? null;
-      return (
-        <span aria-hidden="true">
-          <ConnectionDot
-            name={connection?.name ?? null}
-            platformType={connection?.platformType}
-            variant={s.shippingMethod === 'omp' ? 'shop' : 'carrier'}
-          />
-        </span>
-      );
+    // The connection pill, as on the products and customers lists (#4526). Only for
+    // a connection the batched read resolved: an unknown one keeps the plain label.
+    const channelOf = (s: Shipment): ConnectionChipChannel | undefined => {
+      const connection = connectionsById.get(s.connectionId);
+      return connection
+        ? {
+            platformType: connection.platformType,
+            label: resolvePlatformLabel(platforms, connection.platformType),
+            shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
+            environment: readConnectionEnvironment(connection.config),
+          }
+        : undefined;
     };
 
     // Processor with the method (and Paczkomat) folded under it (#4044): one
@@ -270,9 +279,9 @@ export function ShipmentsPage(): ReactElement {
         </span>
       </span>
     );
-    return { renderOrderCell, renderConnectionDot, renderProcessor };
-  }, [connectionsById]);
-  const { renderOrderCell, renderConnectionDot, renderProcessor } = cells;
+    return { renderOrderCell, channelOf, renderProcessor };
+  }, [connectionsById, platforms]);
+  const { renderOrderCell, channelOf, renderProcessor } = cells;
 
   const registry = useMemo(
     () =>
@@ -291,7 +300,7 @@ export function ShipmentsPage(): ReactElement {
               connectionId={s.connectionId}
               connection={connectionsById.get(s.connectionId) ?? null}
               loading={connectionsQuery.isLoading}
-              adornment={renderConnectionDot(s)}
+              channel={channelOf(s)}
             />
           </span>
         ),
@@ -303,14 +312,15 @@ export function ShipmentsPage(): ReactElement {
           ),
         // For a carrier-dispatched shipment `connectionId` is the carrier
         // connection; for an `omp`/branch-1 row it is the destination SHOP
-        // connection (no OL dispatch exists), hence the `variant` split.
+        // connection (no OL dispatch exists); the pill names it either way.
         // Header stays "Connection" (#1905), the vocabulary of every table.
         connection: (s): ReactNode => (
           <ConnectionCell
             connectionId={s.connectionId}
             connection={connectionsById.get(s.connectionId) ?? null}
             loading={connectionsQuery.isLoading}
-            adornment={renderConnectionDot(s)}
+            channel={channelOf(s)}
+            showId={false}
           />
         ),
         created: (s): ReactNode => (
@@ -325,7 +335,7 @@ export function ShipmentsPage(): ReactElement {
       connectionsById,
       connectionsQuery.isLoading,
       renderOrderCell,
-      renderConnectionDot,
+      channelOf,
       renderProcessor,
     ],
   );
@@ -480,7 +490,8 @@ export function ShipmentsPage(): ReactElement {
               connectionId={peekShipment.connectionId}
               connection={connectionsById.get(peekShipment.connectionId) ?? null}
               loading={connectionsQuery.isLoading}
-              adornment={renderConnectionDot(peekShipment)}
+              channel={channelOf(peekShipment)}
+              showId={false}
             />
           </>
         ),
