@@ -68,15 +68,6 @@ export function readPrestashopPaymentModule(
   return trimmed === '' ? undefined : trimmed;
 }
 
-export function derivePrestashopPaymentMethod(
-  order: Readonly<Record<string, unknown>>
-): PaymentMethod {
-  const moduleName = readPrestashopPaymentModule(order);
-  return moduleName === undefined
-    ? PAYMENT_METHOD.Unknown
-    : classifyPrestashopPaymentModule(moduleName);
-}
-
 /**
  * The payment status once the payment MODULE is taken into account (#3294).
  *
