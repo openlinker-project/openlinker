@@ -120,6 +120,7 @@ export function OrderShipmentPanel({
   const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [formOpen, setFormOpen] = useState(false);
+  const [pickupEditable, setPickupEditable] = useState(false);
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
@@ -499,6 +500,11 @@ export function OrderShipmentPanel({
                 captureDemoEvent('demo_label_form_opened', {
                   entry: activeShipment === null ? 'empty_state' : 'active_shipment_row',
                 });
+                setPickupEditable(false);
+                setFormOpen(true);
+              }}
+              onChangePickupClick={() => {
+                setPickupEditable(true);
                 setFormOpen(true);
               }}
               channelName={channelName}
@@ -544,8 +550,15 @@ export function OrderShipmentPanel({
         <GenerateLabelForm
           order={order}
           initialPaczkomatId={retryPointPrefill}
-          onSuccess={() => setFormOpen(false)}
-          onCancel={() => setFormOpen(false)}
+          pickupPointEditable={pickupEditable}
+          onSuccess={() => {
+            setFormOpen(false);
+            setPickupEditable(false);
+          }}
+          onCancel={() => {
+            setFormOpen(false);
+            setPickupEditable(false);
+          }}
         />
       ) : null}
     </section>

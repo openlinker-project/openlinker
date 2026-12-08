@@ -19,6 +19,7 @@ import type {
   ShipmentInsuredValue,
   ShipmentStatus,
   ShipmentAddress,
+  TrackingException,
   TrackingSnapshot,
   PickupPoint,
   PickupPointAddress,
@@ -110,6 +111,19 @@ const SHIPX_STATUS_TO_OL: Readonly<Record<string, ShipmentStatus>> = {
   stack_parcel_in_box_machine_pickup_time_expired: 'failed',
 };
 
+/** ShipX statuses that say more than their bucket does (#4517). */
+const SHIPX_STATUS_TO_EXCEPTION: Readonly<Record<string, TrackingException>> = {
+  returned_to_sender: 'returned',
+  delay_in_delivery: 'delivery-problem',
+  rejected_by_receiver: 'delivery-problem',
+  undelivered: 'delivery-problem',
+  undelivered_wrong_address: 'delivery-problem',
+  undelivered_cod_cash_receiver: 'delivery-problem',
+  pickup_time_expired: 'delivery-problem',
+  stack_parcel_pickup_time_expired: 'delivery-problem',
+  stack_parcel_in_box_machine_pickup_time_expired: 'delivery-problem',
+};
+
 /** Maps a raw ShipX status to an OL bucket; `null` for unknown codes. */
 export function mapShipXStatus(raw: string): ShipmentStatus | null {
   return SHIPX_STATUS_TO_OL[raw] ?? null;
@@ -188,6 +202,7 @@ export function toTrackingSnapshot(
     providerStatus,
     carrier: 'inpost',
     ...(trackingNumber ? { trackingNumber } : {}),
+    ...(SHIPX_STATUS_TO_EXCEPTION[providerStatus] ? { exception: SHIPX_STATUS_TO_EXCEPTION[providerStatus] } : {}),
   };
 }
 

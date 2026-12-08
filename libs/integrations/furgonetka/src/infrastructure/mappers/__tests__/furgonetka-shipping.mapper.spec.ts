@@ -316,6 +316,21 @@ describe('tracking', () => {
     expect(toTrackingSnapshot(pkg, events).status).toBe('generated');
   });
 
+  it.each([
+    ['delivery-problem', 'in-transit'],
+    ['returned', 'failed'],
+  ])('should report %s as an exception on top of the %s status (#4517)', (state, status) => {
+    const pkg = fixture<FurgonetkaPackage>('package-ordered-dpd.json');
+    const snapshot = toTrackingSnapshot(pkg, [{ state }]);
+    expect(snapshot.status).toBe(status);
+    expect(snapshot.exception).toBe(state);
+  });
+
+  it('should report no exception for an ordinary transit event', () => {
+    const pkg = fixture<FurgonetkaPackage>('package-ordered-dpd.json');
+    expect(toTrackingSnapshot(pkg, [{ state: 'transit' }]).exception).toBeUndefined();
+  });
+
   it('should read a cancelled package as cancelled even without a canceled event', () => {
     const pkg = { ...fixture<FurgonetkaPackage>('package-ordered-dpd.json'), state: 'cancelled' };
     expect(toTrackingSnapshot(pkg, [{ state: 'ordered' }]).status).toBe('cancelled');

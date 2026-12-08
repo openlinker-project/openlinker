@@ -648,6 +648,17 @@ describe('GenerateLabelForm — initialPaczkomatId precedence (#1826)', () => {
     expect(screen.queryByDisplayValue('POZ99Z')).toBeNull();
   });
 
+  it('should let the operator replace a buyer-selected point the carrier refused (#4517)', async () => {
+    renderWithProviders(
+      <GenerateLabelForm order={makeOrder()} pickupPointEditable onSuccess={vi.fn()} onCancel={vi.fn()} />,
+    );
+
+    const field = await screen.findByLabelText('Paczkomat');
+    expect(field).toHaveValue('POZ08A');
+    expect(field).not.toHaveAttribute('readonly');
+    expect(screen.getByText(/The buyer chose POZ08A and the carrier refused it/)).toBeInTheDocument();
+  });
+
   it('pre-fills the editable InPost field with initialPaczkomatId when the snapshot has no buyer-selected pickup point', async () => {
     const baseSnapshot = makeOrder().orderSnapshot as Record<string, unknown>;
     const snapshotWithoutPickupPoint = { ...baseSnapshot };

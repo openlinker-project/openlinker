@@ -19,6 +19,7 @@ import {
   mapShipXStatus,
   toGenerateLabelResult,
   toPickupPoint,
+  toTrackingSnapshot,
 } from '../inpost-shipx.mapper';
 
 const config: InpostConnectionConfig = {
@@ -474,6 +475,20 @@ describe('inpost-shipx.mapper', () => {
     it('should reject a batch larger than 100 shipments with a preflight rejection', () => {
       const ids = Array.from({ length: 101 }, (_, i) => String(i));
       expect(() => buildProtocolQuery(ids)).toThrow(ShippingProviderRejectionException);
+    });
+  });
+
+  describe('toTrackingSnapshot exceptions (#4517)', () => {
+    it.each([
+      ['returned_to_sender', 'returned'],
+      ['undelivered', 'delivery-problem'],
+      ['delay_in_delivery', 'delivery-problem'],
+    ])('should report %s as %s', (raw, exception) => {
+      expect(toTrackingSnapshot(mapShipXStatus(raw) ?? 'in-transit', raw).exception).toBe(exception);
+    });
+
+    it('should report nothing unusual for an ordinary status', () => {
+      expect(toTrackingSnapshot('in-transit', 'out_for_delivery').exception).toBeUndefined();
     });
   });
 });

@@ -93,6 +93,50 @@ describe('LabelCard, panel variant', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The error text is on the order in the OpenLinker app.');
   });
 
+  it('should say the sales channel still shows the number of a cancelled label it was told about (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'cancelled' })}
+        channelName="Allegro"
+        handedOverAt="7 Dec, 21:05"
+      />,
+    );
+    expect(screen.getByTestId('label-card-panel').textContent ?? '').toContain(
+      'Allegro still shows tracking number 620123456789. OpenLinker cannot remove it there',
+    );
+  });
+
+  it('should not mention the sales channel for a label cancelled before it was handed over', () => {
+    render(<LabelCard variant="panel" input={input({ status: 'cancelled' })} channelName="Allegro" />);
+    expect(screen.getByTestId('label-card-panel').textContent ?? '').not.toContain('still shows tracking number');
+  });
+
+  it('should call a parcel the carrier sent back returned, not a failed label (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'failed' })}
+        failure={{ carrierMessage: null, providerCode: 'tracking.returned', redacted: false }}
+      />,
+    );
+    const card = screen.getByTestId('label-card-panel');
+    expect(within(card).getAllByText('Returned to sender').length).toBeGreaterThan(0);
+    expect(within(card).getByText('The parcel came back')).toBeInTheDocument();
+    expect(within(card).queryByText(/rejected the label/)).toBeNull();
+  });
+
+  it('should warn about a delivery problem on a parcel still on its way (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'in-transit' })}
+        failure={{ carrierMessage: null, providerCode: 'tracking.delivery-problem', redacted: false }}
+      />,
+    );
+    expect(screen.getByText('Delivery problem')).toBeInTheDocument();
+  });
+
   it('should say a void was not confirmed instead of showing a live label', () => {
     render(<LabelCard variant="panel" input={input({ voidOutcome: 'in-doubt' })} />);
     expect(screen.getByText('Cancellation not confirmed', { selector: '.status-card__badge' })).toBeInTheDocument();

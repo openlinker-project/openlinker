@@ -34,6 +34,7 @@ import {
   type ShipmentStatus,
   type ShippingMethod,
   type ShippingServiceOption,
+  type TrackingException,
   type TrackingSnapshot,
 } from '@openlinker/core/shipping';
 
@@ -109,6 +110,12 @@ const TRACKING_STATE_TO_STATUS: Readonly<Record<string, ShipmentStatus>> = {
   delivered: 'delivered',
   returned: 'failed',
   canceled: 'cancelled',
+};
+
+/** Tracking states that mean something went wrong beyond what the status says (#4517). */
+const TRACKING_STATE_TO_EXCEPTION: Readonly<Record<string, TrackingException>> = {
+  'delivery-problem': 'delivery-problem',
+  returned: 'returned',
 };
 
 const DAY_KEYS = [
@@ -398,6 +405,7 @@ export function toTrackingSnapshot(
   const waybill = packageWaybill(pkg);
   const dispatchedAt = eventTime(events, 'collected', 'first');
   const deliveredAt = status === 'delivered' ? eventTime(events, 'delivered', 'last') : undefined;
+  const exception = newest && status !== 'cancelled' ? TRACKING_STATE_TO_EXCEPTION[newest.state] : undefined;
   return {
     status,
     providerStatus: newest?.state ?? pkg.state,
@@ -405,6 +413,7 @@ export function toTrackingSnapshot(
     ...(waybill ? { trackingNumber: waybill } : {}),
     ...(dispatchedAt ? { dispatchedAt } : {}),
     ...(deliveredAt ? { deliveredAt } : {}),
+    ...(exception ? { exception } : {}),
   };
 }
 

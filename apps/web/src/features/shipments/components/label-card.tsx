@@ -30,6 +30,7 @@ import {
 import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
 import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
+import { readTrackingException } from '../lib/tracking-exception';
 import { isOfficeRole } from '../../../shared/types/card-role.types';
 import type {
   LabelCardInput,
@@ -112,6 +113,14 @@ function carrierOrFallback(
   return name === null ? unnamed : interpolate(named, { [key]: name });
 }
 
+/** The panel badge; a failed parcel the carrier sent back or could not deliver says so (#4517). */
+function panelBadgeLabel(state: LabelCardState, copy: LabelCardCopy, providerCode: string | null | undefined): string {
+  const exception = state.stage === 'failed' ? readTrackingException(providerCode) : null;
+  if (exception === 'returned') return copy.badge.returned;
+  if (exception === 'delivery-problem') return copy.badge.undelivered;
+  return copy.badge[state.badge.key];
+}
+
 /** The panel callout's words for a stage. */
 function calloutText(
   state: LabelCardState,
@@ -119,6 +128,7 @@ function calloutText(
   copy: LabelCardCopy['callout'],
   channelName: string | null,
   cancelledAtText: string | null,
+  handedOver: boolean,
 ): { title?: string; body?: string } {
   const carrier = input.carrierName;
   switch (state.stage) {
@@ -130,13 +140,16 @@ function calloutText(
       return {
         body: carrierOrFallback(carrier, copy.buying, copy.buyingNoCarrier, 'carrier'),
       };
-    case 'cancelled':
-      return {
-        body:
-          cancelledAtText === null
-            ? copy.cancelled
-            : interpolate(copy.cancelledAt, { at: cancelledAtText }),
-      };
+    case 'cancelled': {
+      const base =
+        cancelledAtText === null ? copy.cancelled : interpolate(copy.cancelledAt, { at: cancelledAtText });
+      // No marketplace API withdraws a tracking number once it was sent (#4517), so say where it still shows.
+      if (!handedOver || input.trackingNumber === null) return { body: base };
+      const left = channelName === null
+        ? interpolate(copy.cancelledChannelKeepsNoName, { tracking: input.trackingNumber })
+        : interpolate(copy.cancelledChannelKeeps, { tracking: input.trackingNumber, channel: channelName });
+      return { body: `${base} ${left}` };
+    }
     case 'doubt':
       return { title: copy.doubtTitle, body: copy.doubt };
     case 'shop':
@@ -339,9 +352,19 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   };
   const rail = state.rail;
   const callout = state.callout;
-  const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
+  const text = calloutText(
+    state,
+    input,
+    copy.callout,
+    props.channelName ?? null,
+    props.cancelledAtText ?? null,
+    (props.handedOverAt ?? null) !== null,
+  );
   const failure = props.failure ?? null;
   const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
+  const exception = readTrackingException(failure?.providerCode);
+  // A parcel sent back or not delivered is not a label the carrier refused (#4517).
+  const failedAfterTransit = state.stage === 'failed' ? exception : null;
 
   return (
     <>
@@ -353,7 +376,15 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           stop={
             rail.stop === null
               ? undefined
-              : { tone: rail.stop.tone, label: copy.rail[rail.stop.key] }
+              : {
+                  tone: rail.stop.tone,
+                  label:
+                    failedAfterTransit === 'returned'
+                      ? copy.badge.returned
+                      : failedAfterTransit === 'delivery-problem'
+                        ? copy.badge.undelivered
+                        : copy.rail[rail.stop.key],
+                }
           }
         />
       )}
@@ -364,7 +395,19 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           <FactList rows={more} />
         </details>
       )}
-      {callout === null ? null : state.stage === 'failed' ? (
+      {state.stage === 'inTransit' && exception === 'delivery-problem' ? (
+        <Callout tone="warn" title={copy.callout.deliveryProblemTitle}>
+          {copy.callout.deliveryProblemBody}
+        </Callout>
+      ) : null}
+      {callout === null ? null : failedAfterTransit !== null ? (
+        <Callout
+          tone={callout.tone}
+          title={failedAfterTransit === 'returned' ? copy.callout.returnedTitle : copy.callout.undeliveredTitle}
+        >
+          {failedAfterTransit === 'returned' ? copy.callout.returnedBody : copy.callout.undeliveredBody}
+        </Callout>
+      ) : state.stage === 'failed' ? (
         <Callout
           tone={callout.tone}
           title={
@@ -657,7 +700,7 @@ export function LabelCard(props: LabelCardProps): ReactElement {
       title={copy.title}
       aside={
         <StatusCardBadge tone={state.badge.tone} pulse={state.badge.pulse}>
-          {copy.badge[state.badge.key]}
+          {panelBadgeLabel(state, copy, props.failure?.providerCode)}
         </StatusCardBadge>
       }
       className={props.className}

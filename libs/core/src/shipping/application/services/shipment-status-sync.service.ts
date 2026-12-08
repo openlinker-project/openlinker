@@ -75,6 +75,10 @@ import type { Shipment } from '../../domain/entities/shipment.entity';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { TrackingSnapshot } from '../../domain/types/tracking-snapshot.types';
+import {
+  TRACKING_EXCEPTION_CODE_PREFIX,
+  trackingExceptionProviderCode,
+} from '../../domain/types/tracking-snapshot.types';
 import type {
   ShipmentStatus} from '../../domain/types/shipment-status.types';
 import {
@@ -349,6 +353,23 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
       }
       if (snapshot.status === SHIPMENT_STATUS.Failed) {
         patch.failedAt = new Date();
+      }
+    }
+
+    // 1b. Forward progress short of terminal (#4517): `dispatched -> in-transit`
+    //     only. `generated -> dispatched` stays with #837, which pairs it with
+    //     the source notice, so a `generated` row is never advanced here.
+    if (shipment.status === SHIPMENT_STATUS.Dispatched && snapshot.status === SHIPMENT_STATUS.InTransit) {
+      patch.status = SHIPMENT_STATUS.InTransit;
+    }
+
+    // 1c. Tracking exception (#4517) - set while the carrier reports it, cleared
+    //     when it stops. A label refusal's own code (no prefix) is never touched.
+    const currentCode = shipment.providerCode;
+    if (currentCode === null || currentCode.startsWith(TRACKING_EXCEPTION_CODE_PREFIX)) {
+      const nextCode = snapshot.exception ? trackingExceptionProviderCode(snapshot.exception) : null;
+      if (nextCode !== currentCode) {
+        patch.providerCode = nextCode;
       }
     }
 

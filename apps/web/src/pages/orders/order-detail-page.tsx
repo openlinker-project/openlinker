@@ -834,6 +834,7 @@ export function OrderDetailPage(): ReactElement {
       edits={order.edits}
       packed={order.packedAt !== null && order.packedAt !== undefined}
       shipped={order.fulfillmentState === 'dispatched'}
+      notReady={order.recordStatus !== 'ready'}
       acceptedWork={hasAcceptedFulfilmentWork(fulfilmentTasksQuery.data?.works ?? [])}
       terminal={isOrderCancelTerminal({
         snapshotStatus: snapshot.status,

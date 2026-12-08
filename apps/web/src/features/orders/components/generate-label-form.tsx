@@ -102,6 +102,12 @@ interface GenerateLabelFormProps {
    * on every attempt, same as a fresh generate-label call.
    */
   initialPaczkomatId?: string;
+  /**
+   * Opened from "Change the pickup point" after the carrier refused the buyer's point:
+   * the point becomes editable (it is the value that has to change), still pre-filled
+   * with the buyer's choice so the operator sees what was refused.
+   */
+  pickupPointEditable?: boolean;
   /** Called after a successful submission so the parent can collapse the
    * inline expansion. */
   onSuccess: () => void;
@@ -130,6 +136,7 @@ function isWithinPickupPointRetryWindow(createdAtIso: string): boolean {
 export function GenerateLabelForm({
   order,
   initialPaczkomatId,
+  pickupPointEditable = false,
   onSuccess,
   onCancel,
 }: GenerateLabelFormProps): ReactElement {
@@ -503,7 +510,7 @@ export function GenerateLabelForm({
   // Field labels (paczkomatId is operator-typed for InPost, pre-filled
   // read-only display for Allegro — distinguish copy via shippingMethod).
   const paczkomatIsBuyerSelected =
-    shippingMethod === 'paczkomat' && hasPickupPoint;
+    shippingMethod === 'paczkomat' && hasPickupPoint && !pickupPointEditable;
 
   const submitDisabled = mutation.isPending || missingFields.length > 0;
   const carrierDetail = carrierRejectionDetail(mutation.error);
@@ -721,7 +728,12 @@ export function GenerateLabelForm({
                 label={pickupFieldLabel}
                 name="paczkomatId"
                 description={
-                  paczkomatIsBuyerSelected
+                  pickupPointEditable && hasPickupPoint
+                    ? interpolate(copy.pickup.replaceRefused, {
+                        id: snapshot.pickupPoint?.id ?? '',
+                        pointKind: pickupFieldLabel,
+                      })
+                    : paczkomatIsBuyerSelected
                     ? sourcePlatform?.displayName
                       ? interpolate(copy.pickup.buyerSelectedVia, {
                           provider: sourcePlatform.displayName,
