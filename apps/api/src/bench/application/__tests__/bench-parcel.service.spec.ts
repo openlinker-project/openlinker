@@ -13,6 +13,8 @@
  *
  * @module apps/api/src/bench/application/__tests__
  */
+import type { IFulfillmentStepTickService } from '@openlinker/core/fulfillment';
+import type { IPackingStepsService } from '@openlinker/core/products';
 import type {
   FulfillmentWorkView,
   IFulfillmentVerificationService,
@@ -28,9 +30,13 @@ import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { IUserManagementService } from '../../../users/user-management.service.interface';
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchChannelResolver } from '../services/bench-channel.resolver';
+import { BenchOrderHoldOverlay } from '../services/bench-order-hold.overlay';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import {
   BenchParcelNotAtThisBenchError,
+  BenchStepRefusedError,
   BenchParcelService,
 } from '../services/bench-parcel.service';
 import { BENCH_ELIGIBILITY_FIXTURES, expectedRefusalFor } from './bench-eligibility.fixture';
@@ -104,6 +110,8 @@ function harness(options: {
   /** #3538 - the order's note as `OrderRecord.buyerNoteState` reads it. */
   buyerNoteState?: string | null;
   hasBuyerNote?: boolean;
+  /** When OpenLinker last saw the note change (`OrderRecord.buyerNoteChangedAt`). */
+  buyerNoteChangedAt?: Date | null;
   /** #3624 - the order's bundle lines as `OrderRecord.bundleLines` derives them. */
   bundleLines?: Array<{ lineId: string; components: Array<{ lineId: string; giftSlot?: boolean }> }>;
   acknowledgements?: Array<{
@@ -114,9 +122,14 @@ function harness(options: {
   acknowledgeBuyerNote?: jest.Mock;
   /** #3961 - the shop-change reconcile the bench re-runs after a take-out. */
   reconcile?: jest.Mock;
+  /** Open ORDER holds (`order_holds`) read through the overlay. */
+  orderHolds?: Array<{ id: string; internalOrderId: string; reason: string; note: string | null; placedAt: Date }>;
   /** #3586 — pictures of the variant / its product. */
   variantImages?: string[] | null;
   productImages?: string[] | null;
+  /** #4371 - packing steps per variant id, and the ticks already recorded. */
+  steps?: Map<string, Array<{ text: string }>>;
+  ticks?: Array<{ workLineId: string; stepIndex: number; stepText: string | null }>;
 }) {
   const work = options.work ?? workView();
 
@@ -135,7 +148,8 @@ function harness(options: {
     } as never,
     {
       resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: 'openlinker.oms.v1' }),
-    } as never
+    } as never,
+    { getStatus: jest.fn().mockResolvedValue({ rows: [{ question: 'sourcing', state: 'resolved' }] }) } as never
   );
 
   const worklist = {
@@ -156,6 +170,7 @@ function harness(options: {
     listVerifications: jest.fn().mockResolvedValue([]),
     markInvoicePrinted: jest.fn().mockResolvedValue(true),
     markLabelPrinted: jest.fn().mockResolvedValue(true),
+    markSlipPrinted: jest.fn().mockResolvedValue(true),
     acknowledgeBuyerNote: options.acknowledgeBuyerNote ?? jest.fn().mockResolvedValue(true),
     complete: options.complete ?? jest.fn().mockResolvedValue({ outcome: 'completed' }),
     undoCompletion:
@@ -173,8 +188,10 @@ function harness(options: {
     findByIds: jest.fn().mockResolvedValue([
       {
         internalOrderId: 'ol_order_1',
+        shippingNotice: {},
         buyerNoteState: options.buyerNoteState,
         hasBuyerNote: options.hasBuyerNote ?? options.buyerNoteState !== undefined,
+        buyerNoteChangedAt: options.buyerNoteChangedAt ?? null,
         bundleLines: options.bundleLines ?? [],
         orderItems: options.bundleLines === undefined ? [] : [{ id: 'L1', name: 'Zestaw poranny' }],
         orderSnapshot: {
@@ -225,7 +242,7 @@ function harness(options: {
 
   const users = {
     recordBenchActivity: jest.fn().mockResolvedValue(undefined),
-    getDisplayNames: jest.fn(),
+    getDisplayNames: jest.fn().mockResolvedValue(new Map()),
   } as unknown as IUserManagementService;
 
   const notes = {
@@ -243,6 +260,17 @@ function harness(options: {
     resolve: jest.fn().mockResolvedValue(null),
   } as unknown as BenchRouteResolver;
 
+  const channels = {
+    resolveOne: jest.fn().mockResolvedValue(null),
+  } as unknown as BenchChannelResolver;
+
+  // #4394 - the company's packing rules.
+  const policies = {
+    resolve: jest
+      .fn()
+      .mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false }),
+  } as unknown as BenchPackingPolicyResolver;
+
   const parcelClosureNotifier = {
     notifyParcelClosed: options.notifyParcelClosed ?? jest.fn().mockResolvedValue(undefined),
     relayRecordedClose: jest.fn().mockResolvedValue(undefined),
@@ -255,7 +283,14 @@ function harness(options: {
     accept: jest.fn(),
   };
 
+  const stepTicks = {
+    listForWork: jest.fn().mockResolvedValue(options.ticks ?? []),
+    clearForWork: jest.fn().mockResolvedValue(0),
+    tick: jest.fn().mockResolvedValue(undefined),
+  } as unknown as IFulfillmentStepTickService;
+
   return {
+    stepTicks,
     service: new BenchParcelService(
       executors,
       worklist,
@@ -269,7 +304,16 @@ function harness(options: {
       parcelClosureNotifier,
       workQuery,
       sourceAmendment as never,
-      routes
+      routes,
+      channels,
+      {
+        resolveForVariants: jest.fn().mockResolvedValue(options.steps ?? new Map()),
+      } as unknown as IPackingStepsService,
+      stepTicks,
+      policies,
+      new BenchOrderHoldOverlay({
+        getOpenHoldsForOrders: jest.fn().mockResolvedValue(options.orderHolds ?? []),
+      } as never)
     ),
     sourceAmendment,
     verification,
@@ -278,6 +322,8 @@ function harness(options: {
     parcelClosureNotifier,
     workQuery,
     routes,
+    channels,
+    policies,
   };
 }
 
@@ -366,6 +412,33 @@ describe('BenchParcelService (#2418)', () => {
       // tree writes `status = 'on_hold'`.
       expect(parcel.refusal).toBe('held');
       expect(parcel.holdReason).toBe('awaiting_stock');
+    });
+
+    it('reports a parcel of an order with an open ORDER hold as held, and refuses a scan', async () => {
+      const { service, verification } = harness({
+        orderHolds: [
+          {
+            id: 'oh-1',
+            internalOrderId: 'ol_order_1',
+            reason: 'stock-shortfall',
+            note: null,
+            placedAt: new Date('2026-09-04T09:20:00Z'),
+          },
+        ],
+      });
+
+      const parcel = await service.getParcel('work-1');
+      const scan = await service.verifyUnit({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        gestureId: 'g1',
+        verifiedByUserId: 'user-1',
+      });
+
+      expect(parcel.refusal).toBe('held');
+      expect(parcel.holdReason).toBe('stock-shortfall');
+      expect(scan).toMatchObject({ outcome: 'refused', reason: 'not-packable' });
+      expect(verification.verifyUnit).not.toHaveBeenCalled();
     });
 
     it('reports a cancelled parcel as refused', async () => {
@@ -701,8 +774,16 @@ describe('BenchParcelService (#2418)', () => {
           'hasBuyerNote',
           'buyerNoteAcknowledgedAt',
           'buyerNoteAcknowledgedByUserId',
+          // #4340 - when OpenLinker saw the note: an instant, no PII.
+          'buyerNoteAt',
           'otherParcelBuyerNoteAcknowledgements',
           'carrierName',
+          // #4367, #4368, #4372, #4366: channel chips, the gift flag, who packed, the slip stamp.
+          'channel',
+          'channels',
+          'isGiftOrder',
+          'packedByName',
+          'slipPrintedAt',
           'closedAt',
           'currency',
           'dispatchByAt',
@@ -711,11 +792,18 @@ describe('BenchParcelService (#2418)', () => {
           'invoicePrintedAt',
           'labelPrintedAt',
           'lines',
+          // #4340 - OpenLinker's own order id, so staff can open the order from the
+          // header. An internal id, not buyer data.
+          'orderId',
           'orderReference',
           'packedByUserId',
           // D12 (#3531) — notes flagged "Show to packer" only, read only.
           // Never a tag, and never an unflagged note's body.
           'packerNotes',
+          // #4394 - the company's packing rules: three enum values and one
+          // boolean, no PII and no connection id. D4 is about buyer data, and
+          // an interruption fires on `refusal`, so this joins the allowlist.
+          'packingPolicy',
           'parcelIndex',
           'parcelTotal',
           'refusal',
@@ -741,6 +829,8 @@ describe('BenchParcelService (#2418)', () => {
           'imageUrl',
           'lengthMm',
           'name',
+          // #4371: the product's packing steps with this parcel's ticks.
+          'packingSteps',
           'productVariantId',
           'requiredQuantity',
           'sku',
@@ -760,6 +850,17 @@ describe('BenchParcelService (#2418)', () => {
       expect(withText.buyerNote).toBe('No receipt in the box');
       expect(assertedNone.buyerNote).toBeNull();
       expect(unknown.buyerNote).toBeNull();
+    });
+
+    it('projects when the buyer note last changed as an ISO instant, and null when never recorded', async () => {
+      const recorded = await harness({
+        buyerNoteState: 'Ring twice',
+        buyerNoteChangedAt: new Date('2026-12-01T12:52:00Z'),
+      }).service.getParcel('work-1');
+      const never = await harness({ buyerNoteState: 'Ring twice' }).service.getParcel('work-1');
+
+      expect(recorded.buyerNoteAt).toBe('2026-12-01T12:52:00.000Z');
+      expect(never.buyerNoteAt).toBeNull();
     });
 
     it('tells the parcel a note exists even when its text is not stored (B-12)', async () => {
@@ -1426,6 +1527,7 @@ describe('BenchParcelService (#2418)', () => {
         orderItems: [{ id: 'ol_line_1', quantity }],
         physicalItems: [{ id: 'ol_line_1', quantity }],
         bundleLines: [],
+        shippingNotice: {},
         orderSnapshot: {},
       }) as unknown as OrderRecord;
 
@@ -1521,5 +1623,121 @@ describe('BenchParcelService route (#3958)', () => {
     const parcel = await service.getParcel('work-1');
 
     expect(parcel.route).toBeNull();
+  });
+});
+
+describe('BenchParcelService packing policy (#4394)', () => {
+  it('should carry the resolver answer when the parcel is opened', async () => {
+    const { service, policies } = harness({});
+    const policy = { doneCheck: 'none', afterDone: 'nextFree', shelf: 'report', labelAtAcceptance: true };
+    (policies.resolve as jest.Mock).mockResolvedValueOnce(policy);
+
+    const parcel = await service.getParcel('work-1');
+
+    expect(parcel.packingPolicy).toEqual(policy);
+  });
+
+  it('should ask for the policy by work id and holder connection', async () => {
+    const { service, policies } = harness({});
+
+    await service.getParcel('work-1');
+
+    expect(policies.resolve).toHaveBeenCalledWith('work-1', expect.anything());
+  });
+});
+
+describe('BenchParcelService packing steps (#4371)', () => {
+  const steps = new Map([['ol_variant_1', [{ text: 'Wrap in foil' }, { text: 'Fragile sticker' }]]]);
+  const scan = {
+    workId: 'work-1',
+    workLineId: 'line-1',
+    gestureId: 'g-1',
+    verifiedByUserId: 'packer-1',
+  };
+
+  it('should refuse a scan with steps-pending when a step is not ticked', async () => {
+    const { service, verification } = harness({
+      steps,
+      ticks: [{ workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' }],
+    });
+
+    const result = await service.verifyUnit(scan);
+
+    expect(result.outcome).toBe('refused');
+    expect(result.reason).toBe('steps-pending');
+    expect(verification.verifyUnit).not.toHaveBeenCalled();
+  });
+
+  it('should not block a scan when the line carries no steps', async () => {
+    const { service, verification } = harness({});
+    (verification.verifyUnit as jest.Mock).mockResolvedValue({ outcome: 'verified', state: state() });
+
+    await service.verifyUnit(scan).catch(() => undefined);
+
+    expect(verification.verifyUnit).toHaveBeenCalled();
+  });
+
+  it('should not block a scan when every step is ticked', async () => {
+    const { service, verification } = harness({
+      steps,
+      ticks: [
+        { workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' },
+        { workLineId: 'line-1', stepIndex: 1, stepText: 'Fragile sticker' },
+      ],
+    });
+    (verification.verifyUnit as jest.Mock).mockResolvedValue({ outcome: 'verified', state: state() });
+
+    await service.verifyUnit(scan).catch(() => undefined);
+
+    expect(verification.verifyUnit).toHaveBeenCalled();
+  });
+
+  it('should refuse a scan with steps-pending when the office rewrote a ticked step', async () => {
+    const { service, verification } = harness({
+      steps: new Map([['ol_variant_1', [{ text: 'Fragile sticker' }, { text: 'Gift wrap' }]]]),
+      ticks: [
+        { workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' },
+        { workLineId: 'line-1', stepIndex: 1, stepText: 'Fragile sticker' },
+      ],
+    });
+
+    const result = await service.verifyUnit(scan);
+
+    expect(result.reason).toBe('steps-pending');
+    expect(verification.verifyUnit).not.toHaveBeenCalled();
+  });
+
+  it('should record a tick as the viewer when the step exists', async () => {
+    const { service, stepTicks } = harness({ steps });
+
+    await service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 1, viewerId: 'packer-1' });
+
+    expect(stepTicks.tick).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        stepIndex: 1,
+        stepText: 'Fragile sticker',
+        userId: 'packer-1',
+      })
+    );
+  });
+
+  it('should refuse a tick for a step that does not exist', async () => {
+    const { service, stepTicks } = harness({ steps });
+
+    await expect(
+      service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 2, viewerId: 'packer-1' })
+    ).rejects.toMatchObject({ reason: 'no-such-step' });
+    expect(stepTicks.tick).not.toHaveBeenCalled();
+  });
+
+  it('should refuse a tick on a closed parcel', async () => {
+    const { service, verification } = harness({ steps });
+    (verification.getState as jest.Mock).mockResolvedValue(state({ closedAt: new Date() }));
+
+    await expect(
+      service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 0, viewerId: 'packer-1' })
+    ).rejects.toBeInstanceOf(BenchStepRefusedError);
   });
 });

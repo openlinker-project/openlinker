@@ -15,8 +15,7 @@
 import type { ReactElement } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../../features/connections';
-import { PageLayout } from '../../../shared/ui/page-layout';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui/tabs';
+import { PageLayout, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/ui';
 import { useDemoMode } from '../../../features/system';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { KsefNumberingAuditTab } from './ksef-numbering-audit-tab';

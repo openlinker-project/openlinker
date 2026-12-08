@@ -47,6 +47,11 @@ export interface AutomationRunRecord {
    */
   readonly blockedByRuleIds?: readonly string[];
   /**
+   * `{ ruleId: ruleName }` for those same rules (#4418), frozen so a rule deleted
+   * later is still named in the run log. Set together with `blockedByRuleIds`.
+   */
+  readonly blockedByRuleNames?: Readonly<Record<string, string>>;
+  /**
    * The failure this firing retries, as ONE value (#2666).
    *
    * The run id and the chain position are meaningless apart: a caller that set

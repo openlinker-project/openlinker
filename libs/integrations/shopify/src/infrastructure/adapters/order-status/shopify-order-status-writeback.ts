@@ -44,6 +44,7 @@
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type {
+  DispatchCarrierHint,
   OrderLifecycleEvent,
   OrderStatusWriteback,
   OrderWritebackResult,
@@ -123,11 +124,7 @@ export class ShopifyOrderStatusWriteback implements OrderStatusWriteback {
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {
     switch (event.type) {
       case 'dispatched':
-        return this.fulfil(
-          event.externalOrderId,
-          event.trackingNumber,
-          event.carrier?.platformType
-        );
+        return this.fulfil(event.externalOrderId, event.trackingNumber, event.carrier);
       case 'cancelled':
         return this.cancel(event.externalOrderId);
       case 'paid':
@@ -143,7 +140,7 @@ export class ShopifyOrderStatusWriteback implements OrderStatusWriteback {
   private async fulfil(
     externalOrderId: string,
     trackingNumber: string | undefined,
-    carrierPlatformType: string | undefined
+    carrier: DispatchCarrierHint | undefined
   ): Promise<OrderWritebackResult> {
     let order = await this.readFulfillmentOrders(externalOrderId);
     const { locationGid } = await this.shopContext.get();
@@ -160,7 +157,7 @@ export class ShopifyOrderStatusWriteback implements OrderStatusWriteback {
     const tracking =
       trackingNumber === undefined || trackingNumber.trim().length === 0
         ? null
-        : buildShopifyTrackingInfo(trackingNumber, carrierPlatformType);
+        : buildShopifyTrackingInfo(trackingNumber, carrier);
     if (open.length === 0) {
       if (order.displayFulfillmentStatus === 'FULFILLED') {
         return tracking === null

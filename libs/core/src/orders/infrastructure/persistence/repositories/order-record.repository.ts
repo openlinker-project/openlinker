@@ -140,6 +140,11 @@ import {
   readPaymentWriteback,
   type PaymentWritebackEntry,
 } from '../../../domain/types/payment-writeback.types';
+import {
+  readShippingNotice,
+  truncateShippingNoticeDetail,
+  type ShippingNoticeEntry,
+} from '../../../domain/types/shipping-notice.types';
 import type { OrderFxIntent, OrderFxStamp } from '../../../domain/types/order-fx.types';
 import type { StampedReportingCurrencyCount } from '../../../domain/types/order-fx-read.types';
 import type { OrderAmendmentChange } from '../../../domain/order-amendment-diff';
@@ -319,6 +324,25 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       where: { internalOrderId: In(internalOrderIds) },
     });
     return entities.map((e) => this.toDomain(e));
+  }
+
+  /**
+   * Exact match on the snapshot's order number, with `searchText` LIKE as the
+   * indexed pre-filter.
+   */
+  async findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]> {
+    const normalized = normalizeOrderSearchText(orderNumber);
+    if (normalized.length === 0) return [];
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internalOrderId')
+      .where('rec."searchText" LIKE :pattern ESCAPE \'\\\'', {
+        pattern: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+      })
+      .andWhere(`rec."orderSnapshot"->>'orderNumber' = :orderNumber`, { orderNumber })
+      .limit(limit)
+      .getRawMany<{ internalOrderId: string }>();
+    return rows.map((row) => row.internalOrderId);
   }
 
   async findForGiftReport(
@@ -815,6 +839,14 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
           ? OrderRecordRepository.HAS_PAYMENT_NOT_SENT
           : `NOT (${OrderRecordRepository.HAS_PAYMENT_NOT_SENT})`
       );
+    }
+
+    if (filters.paymentStatus && filters.paymentStatus.length > 0) {
+      // #4440 - its own axis, ANDed with the rest. A NULL state (the source
+      // reported none) never satisfies IN, which is the intended reading.
+      qb.andWhere(`(${OrderRecordRepository.PAYMENT_STATE_EXPR}) IN (:...paymentStatus)`, {
+        paymentStatus: [...filters.paymentStatus],
+      });
     }
 
     if (filters.activeHoldReason) {
@@ -2579,6 +2611,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   // (awaiting < cod < paid < refunded), NULLs last — good enough to group by
   // payment state; a semantic ordinal isn't warranted for the current vocabulary.
   private static readonly PAYMENT_EXPR = `rec."orderSnapshot"->>'paymentStatus'`;
+  // Effective payment state for the `paymentStatus` filter (#4440): the
+  // snapshot status, with cash on delivery folded in by the same rule as
+  // `isCashOnDeliveryOrder` (status `cod` OR method `cash_on_delivery`). Served
+  // by the expression index `IDX_order_records_payment_state`, which only
+  // matches a query expression of the SAME shape: change this and the
+  // migration's index together, or the count falls back to a seq scan.
+  private static readonly PAYMENT_STATE_EXPR =
+    `CASE WHEN rec."paymentMethod" = 'cash_on_delivery' ` +
+    `OR (rec."orderSnapshot"->>'paymentStatus') = 'cod' ` +
+    `THEN 'cod' ELSE (rec."orderSnapshot"->>'paymentStatus') END`;
 
   /**
    * Apply result ordering (#927/#944). `dispatchBy` is the list's triage
@@ -3159,6 +3201,24 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     );
   }
 
+  async recordShippingNotice(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void> {
+    const stored: ShippingNoticeEntry = {
+      state: entry.state,
+      at: entry.at,
+      ...(entry.detail !== undefined ? { detail: truncateShippingNoticeDetail(entry.detail) } : {}),
+    };
+    await this.repository.query(
+      `UPDATE "order_records" SET "shippingNotice" = ` +
+        `jsonb_set(COALESCE("shippingNotice", '{}'::jsonb), ARRAY[$2]::text[], $3::jsonb) ` +
+        `WHERE "internalOrderId" = $1`,
+      [internalOrderId, connectionId, JSON.stringify(stored)]
+    );
+  }
+
   async markPaymentWritebackHandled(internalOrderIds: readonly string[]): Promise<number> {
     if (internalOrderIds.length === 0) return 0;
     const rows = (await this.repository.query(
@@ -3618,6 +3678,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * first mark win and a replay affect zero rows, and both columns move in one
    * statement so the instant and the actor are never split across two callers.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean> {
+    const result = await this.repository.update({ internalOrderId }, { isGiftOrder });
+    return (result.affected ?? 0) > 0;
+  }
+
   async markBuyerNoteRead(
     internalOrderId: string,
     readAt: Date,
@@ -5050,7 +5115,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       readSalesDocumentBlockParams(entity.salesDocumentBlockParams),
       entity.hiddenAt ?? null,
       entity.personalDataErasedAt ?? null,
-      entity.buyerDataRedactedAt ?? null
+      entity.buyerDataRedactedAt ?? null,
+      readShippingNotice(entity.shippingNotice),
+      entity.isGiftOrder ?? false
     );
   }
 

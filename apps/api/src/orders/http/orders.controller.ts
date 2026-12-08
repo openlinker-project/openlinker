@@ -43,6 +43,7 @@ import {
   Get,
   Post,
   Delete,
+  Patch,
   Query,
   Param,
   Body,
@@ -68,6 +69,7 @@ import {
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
 import { orderCancellationNotFound, orderNotFound } from './orders-errors';
+import { toShippingNoticeDtos } from './shipping-notice.mapper';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import {
@@ -199,6 +201,7 @@ import type {
   ConfirmOrderChangeResult,
 } from '../application/types/order-cancellation.types';
 import { OrderChangeResponseDto } from './dto/order-change-response.dto';
+import { SetGiftOrderDto } from './dto/set-gift-order.dto';
 import { readDiscountCorrectionLines } from '../application/services/order-edits-view';
 import {
   CancelOrderRequestDto,
@@ -323,6 +326,7 @@ export function toOrderRecordFilters(
     giftShopRejected: query.giftShopRejected,
     omsAttentionReason: query.attentionReason,
     paymentNotSent: query.paymentNotSent,
+    paymentStatus: query.paymentStatus,
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,
@@ -893,7 +897,8 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getOrder(
-    @Param('internalOrderId') internalOrderId: string
+    @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user?: AuthenticatedUser
   ): Promise<OrderRecordResponseDto> {
     const order = await this.orderRecordRepository.findById(internalOrderId);
     if (!order) {
@@ -919,6 +924,13 @@ export class OrdersController {
     // not stored; `null` = the source asserted none; a string = the note.
     // `hasBuyerNote` and the read marker are the only note facts the list needs.
     dto.buyerNote = order.buyerNoteState;
+    // Shipping notice (#4385) - DETAIL ONLY. The platform error text is for admins:
+    // an absent user (never the case behind the guard) reads as not-admin.
+    dto.shippingNotice = toShippingNoticeDtos(
+      order.shippingNotice,
+      order.sourceConnectionId,
+      user?.role === 'admin'
+    );
     dto.buyerNoteReadAt = order.buyerNoteReadAt ? order.buyerNoteReadAt.toISOString() : null;
     dto.buyerNoteReadByUserId = order.buyerNoteReadByUserId;
     dto.buyerNoteChangedAt = order.buyerNoteChangedAt
@@ -1143,7 +1155,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Retry a failed destination sync for an order',
     description:
-      'Re-enqueues the source-side `marketplace.order.sync` job with a fresh idempotency key. Only destinations whose current status is `failed` can be retried — `pending` / `syncing` / `synced` rows are rejected with 409. The destination row is flipped to `pending` immediately so the operator sees the retry queued.',
+      'Re-enqueues the source-side `marketplace.order.sync` job with a fresh idempotency key. Only destinations whose current status is `failed` or `skipped_unmapped` (re-check after publishing the products, #4455) can be retried - `pending` / `syncing` / `synced` / `skipped_cancelled` rows are rejected with 409. The destination row is flipped to `pending` immediately so the operator sees the retry queued.',
   })
   @ApiResponse({
     status: 202,
@@ -1315,6 +1327,34 @@ export class OrdersController {
           error: 'NO_BUYER_NOTE',
           message: error.message,
         });
+      }
+      throw error;
+    }
+  }
+
+  @Roles('admin', 'operator')
+  @Patch(':internalOrderId/gift')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark or unmark an order as a present',
+    description:
+      'Sets `isGiftOrder` (#4368). The pack bench then shows a gift chip and offers a packing slip ' +
+      'without prices instead of the invoice. Idempotent: setting the current value succeeds. ' +
+      'A source adapter may also assert it at ingestion, but never clears it.',
+  })
+  @ApiResponse({ status: 200, description: 'The order with the flag set', type: OrderRecordResponseDto })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async setGiftOrder(
+    @Param('internalOrderId') internalOrderId: string,
+    @Body() body: SetGiftOrderDto
+  ): Promise<OrderRecordResponseDto> {
+    try {
+      const record = await this.orderRecordService.setGiftOrder(internalOrderId, body.isGiftOrder);
+      return this.toDto(record);
+    } catch (error) {
+      if (error instanceof OrderRecordNotFoundException) {
+        throw orderNotFound(error.internalOrderId, error.message);
       }
       throw error;
     }
@@ -2306,6 +2346,7 @@ export class OrdersController {
       // read the list widens who may read the start of the buyer's note: decide
       // a list audience as if it were the note's audience.
       hasBuyerNote: order.hasBuyerNote,
+      isGiftOrder: order.isGiftOrder,
       hasBundle: (order.lineExpansion?.definitions.length ?? 0) > 0,
       buyerNoteState: classifyBuyerNoteForList(order.hasBuyerNote, order.buyerNoteState),
       buyerNotePreview: buildBuyerNotePreview(order.buyerNoteState),

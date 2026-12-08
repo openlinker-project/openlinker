@@ -243,6 +243,9 @@ export interface IProductsService {
    */
   getStaleVariantCountsByProductIds(productIds: readonly string[]): Promise<Map<string, number>>;
 
+  /** Which products carry packing steps (product or any variant), one query (#4363). */
+  getProductIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>>;
+
   /**
    * List product variants with optional filters and pagination
    */

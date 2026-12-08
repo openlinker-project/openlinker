@@ -13,7 +13,7 @@
 import { useFormat, useMessages } from '../../../shared/i18n';
 import { describeOrderSyncStart, readsOrders } from '../lib/order-sync-start';
 import type { ReactElement } from 'react';
-import { EmptyValue } from '../../../shared/ui/empty-value';
+import { EmptyValue } from '@openlinker/ui';
 import { WizardSummaryRow } from '../../../shared/ui/wizard-summary-row';
 import type { PrestashopSetupFormValues } from './prestashop-setup.schema';
 

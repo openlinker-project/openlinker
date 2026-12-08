@@ -23,7 +23,7 @@
  */
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import type { EntityManager, SelectQueryBuilder } from 'typeorm';
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 import type { RefundReason } from '@openlinker/core/orders/types';
@@ -578,6 +578,25 @@ export class ReturnRepository implements ReturnRepositoryPort {
       order: { lineIndex: 'ASC' },
     });
     return this.toDomain(header, lines);
+  }
+
+  async findExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.returns.find({
+      where: { id: In([...ids]) },
+      select: { id: true, externalReturnId: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.externalReturnId]));
+  }
+
+  async findIdsByExternalReturnId(externalReturnId: string, limit: number): Promise<string[]> {
+    if (externalReturnId.length === 0) return [];
+    const rows = await this.returns.find({
+      where: { externalReturnId },
+      select: { id: true },
+      take: limit,
+    });
+    return rows.map((row) => row.id);
   }
 
   async findByExternalId(

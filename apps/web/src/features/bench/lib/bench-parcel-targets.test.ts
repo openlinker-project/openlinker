@@ -19,15 +19,10 @@
  *
  * @module apps/web/src/features/bench/lib
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
-const stylesheet = readFileSync(
-  resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.css'),
-  'utf8'
-);
+const stylesheet = readAppStylesheet();
 
 /**
  * The stylesheet with every `@media` block removed.
@@ -82,12 +77,11 @@ describe('bench touch targets (#2421, C4)', () => {
     );
   });
 
-  it('should keep the work-list floor unconditional too', () => {
-    // #2416 already declared this; asserted here so a later "tidy-up" that
-    // folds it into the pointer media query fails rather than passing quietly.
-    expect(unconditional).toMatch(
-      /\.bench-work-row__actions \.button \{[\s\S]*?min-height:\s*2\.75rem/
-    );
+  it('should keep the queue row height unconditional too', () => {
+    // The row is a fixed 76 px, which already clears the 44 px floor; asserted
+    // so a later "tidy-up" that folds it into a pointer media query fails
+    // rather than passing quietly.
+    expect(unconditional).toMatch(/\.bench-qr \{[^}]*height:\s*76px/);
   });
 
   it('should NOT carry the bench floor inside a coarse-pointer media query', () => {

@@ -13,6 +13,8 @@
  *
  * @module apps/web/src/features/listings/components
  */
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListSearch, ClientListShowMore } from '../../../shared/ui/client-list-controls';
 import type { ReactElement } from 'react';
 import {
   interpolate,
@@ -23,13 +25,12 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Alert, Button, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { useShopPublishStatusQuery } from '../hooks/use-shop-publish-status-query';
 import { useBulkShopPublishBatchQuery } from '../hooks/use-bulk-shop-publish-batch-query';
 import { useBulkShopPublishRetryFailedMutation } from '../hooks/use-bulk-shop-publish-retry-failed-mutation';
@@ -210,6 +211,7 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
   const { showToast } = useToast();
   const demoMode = useDemoMode();
   const write = useWriteAccess('listings:write', demoMode);
+  const recordList = useClientList(query.data?.records ?? [], (r) => `${r.internalVariantId} ${r.externalProductId ?? ''} ${r.status}`, 50);
 
   if (query.isLoading) {
     return (
@@ -321,7 +323,8 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
           </ReadOnlyLock>
         ) : null}
         <div className="shop-publish-batch__rows">
-          {batch.records.map((record) => (
+          <ClientListSearch list={recordList} total={batch.records.length} />
+          {recordList.visibleItems.map((record) => (
             <div key={record.id} className="shop-publish-batch__row">
               <span className="mono-text" title={record.internalVariantId}>
                 {record.internalVariantId}
@@ -347,6 +350,7 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
               </StatusBadge>
             </div>
           ))}
+          <ClientListShowMore list={recordList} label={interpolate(copy.bulk.showMore, { count: recordList.filtered.length - recordList.visibleCount })} />
         </div>
       </div>
     </section>

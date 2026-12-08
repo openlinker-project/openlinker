@@ -44,9 +44,11 @@ describe('dpdPlugin', () => {
     it('contributes a credentials panel', () => {
       expect(dpdPlugin.platform?.CredentialsPanel).toBeDefined();
     });
-    it('does NOT contribute structured-config edit, connection actions, or marketplace slots', () => {
+    it('contributes the handover protocol as a connection action', () => {
+      expect(dpdPlugin.platform?.ConnectionActions).toBeDefined();
+    });
+    it('does NOT contribute structured-config edit or marketplace slots', () => {
       expect(dpdPlugin.platform?.StructuredConfigSection).toBeUndefined();
-      expect(dpdPlugin.platform?.ConnectionActions).toBeUndefined();
       expect(dpdPlugin.platform?.ExtraConfigSection).toBeUndefined();
       expect(dpdPlugin.platform?.supportsListingEdit).toBeUndefined();
     });

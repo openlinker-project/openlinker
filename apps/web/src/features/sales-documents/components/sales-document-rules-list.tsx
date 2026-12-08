@@ -8,11 +8,12 @@
  *
  * @module apps/web/src/features/sales-documents/components
  */
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
+import { OverflowChips } from '../../../shared/ui/overflow-list';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useConnectionsQuery } from '../../connections';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
+import { Alert, Button, ErrorState, LoadingState } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -88,6 +89,8 @@ export function SalesDocumentRulesList({ country }: SalesDocumentRulesListProps)
   useEffect(() => {
     if (composerOpen) setHighlightedRuleId(null);
   }, [composerOpen]);
+  const allRules = rulesQuery.data ?? [];
+  const ruleList = useClientList(allRules, (r) => `${r.documentKind} ${r.connectionId} ${r.conditions.map((c) => describeSalesDocumentCondition(c)).join(' ')}`, 50);
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
 
@@ -135,7 +138,10 @@ export function SalesDocumentRulesList({ country }: SalesDocumentRulesListProps)
         </Alert>
       ) : null}
 
-      {rules.map((rule, ruleIndex) => {
+      <ClientListSearch list={ruleList} total={rules.length} />
+      <ClientListNoMatches list={ruleList} />
+      {ruleList.pageItems.map((rule) => {
+        const ruleIndex = rules.indexOf(rule);
         const connectionName =
           connections.find((c) => c.id === rule.connectionId)?.name ?? rule.connectionId;
         const isDeletingThisRule = deleteRule.isPending && deleteRule.variables === rule.id;
@@ -163,11 +169,14 @@ export function SalesDocumentRulesList({ country }: SalesDocumentRulesListProps)
             }
           >
             <div className="rule-card__flow">
-              {rule.conditions.map((condition, index) => (
-                <span key={index} className="condition-chip">
-                  {describeSalesDocumentCondition(condition)}
-                </span>
-              ))}
+              <OverflowChips
+                limit={4}
+                items={rule.conditions.map((condition, index) => ({
+                  key: String(index),
+                  searchText: describeSalesDocumentCondition(condition),
+                  node: <span className="condition-chip">{describeSalesDocumentCondition(condition)}</span>,
+                }))}
+              />
               <span className="rule-card__arrow" aria-hidden="true">
                 →
               </span>
@@ -214,6 +223,8 @@ export function SalesDocumentRulesList({ country }: SalesDocumentRulesListProps)
           </div>
         );
       })}
+
+      <ClientListPager list={ruleList} />
 
       {destinationWarnings.length > 0 ? (
         <div data-testid="rules-destination-warning">

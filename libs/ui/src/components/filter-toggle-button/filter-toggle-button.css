@@ -1,0 +1,30 @@
+/* filter-toggle-button: moved verbatim from the app stylesheet, original order kept. */
+.filter-toggle { gap: var(--space-2); }
+.filter-toggle__count {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+}
+.filter-toggle__chev {
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.filter-toggle[aria-expanded='true'] .filter-toggle__chev { transform: rotate(180deg); }
+.filter-toggle[aria-expanded='true'] {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+}
+@media (max-width: 767.98px) {
+.filter-toggle { min-height: 44px; }
+}

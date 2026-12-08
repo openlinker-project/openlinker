@@ -153,6 +153,22 @@ export class InvoiceRecordResponseDto {
   otherInvoicingConnectionIds?: string[];
 
   @ApiPropertyOptional({
+    description:
+      'Whether the issued document can be printed (the provider renders it and the clearance is accepted). ' +
+      'Present only on the order-scoped read (`GET /orders/:orderId/invoice`) and only for an issued record; ' +
+      'absent elsewhere, where it was not asked. The bench documents read answers the same question with the same function.',
+  })
+  printable?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'A public link the authority gives the document when it cannot be rendered, so a person can print from it. ' +
+      'Neutral URL, format is the adapter. Same presence rule as `printable`.',
+  })
+  verificationUrl?: string | null;
+
+  @ApiPropertyOptional({
     nullable: true,
     description:
       'Buyer tax id as it stood when this document was ISSUED (#3188) - THREE states, ' +

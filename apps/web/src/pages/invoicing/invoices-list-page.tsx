@@ -34,23 +34,11 @@
  */
 import { useState, useCallback, useEffect, useMemo, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Alert, BulkActionBar, Button, Chip, ConfirmDialog, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, Input, PageLayout, Select, shortenId, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Alert } from '../../shared/ui/alert';
-import { Chip } from '../../shared/ui/chip';
-import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
-import { Button } from '../../shared/ui/button';
-import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { CopyableId } from '../../shared/ui/copyable-id';
-import { EmptyValue } from '../../shared/ui/empty-value';
 import { isSafeHttpUrl } from '../../shared/lib/is-safe-http-url';
 import { oldestAgeSuffix } from '../../shared/lib/oldest-age-suffix';
-import { shortenId } from '../../shared/ui/entity-label';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import {
   deriveInvoiceDisplayStatus,

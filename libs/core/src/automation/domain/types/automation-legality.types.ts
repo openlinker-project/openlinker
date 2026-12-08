@@ -187,8 +187,10 @@ export const AUTOMATION_LEGAL_CONDITION_FIELDS = {
   'order.on_hold_for': ['sourceConnection', 'orderCountry', 'orderTotalGross', 'holdReason'],
   'order.dispatch_deadline_near': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
   'order.packed': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
-  'return.received': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
-  'return.disposed': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+  // #4410: a return's facts carry only `sourceConnectionId`, so country and
+  // value conditions would always read "unknown" and the rule would never fire.
+  'return.received': ['sourceConnection'],
+  'return.disposed': ['sourceConnection'],
   'inventory.reservation_shortfall': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
   'order.received': ['sourceConnection', 'orderCountry', 'orderTotalGross'],
   'order.shipped': ['sourceConnection', 'orderCountry', 'orderTotalGross'],

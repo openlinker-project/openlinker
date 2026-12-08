@@ -10,9 +10,10 @@
  * @module apps/web/src/features/mappings/components
  */
 
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Button, ErrorState, LoadingState } from '@openlinker/ui';
 import {
   AttributeRuleKindValues,
   PlaceValueSourceValues,
@@ -141,6 +142,8 @@ export function AttributeRulesPanel({ connectionId }: AttributeRulesPanelProps):
     upsert.mutate(payload, { onSuccess: resetForm });
   }
 
+  const list = useClientList(rulesQuery.data ?? [], (r) => `${r.destinationParameterName} ${r.kind}`);
+
   if (rulesQuery.isLoading) {
     return (
       <LoadingState liveRegion="off" title={copy.loading.title} message={copy.loading.message} />
@@ -170,6 +173,9 @@ export function AttributeRulesPanel({ connectionId }: AttributeRulesPanelProps):
           {copy.empty}
         </p>
       ) : (
+        <>
+        <ClientListSearch list={list} total={rules.length} />
+        <ClientListNoMatches list={list} />
         <table className="data-table" aria-label={copy.table.label}>
           <thead>
             <tr>
@@ -182,7 +188,7 @@ export function AttributeRulesPanel({ connectionId }: AttributeRulesPanelProps):
             </tr>
           </thead>
           <tbody>
-            {rules.map((rule) => (
+            {list.pageItems.map((rule) => (
               <tr key={rule.id}>
                 <td className="tabular">{rule.priority}</td>
                 <td>{rule.destinationParameterName}</td>
@@ -205,6 +211,8 @@ export function AttributeRulesPanel({ connectionId }: AttributeRulesPanelProps):
             ))}
           </tbody>
         </table>
+        <ClientListPager list={list} />
+        </>
       )}
 
       {/* Add rule form */}

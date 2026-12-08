@@ -9,7 +9,11 @@
  * @module features/release-center
  */
 import type { ChangelogEntry, ChangelogRelease } from '../../../build-time/changelog-parser';
-import type { ReleaseStepConnection, ReleaseStepEntry } from '../catalog/release-step.types';
+import type {
+  ReleaseStepConnection,
+  ReleaseStepContext,
+  ReleaseStepEntry,
+} from '../catalog/release-step.types';
 import type { ReleaseState } from '../api/release-state.types';
 import { compareVersions, isValidVersion } from './compare-versions';
 import { installationStatusOf, releaseStepItemKey } from './release-state-merge';
@@ -95,6 +99,7 @@ export function buildStepRows(
   connections: readonly NamedStepConnection[],
   state: ReleaseState | undefined,
   appVersion: string,
+  omsRouting: ReleaseStepContext['omsRouting'],
   introducedAfter: string | null = null
 ): ReleaseStepRow[] {
   const rows: ReleaseStepRow[] = [];
@@ -107,7 +112,7 @@ export function buildStepRows(
     const targets: (NamedStepConnection | null)[] =
       step.scope === 'connection' ? [...connections] : [null];
     for (const connection of targets) {
-      const ctx = { connection, unassignedCarrierMethods: null };
+      const ctx = { connection, unassignedCarrierMethods: null, omsRouting };
       if (!step.appliesWhen(ctx)) continue;
       const itemKey = releaseStepItemKey(step.id, connection?.id ?? null);
       rows.push({

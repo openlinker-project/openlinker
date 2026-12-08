@@ -28,9 +28,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useConfirmEmail } from '../hooks/use-confirm-email';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, StatusBadge } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 
 interface ConfirmEmailStatusProps {

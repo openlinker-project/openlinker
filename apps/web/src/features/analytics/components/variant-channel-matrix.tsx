@@ -27,9 +27,7 @@
  * @module features/analytics/components
  */
 import type { ReactElement } from 'react';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { EmptyValue, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useNumberFormat } from '../../../shared/i18n/use-number-format';
 import { deriveStockStatus, STOCK_STATUS_BADGE_TONE, STOCK_STATUS_LABEL } from '../../products';

@@ -19,25 +19,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
-import { CheckboxCell } from '../../shared/ui/checkbox-cell';
-import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { ListPagination } from '../../shared/ui/list-pagination';
+import { Alert, BulkActionBar, Button, CheckboxCell, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState, ErrorState, Input, ListPagination, LoadingState, PageLayout, Select, StatusBadge, Tabs, TabsList, TabsTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
-import { Tabs, TabsList, TabsTrigger } from '../../shared/ui/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../shared/ui/dialog';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import { useWriteAccess } from '../../shared/auth/use-permission';

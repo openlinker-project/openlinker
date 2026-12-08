@@ -17,7 +17,7 @@
  * @module apps/web/src/features/sales-documents/lib
  */
 import { interpolate, type Messages, type PluralFn, type ResolvedCopy } from '../../../shared/i18n';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { SalesDocumentGateBlockReasonValue } from '../../orders';
 import type { BatchRun, BatchRunItem } from '../api/sales-document-batch.types';
 import { resolveSalesDocumentReasonCopy } from './sales-document-reasons';

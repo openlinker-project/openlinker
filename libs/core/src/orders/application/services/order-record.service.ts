@@ -497,6 +497,11 @@ export class OrderRecordService implements IOrderRecordService {
     // re-ingested order with a changed item list never leaves stale rows.
     const lineItems = deriveOrderLineItems(order, sourceConnectionId, lineCostCandidates);
     const saved = await this.repository.upsertWithLineItems(orderRecord, lineItems);
+    // #4368 - a source may only ASSERT a present, never clear one: the column's sole
+    // writer is otherwise the operator's PATCH, which a re-ingestion must not undo.
+    if (order.isGiftOrder === true) {
+      await this.repository.setGiftOrder(saved.internalOrderId, true);
+    }
     // #2282 (ADR-057): the write path freezes source attribution, so a
     // divergence between what we asked to persist and what came back means a
     // cross-source re-ingestion was refused. Warn rather than throw.
@@ -838,6 +843,12 @@ export class OrderRecordService implements IOrderRecordService {
 
   async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
     return this.repository.findByIds(internalOrderIds);
+  }
+
+  async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
+    const trimmed = orderNumber.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findInternalIdsByOrderNumber(trimmed, limit);
   }
 
   async updateFulfillmentState(
@@ -1269,6 +1280,18 @@ export class OrderRecordService implements IOrderRecordService {
    * record is returned untouched for the first, `OrderRecordNotFoundException`
    * thrown for the second.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord> {
+    const found = await this.repository.setGiftOrder(internalOrderId, isGiftOrder);
+    if (!found) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    const record = await this.repository.findById(internalOrderId);
+    if (!record) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    return record;
+  }
+
   async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
     const current = await this.repository.findById(internalOrderId);
     if (!current) {

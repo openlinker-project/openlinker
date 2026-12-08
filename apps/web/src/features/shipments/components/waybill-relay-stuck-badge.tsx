@@ -24,7 +24,7 @@
 import type { ReactElement } from 'react';
 
 import { formatPlural, getLocale, getMessages, interpolate, useMessages } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { WAYBILL_RELAY_REASON_LABEL, type WaybillRelay } from '../api/shipments.types';
 
 export interface WaybillRelayStuckBadgeProps {

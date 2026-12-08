@@ -1,0 +1,93 @@
+/* metric-card: moved verbatim from the app stylesheet, original order kept. */
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  text-decoration: none;
+  color: inherit;
+  height: 100%;
+  min-height: 5.5rem;
+}
+.metric-card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.metric-card__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--status-warning-strong);
+}
+.metric-card--error .metric-card__icon {
+  color: var(--status-error-strong);
+}
+.metric-card__value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1.05;
+}
+.metric-card__trend {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.metric-card__description {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.metric-card--interactive {
+  transition:
+    transform 120ms,
+    box-shadow 120ms,
+    border-color 120ms;
+}
+.metric-card--interactive:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-soft-hover);
+}
+.metric-card--interactive:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+.metric-card--success {
+  background: var(--status-success-soft);
+  border-color: var(--status-success-border);
+}
+.metric-card--success .metric-card__value {
+  color: var(--status-success-strong);
+}
+.metric-card--warning {
+  background: var(--status-warning-soft);
+  border-color: var(--status-warning-border);
+}
+.metric-card--warning .metric-card__value {
+  color: var(--status-warning-strong);
+}
+.metric-card--error {
+  background: var(--status-error-soft);
+  border-color: var(--status-error-border);
+}
+.metric-card--error .metric-card__value {
+  color: var(--status-error-strong);
+}
+.metric-card--info {
+  background: var(--status-info-soft);
+  border-color: var(--status-info-border);
+}
+.metric-card--info .metric-card__value {
+  color: var(--status-info-strong);
+}

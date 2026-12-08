@@ -11,7 +11,7 @@
  */
 import type { ReactNode } from 'react';
 import { renderRich, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { RichTextView } from '../../../shared/ui/rich-text-view';
+import { RichTextView } from '@openlinker/ui';
 import type { LoginPageCopyOverrides } from '../../system';
 
 type LoginMessages = ResolvedCopy<Messages['login']>;

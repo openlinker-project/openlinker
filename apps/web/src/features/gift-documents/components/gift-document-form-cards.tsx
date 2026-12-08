@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Input } from '../../../shared/ui/input';
+import { Input } from '@openlinker/ui';
 import { RadioCardGroup, type RadioCardOption } from '../../../shared/ui/radio-card-group';
 import { GiftDocumentPreview } from '../gift-document-preview';
 import { useDocumentProvidersQuery } from '../hooks/use-gift-documents-queries';

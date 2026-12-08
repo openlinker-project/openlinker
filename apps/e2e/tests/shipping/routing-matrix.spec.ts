@@ -72,6 +72,7 @@ test.describe('shipping — routing matrix', () => {
               sourceDeliveryMethodId: r.sourceDeliveryMethodId,
               processorKind: r.processorKind,
               processorConnectionId: r.processorConnectionId,
+              providerServiceId: r.providerServiceId ?? null,
             })),
         );
       } catch {

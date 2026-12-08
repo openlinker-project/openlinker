@@ -34,15 +34,8 @@
  */
 import { useEffect, useId, useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { KpiCard } from '../../shared/ui/kpi-card';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { Input } from '../../shared/ui/input';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../shared/ui/tooltip';
+import { Alert, Button, DataTable, EmptyState, ErrorState, Input, KpiCard, LoadingState, PageLayout, StatusBadge, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import {
   interpolate,
   renderRich,

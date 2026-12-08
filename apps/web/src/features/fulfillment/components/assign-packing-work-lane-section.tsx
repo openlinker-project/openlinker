@@ -51,7 +51,7 @@
 import { useState, type DragEvent, type ReactElement } from 'react';
 
 import { formatInitials } from '../../../shared/format/format-initials';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { FulfillmentTask } from '../api/fulfillment.types';
 import { buildFulfillmentDragSourceProps } from '../lib/assign-packing-work-drag';
 import {

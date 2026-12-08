@@ -65,6 +65,8 @@
       "@openlinker/integrations-shoper/*": ["libs/integrations/shoper/src/*"],
       "@openlinker/integrations-shopify": ["libs/integrations/shopify/src/index.ts"],
       "@openlinker/integrations-shopify/*": ["libs/integrations/shopify/src/*"],
+      "@openlinker/integrations-furgonetka": ["libs/integrations/furgonetka/src/index.ts"],
+      "@openlinker/integrations-furgonetka/*": ["libs/integrations/furgonetka/src/*"],
       "@openlinker/oms": ["libs/oms/src/index.ts"],
       "@openlinker/oms/*": ["libs/oms/src/*"],
       "@openlinker/plugin-sdk": ["libs/plugin-sdk/src/index.ts"],

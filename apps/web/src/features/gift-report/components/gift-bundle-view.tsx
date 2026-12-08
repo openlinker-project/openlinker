@@ -11,7 +11,7 @@
  */
 import { Fragment, useState, type ReactElement } from 'react';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { ErrorState, LoadingState } from '@openlinker/ui';
 import { VariantThumbnail } from '../../products';
 import { useGiftBundleReportQuery } from '../hooks/use-gift-report-query';
 import type { GiftReportFilters } from '../api/gift-report.types';

@@ -182,6 +182,7 @@
     "openConnection": "Otwórz połączenie dla {platform} {externalId}"
   },
   "listingsCoveragePills": {
+    "accordionTitle": "Listingi wg połączeń",
     "pillTitle": {
       "few": "{label}: wystawiono {listed} z {n} wariantów",
       "many": "{label}: wystawiono {listed} z {n} wariantów",
@@ -200,6 +201,23 @@
     },
     "railLabel": "Kanał docelowy publikacji",
     "title": "Gdzie opublikować?"
+  },
+  "packingSteps": {
+    "add": "Dodaj krok",
+    "down": "Przenieś niżej",
+    "empty": "Ten produkt nie ma kroków pakowania.",
+    "hint": "Co pakowacz ma zrobić przed zamknięciem kartonu. Stanowisko pakowania pokazuje kroki pod produktem i nie przyjmie skanu, dopóki wszystkie nie będą odhaczone. Najwyżej 9 kroków.",
+    "loadFailed": "Nie udało się wczytać kroków pakowania.",
+    "remove": "Usuń krok",
+    "save": "Zapisz kroki",
+    "saveFailed": "Nie udało się zapisać kroków. Nic się nie zmieniło.",
+    "saved": "Zapisano.",
+    "saving": "Zapisywanie…",
+    "step": "Krok",
+    "title": "Kroki pakowania",
+    "up": "Przenieś wyżej",
+    "variantPick": "Wariant",
+    "variantTitle": "Kroki pakowania tego wariantu"
   },
   "productDetailPage": {
     "attributes": "Atrybuty",
@@ -274,6 +292,7 @@
       "moreSummary": "korekta stanu, koszt, historia",
       "moreTitle": "Więcej o stanach i wariantach",
       "noSource": "Brak źródła",
+      "offersAccordionTitle": "Oferty wg połączenia",
       "photoCount": {
         "few": "{n} zdjęcia",
         "many": "{n} zdjęć",
@@ -288,12 +307,17 @@
       "variantCol": "Wariant",
       "vat": "Stawka VAT"
     },
+    "packingTab": {
+      "offBody": "Włącz pakowanie w OpenLinker OMS (Połączenia), żeby z nich korzystać.",
+      "offTitle": "Kroki pakowania działają na stanowisku pakowania"
+    },
     "retry": "Ponów",
     "source": "Źródło",
     "tabs": {
       "content": "Treść",
       "label": "Widoki produktu",
-      "overview": "Przegląd"
+      "overview": "Przegląd",
+      "packing": "Pakowanie"
     },
     "variants": {
       "empty": "Nie znaleziono wariantów tego produktu.",
@@ -351,6 +375,8 @@
     },
     "noVariants": "Nie znaleziono wariantów tego produktu.",
     "reservedShort": "/ rez. {n}",
+    "showAllVariants": "Pokaż wszystkie warianty ({n})",
+    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
     "stockError": "Nie udało się wczytać stanów",
     "variantsError": {
       "notFound": "Nie znaleziono produktu",
@@ -556,6 +582,8 @@
     "row": {
       "capReached": "Osiągnięto maksimum {max} produktów na partię",
       "capTooltip": "Maks. {max} na partię",
+      "packingStepsMark": "Kroki pakowania",
+      "packingStepsTitle": "Ten produkt ma kroki pakowania, które stanowisko pokazuje pakowaczowi",
       "publish": "+ Opublikuj",
       "select": "Zaznacz {name}",
       "sku": "SKU: <value>{sku}</value>",
@@ -651,12 +679,14 @@
       "other": "{n} braku"
     },
     "listings": {
+      "accordionTitle": "Oferty",
       "empty": "Żadna oferta w marketplace nie odwołuje się jeszcze do tego wariantu.",
       "heading": "Oferty",
       "headingWithCount": "Oferty ({n})",
       "legend": "Wysyła = to, co publikuje OpenLinker. Ilość = to, co oferta pokazuje teraz, odczytane na żywo po otwarciu wiersza. Ostatnie sprawdzenie = synchronizacja statusu ofert, która sprawdza 100 ofert na godzinę.",
       "loadError": "Nie udało się wczytać ofert.",
-      "loading": "Wczytywanie ofert…"
+      "loading": "Wczytywanie ofert…",
+      "truncated": "Pokazano pierwsze {shown} z {total} ofert."
     },
     "meta": {
       "ean": "EAN {ean}",
@@ -697,6 +727,8 @@
       "plain": "Wysyła {n}",
       "withBuffer": "Wysyła {n} ({buffer} w rezerwie)"
     },
+    "showAllVariants": "Pokaż wszystkie warianty ({n})",
+    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
     "table": {
       "caption": "Warianty produktu, stany magazynowe i oferty w marketplace",
       "columns": {

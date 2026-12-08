@@ -10,7 +10,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { BundleProductPicker, type BundleProductChoice } from '../../bundles';
 import { useVariantSummaries } from '../../gifts';
 import { useInventoryAvailabilityBatchQuery } from '../../inventory';

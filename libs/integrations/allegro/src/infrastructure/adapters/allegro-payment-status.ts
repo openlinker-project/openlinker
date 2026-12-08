@@ -11,6 +11,7 @@
  * payment receipt), so `finishedAt` alone cannot distinguish COD from prepaid.
  * The discriminator is therefore `payment.type` first:
  *
+ * - `payment === null`                           → `awaiting` (a `BOUGHT` form: no payment chosen yet, #4454)
  * - `type === 'CASH_ON_DELIVERY'`                 → `cod`  (dispatch permitted, paid on receipt)
  * - else a `paidAmount` below the stated total     → `awaiting` (a partial payment is not a payment, #3963)
  * - else a positive `paidAmount`                   → `paid` (prepaid; dispatch permitted)
@@ -58,6 +59,9 @@ const PARTIAL_PAYMENT_TOLERANCE = 0.005;
 
 export function deriveAllegroPaymentStatus(form: AllegroCheckoutPaymentFacts): PaymentStatus {
   const { payment } = form;
+  if (!payment) {
+    return PAYMENT_STATUS.Awaiting;
+  }
   if (payment.type === ALLEGRO_COD_PAYMENT_TYPE) {
     return PAYMENT_STATUS.Cod;
   }
@@ -78,17 +82,17 @@ export function deriveAllegroPaymentStatus(form: AllegroCheckoutPaymentFacts): P
 export function isAllegroCheckoutSettled(form: AllegroCheckoutPaymentFacts): boolean {
   const status = deriveAllegroPaymentStatus(form);
   return (
-    status === PAYMENT_STATUS.Paid || (status === PAYMENT_STATUS.Cod && Boolean(form.payment.finishedAt))
+    status === PAYMENT_STATUS.Paid || (status === PAYMENT_STATUS.Cod && Boolean(form.payment?.finishedAt))
   );
 }
 
-function hasPositivePaidAmount(payment: AllegroCheckoutForm['payment']): boolean {
+function hasPositivePaidAmount(payment: NonNullable<AllegroCheckoutForm['payment']>): boolean {
   const amount = Number(payment.paidAmount?.amount);
   return Number.isFinite(amount) && amount > 0;
 }
 
 function isPartialPayment(form: AllegroCheckoutPaymentFacts): boolean {
   const total = Number(form.summary?.totalToPay?.amount);
-  const paid = Number(form.payment.paidAmount?.amount);
+  const paid = Number(form.payment?.paidAmount?.amount);
   return Number.isFinite(total) && Number.isFinite(paid) && paid + PARTIAL_PAYMENT_TOLERANCE < total;
 }

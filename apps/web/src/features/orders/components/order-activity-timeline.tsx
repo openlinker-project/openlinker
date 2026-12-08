@@ -19,7 +19,8 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { EmptyState } from '../../../shared/ui/feedback-state';
+import { EmptyState } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { ActivityTimelineList } from './activity-timeline-list';
 import { ConnectionEntityLabel } from '../../connections';
 import {
@@ -32,7 +33,6 @@ import {
   type OrderHold,
 } from '../api/orders.types';
 import { holdReasonLabel, isReleasedByOrderCancel } from '../lib/order-hold.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
 import {
   AUTOMATION_FAILURE_COPY,
   AUTOMATION_RUN_OUTCOME_COPY,
@@ -207,6 +207,7 @@ const TONE_FOR_STATUS: Record<OrderSyncStatusValue, TimelineEvent['tone']> = {
   failed: 'error',
   // Terminal, and not a failure — a deliberate withholding reads neutral (#2284).
   skipped_cancelled: 'default',
+  skipped_unmapped: 'default',
 };
 
 /**

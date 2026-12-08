@@ -17,20 +17,21 @@
  *
  * Every control is disabled while the raw JSON is unparseable, because the host
  * serializer early-returns in that state and an enabled control would silently
- * discard the edit.
+ * discard the edit. The group sits in a fold with a set-count summary; every
+ * state that locks the controls (loading, a failed list, unparseable JSON) is
+ * named above the fields with what to do, and a lock opens the fold (#4451).
  *
  * @module plugins/shoper/components
  */
-import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
+import { useEffect, useState, type ReactElement } from 'react';
+import { Alert, FormField, Select, Button, Fold, StatusBadge } from '@openlinker/ui';
 import { useMappingOptions } from '../../../features/mappings';
 import type { MappingOption } from '../../../features/mappings';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { interpolate } from '../../../shared/i18n';
 import { useShoperMessages } from '../messages';
 import { SHOPER_DEFAULT_FIELDS } from '../shoper-connection-config';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type MappingBundle = ReturnType<typeof useMappingOptions>['options'];
 
@@ -53,6 +54,8 @@ const BUNDLE_KEY_BY_FIELD = {
 
 const ENABLED_KEYS: ReadonlySet<keyof MappingBundle> = new Set(Object.values(BUNDLE_KEY_BY_FIELD));
 
+const NEW_ORDER_FIELDS = new Set(['shoperShippingId', 'shoperPaymentId', 'shoperStatusId']);
+
 export function ShoperOrderDefaultsSection({
   connection,
   form,
@@ -61,10 +64,19 @@ export function ShoperOrderDefaultsSection({
 }: StructuredConfigSectionProps): ReactElement {
   const sectionCopy = useShoperMessages().shoperOrderDefaultsSection;
   const receivesOrders = connection.enabledCapabilities.includes('OrderProcessorManager');
-  const { options, isLoading, errors } = useMappingOptions(
+  const { options, isLoading, errors, refetch } = useMappingOptions(
     receivesOrders ? connection.id : '',
     ENABLED_KEYS,
   );
+  const firstError = Object.values(errors).find((error): error is Error => error instanceof Error);
+  // A list that failed or a JSON the host cannot parse locks the selects, so
+  // the fold must open itself: a locked control behind a closed header is the
+  // silent "disabled with no reason" this section exists to avoid (#4451).
+  const attention = firstError !== undefined || !configIsParseable;
+  const [open, setOpen] = useState(attention);
+  useEffect(() => {
+    if (attention) setOpen(true);
+  }, [attention]);
 
   if (!receivesOrders) {
     return (
@@ -74,54 +86,127 @@ export function ShoperOrderDefaultsSection({
     );
   }
 
-  return (
-    <>
-      {SHOPER_DEFAULT_FIELDS.map(({ field }) => {
-        const bundleKey = BUNDLE_KEY_BY_FIELD[field];
-        const list: MappingOption[] = options[bundleKey];
-        const loadError = errors[bundleKey];
-        const value = form.watch(field) ?? '';
-        const errorMessage = form.formState.errors[field]?.message;
-        const stored = value !== '' && !list.some((option) => option.value === value);
-        const copy = sectionCopy.fields[field];
+  const values = SHOPER_DEFAULT_FIELDS.map(({ field }) => form.watch(field) ?? '');
+  const setCount = values.filter((value) => value !== '').length;
+  const summary = attention ? (
+    <StatusBadge tone={firstError ? 'error' : 'warning'} compact>
+      {sectionCopy.needsAttention}
+    </StatusBadge>
+  ) : (
+    <span>
+      {interpolate(sectionCopy.summary, { n: setCount, total: SHOPER_DEFAULT_FIELDS.length })}
+    </span>
+  );
 
-        return (
-          <FormField
-            key={field}
-            label={copy.label}
-            name={field}
-            error={errorMessage}
-            description={copy.description}
+  let listState: ReactElement;
+  if (!configIsParseable) {
+    listState = (
+      <Alert tone="warning" density="compact" title={sectionCopy.lists.json.title}>
+        {sectionCopy.lists.json.body}
+      </Alert>
+    );
+  } else if (isLoading) {
+    listState = (
+      <p className="shoper-defaults__state" aria-live="polite">
+        {sectionCopy.lists.loading}
+      </p>
+    );
+  } else if (firstError) {
+    listState = (
+      <Alert
+        tone="error"
+        density="compact"
+        title={sectionCopy.lists.failed.title}
+        action={
+          <Button tone="secondary" type="button" onClick={refetch}>
+            {sectionCopy.lists.retry}
+          </Button>
+        }
+      >
+        {sectionCopy.lists.failed.body} {describeApiError(firstError, 'shoper')}
+      </Alert>
+    );
+  } else {
+    listState = (
+      <p className="shoper-defaults__state" aria-live="polite">
+        <span>{sectionCopy.lists.loaded}</span>
+        <Button tone="ghost" type="button" onClick={refetch}>
+          {sectionCopy.lists.refresh}
+        </Button>
+      </p>
+    );
+  }
+
+  const renderField = (field: (typeof SHOPER_DEFAULT_FIELDS)[number]['field']): ReactElement => {
+    const bundleKey = BUNDLE_KEY_BY_FIELD[field];
+    const list: MappingOption[] = options[bundleKey];
+    const loadError = errors[bundleKey];
+    const value = form.watch(field) ?? '';
+    const errorMessage = form.formState.errors[field]?.message;
+    const stored = value !== '' && !list.some((option) => option.value === value);
+    const copy = sectionCopy.fields[field];
+    const locked = isLoading || loadError !== undefined;
+
+    return (
+      <FormField
+        key={field}
+        label={copy.label}
+        name={field}
+        error={errorMessage}
+        description={copy.description}
+      >
+        {locked ? (
+          // Keep the saved value readable while the list cannot be used.
+          <Select disabled aria-busy={isLoading}>
+            <option>
+              {value === ''
+                ? sectionCopy.notSet
+                : interpolate(sectionCopy.storedId, { id: value })}
+            </option>
+          </Select>
+        ) : (
+          <Select
+            value={value}
+            onChange={(event) => syncStructuredToJson(field, event.target.value)}
+            disabled={!configIsParseable}
+            invalid={Boolean(errorMessage)}
           >
-            {isLoading ? (
-              <Select disabled>
-                <option>{sectionCopy.loading}</option>
-              </Select>
-            ) : loadError ? (
-              <Select disabled>
-                <option>{sectionCopy.loadFailed}</option>
-              </Select>
-            ) : (
-              <Select
-                value={value}
-                onChange={(event) => syncStructuredToJson(field, event.target.value)}
-                disabled={!configIsParseable}
-                invalid={Boolean(errorMessage)}
-              >
-                <option value="">{sectionCopy.notSet}</option>
-                {stored ? (
-                  <option value={value}>{interpolate(sectionCopy.storedId, { id: value })}</option>
-                ) : null}
-                {list.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-        );
-      })}
-    </>
+            <option value="">{sectionCopy.notSet}</option>
+            {stored ? (
+              <option value={value}>{interpolate(sectionCopy.storedId, { id: value })}</option>
+            ) : null}
+            {list.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </FormField>
+    );
+  };
+
+  const newOrderFields = SHOPER_DEFAULT_FIELDS.filter(({ field }) => NEW_ORDER_FIELDS.has(field));
+  const shippingFields = SHOPER_DEFAULT_FIELDS.filter(({ field }) => !NEW_ORDER_FIELDS.has(field));
+
+  return (
+    <Fold
+      title={sectionCopy.title}
+      description={sectionCopy.description}
+      summary={summary}
+      open={open}
+      onOpenChange={setOpen}
+      attention={attention}
+    >
+      {listState}
+      <fieldset className="form-rows">
+        <legend>{sectionCopy.groups.newOrders}</legend>
+        {newOrderFields.map(({ field }) => renderField(field))}
+      </fieldset>
+      <fieldset className="form-rows">
+        <legend>{sectionCopy.groups.shipping}</legend>
+        {shippingFields.map(({ field }) => renderField(field))}
+      </fieldset>
+    </Fold>
   );
 }

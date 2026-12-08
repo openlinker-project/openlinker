@@ -67,13 +67,8 @@ import {
 } from '../../../shared/i18n';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
-import { Select } from '../../../shared/ui/select';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
+import { Button, ConfirmDialog, ErrorState, Input, LoadingState, SegmentedControl, Select } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
@@ -317,6 +312,9 @@ function applyRulePatch(rule: DraftPricingRule | null, patch: RulePatch): DraftP
   };
 }
 
+/** Per-source override rows rendered before 'show more'. */
+const SOURCES_PAGE = 25;
+
 export function PricingAndSyncSection({
   connectionId,
   initialExpandSourceId,
@@ -351,6 +349,7 @@ export function PricingAndSyncSection({
   // (stale link, or a source removed since) is reported rather than
   // resolving to `null` silently.
   const [notFoundSourceId, setNotFoundSourceId] = useState<string | null>(null);
+  const [sourcesShown, setSourcesShown] = useState(SOURCES_PAGE);
   const [pendingScrollTarget, setPendingScrollTarget] = useState<string | null>(null);
 
   useEffect(() => {
@@ -411,7 +410,11 @@ export function PricingAndSyncSection({
       });
       // Scrolling follows the VIEW request, not the create request — a bare
       // `?source=` must still land the operator on the row it names.
-      if (requestedFound) setPendingScrollTarget(initialExpandSourceId as string);
+      if (requestedFound) {
+        // A deep-linked row may sit past the 'show more' cap; reveal all so it can be scrolled to.
+        setSourcesShown(seededDraft.sources.length);
+        setPendingScrollTarget(initialExpandSourceId as string);
+      }
     }
   }, [query.data, draft, initialExpandSourceId, initialCreateOverrideForSourceId]);
 
@@ -770,7 +773,7 @@ export function PricingAndSyncSection({
           </p>
         ) : null}
         <div className="pricing-sync__source-list" id="conn-source-list">
-          {draft.sources.map((source) => {
+          {draft.sources.slice(0, sourcesShown).map((source) => {
             const id = source.sourceConnectionId;
             const hasOwnMode = modeOverrides.has(id);
             const hasOwnRule = ruleOverrides.has(id);
@@ -846,6 +849,15 @@ export function PricingAndSyncSection({
               </div>
             );
           })}
+          {draft.sources.length > sourcesShown ? (
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={() => setSourcesShown((n) => n + SOURCES_PAGE)}
+            >
+              {interpolate(copy.sources.showMore, { count: draft.sources.length - sourcesShown })}
+            </button>
+          ) : null}
         </div>
       </div>
 

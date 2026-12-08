@@ -12,7 +12,7 @@
 // transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
-import type { PaymentMethod } from './order-snapshot.schema';
+import type { PaymentMethod, PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
@@ -26,6 +26,11 @@ export type { HoldReason, ProvisioningResume };
  * cancelled the order before any destination order existed, so provisioning was
  * deliberately withheld. It must never borrow an error colour and is never
  * retryable.
+ *
+ * `'skipped_unmapped'` (#4455) is NOT terminal and NOT a failure: the destination
+ * has no product of this order, so no copy was attempted there. Publishing the
+ * products starts no sync, so the detail page offers "Check again", which uses
+ * the same destination retry endpoint as a failed row.
  */
 export const OrderSyncStatusValues = [
   'pending',
@@ -33,6 +38,7 @@ export const OrderSyncStatusValues = [
   'synced',
   'failed',
   'skipped_cancelled',
+  'skipped_unmapped',
 ] as const;
 export type OrderSyncStatusValue = (typeof OrderSyncStatusValues)[number];
 
@@ -840,6 +846,12 @@ export interface OrderRecord {
    */
   paymentWriteback?: OrderPaymentWritebackEntry[] | null;
   /**
+   * What each connection answered when OpenLinker told it the order shipped
+   * (#4385). Detail read only; the source channel comes first. Absent on the
+   * list read; `[]` means nothing was relayed yet.
+   */
+  shippingNotice?: OrderShippingNoticeEntry[];
+  /**
    * The reason of this order's OPEN hold, or null when it is not held (#2340).
    * Present on EVERY row — list and detail — because the column is already
    * loaded, which is what lets the list badge it for free.
@@ -1239,6 +1251,11 @@ export interface OrderFilters {
   attention?: boolean;
   /** #3963 - orders whose payment did not reach a shop (`?paymentNotSent=`). */
   paymentNotSent?: boolean;
+  /**
+   * #4440 - effective payment state, sent comma-separated as `?paymentStatus=`.
+   * `cod` also matches an order paid by cash on delivery. Empty = no filter.
+   */
+  paymentStatus?: PaymentStatus[];
   /**
    * Narrow to orders carrying ONE attention reason (#3961), sent as
    * `?attentionReason=`. Backs the "Changed by the shop" chip.
@@ -1715,6 +1732,18 @@ export const PaymentWritebackStateValues = [
   'handled',
 ] as const;
 export type PaymentWritebackState = (typeof PaymentWritebackStateValues)[number];
+
+export const ShippingNoticeStateValues = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+export type ShippingNoticeState = (typeof ShippingNoticeStateValues)[number];
+
+export interface OrderShippingNoticeEntry {
+  connectionId: string;
+  role: 'source' | 'mirror';
+  state: ShippingNoticeState;
+  at: string;
+  /** Platform error text; the server sends it to admins only. */
+  errorDetail?: string;
+}
 
 export interface OrderPaymentWritebackEntry {
   destinationConnectionId: string;

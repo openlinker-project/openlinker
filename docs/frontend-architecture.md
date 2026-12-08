@@ -588,9 +588,15 @@ export type TokenName = keyof typeof tokens;
 
 **Structural guarantee (#2674)**: the token check reads `index.css` by regex and says nothing about whether the file is *well-formed*, so a second guard covers that — `scripts/check-css-structure.mjs`, also chained into `check:invariants`, parses every stylesheet in the repo and fails on an unclosed block, a stray `}`, an unclosed comment or an unterminated string, reporting `file:line:column`. It exists because a merge resolution once dropped a closing brace in `index.css` and the result passed lint, type-check, 4142 web tests and 130 integration suites: under CSS nesting a missing `}` does not error, it silently re-scopes every following rule as a descendant, so the styles are still present in the file and simply never apply. Class-presence assertions cannot catch that — the class still appears.
 
-## Shared UI catalog (`shared/ui/index.ts`)
+## Shared UI catalog (`@openlinker/ui`)
 
-The frontend's public component catalog lives at `apps/web/src/shared/ui/index.ts` (#611). Anything re-exported there is part of the contract plugin authors and host code can compose against. Anything not in the catalog is internal — renaming, moving, or deleting it shouldn't break consumers.
+The shared components live in their own workspace package, `libs/ui` (`@openlinker/ui`, #4436), so other projects and the claude.ai design project use the same components the app does. Its barrel, `libs/ui/src/index.ts`, is the public catalog (#611): anything re-exported there is part of the contract plugin authors and host code can compose against; anything not in it is internal.
+
+- **Consumed from source.** `apps/web` depends on it as `workspace:*` and its `exports` point at `src`, so there is no build step in development. `pnpm --filter @openlinker/ui build` emits `dist` with `.d.ts` for tooling that needs it (design-sync).
+- **`apps/web/src/shared/ui/index.ts` stays** and re-exports the package plus the components that are app-specific (access gate, read-only lock, query error state, environment and demo banners, toast provider, file upload, category pickers). App code keeps importing from `shared/ui`.
+- **Text comes from the host.** Components never read a translation catalog. Content arrives as `children` or props; a component's own mechanics text (a dialog's "Close", pagination's "Next") comes from `UiLabelsProvider`, which `LocaleProvider` fills from the app's `ui` namespace. `default-ui-labels.test.ts` keeps the package's English defaults equal to `locales/en/ui.json`.
+- **CSS ships with the component** and ranks under the app through cascade layers; see `libs/ui/DESIGN.md`.
+- **Design book:** `pnpm --filter @openlinker/ui storybook` (stories next to each component).
 
 **v1 scope** is narrow (~30 primitives covering the cockpit vocabulary documented in `docs/frontend-ui-style-guide.md` § Core Component Patterns). Adding a primitive is a one-line edit — keep the list scannable and add only what real consumers need.
 
@@ -847,6 +853,10 @@ Naming conventions:
 - route modules: `*.route.tsx`
 - tests: `*.test.tsx`
 
+### Order detail tabs (#4378)
+
+The order page has four tabs: `overview`, `shipping` (shown as "Wysyłka i dokumenty", the label and the sales document side by side), `returns` and `history` (notes above the timeline, a closed "Dane techniczne" section at the bottom). The selected tab is the `?tab=` search param. The id `shipping` is kept from the old Shipping tab so `retryShipmentId` links keep working. Ids that existed before the four-tab layout resolve through `LEGACY_TAB_ALIAS` in `features/orders/lib/order-detail-tabs.ts` (`documents` to `shipping`, `packing` to `overview`, `notes` and `technical` to `history`), and the old anchors map through the same file (`#shipment` and `#invoicing` to `shipping`, `#packing` and `#hold` to `overview`, `#order-notes` and `#order-raw-snapshot` to `history`). Add a new alias there rather than breaking a bookmark. Tabs carry an attention dot and no counts.
+
 ### Unified publish flow (#1828)
 
 Publishing a product to a channel is a **single operator intent** with one entry
@@ -1050,8 +1060,21 @@ Every slot is optional. A plugin contributes only the affordances its platform a
 | `extractContentPublishErrors` | `(err: unknown) => StructuredError[] \| null` | `extractPlatformErrors` | Optional platform-specific structured-error extractor for content-publish failures (#613). |
 | `invoiceDetailSection` | `ComponentType<InvoiceDetailSectionProps>` | `OrderInvoicePanel`, `/invoices` rows, `InvoiceDetailPage` | Content-only per-provider regulatory region of an invoice (#1240). KSeF renders UPO + FA(3) + KSeF number; Subiekt renders read-only KSeF status + PDF. Host owns the card chrome + capability gate. Absent ⇒ no provider region renders. Mirrors the `bulkOfferRowSection` content-only precedent. |
 | `invoiceCorrectionFlow` | `ComponentType<InvoiceCorrectionFlowProps>` | `OrderInvoicePanel`, `InvoiceDetailPage` | Content-only per-provider correction form (#1240, Wave C). KSeF emits a KOR linked to the original KSeF number; Subiekt issues a correcting document by adjusted quantity + price. Host owns the Dialog chrome. Absent ⇒ the correction affordance is hidden for that provider. |
+| `shipmentDetailsSection` | `ComponentType<ShipmentDetailsSectionProps>` | `OrderShipmentPanel` (label card details) | Content-only carrier facts on the order page's label card (#4326): service, locker, COD, parcel as the carrier names them. The host owns the card and the "from {provider}" disclosure; the section never draws actions or restates the label's state. Absent => neutral facts only. |
+| `receiptDetailsSection` | `ComponentType<ReceiptDetailsSectionProps>` | `SalesDocumentPanel` (registered receipt) | Content-only provider facts on a registered fiscal receipt (#4330): device, mode, document ids. Never says the buyer received the receipt. The bench's receipt body is the separate `benchReceiptSection`. |
 
 Module-load validation in `apps/web/src/plugins/index.ts` rejects duplicate plugin `id`s and duplicate `platformType`s before any provider mounts. `PluginRegistryProvider` re-runs the same check at mount time as belt-and-suspenders for test fixtures.
+
+## Label and sales document cards
+
+A parcel's label and an order's sales document each have ONE card, shared by every surface that shows them (the pack bench and the order page). A third copy is the failure this section exists to prevent.
+
+- **One resolver per card.** `resolveLabelCardState` (`features/shipments/lib`) and `resolveSalesDocumentCardState` (`features/sales-documents/lib`) are pure: a neutral input in, a state out. They return copy KEYS and decisions (stage, facts, callout, which actions exist), never strings and never i18n, so the bench and the order page cannot name one parcel or document in two states. An unrecognised status resolves to `unknown`, never to `none`: "no label" is a claim, and a status this build does not know is not evidence of one.
+- **One adapter per surface.** Each surface maps ITS data into the neutral input (`features/bench/lib/to-*-card-input.ts` from the bench read, `features/orders/lib/to-*-card-input.ts` from `Shipment[]`, `InvoiceRecord` and `FiscalRegistrationRecord`). The card fetches nothing; a fact a surface cannot read is `null`, and a `null` fact is hidden rather than rendered as a negative.
+- **Two variants, one component.** `variant="bench"` is the compact packer card (print first, one state line, no office actions); `variant="panel"` is the order page's card (rail, facts, callout, actions). Both are built from the shared primitives in `shared/ui` (`StatusCard`, `StatusCardBadge`, `StageRail`, `FactList`, `Callout`, `CardActions`, `ProviderDetails`, `PlatformChip`).
+- **Actions are the resolver's decision, the host's flow.** The resolver lists which actions exist for a state; the host supplies a handler per action id and an action with no handler is not drawn, so a card never promises what the page cannot run. Print is never offered for a label whose void is in doubt, even before a refetch.
+- **Provider parts go in plugin slots.** Carrier and integration facts are content-only plugin sections (`shipmentDetailsSection`, `receiptDetailsSection`, plus the existing `invoiceDetailSection` and `benchReceiptSection`), rendered by the host inside `ProviderDetails`. They return facts and never decide state.
+- **Looking is not printing.** The bench shows a label through the preview route, which never marks it printed; only the print route stamps `labelPrintedAt`.
 
 ## Async UX Conventions
 

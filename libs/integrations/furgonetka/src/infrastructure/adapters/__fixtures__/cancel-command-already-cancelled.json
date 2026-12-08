@@ -1,0 +1,15 @@
+{
+ "http": 200,
+ "body": {
+  "status": "error",
+  "datetime_change": "2026-12-07T03:49:13+01:00",
+  "errors": [
+   {
+    "path": "/packages/id/22112528",
+    "message": "Przesyłka została już anulowana"
+   }
+  ],
+  "uuid": "527ed401-7c6a-4412-9efc-7b8fc2d343b0",
+  "cancel_command_details": []
+ }
+}

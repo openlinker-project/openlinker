@@ -1,4 +1,4 @@
-import { StructuredErrorList } from '@openlinker/web';
+import { StructuredErrorList } from '@openlinker/ui';
 
 const translate = (error: { code: string; message: string; field?: string }) => {
   if (error.code === 'RESPONSIBLE_PRODUCER_NOT_SPECIFIED') {

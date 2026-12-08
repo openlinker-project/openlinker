@@ -13,16 +13,8 @@
  */
 import { test, expect } from '../../src/fixtures/test';
 
-// Packing is a tab only where OpenLinker takes part in packing (routing on, tasks, a hold or a packed order), so it is not required here.
-const TAB_LABELS = [
-  'Overview',
-  'Shipping',
-  'Sales documents',
-  'Returns',
-  'Notes',
-  'History',
-  'Technical',
-] as const;
+// Four tabs since #4378; the old tab ids still resolve through an alias map.
+const TAB_LABELS = ['Overview', 'Shipping and documents', 'Returns', 'History'] as const;
 
 test.describe('orders: detail tabs (#4286)', () => {
   let orderId = '';
@@ -52,7 +44,7 @@ test.describe('orders: detail tabs (#4286)', () => {
   test('shows exactly one tab panel at a time', async ({ page }) => {
     // Radix keeps a force-mounted panel visible, so hiding the inactive ones is
     // our own CSS rule: without it every tab renders the same long page.
-    for (const tab of ['overview', 'shipping', 'packing', 'documents', 'technical']) {
+    for (const tab of ['overview', 'shipping', 'returns', 'history', 'packing', 'documents', 'notes', 'technical']) {
       await page.goto(`/orders/${orderId}?tab=${tab}`);
       await expect(page.getByRole('tablist')).toBeVisible();
       await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
@@ -61,16 +53,16 @@ test.describe('orders: detail tabs (#4286)', () => {
 
   test('keeps the selected tab in ?tab= across a reload', async ({ page }) => {
     await page.goto(`/orders/${orderId}`);
-    await page.getByRole('tab', { name: /^Notes/ }).click();
-    await expect(page).toHaveURL(/tab=notes/);
+    await page.getByRole('tab', { name: /^History/ }).click();
+    await expect(page).toHaveURL(/tab=history/);
     await page.reload();
-    await expect(page.getByRole('tab', { name: /^Notes/ })).toHaveAttribute('data-state', 'active');
+    await expect(page.getByRole('tab', { name: /^History/ })).toHaveAttribute('data-state', 'active');
   });
 
   for (const [anchor, tab] of [
-    ['shipment', 'Shipping'],
-    ['invoicing', 'Sales documents'],
-    ['order-raw-snapshot', 'Technical'],
+    ['shipment', 'Shipping and documents'],
+    ['invoicing', 'Shipping and documents'],
+    ['order-raw-snapshot', 'History'],
   ] as const) {
     test(`opens the ${tab} tab for the legacy #${anchor} anchor`, async ({ page }) => {
       await page.goto(`/orders/${orderId}#${anchor}`);
@@ -81,16 +73,16 @@ test.describe('orders: detail tabs (#4286)', () => {
     });
   }
 
-  test('opens the packing section for the legacy #packing anchor, on its own tab or on Overview', async ({ page }) => {
+  test('opens the packing section for the legacy #packing anchor on Overview', async ({ page }) => {
     await page.goto(`/orders/${orderId}#packing`);
     await expect(page.locator('#packing')).toBeAttached();
     const active = page.locator('[role="tab"][data-state="active"]');
-    await expect(active).toHaveText(/Packing|Overview/);
+    await expect(active).toHaveText(/Overview/);
   });
 
   test('does not scroll sideways at a phone width, on any tab', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 900 });
-    for (const tab of ['overview', 'shipping', 'packing', 'documents', 'returns', 'notes', 'history', 'technical']) {
+    for (const tab of ['overview', 'shipping', 'returns', 'history']) {
       await page.goto(`/orders/${orderId}${tab === 'overview' ? '' : `?tab=${tab}`}`);
       await expect(page.getByRole('tablist')).toBeVisible();
       const overflow = await page.evaluate(

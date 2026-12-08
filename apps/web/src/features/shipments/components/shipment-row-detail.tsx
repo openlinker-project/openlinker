@@ -49,11 +49,7 @@ import {
 } from '../lib/shipment-action-eligibility';
 import { cancelShipmentCopy } from '../lib/cancel-shipment-dialog';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { shortenId } from '../../../shared/ui/entity-label';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, ConfirmDialog, CopyableId, shortenId, TimeDisplay } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   DELIVERY_INTENT_LABEL,
@@ -69,6 +65,7 @@ import { canRetryCancelShipment, classifyCancelShipmentError } from '../lib/canc
 import { CancelShipmentErrorAlert } from './cancel-shipment-error-alert';
 import { useLabelDownload } from '../hooks/use-label-download';
 import { useNotifyDispatchedMutation } from '../hooks/use-notify-dispatched-mutation';
+import { readTrackingException } from '../lib/tracking-exception';
 
 interface ShipmentRowDetailProps {
   shipment: Shipment;
@@ -146,7 +143,9 @@ export function ShipmentRowDetail({
   // (returned to sender, refused, undelivered, pickup expired…) rather than a
   // rejected dispatch. Regenerating there would buy a SECOND carrier label
   // while the first stays live, so the CTA is replaced by an explanation.
-  const isPostWaybillFailure = isFailed && !isPreWaybill(shipment);
+  // A tracked return or non-delivery (#4517) is re-sent with a new label, not cancelled first.
+  const isPostWaybillFailure =
+    isFailed && !isPreWaybill(shipment) && readTrackingException(shipment.providerCode) === null;
   const liveWaybill = shipment.trackingNumber ?? shipment.providerShipmentId;
   const carrierName = getCarrierDisplayName(shipment.carrier) ?? copy.carrierFallback;
   const cancelCopy = cancelShipmentCopy(shipment.status, carrierName);

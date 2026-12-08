@@ -21,7 +21,7 @@ import { Link } from 'react-router-dom';
 
 import { usePermission } from '../../../shared/auth/use-permission';
 import { BENCH_PATH } from '../../../shared/auth/session-surface';
-import { AccessDeniedState } from '../../../shared/ui/feedback-state';
+import { AccessDeniedState } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 
 export interface FulfillmentAccessDeniedProps {

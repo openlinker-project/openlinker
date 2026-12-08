@@ -228,6 +228,9 @@ const ALLEGRO_CARRIER_ID_MAP: Record<string, string> = {
   POCZTA_POLSKA: 'poczta-polska',
   UPS: 'ups',
   PACKETA: 'packeta',
+  GLS: 'gls',
+  FEDEX: 'fedex',
+  AMBRO_EXPRESS: 'ambro-express',
 };
 
 export function normalizeAllegroCarrierId(raw: string | undefined): string | undefined {

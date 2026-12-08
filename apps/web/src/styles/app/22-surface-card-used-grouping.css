@@ -1,0 +1,576 @@
+/* ── Surface card used for grouping demos ────────────────────────── */
+.ds-surface {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-xs);
+}
+
+/* ── Section header inside a dev-ui tab panel ────────────────────── */
+.ds-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.ds-section + .ds-section { margin-top: var(--space-6); }
+.ds-section__title {
+  display: flex; align-items: baseline; gap: var(--space-3);
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+.ds-section__title::before {
+  content: '';
+  width: 8px; height: 8px;
+  background: var(--accent-primary);
+  border-radius: var(--radius-inner);
+  display: inline-block;
+}
+.ds-section__sub {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  max-width: 70ch;
+}
+
+/* ── Eyebrow / caps label ────────────────────────────────────────── */
+.ds-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* ── Brandbook: color swatches ───────────────────────────────────── */
+.ds-swatch {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+.ds-swatch__chip {
+  height: 56px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+}
+.ds-swatch__name {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+}
+.ds-swatch__token {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--text-muted);
+  letter-spacing: var(--tracking-wide);
+  word-break: break-all;
+}
+
+/* ── Brandbook: type ramp ────────────────────────────────────────── */
+.ds-type-ramp { display: grid; gap: var(--space-4); }
+.ds-type-ramp__row {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.ds-type-ramp__row:first-child { border-top: 0; padding-top: 0; }
+.ds-type-ramp__label { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.ds-type-ramp__value { color: var(--text-primary); }
+
+/* ── Brandbook: spacing scale visualiser ─────────────────────────── */
+.ds-scale-row {
+  display: grid;
+  grid-template-columns: 5rem 1fr 5rem;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.ds-scale-row:first-child { border-top: 0; }
+.ds-scale-row__name { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
+.ds-scale-row__bar { height: 12px; background: var(--accent-primary-soft); border-radius: var(--radius-inner); }
+.ds-scale-row__value { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); text-align: right; }
+
+/* ── Brandbook: radius scale visualiser ──────────────────────────── */
+.ds-radius-row {
+  display: grid; grid-template-columns: 5rem 4rem 1fr; gap: var(--space-3); align-items: center;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.ds-radius-row:first-child { border-top: 0; }
+.ds-radius-row__sample {
+  width: 48px; height: 32px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+}
+.ds-radius-row__name { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
+.ds-radius-row__value { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+
+/* ── Brandbook: shadow scale visualiser ──────────────────────────── */
+.ds-shadow-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+}
+.ds-shadow-card__name { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+
+/* ── Brand mark (for the brandbook tab) ──────────────────────────── */
+.ds-brand-mark {
+  width: 48px; height: 48px;
+  border-radius: var(--radius-control);
+  background:
+    radial-gradient(120% 120% at 0% 0%, var(--accent-primary) 0%, transparent 60%),
+    linear-gradient(135deg, var(--text-primary), color-mix(in oklab, var(--text-primary) 70%, var(--accent-primary)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+
+/* ── Theme scope helper — render a stripe in the opposite theme ─── */
+.ds-theme-scope {
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+.ds-theme-scope[data-theme] { color: var(--text-primary); }
+
+/* ── Patterns: channel pill (used by the orders-cockpit demo) ────── */
+.channel-pill {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.channel-pill::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.channel-pill[data-channel='allegro']::before    { background: var(--channel-allegro); }
+.channel-pill[data-channel='prestashop']::before { background: var(--channel-prestashop); }
+.channel-pill[data-channel='amazon']::before     { background: var(--channel-amazon); }
+.channel-pill[data-channel='shopify']::before    { background: var(--channel-shopify); }
+/* Erli and WooCommerce had their hues defined but never wired, so both rendered
+   the grey fallback dot on every surface using the pill (#2028). */
+.channel-pill[data-channel='erli']::before        { background: var(--channel-erli); }
+.channel-pill[data-channel='woocommerce']::before { background: var(--channel-woocommerce); }
+
+/* ── Patterns: order tag pill (#3532/#3533) ───────────────────────
+ * The `.channel-pill` shape, applied to an operator-defined workspace tag: a
+ * neutral pill (never a coloured background — colour is never the only
+ * signal for a tag, which always shows its name) with a coloured dot from
+ * the closed `--tag-*` set via `[data-tag-color]`. */
+.order-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.order-tag__dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tag-c, var(--tag-grey));
+}
+.order-tag__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-tag--sm { height: 18px; padding: 0 6px; gap: 4px; font-size: 0.6875rem; }
+.order-tag--sm .order-tag__dot { width: 6px; height: 6px; }
+/* The `×` is a `BareIconButton` (`.button--bare`, which owns the box reset);
+   this only tucks it into the pill's right padding. */
+.order-tag .order-tag__remove { margin-right: -4px; }
+
+.order-header__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 0.8125rem; }
+.order-header__tags-label { color: var(--text-muted); }
+
+/* Tag picker (mockup M3 `default`): the rows ARE `.dropdown-menu__item`s, so
+ * they take the menu's 6 px / 12 px box and 13 px type; this only aligns them
+ * and paints the hover/keyboard highlight a `<label>` row cannot get from
+ * Radix's `[data-highlighted]`. */
+.tag-picker { display: grid; gap: var(--space-1); width: min(300px, calc(86 * var(--ui-vw))); padding: var(--space-2); font-size: 0.8125rem; }
+.tag-picker__search { width: 100%; }
+.tag-picker__list { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; }
+.tag-picker__item { justify-content: flex-start; }
+.tag-picker__item:hover,
+.tag-picker__item:focus-within { background: var(--bg-surface-hover); }
+.tag-picker__item input { margin: 0; }
+.tag-picker__item .order-tag { margin-right: auto; }
+.tag-picker__hint { font-size: 0.6875rem; color: var(--text-muted); font-family: var(--font-mono); }
+.tag-picker__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) 0; border-top: 1px solid var(--border-subtle); font-size: 0.75rem; }
+.tag-picker__saved { margin-left: auto; }
+.tag-picker__empty { margin: 0; padding: 6px var(--space-3); color: var(--text-muted); font-size: 0.8125rem; }
+/* The "+ Create “x”" row is a real <button> for Enter/click; the doubled class
+   outranks the global `button` box (32 px, border, fill, shadow) so it reads as
+   one more menu row, not a primary button. */
+.tag-picker__create.tag-picker__create {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-weight: 500;
+  text-align: left;
+}
+.tag-picker__create.tag-picker__create:hover,
+.tag-picker__create.tag-picker__create:focus-visible { background: var(--bg-surface-hover); border-color: transparent; }
+.tag-picker__create.tag-picker__create:focus-visible { box-shadow: var(--shadow-focus); }
+/* In the phone sheet the panel is the sheet body: no popover width cap, and the
+   body's own side padding replaces the popover's. */
+.tag-picker.tag-picker--sheet { width: auto; padding: var(--space-3) var(--space-4); }
+.tag-picker--sheet .tag-picker__list { max-height: none; }
+
+.bulk-menu__hint { font-size: 0.6875rem; color: var(--text-muted); font-family: var(--font-mono); }
+
+.tag-swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
+.tag-swatch {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 var(--space-2);
+  border: 1px solid var(--border-default); border-radius: var(--radius-pill);
+  font-size: 0.75rem; color: var(--text-secondary); cursor: pointer;
+}
+.tag-swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tag-swatch:has(input:checked) { border-color: var(--text-primary); color: var(--text-primary); background: var(--bg-surface-muted); }
+.tag-swatch:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
+.tag-swatches legend { padding: 0; margin-bottom: var(--space-2); font-size: 0.8125rem; font-weight: 500; color: var(--text-primary); }
+
+/* Settings tag manager "New tag" card (mockup M3 `tags`). */
+.tag-new { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); }
+.tag-new__row { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); align-items: start; }
+.tag-new__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tag-new__preview-label { color: var(--text-muted); font-size: 0.8125rem; }
+.tag-new__actions { margin-left: auto; }
+.tag-new__counter { font-family: var(--font-mono); }
+@media (max-width: 767.98px) { .tag-new__row { grid-template-columns: minmax(0, 1fr); } }
+.tag-manager__actions { justify-content: flex-end; }
+.tag-manager__usage { margin-top: var(--space-3); font-size: 0.8125rem; }
+
+/* Bulk "Tags ▾" menu (mockup M3 `bulk`) — Radix menu items, tag-first. */
+.bulk-menu { width: min(300px, calc(86 * var(--ui-vw))); }
+.bulk-menu .dropdown-menu__item { justify-content: flex-start; }
+.bulk-menu .dropdown-menu__item:hover { background: var(--bg-surface-hover); }
+.bulk-menu a.dropdown-menu__item { text-decoration: none; }
+.bulk-menu .order-tag { margin-right: auto; }
+
+[data-tag-color='grey']   { --tag-c: var(--tag-grey); }
+[data-tag-color='blue']   { --tag-c: var(--tag-blue); }
+[data-tag-color='teal']   { --tag-c: var(--tag-teal); }
+[data-tag-color='green']  { --tag-c: var(--tag-green); }
+[data-tag-color='amber']  { --tag-c: var(--tag-amber); }
+[data-tag-color='orange'] { --tag-c: var(--tag-orange); }
+[data-tag-color='pink']   { --tag-c: var(--tag-pink); }
+[data-tag-color='violet'] { --tag-c: var(--tag-violet); }
+
+/* ── Patterns: order tags line on a list row (#3533) ──────────────
+ * Third line of the shared identity row's "Order" cell (mockup M3): tags
+ * beneath the item preview line, wrapping, max 2 + "+N" (rendered by the
+ * consumer, not this rule). */
+.orders-tags-line { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+
+/* ── Patterns: order notes (#3531/#3533, mockup M3) ────────────────
+ * The Notes `detail-section`: a bordered composer card ABOVE an unboxed
+ * thread (`.order-notes` > `.order-note`, hairline-separated), each note's
+ * head line carrying author · time · badges · inline xs actions. The pinned
+ * note also gets the full-width slot under the order header
+ * (`.order-note-pinned`, `PinnedOrderNoteBanner`). */
+.order-note-pinned {
+  display: grid; gap: var(--space-1);
+  margin-bottom: var(--space-5); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle); border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-surface); background: var(--bg-surface);
+}
+.order-note-pinned__label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);
+}
+.order-note-pinned__label svg { flex: none; color: var(--text-muted); }
+
+.order-notes-section:focus { outline: none; }
+.order-notes__privacy { font-size: 0.75rem; }
+.order-notes__read-only { margin: 0; font-size: 0.8125rem; }
+
+.order-notes { list-style: none; margin: 0; padding: 0; display: grid; }
+.order-note { display: grid; gap: var(--space-1); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
+.order-note:first-child { border-top: 0; padding-top: 0; }
+.order-note__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 0.75rem; color: var(--text-muted); }
+.order-note__author { font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
+.order-note__body {
+  margin: 0; max-width: 72ch; font-size: 0.875rem; line-height: 1.5;
+  color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.order-note__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
+.order-note__editor { display: grid; gap: var(--space-2); }
+.order-note__editor textarea { resize: vertical; }
+.order-note__editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.order-note__editor-foot .ack-row { margin: 0; }
+.order-note__editor-hint { font-size: 0.75rem; color: var(--text-muted); }
+
+.order-notes__composer {
+  display: grid; gap: var(--space-2); padding: var(--space-3);
+  border: 1px solid var(--border-default); border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+.order-notes__composer textarea { resize: vertical; min-height: 4.5rem; }
+.order-notes__composer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.order-notes__composer-foot .ack-row { margin: 0; }
+.order-notes__counter { margin-left: auto; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+.order-notes__packer-warning { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
+
+/* ── Connection chip (#3670) ───────────────────────────────────────────
+ * A connection's channel as one link: the platform at rest, the connection
+ * name sliding out to the right on hover / keyboard focus. It replaces a
+ * non-clickable `.channel-pill` beside a separate, truncated name link.
+ *
+ * Two boxes, one silhouette. The FACE (dot + platform) is the only thing in
+ * flow, so a row's width never depends on the name. The REVEAL is absolutely
+ * positioned behind the face's right cap and unrolls rightwards with a clip,
+ * so opening it moves nothing - it overlays the neighbouring cell for as long
+ * as the pointer is there. Both share one tint, so the open chip reads as a
+ * single pill that grew, with the face's cap left as a natural seam.
+ *
+ * `isolation` gives the reveal a stacking context of its own to sit BEHIND the
+ * face in; the raised `z-index` on the open state lifts the whole chip above
+ * whatever it overlays. */
+
+/* ── Open: hover or keyboard focus ── */
+
+/* Opening is slower and eased out, so the name reads as unrolling; closing
+ * (the base rule) is quicker, so a pointer sweeping down a column does not
+ * leave a trail of half-shut chips behind it. */
+
+/* Floating slide-out (`floatReveal`): fixed to the viewport so a clipping
+ * ancestor cannot cut it, with the side chosen in script from the free room. */
+/* A transform on the chip would make it the fixed slide-out's containing block, so the
+ * press dip would throw the open slide-out across the screen. */
+
+/* ── Press ── the whole chip dips and the tint deepens, so a click is felt
+ * before the route changes. Scaling the root rather than the face keeps the
+ * face and the reveal moving as one piece. */
+
+/* ── No label known: the name is the face, nothing slides out ── */
+
+/* A connection that did not resolve is a statement of absence, not a name. */
+
+/* ── Name first (#4232) ── the face leads with the connection name the operator
+ * chose and the integration slides out. The label is capped so a long name
+ * cannot widen a column; the full text stays in the accessible name (and the
+ * native title where no slide-out repeats it). */
+
+/* The slide-out now carries the integration, which reads as a platform label
+ * (mono, secondary) rather than as a name. */
+
+/* Static: the face alone, never a link and never wider than at rest. */
+
+/* No hover to open it: show the name statically, joined to the face, rather
+ * than hide it on the one device class that could never reveal it. */
+@media (hover: none) {
+
+  /* The floating variant is placed in script on hover, which never happens here: without this it stays
+     fixed at the screen corner. A touch screen shows the name inline instead. */
+
+  /* Inside the narrow notification panel the extra label has no room: the name on the face is enough. */
+  :is(.release-panel, .whats-new__setup) .connection-chip--float .connection-chip__reveal { display: none; }
+}
+
+/* ── Patterns: entity label (thumb + name + sub-id) ──────────────── */
+
+/* ── Patterns: KPI accent rule on top edge ───────────────────────── */
+
+/* ── Code snippet block (component-author copy-paste) ────────────── */
+.ds-code {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* ── CopyableId (#775) ──────────────────────────────────────────────
+ * Mono identifier + copy button that hides until row-hover. Pairs with
+ * .data-table tbody tr:hover so dense tables stay clean.
+ */
+
+/* ── ConnectionFold (#2094) ──────────────────────────────────────────
+ * The tablet relocation of `ConnectionCell`'s first line. Products, Shipments
+ * and Invoices all declare `hideBelow: 1024` on their Connection column — a
+ * value that fires at `max-width: 1023.98px`, i.e. "desktop only" — so below
+ * that width the fact vanished entirely. Lowering the three thresholds to 768
+ * was the cheaper option and was rejected in #1996: it keeps the column behind
+ * horizontal scroll, and a fact an operator has to scroll sideways to find is
+ * one they stop checking.
+ *
+ * So the fact moves instead, into whichever adjacent cell owns the neighbouring
+ * question — the pattern `.orders-order-channel` (:9013) already established for
+ * the channel pill. Same silhouette as that rule, deliberately: one line,
+ * adornment + name, muted, ellipsising under pressure.
+ *
+ * The visibility switch lives HERE rather than in the components. Its media
+ * query is the exact complement of `.data-table__cell--hide-below-1024`'s
+ * (:2983), so the invariant the design needs — never BOTH — holds at every
+ * width, and between 768px and the breakpoint exactly one is exposed. (Below
+ * 768 `DataTable` swaps to cards and neither renders; a card fold is #2094's
+ * declared out-of-scope.)
+ *
+ * `display: none` rather than `visibility: hidden` for a LAYOUT reason, not an
+ * accessibility one — both drop out of the accessibility tree, but `visibility`
+ * still occupies space, so at desktop width the fold would reserve a phantom
+ * third line inside all three host cells.
+ *
+ * No new token: 6px matches `.connection-cell__line`'s gap, 0.75rem matches
+ * `.orders-cell-sub`, and both colours are existing text tokens. */
+/* `max-width: 100%` is what lets the children's ellipsis fire at all. A column
+ * flex container with `align-items: flex-start` sizes each child to its own
+ * content, so without a cap resolving against a definite width the fold renders
+ * at full intrinsic width and widens the host column instead — the trap this
+ * epic's own carve-out documents ("before capping a cell inside a frozen pane,
+ * check its siblings"). It bites hardest on Products, where the fold sits in a
+ * `stickyLeftColumns` pane and its channel pill alone is ~100px. The hosts
+ * supply the definite width (`.invoice-document-cell` already had one; the other
+ * two gain `min-width: 0` + a child cap below). */
+.conn-fold {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1023.98px) {
+  .conn-fold {
+    display: inline-flex;
+  }
+}
+
+/* Same shape as `.connection-cell__adornment` (:9827) — grouped there rather
+ * than duplicated once the fold shipped. */
+
+/* The fold hosts `ConnectionEntityLabel`, whose name is a link at
+ * `.entity-label__name` (:4325) — reset to the fold's muted scale so it reads as
+ * a relocated sub-line rather than as a second primary label inside the host
+ * cell.
+ *
+ * Size and weight only. Colour is scoped to `--link` deliberately: at (0,2,0)
+ * this selector outranks `--unknown` (:4354) and `--loading` (:4349), both
+ * (0,1,0), so colouring the base would render an UNRESOLVED connection in the
+ * same tone as a resolved one and silently drop the muted signal the desktop
+ * cell keeps. */
+.conn-fold .entity-label__name {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.conn-fold .entity-label__name--link {
+  color: var(--text-secondary);
+}
+
+/* Shortened id, Unknown branch only — see `ConnectionFold`. Never copyable. */
+.conn-fold__id {
+  flex: none;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+/* Status: the dot carries the signal, `title` and an `sr-only` span carry the
+ * word. Same tones as `.connection-cell__status` (:9846), one size smaller
+ * because the fold is a sub-line. */
+.conn-fold__status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.conn-fold__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.conn-fold__status--disabled .conn-fold__status-dot {
+  background: var(--status-disabled-fg);
+}
+
+.conn-fold__status--error .conn-fold__status-dot {
+  background: var(--status-error-fg);
+}
+
+.conn-fold__status--needs_reauth .conn-fold__status-dot {
+  background: var(--status-warning-fg);
+}
+
+/* Shipments' host: the Processor badge with the fold beneath it. Capped for the
+ * same reason `.invoice-document-cell` is (:9596) — an uncapped column flex
+ * container sizes to its content, so the fold's ellipsis could never fire and a
+ * long carrier-connection name would widen the column at exactly the width where
+ * the table is already scrolling. 220px matches `.connection-cell__body`, whose
+ * budget this fold's first line mirrors. */
+.shipments-processor-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.shipments-processor-cell > * {
+  max-width: 100%;
+}
+
+/* Method and Paczkomat folded under the Processor badge (#4044). */
+.shipments-processor-cell__method { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shipments-processor-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* A plain label stacked over a sort button in one header (#4044, Processor over Method). */
+.sortstack__label { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.list-table--fixed .shipment-status-cell__error { max-width: 100%; min-width: 0; }
+.shipments-created { font-size: 0.75rem; white-space: nowrap; }
+.shipments-peek-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.shipment-peek__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.shipment-peek__facts dd { margin: 4px 0 0; }
+.peek-panel__body .shipment-row-detail { padding: 0; }
+
+/* Invoices' Document type cell becomes the tallest thing on the row at tablet
+ * width — Regulatory, Clearance ref. AND Connection are all `hideBelow: 1024`,
+ * so nothing else on the row is multi-line and the two-line Order cell centres
+ * against a three-line neighbour. Per the carve-out's heuristic that is the
+ * align-the-whole-row branch; `td:first-child` (which only topped the checkbox)
+ * was correct only while the identity cell set the height. */
+.invoices-table td {
+  vertical-align: top;
+}
+

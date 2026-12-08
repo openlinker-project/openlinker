@@ -24,19 +24,19 @@
 export const GIFT_AUTOMATION_TRIGGER = 'order.ingested';
 export const GIFT_AUTOMATION_ACTION = 'add-gift';
 
-/** The triggers, in the backend's own declaration order. */
+/** The triggers, in the order the index lists them (the design's own sequence). */
 export const AUTOMATION_TRIGGER_VALUES = [
+  'order.received',
   'order.hold.placed',
   'order.hold.released',
   'order.on_hold_for',
   'order.dispatch_deadline_near',
   'order.packed',
+  'order.shipped',
+  'order.document_issued',
   'return.received',
   'return.disposed',
   'inventory.reservation_shortfall',
-  'order.received',
-  'order.shipped',
-  'order.document_issued',
 ] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGER_VALUES)[number];
 
@@ -106,6 +106,11 @@ export interface AutomationTriggerVocabulary {
   configKey: string | null;
   legalActions: string[];
   legalConditionFields: string[];
+  /**
+   * Whether anything in this build raises the event. A rule on a trigger that is
+   * not emitted saves and never runs, which the UI says (#4408).
+   */
+  emitted: boolean;
 }
 
 export interface AutomationVocabulary {
@@ -119,6 +124,8 @@ export interface AutomationVocabulary {
   stepStatuses: string[];
   nonFiringReasons: string[];
   conditionOutcomes: string[];
+  /** Closed machine reasons a step carries as `reasonCode` (#4417). */
+  stepReasonCodes: string[];
 }
 
 export interface AutomationTriggerSummary {
@@ -152,6 +159,13 @@ export interface AutomationRule {
   moneyAckAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The newest recorded run. Filled by the rules list only (#4419); null elsewhere. */
+  lastRun: AutomationRuleLastRun | null;
+}
+
+export interface AutomationRuleLastRun {
+  outcome: string;
+  firedAt: string;
 }
 
 /**
@@ -274,6 +288,16 @@ export interface AutomationRun {
   /** The failed run this one retries, or null for an ordinary firing. */
   retryOfRunId: string | null;
   supersededByRetry: boolean;
+  /** The colliding rules of a `blocked` run, names frozen at write time (#4418). */
+  blockedBy: AutomationRunBlockedBy[] | null;
+  /** The number an operator reads: order or return number, resolved at read time (#4416). */
+  subjectReference: string | null;
+}
+
+export interface AutomationRunBlockedBy {
+  ruleId: string;
+  /** Null when that rule was deleted and the run predates the frozen name. */
+  ruleName: string | null;
 }
 
 // ── Dry run (#2366, spec §5.6a) ──────────────────────────────────────────────

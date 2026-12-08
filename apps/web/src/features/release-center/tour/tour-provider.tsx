@@ -3,7 +3,9 @@
  *
  * Owns the tour state (local `useReducer`), navigates with the router to the
  * screen of the current step, and renders the card. Nothing is persisted, so a
- * reload ends the tour by design. Leaving early (Esc or the close button) asks
+ * reload ends the tour by design. Two layouts mount a provider (the app and the
+ * bench), and a walk crosses between them: the state is handed from the one
+ * that unmounts to the one that mounts through a module-level snapshot. Leaving early (Esc or the close button) asks
  * first, in the shared ConfirmDialog; finishing the last step does not. Esc is
  * handled in the capture phase so it only ever reaches the tour and never the
  * dialog or panel underneath, and it steps aside while the confirmation is open
@@ -38,7 +40,19 @@ import { TourContext, type TourController, type TourStepInput } from './tour-con
 import { tourStepsForRequest } from './tour-request-steps';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
 import { resolveTourStop } from './tour-stop';
-import { INITIAL_TOUR_STATE, tourReducer } from './tour-reducer';
+import { INITIAL_TOUR_STATE, tourReducer, type TourState } from './tour-reducer';
+
+/**
+ * The last state of a running walk, and how many providers are mounted. On a layout swap React renders
+ * the new provider before it unmounts the old one, so a provider that starts while another is still
+ * mounted is taking over its walk. One that starts with none mounted (after a sign-out) starts fresh.
+ */
+let handoff: TourState | null = null;
+let mountedProviders = 0;
+
+function initialTourState(): TourState {
+  return mountedProviders > 0 && handoff !== null ? handoff : INITIAL_TOUR_STATE;
+}
 
 export function tourPathFor(step: TourStepInput): string | null {
   return resolveTourStop(step)?.path ?? null;
@@ -106,7 +120,16 @@ function TourLeaveGuard({
 }
 
 export function TourProvider({ children }: PropsWithChildren): ReactElement {
-  const [state, dispatch] = useReducer(tourReducer, INITIAL_TOUR_STATE);
+  const [state, dispatch] = useReducer(tourReducer, undefined, initialTourState);
+  useEffect(() => {
+    handoff = state.active ? state : null;
+  }, [state]);
+  useEffect(() => {
+    mountedProviders += 1;
+    return () => {
+      mountedProviders -= 1;
+    };
+  }, []);
   const navigate = useNavigate();
   const location = useLocation();
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -170,9 +193,13 @@ export function TourProvider({ children }: PropsWithChildren): ReactElement {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [state.active, confirmingLeave, cardModalOpen, requestLeave]);
 
+  const stopPaths = useMemo(
+    () => [...new Set(state.steps.flatMap((step) => tourPathFor(step) ?? []))],
+    [state.steps]
+  );
   const controller = useMemo<TourController>(
-    () => ({ isActive: state.active, start, close }),
-    [state.active, start, close]
+    () => ({ isActive: state.active, stopPaths: state.active ? stopPaths : [], start, close }),
+    [state.active, stopPaths, start, close]
   );
 
   return (

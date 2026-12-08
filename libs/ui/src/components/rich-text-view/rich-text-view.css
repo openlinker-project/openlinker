@@ -1,0 +1,27 @@
+/* rich-text-view: moved verbatim from the app stylesheet, original order kept. */
+.rich-text-view {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  /* Storage keeps `style`; this view strips it (see rich-text-view.tsx). The
+     containment is belt-and-braces for anything a future allowlist lets in. */
+  contain: layout paint;
+}
+.rich-text-view > * + * { margin-top: var(--space-2); }
+.rich-text-view p { margin: 0; }
+.rich-text-view h1 { margin: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: var(--tracking-tight); }
+.rich-text-view h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.rich-text-view h3,
+.rich-text-view h4 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.rich-text-view ul,
+.rich-text-view ol { margin: 0; padding-left: var(--space-5); }
+.rich-text-view li + li { margin-top: var(--space-1); }
+.rich-text-view a { color: var(--text-link); }
+.rich-text-view img { max-width: 100%; height: auto; border-radius: var(--radius-control); }
+.rich-text-view table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+.rich-text-view th,
+.rich-text-view td { border: 1px solid var(--border-subtle); padding: var(--space-1) var(--space-2); text-align: left; }
+.rich-text-view blockquote { margin: 0; padding-left: var(--space-3); border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
+.rich-text-view pre { margin: 0; overflow-x: auto; font-family: var(--font-mono); font-size: 0.75rem; }
+.rich-text-view__empty { margin: 0; font-size: 0.875rem; color: var(--text-muted); }

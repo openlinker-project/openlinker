@@ -140,10 +140,10 @@ export class WebhookController {
         readStringQuery(query),
       );
       if (result !== undefined) {
-        // Handshake echo — verified live against Infakt's own "Zweryfikuj"
-        // button (2026-07-01): it reports "could not verify" on our default
-        // 202, but accepts 200. Every other outcome (route/ignore) keeps the
-        // route's default 202 via @HttpCode above.
+        // A body to send means 200: Infakt's handshake echo reports "could not
+        // verify" on our default 202 (2026-07-01), and Furgonetka verifies a
+        // webhook only on 200 `{"status":"ok"}` (2026-12-07). A provider with
+        // neither keeps the route's default 202 via @HttpCode above.
         res.status(HttpStatus.OK);
       }
       return result;

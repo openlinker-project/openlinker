@@ -10,7 +10,7 @@
 import { createElement, useMemo } from 'react';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { ThemeValues, type Theme } from '../../../shared/theme/theme.types';
-import type { SegmentedSwitchOption } from '../../../shared/ui/segmented-switch';
+import type { SegmentedSwitchOption } from '@openlinker/ui';
 import { ThemeIcon } from '../components/theme-icon';
 
 /** How far each icon twists while pressed: the sun spins, the others tip. */

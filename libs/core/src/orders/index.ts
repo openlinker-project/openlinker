@@ -227,6 +227,17 @@ export type {
   DecidePaymentWritebackInput,
 } from './domain/types/payment-writeback.types';
 export {
+  ShippingNoticeStateValues,
+  SHIPPING_NOTICE_DETAIL_MAX_LENGTH,
+  readShippingNotice,
+  truncateShippingNoticeDetail,
+} from './domain/types/shipping-notice.types';
+export type {
+  ShippingNotice,
+  ShippingNoticeEntry,
+  ShippingNoticeState,
+} from './domain/types/shipping-notice.types';
+export {
   decideBuyerEmail,
   BUYER_EMAIL_SUPPRESSION_MESSAGE,
 } from './domain/domain-services/buyer-email-gate.domain-service';
@@ -590,6 +601,7 @@ export type {
   OrderLifecycleRelayResult,
   OrderLifecycleRelayTargetResult,
 } from './application/interfaces/order-lifecycle-relay.service.interface';
+export type { IOrderShippingNoticeService } from './application/interfaces/order-shipping-notice.service.interface';
 export type {
   IPaymentWritebackService,
   PlanPaymentWritebackInput,

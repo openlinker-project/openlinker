@@ -10,22 +10,41 @@
  *
  * @module apps/api/src/bench/http/dto
  */
+import { DEFAULT_PACK_POLICY } from '@openlinker/oms';
+
 import type {
+  BenchPackingPolicyView,
   BenchParcelRouteView,
   BenchParcelView,
 } from '../../application/types/bench-parcel.types';
-import type { BenchParcelResponseDto, BenchParcelRouteResponseDto } from './bench-parcel-response.dto';
+import type {
+  BenchChannelResponseDto,
+  BenchPackingPolicyResponseDto,
+  BenchParcelResponseDto,
+  BenchParcelRouteResponseDto,
+} from './bench-parcel-response.dto';
+import type { BenchChannelView } from '../../application/types/bench-channel.types';
 
 export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseDto {
   return {
     workId: view.workId,
     version: view.version,
+    orderId: view.orderId,
     orderReference: view.orderReference,
     buyerName: view.buyerName,
     totalAmount: view.totalAmount,
     currency: view.currency,
     carrierName: view.carrierName,
     route: toRouteResponseDto(view.route),
+    channel: toChannelResponseDto(view.channel),
+    channels: (view.channels ?? []).map((entry) => ({
+      connectionId: entry.connectionId,
+      role: entry.role,
+      state: entry.state,
+      at: entry.at,
+    })),
+    isGiftOrder: view.isGiftOrder ?? false,
+    packingPolicy: toPackingPolicyResponseDto(view.packingPolicy),
     assignedToUserId: view.assignedToUserId,
     dispatchByAt: view.dispatchByAt,
     parcelIndex: view.parcelIndex,
@@ -38,8 +57,10 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
         : { takeOut: view.sourceChange.takeOut.map((entry) => ({ ...entry })) },
     closedAt: view.closedAt,
     packedByUserId: view.packedByUserId,
+    packedByName: view.packedByName ?? null,
     invoicePrintedAt: view.invoicePrintedAt,
     labelPrintedAt: view.labelPrintedAt,
+    slipPrintedAt: view.slipPrintedAt ?? null,
     completedAt: view.completedAt,
     lines: view.lines.map((line) => ({
       workLineId: line.workLineId,
@@ -55,12 +76,18 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
       imageUrl: line.imageUrl,
       attributes: line.attributes,
       binCode: line.binCode,
+      packingSteps: line.packingSteps.map((step) => ({
+        index: step.index,
+        text: step.text,
+        tickedAt: step.tickedAt,
+      })),
       weightGrams: line.weightGrams,
       lengthMm: line.lengthMm,
       widthMm: line.widthMm,
       heightMm: line.heightMm,
     })),
     buyerNote: view.buyerNote,
+    buyerNoteAt: view.buyerNoteAt,
     hasBuyerNote: view.hasBuyerNote,
     buyerNoteAcknowledgedAt: view.buyerNoteAcknowledgedAt,
     buyerNoteAcknowledgedByUserId: view.buyerNoteAcknowledgedByUserId,
@@ -95,5 +122,36 @@ function toRouteResponseDto(
     fromRule: route.fromRule,
     processorAvailable: route.processorAvailable,
     methodLabel: route.methodLabel,
+  };
+}
+
+/**
+ * Optional on the input for the same reason `route` is: a cached shape from
+ * before #4367 carries no `channel` key at all, and that must serialise as an
+ * explicit `null`.
+ */
+export function toChannelResponseDto(
+  channel: BenchChannelView | null | undefined
+): BenchChannelResponseDto | null {
+  if (!channel) return null;
+  return {
+    connectionId: channel.connectionId,
+    name: channel.name,
+    platformType: channel.platformType,
+  };
+}
+
+/**
+ * Field by field. A view built before #4394 carries no `packingPolicy`, which
+ * must serialise as the defaults rather than throw on a property read.
+ */
+function toPackingPolicyResponseDto(
+  policy: BenchPackingPolicyView | undefined
+): BenchPackingPolicyResponseDto {
+  return {
+    doneCheck: policy?.doneCheck ?? DEFAULT_PACK_POLICY.doneCheck,
+    afterDone: policy?.afterDone ?? DEFAULT_PACK_POLICY.afterDone,
+    shelf: policy?.shelf ?? DEFAULT_PACK_POLICY.shelf,
+    labelAtAcceptance: policy?.labelAtAcceptance ?? false,
   };
 }

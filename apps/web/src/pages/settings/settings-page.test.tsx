@@ -150,6 +150,30 @@ describe('SettingsPage', () => {
     ).toBeInTheDocument();
   });
 
+  /**
+   * #4387 - same reasoning as the Who decides tile above: an operator and a
+   * viewer can read connections, so they can read the packing rules; the write
+   * controls inside the page are what `connections:write` gates.
+   */
+  it('always renders the Packing tile, including for a viewer session', async () => {
+    renderWithProviders(<SettingsPage />, {
+      sessionAdapter: createAuthenticatedSessionAdapter({
+        id: 'user_3',
+        username: 'viewer',
+        email: 'viewer2@example.com',
+        role: 'viewer',
+        permissions: [],
+        analyticsConsent: true,
+      }),
+    });
+
+    expect(await screen.findByText('viewer2@example.com')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open the packing rules' })).toHaveAttribute(
+      'href',
+      '/settings/packing/rules',
+    );
+  });
+
   describe('with the OMS routing UI flag on (#3634)', () => {
     beforeEach(() => {
       vi.stubEnv('VITE_OL_OMS_ROUTING_UI_ENABLED', 'true');

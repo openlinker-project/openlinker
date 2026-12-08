@@ -15,7 +15,7 @@
  * @module apps/web/src/features/orders/lib
  */
 import type { ParsedOrderInvoice, PaymentStatus } from '../api/order-snapshot.schema';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import {
   formatPlural,
   getLocale,

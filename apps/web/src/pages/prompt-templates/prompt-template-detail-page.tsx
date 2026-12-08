@@ -18,18 +18,10 @@ import {
   useMessages,
   usePlural,
 } from '../../shared/i18n';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
+import { Alert, Button, ConfirmDialog, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useMediaQuery } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { DesktopOnlyBanner } from '../../shared/ui/desktop-only-banner';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { KeyValueList } from '../../shared/ui/key-value-list';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Tabs, TabsList, TabsContent, TabsTrigger } from '../../shared/ui/tabs';
-import { Textarea } from '../../shared/ui/textarea';
 import { useToast } from '../../shared/ui/toast-provider';
-import { useMediaQuery } from '../../shared/ui/use-media-query';
 import { usePromptTemplateQuery } from '../../features/prompt-templates/hooks/use-prompt-template-query';
 import { usePromptTemplateVersionsQuery } from '../../features/prompt-templates/hooks/use-prompt-template-versions-query';
 import {

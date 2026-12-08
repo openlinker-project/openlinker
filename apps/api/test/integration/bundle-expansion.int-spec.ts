@@ -136,7 +136,12 @@ describe('Bundle expansion, from definition to decrement (#3607)', () => {
     );
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  // Reset after each test as well, so this spec's orders never reach the next spec file
+  // that shares the harness (order-dispatch-sla read them as its own).
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await resetTestHarness();
+  });
 
   async function seedOrder(): Promise<void> {
     const repo = harness.getDataSource().getRepository(OrderRecordOrmEntity);

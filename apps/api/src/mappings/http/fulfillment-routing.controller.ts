@@ -30,6 +30,8 @@ import {
   IncompatibleProcessorException,
   DuplicateRoutingRuleException,
   InvalidParcelProfileException,
+  UnknownProviderServiceException,
+  ProviderServiceCatalogUnavailableException,
 } from '@openlinker/core/mappings';
 import { UpsertRoutingRulesDto } from './dto/upsert-routing-rules.dto';
 import { RoutingRuleResponseDto } from './dto/routing-rule-response.dto';
@@ -83,10 +85,17 @@ export class FulfillmentRoutingController {
   @ApiOperation({ summary: 'Replace all fulfillment-routing rules for a source connection' })
   @ApiParam({ name: 'connectionId', type: String })
   @ApiResponse({ status: 200, type: [RoutingRuleResponseDto] })
-  @ApiResponse({ status: 400, description: 'Incompatible processor or duplicate method' })
+  @ApiResponse({
+    status: 400,
+    description: 'Incompatible processor, duplicate method, or a provider service outside the catalog',
+  })
   @ApiResponse({ status: 404, description: 'Connection not found' })
   @ApiResponse({ status: 409, description: 'Connection disabled' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({
+    status: 502,
+    description: "A new or changed provider service could not be checked: the processor's catalog read failed",
+  })
   async replaceRules(
     @Param('connectionId') connectionId: string,
     @Body() dto: UpsertRoutingRulesDto,
@@ -123,6 +132,22 @@ export class FulfillmentRoutingController {
       return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PARCEL_PROFILE_INVALID', error.message, {
         sourceDeliveryMethodId: error.sourceDeliveryMethodId,
       });
+    }
+    if (error instanceof UnknownProviderServiceException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PROVIDER_SERVICE_UNKNOWN', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+        processorConnectionId: error.processorConnectionId,
+        providerServiceId: error.providerServiceId,
+      });
+    }
+    if (error instanceof ProviderServiceCatalogUnavailableException) {
+      // The provider's words are logged by the service, never echoed here.
+      return codedHttpError(
+        HttpStatus.BAD_GATEWAY,
+        'SHIPPING_SERVICE_CATALOG_FAILED',
+        'Shipping provider failed to list its services',
+        { connectionId: error.processorConnectionId },
+      );
     }
     return error instanceof Error ? error : new Error(String(error));
   }

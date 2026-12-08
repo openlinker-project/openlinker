@@ -463,6 +463,7 @@ export class FulfillmentWorklistService implements IFulfillmentWorklistService {
       packedByUserId: work.packedByUserId,
       invoicePrintedAt: work.invoicePrintedAt,
       labelPrintedAt: work.labelPrintedAt,
+      slipPrintedAt: work.slipPrintedAt ?? null,
       completedAt: work.completedAt,
       completedByUserId: work.completedByUserId,
       buyerNoteAcknowledgedAt: work.buyerNoteAcknowledgedAt,

@@ -31,8 +31,9 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import type { ReactElement } from 'react';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { useState, type ReactElement } from 'react';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import { TimeDisplay } from '@openlinker/ui';
 import type { TimelineEvent } from './order-activity-timeline';
 
 const TONE_CLASS: Record<TimelineEvent['tone'], string> = {
@@ -42,6 +43,9 @@ const TONE_CLASS: Record<TimelineEvent['tone'], string> = {
   warning: 'order-activity__dot--warning',
   conflict: 'order-activity__dot--conflict',
 };
+
+/** Latest events rendered before 'show earlier'. */
+const TIMELINE_CAP = 20;
 
 interface ActivityTimelineListProps {
   events: TimelineEvent[];
@@ -53,9 +57,20 @@ export function ActivityTimelineList({
   events,
   ariaLabel,
 }: ActivityTimelineListProps): ReactElement {
+  const copy = useMessages('orders').activityTimeline;
+  const [expanded, setExpanded] = useState(false);
+  // The list is an authored narrative (oldest first), so the cap keeps the TAIL.
+  const capped = !expanded && events.length > TIMELINE_CAP;
+  const shown = capped ? events.slice(events.length - TIMELINE_CAP) : events;
   return (
+    <>
+    {capped ? (
+      <button type="button" className="button button--ghost button--sm" onClick={() => setExpanded(true)}>
+        {interpolate(copy.showEarlier, { count: events.length - TIMELINE_CAP })}
+      </button>
+    ) : null}
     <ol className="order-activity" aria-label={ariaLabel}>
-      {events.map((event) => (
+      {shown.map((event) => (
         <li key={event.id} className="order-activity__item">
           <span className={`order-activity__dot ${TONE_CLASS[event.tone]}`} aria-hidden="true" />
           <div className="order-activity__body">
@@ -78,5 +93,6 @@ export function ActivityTimelineList({
         </li>
       ))}
     </ol>
+    </>
   );
 }

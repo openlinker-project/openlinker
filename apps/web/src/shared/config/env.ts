@@ -12,7 +12,9 @@ const envSchema = z.object({
 
 export const env = envSchema.parse({
   VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000',
-  VITE_APP_ENV: import.meta.env.VITE_APP_ENV ?? 'development',
+  // `||`, not `??`: a blank Docker build arg arrives as "", which must fall back
+  // to the default rather than fail the min(1) check at app start (#4432).
+  VITE_APP_ENV: import.meta.env.VITE_APP_ENV || 'development',
   // Used only when the browser asks for no shipped language (#3890); English is
   // the last resort. `||`, not `??`: a blank build arg or `.env` line arrives as
   // '' and must mean "unset".

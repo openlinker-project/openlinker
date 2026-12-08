@@ -22,10 +22,7 @@
  *
  * @module apps/web/src/features/allegro/lib
  */
-import type {
-  StructuredError,
-  StructuredErrorTranslation,
-} from '../../../shared/ui/structured-error-list';
+import type { StructuredError, StructuredErrorTranslation } from '@openlinker/ui';
 import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 
 type Translator = (error: StructuredError) => StructuredErrorTranslation;

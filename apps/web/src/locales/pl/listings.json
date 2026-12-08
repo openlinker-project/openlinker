@@ -289,6 +289,7 @@
       "errors": "Błędy",
       "noErrors": "Nie zapisano szczegółów błędu.",
       "offer": "Oferta",
+      "showMoreErrors": "Pokaż więcej błędów ({count})",
       "status": "Status",
       "title": "Szczegóły błędu rekordu",
       "updated": "Zmieniono"
@@ -463,6 +464,19 @@
       }
     },
     "erli": {
+      "missingCategoryParameters": {
+        "listDetail": "Erli przyjmuje kategorię tylko z tymi polami. Wybierz parametr, żeby przejść do jego pola.",
+        "listTitle": {
+          "few": "Erli potrzebuje {n} parametrów kategorii, zanim oferta będzie do kupienia:",
+          "many": "Erli potrzebuje {n} parametrów kategorii, zanim oferta będzie do kupienia:",
+          "one": "Erli potrzebuje {n} parametru kategorii, zanim oferta będzie do kupienia:",
+          "other": "Erli potrzebuje {n} parametru kategorii, zanim oferta będzie do kupienia:"
+        },
+        "notCheckedDetail": "Erli przyjmuje kategorię tylko wtedy, gdy są uzupełnione. Lista pojawi się w edytorze, gdy wczytają się parametry kategorii.",
+        "notCheckedTitle": "Erli potrzebuje wymaganych parametrów tej kategorii, zanim oferta będzie do kupienia.",
+        "notLoadedDetail": "Dlatego OpenLinker nie wie, których brakuje. Wczytaj parametry ponownie albo wybierz kategorię jeszcze raz.",
+        "notLoadedTitle": "Erli wymaga parametrów tej kategorii, ale nie udało się wczytać ich listy."
+      },
       "missingImage": {
         "detail": "Erli wymaga co najmniej jednego. Dodaj je w sekcji zdjęć.",
         "title": "Ta oferta nie ma zdjęcia."
@@ -759,6 +773,7 @@
       "manualLabel": "ID kategorii w serwisie {platform}",
       "manualPlaceholder": "np. 12345",
       "notSet": "Nieustawiona",
+      "pathNotSynced": "ścieżka nie jest jeszcze zsynchronizowana",
       "requiredAria": "Kategoria jest wymagana",
       "requiredTooltip": "Kategoria jest wymagana. Wybierz ją przyciskiem zmiany.",
       "setAction": "ustaw kategorię ↱",
@@ -838,6 +853,8 @@
       "inheritHint": "Wszystko dziedziczy z bazy. Nadpisuj tylko parametry, które różnią się dla tego wariantu.",
       "loadFailed": "Nie udało się wczytać parametrów kategorii. Nadal możesz zapisać - oferta może zostać odrzucona w tle, jeśli brakuje wymaganych parametrów.",
       "loading": "Wczytywanie parametrów kategorii…",
+      "missingReason": "{platform} potrzebuje tych wartości, zanim oferta będzie do kupienia.",
+      "missingReasonCategory": "{platform} wymaga ich w kategorii „{category}”, zanim oferta będzie do kupienia.",
       "noneRequired": "Ta kategoria nie wymaga parametrów.",
       "ownCategoryHint": "Ustalone z własnej kategorii tego wariantu.",
       "prefilled": "Wypełniono z atrybutów wariantu - zapisz, aby zachować.",
@@ -1217,6 +1234,7 @@
       "collapseVariants": "Zwiń warianty {name}",
       "edit": "Edytuj",
       "expandVariants": "Rozwiń warianty {name}",
+      "fix": "Popraw",
       "includeAllVariants": "Uwzględnij wszystkie warianty {name}",
       "includeVariant": "Uwzględnij {label}",
       "loading": "Wczytywanie…",
@@ -1225,6 +1243,7 @@
       "noVariants": "brak wariantów",
       "perVariant": "dla wariantu",
       "productFallback": "produkt",
+      "showMoreVariants": "Pokaż więcej wariantów ({count})",
       "variantCount": {
         "few": "{n} warianty",
         "many": "{n} wariantów",
@@ -1232,6 +1251,24 @@
         "other": "{n} wariantu"
       },
       "zoomImage": "Powiększ zdjęcie {name}"
+    },
+    "status": {
+      "errorsLabel": {
+        "few": "{n} błędy blokują tę ofertę",
+        "many": "{n} błędów blokuje tę ofertę",
+        "one": "{n} błąd blokuje tę ofertę",
+        "other": "{n} błędu blokuje tę ofertę"
+      },
+      "errorsTitle": "Co blokuje tę ofertę",
+      "fix": "Popraw",
+      "markLabel": "{summary}: {causes}",
+      "warningsLabel": {
+        "few": "{n} rzeczy do sprawdzenia",
+        "many": "{n} rzeczy do sprawdzenia",
+        "one": "{n} rzecz do sprawdzenia",
+        "other": "{n} rzeczy do sprawdzenia"
+      },
+      "warningsTitle": "Warto sprawdzić przed publikacją"
     },
     "sticky": {
       "missingLabel": "Do poprawy",
@@ -1579,6 +1616,13 @@
   "categoryParametersStep": {
     "autoFilled": "Wypełniono automatycznie z danych wariantu",
     "filteredByParent": "Filtrowane według nadrzędnego: dostępne {visible} z {total} opcji",
+    "missingCount": {
+      "few": "{n} brakujące pola",
+      "many": "{n} brakujących pól",
+      "one": "{n} brakujące pole",
+      "other": "{n} brakującego pola"
+    },
+    "missingRequired": "Wymagane do publikacji",
     "optional": "Opcjonalne",
     "pickPlaceholder": "Wybierz: {name}",
     "rangeFrom": "{name} od",
@@ -1729,6 +1773,7 @@
   },
   "erliOfferValidation": {
     "blockers": {
+      "missingCategoryParameters": "brak parametrów kategorii",
       "noImage": "brak zdjęcia"
     }
   },
@@ -2561,6 +2606,7 @@
         "one": "w toku: {n}",
         "other": "w toku: {n}"
       },
+      "showMore": "Pokaż więcej ({count})",
       "title": "Publikacja zbiorcza"
     },
     "single": {

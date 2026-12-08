@@ -10,7 +10,7 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';
@@ -299,8 +299,9 @@ export function useProductCells() {
   );
 
   const renderCoveragePills = useCallback(
-    (product: Product): ReactNode => (
+    (product: Product, layout: 'chips' | 'accordion' = 'chips'): ReactNode => (
       <ListingsCoveragePills
+        layout={layout}
         coverage={product.listingsCoverage}
         variantCount={product.variantCount ?? 0}
         connections={coveragePillConnections}
@@ -345,7 +346,7 @@ export function useProductCells() {
       price: formatPrice(product.price, product.currency, copy.price.currencyUnknown, format),
       stockBadge: renderStockBadge(product),
       stock: renderStockCell(product),
-      listings: renderCoveragePills(product),
+      listings: renderCoveragePills(product, 'accordion'),
       taxRate: (
         <>
           <ProductTaxRateBadge product={product} />

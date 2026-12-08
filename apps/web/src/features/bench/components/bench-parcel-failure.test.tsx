@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../../shared/api/api-error';
+import { getMessages } from '../../../shared/i18n';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
@@ -21,14 +22,25 @@ import type {
   BenchParcelLine,
   BenchVerificationResult,
 } from '../api/bench-parcel.types';
-import {
-  resetBenchAudioForTests,
-  SCAN_SOUND_PATTERNS,
-  soundsDistinguishable,
-} from '../lib/bench-scan-sound';
+import { resetBenchAudioForTests } from '../lib/bench-scan-sound';
 import { resetGestureLogForTests } from '../lib/scanner-gesture-log';
 import { dispatchScannerBurst } from '../lib/scanner-burst.test-helper';
 import { BenchParcelView } from './bench-parcel';
+
+// Copy comes from the catalogue, so a wording change does not break what these tests pin.
+const benchCopy = getMessages('bench');
+const answerCopy = benchCopy.stage.answer;
+const connectivityCopy = benchCopy.connectivity.connectivity;
+/** The literal text of a `{placeholder}` template before its first placeholder. */
+const lead = (template: string): string => template.split('{')[0];
+
+/** Wait until the stage's answer row says `text`, and hand the row back. */
+async function answerSays(text: string): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(screen.getByTestId('bench-answer')).toHaveTextContent(text);
+  });
+  return screen.getByTestId('bench-answer');
+}
 
 function scan(value: string): void {
   act(() => {
@@ -67,6 +79,7 @@ function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
     currency: null,
     carrierName: null,
     route: null,
+    packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
     dispatchByAt: null,
     parcelIndex: 1,
     parcelTotal: 2,
@@ -139,6 +152,13 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve };
 }
 
+/**
+ * A second line still to scan. A box whose every line is full has no stage, so
+ * no answer row: fixtures that fill the mug keep this one open to keep the
+ * stage (and the answer under test) on screen.
+ */
+const openLine = line({ workLineId: 'wl-2', name: 'Tea towel', sku: 'TT-1', ean: '5900000000017' });
+
 function verified(over: Partial<BenchVerificationResult> = {}): BenchVerificationResult {
   return {
     outcome: 'verified',
@@ -187,10 +207,8 @@ describe('bench under failure (#2421)', () => {
       // The gesture is out and unanswered. The count is the SERVER's, so it has
       // not moved, and the badge still says the line is not scanned.
       await screen.findByTestId('bench-parcel-line-pending');
-      const row = screen.getByTestId('bench-parcel-line');
-      expect(within(row).getByText('0 of 1')).toBeInTheDocument();
-      expect(row.textContent).toContain('Not scanned yet');
-      expect(row.textContent).not.toContain('Verified');
+      const row = screen.getByTestId('bench-box-line');
+      expect(row.textContent).toContain('0/1');
     });
 
     it('should say plainly that the scan is on its way', async () => {
@@ -204,11 +222,11 @@ describe('bench under failure (#2421)', () => {
       // reads from. Neither is a spinner: a spinner says "busy", not "your last
       // scan is the thing that is busy".
       expect(await screen.findByTestId('bench-parcel-line-pending')).toHaveTextContent(
-        /sent - waiting for the system/i
+        benchCopy.parcel.inFlight.sent
       );
       await waitFor(() => {
         expect(screen.getByTestId('bench-parcel-announcer').textContent).toMatch(
-          /sent\. Waiting for the system\./i
+          benchCopy.parcel.inFlight.sentAnnouncement.replace('{name}', 'Ceramic mug, matte white, 350 ml')
         );
       });
     });
@@ -303,7 +321,7 @@ describe('bench under failure (#2421)', () => {
         .fn()
         .mockReturnValueOnce(first.promise)
         .mockReturnValueOnce(second.promise);
-      mount(parcel(), { verifyUnit });
+      mount(parcel({ lines: [line(), openLine] }), { verifyUnit });
       await screen.findByTestId('bench-parcel');
 
       scan('5901234123457');
@@ -313,19 +331,41 @@ describe('bench under failure (#2421)', () => {
       });
 
       await act(async () => {
-        second.resolve(verified());
+        second.resolve(verified({ parcel: parcel({ version: 5, lines: [line({ verifiedQuantity: 1 }), openLine] }) }));
         await Promise.resolve();
       });
       await act(async () => {
         first.resolve({
           outcome: 'refused',
           reason: 'over-packed',
-          parcel: parcel({ version: 6, lines: [line({ verifiedQuantity: 2 })] }),
+          parcel: parcel({ version: 6, lines: [line({ verifiedQuantity: 2 }), openLine] }),
         });
         await Promise.resolve();
       });
 
-      expect(await screen.findByText(/The count stayed at 2/i)).toBeInTheDocument();
+      expect(await answerSays(lead(answerCopy.tooMany))).toHaveTextContent('Ceramic mug');
+    });
+
+    it('should resend the SAME gesture id when the same line is scanned again after an unanswered scan (#4351)', async () => {
+      const verifyUnit = vi
+        .fn()
+        // A gateway timeout: nothing says whether the unit was saved, yet the bench
+        // is not out of touch (a network failure would refuse the rescan outright).
+        .mockRejectedValueOnce(new ApiError('Gateway Timeout', 504, null))
+        .mockResolvedValue({ outcome: 'verified', parcel: parcel({ version: 2 }) });
+      mount(parcel(), { verifyUnit });
+      await screen.findByTestId('bench-parcel');
+
+      scan('5901234123457');
+      await answerSays(answerCopy.unansTitle);
+      scan('5901234123457');
+
+      await waitFor(() => {
+        expect(verifyUnit).toHaveBeenCalledTimes(2);
+      });
+      const firstId = (verifyUnit.mock.calls[0] as [string, { gestureId: string }])[1].gestureId;
+      const secondId = (verifyUnit.mock.calls[1] as [string, { gestureId: string }])[1].gestureId;
+      expect(secondId).toBe(firstId);
     });
 
     it('should say a scan with NO answer is not counted, and name which one', async () => {
@@ -334,13 +374,14 @@ describe('bench under failure (#2421)', () => {
 
       scan('5901234123457');
 
-      const alert = await screen.findByText(/That scan has no answer yet/i);
-      expect(alert).toBeInTheDocument();
+      const answer = await answerSays(answerCopy.unansTitle);
       // Names the ITEM. With several gestures in flight a bare "that did not go
       // through" leaves the packer unable to tell which — the state H2 forbids.
-      expect(screen.getByRole('alert').textContent).toContain('Ceramic mug');
-      expect(screen.getByRole('alert').textContent).toMatch(/It is not counted/i);
-      expect(screen.getByRole('alert').textContent).toMatch(/never counted twice/i);
+      // And it sends the packer to the counter before any rescan (#4351).
+      expect(answer).toHaveTextContent('Ceramic mug');
+      expect(answer).toHaveTextContent(
+        answerCopy.unansSub.replace('{name}', 'Ceramic mug, matte white, 350 ml')
+      );
     });
 
     it('should NOT let an older answer lower a count a newer answer already raised', async () => {
@@ -373,7 +414,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
       await waitFor(() => {
-        expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
+        expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
       });
 
       // …then the older one, carrying the lower version.
@@ -384,8 +425,8 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).queryByText('1 of 2')).toBeNull();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
+      expect(screen.getByTestId('bench-box-line').textContent).not.toContain('1/2');
     });
 
     it('should NOT let a stale POLL overwrite a newer verification (#2905)', async () => {
@@ -419,9 +460,7 @@ describe('bench under failure (#2421)', () => {
 
       scan('5901234123457');
       await waitFor(() => {
-        expect(
-          within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')
-        ).toBeInTheDocument();
+        expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
       });
 
       // …and only now does the older read answer, carrying the lower version.
@@ -435,10 +474,8 @@ describe('bench under failure (#2421)', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-      expect(
-        within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')
-      ).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).queryByText('0 of 2')).toBeNull();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
+      expect(screen.getByTestId('bench-box-line').textContent).not.toContain('0/2');
     });
 
     it('should NOT announce an older answer\'s count after a newer one (#2905)', async () => {
@@ -490,25 +527,27 @@ describe('bench under failure (#2421)', () => {
       // last: the packer must be left reading the refusal for the item still in
       // their hand, not the one they already put down.
       const slowRefusal = deferred<BenchVerificationResult>();
-      mount(parcel(), { verifyUnit: vi.fn().mockReturnValue(slowRefusal.promise) });
+      mount(parcel({ lines: [line(), openLine] }), {
+        verifyUnit: vi.fn().mockReturnValue(slowRefusal.promise),
+      });
       await screen.findByTestId('bench-parcel');
 
       scan('5901234123457'); // gesture 1 — will be refused, slowly
       scan('4006381333931'); // gesture 2 — wrong item, refused in the browser
 
-      await screen.findByText(/does not belong in this box/i);
+      await answerSays(answerCopy.wrongTitle);
 
       await act(async () => {
         slowRefusal.resolve({
           outcome: 'refused',
           reason: 'over-packed',
-          parcel: parcel({ version: 5, lines: [line({ verifiedQuantity: 2 })] }),
+          parcel: parcel({ version: 5, lines: [line({ verifiedQuantity: 2 }), openLine] }),
         });
         await Promise.resolve();
       });
 
-      expect(screen.getByText(/does not belong in this box/i)).toBeInTheDocument();
-      expect(screen.queryByText(/The count stayed at 2/i)).toBeNull();
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(answerCopy.wrongTitle);
+      expect(screen.getByTestId('bench-answer')).not.toHaveTextContent(lead(answerCopy.tooMany));
     });
 
     it('should NOT let an older success erase a newer refusal', async () => {
@@ -521,14 +560,14 @@ describe('bench under failure (#2421)', () => {
       scan('5901234123457'); // gesture 1 — accepted, but slowly
       scan('4006381333931'); // gesture 2 — wrong item, refused in the browser
 
-      await screen.findByText(/does not belong in this box/i);
+      await answerSays(answerCopy.wrongTitle);
 
       await act(async () => {
         slowAccept.resolve(verified());
         await Promise.resolve();
       });
 
-      expect(screen.getByText(/does not belong in this box/i)).toBeInTheDocument();
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(answerCopy.wrongTitle);
     });
   });
 
@@ -550,8 +589,8 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      expect(await screen.findByText(/cannot reach OpenLinker/i)).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).getByText('1 of 2')).toBeInTheDocument();
+      expect(await screen.findByTestId('bench-offline-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
 
     it('should say plainly that it cannot reach OpenLinker, and that nothing was lost', async () => {
@@ -563,9 +602,13 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      const banner = await screen.findByText(/This bench cannot reach OpenLinker/i);
-      expect(banner).toBeInTheDocument();
-      expect(screen.getByText(/nothing you scanned has been lost/i)).toBeInTheDocument();
+      const banner = await screen.findByTestId('bench-offline-banner');
+      // Says nothing already counted is lost, whichever of the two outages it is.
+      expect(
+        [connectivityCopy.linkDown.detail, connectivityCopy.serverUnreachable.detail].some((detail) =>
+          (banner.textContent ?? '').includes(detail)
+        )
+      ).toBe(true);
       // Never "you are offline": one failed request establishes nothing about
       // the packer's own network.
       expect(document.body.textContent).not.toMatch(/you are offline/i);
@@ -580,14 +623,14 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByTestId('bench-offline-banner');
 
       scan('5901234123457');
 
       // Refused, said so, and nothing sent. The scanner stays ATTACHED while
       // out of touch precisely so this can happen — detaching the listener
       // would swallow the gesture instead of refusing it.
-      expect(await screen.findByText(/Not counted - the bench cannot reach/i)).toBeInTheDocument();
+      await answerSays(benchCopy.parcel.unreachable.refusedTitle);
       expect(verifyUnit).not.toHaveBeenCalled();
     });
 
@@ -600,13 +643,16 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByTestId('bench-offline-banner');
 
       // Shown-and-refused, not hidden: a control that vanishes reads as a
       // missing feature and the packer hunts for it.
-      const confirm = await screen.findByRole('button', { name: /confirm this item/i });
+      // The scan line's own confirm; the box row's is refused out loud on press instead.
+      const confirm = within(screen.getByTestId('bench-scan-line')).getByRole('button', {
+        name: new RegExp(`^${benchCopy.stage.scan.confirm}`, 'i'),
+      });
       expect(confirm).toBeDisabled();
-      expect(screen.getByText(/Not while the bench is out of touch/i)).toBeInTheDocument();
+      expect(confirm).toHaveAttribute('title', benchCopy.stage.scan.offHint);
       await user.click(confirm);
     });
 
@@ -631,7 +677,7 @@ describe('bench under failure (#2421)', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByTestId('bench-offline-banner');
 
       fail = false;
       await act(async () => {
@@ -641,7 +687,7 @@ describe('bench under failure (#2421)', () => {
       });
 
       await waitFor(() => {
-        expect(screen.queryByText(/This bench cannot reach OpenLinker/i)).toBeNull();
+        expect(screen.queryByTestId('bench-offline-banner')).toBeNull();
       });
     });
 
@@ -654,9 +700,9 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByTestId('bench-offline-banner');
       scan('5901234123457');
-      await screen.findByText(/Not counted - the bench cannot reach/i);
+      await answerSays(benchCopy.parcel.unreachable.refusedTitle);
 
       // Coming back must not replay it. A queue would have to decide who a
       // replayed gesture is attributed to on a shared roaming terminal, and
@@ -666,7 +712,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
       await waitFor(() => {
-        expect(screen.queryByText(/This bench cannot reach OpenLinker/i)).toBeNull();
+        expect(screen.queryByTestId('bench-offline-banner')).toBeNull();
       });
 
       expect(verifyUnit).not.toHaveBeenCalled();
@@ -679,13 +725,13 @@ describe('bench under failure (#2421)', () => {
       // Silencing the bench must not silence the screen. Compared as markup
       // rather than by reading a flag, so a future tint or badge keyed on the
       // mute fails here.
-      const full = parcel({ lines: [line({ verifiedQuantity: 2 })] });
+      const full = parcel({ lines: [line({ verifiedQuantity: 2 }), openLine] });
 
       const loud = mount(full);
       await screen.findByTestId('bench-parcel');
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
-      const loudMarkup = screen.getByRole('alert').outerHTML;
+      await answerSays(lead(answerCopy.tooMany));
+      const loudMarkup = screen.getByTestId('bench-answer').outerHTML;
       loud.unmount();
 
       resetGestureLogForTests();
@@ -694,77 +740,9 @@ describe('bench under failure (#2421)', () => {
       mount(full);
       await screen.findByTestId('bench-parcel');
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
+      await answerSays(lead(answerCopy.tooMany));
 
-      expect(screen.getByRole('alert').outerHTML).toBe(loudMarkup);
-    });
-
-    it('should offer a control that silences the sound and nothing else', async () => {
-      const user = userEvent.setup();
-      mount(parcel());
-      await screen.findByTestId('bench-parcel');
-
-      // The control's accessible name is the ACTION and the state is separate
-      // text beside it. Deliberately not `aria-pressed` on an action-named
-      // button — "Turn the sound off, toggle button, pressed" reads as though
-      // off were already selected.
-      expect(screen.getByText(/^Sound on$/)).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /turn the sound off/i }));
-
-      expect(window.localStorage.getItem('ol.bench.audioMuted')).toBe('true');
-      expect(screen.getByRole('button', { name: /turn the sound on/i })).toBeInTheDocument();
-      expect(screen.getByText(/^Sound off$/)).toBeInTheDocument();
-    });
-
-    it('should NOT confirm the unmute with a sound that means a refusal', async () => {
-      // Reusing the over-scan signature as a "sound is back on" chirp teaches
-      // the packer that tone means the toggle worked — which is precisely the
-      // association that stops it meaning "this box already has enough of
-      // these" when it matters. `confirm` is the one non-refusal kind.
-      expect(soundsDistinguishable('confirm', 'over-scan')).toBe(true);
-      expect(soundsDistinguishable('confirm', 'wrong-item')).toBe(true);
-
-      const user = userEvent.setup();
-      window.localStorage.setItem('ol.bench.audioMuted', 'true');
-      mount(parcel());
-      await screen.findByTestId('bench-parcel');
-
-      const played: string[] = [];
-      class RecordingContext {
-        currentTime = 0;
-        destination = {};
-        resume(): void {}
-        createOscillator(): unknown {
-          return {
-            type: '',
-            frequency: { value: 0 },
-            connect: () => undefined,
-            start: (at: number) => played.push(`start@${String(at)}`),
-            stop: () => undefined,
-          };
-        }
-        createGain(): unknown {
-          return {
-            gain: {
-              setValueAtTime: () => undefined,
-              exponentialRampToValueAtTime: () => undefined,
-            },
-            connect: () => undefined,
-          };
-        }
-      }
-      (window as unknown as { AudioContext: unknown }).AudioContext = RecordingContext;
-
-      await user.click(screen.getByRole('button', { name: /turn the sound on/i }));
-
-      // `confirm` is two pulses; `over-scan` is one. Counting them is how this
-      // test tells which pattern was played without reaching into the module.
-      expect(played).toHaveLength(SCAN_SOUND_PATTERNS.confirm.filter((t) => t.hz > 0).length);
-      expect(played.length).not.toBe(
-        SCAN_SOUND_PATTERNS['over-scan'].filter((t) => t.hz > 0).length
-      );
-
-      delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+      expect(screen.getByTestId('bench-answer').outerHTML).toBe(loudMarkup);
     });
 
     it('should announce a refusal exactly ONCE', async () => {
@@ -772,15 +750,15 @@ describe('bench under failure (#2421)', () => {
       // region. Putting refusals in the polite announcer too would say each one
       // twice to a screen-reader packer, so the announcer carries acceptance and
       // in-flight only — asserted here rather than only claimed in a docblock.
-      mount(parcel({ lines: [line({ verifiedQuantity: 2 })] }));
+      mount(parcel({ lines: [line({ verifiedQuantity: 2 }), openLine] }));
       await screen.findByTestId('bench-parcel');
 
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
+      await answerSays(lead(answerCopy.tooMany));
 
       const announcer = screen.getByTestId('bench-parcel-announcer');
       expect(announcer).toHaveAttribute('aria-live', 'polite');
-      expect(announcer.textContent ?? '').not.toMatch(/count stayed|turned down|does not belong/i);
+      expect(announcer.textContent ?? '').not.toMatch(/too many|turned down|not part of this parcel/i);
     });
 
     it('should carry the in-flight state in text, not in colour or motion alone', async () => {
@@ -792,8 +770,8 @@ describe('bench under failure (#2421)', () => {
 
       // Read from `textContent` alone: strip every stylesheet and the state is
       // still legible, which is what "signalled by more than colour" means.
-      const row = await screen.findByTestId('bench-parcel-line');
-      expect(row.textContent).toMatch(/sent - waiting for the system/i);
+      const row = await screen.findByTestId('bench-box-line');
+      expect(row.textContent).toContain(benchCopy.parcel.inFlight.sent);
     });
   });
 });

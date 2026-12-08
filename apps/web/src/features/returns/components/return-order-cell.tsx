@@ -15,8 +15,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { shortenId, StatusBadge } from '@openlinker/ui';
 import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
 import type { ReturnListItem } from '../api/returns.types';
 

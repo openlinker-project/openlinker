@@ -153,7 +153,9 @@
   },
   "density": {
     "compact": "Widok zwarty",
+    "compactShort": "Zwarty",
     "cozy": "Widok wygodny",
+    "cozyShort": "Wygodny",
     "group": "Gęstość wierszy"
   },
   "desktopOnly": {
@@ -181,6 +183,7 @@
     "ariaLabelVersion": "Środowisko {env}, wersja {version}",
     "names": {
       "custom": "Custom",
+      "demo": "Demo",
       "development": "Development",
       "developmentShort": "Dev",
       "preview": "Preview",
@@ -223,6 +226,12 @@
     "footOpen": "na tej stronie, aby otworzyć przewodnik,",
     "footPress": "Naciśnij"
   },
+  "helpLink": {
+    "connectionRateLimit": "Pomoc: limit zapytań połączenia",
+    "connectionStockAndPricing": "Pomoc: stan i cena w kanale",
+    "salesDocumentsRouting": "Pomoc: jak działa wybór dokumentu sprzedaży",
+    "whoDecides": "Pomoc: kto o czym decyduje przy realizacji"
+  },
   "inlineDisclosure": {
     "change": "Zmień"
   },
@@ -231,6 +240,13 @@
     "betaHint": "Część zawartości może być jeszcze nieprzetłumaczona.",
     "current": "Język: {name}",
     "label": "Język"
+  },
+  "overflowList": {
+    "more": "+{count} więcej",
+    "moreAria": "Pokaż wszystkie ({total})",
+    "noMatches": "Brak wyników",
+    "search": "Szukaj…",
+    "showing": "{shown} z {total}"
   },
   "pagination": {
     "countUnavailable": "(liczba niedostępna)",

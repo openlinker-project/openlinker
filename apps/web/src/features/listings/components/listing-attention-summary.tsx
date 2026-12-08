@@ -22,7 +22,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { AttentionSummary, type AttentionGroup } from '../../../shared/ui/attention-summary';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { OfferAttentionCounts } from '../api/listings.types';
 
 export interface ListingAttentionSummaryProps {

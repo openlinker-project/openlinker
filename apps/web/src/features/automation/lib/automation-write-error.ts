@@ -36,6 +36,8 @@ export interface AutomationWriteRefusal {
   index: number | null;
   /** True for the duplicate-rule conflict, which has its own remediation. */
   isDuplicate: boolean;
+  /** The saved rule the server says this one collides with, when it names one (#4404). */
+  conflictingRuleId?: string;
 }
 
 function readString(params: ApiErrorParams, key: string): string | null {
@@ -69,10 +71,13 @@ export function describeAutomationWriteError(error: unknown): AutomationWriteRef
   switch (error.code) {
     case 'AUTOMATION_RULE_CONFLICT':
       return {
-        message: copy.duplicateRule,
+        message: copy.duplicateUnnamed,
         target: null,
         index: null,
         isDuplicate: true,
+        ...(readString(error.params, 'conflictingRuleId') === null
+          ? {}
+          : { conflictingRuleId: readString(error.params, 'conflictingRuleId') as string }),
       };
     case 'AUTOMATION_TRIGGER_ACTION_ILLEGAL': {
       // The sentence is ours so it can name the remediation the backend has

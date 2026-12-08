@@ -5,7 +5,7 @@
  */
 import type { ReactElement } from 'react';
 import { WoocommerceSetupForm } from '../../features/connections/components/woocommerce-setup-form';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { usePlatform } from '../../shared/plugins';
 

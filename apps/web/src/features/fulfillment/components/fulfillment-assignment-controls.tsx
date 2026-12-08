@@ -33,14 +33,7 @@
 import type { ReactElement } from 'react';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Button } from '../../../shared/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { PackerSummary } from '../../users';
 import type { FulfillmentTask } from '../api/fulfillment.types';

@@ -45,6 +45,8 @@ export interface NewAutomationRun {
   /** Persisted verbatim into the existing `steps` jsonb — widened, never forked. */
   readonly steps: readonly unknown[];
   readonly blockedByRuleIds: readonly string[] | null;
+  /** `{ ruleId: ruleName }`, frozen with the ids (#4418). Optional so existing callers compile. */
+  readonly blockedByRuleNames?: Readonly<Record<string, string>> | null;
   readonly firedAt: Date;
   /**
    * The failed run this one retries (#2387), or `null` for an ordinary firing.
@@ -83,6 +85,15 @@ export interface AutomationRunFilters {
   readonly outcome?: AutomationRunOutcome;
   readonly subjectKind?: AutomationRunSubjectKind;
   readonly subjectId?: string;
+  /**
+   * Narrow to runs against any of these subject ids (#4416) - the resolved
+   * answer to an exact-number search over orders and returns.
+   *
+   * **The one filter where an empty value means "match nothing"**, not "do not
+   * narrow": a number that resolved to no subject must give an empty page, never
+   * the unfiltered log. The caller only sets it after a search actually asked.
+   */
+  readonly subjectIds?: readonly string[];
   /** Inclusive lower bound on `firedAt`. */
   readonly from?: Date;
   /** Inclusive upper bound on `firedAt`. */
@@ -175,4 +186,12 @@ export interface AutomationRunRepositoryPort {
    * with the table for exactly this read.
    */
   findRecentByRuleId(ruleId: string, limit: number): Promise<AutomationRun[]>;
+
+  /**
+   * The newest run of each of these rules, keyed by rule id (#4419).
+   *
+   * ONE grouped read for the whole rules list - never `findRecentByRuleId` per
+   * rule. A rule with no runs is simply absent from the map.
+   */
+  findLatestByRuleIds(ruleIds: readonly string[]): Promise<Map<string, AutomationRun>>;
 }

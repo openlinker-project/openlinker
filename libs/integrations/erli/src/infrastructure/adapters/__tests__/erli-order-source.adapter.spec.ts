@@ -885,6 +885,50 @@ describe('ErliOrderSourceAdapter', () => {
       );
     });
 
+    it.each([
+      ['ups', 'ups'],
+      ['gls', 'gls'],
+      ['poczta-polska', 'pocztaPolska'],
+      ['ambro-express', 'ambroExpress'],
+    ])(
+      'registers a broker shipment with carrier %s under Erli vendor %s (#4496)',
+      async (carrier, vendor) => {
+        client.patch.mockResolvedValue(ok(undefined, 200));
+        client.post.mockResolvedValue(ok(undefined, 202));
+
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: ORDER_ID,
+          trackingNumber: 'WB-FAKE-123',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+
+        expect(client.post).toHaveBeenCalledWith(
+          '/shipping/external',
+          [{ vendor, orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123' }],
+          { idempotent: true },
+        );
+      },
+    );
+
+    it('keeps sending the platformType when Erli has no vendor token for the carrier (#4496)', async () => {
+      client.patch.mockResolvedValue(ok(undefined, 200));
+      client.post.mockResolvedValue(ok(undefined, 202));
+
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: ORDER_ID,
+        trackingNumber: 'WB-FAKE-123',
+        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+      });
+
+      expect(client.post).toHaveBeenCalledWith(
+        '/shipping/external',
+        [{ vendor: 'furgonetka', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123' }],
+        { idempotent: true },
+      );
+    });
+
     it('omits the tracking attach when trackingNumber is absent (Erli-managed)', async () => {
       client.patch.mockResolvedValue(ok(undefined, 200));
 

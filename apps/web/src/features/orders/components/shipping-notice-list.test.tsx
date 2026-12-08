@@ -1,0 +1,75 @@
+import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { renderWithProviders } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
+import { ShippingNoticeList } from './shipping-notice-list';
+
+const noticeCopy = getMessages('orders').shippingNotice;
+import type { ShippingNoticeRow } from './shipping-notice-list.types';
+
+const AT = '2026-11-30T10:05:00.000Z';
+const source = (state: ShippingNoticeRow['state'], extra: Partial<ShippingNoticeRow> = {}): ShippingNoticeRow => ({
+  connectionId: 'chan',
+  role: 'source',
+  state,
+  at: AT,
+  ...extra,
+});
+const mirror = (state: ShippingNoticeRow['state'], extra: Partial<ShippingNoticeRow> = {}): ShippingNoticeRow => ({
+  connectionId: 'shop',
+  role: 'mirror',
+  state,
+  at: AT,
+  ...extra,
+});
+
+function show(rows: ShippingNoticeRow[], showErrorDetail = true): void {
+  renderWithProviders(<ShippingNoticeList entries={rows} showErrorDetail={showErrorDetail} />);
+}
+
+describe('ShippingNoticeList', () => {
+  afterEach(cleanup);
+
+  it('should show the before-close lead and role lines, and no outcome, before anything is stored', () => {
+    show([source(null), mirror(null)]);
+    expect(screen.getByText('Shipping notice')).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadBefore)).toBeInTheDocument();
+    expect(screen.getByText(/with the tracking number if there is a label/)).toBeInTheDocument();
+    expect(screen.getByText(/on the order copy in the shop/)).toBeInTheDocument();
+    expect(screen.queryByText('sending…')).toBeNull();
+  });
+
+  it.each([
+    ['pending', 'sending…'],
+    ['rejected', 'rejected'],
+    ['retry', 'could not reach it · retries automatically'],
+    ['stale', 'no answer recorded · status unknown'],
+    ['unsupported', 'does not accept shipping notices'],
+  ] as const)('should render the %s outcome', (state, text) => {
+    show([mirror(state)]);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('should render an accepted outcome with its time', () => {
+    show([mirror('ok')]);
+    expect(screen.getByText(/accepted ✓ \d/)).toBeInTheDocument();
+  });
+
+  it('should switch the lead after close and for an unsupported source', () => {
+    show([source('ok'), mirror('ok')]);
+    expect(screen.getByText(noticeCopy.leadAfter)).toBeInTheDocument();
+    cleanup();
+    show([source('unsupported')]);
+    expect(screen.getByText(noticeCopy.leadUnsupported)).toBeInTheDocument();
+  });
+
+  it('should explain a rejected source and a rejected shop copy, with the error text only when allowed', () => {
+    show([source('rejected', { errorDetail: 'Allegro 422: lineItems' }), mirror('rejected')]);
+    expect(screen.getByText(/The sales channel did not accept/)).toBeInTheDocument();
+    expect(screen.getByText(/The shop did not accept/)).toBeInTheDocument();
+    expect(screen.getByText('Allegro 422: lineItems')).toBeInTheDocument();
+    cleanup();
+    show([source('rejected', { errorDetail: 'Allegro 422: lineItems' })], false);
+    expect(screen.queryByText('Allegro 422: lineItems')).toBeNull();
+  });
+});

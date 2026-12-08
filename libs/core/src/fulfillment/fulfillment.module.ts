@@ -38,6 +38,8 @@ import {
   FULFILLMENT_DISPATCH_TIMEOUT_SERVICE_TOKEN,
   FULFILLMENT_HANDSHAKE_SERVICE_TOKEN,
   FULFILLMENT_PROGRESS_CLAIM_REPOSITORY_TOKEN,
+  FULFILLMENT_STEP_TICK_REPOSITORY_TOKEN,
+  FULFILLMENT_STEP_TICK_SERVICE_TOKEN,
   FULFILLMENT_PROGRESS_SERVICE_TOKEN,
   FULFILLMENT_RELAY_GATE_SERVICE_TOKEN,
   FULFILLMENT_RELAY_RECONCILE_SERVICE_TOKEN,
@@ -53,6 +55,9 @@ import {
   FULFILLMENT_WORKLIST_SERVICE_TOKEN,
   FULFILLMENT_VERIFICATION_SERVICE_TOKEN,
 } from './fulfillment.tokens';
+import { FulfillmentStepTickOrmEntity } from './infrastructure/persistence/entities/fulfillment-step-tick.orm-entity';
+import { FulfillmentStepTickRepository } from './infrastructure/persistence/repositories/fulfillment-step-tick.repository';
+import { FulfillmentStepTickService } from './application/services/fulfillment-step-tick.service';
 import { FulfillmentProgressClaimOrmEntity } from './infrastructure/persistence/entities/fulfillment-progress-claim.orm-entity';
 import { FulfillmentProgressClaimRepository } from './infrastructure/persistence/repositories/fulfillment-progress-claim.repository';
 import { FulfillmentHoldOrmEntity } from './infrastructure/persistence/entities/fulfillment-hold.orm-entity';
@@ -76,6 +81,7 @@ import { RoutingDecisionRepository } from './infrastructure/persistence/reposito
       FulfillmentHoldOrmEntity,
       FulfillmentWorkRejectionOrmEntity,
       FulfillmentProgressClaimOrmEntity,
+      FulfillmentStepTickOrmEntity,
       FulfillmentWorkVerificationOrmEntity,
       RoutingDecisionOrmEntity,
     ]),
@@ -90,6 +96,10 @@ import { RoutingDecisionRepository } from './infrastructure/persistence/reposito
       provide: FULFILLMENT_DISPATCH_TIMEOUT_SERVICE_TOKEN,
       useExisting: FulfillmentDispatchTimeoutService,
     },
+    FulfillmentStepTickRepository,
+    { provide: FULFILLMENT_STEP_TICK_REPOSITORY_TOKEN, useExisting: FulfillmentStepTickRepository },
+    FulfillmentStepTickService,
+    { provide: FULFILLMENT_STEP_TICK_SERVICE_TOKEN, useExisting: FulfillmentStepTickService },
     FulfillmentProgressClaimRepository,
     {
       provide: FULFILLMENT_PROGRESS_CLAIM_REPOSITORY_TOKEN,
@@ -150,6 +160,8 @@ import { RoutingDecisionRepository } from './infrastructure/persistence/reposito
     // aggregate through this interface and never through the repository port.
     FULFILLMENT_DISPATCH_TIMEOUT_SERVICE_TOKEN,
     FULFILLMENT_PROGRESS_SERVICE_TOKEN,
+    // Exported for the bench's packing-step ticks (#4371).
+    FULFILLMENT_STEP_TICK_SERVICE_TOKEN,
     FULFILLMENT_RELAY_GATE_SERVICE_TOKEN,
     // Exported for the worker's dispatch-relay reconcile sweep (#2728).
     FULFILLMENT_RELAY_RECONCILE_SERVICE_TOKEN,
