@@ -251,7 +251,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   if (facts.parcel && parcel !== null) {
     const dims =
       parcel.lengthMm !== null && parcel.widthMm !== null && parcel.heightMm !== null
-        ? ` · ${Math.round(parcel.lengthMm / 10)} × ${Math.round(parcel.widthMm / 10)} × ${Math.round(parcel.heightMm / 10)} cm`
+        ? `${parcel.template === null ? '' : ' · '}${Math.round(parcel.lengthMm / 10)} × ${Math.round(parcel.widthMm / 10)} × ${Math.round(parcel.heightMm / 10)} cm`
         : '';
     rows.push({
       key: 'parcel',

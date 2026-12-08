@@ -53,6 +53,11 @@ describe('LabelCard, panel variant', () => {
     expect(within(card).getByText(/19 × 38 × 64 cm/)).toBeInTheDocument();
   });
 
+  it('should start the parcel row with the dimensions when there is no size template', () => {
+    render(<LabelCard variant="panel" input={input({ parcel: { template: null, lengthMm: 200, widthMm: 150, heightMm: 100, weightGrams: null } })} />);
+    expect(screen.getByText('20 × 15 × 10 cm')).toBeInTheDocument();
+  });
+
   it('should show the buyer\'s delivery method and the real carrier, and fold the connection away', () => {
     render(
       <LabelCard
