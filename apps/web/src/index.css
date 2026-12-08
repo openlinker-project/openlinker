@@ -21654,20 +21654,66 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
  * the form reads as "an expanded sub-region of this card", not a separate
  * surface.
  */
+/* The label form lives in a dialog (#4450): wide enough for the three
+ * dimension inputs on one row, and the footer pinned to the dialog's bottom
+ * edge so Generate stays reachable while the fields scroll. */
+.dialog__content.generate-label-dialog {
+  width: min(600px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(94 * var(--ui-vh)), 900px);
+  padding-bottom: 0;
+}
+
+/* Phone: the default 24/32 px dialog padding eats a third of a 390 px screen. */
+@media (max-width: 767px) {
+  .dialog__content.generate-label-dialog {
+    width: calc(100 * var(--ui-vw) - 2 * var(--space-2));
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  /* The carrier tag beside "Recipient" wraps into a column on a phone; the method is inside the row anyway. */
+  .generate-label-dialog .provider-details__from {
+    display: none;
+  }
+}
+
 .generate-label-form {
   display: grid;
   gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
 }
 
-.generate-label-form__heading {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
+/* The collapsed recipient / insurance rows read as plain text on a white
+ * dialog; boxed rows with a primary-coloured title make them read as controls. */
+.generate-label-dialog .provider-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  padding: 0;
+}
+
+.generate-label-dialog .provider-details summary {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: inherit;
+  color: var(--text-primary);
+}
+
+.generate-label-dialog .provider-details summary svg {
+  color: var(--accent-primary);
+}
+
+.generate-label-dialog .provider-details:hover {
+  border-color: var(--border-strong);
+}
+
+.generate-label-dialog .provider-details__body {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Already boxed by the row around it. */
+.generate-label-dialog .generate-label-form__recipient {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .generate-label-form__fieldset {
@@ -21704,18 +21750,12 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
   letter-spacing: var(--tracking-caps);
 }
 
-/* Dimensions composite — three numeric inputs in a row at desktop; stacks
- * on mobile per the responsive matrix. */
+/* Dimensions composite: three numeric inputs in a row at every width. A
+ * phone fits three short numbers, and stacking cost the dialog two rows (#4450). */
 .generate-label-form__dimensions {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: var(--space-2);
-}
-
-@media (max-width: 767px) {
-  .generate-label-form__dimensions {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ── COD payment panel (#1435) ──────────────────────────────────────────────
@@ -21834,20 +21874,11 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
 }
 
 /* ── Declared-value / insurance panel (#1542) ───────────────────────────────
- * Operator-supplied insured value. Mirrors the COD manual-input panel visually
- * (same neutral recap container + StatusBadge pill) but is always shown and not
- * payment-gated — insurance is a free operator choice, not a payment mode. */
+ * Operator-supplied insured value, the body of the collapsed "Insurance" row
+ * (#4450). Always shown and not payment-gated: insurance is a free operator
+ * choice, not a payment mode. */
 .generate-label-form__insured-panel {
-  background: var(--bg-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  padding: var(--space-3);
-}
-
-.generate-label-form__insured-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  margin: 0;
 }
 
 .generate-label-form__insured-note {
@@ -21915,15 +21946,23 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
 }
 
 .generate-label-form__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding-top: var(--space-2);
+  padding: var(--space-3) 0 var(--space-5);
   border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  /* Paints over the sliver of scrolled fields sub-pixel rounding leaves under the pinned footer.
+   * A shadow, not a pseudo-element, because a shadow adds no scrollable height. */
+  box-shadow: 0 var(--space-3) 0 var(--bg-surface-elevated);
 }
 
 @media (max-width: 767px) {
   .generate-label-form__actions {
+    padding-bottom: var(--space-4);
     flex-direction: column-reverse;
   }
   .generate-label-form__actions > .button {

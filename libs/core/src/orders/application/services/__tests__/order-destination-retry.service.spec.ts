@@ -272,6 +272,65 @@ describe('OrderDestinationRetryService', () => {
       );
     });
 
+    // #4455 - "Check again" after the products were published: mapping a product
+    // starts no order sync, so the operator re-runs it from the not-applicable row.
+    it('should claim and enqueue when the destination is skipped_unmapped', async () => {
+      orderRepo.findById.mockResolvedValue(
+        buildOrder([{ destinationConnectionId: DEST_CONN, status: 'skipped_unmapped' }])
+      );
+      identifierMapping.getExternalIds.mockResolvedValue([
+        {
+          externalId: SOURCE_EXTERNAL_ID,
+          platformType: 'allegro',
+          connectionId: SOURCE_CONN,
+          entityType: 'Order',
+        },
+      ]);
+      jobEnqueue.enqueueJob.mockResolvedValue({ jobId: 'job-recheck', isExisting: false });
+
+      const result = await service.retry({
+        internalOrderId: INTERNAL_ORDER_ID,
+        destinationConnectionId: DEST_CONN,
+      });
+
+      expect(result).toEqual({ jobId: 'job-recheck', jobType: 'marketplace.order.sync' });
+      expect(recordService.updateSyncStatus).toHaveBeenCalledWith(INTERNAL_ORDER_ID, DEST_CONN, {
+        destinationConnectionId: DEST_CONN,
+        status: 'pending',
+      });
+    });
+
+    it('should revert a skipped_unmapped row to skipped_unmapped (not failed) when enqueue fails', async () => {
+      orderRepo.findById.mockResolvedValue(
+        buildOrder([
+          {
+            destinationConnectionId: DEST_CONN,
+            status: 'skipped_unmapped',
+            error: 'No product of this order exists in this destination',
+          },
+        ])
+      );
+      identifierMapping.getExternalIds.mockResolvedValue([
+        {
+          externalId: SOURCE_EXTERNAL_ID,
+          platformType: 'allegro',
+          connectionId: SOURCE_CONN,
+          entityType: 'Order',
+        },
+      ]);
+      jobEnqueue.enqueueJob.mockRejectedValue(new Error('redis down'));
+
+      await expect(
+        service.retry({ internalOrderId: INTERNAL_ORDER_ID, destinationConnectionId: DEST_CONN })
+      ).rejects.toThrow('redis down');
+
+      expect(recordService.updateSyncStatus).toHaveBeenNthCalledWith(2, INTERNAL_ORDER_ID, DEST_CONN, {
+        destinationConnectionId: DEST_CONN,
+        status: 'skipped_unmapped',
+        error: 'No product of this order exists in this destination',
+      });
+    });
+
     it('should re-throw the original enqueue error even if the revert itself fails', async () => {
       orderRepo.findById.mockResolvedValue(buildOrder());
       identifierMapping.getExternalIds.mockResolvedValue([

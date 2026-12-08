@@ -2014,6 +2014,28 @@ describe('OrderIngestionService', () => {
       );
     });
 
+    it('should call updateSyncStatus with skipped_unmapped when the destination knows none of the lines (#4455)', async () => {
+      orderSyncService.syncOrder.mockResolvedValue([
+        { status: 'skipped_unmapped', destinationConnectionId: 'dest-conn-1', unmappedLineCount: 2 },
+      ]);
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(orderRecordService.updateSyncStatus).toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({
+          status: 'skipped_unmapped',
+          error: 'No product of this order exists in this destination',
+        })
+      );
+      expect(orderRecordService.updateSyncStatus).not.toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({ status: 'failed' })
+      );
+    });
+
     // #2588 review I-1. The withheld row is written by DROP-then-append
     // (`OrderRecordRepository.updateSyncStatus`), so writing it over an
     // already-provisioned destination destroys that destination's
@@ -5194,7 +5216,6 @@ describe('OrderIngestionService', () => {
       const heldOutcomes: [RoutingCommitOutcome, FulfillmentBlockReason][] = [
         [{ status: 'in-doubt', decisionId: 'dec-1', cause: 'timeout' }, 'routing-in-doubt'],
         [{ status: 'contended' }, 'routing-contended'],
-        [{ status: 'skipped', reason: 'already-routed' }, 'routing-already-live-elsewhere'],
         [{ status: 'skipped', reason: 'already-live-elsewhere' }, 'routing-already-live-elsewhere'],
         // #3485 — a refused plan is held too: with the OMS as the router the
         // order stays in OpenLinker instead of being created in every master.
@@ -5272,6 +5293,17 @@ describe('OrderIngestionService', () => {
         });
         await service.syncOrderFromSource(connectionId, externalOrderId);
 
+        expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
+      });
+
+      it('clears the block of a re-ingested order whose routing answers already-routed (#4034)', async () => {
+        routingCommit.route.mockResolvedValue({ status: 'contended' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        routingCommit.route.mockResolvedValue({ status: 'skipped', reason: 'already-routed' });
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
         expect(markBlock()).toHaveBeenLastCalledWith('ol_order_int', null);
       });
 

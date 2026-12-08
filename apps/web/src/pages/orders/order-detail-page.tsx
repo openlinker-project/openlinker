@@ -161,6 +161,8 @@ const SYNC_STATUS_TONES: Record<OrderSyncStatusValue, StatusBadgeTone> = {
   failed: 'error',
   // #2284 — provisioning withheld because the source cancelled; never an error.
   skipped_cancelled: 'neutral',
+  // #4455 — the destination has none of the order's products; never an error.
+  skipped_unmapped: 'neutral',
 };
 
 /** Ship-by urgency level (#927) → StatusBadge tone. */
@@ -291,6 +293,7 @@ export function OrderDetailPage(): ReactElement {
   const technicalTargeted =
     searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
+  const [labelFormSignal, setLabelFormSignal] = useState(0);
   const handleTabChange = useCallback(
     (value: string): void => {
       setRetryTabConsumed(true);
@@ -430,6 +433,10 @@ export function OrderDetailPage(): ReactElement {
   const documentEmailEvents = mapDocumentEmailsToEvents(documentEmailsQuery.data ?? []);
   const buyerEmailEvents = mapBuyerEmailsToEvents(buyerEmailsQuery.data ?? []);
   const failedDestinations = order.syncStatus.filter((s) => s.status === 'failed');
+  // #4455 - destinations that have none of this order's products. Not an error.
+  // Publishing the products starts no order sync, so the row offers "Check again"
+  // (the destination retry endpoint, which accepts this status).
+  const notApplicableDestinations = order.syncStatus.filter((s) => s.status === 'skipped_unmapped');
   // Mirrors the backend refusal (#3990): a live work object or a persisted routing
   // block means routing owns the order, so a destination retry is a 409. The 409
   // stays the backstop for the one case this cannot see (a router decision with
@@ -845,6 +852,7 @@ export function OrderDetailPage(): ReactElement {
         title={order.activeHold ? copy.nextStep.onHold.replace('{reason}', holdReasonLabel(order.activeHold.reason)) : undefined}
         onClick={() => {
           handleTabChange('shipping');
+          setLabelFormSignal((n) => n + 1);
         }}
       >
         {copy.generateLabel}
@@ -1052,6 +1060,37 @@ export function OrderDetailPage(): ReactElement {
         </Alert>
       ) : null}
 
+      {notApplicableDestinations.length > 0 ? (
+        <Alert
+          tone="info"
+          title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
+          data-testid="order-not-applicable-destinations"
+        >
+          <ul className="order-detail__failed-list">
+            {notApplicableDestinations.map((status) => (
+              <li key={status.destinationConnectionId} className="order-detail__failed-row">
+                <div className="order-detail__failed-main">
+                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
+                  <span>{copy.notApplicableReason}</span>
+                </div>
+                {isRoutedOrder ? null : (
+                  <Button
+                    tone="secondary"
+                    className="button--sm"
+                    onClick={() => handleRetry(status.destinationConnectionId)}
+                    disabled={pendingDestinationId === status.destinationConnectionId}
+                  >
+                    {pendingDestinationId === status.destinationConnectionId
+                      ? copy.retrying
+                      : copy.notApplicableRecheck}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
+
       <DestinationRoutingCallout
         reason={order.destinationRoutingBlockReason}
         detail={order.destinationRoutingBlockDetail}
@@ -1109,7 +1148,8 @@ export function OrderDetailPage(): ReactElement {
             placedAt: snapshot.placedAt ?? null,
             paid: snapshot.paymentStatus === 'paid',
             syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
-            syncTotal: order.syncStatus.length,
+            // #4455 — a destination the order does not apply to is not owed a copy.
+            syncTotal: order.syncStatus.length - notApplicableDestinations.length,
             packedAt: order.packedAt ?? null,
             dispatched: fulfillment === 'dispatched' || fulfillment === 'delivered',
             delivered: fulfillment === 'delivered',
@@ -1205,8 +1245,7 @@ export function OrderDetailPage(): ReactElement {
                 />
               )}
               autoOpenForShipmentId={retryShipmentId}
-              // A held order's Generate button is disabled, so its form must not open by itself either.
-              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+              openFormSignal={labelFormSignal}
             />
           }
           document={
