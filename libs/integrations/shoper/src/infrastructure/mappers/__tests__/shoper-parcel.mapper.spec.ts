@@ -123,6 +123,36 @@ describe('shoper-parcel.mapper', () => {
       expect(findShoperParcelTwin(SOURCE, [twin({ url: '' })])).toBeNull();
       expect(findShoperParcelTwin({ ...SOURCE, name: null }, [twin({})])).toBeNull();
     });
+
+    it('should find the twin it created when Shoper reads the top-level flag back as on', () => {
+      const request = buildShoperParcelTwinRequest({
+        ...SOURCE,
+        tax_id: '1',
+        zone_id: '3',
+        translations: { pl_PL: { name: 'InPost Kurier', url: 'u/{tracking_number}', active: '1' } },
+      });
+      expect(request).not.toBeNull();
+      const readBack: ShoperShippingRow = {
+        shipping_id: '12',
+        engine: '',
+        active: '1',
+        name: 'InPost Kurier',
+        url: 'u/{tracking_number}',
+        translations: request?.translations,
+      };
+      expect(findShoperParcelTwin(SOURCE, [SOURCE, readBack])).toBe(12);
+    });
+
+    it('should not take a method still switched on in one of its languages', () => {
+      expect(
+        findShoperParcelTwin(SOURCE, [
+          twin({
+            active: '1',
+            translations: { pl_PL: { active: '0' }, en_GB: { active: '1' } },
+          }),
+        ])
+      ).toBeNull();
+    });
   });
 
   describe('buildShoperParcelTwinRequest', () => {

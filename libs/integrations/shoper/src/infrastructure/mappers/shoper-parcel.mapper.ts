@@ -87,7 +87,7 @@ export function findShoperParcelTwin(
       id !== null &&
       id !== sourceId &&
       acceptsShoperManualParcel(row) &&
-      readShoperFlag(row.active) === false &&
+      isShoperShippingSwitchedOff(row) &&
       trimmed(row.name) === name &&
       (trimmed(row.url) ?? '') === (trimmed(source.url) ?? '')
     ) {
@@ -95,6 +95,20 @@ export function findShoperParcelTwin(
     }
   }
   return null;
+}
+
+/**
+ * A twin is created with only `translations.<lang>.active: 0` (the top-level flag
+ * is ignored on create), so its top-level `active` may still read back as on.
+ * Off therefore means either the top-level flag is off or every translation is:
+ * one language switched off alone leaves the method in the cart elsewhere.
+ */
+function isShoperShippingSwitchedOff(row: ShoperShippingRow): boolean {
+  if (readShoperFlag(row.active) === false) {
+    return true;
+  }
+  const translations = Object.values(row.translations ?? {});
+  return translations.length > 0 && translations.every((t) => readShoperFlag(t.active) === false);
 }
 
 /**
