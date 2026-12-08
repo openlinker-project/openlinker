@@ -89,6 +89,7 @@ import type {
   FulfillmentStatusReader,
   FulfillmentStatusSnapshot,
   OrderCreateStockEffect,
+  DispatchCarrierHint,
 } from '@openlinker/core/orders';
 import type { IdentifierMappingPort, Connection, ExternalIdMapping } from '@openlinker/core/identifier-mapping';
 import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
@@ -113,6 +114,7 @@ import { WooCommerceInvalidArgumentException } from '../../../domain/exceptions/
 import { WooCommerceInvalidIdentifierException } from '../../../domain/exceptions/woocommerce-invalid-identifier.exception';
 import { toPositiveInt } from '../../utils/woocommerce-utils';
 import type { WooCommerceCustomerProvisioner } from '../../provisioners/woocommerce-customer-provisioner';
+import { buildWooCommerceTrackingNote } from '../../mappers/woocommerce-tracking-note.mapper';
 import type { WooCommerceAddressProvisioner } from '../../provisioners/woocommerce-address-provisioner';
 import { isSyntheticVariantExternalId } from '../../mappers/woocommerce-variant-id';
 import type {
@@ -461,6 +463,37 @@ export class WooCommerceOrderProcessorAdapter
     }
   }
 
+  /**
+   * Add the carrier + tracking number as a customer note, once: a note already
+   * holding the number (a relay retry) counts as done. Never throws; false when
+   * the note did not land.
+   */
+  private async addTrackingNote(
+    externalOrderId: string,
+    trackingNumber: string,
+    carrier: DispatchCarrierHint | undefined,
+  ): Promise<boolean> {
+    const path = `/wp-json/wc/v3/orders/${externalOrderId}/notes`;
+    try {
+      const notes = await this.httpClient.get<unknown>(path);
+      const list: ReadonlyArray<{ note?: unknown }> = Array.isArray(notes) ? (notes as Array<{ note?: unknown }>) : [];
+      if (list.some((n) => typeof n.note === 'string' && n.note.includes(trackingNumber.trim()))) {
+        return true;
+      }
+      await this.httpClient.post<unknown>(path, {
+        note: buildWooCommerceTrackingNote(trackingNumber, carrier),
+        customer_note: true,
+      } satisfies WooCommerceOrderNoteRequest);
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `WooCommerce order ${externalOrderId}: tracking note failed: ` +
+          `${error instanceof Error ? error.message : String(error)} (connection: ${this.connection.id})`,
+      );
+      return false;
+    }
+  }
+
   // ─── OrderStatusWriteback ─────────────────────────────────────────────────
 
   /**
@@ -474,10 +507,11 @@ export class WooCommerceOrderProcessorAdapter
    *   arm's own terminal-state guard, so a delayed relay can never resurrect
    *   a closed order (#3471). Otherwise set WC status `completed` (delegates
    *   to `updateFulfillment`, the same neutral-`shipped` → WC-`completed`
-   *   mapping; skipped when already `completed`). `applied` — unless the
-   *   event carried a tracking number, which WC core cannot store: `unsupported`
-   *   instead, so the #1947 late-waybill relay marker is not burned on a
-   *   waybill the shop never actually received.
+   *   mapping; skipped when already `completed`). A tracking number goes into
+   *   a customer note with the carrier and its link, since WC core has no
+   *   tracking field (#4448); `unsupported` only when that note fails, so the
+   *   #1947 late-waybill relay marker is not burned on a waybill the shop
+   *   never actually received.
    * - **The cancel reason stays in OpenLinker (#3540)**: the status PUT carries no
    *   reason, and this adapter makes no order-notes call. `cancelled.reason` is
    *   ignored here by design rather than by omission.
@@ -529,16 +563,18 @@ export class WooCommerceOrderProcessorAdapter
           }
 
           if (event.trackingNumber) {
-            // WC core has no order-level tracking field (see
-            // updateFulfillment) — the status write applied (or was already
-            // a no-op at 'completed'), but the waybill itself was never
-            // stored. Reporting plain 'applied' here would let the #1947
-            // late-waybill relay burn its one-time marker on a tracking
+            // WC core has no order-level tracking field (see updateFulfillment),
+            // so the carrier and number go into a customer note (#4448). Only a
+            // note that landed counts as `applied`: otherwise the #1947
+            // late-waybill relay would burn its one-time marker on a tracking
             // number the shop never actually received.
+            if (await this.addTrackingNote(event.externalOrderId, event.trackingNumber, event.carrier)) {
+              return { outcome: 'applied' };
+            }
             return {
               outcome: 'unsupported',
               detail:
-                'status applied, but WooCommerce core has no tracking field — the tracking number was not stored',
+                'status applied, but the tracking note could not be added — the tracking number was not stored',
             };
           }
 

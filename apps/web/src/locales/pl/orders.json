@@ -3340,7 +3340,11 @@
       "stale": "brak zapisanej odpowiedzi · stan nieznany",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
-    "title": "Informacja o wysyłce"
+    "title": "Informacja o wysyłce",
+    "warnings": {
+      "carrier-not-mapped": "Numer przesyłki jest w zamówieniu, ale bez przewoźnika i linku śledzenia, bo ta metoda dostawy nie ma przypisanego przewoźnika. Przypisz go w mapowaniach połączenia.",
+      "tracking-not-recorded": "Status zmieniony, ale zamówienie nie ma miejsca na numer przesyłki. Wpisz go ręcznie w sklepie."
+    }
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",

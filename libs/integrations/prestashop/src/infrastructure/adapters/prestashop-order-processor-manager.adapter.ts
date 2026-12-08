@@ -29,6 +29,7 @@ import type {
   OrderStatusWriteback,
   OrderLifecycleEvent,
   OrderWritebackResult,
+  OrderWritebackWarning,
 } from '@openlinker/core/orders';
 import type {
   FulfillmentStatusReader,
@@ -1219,7 +1220,20 @@ export class PrestashopOrderProcessorManagerAdapter
     status: OrderStatus;
     trackingNumber?: string;
   }): Promise<void> {
+    await this.applyFulfillment(input);
+  }
+
+  /**
+   * `updateFulfillment`, reporting what the order still lacks (#4448): the
+   * relay passes it to the operator, while the port signature stays `void`.
+   */
+  private async applyFulfillment(input: {
+    externalOrderId: string;
+    status: OrderStatus;
+    trackingNumber?: string;
+  }): Promise<OrderWritebackWarning | undefined> {
     const { externalOrderId, status, trackingNumber } = input;
+    let warning: OrderWritebackWarning | undefined;
     try {
       const order = await this.httpClient.getResource<PrestashopOrder>('orders', externalOrderId);
       const targetStateId = await this.resolveStateId(status);
@@ -1227,7 +1241,7 @@ export class PrestashopOrderProcessorManagerAdapter
       // B. Tracking FIRST (when supplied) — so the state-email below renders the
       //    tracking link, and a failure here aborts before the irreversible email.
       if (trackingNumber) {
-        await this.writeTracking(externalOrderId, trackingNumber);
+        warning = await this.writeTracking(externalOrderId, trackingNumber);
       }
 
       // A. State transition LAST — the single irreversible side-effect.
@@ -1237,6 +1251,7 @@ export class PrestashopOrderProcessorManagerAdapter
         targetStateId,
         status
       );
+      return warning;
     } catch (error) {
       if (
         error instanceof PrestashopResourceNotFoundException ||
@@ -1278,12 +1293,12 @@ export class PrestashopOrderProcessorManagerAdapter
     try {
       switch (event.type) {
         case 'dispatched': {
-          await this.updateFulfillment({
+          const warning = await this.applyFulfillment({
             externalOrderId: event.externalOrderId,
             status: 'shipped',
             trackingNumber: event.trackingNumber,
           });
-          return { outcome: 'applied' };
+          return warning ? { outcome: 'applied', warning } : { outcome: 'applied' };
         }
 
         // The cancel reason stays in OpenLinker (#3540): an `order_histories` row
@@ -1564,7 +1579,10 @@ export class PrestashopOrderProcessorManagerAdapter
    * carried order), we warn and skip rather than fabricate a PS-managed row;
    * the state transition still applies and the anomaly surfaces in logs.
    */
-  private async writeTracking(externalOrderId: string, trackingNumber: string): Promise<void> {
+  private async writeTracking(
+    externalOrderId: string,
+    trackingNumber: string
+  ): Promise<OrderWritebackWarning | undefined> {
     const rows = await this.httpClient.listResources<PrestashopOrderCarrier>('order_carriers', {
       custom: { id_order: externalOrderId },
     });
@@ -1573,23 +1591,45 @@ export class PrestashopOrderProcessorManagerAdapter
         `PrestaShop order ${externalOrderId} has no order_carriers row — cannot attach ` +
           `tracking '${trackingNumber}' (connection: ${this.connection.id})`
       );
-      return;
+      return 'tracking-not-recorded';
     }
     // PS's "current" carrier is the highest id_order_carrier; WS list ordering is
     // unspecified, so pick max-id explicitly rather than trusting rows[0].
     const row = rows.reduce((latest, r) => (Number(r.id) > Number(latest.id) ? r : latest));
+    const warning = (await this.isOpenLinkerDynamicCarrier(row.id_carrier)) ? 'carrier-not-mapped' : undefined;
 
     if (String(row.tracking_number ?? '') === trackingNumber) {
       this.logger.debug(
         `PrestaShop order ${externalOrderId} tracking already '${trackingNumber}' — ` +
           `skipping order_carriers write (connection: ${this.connection.id})`
       );
-      return;
+      return warning;
     }
     await this.httpClient.updateResource('order_carriers', row.id, {
       ...row,
       tracking_number: trackingNumber,
     });
+    return warning;
+  }
+
+  /**
+   * Whether the order was created under the OL Dynamic carrier, i.e. its source
+   * delivery method had no carrier mapping (#4448). The number is then shown
+   * under "OpenLinker Dynamic" with no tracking link, which the operator fixes by
+   * mapping the method. Best-effort: an unreadable carrier list reports nothing.
+   */
+  private async isOpenLinkerDynamicCarrier(idCarrier: string | number): Promise<boolean> {
+    try {
+      const rows = await this.httpClient.listResources<PrestashopCarrierRow>(
+        'carriers',
+        { custom: { external_module_name: 'openlinker' } },
+        100,
+        0
+      );
+      return rows.some((r) => Number(r.id) === Number(idCarrier));
+    } catch {
+      return false;
+    }
   }
 
   /**
