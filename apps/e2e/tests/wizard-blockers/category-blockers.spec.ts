@@ -124,15 +124,35 @@ async function expandProductRow(page: Page): Promise<void> {
   await expect(page.getByText('Rozmiar: 12 cm').first()).toBeVisible();
 }
 
-/** Every chip button in Review whose blocker label matches. */
+/**
+ * Every status mark in Review whose causes include the blocker label (#4493).
+ * A blocked row shows an error mark and a warning mark; each mark's name is
+ * its count followed by the causes it stands for, so one mark per row matches
+ * a label - the count of matches is the count of rows with that cause.
+ */
 function chips(page: Page, label: string): Locator {
-  return page.getByRole('button', { name: new RegExp(`Fix: ${label} - `, 'i') });
+  return page
+    .locator('.blocker-icons')
+    .getByRole('button', { name: new RegExp(`: (?:.*, )?${label}(?:,|$)`, 'i') });
 }
 
-/** Open the per-product editor from a blocked variant's chip. */
+/** Open a mark's cause list and return the panel. */
+async function openCauses(page: Page, label: string): Promise<Locator> {
+  const mark = chips(page, label).first();
+  await mark.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await mark.focus();
+  const panel = page.locator('.popover-on-hover').filter({ has: page.locator('.review-blockers') });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Open the per-product editor from a blocked variant's cause, via its Fix. */
 async function openEditorFromChip(page: Page, label: string): Promise<void> {
-  await chips(page, label).first().click();
+  const panel = await openCauses(page, label);
+  await panel.getByRole('button', { name: new RegExp(`^Fix: ${label} - `, 'i') }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  // Fix closes the cause list, so it does not stay open above the editor.
+  await expect(panel).toBeHidden();
 }
 
 test.describe('bulk wizard category blockers (#2240)', () => {
@@ -144,8 +164,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await openReview(page, READY_CONNECTION);
 
     await expect(chips(page, 'no catalog match')).toHaveCount(2);
-    await expect(chips(page, 'no catalog match').first()).toHaveAttribute(
-      'title',
+    await expect(await openCauses(page, 'no catalog match')).toContainText(
       new RegExp(`isn't in the ${CONNECTION_NAME} catalog`)
     );
     // The consequence is stated in the editor, not as a constant second chip in a
@@ -189,8 +208,7 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     // The invalid barcode REPLACES the category cause rather than joining it.
     await expect(chips(page, 'no barcode')).toHaveCount(0);
     await expect(chips(page, 'no catalog match')).toHaveCount(0);
-    await expect(chips(page, 'invalid barcode').first()).toHaveAttribute(
-      'title',
+    await expect(await openCauses(page, 'invalid barcode')).toContainText(
       /5900000000153 isn't a valid barcode/
     );
 

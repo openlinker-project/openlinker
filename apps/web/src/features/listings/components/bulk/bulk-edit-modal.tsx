@@ -76,6 +76,7 @@ import {
   FormField,
   Input,
   RichTextEditor,
+  ErrorIcon,
 } from '../../../../shared/ui';
 import type { DescriptionFormat } from '../../../../shared/ui';
 import { useDescriptionFormatQuery } from '../../hooks/use-description-format-query';
@@ -739,10 +740,12 @@ function BulkEditModalForm({
     const frame = requestAnimationFrame(() => {
       const anchor = document.querySelector(`[data-focus-field="${focusField}"]`);
       if (!anchor) return;
-      anchor.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      const control = anchor.querySelector<HTMLElement>(
-        'input:not([type="hidden"]), select, textarea, button',
-      );
+      // The first field marked invalid is the one the operator came to fix
+      // (#4456); a section with none marked falls back to its first control.
+      const control =
+        anchor.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        anchor.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button');
+      (control ?? anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
       control?.focus({ preventScroll: true });
     });
     return () => {
@@ -1357,6 +1360,19 @@ function BulkEditModalForm({
       <span className="bulk-editor__cat-missing">{copy.category.notSet}</span>
     );
   const categoryMissing = !effectiveCategoryId && !(displayPathNames && displayPathNames.length > 0);
+  // The sentence each marked parameter carries (#4456). Only a platform whose
+  // Review blocker counts missing parameters marks them: elsewhere (Allegro) the
+  // adapter fills some itself and Review does not block on the rest, so marks
+  // would contradict a Ready row. A card-linked row inherits its product
+  // values, so the marks would contradict Review there too.
+  const marksMissing = platform?.offerValidation?.missingParameterNames !== undefined;
+  const cardLinked = row.variants.some((v) => v.included && v.resolvedProductCardId !== null);
+  const categoryLeaf = displayPathNames?.[displayPathNames.length - 1];
+  const missingParameterReason = !marksMissing || cardLinked
+    ? undefined
+    : categoryLeaf
+      ? interpolate(copy.parameters.missingReasonCategory, { platform: platformName, category: categoryLeaf })
+      : interpolate(copy.parameters.missingReason, { platform: platformName });
   const bundle =
     !isMultiVariant && row.variants[0] ? bundles?.get(row.variants[0].variantId) : undefined;
   const productTypeLabel = bundle
@@ -1523,6 +1539,8 @@ function BulkEditModalForm({
             connection={connection}
             canBrowseCategories={canBrowseCategories}
             readsCategoryParameters={readsCategoryParameters}
+            missingParameterReason={missingParameterReason}
+            adapterSuppliedParameterIds={platform?.offerValidation?.adapterSuppliedParameterIds}
             currency={currency}
             platformName={platformName}
             categoryIdSource={platform?.categoryIdSource ?? platformName}
@@ -1773,6 +1791,11 @@ interface BaseRuleHints {
   note: string | null;
   /** Per-field lines, only where a field is an exception. */
   fields: Record<string, string>;
+  /**
+   * Parameters a rule fills, with an accepted value, for every variant the
+   * rules were consulted for - never marked missing in the editor (#4456).
+   */
+  filledIds: ReadonlySet<string>;
 }
 
 /**
@@ -1807,6 +1830,7 @@ function buildBaseRuleHints(
   if (perParam.size === 0) return undefined;
   const fields: Record<string, string> = {};
   const covered: string[] = [];
+  const filledIds = new Set<string>();
   for (const [parameterId, origins] of perParam) {
     const rejected = origins.filter((o) => o.outcome === 'rejected');
     if (rejected.length > 0) {
@@ -1817,6 +1841,7 @@ function buildBaseRuleHints(
       continue;
     }
     covered.push(origins[0].parameterName);
+    if (origins.length === consulted) filledIds.add(parameterId);
     if (consulted === 1) fields[parameterId] = interpolate(copy.ruleValue, { value: origins[0].rawValue });
     else if (origins.length < consulted) {
       fields[parameterId] = plural(consulted, copy.partial, { filled: origins.length });
@@ -1828,7 +1853,7 @@ function buildBaseRuleHints(
       : consulted === 1
         ? interpolate(copy.baseNote, { names: covered.join(', ') })
         : interpolate(copy.baseNotePerVariant, { names: covered.join(', ') });
-  return { note, fields };
+  return { note, fields, filledIds };
 }
 
 /**
@@ -1950,6 +1975,10 @@ interface BaseScopeFormProps {
   connectionId: string;
   connection: Connection;
   canBrowseCategories: boolean;
+  /** Why an empty required parameter stops the offer (#4456); absent = mark nothing. */
+  missingParameterReason?: string;
+  /** Parameter ids the destination's adapter writes itself (Erli's "Stan"). */
+  adapterSuppliedParameterIds?: readonly string[];
   /** Whether the category-parameter fields render (#4456) - see the parent. */
   readsCategoryParameters: boolean;
   currency: string;
@@ -2005,6 +2034,8 @@ function BaseScopeForm({
   connection,
   canBrowseCategories,
   readsCategoryParameters,
+  missingParameterReason,
+  adapterSuppliedParameterIds,
   currency,
   platformName,
   categoryIdSource,
@@ -2421,8 +2452,15 @@ function BaseScopeForm({
             onZoom={onZoom}
             focusTarget
           />
+          {effectiveImages.length === 0 ? (
+            // Every marketplace refuses an offer with no image, so the empty
+            // gallery is marked as the error it is (#4456), not a muted hint.
+            <p className="bulk-editor__img-missing">
+              <ErrorIcon />
+              {copy.images.empty}
+            </p>
+          ) : null}
           <div className="hint" style={{ color: 'var(--text-muted)', margin: '5px 0 0' }}>
-            {effectiveImages.length === 0 ? `${copy.images.empty} ` : ''}
             {mode === 'simple'
               ? copy.images.simpleHint
               : copy.images.baseHint}
@@ -2440,6 +2478,8 @@ function BaseScopeForm({
             }
             ruleHints={ruleHints}
             isBundle={Boolean(bundle)}
+            missingReason={missingParameterReason}
+            adapterSuppliedIds={adapterSuppliedParameterIds}
           />
         ) : null}
 
@@ -2589,6 +2629,21 @@ interface BaseParameterSectionProps {
   ruleHints?: BaseRuleHints;
   /** A set row: its product-level parameters come from the component cards. */
   isBundle?: boolean;
+  /**
+   * Why an empty required parameter stops the offer, shown on each one the
+   * editor marks (#4456). Absent = mark nothing.
+   */
+  missingReason?: string;
+  /** Parameter ids the destination's adapter writes itself (Erli's "Stan"). */
+  adapterSuppliedIds?: readonly string[];
+}
+
+/** Parameters the editor never marks missing: rule-filled or adapter-written. */
+function exemptParameterIds(
+  ruleHints: BaseRuleHints | undefined,
+  adapterSuppliedIds: readonly string[] | undefined,
+): ReadonlySet<string> {
+  return new Set([...(ruleHints?.filledIds ?? []), ...(adapterSuppliedIds ?? [])]);
 }
 
 function BaseParameterSection({
@@ -2597,6 +2652,8 @@ function BaseParameterSection({
   categoryParameters,
   ruleHints,
   isBundle = false,
+  missingReason,
+  adapterSuppliedIds,
 }: BaseParameterSectionProps): ReactElement | null {
   const copy = useMessages('listings').bulkEditModal.parameters;
   if (!watchedCategoryId) return null;
@@ -2631,6 +2688,11 @@ function BaseParameterSection({
         parameters={isBundle ? categoryParameters.map((p) => relabelConditionParameter(p, copy.conditionLabel)) : categoryParameters}
         formNamespace="parameters"
         extraHints={ruleHints?.fields}
+        markMissing={
+          missingReason === undefined
+            ? undefined
+            : { exemptIds: exemptParameterIds(ruleHints, adapterSuppliedIds), reason: missingReason }
+        }
       />
     </div>
   );

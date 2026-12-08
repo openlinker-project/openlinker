@@ -644,6 +644,24 @@ export interface OfferValidationContribution {
    */
   needsCategoryParameterSchema?: boolean;
   /**
+   * Category parameter ids the platform's adapter writes itself (#4456): Erli
+   * sends "Stan" from the offer's condition. The editor never marks such a
+   * parameter as missing, so it does not ask for a value the publish always
+   * carries. Absent = none.
+   */
+  adapterSuppliedParameterIds?: readonly string[];
+  /**
+   * Names of the category parameters this platform's own missing-parameter
+   * blocker counts, for a row's schema and supplied values (#4456). Lets the
+   * Review step name them where the blocker is raised instead of only in the
+   * editor. Absent = the host passes no names, and the blocker's `describe`
+   * says the list is shown in the editor.
+   */
+  missingParameterNames?: (
+    schema: readonly CategoryParameterLike[],
+    supplied: readonly SuppliedParameterLike[],
+  ) => readonly string[];
+  /**
    * Error codes with which this marketplace refuses an offer because of the
    * SELLER ACCOUNT rather than the offer (#4004), plus the sentence the batch
    * page shows once for them. Nothing in the offer can fix such a refusal, so

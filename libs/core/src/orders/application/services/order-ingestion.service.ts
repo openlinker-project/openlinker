@@ -1528,6 +1528,20 @@ export class OrderIngestionService implements IOrderIngestionService {
               error: 'Order cancelled at source before destination create',
             }
           );
+        } else if (result.status === 'skipped_unmapped') {
+          // #4455 - the destination has no mapping for any line, so no create
+          // was attempted. Not a failure and not terminal: a later sync (source
+          // change or the operator's "Check again") re-checks coverage.
+          // `error` carries the human reason, as for `skipped_cancelled`.
+          return this.orderRecordService.updateSyncStatus(
+            order.id,
+            result.destinationConnectionId,
+            {
+              destinationConnectionId: result.destinationConnectionId,
+              status: 'skipped_unmapped',
+              error: 'No product of this order exists in this destination',
+            }
+          );
         } else {
           return this.orderRecordService.updateSyncStatus(
             order.id,

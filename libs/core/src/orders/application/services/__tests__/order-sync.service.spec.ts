@@ -20,7 +20,7 @@ import type { IMappingConfigService } from '@openlinker/core/mappings';
 import { NoOrderDestinationsAvailableException } from '../../../domain/exceptions/no-order-destinations-available.exception';
 import { OrderCreateContendedException } from '../../../domain/exceptions/order-create-contended.exception';
 import type { SyncLockPort } from '@openlinker/core/sync';
-import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import { UNMATCHED_PRODUCT_ID_PREFIX, type ExternalIdMapping, type IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import type { IOrderRecordService } from '../../interfaces/order-record.service.interface';
 import type { IOrderHoldService } from '../../interfaces/order-hold.service.interface';
 import type { OrderRecord } from '../../../domain/entities/order-record.entity';
@@ -57,9 +57,32 @@ describe('OrderSyncService', () => {
       lowersStockOnOrderCreate: () => Promise.resolve(true),
     }) as unknown as jest.Mocked<OrderProcessorManagerPort>;
 
+  /**
+   * #4455 - the catalogue-coverage gate reads product mappings before any
+   * create. Unless a test says otherwise, every registered destination knows
+   * every product, so the gate dispatches exactly as before it existed. An
+   * order-mapping list a test passes is returned for every OTHER entity type.
+   */
+  let catalogueConnectionIds: string[] = [];
+  const COVERAGE_TYPES = new Set(['Product', 'ProductVariant', 'ShopProduct', 'ShopProductVariant']);
+  const withCatalogue =
+    (otherMappings: ExternalIdMapping[] = []) =>
+    (entityType: string): Promise<ExternalIdMapping[]> =>
+      Promise.resolve(
+        COVERAGE_TYPES.has(entityType)
+          ? catalogueConnectionIds.map((connectionId) => ({
+              entityType,
+              externalId: `ext-${connectionId}`,
+              connectionId,
+              platformType: 'test',
+            }))
+          : otherMappings
+      );
+
   const registerDestinations = (
     destinations: Array<{ connectionId: string; adapter: OrderProcessorManagerPort }>
   ): void => {
+    catalogueConnectionIds = destinations.map(({ connectionId }) => connectionId);
     integrationsService.listCapabilityAdapters.mockResolvedValue(
       destinations.map(({ connectionId, adapter }) => ({
         connectionId,
@@ -79,6 +102,7 @@ describe('OrderSyncService', () => {
     active: Array<{ connectionId: string; adapter: OrderProcessorManagerPort }>,
     inactiveIds: string[]
   ): void => {
+    catalogueConnectionIds = active.map(({ connectionId }) => connectionId);
     const entry = (connectionId: string, adapter?: OrderProcessorManagerPort) => ({
       connectionId,
       connection: { id: connectionId } as never,
@@ -163,7 +187,7 @@ describe('OrderSyncService', () => {
     identifierMapping = {
       getOrCreateInternalId: jest.fn(),
       getInternalId: jest.fn(),
-      getExternalIds: jest.fn().mockResolvedValue([]),
+      getExternalIds: jest.fn().mockImplementation(withCatalogue()),
       createMapping: jest.fn(),
       batchGetOrCreateInternalIds: jest.fn(),
     } as unknown as jest.Mocked<IIdentifierMappingService>;
@@ -1075,7 +1099,7 @@ describe('OrderSyncService', () => {
       const adapter = makeAdapter();
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
       syncLock.acquire.mockResolvedValue(null);
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -1115,7 +1139,7 @@ describe('OrderSyncService', () => {
       syncLock.acquire.mockImplementation((key: string) =>
         Promise.resolve(key.includes('dest-contended') ? null : 'lock-token')
       );
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -1137,7 +1161,7 @@ describe('OrderSyncService', () => {
       syncLock.acquire.mockImplementation((key: string) =>
         Promise.resolve(key.includes('dest-contended') ? null : 'lock-token')
       );
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
@@ -1147,7 +1171,7 @@ describe('OrderSyncService', () => {
     it('should create then persist the mapping with the external id when the lock is acquired and no prior mapping exists', async () => {
       const adapter = makeAdapter({ orderId: 'PS-999', orderNumber: 'DEST-1' });
       registerDestinations([{ connectionId: 'dest-a', adapter }]);
-      identifierMapping.getExternalIds.mockResolvedValue([]);
+      identifierMapping.getExternalIds.mockImplementation(withCatalogue());
 
       const results = await service.syncOrder({
         order: createOrder(),
@@ -1218,7 +1242,7 @@ describe('OrderSyncService', () => {
       async (_label, error) => {
         const adapter = makeAdapter({ orderId: 'PS-555' });
         registerDestinations([{ connectionId: 'dest-a', adapter }]);
-        identifierMapping.getExternalIds.mockResolvedValue([]);
+        identifierMapping.getExternalIds.mockImplementation(withCatalogue());
         identifierMapping.createMapping.mockRejectedValue(error);
 
         const results = await service.syncOrder({
@@ -1395,6 +1419,173 @@ describe('OrderSyncService', () => {
       await expect(
         service.syncOrder({ order: createOrder(), sourceConnectionId: 'source-1' })
       ).rejects.toThrow(NoOrderDestinationsAvailableException);
+    });
+  });
+  // #4455 — a destination that knows none of the order's lines is skipped.
+  describe('destination catalogue coverage (#4455)', () => {
+    /** Mappings exist only for the given (entityType, internalId) -> connection ids. */
+    const mappingsOnly =
+      (table: Record<string, string[]>, orderMappings: ExternalIdMapping[] = []) =>
+      (entityType: string, internalId: string): Promise<ExternalIdMapping[]> =>
+        Promise.resolve(
+          entityType === 'Order'
+            ? orderMappings
+            : (table[`${entityType}:${internalId}`] ?? []).map((connectionId) => ({
+                entityType,
+                externalId: `ext-${connectionId}`,
+                connectionId,
+                platformType: 'test',
+              }))
+        );
+
+    const twoLineOrder = (): Order => ({
+      ...createOrder(),
+      items: [
+        { id: 'item-1', productId: 'ol_product_a', variantId: 'ol_variant_a', quantity: 1, price: 10, sku: 'A' },
+        { id: 'item-2', productId: 'ol_product_b', variantId: 'ol_variant_b', quantity: 1, price: 20, sku: 'B' },
+      ],
+    });
+
+    it('should not call createOrder and should report skipped_unmapped when the destination knows no line', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results).toEqual([
+        { destinationConnectionId: 'dest-a', status: 'skipped_unmapped', unmappedLineCount: 2 },
+      ]);
+      expect(adapter.createOrder).not.toHaveBeenCalled();
+      expect(syncLock.acquire).not.toHaveBeenCalled();
+      expect(postSaleInventoryRefresh.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('should still dispatch, and fail explicitly, when only some lines are known (never a partial order)', async () => {
+      const adapter = makeAdapter();
+      adapter.createOrder.mockRejectedValue(new Error('Product not found: ol_product_b'));
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({ 'Product:ol_product_a': ['dest-a'] })
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+      expect(results).toEqual([
+        {
+          destinationConnectionId: 'dest-a',
+          status: 'failed',
+          error: { message: 'Product not found: ol_product_b' },
+        },
+      ]);
+    });
+
+    it('should mirror to the destination that knows the lines and skip the one that does not', async () => {
+      const known = makeAdapter({ orderId: 'PS-1' });
+      const foreign = makeAdapter();
+      registerDestinations([
+        { connectionId: 'dest-known', adapter: known },
+        { connectionId: 'dest-foreign', adapter: foreign },
+      ]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({
+          'Product:ol_product_a': ['dest-known'],
+          'Product:ol_product_b': ['dest-known'],
+        })
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(known.createOrder).toHaveBeenCalledTimes(1);
+      expect(foreign.createOrder).not.toHaveBeenCalled();
+      expect(results).toEqual([
+        expect.objectContaining({ destinationConnectionId: 'dest-known', status: 'success' }),
+        { destinationConnectionId: 'dest-foreign', status: 'skipped_unmapped', unmappedLineCount: 2 },
+      ]);
+    });
+
+    it.each([
+      ['ProductVariant', 'ol_variant_a'],
+      ['ShopProduct', 'ol_variant_a'],
+      ['ShopProduct', 'ol_product_a'],
+      ['ShopProductVariant', 'ol_variant_a'],
+    ])('should count a %s mapping of %s as known, so a published product still fails loudly', async (entityType, internalId) => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({ [`${entityType}:${internalId}`]: ['dest-a'] })
+      );
+
+      await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not skip a destination that already holds the order (synced row), so updates still reach it', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: false,
+        cancelledAt: null,
+        syncStatus: [{ destinationConnectionId: 'dest-a', status: 'synced', externalOrderId: '7' }],
+      } as unknown as OrderRecord);
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results[0]).toMatchObject({ destinationConnectionId: 'dest-a', status: 'success' });
+    });
+
+    it('should not skip a destination that already has an order mapping', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(
+        mappingsOnly({}, [
+          { entityType: 'Order', externalId: 'PS-9', connectionId: 'dest-a', platformType: 'prestashop' },
+        ])
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(results[0]).toMatchObject({
+        destinationConnectionId: 'dest-a',
+        status: 'success',
+        orderRef: { orderId: 'PS-9' },
+      });
+    });
+
+    it('should dispatch to every destination when coverage cannot be read (never turns a read error into a skip)', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation((entityType: string) =>
+        entityType === 'Order' ? Promise.resolve([]) : Promise.reject(new Error('mapping db down'))
+      );
+
+      const results = await service.syncOrder({ order: twoLineOrder(), sourceConnectionId: 'source-1' });
+
+      expect(adapter.createOrder).toHaveBeenCalledTimes(1);
+      expect(results[0]).toMatchObject({ status: 'success' });
+    });
+
+    it('should skip a catalogue-less line without reading mappings for its synthetic product id', async () => {
+      const adapter = makeAdapter();
+      registerDestinations([{ connectionId: 'dest-a', adapter }]);
+      identifierMapping.getExternalIds.mockImplementation(mappingsOnly({}));
+      const order: Order = {
+        ...createOrder(),
+        items: [{ id: 'item-1', productId: `${UNMATCHED_PRODUCT_ID_PREFIX}abc`, quantity: 1, price: 5, sku: 'X' }],
+      };
+
+      const results = await service.syncOrder({ order, sourceConnectionId: 'source-1' });
+
+      expect(results).toEqual([
+        { destinationConnectionId: 'dest-a', status: 'skipped_unmapped', unmappedLineCount: 1 },
+      ]);
+      expect(identifierMapping.getExternalIds).not.toHaveBeenCalledWith(
+        'Product',
+        `${UNMATCHED_PRODUCT_ID_PREFIX}abc`
+      );
     });
   });
   // ── Characterisation of the UNFILTERED fan-out (#2397) ────────────────────

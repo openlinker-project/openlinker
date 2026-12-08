@@ -26,6 +26,11 @@ export type { HoldReason, ProvisioningResume };
  * cancelled the order before any destination order existed, so provisioning was
  * deliberately withheld. It must never borrow an error colour and is never
  * retryable.
+ *
+ * `'skipped_unmapped'` (#4455) is NOT terminal and NOT a failure: the destination
+ * has no product of this order, so no copy was attempted there. Publishing the
+ * products starts no sync, so the detail page offers "Check again", which uses
+ * the same destination retry endpoint as a failed row.
  */
 export const OrderSyncStatusValues = [
   'pending',
@@ -33,6 +38,7 @@ export const OrderSyncStatusValues = [
   'synced',
   'failed',
   'skipped_cancelled',
+  'skipped_unmapped',
 ] as const;
 export type OrderSyncStatusValue = (typeof OrderSyncStatusValues)[number];
 

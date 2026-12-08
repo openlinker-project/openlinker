@@ -156,7 +156,7 @@ describe('rollupSyncStatus', () => {
       status({ status: 'pending' }),
       status({ status: 'syncing' }),
     ]);
-    expect(rollup).toEqual({ total: 4, failed: 1, synced: 1, pending: 2, skipped: 0 });
+    expect(rollup).toEqual({ total: 4, failed: 1, synced: 1, pending: 2, skipped: 0, notApplicable: 0 });
   });
 
   // #2284 — terminal, and neither failed nor pending.
@@ -165,7 +165,7 @@ describe('rollupSyncStatus', () => {
       status({ status: 'skipped_cancelled' }),
       status({ status: 'synced' }),
     ]);
-    expect(rollup).toEqual({ total: 2, failed: 0, synced: 1, pending: 0, skipped: 1 });
+    expect(rollup).toEqual({ total: 2, failed: 0, synced: 1, pending: 0, skipped: 1, notApplicable: 0 });
   });
 });
 
@@ -191,6 +191,28 @@ describe('deriveHealthLevel + healthLabel', () => {
   it('does not read a skipped_cancelled destination as pending or attention', () => {
     expect(deriveHealthLevel(rollupSyncStatus([status({ status: 'skipped_cancelled' })]))).toBe(
       'healthy'
+    );
+  });
+
+  // #4455 — an order no destination applies to went nowhere: never "Synced".
+  it('reports not_applicable when every destination lacks the order products', () => {
+    const level = deriveHealthLevel(rollupSyncStatus([status({ status: 'skipped_unmapped' })]));
+    expect(level).toBe('not_applicable');
+    expect(healthLabel(level)).toBe('Not applicable');
+  });
+
+  it('stays healthy when one destination synced and another does not apply', () => {
+    const rollup = rollupSyncStatus([
+      status({ status: 'synced' }),
+      status({ status: 'skipped_unmapped', destinationConnectionId: 'dest-2' }),
+    ]);
+    expect(deriveHealthLevel(rollup)).toBe('healthy');
+    expect(syncCellLabel(rollup)).toBe('1 of 2 synced (1 skipped)');
+  });
+
+  it('labels the sync cell Not applicable when no destination applies', () => {
+    expect(syncCellLabel(rollupSyncStatus([status({ status: 'skipped_unmapped' })]))).toBe(
+      'Not applicable'
     );
   });
 
