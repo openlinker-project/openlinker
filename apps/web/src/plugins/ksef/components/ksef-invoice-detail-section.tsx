@@ -38,16 +38,7 @@ import {
 import type { RegulatoryStatus } from '../../../features/invoicing';
 import { KsefFa3View } from './ksef-fa3-view';
 import { getKsefRegulatoryStatusLabels } from '../lib/ksef-regulatory-status-labels';
-import { Button } from '../../../shared/ui/button';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, CopyableId, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useKsefMessages } from '../messages';
 import { describeApiError } from '../../../shared/api/describe-api-error';

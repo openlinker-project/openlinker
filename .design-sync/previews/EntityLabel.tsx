@@ -1,4 +1,4 @@
-import { EntityLabel } from '@openlinker/web';
+import { EntityLabel } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui: the primitives-section identity row and the

@@ -11,7 +11,7 @@ import {
   isFromOmsSetup,
 } from '../../features/connections/lib/oms-setup-return';
 import { InpostSetupForm } from '../../features/connections/components/inpost-setup-form';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { usePlatform } from '../../shared/plugins';
 
 export function InpostSetupPage(): ReactElement {

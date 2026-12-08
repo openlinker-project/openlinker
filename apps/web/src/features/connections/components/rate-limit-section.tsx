@@ -42,9 +42,8 @@ import {
 } from '../../../shared/i18n';
 import { useState, type ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { FormField } from '../../../shared/ui/form-field';
+import { FormField, Input } from '@openlinker/ui';
 import { HelpLink } from '../../../shared/ui/help-link';
-import { Input } from '../../../shared/ui/input';
 import { useRateLimitStatusQuery } from '../hooks/use-rate-limit-status-query';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 import type { ConnectionRateLimit, ResolveConcurrencyCeiling } from '../api/connections.types';

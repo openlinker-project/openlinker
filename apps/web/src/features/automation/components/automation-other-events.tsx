@@ -9,7 +9,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { AutomationTrigger, AutomationVocabulary } from '../api/automation.types';
 import { isActionWorking } from '../lib/action-availability';

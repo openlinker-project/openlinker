@@ -43,9 +43,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, EmptyState, ErrorState, LoadingState, TimeDisplay } from '@openlinker/ui';
 import { useReturnsQuery } from '../hooks/use-returns-query';
 import { ReturnStageCell } from './return-stage-cell';
 import { describeUnreadableRows } from '../lib/returns-list-text';

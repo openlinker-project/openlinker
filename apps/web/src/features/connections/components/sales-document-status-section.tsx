@@ -23,9 +23,7 @@ import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Link } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import type { Connection } from '../api/connections.types';
-import { Alert } from '../../../shared/ui/alert';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, KeyValueList, StatusBadge } from '@openlinker/ui';
 
 export interface SalesDocumentStatusSectionProps {
   connection: Connection;

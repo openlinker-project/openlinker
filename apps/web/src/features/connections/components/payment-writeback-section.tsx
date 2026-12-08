@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useMessages } from '../../../shared/i18n';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import type { PaymentWritebackMode } from '../lib/payment-writeback-config';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 

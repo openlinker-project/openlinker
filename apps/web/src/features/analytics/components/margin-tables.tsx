@@ -10,7 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { EmptyValue } from '../../../shared/ui/empty-value';
+import { EmptyValue } from '@openlinker/ui';
 import { useFormat, useMessages } from '../../../shared/i18n';
 import { ConnectionCell, useConnectionsQuery } from '../../connections';
 import { ConnectionDot } from '../../orders';

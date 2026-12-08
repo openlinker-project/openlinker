@@ -26,15 +26,9 @@ import {
 import { ApiError } from '../../../shared/api/api-error';
 import { interpolate } from '../../../shared/i18n';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, FormErrorSummary, FormField, Input, Select, useMediaQuery } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { Select } from '../../../shared/ui/select';
 import { useToast } from '../../../shared/ui/toast-provider';
-import { useMediaQuery } from '../../../shared/ui/use-media-query';
 import { useKsefMessages } from '../messages';
 import { KsefNumberingPreview } from './ksef-numbering-preview';
 import { captureDemoEvent } from '../../../features/demo';

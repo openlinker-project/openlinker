@@ -11,7 +11,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 
 export function CarrierNextStep({ connectionId }: { readonly connectionId: string }): ReactElement {
   const copy = useMessages('connections').wizardCreated.assignChannel;

@@ -14,7 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Messages, ResolvedCopy } from '../../../shared/i18n';
-import type { DocumentHeadlineTone } from '../../../shared/ui/document-headline';
+import type { DocumentHeadlineTone } from '@openlinker/ui';
 import type { InvoiceRecord } from '../../invoicing';
 import type { FiscalRegistrationProgress, FiscalRegistrationRecord } from '../../fiscalization';
 

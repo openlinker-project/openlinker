@@ -20,10 +20,7 @@ import { useShopifyLocationsQuery } from '../../../features/shopify';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { interpolate } from '../../../shared/i18n';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import { useShopifyMessages } from '../messages';
 
 export function ShopifyStructuredSection({

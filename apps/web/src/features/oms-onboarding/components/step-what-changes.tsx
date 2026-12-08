@@ -12,7 +12,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import { WIZARD_STEPS } from '../lib/onboarding-state';
 import { StepPanel } from './step-panel';

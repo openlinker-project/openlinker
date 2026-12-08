@@ -16,7 +16,7 @@
 import { getMessages } from '../../../shared/i18n';
 import { SALES_DOCUMENT_UNRESOLVED_REASON_COPY } from './sales-document-reasons';
 import type { SalesDocumentMarketOutcome } from '../api/sales-document-markets.types';
-import type { DocumentKind } from '../../../shared/ui/document-kind-glyph';
+import type { DocumentKind } from '@openlinker/ui';
 
 export interface SalesDocumentMarketOutcomeCopy {
   /** What this market's orders get, in a couple of words. */

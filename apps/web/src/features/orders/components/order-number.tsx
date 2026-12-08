@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
-import { shortenId } from '../../../shared/ui/entity-label';
+import { shortenId } from '@openlinker/ui';
 import { formatOrderRef } from './order-identity-cell';
 
 /** The display form: middle-shortened source number, or the shortened internal id. */

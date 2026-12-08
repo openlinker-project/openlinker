@@ -18,8 +18,7 @@
 import type { ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
+import { StatusBadge, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 
 export interface OrderBuyerTaxIdValueProps {
   /** `OrderRecord.buyerTaxId` verbatim — see the module doc for the three states. */

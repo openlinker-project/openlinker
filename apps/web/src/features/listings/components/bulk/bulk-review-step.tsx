@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { StickyActionBar } from '../../../../shared/ui/sticky-action-bar';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { SNAPPY_SPRING } from '../../../../shared/ui/motion-presets';
+import { SNAPPY_SPRING, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
 import {
   Alert,
@@ -27,11 +27,11 @@ import {
   ErrorIcon,
   ErrorPopoverTooltip,
   Input,
+  PopoverCard,
   ProductThumbnail,
   WarningIcon,
   WarningPopoverTooltip,
 } from '../../../../shared/ui';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
 import { StatusBadge, type StatusBadgeTone } from '../../../../shared/ui';
 import type { OfferBatchIssue, OfferBlockerDescriptor } from '../../../../shared/plugins';
 import type { Connection } from '../../../connections';
@@ -1588,48 +1588,51 @@ function BlockerIcons({
     tone: 'error' | 'warning',
     close: () => void,
   ): ReactElement => (
-    <ul className="review-blockers">
-      {ids.map((b) => {
-        const descriptor = chipFor(b, chips);
-        const cause = describeBlocker(b, copyContext);
-        const fix = descriptor.fixable
-          ? (customFix?.(b) ?? (() => onFix(descriptor.field)))
-          : undefined;
-        return (
-          <li key={b} className={`review-blockers__item review-blockers__item--${tone}`}>
-            <span className="review-blockers__icon" aria-hidden="true">
-              {tone === 'error' ? <ErrorIcon /> : <WarningIcon />}
-            </span>
-            <div className="review-blockers__text">
-              <p className="review-blockers__title">{cause.title}</p>
-              {cause.items && cause.items.length > 0 ? (
-                <p className="review-blockers__items">{cause.items.join(', ')}</p>
-              ) : cause.detail ? (
-                <p className="review-blockers__detail">{cause.detail}</p>
+    <PopoverCard
+      icon={tone === 'error' ? <ErrorIcon /> : <WarningIcon />}
+      tone={tone}
+      title={tone === 'error' ? copy.errorsTitle : copy.warningsTitle}
+    >
+      <ul className="review-blockers">
+        {ids.map((b) => {
+          const descriptor = chipFor(b, chips);
+          const cause = describeBlocker(b, copyContext);
+          const fix = descriptor.fixable
+            ? (customFix?.(b) ?? (() => onFix(descriptor.field)))
+            : undefined;
+          return (
+            <li key={b} className="review-blockers__item">
+              <div className="review-blockers__text">
+                <p className="review-blockers__title">{cause.title}</p>
+                {cause.items && cause.items.length > 0 ? (
+                  <p className="review-blockers__items">{cause.items.join(', ')}</p>
+                ) : cause.detail ? (
+                  <p className="review-blockers__detail">{cause.detail}</p>
+                ) : null}
+              </div>
+              {fix ? (
+                <Button
+                  tone="secondary"
+                  type="button"
+                  className="button--sm review-blockers__fix"
+                  aria-label={interpolate(chipCopy.fixLabel, {
+                    chip: descriptor.label,
+                    variant: label,
+                    cause: cause.title,
+                  })}
+                  onClick={() => {
+                    close();
+                    fix();
+                  }}
+                >
+                  {copy.fix}
+                </Button>
               ) : null}
-            </div>
-            {fix ? (
-              <Button
-                tone="ghost"
-                type="button"
-                className="button--sm review-blockers__fix"
-                aria-label={interpolate(chipCopy.fixLabel, {
-                  chip: descriptor.label,
-                  variant: label,
-                  cause: cause.title,
-                })}
-                onClick={() => {
-                  close();
-                  fix();
-                }}
-              >
-                {copy.fix}
-              </Button>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </PopoverCard>
   );
   return (
     <span className="blocker-icons">
@@ -1637,8 +1640,7 @@ function BlockerIcons({
         <ErrorPopoverTooltip
           count={errors.length}
           label={markLabel(errors, plural(errors.length, copy.errorsLabel))}
-          title={copy.errorsTitle}
-          width={340}
+          width={360}
           align="start"
           // Up: the row sits above the sticky action bar, and a panel opened
           // downward from a low row would land behind it or off screen.
@@ -1651,8 +1653,7 @@ function BlockerIcons({
         <WarningPopoverTooltip
           count={warnings.length}
           label={markLabel(warnings, plural(warnings.length, copy.warningsLabel))}
-          title={copy.warningsTitle}
-          width={340}
+          width={360}
           align="start"
           placement="up"
         >

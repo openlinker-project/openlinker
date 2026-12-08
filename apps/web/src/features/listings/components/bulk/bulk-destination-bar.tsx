@@ -24,7 +24,7 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../../../shar
 import { KeyValueList, StatusBadge, shortenId, type StatusBadgeTone } from '../../../../shared/ui';
 // The tooltip compound is not on the `shared/ui` barrel; the sibling
 // `bulk-confirm-modal.tsx` imports it from the module directly for the same reason.
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { ConnectionDot } from '../../../orders';
 import { resolvePlatformLabel } from '../../../mappings';
 import { usePlatforms } from '../../../../shared/plugins';

@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { OverflowChips } from '../../../shared/ui/overflow-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { usePlatforms } from '../../../shared/plugins';
 import { resolvePlatformLabel } from '../../mappings';
 import type { Connection } from '../../connections';

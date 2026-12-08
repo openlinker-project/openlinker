@@ -18,8 +18,7 @@
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Alert, Button } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useBundleReturnPreviewQuery } from '../hooks/use-bundle-return-preview-query';
 

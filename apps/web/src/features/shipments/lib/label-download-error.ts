@@ -78,7 +78,7 @@
  */
 import { ApiError } from '../../../shared/api/api-error';
 import { getMessages, interpolate } from '../../../shared/i18n';
-import type { AlertTone } from '../../../shared/ui/alert';
+import type { AlertTone } from '@openlinker/ui';
 import type { RetryabilityClass } from './shipment-retryability';
 
 export interface LabelDownloadError {

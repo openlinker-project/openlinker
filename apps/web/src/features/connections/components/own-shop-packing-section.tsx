@@ -25,7 +25,7 @@ import { useLocation } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useDemoMode } from '../../system';
 import type { Connection } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';

@@ -9,7 +9,7 @@
  * @module apps/web/src/features/settings/components
  */
 import { useEffect, useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useMessages } from '../../../shared/i18n';
 import type { OperationalSettingsView } from '../api/operational-settings.types';

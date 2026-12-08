@@ -1,0 +1,3 @@
+/* ===== DescribedSelect (shared/ui, #3935) ===== */
+.motion-popover.described-select__popover { padding: var(--space-1); max-height: min(calc(70 * var(--ui-vh)), 28rem); overflow-y: auto; }
+

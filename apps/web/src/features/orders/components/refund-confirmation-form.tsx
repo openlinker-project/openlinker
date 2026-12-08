@@ -45,13 +45,7 @@ import { z } from 'zod/v4';
 
 import type { RefundSendTarget } from '../lib/refund-send-target';
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, FormErrorSummary, FormField, Input, Select, Textarea } from '@openlinker/ui';
 import {
   REFUND_REASON_VALUES,
   describeRefundReason,

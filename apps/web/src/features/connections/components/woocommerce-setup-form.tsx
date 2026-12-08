@@ -33,9 +33,7 @@ import {
   type WoocommerceSetupFormValues,
   type WoocommerceSetupFormSubmission,
 } from './woocommerce-setup.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, SetupStepper } from '@openlinker/ui';
 import { OrderSyncStartField } from './order-sync-start-field';
 import {
   ORDER_SYNC_START_DEFAULT_MODES,
@@ -43,10 +41,6 @@ import {
   describeOrderSyncStart,
   readsOrders,
 } from '../lib/order-sync-start';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {

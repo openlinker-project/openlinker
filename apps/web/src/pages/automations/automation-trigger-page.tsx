@@ -10,7 +10,7 @@
 import { useState, type ReactElement } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useWriteAccess } from '../../shared/auth/use-permission';

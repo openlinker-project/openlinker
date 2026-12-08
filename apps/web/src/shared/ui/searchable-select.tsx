@@ -30,7 +30,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Select, type SelectProps } from './select';
+import { Select } from '@openlinker/ui';
+import type { SelectProps } from '@openlinker/ui';
 import { CLIENT_SEARCH_THRESHOLD, matchesQuery, normaliseQuery } from '../lib/client-search';
 import { useMessages } from '../i18n/use-messages';
 

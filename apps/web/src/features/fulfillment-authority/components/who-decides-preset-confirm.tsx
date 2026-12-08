@@ -30,7 +30,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import type { AuthorityPresetPreview } from '../api/who-decides.types';
 import { isAuthorityAttentionReason } from '../lib/attention-reason';
 import { ATTENTION_REASON_COPY, ATTENTION_UNKNOWN_COPY } from '../lib/attention-reason-text';

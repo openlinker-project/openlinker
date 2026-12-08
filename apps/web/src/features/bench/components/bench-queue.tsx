@@ -29,7 +29,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess, usePermission } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { getMessages, interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useDemoMode } from '../../system';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchOpenBox, useBenchParcelClosed } from '../hooks/bench-open-box-context';

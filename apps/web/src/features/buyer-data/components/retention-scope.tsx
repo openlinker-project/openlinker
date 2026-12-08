@@ -14,7 +14,7 @@
  */
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Switch } from '../../../shared/ui/switch';
+import { Switch } from '@openlinker/ui';
 import type { BuyerDataPreview, BuyerDataRules } from '../api/buyer-data.types';
 import { useBuyerDataFollowersPlan } from '../hooks/use-buyer-data-followers';
 import { useBuyerDataPlan } from '../hooks/use-buyer-data-plan';

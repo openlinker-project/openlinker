@@ -11,8 +11,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { StatusBadge, TimeDisplay } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import type { OrderEditsView } from '../api/order-edit.types';
 import type { OrderBundleLine } from '../api/orders.types';

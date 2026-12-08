@@ -24,12 +24,7 @@ import {
 } from '../../connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Alert, Button, FormErrorSummary, FormField, Input, SegmentedControl } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useStartShopifyOAuthMutation } from '../hooks/use-start-shopify-oauth-mutation';
 import {

@@ -18,8 +18,7 @@
 import type { ReactElement } from 'react';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Button, StatusBadge } from '@openlinker/ui';
 import { useInvoiceMarketplaceUploadQuery } from '../hooks/use-invoice-marketplace-upload-query';
 import { useRetryMarketplaceUploadMutation } from '../hooks/use-retry-marketplace-upload-mutation';
 import { resolveMarketplaceUploadCopy } from '../lib/marketplace-upload-status';

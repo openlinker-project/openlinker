@@ -41,11 +41,7 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, FormField, Input, StatusBadge } from '@openlinker/ui';
 import type {
   DraftRule,
   RoutingDryRunRequest,

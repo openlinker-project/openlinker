@@ -17,7 +17,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages, usePlural } from '../../../shared/i18n';
 import { AttentionSummary, type AttentionGroup } from '../../../shared/ui/attention-summary';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { ShipmentStatus, ShipmentSummary } from '../api/shipments.types';
 
 export interface ShipmentAttentionSummaryProps {

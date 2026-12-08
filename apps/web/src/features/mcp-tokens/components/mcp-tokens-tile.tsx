@@ -7,7 +7,7 @@
  */
 import type { ReactElement } from 'react';
 import { usePlural, useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { useMcpTokensQuery } from '../hooks/use-mcp-tokens-query';
 
 function McpTokensLive(): ReactElement {

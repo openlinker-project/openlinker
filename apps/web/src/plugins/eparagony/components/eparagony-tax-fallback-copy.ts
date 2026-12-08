@@ -30,7 +30,7 @@
  * @module plugins/eparagony/components
  */
 import { interpolate } from '../../../shared/i18n';
-import type { InfotipDefinition } from '../../../shared/ui/infotip';
+import type { InfotipDefinition } from '@openlinker/ui';
 import type { getEparagonyMessages } from '../messages';
 
 /**

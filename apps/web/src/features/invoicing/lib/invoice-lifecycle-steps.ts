@@ -10,7 +10,7 @@
  * @module apps/web/src/features/invoicing/lib
  */
 import { getMessages } from '../../../shared/i18n';
-import type { DocumentLifecycleStep } from '../../../shared/ui/document-lifecycle';
+import type { DocumentLifecycleStep } from '@openlinker/ui';
 import type { InvoiceRecord } from '../api/invoicing.types';
 
 export function resolveInvoiceLifecycleSteps(invoice: InvoiceRecord): DocumentLifecycleStep[] {

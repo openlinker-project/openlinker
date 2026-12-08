@@ -10,12 +10,9 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
+import { CopyableId, DataTable, KeyValueList, ProductThumbnail, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { VariantThumbnail } from '../../products';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import { parseOrderSnapshot, type ParsedAddress } from '../api/order-snapshot.schema';
 import type { OrderBundleComponent } from '../api/orders.types';
 import { GiftLineTag, OrderGiftAttention } from '../../gifts';

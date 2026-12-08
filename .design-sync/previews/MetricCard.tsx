@@ -1,4 +1,4 @@
-import { MetricCard } from '@openlinker/web';
+import { MetricCard } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui: the orders-cockpit KPI strip (patterns-section) and the

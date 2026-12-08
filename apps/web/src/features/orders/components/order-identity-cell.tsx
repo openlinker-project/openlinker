@@ -52,9 +52,7 @@
  * @module features/orders/components
  */
 import type { ReactElement } from 'react';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { EntityLabel, shortenId } from '../../../shared/ui/entity-label';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
+import { EmptyValue, EntityLabel, ProductThumbnail, shortenId } from '@openlinker/ui';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { OrderTagChip } from './order-tag-chip';
 import type { OrderTag } from '../api/orders.types';

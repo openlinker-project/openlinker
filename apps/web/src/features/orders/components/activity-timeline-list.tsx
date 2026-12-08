@@ -33,7 +33,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import type { TimelineEvent } from './order-activity-timeline';
 
 const TONE_CLASS: Record<TimelineEvent['tone'], string> = {

@@ -11,7 +11,7 @@
  *
  * @module apps/web/src/features/cursors/lib
  */
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { CursorOverviewItem } from '../api/cursors.types';
 import { describeCursor } from './cursor-catalogue';
 import type { SyncProgressCopy } from './sync-progress-copy';

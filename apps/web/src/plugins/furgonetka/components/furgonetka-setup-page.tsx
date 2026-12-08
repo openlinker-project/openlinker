@@ -22,13 +22,7 @@ import {
   useStartFurgonetkaOAuthMutation,
 } from '../../../features/furgonetka';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { PageLayout } from '../../../shared/ui/page-layout';
-import { Select } from '../../../shared/ui/select';
+import { Alert, BackLink, Button, FormField, Input, PageLayout, Select } from '@openlinker/ui';
 import { useFurgonetkaMessages } from '../messages';
 import {
   FURGONETKA_SETUP_DEFAULT_VALUES,

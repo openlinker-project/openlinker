@@ -33,9 +33,8 @@
  */
 import type { ReactElement } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { EmptyState, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../shared/i18n';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { isPricingDestination, useConnectionQuery } from '../../features/connections';
 import { PricingAndSyncSection } from '../../features/connections/components/pricing-and-sync-section';
 import { SourceConnectionPricingRollup } from '../../features/price-changes/components/source-connection-pricing-rollup';

@@ -28,11 +28,15 @@ import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnosti
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import { errorRemedyOf } from '../lib/error-remedy';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { Alert } from '../../../shared/ui/alert';
-import { MetricCard } from '../../../shared/ui/metric-card';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import {
+  Alert,
+  DataTable,
+  ErrorState,
+  LoadingState,
+  StatusBadge,
+  MetricCard,
+} from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { jobTypeLabel } from '../../sync-jobs';
 

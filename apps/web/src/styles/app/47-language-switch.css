@@ -1,0 +1,1054 @@
+/* ── Language switch (#3858, ADR-081; features/language) ── */
+/* An honest "not finished yet" on a language whose translation still falls
+ * back to English in places. In the info hue rather than the accent, so it
+ * never reads as the selection. */
+.language-switch__beta {
+  position: relative;
+  justify-self: end;
+  cursor: help;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--status-info-border);
+  background: var(--status-info-soft);
+  color: var(--status-info);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Hover popover for the Beta badge: the language list's surface and motion,
+ * scaled down, centred over the row (Motion adds the -50% translate). Wide
+ * enough for the Polish sentence to fit on two lines. */
+.option-list__option > .language-switch__hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  /* The widest it may get; `shrinkToText` then narrows it to the text. */
+  width: 212px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+/* Long labels truncate with the full text on hover instead of breaking the
+   240 px sidebar once Polish copy is longer than English. */
+.shell-nav__link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Order edit dialog, review and edited markers (#3544, mockup M1 edit states) */
+.order-edit-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-edit-section {
+  min-width: 0;
+  margin: 0;
+  padding-inline: 0;
+  border-inline: 0;
+  border-bottom: 0;
+}
+
+.order-edit-locked {
+  opacity: 0.6;
+}
+
+.order-edit-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.order-edit-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.order-edit-inline--end {
+  justify-content: flex-end;
+}
+
+.order-edit-qty {
+  width: 5.5rem;
+}
+
+.order-edit-was {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* ── Changed by the shop (#3961) ───────────────────────────────────────────
+   A message from outside OpenLinker, like the buyer note beside it: a neutral
+   surface whose LEFT EDGE carries the state, never a whole-card wash. The
+   quantity change is the one strong element; what happens next is a short
+   checklist; the actions sit in their own footer. Mockup:
+   docs/plans/mockups/source-quantity-change.html. */
+.order-source-change {
+  --osc-edge: var(--border-strong);
+  display: grid;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--osc-edge);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.order-source-change[data-state='applied'] { --osc-edge: var(--status-success); }
+.order-source-change[data-state='decision'] { --osc-edge: var(--status-warning); }
+.order-source-change[data-state='shipped'] { --osc-edge: var(--status-info); }
+.order-source-change[data-state='failed'] { --osc-edge: var(--status-error); }
+
+.order-source-change__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.order-source-change__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.order-source-change__title svg {
+  color: var(--osc-edge);
+}
+.order-source-change__when {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.order-source-change__status {
+  margin-left: auto;
+}
+
+/* What changed on the left, what happens next on the right. */
+.order-source-change__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+}
+.order-source-change__lines {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  display: grid;
+  align-content: center;
+}
+.order-source-change__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+.order-source-change__line + .order-source-change__line {
+  border-top: 1px dashed var(--border-subtle);
+}
+.order-source-change__item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.order-source-change__name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.order-source-change__sku {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.order-source-change__qty {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.order-source-change__was {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.order-source-change__arrow {
+  color: var(--text-muted);
+}
+.order-source-change__now {
+  min-width: 2ch;
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+.order-source-change__now[data-removed] {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
+
+.order-source-change__effects {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.order-source-change__effect {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  color: var(--text-primary);
+}
+.order-source-change__effect[data-mark='none'] {
+  color: var(--text-secondary);
+}
+.order-source-change__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: -1px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+.order-source-change__effect[data-mark='done'] .order-source-change__icon {
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+  box-shadow: inset 0 0 0 1px var(--status-success-border);
+}
+.order-source-change__effect[data-mark='todo'] .order-source-change__icon {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  box-shadow: inset 0 0 0 1px var(--status-warning-border);
+}
+
+.order-source-change__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 960px) {
+  .order-source-change__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-source-change__effects {
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+/* ── Bench: take out N (#3961) ─────────────────────────────────────────────
+   The bench's one hard signal while a box holds more than the order now asks
+   for. Read from arm's length: the count is the first thing the eye lands on,
+   the item and its codes come next so the packer picks the right unit, and the
+   confirm sits on its own row at touch size. Same edge language as the order
+   page's "Changed by the shop" card, at the bench's larger radius. */
+.bench-source-change__stack {
+  display: grid;
+  gap: var(--space-3);
+}
+.bench-source-change {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--status-warning-border);
+  border-left: 6px solid var(--status-warning);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-sm);
+}
+.bench-source-change__count {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 6rem;
+  min-height: 6rem;
+  border-radius: var(--radius-surface);
+  background: var(--status-warning-soft);
+  box-shadow: inset 0 0 0 1px var(--status-warning-border);
+  color: var(--status-warning-fg);
+}
+.bench-source-change__count-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.bench-source-change__count-value {
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.bench-source-change__body {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.bench-source-change__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.bench-source-change__ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.bench-source-change__text {
+  margin: var(--space-1) 0 0;
+  max-width: 60ch;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.bench-source-change__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.bench-source-change__action {
+  min-height: 2.75rem;
+  padding-inline: var(--space-5);
+}
+.bench-source-change__note {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+@media (max-width: 560px) {
+  .bench-source-change {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .bench-source-change__count {
+    width: auto;
+    min-height: 0;
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+  }
+}
+
+.order-edit-totals-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.order-edit-diff del {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--status-error);
+}
+
+.order-edit-diff ins {
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.order-edit-edited {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* ── Buyer emails (#3555, mockup M21) ─────────────────────────────────────── */
+.buyer-email-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.buyer-email-list__item {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.buyer-email-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.buyer-email-list__item p {
+  margin: 0;
+}
+.buyer-email-list__time {
+  font-size: 0.75rem;
+}
+.buyer-emails-table td,
+.buyer-emails-table th {
+  vertical-align: top;
+}
+/* The sender cell names a mail setup ("Mail settings default"); an ellipsis
+   there hid the one word that tells the rows apart. */
+.buyer-emails-table td { max-width: none; overflow: visible; text-overflow: clip; }
+.buyer-emails-table td .mono-text { white-space: normal; overflow-wrap: anywhere; }
+.buyer-email-editor {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+@media (max-width: 900px) {
+  .buyer-email-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.buyer-email-editor__form {
+  display: grid;
+  gap: var(--space-4);
+}
+.buyer-email-editor__variables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.buyer-email-editor__preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.buyer-email-editor__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.buyer-emails-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* Bundle form (#3520): name / SKU / price reflow to one column on a phone. */
+.bundle-form__product-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .bundle-form__product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Gift form on documents (#3941) */
+.gift-form-panel { display: grid; gap: var(--space-4); max-width: 64rem; }
+.gift-form-options { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.gift-form-option {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-1);
+}
+.gift-form-option--active { border-color: var(--accent-primary-border); background: var(--accent-primary-soft); }
+.gift-form-option--disabled { opacity: 0.7; }
+.gift-form-option__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.gift-form-option__amount { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.gift-form-option__amount-input { display: flex; align-items: center; gap: var(--space-2); max-width: 12rem; }
+.gift-form-option__desc { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.gift-preview { display: grid; gap: var(--space-2); }
+.gift-preview__docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.gift-preview__doc { border: 1px solid var(--border-default); border-radius: var(--radius-control); padding: var(--space-3); }
+.gift-preview__title { margin: 0 0 var(--space-2); font-size: 13px; }
+.gift-preview__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.gift-preview__line, .gift-preview__total { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.gift-preview__total { border-top: 1px solid var(--border-default); margin-top: var(--space-2); padding-top: var(--space-2); font-weight: 600; }
+.gift-preview__num, .gift-example__num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+@media (max-width: 768px) {
+  .gift-preview__docs { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Gifts (#3940) ------------------------------------------------------------ */
+.gift-tag {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.gift-tag__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 16rem;
+}
+.gift-tag__facts dt {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--text-muted);
+}
+.gift-tag__facts dd {
+  margin: 0;
+}
+.gift-template-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.gift-template-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+.gift-template-card:hover,
+.gift-template-card:focus-visible {
+  border-color: var(--accent-primary);
+}
+.gift-composer {
+  display: grid;
+  gap: var(--space-4);
+}
+.gift-section {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.gift-section__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.gift-section__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.gift-section__picked,
+.gift-detail__title,
+.gift-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+.gift-product-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+}
+.gift-product-card__text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.gift-promotion,
+.gift-state,
+.gift-given {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.gift-promotion__title,
+.gift-product {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+.gift-product__name {
+  overflow-wrap: anywhere;
+}
+.gift-given__bar {
+  display: block;
+  height: 4px;
+  min-width: 4rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-strong);
+  overflow: hidden;
+}
+.gift-given__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-primary);
+}
+.gift-card-summary {
+  display: grid;
+  gap: var(--space-2);
+}
+.gift-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.gift-results dt {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--text-muted);
+}
+.gift-results dd {
+  margin: 0;
+  font-weight: 600;
+}
+.gift-composer__actions,
+.gift-composer__resume,
+.gift-test__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.gift-test__verdicts {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gift-attention {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.gift-dialog__fields {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* ── Orders list: gift / bundle quick filter and row marks (#3935) ───────── */
+.order-cell__headline { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+/* The marks sit on their own line so the order number is never squeezed or overlapped (#3935). */
+.orders-marks-line { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.orders-mark {
+  flex: none;
+  padding: 1px var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+.orders-mark--gift { color: var(--status-info-fg); background: var(--status-info-soft); border-color: var(--status-info-border); }
+.orders-mark--bundle { color: var(--accent-primary-soft-strong); background: var(--accent-primary-soft); border-color: var(--accent-primary-border); }
+.gift-quick-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 1.875rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.gift-quick-filter:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.gift-quick-filter:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.gift-quick-filter--on {
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+  border-color: var(--status-info-border);
+}
+.gift-quick-filter__count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* Return gift decisions are sentences ("Zostaje u klienta"), not one-word
+   enum values, so the segmented control's capitalize would Title Case them. */
+/* Same for the gift "Kiedy" toggle and the products bundle filter: Polish
+   labels such as "Bez zestawów" must not be Title Cased. */
+.return-gift .segmented-control__option,
+.gift-when-toggle .segmented-control__option,
+.bundle-list-filter .segmented-control__option {
+  text-transform: none;
+}
+
+/* #3958 - the routing panel's single "Who ships it" cell: the choice, then the
+   default parcel for a method OpenLinker buys a label for. */
+.routing-dialog { width: min(52rem, calc(94 * var(--ui-vw))); max-width: none; max-height: calc(90 * var(--ui-vh)); overflow-y: auto; }
+.routing-route-cell { display: grid; gap: 4px; min-width: 0; }
+/* Wide enough for the longest carrier name, so a choice is never cut mid-word. */
+.routing-route-cell select { width: 100%; }
+/* The route column is sized here, not by its content: a long shop name in the
+   default option otherwise squeezes the select and truncates the only word
+   that says which system ships the order. */
+@media (min-width: 768px) {
+  .routing-panel .data-table th:last-child,
+  .routing-panel .data-table td:last-child { width: 44%; }
+}
+.routing-route-cell__parcel { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 12.5px; color: var(--text-secondary); }
+.routing-route-cell__parcel-action {
+  border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--text-link);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.routing-route-cell__parcel-action:hover { color: var(--text-primary); }
+.routing-route-cell__parcel-action:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+.routing-route-cell__parcel-action:disabled { color: var(--text-secondary); cursor: not-allowed; text-decoration: none; }
+.routing-method { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; }
+/* Marks the method an operator came from (order detail); quiet, sentence case. */
+.routing-method__mark {
+  font-size: 12px; font-weight: 600; line-height: 1.6; padding: 0 8px; border-radius: var(--radius-pill);
+  background: var(--accent-primary-soft); color: var(--text-primary); white-space: nowrap;
+}
+.routing-panel__intro { margin: 0 0 var(--space-4); max-width: 72ch; }
+.routing-panel__actions { margin-top: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.routing-panel--embedded { display: grid; gap: var(--space-3); min-width: 0; }
+.routing-panel--embedded .routing-panel__actions { margin-top: 0; }
+.routing-split__key--empty { opacity: 0.55; }
+
+/* #3958 - connection pages. One readable sentence for coverage, the bar under
+   it; per-source rows list method names as separate items, never one comma run. */
+.source-shipping { display: grid; gap: var(--space-3); }
+.source-shipping p { margin: 0; }
+.source-shipping__coverage { font-size: 15px; color: var(--text-secondary); }
+.source-shipping__coverage strong { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* ── Channel shipping summary (#4135) ── */
+.channel-shipping { display: grid; gap: var(--space-3); }
+.channel-shipping p { margin: 0; }
+.channel-shipping__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.channel-shipping__list--scroll { max-height: 28rem; overflow-y: auto; }
+.channel-shipping__item { display: grid; gap: var(--space-2); }
+.source-shipping__rest { color: var(--text-primary); }
+.ships-for { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
+.ships-for__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
+.ships-for__row + .ships-for__row { border-top: 1px solid var(--border-subtle); }
+.ships-for__text { display: grid; gap: var(--space-2); min-width: 0; }
+.ships-for__source { font-weight: 600; font-size: 14px; color: var(--text-primary); }
+.ships-for__methods { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ships-for__method {
+  font-size: 12.5px; line-height: 1.5; padding: 2px 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-primary);
+}
+.ships-for__method--muted { color: var(--text-secondary); border-style: dashed; }
+@media (max-width: 560px) { .ships-for__row { flex-direction: column; align-items: stretch; } .ships-for__row > .button { align-self: flex-start; } }
+
+/* ── Attribute rules panel, bulk wizard Review step (#3995) ──────────────────
+   One quiet surface: what the rules fill, as a coverage strip per parameter,
+   and under it only what needs the operator. The bar is the one loud element. */
+.rules-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+.rules-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.rules-panel__heading { display: grid; gap: 2px; min-width: 0; }
+.rules-panel__title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+.rules-panel__lede { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); max-width: 72ch; }
+.rules-panel__manage { flex: none; font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+.rules-panel__coverage { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.rules-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-canvas);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.rules-pill--rejected { border-color: var(--status-warning-border); background: var(--status-warning-soft); }
+.rules-pill__name { font-weight: 500; }
+.rules-pill__bar { display: inline-flex; gap: 2px; width: 44px; height: 6px; }
+.rules-pill__seg { flex: 1 1 0; min-width: 0; border-radius: var(--radius-inner); background: var(--border-default); }
+.rules-pill__seg--filled { background: var(--status-info); }
+.rules-pill__seg--rejected { background: var(--status-warning); }
+.rules-pill__count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rules-pill--rejected .rules-pill__count { color: var(--status-warning-fg); }
+
+.rules-panel__issues { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-default); }
+.rules-panel__issue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.rules-panel__issues .rules-panel__issue + .rules-panel__issue { border-top: 1px solid var(--border-default); }
+.rules-panel__issue-text { min-width: 0; flex: 1 1 auto; }
+.rules-panel__issues .rules-panel__issue-text::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--status-warning);
+  vertical-align: 2px;
+}
+.rules-panel__issue-where { flex: 0 1 auto; min-width: 0; color: var(--text-muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rules-panel__issue--failed {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+.rules-panel__more { padding: var(--space-2) 0 0; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border-default); }
+
+/* The per-variant chip, with its value list on hover. */
+.rules-chip { cursor: default; }
+.rules-chip-tip { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 12px; }
+.rules-chip-tip dt { color: var(--text-muted); }
+.rules-chip-tip dd { margin: 0; font-weight: 500; }
+.rules-chip-tip__rejected { color: var(--status-warning-fg); }
+
+@media (max-width: 640px) {
+  .rules-panel { padding: var(--space-3); }
+  .rules-panel__head { flex-direction: column; gap: var(--space-1); }
+  .rules-panel__issue { flex-wrap: wrap; }
+  .rules-panel__issue-where { flex-basis: 100%; order: 3; text-align: left; white-space: normal; padding-left: 14px; }
+}
+.bulk-editor__vparam:has(.bulk-editor__rule-hint--warn) .bulk-editor__input,
+.bulk-editor__vparam:has(.bulk-editor__rule-hint--warn) .combobox__control { border-color: var(--status-warning-border); }
+/* A field with a hint under it must not push its row-mate's input down (#3995). */
+.bulk-editor__platform-slot .category-parameters-step__group > * { align-self: start; }
+
+/* ── Insights: Connection health (#4016) ─────────────────────────────────
+   A fixed-layout table, so the platform, status and failed-jobs columns line
+   up from row to row whatever the connection name's length. The platform cell
+   hosts the shared `ConnectionChip`, whose name slide-out overflows to the
+   right on hover - the cell keeps `overflow: visible` so it is not clipped. */
+.conn-health {
+  container: conn-health / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.conn-health__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.conn-health__sentence {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.health-strip { display: flex; gap: 3px; height: 6px; }
+.health-strip__segment { flex: 1 1 0; min-width: 4px; border-radius: var(--radius-inner); background: var(--status-success); }
+.health-strip__segment--attention { background: var(--status-warning); }
+.health-strip__segment--off { background: var(--border-strong); }
+.health-strip__segment--error { background: var(--status-error); }
+.health-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--text-muted); }
+.health-legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.health-legend__item::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--status-success); }
+.health-legend__item--attention::before { background: var(--status-warning); }
+.health-legend__item--off::before { background: var(--border-strong); }
+.health-legend__item--error::before { background: var(--status-error); }
+.health-bar { display: flex; gap: 3px; height: 8px; overflow: hidden; border-radius: var(--radius-pill); }
+.health-bar__part { min-width: 6px; border-radius: var(--radius-pill); transform-origin: left center; }
+.health-bar__part--attention { background: var(--status-warning); }
+.health-bar__part--healthy { background: var(--status-success); }
+.health-bar__part--off { background: var(--border-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .health-bar__part { animation: health-bar-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .health-bar__part--healthy { animation-delay: 90ms; }
+  .health-bar__part--off { animation-delay: 180ms; }
+}
+@keyframes health-bar-in { from { transform: scaleX(0); opacity: 0.4; } }
+
+.conn-health__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.conn-health__col-platform { width: 11.5rem; }
+.conn-health__col-status { width: 7.5rem; }
+.conn-health__col-failed { width: 12rem; }
+
+.conn-health__table th {
+  padding: var(--space-2) var(--space-3);
+  border-block: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conn-health__table td {
+  height: 3rem;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+/* Hover only where there is a pointer: on touch a tap left the tinted
+   cells behind as stripes. */
+@media (hover: hover) {
+  .conn-health__row:hover td { background: var(--bg-surface-hover); }
+}
+
+.conn-health__table .conn-health__num { text-align: right; }
+
+.conn-health__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.conn-health__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-success);
+  box-shadow: 0 0 0 3px var(--status-success-soft);
+}
+.conn-health__row--attention .conn-health__dot {
+  background: var(--status-warning);
+  box-shadow: 0 0 0 3px var(--status-warning-soft);
+}
+.conn-health__row--off .conn-health__dot {
+  background: var(--border-strong);
+  box-shadow: none;
+}
+
+.conn-health__name-text {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn-health__platform { overflow: visible; }
+
+.conn-health__status { color: var(--text-secondary); }
+.conn-health__status--error,
+.conn-health__status--needs_reauth { color: var(--status-error-fg); font-weight: 500; }
+.conn-health__status--disabled,
+.conn-health__status--archived { color: var(--text-muted); }
+
+.conn-health__failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--space-2);
+  border: 1px solid var(--status-error-border);
+  border-radius: var(--radius-control);
+  background: var(--status-error-soft);
+  color: var(--status-error-fg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.conn-health__failed-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.conn-health__failed:hover { border-color: var(--status-error); }
+.conn-health__failed:focus-visible { box-shadow: var(--shadow-focus); outline: none; }
+.conn-health__failed svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.conn-health__none { color: var(--text-muted); }
+
+/* On touch the chip shows the connection name statically (no hover to
+   reveal it). Here the name already leads the row, so the chip would repeat
+   it and crowd the status out. It is hidden visually only: it stays the
+   link's accessible name. */
+@media (hover: none) {
+  .conn-health .connection-chip__reveal,
+  .sys-health .connection-chip__reveal {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+

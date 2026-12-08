@@ -32,7 +32,7 @@ import {
 import { useDemoMode } from '../../system';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { usePlatforms } from '../../../shared/plugins';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { Connection } from '../api/connections.types';
 import { useConnectionsQuery } from '../hooks/use-connections-query';
 import { useConnectionShippingCopy } from '../hooks/use-connection-shipping-copy';

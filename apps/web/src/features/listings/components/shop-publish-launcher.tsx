@@ -23,13 +23,8 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { useShopPublishWizard } from '../../../app/plugin-bindings/use-shop-publish-wizard';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../shared/ui/dialog';
-import { EmptyState } from '../../../shared/ui/feedback-state';
-import { FormField } from '../../../shared/ui/form-field';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogTitle, EmptyState, FormField, Select } from '@openlinker/ui';
 import { Link } from 'react-router-dom';
-import { Select } from '../../../shared/ui/select';
 import { useConnectionsQuery } from '../../connections';
 import type { Connection } from '../../connections';
 import { ShopPublishTracker } from './shop-publish-tracker';
