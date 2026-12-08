@@ -85,6 +85,12 @@ From the **Products** list, check multiple product rows and click **Create offer
 
 Allegro automatically groups the resulting per-variant offers into a single buyer-facing listing in the product catalog when the variants share the same GTIN-based catalog product.
 
+### What blocks an offer on Review
+
+On the Review step, a row that cannot be published shows an error mark with the number of causes that stop it, and a warning mark with the number worth a look. Click a mark to see the causes in plain words; for Erli it names the missing parameters. The row's button reads **Fix** and opens the editor on the first problem. In the editor, every empty required parameter is outlined red with "Required to publish", and an empty image gallery is marked too. Rows linked to a catalogue card are not marked for product parameters, because they inherit them.
+
+The wizard needs a product catalogue on the marketplace connection. Without one, the submit is refused before any offer is created; see [Connecting a Platform](./02-connecting-a-platform.md#step-4---product-catalogue).
+
 ---
 
 ## Category Mappings
