@@ -17,7 +17,7 @@ import { Sparkline, type SparklineTone } from '../sparkline/sparkline';
 /**
  * Small inline SVG icon paired with error/warning tones so operators have
  * a non-colour signal alongside the tint (see ui-components.md a11y rule:
- * "Color is never the only signal"). Neutral/success tones render no icon.
+ * "Color is never the only signal"). Success gets a check; neutral renders no icon.
  */
 function ToneIcon({ tone }: { tone: KpiCardTone }): ReactNode {
   if (tone === 'warning') {
@@ -56,6 +56,24 @@ function ToneIcon({ tone }: { tone: KpiCardTone }): ReactNode {
           <circle cx="8" cy="8" r="6.5" />
           <line x1="8" y1="4.5" x2="8" y2="8.5" />
           <circle cx="8" cy="11" r="0.6" fill="currentColor" stroke="none" />
+        </svg>
+      </span>
+    );
+  }
+  if (tone === 'success') {
+    return (
+      <span className="kpi-card__icon" aria-hidden="true">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
         </svg>
       </span>
     );

@@ -15,11 +15,11 @@
  * @module features/sales-documents/components
  */
 import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PaymentMethodValues, type PaymentMethod } from '../../orders';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { interpolate, useFormat, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Button, ErrorState, LoadingState, Select } from '@openlinker/ui';
+import { Button, ErrorState, LoadingState, PageLayout, Select } from '@openlinker/ui';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
 import type {
   SalesDocumentDecision,
@@ -52,7 +52,7 @@ import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
 import { Reveal } from './reveal';
 import { RoutingTrace, useTraceTextDeps } from './routing-trace';
 import { CountryPicker } from './country-picker';
-import { BackGlyph, CheckGlyph, CloseGlyph, PauseGlyph, SearchGlyph, SlidersGlyph } from './sales-document-glyphs';
+import { CheckGlyph, CloseGlyph, PauseGlyph, SearchGlyph, SlidersGlyph } from './sales-document-glyphs';
 import { SCOPE_NO_CHANNEL, ScopeSwitch } from './scope-switch';
 
 const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
@@ -332,302 +332,296 @@ export function SalesDocumentOrderCheck(): ReactElement {
 
   return (
     <PageGuide title={guide.title} lede={guide.lede} sections={guide.sections} defaultOpen={guide.defaultOpen}>
-      <div className="sd-root">
-        <div className="sd-view">
-          <div className="sd-page sd-t2">
-            <p className="sd-back">
-              <BackGlyph size={14} />
-              <Link to={salesDocumentsPaths.market(filters.country ?? undefined)}>{copy.common.pageTitle}</Link>
-            </p>
-            <header className="sd-head">
-              <div>
-                <h1>{c.title}</h1>
-                <p>{c.lead}</p>
-              </div>
-              <div className="sd-head__ctl">
-                <GuideButton label={copy.common.help} />
-              </div>
-            </header>
-
-            <div className="sd-t2-tools">
-              <label className="sd-search sd-t2-q">
-                <SearchGlyph size={16} />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.searchAria} />
-              </label>
-              <ScopeSwitch
-                channels={connections.channels}
-                none
-                scope={filters.sourceUnknown ? SCOPE_NO_CHANNEL : filters.connectionId}
-                onScope={(id) =>
-                  update(
-                    id === SCOPE_NO_CHANNEL
-                      ? { connectionId: null, sourceUnknown: true, order: null }
-                      : { connectionId: id, sourceUnknown: false, order: null }
-                  )
-                }
-              />
-              <CountryPicker
-                value={filters.country ?? undefined}
-                onPick={(code) => update({ country: code || null, order: null })}
-                configured={configured}
-                orderCounts={orderCounts}
-                allowAny
-                codes={countries}
-              />
-              <Button
-                tone="secondary"
-                className={cx('sd-filterbtn', chips.length > 0 && 'is-on')}
-                aria-expanded={panel}
-                aria-controls="sd-t2-filters"
-                onClick={() => setPanel((v) => !v)}
-              >
-                <SlidersGlyph size={16} />
-                {c.filters}
-                {chips.length ? <em>{chips.length}</em> : null}
-              </Button>
-            </div>
-            <Reveal open={panel}>
-              <div id="sd-t2-filters" className="sd-filters sd-t2-filters">
-                <label className="sd-sf">
-                  <span>{c.filter.taxId}</span>
-                  <Select value={filters.tax ?? 'any'} onChange={(e) => update({ tax: e.target.value === 'any' ? null : (e.target.value as SalesDocumentFactFilter), order: null })}>
-                    <option value="any">{c.filter.any}</option>
-                    <option value="yes">{c.filter.given}</option>
-                    <option value="no">{c.filter.notGiven}</option>
-                    <option value="unknown">{c.filter.unknown}</option>
-                  </Select>
+      <PageLayout
+        backTo={{ to: salesDocumentsPaths.market(filters.country ?? undefined), label: copy.common.pageTitle }}
+        eyebrow={copy.common.settings}
+        title={c.title}
+        description={c.lead}
+        actions={<GuideButton label={copy.common.help} />}
+      >
+        <div className="sd-root">
+          <div className="sd-view">
+            <div className="sd-page sd-t2">
+              <div className="sd-t2-tools">
+                <label className="sd-search sd-t2-q">
+                  <SearchGlyph size={16} />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.searchAria} />
                 </label>
-                <label className="sd-sf">
-                  <span>{c.filter.wantsInvoice}</span>
-                  <Select value={filters.wants ?? 'any'} onChange={(e) => update({ wants: e.target.value === 'any' ? null : (e.target.value as SalesDocumentFactFilter), order: null })}>
-                    <option value="any">{c.filter.any}</option>
-                    <option value="yes">{c.filter.yes}</option>
-                    <option value="no">{c.filter.no}</option>
-                    <option value="unknown">{c.filter.unknownNeuter}</option>
-                  </Select>
-                </label>
-                <div className="sd-sf">
-                  <span>{c.filter.amount}</span>
-                  <div className="sd-amount">
-                    <label>
-                      <span>{c.filter.amountFrom}</span>
-                      <input inputMode="decimal" value={filters.amountFrom} onChange={(e) => update({ amountFrom: e.target.value.replace(/[^\d.,]/g, ''), order: null })} aria-label={c.filter.amountFromAria} />
-                      <em>{copy.common.currencySign.PLN}</em>
-                    </label>
-                    <label>
-                      <span>{c.filter.amountBelow}</span>
-                      <input inputMode="decimal" value={filters.amountBelow} onChange={(e) => update({ amountBelow: e.target.value.replace(/[^\d.,]/g, ''), order: null })} aria-label={c.filter.amountBelowAria} />
-                      <em>{copy.common.currencySign.PLN}</em>
-                    </label>
-                  </div>
-                </div>
-                <label className="sd-sf">
-                  <span>{c.filter.currency}</span>
-                  <Select value={filters.currency ?? 'any'} onChange={(e) => update({ currency: e.target.value === 'any' ? null : e.target.value, order: null })}>
-                    <option value="any">{c.filter.anyFeminine}</option>
-                    {[...new Set([...CURRENCIES, ...(filters.currency ? [filters.currency] : [])])].map((cur) => (
-                      <option key={cur} value={cur}>
-                        {cur}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <label className="sd-sf">
-                  <span>{c.filter.payment}</span>
-                  <Select value={filters.payment ?? 'any'} onChange={(e) => update({ payment: e.target.value === 'any' ? null : (e.target.value as PaymentMethod), order: null })}>
-                    <option value="any">{c.filter.anyFeminine}</option>
-                    {PaymentMethodValues.map((p) => (
-                      <option key={p} value={p}>
-                        {paymentLabel(p)}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              </div>
-            </Reveal>
-            {chips.length > 0 && (
-              <div className="sd-activechips" aria-label={c.activeFilters}>
-                {chips.map((chip) => {
-                  const label = chipLabel(chip);
-                  return (
-                    <button
-                      key={chip}
-                      type="button"
-                      className="sd-chip-btn is-on"
-                      onClick={() => update({ ...clearOrderCheckChip(filters, chip), order: null })}
-                      aria-label={interpolate(c.chip.remove, { label })}
-                    >
-                      {label}
-                      <CloseGlyph size={13} />
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="sd-link sd-linkbtn"
-                  onClick={() =>
-                    update({
-                      ...EMPTY_ORDER_CHECK_FILTERS,
-                      q: filters.q,
-                      country: filters.country,
-                      connectionId: filters.connectionId,
-                      sourceUnknown: filters.sourceUnknown,
-                      tab: filters.tab,
-                      example: filters.example,
-                    })
+                <ScopeSwitch
+                  channels={connections.channels}
+                  none
+                  scope={filters.sourceUnknown ? SCOPE_NO_CHANNEL : filters.connectionId}
+                  onScope={(id) =>
+                    update(
+                      id === SCOPE_NO_CHANNEL
+                        ? { connectionId: null, sourceUnknown: true, order: null }
+                        : { connectionId: id, sourceUnknown: false, order: null }
+                    )
                   }
+                />
+                <CountryPicker
+                  value={filters.country ?? undefined}
+                  onPick={(code) => update({ country: code || null, order: null })}
+                  configured={configured}
+                  orderCounts={orderCounts}
+                  allowAny
+                  codes={countries}
+                />
+                <Button
+                  tone="secondary"
+                  className={cx('sd-filterbtn', chips.length > 0 && 'is-on')}
+                  aria-expanded={panel}
+                  aria-controls="sd-t2-filters"
+                  onClick={() => setPanel((v) => !v)}
                 >
-                  {c.clearFilters}
-                </button>
+                  <SlidersGlyph size={16} />
+                  {c.filters}
+                  {chips.length ? <em>{chips.length}</em> : null}
+                </Button>
               </div>
-            )}
-
-            {picked ? <PickedExampleCard example={picked} connections={connections} /> : null}
-
-            {query.isError && !query.data ? (
-              <ErrorState
-                title={c.errorTitle}
-                message={c.errorMessage}
-                action={<Button onClick={() => void query.refetch()}>{c.retry}</Button>}
-              />
-            ) : query.isPending ? (
-              <LoadingState title={c.loading} message={c.loadingMessage} liveRegion="off" />
-            ) : (
-              <section className="sd-card sd-t2-board">
-                <div className="sd-t2-mix">
-                  <p className="sd-t2-mix__t">
-                    <b>{plural(nWait, c.mixWaiting)}</b> {c.mixLead}
-                  </p>
-                  <ul className="sd-dist sd-dist--btn" role="group" aria-label={c.legendAria}>
-                    {outcomes.map((o) => {
-                      const held = heldStateOf(o.decision);
-                      return (
-                        <li key={o.key}>
-                          <button
-                            type="button"
-                            aria-pressed={filters.outcome === o.key}
-                            disabled={!o.count && filters.outcome !== o.key}
-                            className={cx(held && 'is-held', !o.count && 'is-zero')}
-                            onClick={() =>
-                              update(
-                                filters.outcome === o.key
-                                  ? { outcome: null, order: null }
-                                  : { outcome: o.key, tab: 'waiting', order: null }
-                              )
-                            }
-                          >
-                            <span className="sd-dist__l">
-                              {o.decision.kind === 'unresolved' ? (
-                                <>
-                                  <PauseGlyph size={14} />
-                                  {interpolate(copy.trace.heldTitle, {
-                                    state: (held === 'two-rules'
-                                      ? copy.common.heldTwoRules
-                                      : copy.common.heldNoSetting
-                                    ).toLowerCase(),
-                                  })}
-                                </>
-                              ) : (
-                                <>
-                                  {kindLabel(o.decision.documentKind, copy)}
-                                  <small>{connections.providerOf(o.decision.connectionId).connection.name}</small>
-                                </>
-                              )}
-                            </span>
-                            <span className="sd-dist__bar">
-                              <i style={{ '--w': o.count / max } as CSSProperties} />
-                            </span>
-                            <b>{o.count}</b>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-
-                <div className="sd-t2-split">
-                  <div className="sd-t2-listcol">
-                    <div className="sd-t2-tabs" role="tablist" aria-label={c.tabsAria}>
-                      {tabs.map(([tab, label]) => (
-                        <button
-                          key={tab}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeTab === tab}
-                          onClick={() => update(tab === 'issued' ? { tab, outcome: null, order: null } : { tab, order: null })}
-                        >
-                          {label}
-                          <em>{tabCount(tab)}</em>
-                        </button>
-                      ))}
+              <Reveal open={panel}>
+                <div id="sd-t2-filters" className="sd-filters sd-t2-filters">
+                  <label className="sd-sf">
+                    <span>{c.filter.taxId}</span>
+                    <Select value={filters.tax ?? 'any'} onChange={(e) => update({ tax: e.target.value === 'any' ? null : (e.target.value as SalesDocumentFactFilter), order: null })}>
+                      <option value="any">{c.filter.any}</option>
+                      <option value="yes">{c.filter.given}</option>
+                      <option value="no">{c.filter.notGiven}</option>
+                      <option value="unknown">{c.filter.unknown}</option>
+                    </Select>
+                  </label>
+                  <label className="sd-sf">
+                    <span>{c.filter.wantsInvoice}</span>
+                    <Select value={filters.wants ?? 'any'} onChange={(e) => update({ wants: e.target.value === 'any' ? null : (e.target.value as SalesDocumentFactFilter), order: null })}>
+                      <option value="any">{c.filter.any}</option>
+                      <option value="yes">{c.filter.yes}</option>
+                      <option value="no">{c.filter.no}</option>
+                      <option value="unknown">{c.filter.unknownNeuter}</option>
+                    </Select>
+                  </label>
+                  <div className="sd-sf">
+                    <span>{c.filter.amount}</span>
+                    <div className="sd-amount">
+                      <label>
+                        <span>{c.filter.amountFrom}</span>
+                        <input inputMode="decimal" value={filters.amountFrom} onChange={(e) => update({ amountFrom: e.target.value.replace(/[^\d.,]/g, ''), order: null })} aria-label={c.filter.amountFromAria} />
+                        <em>{copy.common.currencySign.PLN}</em>
+                      </label>
+                      <label>
+                        <span>{c.filter.amountBelow}</span>
+                        <input inputMode="decimal" value={filters.amountBelow} onChange={(e) => update({ amountBelow: e.target.value.replace(/[^\d.,]/g, ''), order: null })} aria-label={c.filter.amountBelowAria} />
+                        <em>{copy.common.currencySign.PLN}</em>
+                      </label>
                     </div>
-                    {!list.length && (
-                      <p className="sd-t2-empty">
-                        {c.empty}
-                        <button type="button" className="sd-link sd-linkbtn" onClick={clearAll}>
-                          {c.clearFilters}
-                        </button>
-                      </p>
-                    )}
-                    <ul className="sd-t2-list">
-                      {list.map((item) => {
-                        const on = current?.orderId === item.orderId;
+                  </div>
+                  <label className="sd-sf">
+                    <span>{c.filter.currency}</span>
+                    <Select value={filters.currency ?? 'any'} onChange={(e) => update({ currency: e.target.value === 'any' ? null : e.target.value, order: null })}>
+                      <option value="any">{c.filter.anyFeminine}</option>
+                      {[...new Set([...CURRENCIES, ...(filters.currency ? [filters.currency] : [])])].map((cur) => (
+                        <option key={cur} value={cur}>
+                          {cur}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <label className="sd-sf">
+                    <span>{c.filter.payment}</span>
+                    <Select value={filters.payment ?? 'any'} onChange={(e) => update({ payment: e.target.value === 'any' ? null : (e.target.value as PaymentMethod), order: null })}>
+                      <option value="any">{c.filter.anyFeminine}</option>
+                      {PaymentMethodValues.map((p) => (
+                        <option key={p} value={p}>
+                          {paymentLabel(p)}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                </div>
+              </Reveal>
+              {chips.length > 0 && (
+                <div className="sd-activechips" aria-label={c.activeFilters}>
+                  {chips.map((chip) => {
+                    const label = chipLabel(chip);
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        className="sd-chip-btn is-on"
+                        onClick={() => update({ ...clearOrderCheckChip(filters, chip), order: null })}
+                        aria-label={interpolate(c.chip.remove, { label })}
+                      >
+                        {label}
+                        <CloseGlyph size={13} />
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="sd-link sd-linkbtn"
+                    onClick={() =>
+                      update({
+                        ...EMPTY_ORDER_CHECK_FILTERS,
+                        q: filters.q,
+                        country: filters.country,
+                        connectionId: filters.connectionId,
+                        sourceUnknown: filters.sourceUnknown,
+                        tab: filters.tab,
+                        example: filters.example,
+                      })
+                    }
+                  >
+                    {c.clearFilters}
+                  </button>
+                </div>
+              )}
+
+              {picked ? <PickedExampleCard example={picked} connections={connections} /> : null}
+
+              {query.isError && !query.data ? (
+                <ErrorState
+                  title={c.errorTitle}
+                  message={c.errorMessage}
+                  action={<Button onClick={() => void query.refetch()}>{c.retry}</Button>}
+                />
+              ) : query.isPending ? (
+                <LoadingState title={c.loading} message={c.loadingMessage} liveRegion="off" />
+              ) : (
+                <section className="sd-card sd-t2-board">
+                  <div className="sd-t2-mix">
+                    <p className="sd-t2-mix__t">
+                      <b>{plural(nWait, c.mixWaiting)}</b> {c.mixLead}
+                    </p>
+                    <ul className="sd-dist sd-dist--btn" role="group" aria-label={c.legendAria}>
+                      {outcomes.map((o) => {
+                        const held = heldStateOf(o.decision);
                         return (
-                          <li key={item.orderId} className={cx(on && 'is-on')}>
+                          <li key={o.key}>
                             <button
                               type="button"
-                              className="sd-t2-row"
-                              aria-current={on ? 'true' : undefined}
-                              aria-expanded={tapped === item.orderId}
-                              onClick={() => choose(item.orderId)}
+                              aria-pressed={filters.outcome === o.key}
+                              disabled={!o.count && filters.outcome !== o.key}
+                              className={cx(held && 'is-held', !o.count && 'is-zero')}
+                              onClick={() =>
+                                update(
+                                  filters.outcome === o.key
+                                    ? { outcome: null, order: null }
+                                    : { outcome: o.key, tab: 'waiting', order: null }
+                                )
+                              }
                             >
-                              <span className="sd-t2-row__id">
-                                <b>{item.orderNumber ?? item.orderId}</b>
-                                {!filters.country && item.facts.country && <small>{item.facts.country.toUpperCase()}</small>}
-                              </span>
-                              <span className="sd-t2-row__amt">{money(item.facts.totalGross, item.facts.currency)}</span>
-                              <span className="sd-t2-row__who">{item.buyer}</span>
-                              <OutcomeText item={item} connections={connections} copy={copy} />
-                            </button>
-                            <Reveal open={tapped === item.orderId}>
-                              <div className="sd-t2-inline">
-                                {tapped === item.orderId && (
-                                  <OrderDetail item={item} connections={connections} onOpen={() => open(item.orderId)} />
+                              <span className="sd-dist__l">
+                                {o.decision.kind === 'unresolved' ? (
+                                  <>
+                                    <PauseGlyph size={14} />
+                                    {interpolate(copy.trace.heldTitle, {
+                                      state: (held === 'two-rules'
+                                        ? copy.common.heldTwoRules
+                                        : copy.common.heldNoSetting
+                                      ).toLowerCase(),
+                                    })}
+                                  </>
+                                ) : (
+                                  <>
+                                    {kindLabel(o.decision.documentKind, copy)}
+                                    <small>{connections.providerOf(o.decision.connectionId).connection.name}</small>
+                                  </>
                                 )}
-                              </div>
-                            </Reveal>
+                              </span>
+                              <span className="sd-dist__bar">
+                                <i style={{ '--w': o.count / max } as CSSProperties} />
+                              </span>
+                              <b>{o.count}</b>
+                            </button>
                           </li>
                         );
                       })}
                     </ul>
-                    {query.hasNextPage && (
-                      <p className="sd-more">
-                        <Button
-                          tone="secondary"
-                          className="sd-btn-sm"
-                          disabled={query.isFetchingNextPage}
-                          onClick={() => void query.fetchNextPage()}
-                        >
-                          {interpolate(c.showNext, { count: remaining > 0 ? Math.min(PAGE, remaining) : PAGE })}
-                        </Button>
-                      </p>
-                    )}
                   </div>
-                  <aside className="sd-t2-pane" aria-live="polite">
-                    {current ? (
-                      <div key={current.orderId} className="sd-t2-pane__in">
-                        <OrderDetail item={current} connections={connections} onOpen={() => open(current.orderId)} />
+
+                  <div className="sd-t2-split">
+                    <div className="sd-t2-listcol">
+                      <div className="sd-t2-tabs" role="tablist" aria-label={c.tabsAria}>
+                        {tabs.map(([tab, label]) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === tab}
+                            onClick={() => update(tab === 'issued' ? { tab, outcome: null, order: null } : { tab, order: null })}
+                          >
+                            {label}
+                            <em>{tabCount(tab)}</em>
+                          </button>
+                        ))}
                       </div>
-                    ) : (
-                      <p className="sd-t2-empty">{c.selectOrder}</p>
-                    )}
-                  </aside>
-                </div>
-              </section>
-            )}
+                      {!list.length && (
+                        <p className="sd-t2-empty">
+                          {c.empty}
+                          <button type="button" className="sd-link sd-linkbtn" onClick={clearAll}>
+                            {c.clearFilters}
+                          </button>
+                        </p>
+                      )}
+                      <ul className="sd-t2-list">
+                        {list.map((item) => {
+                          const on = current?.orderId === item.orderId;
+                          return (
+                            <li key={item.orderId} className={cx(on && 'is-on')}>
+                              <button
+                                type="button"
+                                className="sd-t2-row"
+                                aria-current={on ? 'true' : undefined}
+                                aria-expanded={tapped === item.orderId}
+                                onClick={() => choose(item.orderId)}
+                              >
+                                <span className="sd-t2-row__id">
+                                  <b>{item.orderNumber ?? item.orderId}</b>
+                                  {!filters.country && item.facts.country && <small>{item.facts.country.toUpperCase()}</small>}
+                                </span>
+                                <span className="sd-t2-row__amt">{money(item.facts.totalGross, item.facts.currency)}</span>
+                                <span className="sd-t2-row__who">{item.buyer}</span>
+                                <OutcomeText item={item} connections={connections} copy={copy} />
+                              </button>
+                              <Reveal open={tapped === item.orderId}>
+                                <div className="sd-t2-inline">
+                                  {tapped === item.orderId && (
+                                    <OrderDetail item={item} connections={connections} onOpen={() => open(item.orderId)} />
+                                  )}
+                                </div>
+                              </Reveal>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {query.hasNextPage && (
+                        <p className="sd-more">
+                          <Button
+                            tone="secondary"
+                            className="sd-btn-sm"
+                            disabled={query.isFetchingNextPage}
+                            onClick={() => void query.fetchNextPage()}
+                          >
+                            {interpolate(c.showNext, { count: remaining > 0 ? Math.min(PAGE, remaining) : PAGE })}
+                          </Button>
+                        </p>
+                      )}
+                    </div>
+                    <aside className="sd-t2-pane" aria-live="polite">
+                      {current ? (
+                        <div key={current.orderId} className="sd-t2-pane__in">
+                          <OrderDetail item={current} connections={connections} onOpen={() => open(current.orderId)} />
+                        </div>
+                      ) : (
+                        <p className="sd-t2-empty">{c.selectOrder}</p>
+                      )}
+                    </aside>
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </PageLayout>
     </PageGuide>
   );
 }

@@ -20,7 +20,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Button, LoadingState } from '@openlinker/ui';
+import { Button, LoadingState, PageLayout } from '@openlinker/ui';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { useDemoMode } from '../../system';
@@ -52,7 +52,6 @@ import { CodeTile } from './code-tile';
 import { CountryPicker } from './country-picker';
 import { SalesDocumentLastRow, type SalesDocumentLastRowValue } from './sales-document-last-row';
 import {
-  BackGlyph,
   CheckGlyph,
   ChevronGlyph,
   LockGlyph,
@@ -327,309 +326,306 @@ export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreen
       sections={guide.sections}
       defaultOpen={guide.defaultOpen}
     >
-      <div className="sd-root">
-        <div className="sd-view" key={`${scope ?? 'all'}:${country}`}>
-          <div className="sd-page">
-            <p className="sd-back">
-              <Link to="/settings" className="sd-backbtn">
-                <BackGlyph size={14} />
-                {copy.common.settings}
-              </Link>
-            </p>
-            <header className="sd-head">
-              <div>
-                <h1>{copy.common.pageTitle}</h1>
-                <p>
-                  {scope
-                    ? interpolate(mk.leadChannel, { from: phrase.from, channel: scopeName })
-                    : interpolate(mk.leadAll, { from: phrase.from })}
-                </p>
-                <p className="sd-head__stats">
-                  <button
-                    type="button"
-                    className="sd-stat"
-                    onClick={() => toCheck(checkSearch({ tab: 'waiting' }))}
-                  >
-                    <b>{waiting ?? '-'}</b>
-                    {plural(waiting ?? 0, mk.waiting.count)}
-                  </button>
-                  <button
-                    type="button"
-                    className={['sd-stat', held ? 'is-held' : ''].filter(Boolean).join(' ')}
-                    disabled={!held}
-                    onClick={() => toCheck(checkSearch({ tab: 'waiting', outcome: 'held' }))}
-                  >
-                    {held ? <PauseGlyph size={14} /> : null}
-                    <b>{held ?? '-'}</b>
-                    {plural(held ?? 0, mk.stats.held)}
-                  </button>
-                </p>
+      <PageLayout
+        backTo={{ to: '/settings', label: copy.common.settings }}
+        eyebrow={copy.common.settings}
+        title={copy.common.pageTitle}
+        description={
+          scope
+            ? interpolate(mk.leadChannel, { from: phrase.from, channel: scopeName })
+            : interpolate(mk.leadAll, { from: phrase.from })
+        }
+        actions={
+          <span className="page-header__actions--row">
+            <Button tone="secondary" onClick={() => toCheck(checkSearch())}>
+              {mk.checkOrders}
+            </Button>
+            <GuideButton label={copy.common.help} />
+          </span>
+        }
+      >
+        <div className="sd-root">
+          <div className="sd-view" key={`${scope ?? 'all'}:${country}`}>
+            <div className="sd-page">
+              <p className="sd-head__stats">
+                <button
+                  type="button"
+                  className="sd-stat"
+                  onClick={() => toCheck(checkSearch({ tab: 'waiting' }))}
+                >
+                  <b>{waiting ?? '-'}</b>
+                  {plural(waiting ?? 0, mk.waiting.count)}
+                </button>
+                <button
+                  type="button"
+                  className={['sd-stat', held ? 'is-held' : ''].filter(Boolean).join(' ')}
+                  disabled={!held}
+                  onClick={() => toCheck(checkSearch({ tab: 'waiting', outcome: 'held' }))}
+                >
+                  {held ? <PauseGlyph size={14} /> : null}
+                  <b>{held ?? '-'}</b>
+                  {plural(held ?? 0, mk.stats.held)}
+                </button>
+              </p>
+              <SalesDocumentsSubNav current="rules" />
+              <div className="sd-viewbar" role="group" aria-label={mk.view}>
+                <CountryPicker
+                  value={country}
+                  onPick={(code) => patch({ country: code === DEFAULT_COUNTRY ? null : code })}
+                  configured={configured}
+                  orderCounts={orderCounts}
+                />
+                <ScopeSwitch channels={connections.channels} scope={scope} onScope={toScope} />
               </div>
-              <div className="sd-head__ctl">
-                <Button tone="secondary" className="sd-headbtn" onClick={() => toCheck(checkSearch())}>
-                  {mk.checkOrders}
-                </Button>
-                <GuideButton label={copy.common.help} />
-              </div>
-            </header>
-            <SalesDocumentsSubNav current="rules" />
-            <div className="sd-viewbar" role="group" aria-label={mk.view}>
-              <CountryPicker
-                value={country}
-                onPick={(code) => patch({ country: code === DEFAULT_COUNTRY ? null : code })}
-                configured={configured}
-                orderCounts={orderCounts}
-              />
-              <ScopeSwitch channels={connections.channels} scope={scope} onScope={toScope} />
-            </div>
 
-            {loading ? (
-              <LoadingState title={mk.state.loadingTitle} message={mk.state.loadingBody} />
-            ) : failed ? (
-              <SalesDocumentsLoadError />
-            ) : (
-              <section className="sd-card sd-rcard">
-                <header className="sd-card__head">
-                  <div>
-                    <h2 className="sd-h2-help">
-                      {scope
-                        ? interpolate(mk.rules.titleScoped, { from: phrase.from, channel: scopeName })
-                        : interpolate(mk.rules.titleCountry, { from: phrase.from })}
-                      <HelpHint guide="g-and" label={mk.rules.helpLabel} />
-                    </h2>
-                    <p>{mk.rules.sub}</p>
+              {loading ? (
+                <LoadingState title={mk.state.loadingTitle} message={mk.state.loadingBody} />
+              ) : failed ? (
+                <SalesDocumentsLoadError />
+              ) : (
+                <section className="sd-card sd-rcard">
+                  <header className="sd-card__head">
+                    <div>
+                      <h2 className="sd-h2-help">
+                        {scope
+                          ? interpolate(mk.rules.titleScoped, { from: phrase.from, channel: scopeName })
+                          : interpolate(mk.rules.titleCountry, { from: phrase.from })}
+                        <HelpHint guide="g-and" label={mk.rules.helpLabel} />
+                      </h2>
+                      <p>{mk.rules.sub}</p>
+                    </div>
+                    {canWrite ? (
+                      <SalesDocumentMenu
+                        className="sd-addmenu"
+                        label={mk.rules.add}
+                        trigger={
+                          <>
+                            <PlusGlyph size={16} />
+                            {mk.rules.add}
+                            <ChevronGlyph size={14} />
+                          </>
+                        }
+                        items={[
+                          {
+                            label: mk.rules.addNew,
+                            hint: mk.rules.addNewHint,
+                            onClick: () => patch({ rule: 'new', hl: null }),
+                          },
+                          ...(isTemplateCountry
+                            ? [{ label: mk.rules.addTemplate, hint: mk.rules.addTemplateHint, onClick: openTemplate }]
+                            : []),
+                        ]}
+                      />
+                    ) : (
+                      <Button tone="primary" disabled title={mk.rules.locked}>
+                        <LockGlyph size={14} />
+                        {mk.rules.add}
+                      </Button>
+                    )}
+                  </header>
+                  <div className="sd-rtools">
+                    <span className="sd-rtools__view">
+                      <span className="sd-sr">{mk.view}</span>
+                      <Seg
+                        className="sd-viewtoggle"
+                        label={mk.rules.viewLabel}
+                        value={view}
+                        onChange={setView}
+                        options={[
+                          ['list', mk.rules.viewList],
+                          ['channels', mk.rules.viewChannels],
+                        ]}
+                      />
+                    </span>
+                    <button
+                      type="button"
+                      className={['sd-chip-btn', problems ? 'is-on' : '', nProblems ? 'is-warn' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-pressed={problems}
+                      disabled={!nProblems && !problems}
+                      onClick={() => setProblems((v) => !v)}
+                    >
+                      {nProblems ? <WarningGlyph size={14} /> : null}
+                      {mk.rules.problemsOnly}
+                      <em>{nProblems}</em>
+                    </button>
+                    {showSearch ? (
+                      <label className="sd-search sd-rtools__q">
+                        <SearchGlyph size={16} />
+                        <input
+                          value={rq}
+                          onChange={(event) => {
+                            setRq(event.target.value);
+                            setLimit(FIRST_PAGE);
+                          }}
+                          placeholder={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
+                          aria-label={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
+                        />
+                      </label>
+                    ) : null}
                   </div>
-                  {canWrite ? (
-                    <SalesDocumentMenu
-                      className="sd-addmenu"
-                      label={mk.rules.add}
-                      trigger={
-                        <>
-                          <PlusGlyph size={16} />
-                          {mk.rules.add}
-                          <ChevronGlyph size={14} />
-                        </>
+
+                  {view === 'channels' ? (
+                    <SalesDocumentMatrix
+                      rules={rules}
+                      channelIds={channelIds}
+                      rest={rest}
+                      country={country}
+                      showUnknown={!scope}
+                      connections={connections}
+                      text={text}
+                      problemsOnly={problems}
+                      query={rq}
+                      onPick={(example) =>
+                        toCheck(new URLSearchParams({ country, example: encodePickedExample(example) }))
                       }
-                      items={[
-                        {
-                          label: mk.rules.addNew,
-                          hint: mk.rules.addNewHint,
-                          onClick: () => patch({ rule: 'new', hl: null }),
-                        },
-                        ...(isTemplateCountry
-                          ? [{ label: mk.rules.addTemplate, hint: mk.rules.addTemplateHint, onClick: openTemplate }]
-                          : []),
-                      ]}
+                      onScope={scope ? undefined : toScope}
                     />
                   ) : (
-                    <Button tone="primary" disabled title={mk.rules.locked}>
-                      <LockGlyph size={14} />
-                      {mk.rules.add}
-                    </Button>
-                  )}
-                </header>
-                <div className="sd-rtools">
-                  <span className="sd-rtools__view">
-                    <span className="sd-sr">{mk.view}</span>
-                    <Seg
-                      className="sd-viewtoggle"
-                      label={mk.rules.viewLabel}
-                      value={view}
-                      onChange={setView}
-                      options={[
-                        ['list', mk.rules.viewList],
-                        ['channels', mk.rules.viewChannels],
-                      ]}
-                    />
-                  </span>
-                  <button
-                    type="button"
-                    className={['sd-chip-btn', problems ? 'is-on' : '', nProblems ? 'is-warn' : '']
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-pressed={problems}
-                    disabled={!nProblems && !problems}
-                    onClick={() => setProblems((v) => !v)}
-                  >
-                    {nProblems ? <WarningGlyph size={14} /> : null}
-                    {mk.rules.problemsOnly}
-                    <em>{nProblems}</em>
-                  </button>
-                  {showSearch ? (
-                    <label className="sd-search sd-rtools__q">
-                      <SearchGlyph size={16} />
-                      <input
-                        value={rq}
-                        onChange={(event) => {
-                          setRq(event.target.value);
-                          setLimit(FIRST_PAGE);
-                        }}
-                        placeholder={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
-                        aria-label={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
-                      />
-                    </label>
-                  ) : null}
-                </div>
-
-                {view === 'channels' ? (
-                  <SalesDocumentMatrix
-                    rules={rules}
-                    channelIds={channelIds}
-                    rest={rest}
-                    country={country}
-                    showUnknown={!scope}
-                    connections={connections}
-                    text={text}
-                    problemsOnly={problems}
-                    query={rq}
-                    onPick={(example) =>
-                      toCheck(new URLSearchParams({ country, example: encodePickedExample(example) }))
-                    }
-                    onScope={scope ? undefined : toScope}
-                  />
-                ) : (
-                  <>
-                    {!inScope.length ? (
-                      <div className="sd-rempty">
-                        <p>
-                          {scope
-                            ? interpolate(mk.rules.emptyChannel, { channel: scopeName })
-                            : interpolate(mk.rules.emptyCountry, { country: phrase.name, has: phrase.has })}
+                    <>
+                      {!inScope.length ? (
+                        <div className="sd-rempty">
+                          <p>
+                            {scope
+                              ? interpolate(mk.rules.emptyChannel, { channel: scopeName })
+                              : interpolate(mk.rules.emptyCountry, { country: phrase.name, has: phrase.has })}
+                          </p>
+                          {isTemplateCountry && canWrite && !scope ? (
+                            <Button tone="secondary" className="sd-btn-sm" onClick={openTemplate}>
+                              {mk.rules.emptyTemplate}
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {inScope.length > 0 && !matched.length ? (
+                        <p className="sd-group__empty">
+                          {problems && !needle ? mk.rules.noProblems : interpolate(mk.rules.noMatch, { query: rq })}
                         </p>
-                        {isTemplateCountry && canWrite && !scope ? (
-                          <Button tone="secondary" className="sd-btn-sm" onClick={openTemplate}>
-                            {mk.rules.emptyTemplate}
+                      ) : null}
+                      <ol className="sd-rules" aria-label={mk.rules.listAria}>
+                        {shown.map((rule) => (
+                          <SalesDocumentRuleRow
+                            key={rule.id}
+                            rule={rule}
+                            rules={rules}
+                            today={today}
+                            canWrite={canWrite}
+                            scope={scope}
+                            fresh={fresh === rule.id}
+                            text={text}
+                            connections={connections}
+                            onEdit={() => patch({ rule: rule.id, hl: null })}
+                            onFix={(other) => patch({ rule: rule.id, hl: other.id })}
+                            onEnable={() => void onEnable(rule)}
+                            onDisable={() => void onDisable(rule)}
+                            onDelete={() => void onDelete(rule)}
+                            onTest={() => toCheck(ruleCheckSearch(rule, country, scope))}
+                          />
+                        ))}
+                      </ol>
+                      {matched.length > limit ? (
+                        <p className="sd-more">
+                          <Button tone="secondary" className="sd-btn-sm" onClick={() => setLimit((n) => n + NEXT_PAGE)}>
+                            {interpolate(mk.matrix.showNext, {
+                              count: Math.min(NEXT_PAGE, matched.length - limit),
+                              left: matched.length - limit,
+                            })}
                           </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {inScope.length > 0 && !matched.length ? (
-                      <p className="sd-group__empty">
-                        {problems && !needle ? mk.rules.noProblems : interpolate(mk.rules.noMatch, { query: rq })}
-                      </p>
-                    ) : null}
-                    <ol className="sd-rules" aria-label={mk.rules.listAria}>
-                      {shown.map((rule) => (
-                        <SalesDocumentRuleRow
-                          key={rule.id}
-                          rule={rule}
-                          rules={rules}
-                          today={today}
-                          canWrite={canWrite}
-                          scope={scope}
-                          fresh={fresh === rule.id}
-                          text={text}
-                          connections={connections}
-                          onEdit={() => patch({ rule: rule.id, hl: null })}
-                          onFix={(other) => patch({ rule: rule.id, hl: other.id })}
-                          onEnable={() => void onEnable(rule)}
-                          onDisable={() => void onDisable(rule)}
-                          onDelete={() => void onDelete(rule)}
-                          onTest={() => toCheck(ruleCheckSearch(rule, country, scope))}
-                        />
-                      ))}
-                    </ol>
-                    {matched.length > limit ? (
-                      <p className="sd-more">
-                        <Button tone="secondary" className="sd-btn-sm" onClick={() => setLimit((n) => n + NEXT_PAGE)}>
-                          {interpolate(mk.matrix.showNext, {
-                            count: Math.min(NEXT_PAGE, matched.length - limit),
-                            left: matched.length - limit,
-                          })}
-                        </Button>
-                      </p>
-                    ) : null}
-                  </>
-                )}
+                        </p>
+                      ) : null}
+                    </>
+                  )}
 
-                <div className="sd-rest">
-                  <SalesDocumentLastRow
-                    id={LAST_ROW_ID}
-                    key={`${country}:${lastRowOpen ? 'o' : ''}`}
-                    openInit={lastRowOpen && canWrite}
-                    title={lastRowTitle}
-                    sub={mk.lastRow.sub}
-                    lead={<CodeTile code={country} />}
-                    value={lastRow}
-                    world={world}
-                    onSave={saveLastRow}
-                    say={say}
-                    canWrite={canWrite}
-                    connections={connections}
-                    reach={heldCount(reachQ.data, 'country-set-to-hold')}
-                    onHoldShown={onHoldShown}
-                    holdWho={interpolate(mk.lastRow.holdWho, { from: phrase.from })}
-                  />
-                  {lastRow.mode === 'inherit' ? (
-                    <p className="sd-rest__note">
-                      {mk.lastRow.restNoteBefore}
-                      <Link className="sd-link sd-linkbtn" to={salesDocumentsPaths.countries()}>
-                        {copy.subNav.countries}
-                      </Link>
-                      {mk.lastRow.restNoteAfter}
-                    </p>
-                  ) : null}
-                </div>
-              </section>
-            )}
+                  <div className="sd-rest">
+                    <SalesDocumentLastRow
+                      id={LAST_ROW_ID}
+                      key={`${country}:${lastRowOpen ? 'o' : ''}`}
+                      openInit={lastRowOpen && canWrite}
+                      title={lastRowTitle}
+                      sub={mk.lastRow.sub}
+                      lead={<CodeTile code={country} />}
+                      value={lastRow}
+                      world={world}
+                      onSave={saveLastRow}
+                      say={say}
+                      canWrite={canWrite}
+                      connections={connections}
+                      reach={heldCount(reachQ.data, 'country-set-to-hold')}
+                      onHoldShown={onHoldShown}
+                      holdWho={interpolate(mk.lastRow.holdWho, { from: phrase.from })}
+                    />
+                    {lastRow.mode === 'inherit' ? (
+                      <p className="sd-rest__note">
+                        {mk.lastRow.restNoteBefore}
+                        <Link className="sd-link sd-linkbtn" to={salesDocumentsPaths.countries()}>
+                          {copy.subNav.countries}
+                        </Link>
+                        {mk.lastRow.restNoteAfter}
+                      </p>
+                    ) : null}
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
-        </div>
-        <div role="status" aria-live="polite">
-          {(ruleParam || templateOpen) && !canWrite ? (
-            <div className="sd-toast sd-toast--warn">
-              <LockGlyph size={16} />
-              {copy.composer.lockedToast}{' '}
-              <button
-                type="button"
-                className="sd-link sd-linkbtn"
-                onClick={() => patch({ rule: null, hl: null, template: null })}
+          <div role="status" aria-live="polite">
+            {(ruleParam || templateOpen) && !canWrite ? (
+              <div className="sd-toast sd-toast--warn">
+                <LockGlyph size={16} />
+                {copy.composer.lockedToast}{' '}
+                <button
+                  type="button"
+                  className="sd-link sd-linkbtn"
+                  onClick={() => patch({ rule: null, hl: null, template: null })}
+                >
+                  {copy.composer.back}
+                </button>
+              </div>
+            ) : null}
+            {toast ? (
+              <div
+                key={toast.n}
+                className={['sd-toast', toast.warn ? 'sd-toast--warn' : ''].filter(Boolean).join(' ')}
               >
-                {copy.composer.back}
-              </button>
-            </div>
+                {toast.warn ? <WarningGlyph size={16} /> : <CheckGlyph size={16} />}
+                {toast.text}
+              </div>
+            ) : null}
+          </div>
+          {composerOpen ? (
+            <SalesDocumentRuleComposer
+              key={ruleParam}
+              country={country}
+              editing={editing}
+              highlight={highlight}
+              channel={scope}
+              rules={rules}
+              today={today}
+              connections={connections}
+              text={text}
+              rest={rest}
+              onClose={() => patch({ rule: null, hl: null })}
+              onSaved={(message) => say(message)}
+              onFailed={(message) => say(message, true)}
+            />
           ) : null}
-          {toast ? (
-            <div
-              key={toast.n}
-              className={['sd-toast', toast.warn ? 'sd-toast--warn' : ''].filter(Boolean).join(' ')}
-            >
-              {toast.warn ? <WarningGlyph size={16} /> : <CheckGlyph size={16} />}
-              {toast.text}
-            </div>
+          {wizardOpen ? (
+            <SalesDocumentTemplateWizard
+              country={country}
+              rules={rules}
+              lastRow={lastRow}
+              world={world}
+              connections={connections}
+              onClose={() => patch({ template: null })}
+              onDone={(message, warn) => {
+                patch({ template: null });
+                say(message, warn);
+              }}
+            />
           ) : null}
         </div>
-        {composerOpen ? (
-          <SalesDocumentRuleComposer
-            key={ruleParam}
-            country={country}
-            editing={editing}
-            highlight={highlight}
-            channel={scope}
-            rules={rules}
-            today={today}
-            connections={connections}
-            text={text}
-            rest={rest}
-            onClose={() => patch({ rule: null, hl: null })}
-            onSaved={(message) => say(message)}
-            onFailed={(message) => say(message, true)}
-          />
-        ) : null}
-        {wizardOpen ? (
-          <SalesDocumentTemplateWizard
-            country={country}
-            rules={rules}
-            lastRow={lastRow}
-            world={world}
-            connections={connections}
-            onClose={() => patch({ template: null })}
-            onDone={(message, warn) => {
-              patch({ template: null });
-              say(message, warn);
-            }}
-          />
-        ) : null}
-      </div>
+      </PageLayout>
     </PageGuide>
   );
 }

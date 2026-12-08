@@ -101,7 +101,6 @@ export const LockGlyph = glyph(
     <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
   </>
 );
-export const BackGlyph = glyph(<path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H20" />);
 export const SlidersGlyph = glyph(<path d="M5 6h6M15 6h4M5 12h2M11 12h8M5 18h9M18 18h1" />);
 export const InfoGlyph = glyph(
   <>

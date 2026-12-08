@@ -33,8 +33,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Button, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, Input, ListPagination, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
-import { ConnectionCell, useConnectionsQuery } from '../../features/connections';
-import type { ConnectionCellFacts } from '../../features/connections';
+import {
+  ConnectionCell,
+  readConnectionEnvironment,
+  useConnectionsQuery,
+} from '../../features/connections';
+import type { Connection, ConnectionChipChannel } from '../../features/connections';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { usePlatforms } from '../../shared/plugins';
 import { useCustomerRowsQuery } from '../../features/customers/hooks/use-customers-query';
 import { useCustomersTotal } from '../../features/customers/hooks/use-customers-total';
 import type { CustomerFilters, CustomerProjection } from '../../features/customers/api/customers.types';
@@ -141,10 +147,26 @@ export function CustomersListPage(): ReactElement {
   // demands (#2027). A Map so a miss coalesces to `null` below: `undefined`
   // reads as "resolve it yourself" and silently reinstates a per-row fetch.
   const connectionsById = useMemo(() => {
-    const map = new Map<string, ConnectionCellFacts>();
-    (connectionsQuery.data ?? []).forEach((c) => map.set(c.id, { name: c.name, status: c.status }));
+    const map = new Map<string, Connection>();
+    (connectionsQuery.data ?? []).forEach((c) => map.set(c.id, c));
     return map;
   }, [connectionsQuery.data]);
+  // The connection pill, as on the products list (#4526). Only for a connection the
+  // batched read resolved: an unknown one keeps the plain label and its status.
+  const platforms = usePlatforms();
+  const channelOf = useMemo(
+    () =>
+      (connection: Connection | undefined): ConnectionChipChannel | undefined =>
+        connection
+          ? {
+              platformType: connection.platformType,
+              label: resolvePlatformLabel(platforms, connection.platformType),
+              shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
+              environment: readConnectionEnvironment(connection.config),
+            }
+          : undefined,
+    [platforms]
+  );
 
   const registry = useMemo(
     () =>
@@ -211,13 +233,15 @@ export function CustomersListPage(): ReactElement {
               // Without this every row reads "Unknown" until the batched query
               // settles — indistinguishable from a genuinely deleted connection.
               loading={connectionsQuery.isLoading}
+              channel={channelOf(connectionsById.get(c.lastSourceConnectionId))}
+              showId={false}
             />
           ) : (
             <EmptyValue />
           ),
         lastSeen: (c): ReactNode => <TimeDisplay iso={c.lastSeenAt} format="date" />,
       }),
-    [connectionsById, connectionsQuery.isLoading, copy, namelessLabel],
+    [channelOf, connectionsById, connectionsQuery.isLoading, copy, namelessLabel],
   );
   const view = useListView<CustomerProjection>({ registry, pageTitle: copy.title });
 

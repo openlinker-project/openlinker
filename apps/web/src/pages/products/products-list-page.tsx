@@ -659,6 +659,8 @@ function ProductsListPageBody(): ReactElement {
                 // One clickable chip (#3670): the platform at rest, the
                 // connection name sliding out on hover.
                 channel={originChipChannel(origin)}
+                // The chip already names the connection; the raw id is noise here (#4526).
+                showId={false}
               />
             );
           },

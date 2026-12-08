@@ -15,13 +15,14 @@ import { useDevStackHealthQuery } from '../../features/health/hooks/use-dev-stac
 import { useSyncJobsQuery } from '../../features/sync-jobs/hooks/use-sync-jobs-query';
 import { useFailedJobGroupsQuery } from '../../features/sync-jobs/hooks/use-failed-job-groups-query';
 import { useRetryGroupedSyncJobsMutation } from '../../features/sync-jobs/hooks/use-retry-grouped-sync-jobs-mutation';
-import { usePlatforms, type Platform } from '../../shared/plugins';
+import { usePlatforms } from '../../shared/plugins';
 import { useCostCoverageQuery } from '../../features/products/hooks/use-cost-coverage-query';
 import { useTrackMargin } from '../../features/analytics';
 import { getMessages, interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { resolvePlatformLabel } from '../../features/mappings';
 import type {
   DevStackHealth,
+  ServiceHealth,
   ServiceStatus,
   OverallStatus,
 } from '../../features/health/api/health.types';
@@ -36,7 +37,7 @@ import type {
 } from '../../features/sync-jobs/api/sync-jobs.types';
 import { INSIGHTS_HEALTH_INTERVAL_MS, INSIGHTS_JOBS_INTERVAL_MS } from './intervals';
 import { ConnectionHealthList } from './connection-health-list';
-import { SystemHealthList } from './system-health-list';
+import { buildConnectedSystemRows, SystemHealthList } from './system-health-list';
 import { Button, DataTable, ErrorState, Input, KpiCard, ListPagination, LoadingState, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn, DataTableSort } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
@@ -121,35 +122,35 @@ function renderHealthValue(
   return toHealthLabel(status);
 }
 
-/**
- * Builds the ordered list of infrastructure node labels backing both the
- * Infrastructure panel and the KPI-strip summary (#1619). Core services are
- * always listed first, followed by one entry per infra-bearing connection
- * (e.g. a connected WooCommerce shop) — so the summary always reflects the
- * real node set instead of a fixed string.
- */
-function buildInfraNodeLabels(
-  data: DevStackHealth | undefined,
-  platforms: readonly Platform[]
-): string[] {
-  if (!data) return [];
-  const labels = ['Postgres', 'Redis', 'PrestaShop'];
-  if (data.services.worker) {
-    labels.push('Worker');
-  }
-  for (const connection of data.connections ?? []) {
-    const platformLabel = resolvePlatformLabel(platforms, connection.platformType);
-    labels.push(
-      connection.name
-        ? interpolate(getMessages('analytics').insightsPage.infraNodeWithName, {
-            platform: platformLabel,
-            name: connection.name,
-          })
-        : platformLabel
-    );
-  }
-  return labels;
+/** Status rank: the worst one decides a card's tone. */
+const STATUS_RANK: Record<ServiceStatus, number> = { error: 0, warning: 1, ok: 2 };
+
+function worstStatus(statuses: readonly ServiceStatus[]): ServiceStatus | undefined {
+  return [...statuses].sort((x, y) => STATUS_RANK[x] - STATUS_RANK[y])[0];
 }
+
+/** The core services OpenLinker itself runs on, named the way the list below names them. */
+function coreServiceSummary(data: DevStackHealth | undefined): {
+  names: string[];
+  status: ServiceStatus | undefined;
+} {
+  if (!data) return { names: [], status: undefined };
+  const services: [string, ServiceHealth][] = [
+    ['PostgreSQL', data.services.postgres],
+    ['Redis', data.services.redis],
+  ];
+  if (data.services.worker) services.push(['Worker', data.services.worker]);
+  return {
+    names: services.map(([name]) => name),
+    status: worstStatus(services.map(([, health]) => health.status)),
+  };
+}
+
+const SERVICE_TO_OVERALL: Record<ServiceStatus, OverallStatus> = {
+  ok: 'ok',
+  warning: 'degraded',
+  error: 'error',
+};
 
 interface ConnectionFailureSignal {
   connectionId: string;
@@ -256,15 +257,27 @@ export function InsightsPage(): ReactElement {
   );
 
   const platforms = usePlatforms();
-  const infraNodeLabels = useMemo(
-    () => buildInfraNodeLabels(healthQuery.data, platforms),
-    [healthQuery.data, platforms]
+  const core = useMemo(() => coreServiceSummary(healthQuery.data), [healthQuery.data]);
+  // Only systems OpenLinker actually tested count here; the rest are covered by Connection health.
+  const testedSystems = useMemo(
+    () =>
+      healthQuery.data
+        ? buildConnectedSystemRows(healthQuery.data, connections, (type) =>
+            resolvePlatformLabel(platforms, type)
+          ).filter((row) => row.probe !== null)
+        : [],
+    [healthQuery.data, connections, platforms]
   );
+  const testedOk = testedSystems.filter((row) => row.probe?.status === 'ok').length;
+  const testedWorst = worstStatus(testedSystems.flatMap((row) => (row.probe ? [row.probe.status] : [])));
   const systemHealthDescription = healthQuery.isLoading
     ? copy.checkingDependencies
-    : infraNodeLabels.length > 0
-      ? infraNodeLabels.join(' · ')
-      : copy.noInfraNodes;
+    : core.names.join(', ');
+  const connectedSystemsDescription = healthQuery.isLoading
+    ? copy.checkingDependencies
+    : testedSystems.length > 0
+      ? testedSystems.map((row) => row.name).join(', ')
+      : copy.kpis.noConnectedSystems;
 
   const activeCount = connections.filter((c) => c.status === 'active').length;
   const errorCount = connections.filter((c) => c.status === 'error').length;
@@ -570,12 +583,26 @@ export function InsightsPage(): ReactElement {
         <KpiCard
           label={copy.kpis.systemHealth}
           value={renderHealthValue(
-            healthQuery.data?.status,
+            core.status && SERVICE_TO_OVERALL[core.status],
             healthQuery.isLoading,
             Boolean(healthQuery.error)
           )}
-          tone={mapHealthTone(healthQuery.data?.status, Boolean(healthQuery.error))}
+          tone={mapHealthTone(core.status, Boolean(healthQuery.error))}
           description={systemHealthDescription}
+        />
+
+        <KpiCard
+          label={copy.kpis.connectedSystems}
+          value={
+            healthQuery.isLoading
+              ? '—'
+              : interpolate(copy.kpis.activeOfTotal, {
+                  active: format.number(testedOk),
+                  total: format.number(testedSystems.length),
+                })
+          }
+          tone={testedSystems.length > 0 ? mapHealthTone(testedWorst, Boolean(healthQuery.error)) : 'neutral'}
+          description={connectedSystemsDescription}
         />
 
         {deadTotal > 0 ? (

@@ -373,10 +373,7 @@ describe('CustomersListPage', () => {
       expect(Number(rule?.[1])).toBeGreaterThanOrEqual(NAMED_CUSTOMER_SHORT_ID.length);
     });
 
-    it('renders the source through the shared ConnectionCell — name over a shortened, copyable id', async () => {
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      vi.stubGlobal('navigator', { clipboard: { writeText } });
-
+    it('renders the source as the connection pill, without a copyable id (#4526)', async () => {
       const { container } = renderWithProviders(<CustomersListPage />, {
         apiClient: mockApi({ items: [makeCustomer()], total: 1, limit: 20, offset: 0 }),
       });
@@ -388,19 +385,17 @@ describe('CustomersListPage', () => {
         return found!;
       });
 
-      expect(within(cell).getByRole('link', { name: 'Allegro Main' })).toHaveAttribute(
+      // #4526: the connection pill, as on the products list, and no copyable id.
+      const chip = cell.querySelector('.connection-chip');
+      expect(chip).not.toBeNull();
+      expect(chip).toHaveAttribute('data-channel', 'allegro');
+      expect(within(cell).getAllByRole('link')).toHaveLength(1);
+      expect(within(cell).getByRole('link')).toHaveAttribute(
         'href',
         `/connections/${ALLEGRO_CONNECTION_ID}`,
       );
-      expect(within(cell).getByText('3f9c1d2e…5e6f')).toBeInTheDocument();
-      // Frame 03 specifies Customers as the no-adornment caller: the column
-      // header already says what the connection is.
-      expect(cell.querySelector('.connection-cell__adornment')).toBeNull();
-
-      fireEvent.click(
-        within(cell).getByRole('button', { name: 'Copy connection ID for Allegro Main' }),
-      );
-      expect(writeText).toHaveBeenCalledWith(ALLEGRO_CONNECTION_ID);
+      expect(within(cell).queryByText('3f9c1d2e…5e6f')).toBeNull();
+      expect(within(cell).queryByRole('button', { name: /Copy connection ID/ })).toBeNull();
     });
 
     it('renders an em dash when the customer has no source connection', async () => {

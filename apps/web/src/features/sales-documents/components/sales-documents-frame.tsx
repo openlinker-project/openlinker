@@ -1,18 +1,21 @@
 /**
  * SalesDocumentsFrame (#4437)
  *
- * The frame the countries, connections, batches and gifts screens share: the guide, the `sd-root`
- * scope the stylesheet hangs off, the back line, the page header, the sub-navigation and the toast.
- * The market screen draws its own frame because its header carries the view bar.
+ * The frame the countries, connections, batches and gifts screens share: the guide, the shared
+ * settings `PageLayout` header (back link, eyebrow, title, lead, actions - the same as every other
+ * settings page, #4526), then the `sd-root` scope the stylesheet hangs off with the sub-navigation,
+ * the content and the toast. The header sits outside `sd-root` so that scope's text-size zoom does
+ * not shrink it next to the other settings pages. The market screen draws its own frame because
+ * its header carries the view bar.
  *
  * @module features/sales-documents/components
  */
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { PageLayout } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
 import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
-import { BackGlyph, CheckGlyph, WarningGlyph } from './sales-document-glyphs';
+import { CheckGlyph, WarningGlyph } from './sales-document-glyphs';
 import { SalesDocumentsSubNav, type SalesDocumentsSubNavId } from './sales-documents-sub-nav';
 
 const TOAST_MS = 3200;
@@ -80,43 +83,42 @@ export function SalesDocumentsFrame({
       sections={guide.sections}
       defaultOpen={guide.defaultOpen}
     >
-      <div className="sd-root">
-        <div className="sd-view">
-          <div className={['sd-page', className].filter(Boolean).join(' ')}>
-            <p className="sd-back">
-              <Link to={back?.to ?? '/settings'} className="sd-backbtn">
-                <BackGlyph size={14} />
-                {back?.label ?? common.settings}
-              </Link>
-            </p>
-            <header className="sd-head">
-              <div>
-                <h1 className={titleClassName}>{title}</h1>
-                <p>{lead}</p>
+      <PageLayout
+        backTo={{ to: back?.to ?? '/settings', label: back?.label ?? common.settings }}
+        eyebrow={common.settings}
+        title={titleClassName ? <span className={titleClassName}>{title}</span> : title}
+        description={lead}
+        actions={
+          controls || withHelp ? (
+            <span className="page-header__actions--row">
+              {controls}
+              {withHelp ? <GuideButton label={common.help} /> : null}
+            </span>
+          ) : undefined
+        }
+      >
+        <div className="sd-root">
+          <div className="sd-view">
+            <div className={['sd-page', className].filter(Boolean).join(' ')}>
+              {subNav ? <SalesDocumentsSubNav current={subNav} /> : null}
+              {children}
+            </div>
+          </div>
+          <div role="status" aria-live="polite">
+            {toast ? (
+              <div
+                key={toast.n}
+                className={['sd-toast', toast.warn ? 'sd-toast--warn' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {toast.warn ? <WarningGlyph size={16} /> : <CheckGlyph size={16} />}
+                {toast.text}
               </div>
-              {controls || withHelp ? (
-                <div className="sd-head__ctl">
-                  {controls}
-                  {withHelp ? <GuideButton label={common.help} /> : null}
-                </div>
-              ) : null}
-            </header>
-            {subNav ? <SalesDocumentsSubNav current={subNav} /> : null}
-            {children}
+            ) : null}
           </div>
         </div>
-        <div role="status" aria-live="polite">
-          {toast ? (
-            <div
-              key={toast.n}
-              className={['sd-toast', toast.warn ? 'sd-toast--warn' : ''].filter(Boolean).join(' ')}
-            >
-              {toast.warn ? <WarningGlyph size={16} /> : <CheckGlyph size={16} />}
-              {toast.text}
-            </div>
-          ) : null}
-        </div>
-      </div>
+      </PageLayout>
     </PageGuide>
   );
 }

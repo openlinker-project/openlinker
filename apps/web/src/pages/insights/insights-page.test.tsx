@@ -199,7 +199,7 @@ describe('InsightsPage', () => {
     expect(screen.getByTestId('system-health-summary')).toHaveTextContent('1 of 5 checks failing.');
   });
 
-  it('reflects the real node set (not a fixed string) in the System health KPI description', async () => {
+  it('lists the core services under System health and the tested shops under Connected systems (#4526)', async () => {
     const apiClient = createMockApiClient({
       health: {
         getDevStackHealth: vi.fn().mockResolvedValue({
@@ -225,12 +225,12 @@ describe('InsightsPage', () => {
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
     await waitFor(() => {
-      const card = findCardByLabel(container, 'System health');
-      expect(
-        within(card).getByText(
-          'Postgres · Redis · PrestaShop · Worker · WooCommerce (My WooCommerce Shop)'
-        )
-      ).toBeInTheDocument();
+      const core = findCardByLabel(container, 'System health');
+      expect(within(core).getByText('PostgreSQL, Redis, Worker')).toBeInTheDocument();
+      const connected = findCardByLabel(container, 'Connected systems');
+      expect(within(connected).getByText('2 / 2')).toBeInTheDocument();
+      expect(within(connected).getByText(/My WooCommerce Shop/)).toBeInTheDocument();
+      expect(within(connected).getByText(/PrestaShop/)).toBeInTheDocument();
     });
   });
 

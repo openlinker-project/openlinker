@@ -1279,17 +1279,13 @@ describe('ProductsListPage', () => {
       expect(chip!.querySelector('.connection-chip__reveal')).toHaveTextContent('PrestaShop');
       expect(within(cell).getAllByRole('link')).toHaveLength(1);
 
-      // Name over a shortened, copyable id — the fact the old cell dropped.
       expect(within(cell).getByRole('link', { name: 'PrestaShop Terra Store, PrestaShop' })).toHaveAttribute(
         'href',
         '/connections/conn_presta',
       );
-      expect(within(cell).getByText('conn_presta')).toBeInTheDocument();
-      expect(
-        within(cell).getByRole('button', {
-          name: 'Copy connection ID for PrestaShop Terra Store',
-        }),
-      ).toBeInTheDocument();
+      // #4526: the chip names the connection, so no copyable id under it.
+      expect(within(cell).queryByText('conn_presta')).toBeNull();
+      expect(within(cell).queryByRole('button', { name: /Copy connection ID/ })).toBeNull();
     });
 
     it('resolves connections from the batched page read, never one request per row', async () => {

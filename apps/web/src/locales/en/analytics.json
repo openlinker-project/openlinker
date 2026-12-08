@@ -803,7 +803,6 @@
         "other": "{n} total failures"
       }
     },
-    "infraNodeWithName": "{platform} ({name})",
     "infrastructure": {
       "checked": "Checked",
       "errorTitle": "Health check failed",
@@ -814,12 +813,14 @@
     },
     "kpis": {
       "activeOfTotal": "{active} / {total}",
+      "connectedSystems": "Connected systems",
       "failedJobs": "Failed jobs",
       "integrationHealth": "Integration health",
       "needAttention": {
         "one": "{n} job needs attention",
         "other": "{n} jobs need attention"
       },
+      "noConnectedSystems": "No shop or catalogue is tested here",
       "noFailures": "No failures",
       "queueEmpty": "Queue empty",
       "queuedJobs": "Queued jobs",
@@ -830,7 +831,6 @@
       }
     },
     "noConnections": "No connections configured. <link>Add the first connection.</link>",
-    "noInfraNodes": "No infrastructure nodes detected",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "retry": "Retry",
