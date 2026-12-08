@@ -23,6 +23,12 @@ the **Fulfilment** board and **Packing rules**.
   role. A packer account sees only the bench.
 - A barcode scanner that types like a keyboard. No setup is needed: plug it
   in and scan. Without a scanner you can type the code by hand.
+- A shop that is both your product catalogue and a sales channel asks
+  **Where do you pack orders from this shop?** on its connection page, under
+  the **Order source** role. *I pack in OpenLinker* (the default) sends its
+  orders to the bench. *I pack in the shop's panel* keeps them off it, and the
+  order page then says you pack the order in that shop. The answer applies to
+  orders that arrive after you change it.
 
 ---
 

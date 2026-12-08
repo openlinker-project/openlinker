@@ -35,6 +35,13 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     '863ce5f', // subtle brand glow and a floating shell (#4306)
     'd6ee111', // one shared copy button (#4318)
   ],
+  '0.23': [
+    // Pending, added with their merge hash: sales documents per channel (#4437), first.
+    'b53b55d', // Furgonetka.pl shipping broker (#4504)
+    // Pending, added with their merge hash: DHL Parcel Polska (#4515), carrier and tracking in every channel (#4519).
+    '5386e87', // filter the order list by payment status (#4443)
+    '8e6c38b', // replace the Shoper API token from the connection page (#4503)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */

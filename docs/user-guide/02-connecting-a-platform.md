@@ -88,12 +88,15 @@ If the test fails, check:
 
 ### Connection detail tabs
 
-The connection detail page has four tabs:
+The header shows the platform, the connection name with its status, the shop address and the creation date, with the actions on the same row. Below it are the tabs:
 
-- **Overview** — platform type, adapter key, status chip, and configured capabilities
-- **Health** — per-capability diagnostic checks and recent job activity for this connection
-- **Actions** — Test connection, Edit connection, Configure webhooks, Trigger sync, Disable connection
-- **Config** — current configuration values stored for this connection
+- **Overview** - the connection's roles (what it does for you, in plain words), its details, and who ships its orders
+- **Orders** (when the connection brings in orders) - whether imports are on time, the import figures, failed imports with **Show failed**, and where the import started
+- **Health** - status tiles, a recurring error with what to do about it (the raw platform response is under a disclosure), and the recent jobs
+- **Actions** - Test connection, Configure webhooks, Trigger sync and other platform actions, plus a separate **Pause and archive** card
+- **Config** - the saved configuration as JSON, with **Open settings**
+
+**Edit** in the header opens the connection settings, one card per section, with the save bar below the cards.
 
 <!-- screenshot: PrestaShop connection Health tab showing diagnostic checks and recent jobs -->
 ![PrestaShop connection — Health tab](./images/02-prestashop-diagnostics.png)
@@ -135,6 +138,10 @@ On the Allegro connection detail, click **Test connection**:
 ![Allegro connection — test success](./images/02-allegro-test-succes.png)
 
 The **Connection OK** toast and the displayed response time confirm the Allegro API credentials are valid.
+
+### Step 4 - Product catalogue
+
+An Allegro connection creates offers from the products of a catalogue connection (PrestaShop, WooCommerce, Shoper, Shopify or Subiekt GT). If exactly one catalogue connection is active when you create the Allegro connection, it is linked automatically. Otherwise the connection page says **Offers will fail: no product catalogue**: click **Choose catalogue**, pick the shop and confirm. Until a catalogue is chosen, OpenLinker refuses to create offers for this connection rather than letting each one fail.
 
 ---
 
