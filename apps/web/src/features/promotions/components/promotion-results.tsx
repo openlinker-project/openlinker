@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import type { Promotion } from '../api/promotions.types';
 import { averageUnitCost, type GiftResultCost, type PromotionResults as Results } from '../lib/promotion-stats';
 import { promotionUsage } from '../lib/promotion-view';

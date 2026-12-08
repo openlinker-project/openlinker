@@ -46,10 +46,7 @@ import { PlatformChip } from '../../../shared/ui';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
-import { Alert } from '../../../shared/ui/alert';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
 
 import type { OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
@@ -120,6 +117,7 @@ export function OrderShipmentPanel({
   const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [formOpen, setFormOpen] = useState(false);
+  const [pickupEditable, setPickupEditable] = useState(false);
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
@@ -277,6 +275,9 @@ export function OrderShipmentPanel({
   const platforms = usePlatforms();
   const sourceConnection = (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId);
   const sourcePlatform = usePlatform(sourceConnection?.platformType ?? undefined);
+  // A broker reaches many point networks (DPD Pickup, ORLEN, InPost), so its
+  // point is never called a Paczkomat.
+  const labelIsBroker = usePlatform(labelConnection?.platformType ?? undefined)?.isShippingBroker === true;
   const canWriteConnections = usePermission('connections:write');
 
   // AC-8 — global capability gate. If no connection declares
@@ -413,7 +414,8 @@ export function OrderShipmentPanel({
           pickupLabel={
             (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
-              : activeShipment?.shippingMethod === 'pickup' ||
+              : labelIsBroker ||
+                  activeShipment?.shippingMethod === 'pickup' ||
                   (activeShipment === null && parsedSnapshot.pickupPoint?.pointType === 'pop')
                 ? copy.fields.pickupPoint
                 : copy.fields.paczkomat
@@ -495,6 +497,11 @@ export function OrderShipmentPanel({
                 captureDemoEvent('demo_label_form_opened', {
                   entry: activeShipment === null ? 'empty_state' : 'active_shipment_row',
                 });
+                setPickupEditable(false);
+                setFormOpen(true);
+              }}
+              onChangePickupClick={() => {
+                setPickupEditable(true);
                 setFormOpen(true);
               }}
               channelName={channelName}
@@ -540,8 +547,15 @@ export function OrderShipmentPanel({
         <GenerateLabelForm
           order={order}
           initialPaczkomatId={retryPointPrefill}
-          onSuccess={() => setFormOpen(false)}
-          onCancel={() => setFormOpen(false)}
+          pickupPointEditable={pickupEditable}
+          onSuccess={() => {
+            setFormOpen(false);
+            setPickupEditable(false);
+          }}
+          onCancel={() => {
+            setFormOpen(false);
+            setPickupEditable(false);
+          }}
         />
       ) : null}
     </section>

@@ -1,0 +1,235 @@
+/* tabs: moved verbatim from the app stylesheet, original order kept. */
+@keyframes guided-child-in {
+  from { opacity: 0.2; transform: translateY(var(--space-2)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes guided-panel-in {
+  from { opacity: 0.35; transform: translateX(calc(var(--guided-dir, 0) * 24px)); }
+  to { opacity: 1; transform: none; }
+}
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tabs__list {
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  align-self: stretch;
+  width: 100%;
+}
+.tabs__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  /* The global button rule sets a height and a shadow; a tab is neither (#4451). */
+  position: relative;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.tabs__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.125rem;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-pill);
+}
+.tabs__trigger[data-state='active'] .tabs__count {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-soft-strong);
+}
+.tabs__count-skeleton {
+  display: inline-block;
+  width: 14px;
+  height: 0.625rem;
+  border-radius: var(--radius-inner);
+  background-color: var(--bg-surface-muted);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 0%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: data-table-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+.tabs__count-skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+.tabs__trigger:hover {
+  color: var(--text-primary);
+  background: transparent;
+  border-bottom-color: var(--border-default);
+}
+.tabs__trigger[data-state='active'] {
+  background: transparent;
+  color: var(--text-primary);
+  border-bottom-color: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+/* A trigger outside the shared Tabs root has no sliding underline: keep the border. */
+.tabs__trigger[data-state='active']:not(:has(.tabs__underline)) {
+  border-bottom-color: var(--accent-primary);
+}
+
+.tabs__trigger:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+.tabs__content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tabs__content:focus-visible {
+  outline: none;
+}
+.tabs__content[hidden] {
+  display: none;
+}
+.tabs__content--aria-anchor {
+  display: none;
+}
+@media (max-width: 599.98px) {
+.tabs__list[aria-label='Listing lifecycle'] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 599.98px) {
+.tabs__list[aria-label='Listing lifecycle']::-webkit-scrollbar {
+    display: none;
+  }
+}
+@media (max-width: 599.98px) {
+.tabs__list[aria-label='Listing lifecycle'] .tabs__trigger {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 599.98px) {
+.tabs__list[aria-label='Mapping types'] {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  }
+}
+@media (max-width: 599.98px) {
+.tabs__list[aria-label='Mapping types']::-webkit-scrollbar {
+    display: none;
+  }
+}
+.tabs__list--scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs__list--scroll::-webkit-scrollbar { display: none; }
+.tabs__list--scroll .tabs__trigger { flex: none; white-space: nowrap; }
+@media (width <= 640px) {
+.tabs__list--scroll {
+    padding-right: 28px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+.tabs--guided > .tabs__content[data-state='active'] {
+    animation: guided-panel-in 420ms var(--ease-out) both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+.tabs--guided > .tabs__content[data-state='active'] > :nth-child(-n + 4) {
+    animation: guided-child-in 360ms var(--ease-out) 80ms both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+.tabs--guided > .tabs__content[data-state='active'] > :nth-child(2) { animation-delay: 120ms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+.tabs--guided > .tabs__content[data-state='active'] > :nth-child(3) { animation-delay: 160ms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+.tabs--guided > .tabs__content[data-state='active'] > :nth-child(4) { animation-delay: 200ms; }
+}
+.tabs--guided .tabs__list {
+  position: relative;
+}
+.tabs__ink {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 1px;
+  height: 2px;
+  background: var(--accent-primary);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.tabs--guided-travel .tabs__trigger[data-state='active'] {
+  border-bottom-color: transparent;
+  color: var(--text-secondary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.tabs__unsaved-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+/* A small dot on a tab that needs a look, e.g. Health with failed jobs. */
+.tabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-error); flex: none; }
+/* Panels fade in on a tab change; opacity only, so the page height never jumps. */
+.tabs--fade > .tabs__content[data-state='active'] { animation: tabs-panel-fade 180ms var(--ease-out); }
+@keyframes tabs-panel-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tabs--fade > .tabs__content[data-state='active'] { animation: none; }
+}
+/* The active underline is one element that slides between tabs (tabs.tsx). */
+.tabs__underline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  background: var(--accent-primary);
+  pointer-events: none;
+}
+/* The guided jump draws its own travelling ink; hide the regular underline meanwhile. */
+.tabs--guided-travel .tabs__underline { opacity: 0; }

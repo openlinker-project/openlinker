@@ -1058,6 +1058,9 @@ export class ApiClient {
       }
     },
     getById: (id: string): Promise<Shipment> => this.request<Shipment>(`/shipments/${id}`),
+    /** Every shipment of an order, newest first (cancelled and delivered ones too). */
+    listForOrder: async (orderId: string): Promise<Shipment[]> =>
+      (await this.request<{ items: Shipment[] }>(`/shipments${buildQuery({ orderId, limit: '50' })}`)).items,
     /** Retrieve the generated label bytes (PDF/ZPL/PNG). */
     getLabel: (id: string): Promise<RawResponse> => this.requestRaw(`/shipments/${id}/label`),
     /** Generate a carrier label for an order (mutating — attended run only). */

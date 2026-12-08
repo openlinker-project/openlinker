@@ -16,7 +16,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useBundleRefundHintQuery } from '../hooks/use-bundle-refund-hint-query';
 

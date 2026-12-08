@@ -17,13 +17,7 @@
  * @module apps/web/src/features/orders/components
  */
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { EmptyState, LoadingState } from '../../../shared/ui/feedback-state';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Textarea } from '../../../shared/ui/textarea';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, ConfirmDialog, EmptyState, LoadingState, StatusBadge, Textarea, TimeDisplay } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';

@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { RawPayloadPanel } from '../../../shared/ui/raw-payload-panel';
+import { RawPayloadPanel } from '@openlinker/ui';
 
 interface ConnectionConfigPanelProps {
   config: Record<string, unknown>;

@@ -43,13 +43,7 @@ import {
   type ShoperSetupFormSubmission,
   type ShoperSetupFormValues,
 } from './shoper-setup.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, SetupStepper } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import {

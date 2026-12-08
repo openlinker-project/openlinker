@@ -16,11 +16,9 @@ import { OrderTagsSettingsTile } from '../../features/orders/components/order-ta
 import { BuyerDataTile } from '../../features/buyer-data';
 import { BuyerEmailsTile } from '../../features/buyer-emails';
 import { LoginPageSettingsTile } from '../../features/login-page-settings';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
-import { SettingsIndexList } from '../../shared/ui/settings-index-row';
-import { SettingsFactsBar } from '../../shared/ui/settings-facts-bar';
+import { SettingsFactsBar, SettingsIndexList, SettingsPageFrame } from '@openlinker/ui';
+import type { SettingsPageSection } from '@openlinker/ui';
 import { APP_VERSION } from '../../shared/config/app-version';
-import type { SettingsPageSection } from '../../shared/ui/settings-page-template';
 import { interpolate, useMessages } from '../../shared/i18n';
 
 /**

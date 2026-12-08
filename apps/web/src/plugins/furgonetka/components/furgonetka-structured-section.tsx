@@ -19,9 +19,7 @@
 import type { ReactElement } from 'react';
 import type { PluginEditConnectionFields, StructuredConfigSectionProps } from '../../../shared/plugins';
 import { interpolate } from '../../../shared/i18n';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { useShippingServicesQuery, type ShippingMethod } from '../../../features/shipments';
 import { SENDER_ADDRESS_FORM_FIELDS, SENDER_ADDRESS_PARTS } from '../furgonetka-connection-config';
 import { useFurgonetkaMessages } from '../messages';

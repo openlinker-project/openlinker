@@ -21,7 +21,7 @@
  *
  * @module apps/web/src/features/returns/lib
  */
-import type { MetricCardTone } from '../../../shared/ui/metric-card';
+import type { MetricCardTone } from '@openlinker/ui';
 import { getMessages } from '../../../shared/i18n';
 
 export const RETURN_SEGMENT_VALUES = [

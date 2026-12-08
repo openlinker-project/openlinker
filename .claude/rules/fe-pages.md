@@ -10,7 +10,7 @@ These rules apply when building pages and feature modules in the OpenLinker fron
 
 ## Reference
 
-The **live design system** lives at `/dev/ui` (hidden admin route). Three tabs:
+The **design book** is Storybook in `libs/ui` (`pnpm --filter @openlinker/ui storybook`): every shared component in every state. Build a page from those components; a missing one is added to `libs/ui` with a story (`/component`), not inside the page. The older `/dev/ui` route (hidden, admin) has three tabs:
 
 - **Brandbook** — every token rendered live
 - **Primitives** — kitchen sink for every component in `shared/ui/`

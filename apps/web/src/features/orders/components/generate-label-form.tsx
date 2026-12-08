@@ -31,20 +31,25 @@ import { useConnectionsQuery } from '../../connections';
 import { captureDemoEvent } from '../../demo';
 import { interpolate, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
-import { FieldError } from '../../../shared/ui/field-error';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
-import { ProviderDetails } from '../../../shared/ui/provider-details';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { StructuredErrorList } from '../../../shared/ui/structured-error-list';
+import {
+  Alert,
+  Button,
+  CopyableId,
+  FieldError,
+  FormErrorSummary,
+  FormField,
+  Input,
+  KeyValueList,
+  SegmentedControl,
+  Select,
+  StatusBadge,
+  StructuredErrorList,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  ProviderDetails,
+} from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 
 import type { OrderRecord } from '../api/orders.types';
@@ -102,6 +107,12 @@ interface GenerateLabelFormProps {
    * on every attempt, same as a fresh generate-label call.
    */
   initialPaczkomatId?: string;
+  /**
+   * Opened from "Change the pickup point" after the carrier refused the buyer's point:
+   * the point becomes editable (it is the value that has to change), still pre-filled
+   * with the buyer's choice so the operator sees what was refused.
+   */
+  pickupPointEditable?: boolean;
   /** Called after a successful submission so the parent can collapse the
    * inline expansion. */
   onSuccess: () => void;
@@ -130,6 +141,7 @@ function isWithinPickupPointRetryWindow(createdAtIso: string): boolean {
 export function GenerateLabelForm({
   order,
   initialPaczkomatId,
+  pickupPointEditable = false,
   onSuccess,
   onCancel,
 }: GenerateLabelFormProps): ReactElement {
@@ -170,6 +182,18 @@ export function GenerateLabelForm({
   );
 
   const mutation = useGenerateLabelMutation();
+
+  // The carrier refused the buyer's point inside this form (#4517): the point is
+
+  // what has to change, so it stays editable for the rest of the dialog's life.
+
+  const [pointRefused, setPointRefused] = useState(false);
+
+  useEffect(() => {
+
+    if (rejectionProviderCode(mutation.error) === 'target_point') setPointRefused(true);
+
+  }, [mutation.error]);
   const labelDownload = useLabelDownload();
   const { showToast } = useToast();
 
@@ -502,8 +526,9 @@ export function GenerateLabelForm({
 
   // Field labels (paczkomatId is operator-typed for InPost, pre-filled
   // read-only display for Allegro — distinguish copy via shippingMethod).
+  const pointReplaceable = pickupPointEditable || pointRefused;
   const paczkomatIsBuyerSelected =
-    shippingMethod === 'paczkomat' && hasPickupPoint;
+    shippingMethod === 'paczkomat' && hasPickupPoint && !pointReplaceable;
 
   const submitDisabled = mutation.isPending || missingFields.length > 0;
   const carrierDetail = carrierRejectionDetail(mutation.error);
@@ -721,7 +746,12 @@ export function GenerateLabelForm({
                 label={pickupFieldLabel}
                 name="paczkomatId"
                 description={
-                  paczkomatIsBuyerSelected
+                  pointReplaceable && hasPickupPoint
+                    ? interpolate(copy.pickup.replaceRefused, {
+                        id: snapshot.pickupPoint?.id ?? '',
+                        pointKind: pickupFieldLabel,
+                      })
+                    : paczkomatIsBuyerSelected
                     ? sourcePlatform?.displayName
                       ? interpolate(copy.pickup.buyerSelectedVia, {
                           provider: sourcePlatform.displayName,
@@ -924,6 +954,15 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** The carrier's own refusal code (`target_point`, ...) from a label purchase error, if any. */
+function rejectionProviderCode(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'SHIPPING_PROVIDER_REJECTED') return undefined;
+  const details = error.details;
+  if (typeof details !== 'object' || details === null) return undefined;
+  const code = (details as { providerCode?: unknown }).providerCode;
+  return typeof code === 'string' ? code : undefined;
 }
 
 /** The order total as a declared value, or '' when the order's currency cannot be insured. */

@@ -1,0 +1,928 @@
+/* ── Bulk listing wizard (#740) ─────────────────────────────────────
+ * The wizard composes existing primitives (DataTable, Dialog, SetupStepper,
+ * Button, FormField). Only the page-level scaffolding lives here.
+ */
+.bulk-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.bulk-wizard__stepper {
+  margin-bottom: var(--space-2);
+}
+
+.bulk-wizard__body {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  padding: var(--space-5) var(--space-6);
+}
+
+.bulk-wizard__body--center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  text-align: center;
+  padding: var(--space-7) var(--space-5);
+}
+
+.bulk-wizard__progress-bar {
+  width: 360px;
+  max-width: 100%;
+  height: 6px;
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin: var(--space-3) 0;
+}
+
+.bulk-wizard__progress-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: var(--radius-pill);
+  transition: width var(--duration-normal) var(--ease-out);
+}
+
+/* The streamed resolve advances this bar several times a second, so the width
+   transition animates continuously for the whole step - the one case on this
+   bar where the motion is sustained rather than incidental. */
+@media (prefers-reduced-motion: reduce) {
+  .bulk-wizard__progress-fill {
+    transition: none;
+  }
+}
+
+.bulk-wizard__progress-count {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.bulk-wizard__resolve-sub {
+  max-width: 480px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ── Streamed Resolve step (#2211) ──────────────────────────────────
+ * Two stacked tracks - the whole batch, then the product in flight - over a
+ * live list of the last few products. Reuses `bulk-wizard__progress-bar`
+ * / `__progress-fill` for the tracks and `bulk-progress__row` for the list;
+ * only the wrappers, the second track's tone and the waiting shimmer are new.
+ */
+.bulk-wizard__resolve-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.bulk-wizard__resolve-track {
+  width: 360px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bulk-wizard__resolve-track .bulk-wizard__progress-bar {
+  width: 100%;
+  margin: 0;
+}
+
+/* The batch is the headline fact and the product in flight is a detail of it,
+   so the two tracks differ in weight instead of reading as one bar twice. */
+.bulk-wizard__resolve-track--batch .bulk-wizard__progress-bar {
+  height: 10px;
+}
+
+.bulk-wizard__resolve-track-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-wizard__resolve-track-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+}
+
+/* The per-product track is a different fact from the batch track, so it reads
+   in a different tone rather than as a second helping of the same bar. */
+.bulk-wizard__progress-fill--product {
+  background: var(--status-info);
+}
+
+.bulk-wizard__resolve-feed {
+  width: 100%;
+  max-width: 560px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.bulk-wizard__resolve-feed .bulk-progress__row {
+  background: var(--bg-surface-elevated);
+}
+
+/* Both modifiers are feed-scoped (0,2,0) on purpose. `.bulk-progress__row` and
+   `.bulk-progress__row--incomplete` live in the #1741 rollup section further
+   DOWN this file, so a bare `.bulk-progress__row--current` here (0,1,0) lost
+   the border and background to the later base rule, and `--incomplete` lost its
+   warning tint to the feed background rule directly above. Scoping settles both
+   on specificity rather than on which section happens to come first; the two
+   rules below stay in the feed's own order (current, then incomplete), which is
+   also the order a row can only ever match one of. */
+.bulk-wizard__resolve-feed .bulk-progress__row--current {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+}
+
+.bulk-wizard__resolve-feed .bulk-progress__row--incomplete {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+}
+
+/* Waiting on the first event. Replaces the `loading-state__spinner` this step
+   used to render, which had no CSS anywhere in the app and so animated nothing;
+   this reuses the one loading motion the design system actually owns
+   (`data-table-skeleton-shimmer`). */
+.bulk-wizard__resolve-pending {
+  width: 360px;
+  max-width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  margin-bottom: var(--space-3);
+  background-color: var(--bg-surface-muted);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 0%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: data-table-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulk-wizard__resolve-pending {
+    animation: none;
+  }
+}
+
+.bulk-wizard__review-summary {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-wizard__review-summary b {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-wizard__review-summary .sep {
+  color: var(--border-strong);
+}
+
+/* Missing-product-params nudge (#810) */
+.bulk-wizard__review-hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-control);
+  color: var(--status-warning-fg);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.bulk-wizard__row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bulk-wizard__row-name-text {
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-wizard__row-category {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.bulk-wizard__row-category--dim {
+  color: var(--text-muted);
+}
+
+.bulk-wizard__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.bulk-wizard__footer--start {
+  justify-content: flex-start;
+}
+
+.bulk-wizard__footer-spacer {
+  flex: 1;
+}
+
+/* ── Bulk wizard destination context bar (#2227) ─────────────────────
+ * Sits above the stepper on every step after Config. The left edge carries
+ * the accent, re-tinted to the warning tone for a sandbox connection - the
+ * state that is most expensive to miss in a screenshot.
+ */
+/* Deliberately NOT sticky: `main.shell-content` declares `overflow-y: auto`, so
+   it is the scroll container a sticky descendant resolves against - but the
+   document scrolls instead of it, so the offset never engages and the element
+   just scrolls away. Pinning this bar needs that shell-wide scroll model fixed
+   first (it also disables DataTable's sticky headers today). */
+.bulk-destbar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.bulk-destbar[data-environment='sandbox'] {
+  border-left-color: var(--status-warning-strong);
+}
+
+.bulk-destbar__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.bulk-destbar__id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* `display: block` is load-bearing: an inline span ignores text-overflow, so
+   a long connection name would set its own min-content width and push the
+   badges onto their own rows at 320 px. */
+.bulk-destbar__name {
+  display: block;
+  max-width: 26ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+.bulk-destbar__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bulk-destbar__changes {
+  display: inline-flex;
+}
+
+.bulk-destbar__toggle,
+.bulk-destbar__change {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 9px var(--space-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bulk-destbar__toggle {
+  margin-left: auto;
+}
+
+.bulk-destbar__toggle:hover,
+.bulk-destbar__change:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.bulk-destbar__panel {
+  border-top: 1px dashed var(--border-default);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.bulk-destbar__panel[hidden] {
+  display: none;
+}
+
+/* KeyValueList owns its own responsive dt/dd grid - only the width is ours. */
+.bulk-destbar__panel .key-value-list {
+  width: 100%;
+}
+
+/* ── Bulk shop-publish review step (#1829) ──────────────────────────── */
+.bulk-shop-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Structural parity with the marketplace review table (#1838): rows are built
+ * on the SAME `.bulk-review__table` / `.bulk-review__grid` / `.bulk-review__prow`
+ * classes as `bulk-review-step.tsx` - no shop-specific row layout remains.
+ * `.bulk-shop-review__vrows` is kept only as an additive class on top of
+ * `.bulk-review__vrows` (a test/query hook); it has no rule of its own here. */
+
+/* Edit modal — AI button row */
+.bulk-edit__desc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bulk-edit__ai-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--status-review-fg);
+  background: var(--status-review-soft);
+  border: 1px solid var(--status-review-border);
+  border-radius: var(--radius-control);
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.bulk-edit__ai-button:hover {
+  background: color-mix(in oklab, var(--status-review-soft) 70%, var(--status-review-border));
+}
+
+.bulk-edit__ai-button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bulk-edit__cat-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+}
+
+.bulk-edit__cat-path {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-edit__cat-path b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.bulk-edit__cat-change {
+  margin-left: auto;
+  color: var(--text-link);
+  background: none;
+  border: none;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.bulk-edit__cat-change:hover {
+  text-decoration: underline;
+}
+
+/* ── Bulk edit modal — delivery-price-list override status row (#1530) ── */
+.bulk-edit__delivery-price-list-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.bulk-edit__delivery-price-list-status-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* ── Bulk wizard master-pull policies + candidate chips (#792) ──────── */
+.bulk-config__policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.bulk-config__policy legend {
+  padding: 0 var(--space-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-config__policy-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bulk-config__policy-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.bulk-config__policy-text {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Conditional policy input, indented under the radio caption. */
+.bulk-config__policy-detail {
+  padding-left: calc(14px + var(--space-2));
+}
+
+/* Erli dispatch-time control (#1096) — the Erli-specific config field that
+   stands in for Allegro's delivery-policy step. */
+.erli-dispatch {
+  border: 1px solid var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  border-radius: var(--radius-control);
+  padding: var(--space-4);
+}
+
+.erli-dispatch__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.erli-dispatch__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.erli-dispatch__req {
+  color: var(--accent-primary-soft-strong);
+  font-weight: 600;
+}
+
+.erli-dispatch__from-default {
+  font-size: 0.7rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--accent-primary-soft-strong);
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+}
+
+.erli-dispatch__dial {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.erli-dispatch__seg {
+  display: inline-flex;
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  overflow: clip;
+  background: var(--bg-surface);
+}
+
+.erli-dispatch__seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  min-width: 40px;
+  border-right: 1px solid var(--accent-primary-border);
+}
+
+.erli-dispatch__seg-btn:last-child {
+  border-right: 0;
+}
+
+.erli-dispatch__seg-btn[aria-pressed='true'] {
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-weight: 600;
+}
+
+.erli-dispatch__seg-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-ring);
+}
+
+.erli-dispatch__period-input {
+  width: 72px;
+}
+
+.erli-dispatch__unit {
+  width: auto;
+}
+
+.erli-dispatch__readout {
+  margin: var(--space-3) 0 0;
+  font-size: 0.82rem;
+  color: var(--accent-primary-soft-strong);
+}
+
+.erli-dispatch__error {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8rem;
+  color: var(--status-error-fg);
+}
+
+.erli-config__note {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Erli credentials panel (#1387 review) — checkbox/radio option rows,
+   hint text, and the reuse-picker indent, extracted from inline styles. */
+.erli-credentials-panel__option-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.erli-credentials-panel__hint {
+  display: block;
+  color: var(--text-muted);
+}
+
+.erli-credentials-panel__indent {
+  margin-left: calc(0.875rem + var(--space-2));
+}
+
+.erli-credentials-panel__input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Marketplace picker modal (#1096) — shown from Products with 2+ OfferManager connections. */
+.marketplace-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.marketplace-picker__option {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: auto;
+  white-space: normal;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+}
+
+.marketplace-picker__option:hover {
+  background: var(--bg-surface-hover);
+}
+
+.marketplace-picker__option--picked {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.marketplace-picker__option:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.marketplace-picker__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.marketplace-picker__name {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .erli-dispatch__seg-btn {
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+}
+
+.bulk-edit__candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.bulk-edit__candidates-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bulk-edit__candidate-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulk-edit__candidate-chip {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--status-review-fg);
+  background: var(--status-review-soft);
+  border: 1px solid var(--status-review-border);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.bulk-edit__candidate-chip:hover {
+  background: color-mix(in oklab, var(--status-review-soft) 70%, var(--status-review-border));
+}
+
+/* ── Bulk batch progress (#741) ─────────────────────────────────────
+ * Cockpit layout: KPI strip (4 cards) + status banner + records table.
+ */
+.bulk-batch__kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 1023.98px) {
+  .bulk-batch__kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 639.98px) {
+  .bulk-batch__kpi-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Recovery bar on a terminal batch with failures (#2234). Two ranked actions
+   share one row; the copy column carries the optional blocked-reason line. */
+.bulk-batch__recovery {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.bulk-batch__recovery-copy {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.bulk-batch__recovery-reason {
+  margin-top: var(--space-1);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bulk-batch__recovery-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bulk-batch__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+}
+
+.bulk-batch__summary-main {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.bulk-batch__summary-main b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.bulk-batch__summary-links {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.bulk-batch__summary-links a {
+  color: var(--text-link);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bulk-batch__summary-links a:hover {
+  text-decoration: underline;
+}
+
+.bulk-batch__err {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--status-error-fg);
+  display: inline-block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A failed row the batch notice already explains (#4004): plain secondary
+   ink, not the red mono of an offer error - the cause is stated once above. */
+.bulk-batch__err--account {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* What went wrong in a batch, by cause (#4004). A neutral panel with one row
+   per cause; tone is a 2 px rule and a dot, so a batch with two causes does
+   not stack two tinted alerts. Each row ends in the one action that fits it. */
+.batch-triage {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.batch-triage__title {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.batch-triage__list { list-style: none; margin: 0; padding: 0; }
+.batch-triage__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-4) var(--space-5);
+}
+.batch-triage__row + .batch-triage__row { border-top: 1px solid var(--border-subtle); }
+.batch-triage__row::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: transparent;
+}
+.batch-triage__mark { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+.batch-triage__row--error::before,
+.batch-triage__row--error .batch-triage__mark { background: var(--status-error); }
+.batch-triage__row--warning::before,
+.batch-triage__row--warning .batch-triage__mark { background: var(--status-warning); }
+.batch-triage__row--neutral .batch-triage__mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.batch-triage__body { min-width: 0; display: grid; gap: 4px; }
+.batch-triage__cause { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 20px; color: var(--text-primary); }
+.batch-triage__detail { margin: 0; font-size: 13px; line-height: 19px; color: var(--text-secondary); max-width: 72ch; }
+.batch-triage__quote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  background: var(--bg-surface-muted);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  max-width: 72ch;
+}
+.batch-triage__quote blockquote { margin: 0; font-size: 13px; line-height: 19px; color: var(--text-primary); }
+.batch-triage__quote figcaption { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+.batch-triage__quote code { font-family: var(--font-mono); font-size: 11.5px; }
+.batch-triage__action { display: flex; gap: var(--space-2); }
+@media (max-width: 640px) {
+  .batch-triage__row { grid-template-columns: 8px minmax(0, 1fr); row-gap: var(--space-3); padding: var(--space-4); }
+  .batch-triage__action { grid-column: 2; }
+  .batch-triage__title { padding: var(--space-3) var(--space-4); }
+}
+
+.bulk-batch__ext-link {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-link);
+  text-decoration: none;
+}
+
+.bulk-batch__ext-link:hover {
+  text-decoration: underline;
+}
+

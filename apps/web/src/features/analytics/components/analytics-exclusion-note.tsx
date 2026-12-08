@@ -28,7 +28,7 @@
  * @module apps/web/src/features/analytics/components
  */
 import type { ReactElement } from 'react';
-import { Chip } from '../../../shared/ui/chip';
+import { Chip } from '@openlinker/ui';
 import { deriveCoverageRowCopy } from '../lib/data-coverage.lib';
 import type { CoverageCategory } from '../api/analytics-coverage.types';
 

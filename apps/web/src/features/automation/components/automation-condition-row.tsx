@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import type { UseFormRegister, UseFormSetValue } from 'react-hook-form';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import type {

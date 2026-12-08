@@ -40,7 +40,7 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import type { PackerSummary } from '../../users';
 import type { FulfillmentTask, FulfillmentTaskHold } from '../api/fulfillment.types';
 import { useMessages } from '../../../shared/i18n';

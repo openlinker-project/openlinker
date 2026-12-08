@@ -10,11 +10,9 @@
  *
  * @module app/layouts
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
-const CSS_PATH = join(__dirname, '..', '..', 'index.css');
 const NARROW_QUERY = '@media (max-width: 767px)';
 const DESKTOP_QUERY = '@media (min-width: 1024px)';
 
@@ -56,7 +54,7 @@ function declaredValues(scope: string, selector: string, property: string): stri
 }
 
 describe('bench app layout stylesheet contract (#3653)', () => {
-  const narrow = mediaBlocks(readFileSync(CSS_PATH, 'utf8'), NARROW_QUERY).join('\n');
+  const narrow = mediaBlocks(readAppStylesheet(), NARROW_QUERY).join('\n');
 
   it('should still hide the user chip name at narrow widths outside the bench', () => {
     // The premise: without the app-wide hide there is nothing to override, and
@@ -79,7 +77,7 @@ describe('bench app layout stylesheet contract (#3653)', () => {
  * by `--shell-bar-x` instead of the bench keeping a copy of the geometry.
  */
 describe('bench top bar geometry contract (#4340)', () => {
-  const desktop = mediaBlocks(readFileSync(CSS_PATH, 'utf8'), DESKTOP_QUERY).join('\n');
+  const desktop = mediaBlocks(readAppStylesheet(), DESKTOP_QUERY).join('\n');
 
   it('should start the bar content at the page content edge for every shell', () => {
     expect(declaredValues(desktop, '.shell .shell-topbar', 'padding-left')).toContain(

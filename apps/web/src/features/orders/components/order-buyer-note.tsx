@@ -26,9 +26,7 @@ import { countCharacters } from '../../../shared/lib/count-characters';
 
 import { useSession } from '../../../shared/auth/use-session';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';
 import { readBuyerNote } from '../api/buyer-note.schema';

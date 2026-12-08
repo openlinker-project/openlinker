@@ -708,6 +708,7 @@
     "pickup": {
       "buyerSelected": "Buyer-selected - read-only.",
       "buyerSelectedVia": "Buyer-selected via {provider} - read-only.",
+      "replaceRefused": "The buyer chose {id} and the carrier refused it. Type a {pointKind} code the carrier accepts.",
       "typeCode": "Type the {pointKind} code (e.g. POZ08A)."
     },
     "pickupRemoved": {

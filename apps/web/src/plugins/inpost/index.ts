@@ -19,7 +19,7 @@ import { InpostCredentialsPanel } from './components/inpost-credentials-panel';
 import { InpostStructuredSection } from './components/inpost-structured-section';
 import { inpostConnectionConfig } from './inpost-connection-config';
 import { InpostShipmentDetailsSection } from './components/inpost-shipment-details-section';
-import { InpostWebhookRunbook } from './components/inpost-webhook-runbook';
+import { InpostConnectionActions } from './components/inpost-connection-actions';
 import { inpostSetupRoute } from './inpost-setup.route';
 
 export const inpostPlugin: OpenLinkerPlugin = definePlugin({
@@ -49,7 +49,7 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
     StructuredConfigSection: InpostStructuredSection,
     connectionConfig: inpostConnectionConfig,
     CredentialsPanel: InpostCredentialsPanel,
-    ConnectionActions: InpostWebhookRunbook,
+    ConnectionActions: InpostConnectionActions,
     shipmentDetailsSection: InpostShipmentDetailsSection,
   },
 });

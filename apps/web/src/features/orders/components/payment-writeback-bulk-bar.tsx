@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 
 import { useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   useMarkPaymentWritebackHandledMutation,

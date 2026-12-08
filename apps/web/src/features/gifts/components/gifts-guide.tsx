@@ -11,7 +11,7 @@
  */
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { DropdownMenuItem } from '../../../shared/ui/dropdown-menu';
+import { DropdownMenuItem } from '@openlinker/ui';
 import { GuideButton, PageGuide, useGuide, type GuideSection } from '../../../shared/ui/guide-drawer';
 
 export type GiftsGuideVariant = 'list' | 'detail' | 'returns' | 'bench' | 'stock';

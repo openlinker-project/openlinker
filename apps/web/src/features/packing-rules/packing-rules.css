@@ -1,3 +1,5 @@
+/* Lazy feature CSS joins the app layer so it ranks exactly like the rest of the app (see index.css). */
+@layer app {
 /* Settings -> Packing rules (#4387). Ported from the pack bench v7 mockup (`b7-rules*`, `b7-rule*`, `b7-opt*`,
    `b7-flow*`, `b8-scope`) under this feature's own prefix, so it cannot collide with the bench's classes. */
 .packing-rules { max-width: 1180px; width: 100%; display: grid; gap: 28px; }
@@ -76,3 +78,4 @@ fieldset.packing-rule:disabled .packing-opt:not(.is-on) { opacity: 0.55; }
 .packing-rules__link:hover { color: var(--text-primary); }
 .packing-dot { display: inline-block; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; background: var(--text-muted); }
 .packing-dot--ok { background: var(--status-success); }
+}

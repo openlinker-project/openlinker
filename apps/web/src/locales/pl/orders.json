@@ -762,6 +762,7 @@
     "pickup": {
       "buyerSelected": "Wybrane przez kupującego - tylko do odczytu.",
       "buyerSelectedVia": "Wybrane przez kupującego w {provider} - tylko do odczytu.",
+      "replaceRefused": "Kupujący wybrał {id}, a przewoźnik go odrzucił. Wpisz kod ({pointKind}), który przewoźnik przyjmie.",
       "typeCode": "Wpisz kod {pointKind} (np. POZ08A)."
     },
     "pickupRemoved": {

@@ -12,9 +12,7 @@ import { describeApiError } from '../../shared/api/describe-api-error';
 import { useIsAdmin } from '../../shared/auth/use-permission';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { Button, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { ReleaseCenterSection } from '../../features/settings/components/release-center-section';
 import { useOperationalSettingsQuery } from '../../features/settings/hooks/use-operational-settings-query';
 

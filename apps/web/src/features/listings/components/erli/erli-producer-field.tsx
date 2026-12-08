@@ -16,10 +16,7 @@
 import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../../shared/i18n';
-import { Alert } from '../../../../shared/ui/alert';
-import { FormField } from '../../../../shared/ui/form-field';
-import { Input } from '../../../../shared/ui/input';
-import { Select } from '../../../../shared/ui/select';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import { useResponsibleProducersQuery } from '../../hooks/use-responsible-producers-query';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 

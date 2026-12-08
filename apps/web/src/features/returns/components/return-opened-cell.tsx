@@ -12,7 +12,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import type { ReturnListItem } from '../api/returns.types';
 

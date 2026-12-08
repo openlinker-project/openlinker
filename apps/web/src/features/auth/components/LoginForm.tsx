@@ -13,7 +13,7 @@ import { useId, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useMessages } from '../../../shared/i18n';
-import { Input } from '../../../shared/ui/input';
+import { Input } from '@openlinker/ui';
 import { useLogin } from '../hooks/use-login';
 import {
   loginStageSchema,

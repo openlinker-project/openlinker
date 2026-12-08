@@ -24,10 +24,7 @@
  * @module plugins/subiekt-gt/components
  */
 import { useMemo, type ReactElement } from 'react';
-import { FormField } from '../../../shared/ui/form-field';
-import { InlineDisclosure } from '../../../shared/ui/inline-disclosure';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, InlineDisclosure, Input, Select } from '@openlinker/ui';
 import { interpolate } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
 import {

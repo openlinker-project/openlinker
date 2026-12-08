@@ -14,9 +14,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { useCursorsQuery } from '../../cursors/hooks/use-cursors-query';
 import { isOrderPositionKey } from '../lib/order-position';
 

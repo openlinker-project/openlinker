@@ -11,7 +11,7 @@
  */
 import { useMemo, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { ComposerSection } from '../../../shared/ui/composer-section';
 import { useConnectionsQuery } from '../../connections';
 import { channelMarker, coversNativeChannel, orderSourceChannels } from '../../gifts';

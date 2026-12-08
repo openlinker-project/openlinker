@@ -29,7 +29,7 @@
  * @see docs/specs/product-spec-oms-wave2-operator-experience.md § 4.2 / § 4.3
  */
 
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /**
  * The eight inert states of spec §4.2, in the order that section tables them,

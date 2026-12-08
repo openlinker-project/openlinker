@@ -12,7 +12,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { AuthorityAnswerRow, AuthorityAttention } from '../api/who-decides.types';
 import {
   resolveAnswer,

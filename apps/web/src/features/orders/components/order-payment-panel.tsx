@@ -20,9 +20,7 @@ import type { ReactElement } from 'react';
 
 import { interpolate, renderRich, useMessages, usePlural } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, TimeDisplay } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ConnectionEntityLabel } from '../../connections';
 import type { OrderPaymentWritebackEntry } from '../api/orders.types';

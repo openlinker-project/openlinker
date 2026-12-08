@@ -9,7 +9,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { Alert, Button } from '../../../../shared/ui';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
 import { captureDemoEvent } from '../../../demo';
@@ -20,13 +20,6 @@ import {
   useMessages,
   usePlural,
 } from '../../../../shared/i18n';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
 
 interface BulkConfirmModalProps {
   open: boolean;
