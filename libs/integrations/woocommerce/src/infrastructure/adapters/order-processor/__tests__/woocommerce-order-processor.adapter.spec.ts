@@ -1507,6 +1507,17 @@ describe('WooCommerceOrderProcessorAdapter — OrderStatusWriteback', () => {
 
       expect(result).toEqual({ outcome: 'unsupported', detail: expect.any(String) });
     });
+
+    it.each([
+      ['a timeout', new WooCommerceNetworkException('WooCommerce request timed out')],
+      ['a 5xx', new WooCommerceHttpResponseException(503, 'unavailable')],
+    ])('should report a transient rejection when the note fails with %s, so the relay retries', async (_label, error) => {
+      const httpClient = withNotes([]);
+      httpClient.post.mockRejectedValue(error);
+      const result = await dispatch(makeAdapter(httpClient, makeIdentifierMapping()));
+
+      expect(result).toEqual({ outcome: 'rejected', transient: true, detail: expect.any(String) });
+    });
   });
 
   // ── cancelled ──
