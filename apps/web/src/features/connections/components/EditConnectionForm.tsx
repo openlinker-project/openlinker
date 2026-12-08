@@ -1195,6 +1195,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     sections.push({
       id: 'payment-methods',
       label: copy.sections.paymentMethods,
+      title: copy.sections.paymentMethods,
       children: (
         <PaymentMethodsSection
           form={form}
@@ -1206,7 +1207,6 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
       ),
     });
   }
-
 
   // #4289 - buyer data rules: read for any connection that takes orders. `null` inherits
   // the general rules from the settings page.

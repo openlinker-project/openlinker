@@ -101,14 +101,15 @@ keeps checking the copy that is actually used.
   observed `payu`); `syncPaymentMethodMapToJson()` serializer; section mounted beside
   `FulfilmentOwnershipSection`, gated on `enabledCapabilities.includes('OrderSource')`.
 
-### 3.4 Section (`components/payment-methods-section.tsx` + `lib/payment-methods.copy.ts`)
+### 3.4 Section (`components/payment-methods-section.tsx`, copy in `connections.paymentMethods`)
 
 - Rows = observed ids ∪ ids already in the stored map. A stored mapping for a gateway not seen in
   the window is listed ("not seen in the last 90 days") rather than silently dropped by the next
   save.
 - Per row: gateway id, order count, last seen, and either a read-only "Defined by the platform:
-  {method}" (when `platformMethod` is set) or a select: `Not set`, `Online`, `Bank transfer`,
-  `Cash on delivery`. Options are built from the mirrored `PaymentMethodValues` minus `unknown`.
+  {method}" (when `platformMethod` is set) or a select: `Not set` plus the method labels the
+  order page already uses (`orders:paymentMethod`), so one method has one name everywhere.
+  Options are built from the mirrored `PaymentMethodValues` minus `unknown`.
 - States, each distinct: loading; read failed (alert, controls hidden, stored map untouched -
   never rendered as "no gateways"); `mapSupport: 'unsupported'` (one line saying this
   integration does not use the mapping, no controls); `unknown` (controls shown with a note that
@@ -120,8 +121,9 @@ keeps checking the copy that is actually used.
   `!write.canWrite` (the host passes `canWrite`; the section shows the mapping read-only).
 - Layout: reuse the `rate-limit-section` classes the sibling sections use. Each gateway is a
   stacked row (id + count + last seen on one line, the select or platform note below) so it fits
-  390 px without horizontal scroll (`frontend-ui-style-guide.md`). `lastSeenAt` goes through the
-  shared date formatter.
+  390 px without horizontal scroll (`frontend-ui-style-guide.md`). All copy is in the
+  `connections` namespace (en + pl); the order count goes through `usePlural` and `lastSeenAt`
+  through `useFormat().dateTime`.
 
 ## 4. Steps
 

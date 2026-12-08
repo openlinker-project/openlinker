@@ -953,7 +953,7 @@
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
       "labelPurchase": "Powiadomienie o wysyłce",
-      "paymentMethods": "Metody płatności",
+      "paymentMethods": "Moduły płatności",
       "paymentWriteback": "Zapis płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
@@ -1481,6 +1481,28 @@
     "saving": "Zapisywanie…",
     "title": "Gdzie pakujesz zamówienia z tego sklepu?",
     "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
+  },
+  "paymentMethods": {
+    "codNote": "Za pobraniem dodatkowo wpisuje sumę zamówienia jako kwotę, którą pobiera kurier.",
+    "empty": "W ostatnich {days} dniach nie było jeszcze zamówień z modułem płatności. Moduły pojawią się tutaj, gdy przyjdą zamówienia.",
+    "intro": "Wskaż, co oznacza każdy z Twoich modułów płatności, żeby zamówienie opłacone przez niego nie zostało oznaczone jako „nieznane”. Zmiany dotyczą zamówień, które przyjdą po zapisaniu.",
+    "lastSeen": "ostatnio {date}",
+    "loading": "Odczytujemy moduły płatności z ostatnich zamówień...",
+    "notSeen": "Nie pojawił się w ostatnich {days} dniach",
+    "notSet": "Nie ustawiono",
+    "orderCount": {
+      "few": "{n} zamówienia",
+      "many": "{n} zamówień",
+      "one": "{n} zamówienie",
+      "other": "{n} zamówienia"
+    },
+    "platformDefined": "Określone przez sklep: {method}",
+    "readFailed": "Nie udało się odczytać ostatnich modułów płatności. Zapisane mapowanie się nie zmieniło. Spróbuj ponownie za chwilę.",
+    "readFailedTitle": "Moduły płatności niedostępne",
+    "selectLabel": "Co oznacza {module}",
+    "unreachable": "Nie udało się teraz skontaktować z tym połączeniem, więc nie da się oznaczyć modułów, które sklep już określa. Mapowanie nadal można edytować.",
+    "unreachableTitle": "Brak połączenia ze sklepem",
+    "unsupported": "Ta integracja nie korzysta z mapowania płatności, więc nie ma tu nic do ustawienia."
   },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",

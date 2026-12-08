@@ -9,6 +9,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
+import { getMessages, interpolate } from '../../../shared/i18n';
 import { PaymentMethodsSection } from './payment-methods-section';
 import type { ObservedPaymentMethods } from '../api/connections.types';
 
@@ -81,6 +82,9 @@ function renderSection(
   return { sync };
 }
 
+const COPY = getMessages('connections').paymentMethods;
+const METHOD = getMessages('orders').paymentMethod;
+
 describe('PaymentMethodsSection', () => {
   afterEach(cleanup);
 
@@ -89,7 +93,9 @@ describe('PaymentMethodsSection', () => {
 
     expect(await screen.findByTestId('payment-method-select-payu')).toBeInTheDocument();
     expect(screen.queryByTestId('payment-method-select-cod')).not.toBeInTheDocument();
-    expect(screen.getByText('Defined by the shop: Cash on delivery')).toBeInTheDocument();
+    expect(screen.getByTestId('payment-method-row-payu')).toHaveTextContent('3 orders');
+    expect(screen.getByTestId('payment-method-row-cod')).toHaveTextContent('1 order,');
+    expect(screen.getByText(interpolate(COPY.platformDefined, { method: METHOD.cashOnDelivery }))).toBeInTheDocument();
   });
 
   it('should set the form value, then serialize, when a gateway is mapped', async () => {
@@ -107,28 +113,28 @@ describe('PaymentMethodsSection', () => {
     renderSection(observed({ items: [] }), { initial: { przelewy24: 'online' } });
 
     expect(await screen.findByTestId('payment-method-row-przelewy24')).toBeInTheDocument();
-    expect(screen.getByText('Not seen in the last 90 days')).toBeInTheDocument();
+    expect(screen.getByText(interpolate(COPY.notSeen, { days: '90' }))).toBeInTheDocument();
     expect(screen.getByTestId('payment-method-select-przelewy24')).toHaveValue('online');
   });
 
   it('should say the window is empty when nothing was observed and nothing is stored', async () => {
     renderSection(observed({ items: [], windowDays: 45 }));
 
-    expect(await screen.findByText(/No orders with a payment module in the last 45 days/)).toBeInTheDocument();
+    expect(await screen.findByText(interpolate(COPY.empty, { days: '45' }))).toBeInTheDocument();
   });
 
   it('should report a failed read as such, never as an empty list', async () => {
     renderSection(new Error('boom'));
 
-    expect(await screen.findByText('Payment modules unavailable')).toBeInTheDocument();
+    expect(await screen.findByText(COPY.readFailedTitle)).toBeInTheDocument();
     expect(screen.queryByTestId('payment-methods-rows')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No orders with a payment module/)).not.toBeInTheDocument();
+    expect(screen.queryByText(interpolate(COPY.empty, { days: '90' }))).not.toBeInTheDocument();
   });
 
   it('should show no controls at all when the integration does not use the map', async () => {
     renderSection(observed({ mapSupport: 'unsupported' }));
 
-    expect(await screen.findByText(/does not use a payment mapping/)).toBeInTheDocument();
+    expect(await screen.findByText(COPY.unsupported)).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
@@ -145,7 +151,7 @@ describe('PaymentMethodsSection', () => {
       }),
     );
 
-    expect(await screen.findByText('Connection not reached')).toBeInTheDocument();
+    expect(await screen.findByText(COPY.unreachableTitle)).toBeInTheDocument();
     expect(screen.getByTestId('payment-method-select-payu')).toBeInTheDocument();
     expect(screen.getByTestId('payment-method-select-cod')).toBeInTheDocument();
   });

@@ -925,7 +925,7 @@
       "fulfilment": "Packing",
       "general": "General",
       "labelPurchase": "Shipping notification",
-      "paymentMethods": "Payment methods",
+      "paymentMethods": "Payment modules",
       "paymentWriteback": "Payment writeback",
       "platform": "Platform settings",
       "rateLimit": "Request rate limit",
@@ -1449,6 +1449,26 @@
     "saving": "Saving…",
     "title": "Where do you pack orders from this shop?",
     "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
+  },
+  "paymentMethods": {
+    "codNote": "Cash on delivery also fills in the order total as the amount the courier collects.",
+    "empty": "No orders with a payment module in the last {days} days yet. Modules appear here once orders arrive.",
+    "intro": "Tell OpenLinker what each of your payment modules means, so an order paid with it is not left as \"unknown\". Changes apply to orders received after you save.",
+    "lastSeen": "last seen {date}",
+    "loading": "Reading the payment modules your recent orders used...",
+    "notSeen": "Not seen in the last {days} days",
+    "notSet": "Not set",
+    "orderCount": {
+      "one": "{n} order",
+      "other": "{n} orders"
+    },
+    "platformDefined": "Defined by the shop: {method}",
+    "readFailed": "We could not read your recent payment modules. Your saved mapping is unchanged. Try again in a moment.",
+    "readFailedTitle": "Payment modules unavailable",
+    "selectLabel": "What {module} means",
+    "unreachable": "We could not reach this connection just now, so modules the shop already defines cannot be marked. Your mapping can still be edited.",
+    "unreachableTitle": "Connection not reached",
+    "unsupported": "This integration does not use a payment mapping, so there is nothing to set here."
   },
   "paymentWriteback": {
     "description": "Controls whether OpenLinker marks an order as paid in this shop after the buyer pays. It does not change packing or shipping.",

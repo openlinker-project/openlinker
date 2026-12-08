@@ -18,7 +18,7 @@
 import type { ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Alert, Select } from '@openlinker/ui';
-import { formatDateTime } from '../../../shared/format/format-date';
+import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { useObservedPaymentMethodsQuery } from '../hooks/use-observed-payment-methods-query';
 import type { ObservedPaymentMethod } from '../api/connections.types';
 import {
@@ -26,7 +26,6 @@ import {
   isMappablePaymentMethod,
   type PaymentMethodChoice,
 } from '../lib/payment-method-map';
-import { PAYMENT_METHODS_COPY, PAYMENT_METHOD_LABELS } from '../lib/payment-methods.copy';
 import type { EditConnectionFormValues } from './edit-connection.schema';
 
 export interface PaymentMethodsSectionProps {
@@ -45,10 +44,6 @@ interface Row {
   observed: ObservedPaymentMethod | null;
 }
 
-function methodLabel(method: string): string {
-  return isMappablePaymentMethod(method) ? PAYMENT_METHOD_LABELS[method] : method;
-}
-
 export function PaymentMethodsSection({
   form,
   connectionId,
@@ -56,9 +51,22 @@ export function PaymentMethodsSection({
   canWrite,
   syncPaymentMethodMapToJson,
 }: PaymentMethodsSectionProps): ReactElement {
+  const copy = useMessages('connections').paymentMethods;
+  // The order page names these methods too; reading its labels keeps one name per method.
+  const methodCopy = useMessages('orders').paymentMethod;
+  const plural = usePlural();
+  const format = useFormat();
   const query = useObservedPaymentMethodsQuery(connectionId);
   const map = (form.watch('paymentMethodMap') ?? {}) as Record<string, PaymentMethodChoice>;
   const disabled = !configIsParseable || !canWrite;
+
+  const methodLabels: Record<Exclude<PaymentMethodChoice, ''>, string> = {
+    online: methodCopy.online,
+    bank_transfer: methodCopy.bankTransfer,
+    cash_on_delivery: methodCopy.cashOnDelivery,
+  };
+  const methodLabel = (method: string): string =>
+    isMappablePaymentMethod(method) ? methodLabels[method] : method;
 
   const handleChange = (id: string, value: string): void => {
     const next: Record<string, string> = { ...(form.getValues('paymentMethodMap') ?? {}) };
@@ -69,27 +77,26 @@ export function PaymentMethodsSection({
 
   return (
     <section className="rate-limit-section" data-testid="payment-methods-section">
-      <h3 className="rate-limit-section__title">{PAYMENT_METHODS_COPY.heading}</h3>
-      <p className="rate-limit-section__help">{PAYMENT_METHODS_COPY.intro}</p>
+      <p className="rate-limit-section__help">{copy.intro}</p>
       {renderBody()}
     </section>
   );
 
   function renderBody(): ReactElement {
     if (query.isLoading) {
-      return <p className="rate-limit-section__help">{PAYMENT_METHODS_COPY.loading}</p>;
+      return <p className="rate-limit-section__help">{copy.loading}</p>;
     }
     if (query.isError || !query.data) {
       return (
-        <Alert tone="warning" title="Payment modules unavailable">
-          {PAYMENT_METHODS_COPY.readFailed}
+        <Alert tone="warning" title={copy.readFailedTitle}>
+          {copy.readFailed}
         </Alert>
       );
     }
 
     const { mapSupport, windowDays, items } = query.data;
     if (mapSupport === 'unsupported') {
-      return <p className="rate-limit-section__help">{PAYMENT_METHODS_COPY.unsupported}</p>;
+      return <p className="rate-limit-section__help">{copy.unsupported}</p>;
     }
 
     const observedById = new Map(items.map((item) => [item.sourcePaymentMethod, item]));
@@ -103,18 +110,18 @@ export function PaymentMethodsSection({
     return (
       <>
         {mapSupport === 'unknown' ? (
-          <Alert tone="warning" title="Connection not reached">
-            {PAYMENT_METHODS_COPY.unreachable}
+          <Alert tone="warning" title={copy.unreachableTitle}>
+            {copy.unreachable}
           </Alert>
         ) : null}
         {rows.length === 0 ? (
-          <p className="rate-limit-section__help">{PAYMENT_METHODS_COPY.empty(windowDays)}</p>
+          <p className="rate-limit-section__help">{interpolate(copy.empty, { days: format.number(windowDays) })}</p>
         ) : (
           <ul className="payment-methods-section__list" data-testid="payment-methods-rows">
             {rows.map((row) => renderRow(row, windowDays))}
           </ul>
         )}
-        <p className="rate-limit-section__help">{PAYMENT_METHODS_COPY.codNote}</p>
+        <p className="rate-limit-section__help">{copy.codNote}</p>
       </>
     );
   }
@@ -128,31 +135,33 @@ export function PaymentMethodsSection({
           <strong>{id}</strong>{' '}
           {observed ? (
             <span className="rate-limit-section__help">
-              {PAYMENT_METHODS_COPY.ordersCount(observed.orderCount)},{' '}
-              {PAYMENT_METHODS_COPY.lastSeen} {formatDateTime(observed.lastSeenAt)}
+              {plural(observed.orderCount, copy.orderCount, {
+                n: format.number(observed.orderCount),
+              })},{' '}
+              {interpolate(copy.lastSeen, { date: format.dateTime(observed.lastSeenAt) })}
             </span>
           ) : (
             <span className="rate-limit-section__help">
-              {PAYMENT_METHODS_COPY.notSeen(windowDays)}
+              {interpolate(copy.notSeen, { days: format.number(windowDays) })}
             </span>
           )}
         </div>
         {definedByPlatform ? (
           <p className="rate-limit-section__help">
-            {PAYMENT_METHODS_COPY.platformDefined(methodLabel(platformMethod))}
+            {interpolate(copy.platformDefined, { method: methodLabel(platformMethod) })}
           </p>
         ) : (
           <Select
-            aria-label={PAYMENT_METHODS_COPY.selectLabel(id)}
+            aria-label={interpolate(copy.selectLabel, { module: id })}
             value={map[id] ?? ''}
             disabled={disabled}
             data-testid={`payment-method-select-${id}`}
             onChange={(event) => handleChange(id, event.target.value)}
           >
-            <option value="">{PAYMENT_METHODS_COPY.notSet}</option>
+            <option value="">{copy.notSet}</option>
             {MAPPABLE_PAYMENT_METHODS.map((method) => (
               <option key={method} value={method}>
-                {PAYMENT_METHOD_LABELS[method]}
+                {methodLabels[method]}
               </option>
             ))}
           </Select>
