@@ -14,7 +14,7 @@ import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, sampleConnection } from '../../../test/test-utils';
 import type { Connection } from '../../../features/connections';
-import { ShoperStructuredSection } from './shoper-structured-section';
+import { ShoperStructuredSection, ShoperWebhooksBadge } from './shoper-structured-section';
 
 vi.mock('../../../features/mappings', () => ({
   useMappingOptions: () => ({
@@ -75,7 +75,15 @@ describe('ShoperStructuredSection', () => {
     renderWithProviders(<Harness caps={['ProductMaster']} />);
 
     expect(screen.queryByText('Nothing here uses webhooks')).toBeNull();
-    expect(screen.getByText(/only when this shop receives orders/i)).toBeTruthy();
+    expect(screen.getByText(/only when the Order destination role is on/i)).toBeTruthy();
+  });
+
+  it('should say whether webhooks are set up beside the section heading', () => {
+    renderWithProviders(<ShoperWebhooksBadge connection={{ ...sampleConnection, config: { webhooksConfigured: true } }} />);
+    expect(screen.getByText('Webhooks on')).toBeTruthy();
+    cleanup();
+    renderWithProviders(<ShoperWebhooksBadge connection={{ ...sampleConnection, config: {} }} />);
+    expect(screen.getByText('Webhooks off')).toBeTruthy();
   });
 
   it('should warn when neither Order source nor Product master is on', () => {

@@ -55,8 +55,10 @@ export function ShippingNoticeList({
       row.state === 'ok'
         ? interpolate(copy.states.ok, { time: row.at ? format.time(row.at) : '' })
         : copy.states[row.state];
-    return { tone: STATE_TONE[row.state], text };
+    return { tone: row.state === 'ok' && row.warning ? 'warn' : STATE_TONE[row.state], text };
   };
+  // One line per kind of gap, not per row: two channels missing a mapping need one fix.
+  const warnings = [...new Set(entries.flatMap((row) => (row.state === 'ok' && row.warning ? [row.warning] : [])))];
 
   return (
     <div className="shipping-notice">
@@ -87,6 +89,11 @@ export function ShippingNoticeList({
           {showErrorDetail && sourceRejected.errorDetail ? <code> {sourceRejected.errorDetail}</code> : null}
         </p>
       ) : null}
+      {warnings.map((warning) => (
+        <p key={warning} className="shipping-notice__fine" data-testid="shipping-notice-warning">
+          {copy.warnings[warning]}
+        </p>
+      ))}
       {mirrorRejected ? (
         <p className="shipping-notice__fine">
           {copy.fineMirrorRejected}

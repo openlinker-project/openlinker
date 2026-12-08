@@ -64,6 +64,42 @@ export interface ErliExternalShipmentBody {
   vendor: string;
   orderId: string;
   trackingNumber?: string;
+  /** Required by Erli for the vendors in {@link ERLI_VENDORS_REQUIRING_STATUS}. */
+  status?: 'sent';
+}
+
+/**
+ * Erli's `CreateExternalParcel.vendor` enum (sandbox swagger). A value outside
+ * it is refused, so a carrier Erli does not know is sent as `ownTransport`.
+ */
+export const ERLI_VENDORS: ReadonlySet<string> = new Set([
+  'inpost', 'pocztaPolska', 'dhl', 'dpd', 'ups', 'gls', 'orlen', 'pocztex24', 'ownTransport',
+  'selfPickup', 'ambroExpress', 'pekaes', 'tntExpress', 'schenker', 'dsv', 'dts', 'geis', 'fedex',
+  'jasFBG', 'patronService', 'raben', 'rhenus', 'rohligSuus', 'hellmann',
+]);
+
+/** Vendors for which the swagger marks `status` "wymagane". */
+export const ERLI_VENDORS_REQUIRING_STATUS: ReadonlySet<string> = new Set([
+  'ownTransport', 'selfPickup', 'ambroExpress', 'pekaes', 'tntExpress', 'schenker', 'dsv', 'dts',
+  'geis', 'fedex', 'jasFBG', 'patronService', 'raben', 'rhenus', 'rohligSuus', 'hellmann',
+]);
+
+/**
+ * The Erli vendor for a dispatch: the real carrier's token, else the
+ * platformType when Erli knows it, else `ownTransport` (a broker such as
+ * Furgonetka, or a carrier with no Erli token, is not an Erli vendor).
+ */
+export function resolveErliVendor(
+  carrier: { readonly platformType: string; readonly carrier?: string } | undefined,
+): string | undefined {
+  if (carrier === undefined) {
+    return undefined;
+  }
+  const mapped = carrier.carrier ? ERLI_VENDOR_BY_CANONICAL_CARRIER[carrier.carrier] : undefined;
+  if (mapped !== undefined) {
+    return mapped;
+  }
+  return ERLI_VENDORS.has(carrier.platformType) ? carrier.platformType : 'ownTransport';
 }
 
 /**

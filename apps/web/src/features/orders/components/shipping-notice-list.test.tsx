@@ -55,6 +55,17 @@ describe('ShippingNoticeList', () => {
     expect(screen.getByText(/accepted ✓ \d/)).toBeInTheDocument();
   });
 
+  it('should name what an accepted notice still lacks, once per kind of gap (#4448)', () => {
+    show([source('ok'), mirror('ok', { warning: 'carrier-not-mapped' }), mirror('ok', { connectionId: 'shop2', warning: 'carrier-not-mapped' })]);
+    expect(screen.getAllByTestId('shipping-notice-warning')).toHaveLength(1);
+    expect(screen.getByText(noticeCopy.warnings['carrier-not-mapped'])).toBeInTheDocument();
+  });
+
+  it('should show no warning line for a plain accepted notice', () => {
+    show([source('ok'), mirror('ok')]);
+    expect(screen.queryByTestId('shipping-notice-warning')).toBeNull();
+  });
+
   it('should switch the lead after close and for an unsupported source', () => {
     show([source('ok'), mirror('ok')]);
     expect(screen.getByText(noticeCopy.leadAfter)).toBeInTheDocument();

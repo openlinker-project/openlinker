@@ -34,6 +34,7 @@ import {
   type ShipmentStatus,
   type ShippingMethod,
   type ShippingServiceOption,
+  type TrackingException,
   type TrackingSnapshot,
 } from '@openlinker/core/shipping';
 
@@ -43,6 +44,7 @@ import { describeFurgonetkaErrors } from '../../domain/policies/furgonetka-error
 import type { FurgonetkaConnectionConfig, FurgonetkaSenderAddress } from '../../domain/types/furgonetka-config.types';
 import type {
   FurgonetkaAccountService,
+  FurgonetkaCodRequest,
   FurgonetkaCommand,
   FurgonetkaCreatePackageRequest,
   FurgonetkaPackage,
@@ -108,6 +110,12 @@ const TRACKING_STATE_TO_STATUS: Readonly<Record<string, ShipmentStatus>> = {
   delivered: 'delivered',
   returned: 'failed',
   canceled: 'cancelled',
+};
+
+/** Tracking states that mean something went wrong beyond what the status says (#4517). */
+const TRACKING_STATE_TO_EXCEPTION: Readonly<Record<string, TrackingException>> = {
+  'delivery-problem': 'delivery-problem',
+  returned: 'returned',
 };
 
 const DAY_KEYS = [
@@ -266,11 +274,16 @@ export function buildCreatePackageRequest(
   };
 
   const weightGrams = cmd.parcel.weightGrams;
+  // The value the operator entered, otherwise the order value. The order value
+  // is a default, so one Furgonetka cannot insure (not PLN) is dropped rather
+  // than refusing a label nobody asked to insure.
   const value = cmd.insuredValue
     ? plnAmount(cmd.insuredValue, 'the declared value', 'preflight.unsupported-insured-value')
-    : undefined;
+    : cmd.orderValue && cmd.orderValue.currency === 'PLN' && Number(cmd.orderValue.amount) > 0
+      ? Number(cmd.orderValue.amount)
+      : undefined;
 
-  let cod: FurgonetkaCreatePackageRequest['cod'];
+  let cod: FurgonetkaCodRequest | undefined;
   if (cmd.cod) {
     const amount = plnAmount(cmd.cod, 'cash on delivery', 'preflight.unsupported-cod');
     if (!config.codIban) {
@@ -281,6 +294,10 @@ export function buildCreatePackageRequest(
     }
     cod = { amount, express: false, iban: config.codIban, name: sender.company ?? sender.name ?? '' };
   }
+  // Furgonetka refuses COD above the declared value ("Kwota pobrania nie może
+  // być wyższa niż wartość ubezpieczenia", InPost, sandbox 2026-12-07), so a
+  // COD parcel is declared at no less than its COD amount.
+  const declaredValue = cod && (value === undefined || value < cod.amount) ? cod.amount : value;
 
   return {
     service_id: serviceId,
@@ -293,12 +310,12 @@ export function buildCreatePackageRequest(
         depth: dimensions.length / 10,
         height: dimensions.height / 10,
         ...(weightGrams && weightGrams > 0 ? { weight: weightGrams / 1000 } : {}),
-        ...(value !== undefined ? { value } : {}),
+        ...(declaredValue !== undefined ? { value: declaredValue } : {}),
         description: DEFAULT_PARCEL_DESCRIPTION,
       },
     ],
     user_reference_number: toShipmentReference(cmd.shipmentId),
-    ...(cod ? { cod } : {}),
+    ...(cod ? { additional_services: { cod } } : {}),
   };
 }
 
@@ -388,6 +405,7 @@ export function toTrackingSnapshot(
   const waybill = packageWaybill(pkg);
   const dispatchedAt = eventTime(events, 'collected', 'first');
   const deliveredAt = status === 'delivered' ? eventTime(events, 'delivered', 'last') : undefined;
+  const exception = newest && status !== 'cancelled' ? TRACKING_STATE_TO_EXCEPTION[newest.state] : undefined;
   return {
     status,
     providerStatus: newest?.state ?? pkg.state,
@@ -395,6 +413,7 @@ export function toTrackingSnapshot(
     ...(waybill ? { trackingNumber: waybill } : {}),
     ...(dispatchedAt ? { dispatchedAt } : {}),
     ...(deliveredAt ? { deliveredAt } : {}),
+    ...(exception ? { exception } : {}),
   };
 }
 

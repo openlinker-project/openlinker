@@ -126,7 +126,6 @@
     "disabled": "Disabled",
     "enabled": "Enabled",
     "errorTitle": "Unable to load catalog trust",
-    "eyebrow": "Health",
     "lastReconciled": "Deletion last reconciled",
     "loadingMessage": "Reading the master's declared sync capability.",
     "loadingTitle": "Loading catalog trust",
@@ -156,10 +155,10 @@
     "archive": {
       "help": "Hide it from your connections and delete its saved credentials. Mappings and history are kept, and it can be restored later.",
       "notArchivable": "This connection can be disabled but not archived. It holds settings other parts of OpenLinker rely on, so it stays on your connections list.",
-      "title": "Archive connection"
+      "title": "Archive the connection"
     },
     "archived": "This connection is archived.",
-    "dangerTitle": "Disable and archive",
+    "dangerTitle": "Pause and archive",
     "disable": {
       "action": "Disable",
       "cancel": "Keep active",
@@ -169,20 +168,13 @@
       "doneDescription": "\"{name}\" has been disabled.",
       "doneTitle": "Connection disabled",
       "errorTitle": "Unable to disable connection",
-      "help": "Stop all sync activity for this connection. This can be reversed by re-enabling.",
-      "title": "Disable connection"
-    },
-    "edit": {
-      "action": "Edit",
-      "help": "Update name, config, or adapter settings.",
-      "title": "Edit connection"
+      "help": "Stops all syncing for this connection. You can resume it at any time.",
+      "title": "Disable the connection"
     },
     "enable": {
       "help": "Resume sync activity for this connection. Scheduled jobs start again on the next run.",
       "title": "Enable connection"
     },
-    "eyebrow": "Operator",
-    "meta": "Manage connection",
     "restore": {
       "help": "Bring it back as a disabled connection. Its credentials were deleted when it was archived, so you will need to enter them again before enabling it.",
       "title": "Restore connection"
@@ -192,17 +184,18 @@
       "open": "Open"
     },
     "sync": {
-      "action": "Trigger sync…",
-      "help": "Manually enqueue a sync job for this connection. Choose job type and payload in the next step.",
-      "title": "Trigger sync"
+      "action": "Choose a range",
+      "help": "Adds a sync job to the queue. You choose the data and the range in the next step.",
+      "title": "Run a sync"
     },
     "test": {
+      "action": "Test",
       "failed": "Connection test failed",
       "failedWithStatus": "{message} (HTTP {status})",
-      "help": "Probe the integration using a cheap authenticated call. Verifies the base URL and stored credentials.",
+      "help": "Sends the platform one request with the saved credentials and confirms that its address responds.",
       "ok": "Connection OK ({ms}ms)",
       "testing": "Testing...",
-      "title": "Test connection"
+      "title": "Test the connection"
     },
     "title": "Actions"
   },
@@ -212,7 +205,7 @@
     "disabledToast": "{capability} disabled.",
     "enabledToast": "{capability} enabled.",
     "errorTitle": "Unable to update capabilities",
-    "eyebrow": "Capabilities",
+    "hint": "A role decides what OpenLinker reads from this connection and what it sends to it.",
     "legacyMasterPublisher": {
       "body": "This connection is both a catalog source and a publish target, so its published products can come back as duplicates. Publishing to it is refused until Product master is switched off.",
       "title": "Catalog and publishing on one connection"
@@ -240,7 +233,7 @@
       },
       "title": "Enabling a role does not route anything to it"
     },
-    "title": "Enabled roles",
+    "title": "Connection roles",
     "updatedTitle": "Capabilities updated"
   },
   "connectionCell": {
@@ -265,13 +258,14 @@
   },
   "connectionConfigPanel": {
     "empty": "No configuration values set.",
-    "eyebrow": "Configuration",
+    "hint": "This is the connection configuration as stored. You change it in the connection settings.",
     "keyCount": {
       "one": "{n} key",
       "other": "{n} keys"
     },
+    "open": "Open settings",
     "rawConfig": "Raw config",
-    "title": "Connection config"
+    "title": "Saved configuration"
   },
   "connectionDetailPage": {
     "actions": {
@@ -333,7 +327,7 @@
       "credentialsNotSet": "Not set",
       "credentialsServer": "Set on the server",
       "credentialsStored": "Stored in OpenLinker",
-      "defaultAdapter": "default adapter",
+      "defaultAdapter": "Default for {platform}",
       "details": "Connection details",
       "lastUpdated": "Last updated",
       "name": "Name",
@@ -397,7 +391,6 @@
       "updated": "Updated"
     },
     "errorTitle": "Unable to load diagnostics",
-    "eyebrow": "Health",
     "jobStatuses": {
       "dead": "Dead",
       "failed": "Failed",
@@ -409,32 +402,39 @@
     "lastSucceeded": "Last succeeded",
     "loadingMessage": "Fetching recent job history.",
     "loadingTitle": "Loading diagnostics",
-    "meta": "Recent activity",
     "never": "Never",
+    "noJobs": "No recent jobs for this connection.",
     "queue": "Queue",
     "queueEmpty": "Nothing waiting",
     "queueWaiting": {
       "one": "{n} job waiting",
       "other": "{n} jobs waiting"
     },
+    "rawLabel": "The platform's response",
     "recentErrors": "Recent errors",
     "recentJobs": "Recent sync jobs",
+    "recurringError": "A recurring error",
     "remedy": {
       "auth": "The platform rejected the stored credentials: they are invalid or have expired. Sign in again or enter new credentials in the connection settings.",
       "permission": "The platform refused this operation for the stored credentials. Grant them the access this needs on the platform, then sign in again or save new credentials in the connection.",
       "rateLimit": "The platform is limiting requests. OpenLinker will retry the job on its own. If it keeps happening, lower the request limit in the connection settings.",
       "unavailable": "The platform did not respond. Check that it is up and, for a shop, that its address is correct. The job will retry on its own."
     },
+    "remedyTitle": {
+      "auth": "The platform rejects the sign-in details",
+      "permission": "The platform denies access",
+      "rateLimit": "The platform is limiting requests",
+      "unavailable": "The platform is not responding"
+    },
     "repeated": "repeated {count} times",
     "retry": "Retry",
-    "showRaw": "Show the full error text",
     "sourceLabels": {
       "fiscalRegistrations": "fiscal receipts",
       "invoices": "invoices",
       "syncJobs": "sync jobs"
     },
-    "title": "Diagnostics",
     "unknown": "Unknown",
+    "unknownErrorTitle": "A job keeps failing",
     "unreadableMessage": "We could not read this connection's {sources} just now, so the times below cover the remaining sources only. Unknown means we do not know, not that nothing happened. Try again in a moment.",
     "unreadableTitle": "Some activity could not be checked"
   },
@@ -594,7 +594,6 @@
       "waitingToRetry": "Waiting to retry"
     },
     "errorTitle": "Unable to load the sync queue",
-    "eyebrow": "Health",
     "headline": {
       "clearance": "About {wait} to clear at the current pace.",
       "empty": "No work is waiting for this connection.",
@@ -894,10 +893,14 @@
         "stored": "Stored securely (managed by integration)"
       },
       "name": {
+        "description": "Shown in lists and filters. The shop name works best.",
         "label": "Connection name",
         "placeholder": "Main store"
       },
-      "platformType": "Platform type"
+      "platformType": {
+        "description": "The platform cannot be changed. Add a new connection for a different shop.",
+        "label": "Platform"
+      }
     },
     "goToConnection": "Go to connection",
     "meta": "Update settings",
@@ -919,22 +922,26 @@
     "readOnlyNote": "You have read-only access, so these settings cannot be changed.",
     "save": "Save changes",
     "saving": "Saving...",
+    "sectionTitles": {
+      "shipping": "Who creates labels"
+    },
     "sections": {
       "advanced": "Advanced",
       "buyerData": "Buyer data",
       "fulfilment": "Packing",
       "general": "General",
       "labelPurchase": "Shipping notification",
-      "paymentWriteback": "Payment writeback",
+      "paymentWriteback": "Payments",
       "platform": "Platform settings",
-      "rateLimit": "Request rate limit",
+      "rateLimit": "Request limit",
       "salesDocuments": "Sales documents",
       "shipping": "Who ships",
-      "stockPricing": "Stock and pricing"
+      "stockPricing": "Stock and price"
     },
     "someNeedAttention": "Some fields need attention. See the list at the top of the form.",
     "unsaved": {
       "none": "No unsaved changes",
+      "seedOnly": "No changes of yours. Saving also stores the default callback URL.",
       "some": {
         "one": "{n} unsaved change",
         "other": "{n} unsaved changes"
@@ -945,7 +952,7 @@
     "warningsTitle": "Saved, with something to check"
   },
   "editConnectionPage": {
-    "backLabel": "Connection",
+    "backLabel": "Back to the connection",
     "description": "Update the connection name, configuration, and adapter settings.",
     "environment": {
       "production": "Production",
@@ -1206,15 +1213,14 @@
     "wizardsChip": "Per-platform wizards"
   },
   "orderSyncPanel": {
-    "change": "Change where syncing starts…",
+    "change": "Change the import start",
     "checkNowStartedMessage": "OpenLinker is checking the shop for new orders now.",
     "checkNowStartedTitle": "Check started",
     "errorTitle": "Could not load order import",
-    "getPeriod": "Get orders from a period…",
+    "getPeriod": "Get a chosen period",
     "getPeriodHint": "Reads the orders of one past period, once.",
     "health": {
       "failures": {
-        "banner": "{count} could not be imported",
         "count": {
           "one": "{n} order",
           "other": "{n} orders"
@@ -1239,16 +1245,17 @@
         "retryAll": "Retry failed orders",
         "retryDone": "Failed orders are back in the queue.",
         "retrying": "Retrying…",
+        "show": "Show failed",
+        "statLabel": "Failed imports",
         "syncProducts": "Sync products…",
-        "title": "Orders that failed",
-        "view": "View"
+        "title": "Orders that failed"
       },
       "fromDay": "from {date}",
       "fromStart": "from the beginning",
       "importRunning": "History import in progress",
       "imported": "Imported in the last 24 hours",
-      "importedFailedNote": "Orders that failed are not counted here.",
-      "lastChecked": "Last check for new orders",
+      "importedFailedNote": "Orders whose import failed are not counted.",
+      "lastChecked": "Last check",
       "neverChecked": "Not checked yet",
       "newestFirst": "Newest first",
       "oldestFirst": "Oldest first",
@@ -1331,6 +1338,7 @@
       "ok": "Up to date",
       "unknown": "Unknown"
     },
+    "verdictLine": "<b>{label}</b>. {text}",
     "verdictNext": {
       "behind": "Click Check for new orders. If the shop is still not checked, look at the Health tab.",
       "notChecked": "Click Check for new orders, or wait for the next scheduled check.",
@@ -1340,7 +1348,7 @@
       "behind": "Last check of the shop: {when}.",
       "behindQueued": "Checked orders are waiting in the queue to be imported.",
       "notChecked": "There is no successful check of the shop yet.",
-      "ok": "The shop was checked recently and every order came in without errors.",
+      "ok": "The import works. New orders reach OpenLinker as they come in.",
       "unknown": "Order import figures are not available right now."
     }
   },
@@ -1775,17 +1783,15 @@
       "one": "<count>{labelled} of {n}</count> delivery methods get an OpenLinker label",
       "other": "<count>{labelled} of {n}</count> delivery methods get an OpenLinker label"
     },
-    "shippingEyebrow": "Who ships it",
     "shippingLoading": "Loading delivery methods...",
     "shippingNoMethods": "This sales channel has no delivery methods yet.",
     "shippingRestByShop": {
       "one": "{n} delivery method is shipped by your shop, the way it was before OpenLinker.",
       "other": "{n} delivery methods are shipped by your shop, the way they were before OpenLinker."
     },
-    "shippingTitle": "Shipping",
+    "shippingTitle": "Who ships the orders",
     "shippingUnlisted": "This sales channel cannot list its delivery methods, so there is nothing to route here.",
     "shipsForEmpty": "No delivery method goes to {carrier} yet.",
-    "shipsForEyebrow": "Delivery methods",
     "shipsForIntro": "The delivery methods {carrier} buys the labels for, per sales channel.",
     "shipsForNoSources": "No sales channel is connected yet. Connect one first, then choose which of its delivery methods this carrier ships.",
     "shipsForTitle": "Ships for",

@@ -109,38 +109,50 @@
 /* ── Order import health detail (#4228) ── */
 .order-import-health {
   display: grid;
-  gap: var(--space-6, 2rem);
-  margin-top: var(--space-5, 1.5rem);
+  gap: var(--space-3);
 }
+/* The numbers sit in one bordered strip, as on the connection-screen mockup (#4447). */
 .order-import-health__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-4) var(--space-6, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
 }
 .order-import-health__stat {
   display: grid;
   align-content: start;
-  gap: var(--space-1);
+  gap: 4px;
   min-width: 0;
+  padding: 14px 16px;
 }
-@media (min-width: 640px) {
+.order-import-health__stat + .order-import-health__stat {
+  border-left: 1px solid var(--border-subtle);
+}
+@media (max-width: 640px) {
   .order-import-health__stat + .order-import-health__stat {
-    padding-left: var(--space-6, 2rem);
-    border-left: 1px solid var(--border-subtle);
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
   }
 }
 .order-import-health__stat dt {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 .order-import-health__stat dd {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+}
+.order-import-health__stat dd.order-import-health__stat-link {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.order-import-health__stat-link .connection-card__action {
+  font-weight: 400;
 }
 .order-import-health__stat--attention dd {
   color: var(--status-warning-fg);
@@ -188,31 +200,11 @@
 
 /* Two classes: `.order-import-health__stat dd` would otherwise win and render the note as a stat value. */
 .order-import-health__stat dd.order-import-health__stat-note {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   line-height: 1.4;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-muted);
-}
-
-.order-import-health__alert {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.order-import-health__alert-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-warning);
-}
-.order-import-health__alert-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-weight: 600;
-  color: var(--text-primary);
 }
 .order-import-health__panel-meta {
   font-size: 0.875rem;
@@ -290,73 +282,53 @@
   gap: var(--space-2);
 }
 
-.order-sync-panel__facts {
+.order-verdict {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6, 2rem);
+  align-items: flex-start;
+  gap: 10px;
   margin: 0;
-}
-.order-sync-panel__fact {
-  display: grid;
-  gap: var(--space-1);
-}
-.order-sync-panel__fact dt {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.order-sync-panel__fact dd {
-  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-surface);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
   font-weight: 600;
-  color: var(--text-primary);
 }
-
-.order-sync-panel__verdict {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.order-verdict svg {
+  flex: none;
+  margin-top: 4px;
 }
-.order-sync-panel__verdict-text,
-.order-sync-panel__start {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
+.order-verdict--warn {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
 }
 .order-sync-panel__start-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
 .order-sync-panel__start-main {
   display: grid;
-  gap: var(--space-1);
   min-width: 0;
 }
 .order-sync-panel__start-label {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 .order-sync-panel__start {
+  margin: 2px 0 0;
   color: var(--text-primary);
 }
-
 .order-sync-panel__start-row .button--ghost {
-  /* The quietest of the three actions, but still readable as a link: not the muted
-     ghost grey, which on this card reads as a disabled control. */
+  /* The quietest action, but readable as one: not the muted ghost grey, which reads as disabled. */
   color: var(--text-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .order-sync-panel__next {
-  margin: var(--space-2) 0 0;
-  font-size: 0.875rem;
-  color: var(--text-primary);
+  margin: 0;
 }
 
 /* ── Order import motion (#4228): one orchestrated entrance, nothing looping ── */

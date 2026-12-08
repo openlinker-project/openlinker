@@ -51,7 +51,11 @@ export interface FurgonetkaCreatePackageRequest {
   readonly receiver: FurgonetkaPartyRequest;
   readonly parcels: readonly FurgonetkaParcelRequest[];
   readonly user_reference_number: string;
-  readonly cod?: FurgonetkaCodRequest;
+  /**
+   * COD must sit here: Furgonetka silently ignores a top-level `cod` and ships
+   * the parcel without collecting (sandbox, 2026-12-07).
+   */
+  readonly additional_services?: { readonly cod: FurgonetkaCodRequest };
 }
 
 export interface FurgonetkaParcel {

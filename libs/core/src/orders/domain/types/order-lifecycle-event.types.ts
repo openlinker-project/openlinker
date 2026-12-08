@@ -142,8 +142,22 @@ export type OrderWritebackOutcome = (typeof OrderWritebackOutcomeValues)[number]
 export const OrderWritebackScopeValues = ['channel', 'stock-only'] as const;
 export type OrderWritebackScope = (typeof OrderWritebackScopeValues)[number];
 
+/**
+ * Why an `applied` write is still not the whole fact on the channel (#4448), so
+ * the operator is told instead of reading a plain success:
+ * - `carrier-not-mapped`: the tracking number is on the order, but under a
+ *   generic carrier (no delivery-method mapping), so the order names no real
+ *   courier and has no tracking link.
+ * - `tracking-not-recorded`: the status moved, but the channel had nowhere to
+ *   put the tracking number.
+ */
+export const OrderWritebackWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export type OrderWritebackWarning = (typeof OrderWritebackWarningValues)[number];
+
 export interface OrderWritebackResult {
   outcome: OrderWritebackOutcome;
+  /** `applied` only: the write landed, but see {@link OrderWritebackWarning}. */
+  warning?: OrderWritebackWarning;
   /** Operator-readable reason — required for `unsupported` / `rejected`. */
   detail?: string;
   /** Reach of an `applied` outcome; absent means `channel`. See {@link OrderWritebackScope}. */

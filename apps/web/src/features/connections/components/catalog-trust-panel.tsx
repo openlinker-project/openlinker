@@ -36,14 +36,11 @@ export function CatalogTrustPanel({ connectionId }: CatalogTrustPanelProps): Rea
   const trustQuery = useCatalogTrustQuery(connectionId);
 
   return (
-    <div className="panel panel--dense">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h3 className="section-title">{copy.title}</h3>
-        </div>
-        <span className="panel__meta">{copy.meta}</span>
-      </div>
+    <section className="connection-card">
+      <header className="connection-card__head">
+        <h3>{copy.title}</h3>
+        <span className="connection-card__count">{copy.meta}</span>
+      </header>
 
       {trustQuery.isLoading ? (
         <LoadingState title={copy.loadingTitle} message={copy.loadingMessage} />
@@ -63,7 +60,7 @@ export function CatalogTrustPanel({ connectionId }: CatalogTrustPanelProps): Rea
 
       {trustQuery.data ? (
         <>
-          <dl className="definition-list">
+          <dl className="connection-facts connection-facts--stack">
             <div>
               <dt>{copy.syncCapability}</dt>
               <dd>
@@ -107,6 +104,6 @@ export function CatalogTrustPanel({ connectionId }: CatalogTrustPanelProps): Rea
           </p>
         </>
       ) : null}
-    </div>
+    </section>
   );
 }

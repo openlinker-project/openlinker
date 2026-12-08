@@ -87,3 +87,18 @@
 @media (width<=640px){
 .page-header__actions{justify-self:start;flex-wrap:wrap}
 }
+
+/* ── Page header with a media tile (#4447): back link above one row of tile, title and meta, actions ── */
+.page-header--media { display: grid; gap: var(--space-3); }
+.page-header--media .back-link { gap: 6px; font-size: 0.875rem; color: var(--text-secondary); }
+.page-header--media .back-link:hover { color: var(--text-primary); }
+.page-header__row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.page-header__media { display: flex; flex: none; }
+.page-header--media .page-header__content { display: block; flex: 1 1 260px; min-width: 0; }
+.page-header--media .page-title { margin: 0; font-size: 1.625rem; line-height: 1.2; font-weight: 650; letter-spacing: var(--tracking-tight); color: var(--text-primary); overflow-wrap: break-word; }
+.page-header--media .page-description { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.9375rem; max-width: 72ch; }
+.page-header--media .page-header__actions { display: flex; gap: var(--space-2); align-items: center; margin-left: auto; }
+@media (max-width: 640px) {
+  .page-header--media .page-header__actions { margin-left: 0; width: 100%; }
+  .page-header--media .page-header__actions .button:first-child { flex: 1; }
+}

@@ -11,6 +11,7 @@
  */
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
+import { ordersQueryKeys } from '../../orders';
 import { shipmentsQueryKeys } from '../api/shipments.query-keys';
 import type { CancelShipmentResult } from '../api/shipments.types';
 
@@ -25,10 +26,16 @@ export function useCancelShipmentMutation(): UseMutationResult<
   return useMutation({
     mutationFn: (shipmentId) => apiClient.shipments.cancel(shipmentId),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),
+      ]);
     },
     onError: async () => {
-      await queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),
+      ]);
     },
   });
 }

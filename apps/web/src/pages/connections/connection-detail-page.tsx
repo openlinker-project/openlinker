@@ -34,12 +34,14 @@ import {
 } from '../../features/connections/lib/oms-setup-return';
 import type { Connection, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { hasMissingCredentials } from '../../features/connections/api/connections.types';
+import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
 import {
   Alert,
+  EditIcon,
   EmptyState,
   ErrorState,
-  KeyValueList,
   LoadingState,
+  MoreIcon,
   PageLayout,
   StatusBadge,
   Tabs,
@@ -54,9 +56,11 @@ import {
   DropdownMenuTrigger,
 } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
+import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
+import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
@@ -71,8 +75,6 @@ import {
 } from '../../features/gift-documents';
 import { usePromotionsQuery } from '../../features/promotions';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
-import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 
 function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
   switch (status) {
@@ -375,26 +377,14 @@ function CatalogueChoiceAlert({
   );
 }
 
-/** The shop's own address, if the connection stores one, for the header link. */
-function shopUrlOf(connection: Connection): string | undefined {
-  for (const key of ['shopUrl', 'baseUrl', 'siteUrl', 'storefrontBaseUrl']) {
-    const value = connection.config[key];
-    if (typeof value === 'string' && /^https?:\/\//.test(value)) return value;
-  }
-  return undefined;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 function ConnectionStatusBadge({ connection }: { connection: Connection }): ReactElement {
   const view = describeConnectionStatus(connection, toStatusTone(connection.status));
-  return <StatusBadge tone={view.tone}>{view.label}</StatusBadge>;
+  return (
+    <StatusBadge tone={view.tone} withDot>
+      {view.label}
+    </StatusBadge>
+  );
 }
 
 /** The OMS connection is configured by the packing setup, never by the generic edit form. */
@@ -519,14 +509,18 @@ export function ConnectionDetailPage(): ReactElement {
 
   return (
     <PageLayout
+      media={
+        connection ? (
+          <ConnectionPlatformMark
+            platformType={connection.platformType}
+            label={resolvePlatformLabel(platforms, connection)}
+            size="lg"
+          />
+        ) : undefined
+      }
       title={
         connection ? (
           <span className="connection-title">
-            <ConnectionPlatformMark
-              platformType={connection.platformType}
-              label={resolvePlatformLabel(platforms, connection)}
-              size="sm"
-            />
             <span>{connection.name}</span>
             <ConnectionStatusBadge connection={connection} />
           </span>
@@ -537,12 +531,14 @@ export function ConnectionDetailPage(): ReactElement {
       description={
         connection ? (
           <span className="connection-meta">
-            <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
+            {/* The tile names the platform; the line under the name is where the shop is and since when. */}
             {shopUrlOf(connection) ? (
               <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
                 {hostOf(shopUrlOf(connection) ?? '')}
               </a>
-            ) : null}
+            ) : (
+              <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
+            )}
             <span>
               {renderRich(copy.created, {
                 date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
@@ -567,6 +563,7 @@ export function ConnectionDetailPage(): ReactElement {
           ) : (
           <div className="button-group connection-actions">
             <Link className="button button--primary" to={`/connections/${connectionId}/edit`}>
+              <EditIcon size={15} />
               {copy.actions.edit}
             </Link>
             <Link className="button button--secondary" to={`/connections/${connectionId}/mappings`}>
@@ -575,8 +572,13 @@ export function ConnectionDetailPage(): ReactElement {
             {connection.enabledCapabilities.includes('ProductMaster') || hasPricingSyncPage(connection) ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="button button--secondary">
-                    {copy.actions.more}
+                  <button
+                    type="button"
+                    className="button button--secondary button--icon connection-actions__more"
+                    aria-label={copy.actions.more}
+                    title={copy.actions.more}
+                  >
+                    <MoreIcon size={18} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -695,45 +697,23 @@ export function ConnectionDetailPage(): ReactElement {
                 />
               </div>
               <div className="connection-overview__side">
-                <div className="panel panel--dense">
-                  <div className="panel__header">
-                    <h3 className="section-title">{copy.overview.details}</h3>
-                  </div>
-
-                  <KeyValueList
-                    items={[
+                <section className="connection-card">
+                  <header className="connection-card__head">
+                    <h3>{copy.overview.details}</h3>
+                  </header>
+                  <dl className="connection-facts">
+                    {[
                       { id: 'name', label: copy.overview.name, value: connection.name },
                       {
                         id: 'platform',
                         label: copy.overview.platform,
-                        // Both, not one: the product name is what an operator
-                        // reads, and the raw slug is what they paste into a
-                        // support ticket or an API call. Replacing the slug
-                        // outright would take that away.
+                        // The raw slug stays reachable on hover, for a support ticket or an API call.
                         value: (
-                          <>
-                            {resolvePlatformLabel(platforms, connection)}{' '}
-                            <span className="muted-text mono-text">{connection.platformType}</span>
-                          </>
+                          <span title={connection.platformType}>
+                            {resolvePlatformLabel(platforms, connection)}
+                          </span>
                         ),
                       },
-                      ...(isOms ? [] : [
-                      {
-                        id: 'credentials',
-                        label: copy.overview.credentials,
-                        value: hasMissingCredentials(connection)
-                          ? copy.overview.credentialsNotSet
-                          : connection.credentialsBacked
-                            ? copy.overview.credentialsStored
-                            : copy.overview.credentialsServer,
-                      },
-                      {
-                        id: 'adapter',
-                        label: copy.overview.adapter,
-                        value: connection.adapterKey ?? copy.overview.defaultAdapter,
-                        mono: true,
-                      },
-                      ]),
                       ...(shopUrlOf(connection)
                         ? [
                             {
@@ -747,15 +727,48 @@ export function ConnectionDetailPage(): ReactElement {
                             },
                           ]
                         : []),
-                      { id: 'id', label: copy.overview.connectionId, value: connection.id, mono: true },
+                      ...(isOms
+                        ? []
+                        : [
+                            {
+                              id: 'credentials',
+                              label: copy.overview.credentials,
+                              value: hasMissingCredentials(connection)
+                                ? copy.overview.credentialsNotSet
+                                : connection.credentialsBacked
+                                  ? copy.overview.credentialsStored
+                                  : copy.overview.credentialsServer,
+                            },
+                            {
+                              id: 'adapter',
+                              label: copy.overview.adapter,
+                              value: connection.adapterKey ? (
+                                <span className="mono-text">{connection.adapterKey}</span>
+                              ) : (
+                                interpolate(copy.overview.defaultAdapter, {
+                                  platform: resolvePlatformLabel(platforms, connection),
+                                })
+                              ),
+                            },
+                          ]),
+                      {
+                        id: 'id',
+                        label: copy.overview.connectionId,
+                        value: <code className="mono-text">{connection.id}</code>,
+                      },
                       {
                         id: 'updatedAt',
                         label: copy.overview.lastUpdated,
                         value: <TimeDisplay iso={connection.updatedAt} />,
                       },
-                    ]}
-                  />
-                </div>
+                    ].map((fact) => (
+                      <div key={fact.id}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
 
                 {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
                 {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
@@ -773,11 +786,20 @@ export function ConnectionDetailPage(): ReactElement {
           ) : null}
 
           <TabsContent value="health">
-            <ConnectionDiagnosticsPanel connectionId={connection.id} />
-            <ConnectionSyncStatusPanel connectionId={connection.id} />
-            {connection.enabledCapabilities.includes('ProductMaster') ? (
-              <CatalogTrustPanel connectionId={connection.id} />
-            ) : null}
+            <div className="connection-health">
+              <ConnectionDiagnosticsPanel connectionId={connection.id} />
+              <div
+                className={
+                  connection.enabledCapabilities.includes('ProductMaster')
+                    ? 'connection-cols connection-cols--even'
+                    : 'connection-cols connection-cols--one'
+                }
+              >
+                <ConnectionSyncStatusPanel connectionId={connection.id} />
+                {connection.enabledCapabilities.includes('ProductMaster') ? (
+                  <CatalogTrustPanel connectionId={connection.id} />
+                ) : null}
+              </div>
             {/* #2407 — install-wide precondition, rendered here because this is
                 where routing gets switched on. Deliberately not capability-gated:
                 the claim lives in config, and `enabledCapabilities` is stamped at
@@ -785,6 +807,7 @@ export function ConnectionDetailPage(): ReactElement {
                 the panel from exactly the connections that need it. Withheld
                 entirely unless the build opts into the OMS routing UI (#3634). */}
             {isOmsRoutingUiEnabled() ? <RouterReadinessPanel /> : null}
+            </div>
           </TabsContent>
 
           <TabsContent value="actions">
@@ -799,7 +822,10 @@ export function ConnectionDetailPage(): ReactElement {
           </TabsContent>
 
           <TabsContent value="config">
-            <ConnectionConfigPanel config={connection.config} />
+            <ConnectionConfigPanel
+              config={connection.config}
+              editPath={`/connections/${connectionId}/edit`}
+            />
           </TabsContent>
 
           {supportsGifts ? (

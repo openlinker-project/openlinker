@@ -28,6 +28,17 @@ describe('readShippingNotice', () => {
   });
 });
 
+describe('readShippingNotice warning (#4448)', () => {
+  it('should keep a known warning and drop an unknown one', () => {
+    expect(
+      readShippingNotice({
+        a: { state: 'ok', at: 't', warning: 'carrier-not-mapped' },
+        b: { state: 'ok', at: 't', warning: 'made-up' },
+      })
+    ).toEqual({ a: { state: 'ok', at: 't', warning: 'carrier-not-mapped' }, b: { state: 'ok', at: 't' } });
+  });
+});
+
 describe('truncateShippingNoticeDetail', () => {
   it('should cut a detail longer than the cap', () => {
     expect(truncateShippingNoticeDetail('x'.repeat(500))).toHaveLength(SHIPPING_NOTICE_DETAIL_MAX_LENGTH);

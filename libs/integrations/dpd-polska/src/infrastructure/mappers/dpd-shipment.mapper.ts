@@ -46,9 +46,11 @@ import type {
 import {
   DPD_COD_ATTRIBUTE,
   DPD_SERVICE_CODE_COD,
+  DPD_SERVICE_CODE_DECLARED_VALUE,
   DPD_SERVICE_CODE_DPD_PICKUP,
   DPD_STATUS_OK,
   DpdCodCurrencyValues,
+  DpdDeclaredValueCurrencyValues,
 } from '../../domain/types/dpd-rest.types';
 
 const DPD_BRAND = 'dpd';
@@ -100,6 +102,10 @@ export function buildCreatePackagesRequest(
   }
   if (cmd.cod) {
     services.push(buildCodService(cmd.cod));
+  }
+  const declared = buildDeclaredValueService(cmd);
+  if (declared) {
+    services.push(declared);
   }
 
   const pkg: DpdSinglePackage = {
@@ -279,6 +285,42 @@ export function decodeProtocolDocument(res: DpdGenerateProtocolResponse): LabelD
 }
 
 // --- internals ---------------------------------------------------------------
+
+/**
+ * Insurance for the value the operator entered, otherwise the order value. The
+ * order value is a default, so a currency DPD cannot insure drops it instead of
+ * refusing a label nobody asked to insure; an entered value is refused readably.
+ */
+function buildDeclaredValueService(cmd: GenerateLabelCommand): DpdTransportService | undefined {
+  const supported = (c: string): boolean => (DpdDeclaredValueCurrencyValues as readonly string[]).includes(c);
+  let value = cmd.insuredValue;
+  if (value) {
+    if (!supported(value.currency)) {
+      throw new ShippingProviderRejectionException(
+        DPD_BRAND,
+        'preflight.insurance-currency-unsupported',
+        `DPD declared value currency must be one of ${DpdDeclaredValueCurrencyValues.join(', ')}; got '${value.currency}'`,
+      );
+    }
+  } else if (cmd.orderValue && supported(cmd.orderValue.currency) && Number(cmd.orderValue.amount) > 0) {
+    value = cmd.orderValue;
+  }
+  if (!value) return undefined;
+  if (!(Number(value.amount) > 0)) {
+    throw new ShippingProviderRejectionException(
+      DPD_BRAND,
+      'preflight.insurance-amount-invalid',
+      `Declared value must be a positive amount; got '${value.amount}'`,
+    );
+  }
+  return {
+    code: DPD_SERVICE_CODE_DECLARED_VALUE,
+    attributes: [
+      { code: DPD_COD_ATTRIBUTE.Amount, value: value.amount },
+      { code: DPD_COD_ATTRIBUTE.Currency, value: value.currency },
+    ],
+  };
+}
 
 function buildCodService(cod: ShipmentCod): DpdTransportService {
   if (!DpdCodCurrencyValues.includes(cod.currency as (typeof DpdCodCurrencyValues)[number])) {
