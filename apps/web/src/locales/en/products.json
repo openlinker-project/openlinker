@@ -361,10 +361,12 @@
   },
   "productStaleness": {
     "fullyStale": "Deleted at source",
+    "fullyStaleHint": "The system this product comes from no longer has it, so its offers are paused until it comes back.",
     "partlyStale": {
       "one": "{stale} of {n} variant deleted at source",
       "other": "{stale} of {n} variants deleted at source"
-    }
+    },
+    "partlyStaleHint": "Some of its variants are gone from the system they come from; their offers are paused until they come back."
   },
   "productStockStatus": {
     "inStock": "In stock",
@@ -575,7 +577,9 @@
         "one": "{n} set",
         "other": "{n} sets"
       },
-      "master": "master {n}",
+      "masterAria": "{n} in stock in the master system",
+      "masterHint": "{n} in stock in the master system. \"To sell\" is what is left after reservations and the safety buffer.",
+      "masterTitle": "In the master system",
       "notKnown": "Not known",
       "notKnownTitle": "OpenLinker doesn't know. Not zero.",
       "reserved": "reserved {n}",

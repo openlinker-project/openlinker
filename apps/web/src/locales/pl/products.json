@@ -393,12 +393,14 @@
   },
   "productStaleness": {
     "fullyStale": "Usunięty w źródle",
+    "fullyStaleHint": "System, z którego pochodzi produkt, już go nie ma, więc jego oferty są wstrzymane, dopóki nie wróci.",
     "partlyStale": {
       "few": "{stale} z {n} wariantów usunięto w źródle",
       "many": "{stale} z {n} wariantów usunięto w źródle",
       "one": "{stale} z {n} wariantu usunięto w źródle",
       "other": "{stale} z {n} wariantu usunięto w źródle"
-    }
+    },
+    "partlyStaleHint": "Część wariantów zniknęła z systemu, z którego pochodzą; ich oferty są wstrzymane, dopóki nie wrócą."
   },
   "productStockStatus": {
     "inStock": "Dostępny",
@@ -621,7 +623,9 @@
         "one": "{n} zestaw",
         "other": "{n} zestawu"
       },
-      "master": "główny {n}",
+      "masterAria": "{n} w magazynie w systemie głównym",
+      "masterHint": "{n} w magazynie w systemie głównym. \"Do sprzedaży\" to tyle, ile zostaje po odjęciu rezerwacji i zapasu bezpieczeństwa.",
+      "masterTitle": "W systemie głównym",
       "notKnown": "Nieznany",
       "notKnownTitle": "OpenLinker nie zna tej wartości. To nie jest zero.",
       "reserved": "zarezerw. {n}",

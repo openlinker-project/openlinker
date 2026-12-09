@@ -285,7 +285,8 @@ describe('ProductsListPage', () => {
     const table = screen.getByRole('table');
     // Master says 40 (would read "In stock"); available to promise is 3.
     expect(within(table).getByText('Low stock')).toBeInTheDocument();
-    expect(within(table).getByText('master 40')).toBeInTheDocument();
+    // #4526 - the master count sits in brackets beside "to sell", explained on hover.
+    expect(within(table).getByRole('button', { name: '40 in stock in the master system' })).toHaveTextContent('(40)');
     expect(within(table).getAllByText('Not known').length).toBeGreaterThan(0);
     // "Unknown" is still the name a connection chip falls back to for an
     // unresolved connection; what must never carry it is a stock badge.
@@ -674,8 +675,9 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    expect(screen.getByText('1 of 3 variants deleted at source')).toBeInTheDocument();
-    expect(screen.queryByText('Deleted at source')).toBeNull();
+    // #4526 - a warning triangle; its name carries the words, the panel explains them.
+    expect(screen.getByRole('button', { name: '1 of 3 variants deleted at source' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deleted at source' })).toBeNull();
   });
 
   it('renders an "all deleted" error badge for a fully-stale product', async () => {
@@ -693,7 +695,7 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    expect(screen.getByText('Deleted at source')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deleted at source' })).toBeInTheDocument();
   });
 
   // ── Toolbar, Filters panel and pills (#4027) ────────────────────────
