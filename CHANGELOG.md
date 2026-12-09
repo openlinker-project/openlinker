@@ -12,6 +12,44 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.23.0](https://github.com/openlinker-project/openlinker/compare/v0.22.0...v0.23.0) (2026-12-09)
+
+
+### Features
+
+* **connections:** clearer connection page and a simpler Shoper token replace ([#4514](https://github.com/openlinker-project/openlinker/issues/4514)) ([c12ae04](https://github.com/openlinker-project/openlinker/commit/c12ae04852e470458afbba36f6d38fe4e525aff9))
+* **dhl:** DHL Parcel Polska shipping integration ([#4515](https://github.com/openlinker-project/openlinker/issues/4515)) ([2224e5e](https://github.com/openlinker-project/openlinker/commit/2224e5e3cb22e545295dbb13250c336d61ed2e79))
+* **dx:** enforce documentation upkeep in /create-issue and /work skills ([#1769](https://github.com/openlinker-project/openlinker/issues/1769)) ([d2851ef](https://github.com/openlinker-project/openlinker/commit/d2851ef4f3199896bf9a2e4e3934a26c37454b87))
+* **listings:** show what blocks an offer on Review and mark the wrong fields ([#4494](https://github.com/openlinker-project/openlinker/issues/4494)) ([c533883](https://github.com/openlinker-project/openlinker/commit/c533883c778be8b0718e01045b03ea689a4bff7c))
+* **orders:** do not mirror an order to a destination that knows none of its products ([#4505](https://github.com/openlinker-project/openlinker/issues/4505)) ([e61cec8](https://github.com/openlinker-project/openlinker/commit/e61cec8285c1e9d62dc3a5458223bb23b6d472a0))
+* **orders:** filter the order list by payment status ([#4443](https://github.com/openlinker-project/openlinker/issues/4443)) ([5386e87](https://github.com/openlinker-project/openlinker/commit/5386e87fbde72abcb62178ed757422302a762cff))
+* **orders:** operator payment-method map for unrecognised source gateways ([#4310](https://github.com/openlinker-project/openlinker/issues/4310)) ([d3fc53f](https://github.com/openlinker-project/openlinker/commit/d3fc53fe689310119cfb94a4e4aded999c9d89a8))
+* **sales-documents:** rules per sales channel, explicit last row per country, order check and decision trace ([#4521](https://github.com/openlinker-project/openlinker/issues/4521)) ([b2d3cd8](https://github.com/openlinker-project/openlinker/commit/b2d3cd8715502e63ffeaefb27af14571f2dcda5b))
+* **shipping:** Furgonetka.pl shipping broker - labels, tracking, carrier choice per route ([#4504](https://github.com/openlinker-project/openlinker/issues/4504)) ([b53b55d](https://github.com/openlinker-project/openlinker/commit/b53b55dcbe2cda272d014126171e7dc6bbf4c3ed))
+* **ui:** extract the design system into @openlinker/ui ([#4480](https://github.com/openlinker-project/openlinker/issues/4480)) ([d7d0b5e](https://github.com/openlinker-project/openlinker/commit/d7d0b5e625db976c8d3443f5581ccb9648532c72))
+* **web,ui:** demo pill in the top bar and an operator UI pass on orders, products, settings and system health ([#4527](https://github.com/openlinker-project/openlinker/issues/4527)) ([6591d0c](https://github.com/openlinker-project/openlinker/commit/6591d0ce6ac637578ec58043ba8374bdf3dac605))
+* **web:** bound long lists with overflow chips, client paging and searchable selects ([#4428](https://github.com/openlinker-project/openlinker/issues/4428)) ([a720ac2](https://github.com/openlinker-project/openlinker/commit/a720ac2f3df0234ee8e5afb943ed3bf822894719))
+* **web:** open the generate label form in a dialog on the order page ([#4453](https://github.com/openlinker-project/openlinker/issues/4453)) ([c5f3c03](https://github.com/openlinker-project/openlinker/commit/c5f3c03a0930d48978620fb110c56a03542fcb41))
+* **web:** replace the Shoper API token from the connection page ([#4503](https://github.com/openlinker-project/openlinker/issues/4503)) ([8e6c38b](https://github.com/openlinker-project/openlinker/commit/8e6c38b815b86804f0883fe245e0a4821ecceca9))
+
+
+### Bug Fixes
+
+* **allegro:** ingest a checkout form that has no payment yet ([#4479](https://github.com/openlinker-project/openlinker/issues/4479)) ([5f23553](https://github.com/openlinker-project/openlinker/commit/5f23553835dd072952ceebaed724076d2a3296d5))
+* **bench:** centre the packing-switched-off screen ([#4445](https://github.com/openlinker-project/openlinker/issues/4445)) ([936785d](https://github.com/openlinker-project/openlinker/commit/936785d0662bd27edc59bb19294e50d47f4d27af))
+* **connections:** rotating credentials clears needs_reauth ([#4483](https://github.com/openlinker-project/openlinker/issues/4483)) ([40831e6](https://github.com/openlinker-project/openlinker/commit/40831e68e0841e16f393e7117dbb1a9433ab4578))
+* **dhl:** point search returns DHL BOX lockers; e2e proves the waybill reaches Allegro and Shoper ([#4525](https://github.com/openlinker-project/openlinker/issues/4525)) ([fe3cb01](https://github.com/openlinker-project/openlinker/commit/fe3cb014c551490e22d6d74d4983d03999c665b8))
+* **erli:** stop publishing Erli offers that can never be bought ([#4481](https://github.com/openlinker-project/openlinker/issues/4481)) ([c97d883](https://github.com/openlinker-project/openlinker/commit/c97d883d45b1c4ca4a19b402256707f1958708aa))
+* **furgonetka:** collect cash on delivery and acknowledge webhooks the way Furgonetka requires ([#4513](https://github.com/openlinker-project/openlinker/issues/4513)) ([6d40c25](https://github.com/openlinker-project/openlinker/commit/6d40c25c8c20f4daac3163e37d56eb08264ba680))
+* **listings:** a marketplace connection no longer starts without a product catalogue ([#4482](https://github.com/openlinker-project/openlinker/issues/4482)) ([87e0bfd](https://github.com/openlinker-project/openlinker/commit/87e0bfddb92747e2174687e09190323c9c3ca30f))
+* **orders:** ask where each shop's orders are packed instead of guessing from ProductMaster ([#4484](https://github.com/openlinker-project/openlinker/issues/4484)) ([14e642a](https://github.com/openlinker-project/openlinker/commit/14e642a8209b4111b6e2f52b7742009aa298d0d0))
+* **orders:** do not block a routed order when routing answers already-routed ([#4117](https://github.com/openlinker-project/openlinker/issues/4117)) ([82d39b2](https://github.com/openlinker-project/openlinker/commit/82d39b2744245917f729f3944d827abd073f1c2c))
+* **shipping:** show the real carrier and tracking number in every sales channel after dispatch ([#4519](https://github.com/openlinker-project/openlinker/issues/4519)) ([d4bd88d](https://github.com/openlinker-project/openlinker/commit/d4bd88d28fb55c2acadec11327c658e2ce981223))
+* **sync:** open the enqueued job from the trigger-sync toast ([#4518](https://github.com/openlinker-project/openlinker/issues/4518)) ([1a20a40](https://github.com/openlinker-project/openlinker/commit/1a20a406f7e9b866ae9ff4e519f60883ddd7d796))
+* **web:** read product pictures through the API image proxy on the list and peek ([#3915](https://github.com/openlinker-project/openlinker/issues/3915)) ([#4313](https://github.com/openlinker-project/openlinker/issues/4313)) ([13a992b](https://github.com/openlinker-project/openlinker/commit/13a992baa68e5357973562bd4282bbe9cd0ce750))
+* **web:** save the pre-filled callback URL and refresh the connection screens ([#4485](https://github.com/openlinker-project/openlinker/issues/4485)) ([9490e0d](https://github.com/openlinker-project/openlinker/commit/9490e0d14d445d3ad8f3a0f13dae0dd7d19ee53b))
+* **web:** show a Demo environment badge on the demo deploy ([#4433](https://github.com/openlinker-project/openlinker/issues/4433)) ([bdb4402](https://github.com/openlinker-project/openlinker/commit/bdb440249481baa45407ba9c8fac695b4fe8f01c))
+
 ## [0.22.0](https://github.com/openlinker-project/openlinker/compare/v0.21.0...v0.22.0) (2026-12-02)
 
 
