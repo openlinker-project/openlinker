@@ -103,4 +103,107 @@ describe('Connection Diagnostics API Integration', () => {
       await http.get('/v1/connections/00000000-0000-4000-8000-000000000000/diagnostics').expect(401);
     });
   });
+
+  /** Seeds a job and pins both timestamps, which the ORM would otherwise stamp as now. */
+  async function seedJob(
+    connectionId: string,
+    jobType: string,
+    status: 'succeeded' | 'dead' | 'queued',
+    at: Date,
+    lastError: string | null = null,
+  ): Promise<string> {
+    const dataSource = harness.getDataSource();
+    const job = await createTestSyncJob(dataSource, {
+      connectionId,
+      jobType: jobType as never,
+      status,
+      lastError,
+    });
+    await dataSource.query('UPDATE sync_jobs SET "createdAt" = $1, "updatedAt" = $1 WHERE id = $2', [at, job.id]);
+    return job.id;
+  }
+
+  const hoursAgo = (h: number): Date => new Date(Date.now() - h * 3600 * 1000);
+  const AUTH = 'HTTP 401: Provided access token is invalid';
+
+  describe('failures a later run fixed (#4530)', () => {
+    it('should not report a failure as open once a newer run of the same job type succeeded', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+      const connection = await createTestConnection(harness.getDataSource());
+      const deadId = await seedJob(connection.id, 'marketplace.orders.poll', 'dead', hoursAgo(48), AUTH);
+      await seedJob(connection.id, 'marketplace.orders.poll', 'succeeded', hoursAgo(1));
+      await seedJob(connection.id, 'master.product.syncAll', 'dead', hoursAgo(2), AUTH);
+
+      const response = await http
+        .get(`/v1/connections/${connection.id}/diagnostics`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      // The product sync never succeeded after its failure, so it stays open.
+      expect(response.body.recentErrors).toEqual([AUTH]);
+      // lastFailedAt is the open product-sync failure, newer than the fixed poll failure.
+      expect(new Date(response.body.lastFailedAt).getTime()).toBeGreaterThan(
+        new Date(response.body.lastSupersededFailureAt).getTime(),
+      );
+      expect(response.body.lastSupersededFailureAt).not.toBeNull();
+      const fixed = response.body.recentJobs.find((j: { id: string }) => j.id === deadId);
+      expect(fixed.supersededAt).not.toBeNull();
+    });
+  });
+
+  describe('GET /connections/:id/diagnostics/job-history (#4530)', () => {
+    it('should page the last 7 days, filter by result and job type, and list the types run', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+      const connection = await createTestConnection(harness.getDataSource());
+      await seedJob(connection.id, 'marketplace.orders.poll', 'dead', hoursAgo(50), AUTH);
+      await seedJob(connection.id, 'marketplace.orders.poll', 'queued', hoursAgo(40), AUTH);
+      await seedJob(connection.id, 'marketplace.orders.poll', 'succeeded', hoursAgo(30));
+      await seedJob(connection.id, 'master.inventory.syncBatch', 'succeeded', hoursAgo(20));
+      // Outside the 7-day window: neither listed nor counted, nor offered as a type.
+      await seedJob(connection.id, 'master.product.syncAll', 'dead', hoursAgo(24 * 8), AUTH);
+
+      const all = await http
+        .get(`/v1/connections/${connection.id}/diagnostics/job-history`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(all.body.total).toBe(4);
+      expect(all.body.jobTypes).toEqual(['marketplace.orders.poll', 'master.inventory.syncBatch']);
+      expect(all.body.items.map((j: { updatedAt: string }) => j.updatedAt)).toEqual(
+        [...all.body.items.map((j: { updatedAt: string }) => j.updatedAt)].sort().reverse(),
+      );
+
+      const errors = await http
+        .get(`/v1/connections/${connection.id}/diagnostics/job-history?result=error`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      // A retrying (queued) job with an error counts, not only dead ones.
+      expect(errors.body.items.map((j: { status: string }) => j.status).sort()).toEqual(['dead', 'queued']);
+      // Both were followed by a successful poll.
+      expect(errors.body.items.every((j: { supersededAt: string | null }) => j.supersededAt !== null)).toBe(true);
+
+      const clean = await http
+        .get(`/v1/connections/${connection.id}/diagnostics/job-history?result=clean&jobType=master.inventory.syncBatch`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(clean.body.total).toBe(1);
+
+      const paged = await http
+        .get(`/v1/connections/${connection.id}/diagnostics/job-history?limit=1&offset=1`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(paged.body.items).toHaveLength(1);
+      expect(paged.body.total).toBe(4);
+    });
+
+    it('should return 404 for an unknown connection', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+      await http
+        .get('/v1/connections/00000000-0000-4000-8000-000000000000/diagnostics/job-history')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+    });
+  });
 });

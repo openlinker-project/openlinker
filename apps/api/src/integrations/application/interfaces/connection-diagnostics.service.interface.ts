@@ -3,7 +3,11 @@
  *
  * @module apps/api/src/integrations/application/interfaces
  */
-import type { ConnectionDiagnosticsReads } from '../types/connection-diagnostics.types';
+import type {
+  ConnectionDiagnosticsReads,
+  ConnectionJobHistory,
+  ConnectionJobHistoryRequest,
+} from '../types/connection-diagnostics.types';
 
 export const CONNECTION_DIAGNOSTICS_SERVICE_TOKEN = Symbol('IConnectionDiagnosticsService');
 
@@ -17,4 +21,13 @@ export interface IConnectionDiagnosticsService {
    *   whole read, because there is nothing to report diagnostics about.
    */
   getDiagnostics(connectionId: string): Promise<ConnectionDiagnosticsReads>;
+
+  /**
+   * One page of the connection's job history over the last
+   * `CONNECTION_JOB_HISTORY_WINDOW_DAYS` days (#4530), with what the client
+   * needs to show a failure a later run fixed as fixed.
+   *
+   * @throws if the connection does not exist.
+   */
+  getJobHistory(connectionId: string, request: ConnectionJobHistoryRequest): Promise<ConnectionJobHistory>;
 }

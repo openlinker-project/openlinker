@@ -1,4 +1,5 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { ConnectionDiagnosticsPanel } from './ConnectionDiagnosticsPanel';
@@ -171,5 +172,116 @@ describe('ConnectionDiagnosticsPanel', () => {
 
     expect(await screen.findByText('3 jobs waiting')).toBeInTheDocument();
     expect(screen.getByText(/The platform rejected the stored credentials/)).toBeInTheDocument();
+  });
+
+  describe('failures a later run fixed (#4530)', () => {
+    const AUTH = 'master.product.syncAll failed: Shoper API returned HTTP 401: unauthorized_client';
+    const job = (over: Record<string, unknown>): Record<string, unknown> => ({
+      id: 'j',
+      jobType: 'master.product.syncAll',
+      status: 'succeeded',
+      attempts: 0,
+      createdAt: '2026-12-07T21:58:00.000Z',
+      updatedAt: '2026-12-07T21:58:00.000Z',
+      lastError: null,
+      supersededAt: null,
+      ...over,
+    });
+
+    it('should show no open failure, no errors card and a green row when a later run fixed it', async () => {
+      const apiClient = createMockApiClient({
+        connections: {
+          getDiagnostics: vi.fn().mockResolvedValue({
+            ...diagnostics,
+            lastSucceededAt: '2026-12-09T12:19:00.000Z',
+            lastFailedAt: null,
+            lastSupersededFailureAt: '2026-12-07T21:58:00.000Z',
+            recentJobs: [
+              job({ id: 'ok', updatedAt: '2026-12-09T12:19:00.000Z' }),
+              job({ id: 'dead', status: 'dead', lastError: AUTH, supersededAt: '2026-12-09T12:19:00.000Z' }),
+            ],
+          }),
+        },
+      });
+      renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+      expect(await screen.findByText('None open')).toBeInTheDocument();
+      expect(screen.getByText(/^Last error /)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Recent errors' })).not.toBeInTheDocument();
+      const table = screen.getByRole('table', { name: 'Recent sync jobs' });
+      expect(within(table).getAllByText('Succeeded')).toHaveLength(2);
+      expect(within(table).queryByText('Failed')).not.toBeInTheDocument();
+      // The raw text is behind the popover, the cell shows the cause.
+      expect(within(table).getByText('The platform rejects the sign-in details')).toHaveClass('connection-job-error__title--muted');
+    });
+
+    it('should keep an open failure red with its own status', async () => {
+      const apiClient = createMockApiClient({
+        connections: {
+          getDiagnostics: vi.fn().mockResolvedValue({
+            ...diagnostics,
+            lastFailedAt: '2026-12-09T12:19:00.000Z',
+            recentErrors: [AUTH],
+            recentJobs: [job({ status: 'dead', lastError: AUTH })],
+          }),
+        },
+      });
+      renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+      const table = await screen.findByRole('table', { name: 'Recent sync jobs' });
+      expect(within(table).getByText('Failed')).toBeInTheDocument();
+      expect(screen.queryByText('None open')).not.toBeInTheDocument();
+      expect(within(table).getByText('The platform rejects the sign-in details')).not.toHaveClass(
+        'connection-job-error__title--muted',
+      );
+    });
+
+    it('should open the error details popover from the error icon', async () => {
+      const user = userEvent.setup();
+      const apiClient = createMockApiClient({
+        connections: {
+          getDiagnostics: vi.fn().mockResolvedValue({
+            ...diagnostics,
+            lastFailedAt: '2026-12-09T12:19:00.000Z',
+            recentErrors: [AUTH],
+            recentJobs: [job({ status: 'dead', lastError: AUTH, attempts: 3 })],
+          }),
+        },
+      });
+      renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+      await user.click(await screen.findByRole('button', { name: /^Error details: / }));
+
+      expect(await screen.findByText('No newer run of this job has succeeded yet.')).toBeInTheDocument();
+      expect(screen.getAllByText(AUTH).length).toBeGreaterThan(0);
+      expect(screen.getByText('master.product.syncAll', { selector: 'code' })).toBeInTheDocument();
+    });
+
+    it('should list the job history with its count and filter it by result', async () => {
+      const user = userEvent.setup();
+      const getJobHistory = vi.fn().mockImplementation((_id: string, params: { result: string }) =>
+        Promise.resolve({
+          items: params.result === 'error' ? [job({ id: 'e', status: 'dead', lastError: AUTH })] : [job({ id: 'a' })],
+          total: params.result === 'error' ? 1 : 12,
+          jobTypes: ['master.product.syncAll'],
+          since: '2026-12-02T12:00:00.000Z',
+        }),
+      );
+      const apiClient = createMockApiClient({
+        connections: {
+          getDiagnostics: vi.fn().mockResolvedValue({ ...diagnostics, recentJobs: [job({ id: 'r' })] }),
+          getJobHistory,
+        },
+      });
+      renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+      const summary = (await screen.findByText('Job history from the last 7 days')).closest('button')!;
+      expect(await within(summary).findByText('12')).toBeInTheDocument();
+
+      await user.click(summary);
+      expect(await screen.findByRole('button', { name: 'Show older (11)' })).toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: /With error/ }));
+      expect(getJobHistory).toHaveBeenCalledWith('conn_1', expect.objectContaining({ result: 'error', offset: 0 }));
+    });
   });
 });

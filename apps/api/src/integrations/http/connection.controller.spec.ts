@@ -66,6 +66,7 @@ describe('ConnectionController', () => {
     recentFiscalRegistrations: [],
     recentInvoices: [],
     unreadableSources: [],
+    latestSuccessByJobType: new Map(),
     ...overrides,
   });
 
@@ -140,7 +141,7 @@ describe('ConnectionController', () => {
           // and its degradation policy are the service's own behaviour and are
           // tested in connection-diagnostics.service.spec.ts.
           provide: CONNECTION_DIAGNOSTICS_SERVICE_TOKEN,
-          useValue: { getDiagnostics: jest.fn() },
+          useValue: { getDiagnostics: jest.fn(), getJobHistory: jest.fn() },
         },
       ],
     }).compile();
@@ -606,6 +607,27 @@ describe('ConnectionController', () => {
       await expect(controller.getDiagnostics('unknown-id')).rejects.toBeInstanceOf(
         NotFoundException
       );
+    });
+  });
+
+  describe('getJobHistory (#4530)', () => {
+    it('passes the defaults through and maps the page', async () => {
+      const since = new Date('2026-12-02T12:00:00Z');
+      connectionDiagnosticsService.getJobHistory.mockResolvedValue({
+        since,
+        page: { items: [], total: 0, jobTypes: ['marketplace.orders.poll'] },
+        latestSuccessByJobType: new Map(),
+      });
+
+      const result = await controller.getJobHistory('connection-123', {});
+
+      expect(connectionDiagnosticsService.getJobHistory).toHaveBeenCalledWith('connection-123', {
+        result: 'all',
+        jobType: undefined,
+        limit: 10,
+        offset: 0,
+      });
+      expect(result).toEqual({ items: [], total: 0, jobTypes: ['marketplace.orders.poll'], since: since.toISOString() });
     });
   });
 

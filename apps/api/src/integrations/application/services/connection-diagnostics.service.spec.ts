@@ -115,6 +115,8 @@ describe('ConnectionDiagnosticsService', () => {
     } as unknown as jest.Mocked<IConnectionService>;
     syncJobRepository = {
       findRecentByConnectionId: jest.fn().mockResolvedValue([]),
+      findConnectionHistory: jest.fn(),
+      findLatestSuccessAtByJobType: jest.fn().mockResolvedValue(new Map()),
     } as unknown as jest.Mocked<SyncJobRepositoryPort>;
     fiscalRegistrations = {
       listRecentByConnectionId: jest.fn().mockResolvedValue([]),
@@ -211,5 +213,37 @@ describe('ConnectionDiagnosticsService', () => {
 
     // An empty read is a confirmed absence; only a REJECTED one is unknown.
     expect(reads.unreadableSources).toEqual([]);
+  });
+
+  it('reads the success map with the recent jobs and treats its failure as an unreadable job source (#4530)', async () => {
+    syncJobRepository.findLatestSuccessAtByJobType.mockRejectedValue(new Error('db down'));
+
+    const reads = await subject.getDiagnostics(CONNECTION_ID);
+
+    // A jobs list without the map would show every fixed failure as open.
+    expect(reads.unreadableSources).toEqual(['syncJobs']);
+    expect(reads.recentJobs).toEqual([]);
+    expect(reads.latestSuccessByJobType.size).toBe(0);
+  });
+
+  it('reads one page of the last 7 days of job history (#4530)', async () => {
+    const page = { items: [], total: 0, jobTypes: [] };
+    syncJobRepository.findConnectionHistory.mockResolvedValue(page);
+    const before = Date.now();
+
+    const history = await subject.getJobHistory(CONNECTION_ID, { result: 'error', limit: 10, offset: 20 });
+
+    expect(connectionService.get).toHaveBeenCalledWith(CONNECTION_ID);
+    const [, filter] = syncJobRepository.findConnectionHistory.mock.calls[0];
+    expect(filter).toMatchObject({ result: 'error', limit: 10, offset: 20 });
+    expect(before - filter.since.getTime()).toBeGreaterThanOrEqual(7 * 24 * 3600 * 1000);
+    expect(history.page).toBe(page);
+  });
+
+  it('refuses job history for a connection that does not exist (#4530)', async () => {
+    connectionService.get.mockRejectedValue(new Error('not found'));
+
+    await expect(subject.getJobHistory(CONNECTION_ID, { result: 'all', limit: 10, offset: 0 })).rejects.toThrow('not found');
+    expect(syncJobRepository.findConnectionHistory).not.toHaveBeenCalled();
   });
 });

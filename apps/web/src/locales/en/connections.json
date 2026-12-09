@@ -390,20 +390,44 @@
       "status": "Status",
       "updated": "Updated"
     },
+    "deadHint": "Every attempt failed. OpenLinker will not retry this job on its own.",
+    "errorDetails": {
+      "attempts": "Attempts",
+      "fixedFooter": "A later run of this job succeeded. This error no longer affects the connection.",
+      "job": "Job",
+      "label": "Error details: {job}",
+      "openFooter": "No newer run of this job has succeeded yet.",
+      "when": "When"
+    },
     "errorTitle": "Unable to load diagnostics",
+    "history": {
+      "all": "All",
+      "allTypes": "All job types",
+      "clean": "Without error",
+      "empty": "No jobs match these filters.",
+      "error": "With error",
+      "errorTitle": "Could not load the job history",
+      "loading": "Loading job history…",
+      "more": "Show older ({n})",
+      "resultLabel": "Job result",
+      "title": "Job history from the last 7 days",
+      "typeLabel": "Job type"
+    },
     "jobStatuses": {
-      "dead": "Dead",
+      "dead": "Failed",
       "failed": "Failed",
       "queued": "Queued",
       "running": "Running",
       "succeeded": "Succeeded"
     },
     "lastFailed": "Last failed",
+    "lastFixedFailure": "Last error {date}",
     "lastSucceeded": "Last succeeded",
     "loadingMessage": "Fetching recent job history.",
     "loadingTitle": "Loading diagnostics",
     "never": "Never",
     "noJobs": "No recent jobs for this connection.",
+    "noOpenFailures": "None open",
     "queue": "Queue",
     "queueEmpty": "Nothing waiting",
     "queueWaiting": {
@@ -433,6 +457,7 @@
       "invoices": "invoices",
       "syncJobs": "sync jobs"
     },
+    "supersededHint": "This run failed, but a newer run of the same job succeeded.",
     "unknown": "Unknown",
     "unknownErrorTitle": "A job keeps failing",
     "unreadableMessage": "We could not read this connection's {sources} just now, so the times below cover the remaining sources only. Unknown means we do not know, not that nothing happened. Try again in a moment.",

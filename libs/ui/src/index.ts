@@ -170,6 +170,8 @@ export { StageRail } from './components/stage-rail/stage-rail';
 export type { StageRailProps, StageRailStep } from './components/stage-rail/stage-rail';
 export { FactList } from './components/fact-list/fact-list';
 export type { FactListProps, FactRow } from './components/fact-list/fact-list';
+export { Accordion } from './components/accordion/accordion';
+export type { AccordionProps } from './components/accordion/accordion';
 export { Fold } from './components/fold/fold';
 export type { FoldProps } from './components/fold/fold';
 export { Callout } from './components/callout/callout';

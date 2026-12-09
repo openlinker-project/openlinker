@@ -232,3 +232,78 @@ describe('ConnectionDiagnosticsResponseDto.fromDomain', () => {
     expect(dto.lastFailedAt).toBeNull();
   });
 });
+
+describe('ConnectionDiagnosticsResponseDto.fromDomain - failures a later run fixed (#4530)', () => {
+  const AUTH = 'HTTP 401: Provided access token is invalid';
+  const failedAt = new Date('2026-12-07T21:58:00Z');
+  const fixedAt = new Date('2026-12-09T12:19:00Z');
+
+  function job(
+    id: string,
+    jobType: SyncJob['jobType'],
+    status: 'succeeded' | 'queued' | 'dead',
+    updatedAt: Date,
+    lastError: string | null = null,
+  ): SyncJob {
+    return new SyncJob(id, jobType, 'connection-123', {}, status, `key-${id}`, 1, 10, updatedAt, null, null, lastError, updatedAt, updatedAt);
+  }
+
+  it('should report no open failure when a newer run of the same job type succeeded', () => {
+    const dead = job('a', 'marketplace.orders.poll', 'dead', failedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [dead], [], [], [], new Map([['marketplace.orders.poll', fixedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBeNull();
+    expect(dto.recentErrors).toEqual([]);
+    expect(dto.lastSupersededFailureAt).toBe(failedAt.toISOString());
+    expect(dto.recentJobs[0]?.supersededAt).toBe(fixedAt.toISOString());
+  });
+
+  it('should keep a failure open when only a different job type succeeded later', () => {
+    const dead = job('a', 'master.product.syncAll', 'dead', failedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [dead], [], [], [], new Map([['marketplace.orders.poll', fixedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBe(failedAt.toISOString());
+    expect(dto.recentErrors).toEqual([AUTH]);
+    expect(dto.lastSupersededFailureAt).toBeNull();
+    expect(dto.recentJobs[0]?.supersededAt).toBeNull();
+  });
+
+  it('should keep a failure open when the last success of its type is older than the failure', () => {
+    const dead = job('a', 'master.product.syncAll', 'dead', fixedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [dead], [], [], [], new Map([['master.product.syncAll', failedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBe(fixedAt.toISOString());
+    expect(dto.recentJobs[0]?.supersededAt).toBeNull();
+  });
+
+  it('should treat a succeeded job that recorded an error as fixed by itself', () => {
+    const recovered = job('a', 'marketplace.orders.poll', 'succeeded', fixedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(CONNECTION, [recovered], [], [], [], new Map());
+
+    expect(dto.lastFailedAt).toBeNull();
+    expect(dto.recentJobs[0]?.supersededAt).toBe(fixedAt.toISOString());
+  });
+
+  it('should leave invoice failures open whatever the job successes say', () => {
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [], [], [invoiceRecord('failed', { updatedAt: failedAt, failureReason: 'rejected' })], [],
+      new Map([['invoicing.issue' as SyncJob['jobType'], fixedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBe(failedAt.toISOString());
+    expect(dto.recentErrors).toEqual(['rejected']);
+  });
+
+  it('should leave a job without an error unmarked', () => {
+    const ok = job('a', 'marketplace.orders.poll', 'succeeded', fixedAt);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(CONNECTION, [ok], [], [], [], new Map([['marketplace.orders.poll', fixedAt]]));
+
+    expect(dto.recentJobs[0]?.supersededAt).toBeNull();
+  });
+});

@@ -226,6 +226,8 @@ export { StageRail } from '@openlinker/ui';
 export type { StageRailProps, StageRailStep } from '@openlinker/ui';
 export { FactList } from '@openlinker/ui';
 export type { FactListProps, FactRow } from '@openlinker/ui';
+export { Accordion } from '@openlinker/ui';
+export type { AccordionProps } from '@openlinker/ui';
 export { Fold } from '@openlinker/ui';
 export type { FoldProps } from '@openlinker/ui';
 export { Callout } from '@openlinker/ui';

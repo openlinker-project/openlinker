@@ -496,6 +496,9 @@ export function createMockApiClient(
         recentErrors: [],
         recentJobs: [],
       }),
+      getJobHistory: vi
+        .fn()
+        .mockResolvedValue({ items: [], total: 0, jobTypes: [], since: '2026-01-01T00:00:00.000Z' }),
       getById: vi.fn().mockResolvedValue(sampleConnection),
       list: vi.fn().mockResolvedValue([sampleConnection]),
       test: vi.fn().mockResolvedValue({ success: true, status: 200, message: 'OK', latencyMs: 42 }),

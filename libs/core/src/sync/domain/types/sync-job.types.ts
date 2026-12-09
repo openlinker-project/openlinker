@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/sync/domain/types
  */
+import type { SyncJob as SyncJobEntity } from '../entities/sync-job.entity';
 
 /**
  * Job Type Values
@@ -674,6 +675,34 @@ export interface SyncJobGroupsResult {
 export interface SyncJobGroupFilters {
   status: JobStatus;
   connectionId?: string;
+}
+
+/**
+ * Which jobs a connection's job history shows (#4530): all of them, only
+ * those that finished without an error, or only those that recorded one.
+ * Keyed on `lastError` rather than `status`, because a job that failed and is
+ * being retried is `queued` with an error, which a status filter would miss.
+ */
+export const ConnectionJobHistoryResultValues = ['all', 'clean', 'error'] as const;
+export type ConnectionJobHistoryResult = (typeof ConnectionJobHistoryResultValues)[number];
+
+/** Filter for `SyncJobRepositoryPort.findConnectionHistory`. */
+export interface ConnectionJobHistoryFilter {
+  /** Only jobs created at or after this instant. */
+  since: Date;
+  result: ConnectionJobHistoryResult;
+  jobType?: JobType;
+  limit: number;
+  offset: number;
+}
+
+/** One page of a connection's job history, newest first. */
+export interface ConnectionJobHistoryPage {
+  items: SyncJobEntity[];
+  /** Jobs matching the filter, for "show older (N)". */
+  total: number;
+  /** Every job type the connection ran since `since`, whatever the other filters. */
+  jobTypes: JobType[];
 }
 
 /**

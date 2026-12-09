@@ -40,6 +40,8 @@ import type {
   SyncJobGroup,
   SyncJobGroupsResult,
   SyncJobGroupFilters,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
   SyncJobRetentionStatus,
@@ -523,6 +525,56 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
       take: limit,
     });
     return entities.map((e) => this.toDomain(e));
+  }
+
+  async findConnectionHistory(
+    connectionId: string,
+    filter: ConnectionJobHistoryFilter
+  ): Promise<ConnectionJobHistoryPage> {
+    // Bounded by the window on `(connectionId, createdAt)`, so the COUNT behind
+    // `getManyAndCount` stays small - the reason a total is affordable here.
+    const page = this.repository
+      .createQueryBuilder('j')
+      .where('j.connectionId = :connectionId', { connectionId })
+      .andWhere('j.createdAt >= :since', { since: filter.since });
+    if (filter.result === 'clean') page.andWhere('j.lastError IS NULL');
+    if (filter.result === 'error') page.andWhere('j.lastError IS NOT NULL');
+    if (filter.jobType) page.andWhere('j.jobType = :jobType', { jobType: filter.jobType });
+
+    const [[entities, total], typeRows] = await Promise.all([
+      page
+        .orderBy('j.createdAt', 'DESC')
+        .addOrderBy('j.id', 'DESC')
+        .skip(filter.offset)
+        .take(filter.limit)
+        .getManyAndCount(),
+      this.repository
+        .createQueryBuilder('j')
+        .select('DISTINCT j.jobType', 'jobType')
+        .where('j.connectionId = :connectionId', { connectionId })
+        .andWhere('j.createdAt >= :since', { since: filter.since })
+        .getRawMany<{ jobType: JobType }>(),
+    ]);
+    return {
+      items: entities.map((e) => this.toDomain(e)),
+      total,
+      jobTypes: typeRows.map((r) => r.jobType).sort(),
+    };
+  }
+
+  async findLatestSuccessAtByJobType(connectionId: string): Promise<Map<JobType, Date>> {
+    // NULL outcome predates ADR-007 and still means success; see
+    // findLastSucceededByConnectionAndJobType for why `!=` alone would drop it.
+    const rows = await this.repository
+      .createQueryBuilder('j')
+      .select('j.jobType', 'jobType')
+      .addSelect('MAX(j.updatedAt)', 'latest')
+      .where('j.connectionId = :connectionId', { connectionId })
+      .andWhere("j.status = 'succeeded'")
+      .andWhere("(j.outcome IS NULL OR j.outcome <> 'business_failure')")
+      .groupBy('j.jobType')
+      .getRawMany<{ jobType: JobType; latest: Date | string }>();
+    return new Map(rows.map((r) => [r.jobType, new Date(r.latest)]));
   }
 
   async findLatestByConnectionsAndJobTypes(

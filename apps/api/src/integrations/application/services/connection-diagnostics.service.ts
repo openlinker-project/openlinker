@@ -43,9 +43,12 @@ import {
   type IConnectionService,
 } from '../interfaces/connection.service.interface';
 import type { IConnectionDiagnosticsService } from '../interfaces/connection-diagnostics.service.interface';
-import type {
-  ConnectionDiagnosticsReads,
-  ConnectionDiagnosticsSource,
+import {
+  CONNECTION_JOB_HISTORY_WINDOW_DAYS,
+  type ConnectionDiagnosticsReads,
+  type ConnectionDiagnosticsSource,
+  type ConnectionJobHistory,
+  type ConnectionJobHistoryRequest,
 } from '../types/connection-diagnostics.types';
 
 /**
@@ -75,7 +78,12 @@ export class ConnectionDiagnosticsService implements IConnectionDiagnosticsServi
     const connection = await this.connectionService.get(connectionId);
 
     const [jobsResult, fiscalResult, invoicesResult] = await Promise.allSettled([
-      this.syncJobRepository.findRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT),
+      // One leg: a recent-jobs list without the success map would report every
+      // fixed failure as open, so the two are read and degrade together.
+      Promise.all([
+        this.syncJobRepository.findRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT),
+        this.syncJobRepository.findLatestSuccessAtByJobType(connectionId),
+      ]),
       this.fiscalRegistrations.listRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT),
       // Bounded recency read, NOT the paginated `listInvoices`: that one ends
       // in `getManyAndCount()`, whose COUNT always runs in `typeorm@0.3.17`,
@@ -86,15 +94,32 @@ export class ConnectionDiagnosticsService implements IConnectionDiagnosticsServi
 
     const unreadableSources: ConnectionDiagnosticsSource[] = [];
 
+    const jobs = this.unwrap(jobsResult, 'syncJobs', connectionId, unreadableSources);
+
     return {
       connection,
-      recentJobs: this.unwrap(jobsResult, 'syncJobs', connectionId, unreadableSources) ?? [],
+      recentJobs: jobs?.[0] ?? [],
+      latestSuccessByJobType: jobs?.[1] ?? new Map(),
       recentFiscalRegistrations:
         this.unwrap(fiscalResult, 'fiscalRegistrations', connectionId, unreadableSources) ?? [],
       recentInvoices:
         this.unwrap(invoicesResult, 'invoices', connectionId, unreadableSources) ?? [],
       unreadableSources,
     };
+  }
+
+  async getJobHistory(
+    connectionId: string,
+    request: ConnectionJobHistoryRequest
+  ): Promise<ConnectionJobHistory> {
+    // A connection that does not exist is a 404, not an empty history.
+    await this.connectionService.get(connectionId);
+    const since = new Date(Date.now() - CONNECTION_JOB_HISTORY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const [page, latestSuccessByJobType] = await Promise.all([
+      this.syncJobRepository.findConnectionHistory(connectionId, { since, ...request }),
+      this.syncJobRepository.findLatestSuccessAtByJobType(connectionId),
+    ]);
+    return { since, page, latestSuccessByJobType };
   }
 
   /**

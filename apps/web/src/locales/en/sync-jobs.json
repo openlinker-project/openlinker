@@ -136,7 +136,7 @@
       "notification_queue_not_configured": "no queue set"
     },
     "statuses": {
-      "dead": "dead",
+      "dead": "failed",
       "queued": "queued",
       "running": "running",
       "succeeded": "succeeded"
@@ -225,7 +225,7 @@
       "views": {
         "all": "All jobs",
         "businessFailures": "Business failures",
-        "dead": "Gave up",
+        "dead": "Failed",
         "queued": "Queued",
         "running": "Running"
       }

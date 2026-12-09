@@ -748,6 +748,26 @@
 .connection-table__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .connection-table__quiet { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .connection-error__disclose svg, .connection-error__raw { transition: none; } }
+
+/* Job error cell (#4530): an icon whose popover explains the error, beside the one-line cause. */
+.connection-job-error { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.connection-job-error__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.connection-job-error__title--muted { color: var(--text-muted); }
+/* PopoverCard pads its body less than its summary (rows with their own icons); these rows line up with the summary. */
+.connection-job-error__meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: var(--space-4) var(--space-2) 0; font-size: 0.8125rem; }
+.connection-job-error__meta dt { color: var(--text-muted); }
+.connection-job-error__meta dd { margin: 0; color: var(--text-secondary); }
+.connection-job-error__meta code { font: 0.75rem var(--font-mono); }
+.connection-job-error__raw { margin: var(--space-4) var(--space-2) 0; }
+.connection-job-error__raw span { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
+.connection-job-error__raw code { display: block; padding: 10px 12px; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); font: 0.75rem/1.5 var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* 7-day job history under the recent-jobs table (#4530). */
+.connection-health .connection-history { margin-top: var(--space-5); }
+.connection-history__body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+.connection-history__filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.connection-history__filters select { width: auto; min-width: 240px; }
+.connection-history__more { justify-self: start; }
 @media (max-width: 1100px) { .connection-cols--even { grid-template-columns: minmax(0, 1fr); } }
 .connection-card--danger { border-color: var(--border-subtle); }
 .connection-card .action-list { gap: 0; }
