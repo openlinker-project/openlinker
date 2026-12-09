@@ -18,34 +18,38 @@
   font-weight: 600;
 }
 
-/* A bubble beside the badge (#4526): its own pill, so no seam with the badge,
-   popping out on a spring (scale and opacity only, origin at the badge side) and
-   sitting above its neighbours, so the bar never reflows. */
+/* Rolled up behind the badge at rest and unrolled to the right on hover, the
+   motion the connection chip's reveal uses (#4526). The layer starts exactly at
+   the badge's edge (no overlap, so the two tints never stack into a darker
+   band) and the badge squares its right corners while it is open, so badge and
+   layer read as one even pill. Only clip-path, opacity, transform and the
+   corner radius move, so the bar never reflows. */
 .environment-badge--reveal {
-  --env-bubble-spring: linear(0, 0.043, 0.152, 0.298, 0.459, 0.618, 0.761, 0.883, 0.978, 1.048, 1.094, 1.118, 1.126, 1.122, 1.108, 1.09, 1.07, 1.05, 1.031, 1.016, 1.003, 0.994, 0.988, 0.985, 1);
+  --env-reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --env-reveal-spring: linear(0, 0.043, 0.152, 0.298, 0.459, 0.618, 0.761, 0.883, 0.978, 1.048, 1.094, 1.118, 1.126, 1.122, 1.108, 1.09, 1.07, 1.05, 1.031, 1.016, 1.003, 0.994, 0.988, 0.985, 1);
+  transition:
+    border-top-right-radius 90ms var(--ease-out) 150ms,
+    border-bottom-right-radius 90ms var(--ease-out) 150ms,
+    border-right-color 90ms var(--ease-out) 150ms;
 }
 .environment-badge__version-clip {
   position: absolute;
-  top: 50%;
-  left: calc(100% + 6px);
+  top: -1px;
+  bottom: -1px;
+  left: 100%;
   z-index: 5;
   display: flex;
   align-items: center;
-  height: 100%;
-  padding: 0 0.6rem;
+  padding: 0 0.65rem 0 0.15rem;
   border: 1px solid;
   border-color: inherit;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-overlay);
-  opacity: 0;
-  transform: translateY(-50%) translateX(-6px) scale(0.55);
-  transform-origin: 0% 50%;
+  border-left-width: 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: inherit;
+  color: inherit;
+  clip-path: inset(-12px 100% -12px 0);
   pointer-events: none;
-  transition:
-    opacity 120ms var(--ease-out),
-    transform 160ms var(--ease-out);
+  transition: clip-path 160ms var(--ease-standard);
 }
 
 .environment-badge__version {
@@ -53,14 +57,34 @@
   font-size: 0.75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity 100ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.environment-badge--reveal:is(:hover, :focus-visible) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-color: transparent;
+  transition:
+    border-top-right-radius 60ms var(--ease-out),
+    border-bottom-right-radius 60ms var(--ease-out),
+    border-right-color 60ms var(--ease-out);
 }
 
 .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip {
+  clip-path: inset(-12px -12px -12px 0);
+  transition: clip-path 380ms var(--env-reveal-ease);
+}
+
+.environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version {
   opacity: 1;
-  transform: translateY(-50%) translateX(0) scale(1);
+  transform: none;
   transition:
-    opacity 140ms var(--ease-out),
-    transform 520ms var(--env-bubble-spring);
+    opacity 200ms var(--ease-out) 60ms,
+    transform 560ms var(--env-reveal-spring) 40ms;
 }
 
 .environment-badge--reveal:focus-visible {
@@ -69,10 +93,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .environment-badge--reveal,
   .environment-badge__version-clip,
-  .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip {
-    transition: opacity 120ms linear;
-    transform: translateY(-50%);
+  .environment-badge__version,
+  .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip,
+  .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version {
+    transition: none;
+    transform: none;
   }
 }
 
