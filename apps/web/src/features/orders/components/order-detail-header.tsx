@@ -24,7 +24,6 @@ import { paymentMethodChipLabel } from '../lib/payment-method';
 import { OrderRefundStateBadge } from './order-refund-state-badge';
 import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.schema';
 import { deriveHealthLevel, healthLabel, rollupSyncStatus, type OrderHealthLevel } from '../lib/order-health';
-import { isOrderLifecyclePhase, orderLifecyclePhaseWaitingOn } from '../lib/order-lifecycle-phase';
 import { OrderPhaseOrWaitingBadge } from './order-phase-or-waiting-badge';
 import { OrderEditedBadge } from './order-edited-badge';
 
@@ -189,20 +188,8 @@ export function OrderDetailHeader({
             {interpolate(copy.allIssues, { count: issuesCount })}
           </button>
         ) : null}
-        <span className="order-header__phase-note text-muted">
-          {[
-            isOrderLifecyclePhase(order.lifecyclePhase)
-              ? orderLifecyclePhaseWaitingOn(order.lifecyclePhase)
-              : null,
-            // C-23: the channel snapshot keeps saying `processing` until a re-poll, so beside a Cancelled phase it would read as a second status.
-            snapshot.status && !isChannelStatusStale(order.lifecyclePhase, snapshot.status)
-              ? snapshot.status
-              : null,
-            methodLabel,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        {/* #4526 - the phase badge already names the state; the raw channel status lives in Technical data. */}
+        {methodLabel ? <span className="order-header__phase-note text-muted">{methodLabel}</span> : null}
         <OrderEditedBadge
           edited={order.editedInOpenLinker}
           needsAttention={order.editsNeedAttention}
@@ -242,7 +229,7 @@ export function OrderDetailHeader({
           </strong>
         ) : null}
         {snapshot.paymentStatus ? (
-          <span className="order-header__paid text-muted">
+          <span className={`order-header__paid order-header__paid--${snapshot.paymentStatus}`}>
             {snapshot.paymentStatus === 'paid' ? <span aria-hidden="true">✓ </span> : null}
             {snapshot.paymentStatus === 'paid' && channelName
               ? interpolate(copy.paidOn, { channel: channelName })

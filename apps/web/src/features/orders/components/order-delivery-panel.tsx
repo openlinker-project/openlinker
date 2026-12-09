@@ -253,12 +253,22 @@ export function OrderDeliveryPanel({
   // shipping line. Precedence: source method name → source method id →
   // caller-supplied fallback (shipment-derived carrier/method) → pickup-point
   // name (#1793) → "-".
+  const methodText = shipping?.methodName ?? shipping?.methodId ?? methodFallback ?? pickupPoint?.name ?? '-';
+  // #4526 - a carrier spelled exactly like the method says nothing new: one row carries both.
+  const carrierRepeatsMethod = carrier != null && carrier === methodText;
   items.push({
     id: 'method',
     label: copy.method,
     value: (
       <>
-        {shipping?.methodName ?? shipping?.methodId ?? methodFallback ?? pickupPoint?.name ?? '-'}
+        {carrierRepeatsMethod && deliveryOutcome ? (
+          <span className="order-delivery__carrier">
+            <span>{methodText}</span>
+            <DeliveryOutcomeChip outcome={deliveryOutcome} />
+          </span>
+        ) : (
+          methodText
+        )}
         {edits?.deliveryMethod ? (
           <span className="order-edit-edited" data-testid="order-edit-method-original">
             {interpolate(copy.edited.method, {
@@ -281,7 +291,7 @@ export function OrderDeliveryPanel({
   // carrier still surfaces here, so the panel always answers "how is this
   // shipping?" without duplicating a Method row. The mapping-aware outcome chip
   // (#1793) sits alongside the carrier name when the caller derived one.
-  items.push({
+  if (!carrierRepeatsMethod) items.push({
     id: 'carrier',
     label: copy.carrier,
     value: deliveryOutcome ? (
@@ -308,6 +318,23 @@ export function OrderDeliveryPanel({
         ? 'Paczkomat'
         : undefined;
 
+  if (pickupPoint) {
+    // #4526 - a fact row like the rest of the card, not a box inside it.
+    items.push({
+      id: 'pickup',
+      label: pickupKindLabel ?? copy.pickup.label,
+      value: (
+        <span className="order-delivery__pickup-row">
+          <span className="mono-text">{pickupPoint.id}</span>
+          <span className="order-delivery__pickup-caption text-muted">
+            {pickupPoint.description ? `${pickupPoint.description} · ` : ''}
+            {pickupCaption}
+          </span>
+        </span>
+      ),
+    });
+  }
+
   return (
     <section className="detail-section order-delivery" aria-label={copy.title}>
       <h3 className="detail-section__title">{copy.title}</h3>
@@ -327,18 +354,6 @@ export function OrderDeliveryPanel({
               ) : undefined
             }
           />
-        ) : null}
-        {pickupPoint ? (
-          <div className="order-delivery__pickup">
-            <div className="order-delivery__pickup-code mono-text">
-              {pickupKindLabel ? `${pickupKindLabel} ` : ''}
-              {pickupPoint.id}
-            </div>
-            <div className="order-delivery__pickup-caption text-muted">
-              {pickupPoint.description ? `${pickupPoint.description} · ` : ''}
-              {pickupCaption}
-            </div>
-          </div>
         ) : null}
       </div>
     </section>

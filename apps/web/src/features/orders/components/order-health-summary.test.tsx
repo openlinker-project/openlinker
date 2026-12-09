@@ -20,7 +20,7 @@ const DESTINATION_ROUTING_PARTIAL_SYNC_HINT = ROUTING_COPY.partialSyncHint;
 
 afterEach(cleanup);
 
-const base = { syncStatus: [], fulfillment: 'not-shipped' as const, itemCount: 1 };
+const base = { syncStatus: [], fulfillment: 'not-shipped' as const };
 
 describe('OrderHealthSummary - an order with no destination rows', () => {
   it('should say handled in OpenLinker when the order has live pack-bench work', () => {
@@ -69,7 +69,6 @@ const renderSummary = (
     <OrderHealthSummary
       syncStatus={syncStatus}
       fulfillment="not-shipped"
-      itemCount={1}
       destinationRoutingBlockReason={destinationRoutingBlockReason}
     />
   );

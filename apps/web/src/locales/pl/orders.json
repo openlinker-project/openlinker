@@ -860,17 +860,9 @@
     "blockedUntilSync": "Zablokowane do udanej synchronizacji",
     "checking": "Sprawdzanie…",
     "fulfilment": "Realizacja",
-    "items": {
-      "few": "{n} pozycje · ceny ze źródła",
-      "many": "{n} pozycji · ceny ze źródła",
-      "one": "{n} pozycja · ceny ze źródła",
-      "other": "{n} pozycji · ceny ze źródła"
-    },
     "noDestinationsConfigured": "Nie skonfigurowano kanałów docelowych",
-    "noLineItems": "Brak pozycji",
     "noShippingDestination": "Brak celu wysyłki",
-    "sync": "Synchro.",
-    "total": "Razem"
+    "sync": "Synchro."
   },
   "hiddenBadge": {
     "label": "Ukryte",
@@ -1657,6 +1649,7 @@
     "method": "Metoda",
     "pickup": {
       "buyerSelectedVia": "wybrane przez kupującego w {provider}",
+      "label": "Punkt odbioru",
       "operatorSelected": "wybrane przez operatora"
     },
     "shipTo": "Wysyłka do",

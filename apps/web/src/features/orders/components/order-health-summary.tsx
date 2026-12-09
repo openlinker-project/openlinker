@@ -1,9 +1,9 @@
 /**
  * Order Health Summary
  *
- * Derived three-cell health strip for the order-detail page (#924): Sync (from
- * per-destination `syncStatus`), Fulfillment (from the shipments query +
- * shipping capability), and Total (from the parsed snapshot totals). Pure
+ * Derived two-cell health strip for the order-detail page (#924): Sync (from
+ * per-destination `syncStatus`) and Fulfillment (from the shipments query +
+ * shipping capability). The total lives in the header (#4526). Pure
  * presentation over values derived in `../lib/order-health`.
  *
  * @module apps/web/src/features/orders/components
@@ -11,9 +11,8 @@
 import type { ReactElement } from 'react';
 
 import { ConnectionEntityLabel } from '../../connections';
-import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { useMessages } from '../../../shared/i18n';
 import type { OrderHandledInOpenLinker, OrderSyncStatus } from '../api/orders.types';
-import type { ParsedOrderTotals } from '../api/order-snapshot.schema';
 import {
   fulfillmentLabel,
   rollupSyncStatus,
@@ -26,8 +25,6 @@ import { isHandledInOpenLinker } from '../lib/handled-in-openlinker';
 interface OrderHealthSummaryProps {
   syncStatus: OrderSyncStatus[];
   fulfillment: FulfillmentState;
-  totals?: ParsedOrderTotals;
-  itemCount: number;
   /** First failed destination — rendered as the Sync cell hint. */
   failedDestinationId?: string | null;
   /** Shipping capability / shipments still resolving — show a neutral placeholder. */
@@ -50,8 +47,6 @@ interface OrderHealthSummaryProps {
 export function OrderHealthSummary({
   syncStatus,
   fulfillment,
-  totals,
-  itemCount,
   failedDestinationId,
   fulfillmentPending = false,
   destinationRoutingBlockReason,
@@ -59,8 +54,6 @@ export function OrderHealthSummary({
 }: OrderHealthSummaryProps): ReactElement {
   const orders = useMessages('orders');
   const copy = orders.healthSummary;
-  const plural = usePlural();
-  const { money } = useFormat();
   const rollup = rollupSyncStatus(syncStatus);
   const alarm = rollup.failed > 0;
   const routingHint = resolveDestinationRoutingSyncHint(
@@ -114,15 +107,6 @@ export function OrderHealthSummary({
         {fulfillmentHint ? <div className="order-health__hint">{fulfillmentHint}</div> : null}
       </div>
 
-      <div className="order-health__cell">
-        <div className="order-health__k">{copy.total}</div>
-        <div className="order-health__v mono-text tabular">
-          {totals ? money(totals.total, totals.currency) : '—'}
-        </div>
-        <div className="order-health__hint">
-          {itemCount > 0 ? plural(itemCount, copy.items) : copy.noLineItems}
-        </div>
-      </div>
     </div>
   );
 }

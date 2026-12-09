@@ -658,15 +658,6 @@ export function OrderDetailPage(): ReactElement {
           },
         ]
       : []),
-    // Buyer tax id (#2599/#3180) — appended last, and rendered UNCONDITIONALLY:
-    // the column carries three answers and two of them ("asserted none" vs
-    // "not asserted") are easy to confuse, so the row is never omitted the way
-    // an absent optional fact elsewhere in this list is.
-    {
-      id: 'buyerTaxId',
-      label: summary.buyerTaxId,
-      value: <OrderBuyerTaxIdValue buyerTaxId={order.buyerTaxId} />,
-    },
   ];
 
 
@@ -709,6 +700,8 @@ export function OrderDetailPage(): ReactElement {
   // Packing and hold always live on Overview (#4378).
   const packingPanels = (
     <>
+          {/* #4526 - packing and hold are two lines of one card: what the operator does to the order. */}
+          <section className="order-detail__work-card">
           {/* Packing is a fact about EVERY order, so this sits in the always
               rendered overview rather than inside the capability-gated
               shipment panel — an order with no shipping-capable connection
@@ -752,6 +745,7 @@ export function OrderDetailPage(): ReactElement {
             activeHold={order.activeHold}
             holdHistory={order.holdHistory}
           />
+          </section>
 
       {/* #2411 — work-grain holds. Full width and BELOW the grid: a routed
           order can carry several fulfilment tasks, each with its own lines and
@@ -1167,8 +1161,6 @@ export function OrderDetailPage(): ReactElement {
         <OrderHealthSummary
           syncStatus={order.syncStatus}
           fulfillment={fulfillment}
-          totals={snapshot.totals}
-          itemCount={snapshot.items.length}
           failedDestinationId={failedDestinations[0]?.destinationConnectionId ?? null}
           fulfillmentPending={connectionsQuery.isLoading || shipmentsQuery.isLoading}
           destinationRoutingBlockReason={order.destinationRoutingBlockReason}
@@ -1196,11 +1188,6 @@ export function OrderDetailPage(): ReactElement {
           <div className="order-detail__overview-main">
           {/* #4526 - who bought it first, then what was bought. */}
           <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
-
-          <section className="detail-section">
-            <h3 className="detail-section__title">{summary.title}</h3>
-            <KeyValueList items={summaryItems} />
-          </section>
 
           {/* #3963 - did a payment that arrived after the shops got the order reach them? */}
           <OrderPaymentPanel
@@ -1251,6 +1238,12 @@ export function OrderDetailPage(): ReactElement {
                 {copy.salesDocumentBox.open}
               </Button>
             </div>
+            {/* Buyer tax id (#2599/#3180, #4526): it decides receipt or invoice, so it sits beside the
+                document, and always renders - "asserted none" and "not asserted" are easy to confuse. */}
+            <p className="order-detail__doc-box-tax">
+              <span className="text-muted">{summary.buyerTaxId}</span>
+              <OrderBuyerTaxIdValue buyerTaxId={order.buyerTaxId} />
+            </p>
           </section>
           </div>
         </div>
@@ -1378,6 +1371,11 @@ export function OrderDetailPage(): ReactElement {
       <TabsContent value="technical" forceMount className="order-detail__tab">
         {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
         <div ref={setTechnicalSlot} />
+          {/* #4526 - ids and processing clocks: reference data, kept off the Overview. */}
+          <section className="detail-section">
+            <h3 className="detail-section__title">{summary.title}</h3>
+            <KeyValueList items={summaryItems} />
+          </section>
           <section className="detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0

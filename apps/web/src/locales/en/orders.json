@@ -806,15 +806,9 @@
     "blockedUntilSync": "Blocked until sync succeeds",
     "checking": "Checking…",
     "fulfilment": "Fulfilment",
-    "items": {
-      "one": "{n} item · source-priced",
-      "other": "{n} items · source-priced"
-    },
     "noDestinationsConfigured": "No destinations configured",
-    "noLineItems": "No line items",
     "noShippingDestination": "No shipping destination",
-    "sync": "Sync",
-    "total": "Total"
+    "sync": "Sync"
   },
   "hiddenBadge": {
     "label": "Hidden",
@@ -1573,6 +1567,7 @@
     "method": "Method",
     "pickup": {
       "buyerSelectedVia": "buyer-selected via {provider}",
+      "label": "Pickup point",
       "operatorSelected": "operator-selected"
     },
     "shipTo": "Ship to",

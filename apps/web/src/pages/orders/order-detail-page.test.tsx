@@ -336,11 +336,11 @@ describe('OrderDetailPage', () => {
 
       renderDetail(api);
 
-      expect(await screen.findByText('Carrier')).toBeInTheDocument();
-      // Appears three times: the "Method" field, the "Carrier" field's fallback
-      // to the same value (no shipment record exists for this order) and the
-      // header's delivery line. The Shipping tab and its method row are gone.
-      expect(screen.getAllByText('InPost Paczkomat').length).toBe(3);
+      expect(await screen.findByText('Method')).toBeInTheDocument();
+      expect(screen.queryByText('Carrier')).toBeNull();
+      // Appears twice: the "Method" field (a carrier spelled the same folds into it, #4526)
+      // and the header's delivery line.
+      expect(screen.getAllByText('InPost Paczkomat').length).toBe(2);
     });
 
     it('renders "-" for carrier when neither a shipment nor a delivery method is present', async () => {
@@ -844,7 +844,7 @@ describe('OrderDetailPage — the returns panel (#2640)', () => {
   });
 });
 
-describe('OrderDetailPage — buyer tax id in the Summary block (#3180)', () => {
+describe('OrderDetailPage — buyer tax id beside the sales document (#3180, #4526)', () => {
   afterEach(cleanup);
 
   it('renders the id verbatim on the "order-buyer-tax-id" hook when present', async () => {

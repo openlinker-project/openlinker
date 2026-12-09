@@ -1050,7 +1050,6 @@
   "orders:healthSummary.awaitingDispatch": 28,
   "orders:healthSummary.fulfilment": 16,
   "orders:healthSummary.sync": 10,
-  "orders:healthSummary.total": 10,
   "orders:listColumns.channel": 12,
   "orders:listColumns.customer": 13,
   "orders:listColumns.money": 10,

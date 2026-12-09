@@ -44,7 +44,7 @@ export function OrderProgressLine({ input }: { input: OrderProgressInput }): Rea
       key: 'placed',
       label: copy.placed,
       detail: input.placedAt ? (
-        <TimeDisplay iso={input.placedAt} format="datetime" className="mono-text tabular" />
+        <TimeDisplay iso={input.placedAt} format="datetime" className="tabular" />
       ) : null,
     },
     { key: 'paid', label: copy.paid, detail: null },
@@ -60,7 +60,7 @@ export function OrderProgressLine({ input }: { input: OrderProgressInput }): Rea
       key: 'packed',
       label: copy.packed,
       detail: input.packedAt ? (
-        <TimeDisplay iso={input.packedAt} format="datetime" className="mono-text tabular" />
+        <TimeDisplay iso={input.packedAt} format="datetime" className="tabular" />
       ) : null,
     },
     { key: 'shipped', label: copy.shipped, detail: null },

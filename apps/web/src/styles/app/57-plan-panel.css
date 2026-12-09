@@ -1112,56 +1112,73 @@ button.followers-count:focus-visible {
   color: var(--text-primary);
 }
 
-/* Progress: the rail across the card, then three facts split by hairlines. */
+/* Progress (#4526): the pack bench's segmented bar, edge to edge. Each step is a
+   4px segment with its label under it, left aligned; the two facts below share
+   the same six-column grid, so every edge lines up with a segment. */
 .order-detail__tab > .order-detail__progress-card {
   display: grid;
-  gap: 18px;
-  padding: 22px 20px 0;
+  gap: 0;
+  padding: 20px 20px 0;
 }
 .order-detail__progress-card .order-progress {
   padding: 0 !important;
+  column-gap: 6px;
+  row-gap: 14px;
 }
-.order-detail__progress-card .order-progress__step::before {
-  top: 6px;
+.order-detail__progress-card .order-progress__step {
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding-top: 14px;
 }
-.order-detail__progress-card .order-progress__dot {
-  width: 14px;
-  height: 14px;
-  border-width: 2px;
-  font-size: 0;
-  background: var(--bg-shell);
+.order-detail__progress-card .order-progress__step::before,
+.order-detail__progress-card .order-progress__step:first-child::before {
+  display: block;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-subtle);
 }
-.order-detail__progress-card .order-progress__step--done .order-progress__dot {
+.order-detail__progress-card .order-progress__step.order-progress__step--done::before {
   background: var(--status-success);
 }
-.order-detail__progress-card .order-progress__step--current .order-progress__dot {
-  box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+.order-detail__progress-card .order-progress__step.order-progress__step--current::before {
+  background: var(--accent-primary);
+}
+.order-detail__progress-card .order-progress__dot {
+  display: none;
 }
 .order-detail__progress-card .order-progress__label {
-  margin-top: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.order-detail__progress-card .order-progress__step--todo .order-progress__label {
+  font-weight: 500;
 }
 .order-detail__progress-card .order-progress__detail {
-  font-family: var(--font-sans);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .order-detail__progress-card .order-detail__flat {
-  margin: 0 -20px;
+  margin: 18px -20px 0;
+  padding: 0 20px !important;
   border-top: 1px solid var(--border-subtle) !important;
 }
 .order-detail__progress-card .order-health {
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6px;
   margin: 0;
 }
 .order-detail__progress-card .order-health__cell {
-  padding: 14px 20px 16px;
+  padding: 14px 0 16px;
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-}
-.order-detail__progress-card .order-health__cell + .order-health__cell {
-  border-left: 1px solid var(--border-subtle);
 }
 .order-detail__progress-card .order-health__k {
   font-size: 12.5px;
@@ -1177,8 +1194,10 @@ button.followers-count:focus-visible {
   font-size: 12.5px;
 }
 @media (max-width: 767px) {
+  .order-detail__progress-card .order-health {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .order-detail__progress-card .order-health__cell + .order-health__cell {
-    border-left: 0;
     border-top: 1px solid var(--border-subtle);
   }
 }
@@ -1203,10 +1222,140 @@ button.followers-count:focus-visible {
 .order-detail__tab .order-pricing__summary {
   background: transparent;
   padding-bottom: 2px;
+  align-items: start;
+}
+/* Money reads like the bench prints it: sans with even figures. Mono stays for codes. */
+.order-detail__tab .order-pricing :is(.mono-text, .order-totals dd) {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* The product takes the slack; every figure column hugs its content. */
+.order-detail__tab .order-pricing .data-table :is(th, td):first-child {
+  width: 100%;
+}
+.order-detail__tab .order-pricing .data-table :is(th, td):not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+  padding-left: 28px;
+}
+.order-detail__tab .order-pricing .order-line-item__name--link {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.order-detail__tab .order-pricing .order-line-money__sub {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.order-detail__tab .order-pricing .order-totals__row--total dt {
+  font-size: 14px;
+}
+.order-detail__tab .order-pricing .order-totals__row--total dd {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 /* Packing and hold: a state line at the card's reading size, action at its end. */
 .order-detail__tab :is(.order-packed-control, .order-hold-panel) {
   justify-content: space-between;
   font-size: 13.5px;
+}
+
+/* Header, pass 4 (#4526): no coloured top bar unless something is wrong, payment
+   in the tone of its state, status pills at the bench's badge scale. */
+.order-header--card:not([data-accent='error']):not([data-accent='warning']) {
+  border-top: 1px solid var(--border-default);
+}
+.order-header__paid { color: var(--text-muted); }
+.order-header__paid--paid { color: var(--status-success); }
+.order-header__paid--awaiting { color: var(--status-warning); }
+.order-header__status-row .status-badge {
+  min-height: 0;
+  padding: 2px 9px;
+  font-size: 12.5px;
+}
+
+/* The sales document box: the buyer's tax id under the document state. */
+.order-detail__doc-box-tax {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13.5px;
+}
+/* The technical tab's portal slot takes no room until a panel renders into it. */
+.order-detail__tab > div:empty { display: none; }
+
+/* Delivery: the pickup point is a fact row - code, then where and who chose it. */
+.order-delivery__pickup-row { display: grid; gap: 2px; }
+.order-delivery__pickup-row .order-delivery__pickup-caption { font-size: 12.5px; }
+
+/* Packing and hold share one card, split by a hairline (#4526). */
+.order-detail__work-card { display: grid; gap: 0; }
+.order-detail__work-card > :not(:empty) ~ :not(:empty) {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-detail__work-card .detail-section { border: 0; padding: 0; background: transparent; box-shadow: none; }
+/* Status badges inside the order read as words, not mono capitals (bench rule: mono is for codes). */
+.order-detail__tab .status-badge {
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* Shipping and documents: each card carries its own title, so the column headings stay for
+   assistive tech only (#4526). */
+.order-ship-docs__h {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Tabs at the card-title scale: lighter than the cards they open. */
+.order-detail__tab-list .tabs__trigger {
+  font-size: 14px;
+  font-weight: 500;
+}
+.order-detail__tab-list .tabs__trigger[data-state='active'] {
+  font-weight: 600;
+  border-bottom-width: 2px;
+}
+/* Empty notes and returns: a quiet line in the card, not a box with its own heading. */
+.order-detail__tab .state-card {
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+  text-align: left;
+  align-items: flex-start;
+}
+.order-detail__tab .state-card .state-card__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.order-detail__tab .state-card .state-card__message {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+/* A clipped inline-block sits on its bottom edge, which dropped the "cost" prefix below its
+   figure; money in this table never needs the identifier ellipsis. */
+.order-detail__tab .order-pricing .data-table td .mono-text {
+  display: inline;
+  max-width: none;
 }
