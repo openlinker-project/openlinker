@@ -78,12 +78,10 @@ import type { DataTableColumn } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import {
   ConnectionCell,
-  readConnectionEnvironment,
+  toConnectionChipChannel,
   useConnectionsQuery,
   type Connection,
-  type ConnectionChipChannel,
 } from '../../connections';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 import { usePlatforms } from '../../../shared/plugins';
 import { useSalesAnalyticsQuery } from '../hooks/use-sales-analytics-query';
 import { useCoverageByConnectionQuery } from '../hooks/use-coverage-by-connection-query';
@@ -140,26 +138,12 @@ function ChannelIdentity({
       connectionId={row.channel.sourceConnectionId}
       connection={row.connection ?? null}
       loading={connectionsLoading}
-      channel={chipChannelOf(row.connection, platforms)}
+      channel={toConnectionChipChannel(row.connection, platforms)}
       showId={false}
     />
   );
 }
 
-/** The connection pill's channel, as the order and product lists build it (#4526). */
-function chipChannelOf(
-  connection: Connection | undefined,
-  platforms: ReturnType<typeof usePlatforms>,
-): ConnectionChipChannel | undefined {
-  return connection
-    ? {
-        platformType: connection.platformType,
-        label: resolvePlatformLabel(platforms, connection.platformType),
-        shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-        environment: readConnectionEnvironment(connection.config),
-      }
-    : undefined;
-}
 
 
 function ChannelFlags({ row }: { row: ChannelDataRow }): ReactElement | null {

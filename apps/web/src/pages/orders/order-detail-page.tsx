@@ -10,7 +10,7 @@
  *
  * @module apps/web/src/pages/orders
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useIsPackerSession, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
@@ -165,6 +165,11 @@ const SHIP_BY_TONE: Record<ShipByLevel, StatusBadgeTone> = {
   soon: 'warning',
   overdue: 'error',
 };
+
+/** One card on the order page (#4526): the explicit class the page's card styles key on. */
+function OrderDetailCard({ children }: { children: ReactNode }): ReactElement {
+  return <div className="order-detail__card">{children}</div>;
+}
 
 export function OrderDetailPage(): ReactElement {
   const { internalOrderId = '' } = useParams<{ internalOrderId: string }>();
@@ -701,7 +706,7 @@ export function OrderDetailPage(): ReactElement {
   const packingPanels = (
     <>
           {/* #4526 - packing and hold are two lines of one card: what the operator does to the order. */}
-          <section className="order-detail__work-card">
+          <section className="order-detail__card order-detail__work-card">
           {/* Packing is a fact about EVERY order, so this sits in the always
               rendered overview rather than inside the capability-gated
               shipment panel — an order with no shipping-capable connection
@@ -764,15 +769,16 @@ export function OrderDetailPage(): ReactElement {
           panel's DOM once it can render nothing (`hideWhenEmpty`). */}
       {/* #3557 - the routing decision (stuck / resolved / healthy). Read only.
           Not even queried unless routing is on. Namespaced key, as above. */}
-      <RoutingDecisionPanel
-        key={`routing-decision:${order.internalOrderId}`}
-        internalOrderId={order.internalOrderId}
-        orderBlockReason={order.fulfillmentBlockReason}
-        enabled={omsRouting === 'on'}
-      />
+      <OrderDetailCard key={`routing-decision:${order.internalOrderId}`}>
+        <RoutingDecisionPanel
+          internalOrderId={order.internalOrderId}
+          orderBlockReason={order.fulfillmentBlockReason}
+          enabled={omsRouting === 'on'}
+        />
+      </OrderDetailCard>
 
+      <OrderDetailCard key={`fulfilment-tasks:${order.internalOrderId}`}>
       <OrderFulfillmentTasksPanel
-        key={`fulfilment-tasks:${order.internalOrderId}`}
         internalOrderId={internalOrderId}
         hideWhenEmpty={omsRouting !== 'on'}
         ownShopSkip={
@@ -785,6 +791,7 @@ export function OrderDetailPage(): ReactElement {
             : null
         }
       />
+      </OrderDetailCard>
 
     </>
   );
@@ -1155,7 +1162,7 @@ export function OrderDetailPage(): ReactElement {
       <TabsContent value="overview" forceMount className="order-detail__tab">
         {/* #4526 - where the order is: the rail alone. Sync detail lives on Technical data,
             and the rail already says whether it shipped. */}
-        <section className="order-detail__progress-card" aria-label={copy.tabs.overview}>
+        <section className="order-detail__card order-detail__progress-card" aria-label={copy.tabs.overview}>
         <OrderProgressLine
           input={{
             placedAt: snapshot.placedAt ?? null,
@@ -1170,7 +1177,7 @@ export function OrderDetailPage(): ReactElement {
         />
         </section>
         {snapshot.items.length > 0 || snapshot.totals ? (
-        <section className="detail-section">
+        <section className="order-detail__card detail-section">
           <h3 className="detail-section__title">{copy.pricingTitle}</h3>
           <OrderPricingPanel
             items={snapshot.items}
@@ -1188,19 +1195,24 @@ export function OrderDetailPage(): ReactElement {
         <div className="order-detail__overview-grid" data-tour="order-detail">
           <div className="order-detail__overview-main">
           {/* #4526 - who bought it first, then what was bought. */}
-          <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+          <OrderDetailCard>
+            <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+          </OrderDetailCard>
 
           {/* #3963 - did a payment that arrived after the shops got the order reach them? */}
-          <OrderPaymentPanel
-            internalOrderId={order.internalOrderId}
-            entries={order.paymentWriteback ?? []}
-            sourceName={cancelSourceName}
-            amountLabel={cancelTotalLabel}
-          />
+          <OrderDetailCard>
+            <OrderPaymentPanel
+              internalOrderId={order.internalOrderId}
+              entries={order.paymentWriteback ?? []}
+              sourceName={cancelSourceName}
+              amountLabel={cancelTotalLabel}
+            />
+          </OrderDetailCard>
           {/* #4526 - packing and hold are what the operator does to the order, beside its facts. */}
           {packingPanels}
           </div>
           <div className="order-detail__overview-side">
+          <OrderDetailCard>
           <OrderDeliveryPanel
             shippingAddress={snapshot.shippingAddress}
             shipping={snapshot.shipping}
@@ -1218,10 +1230,11 @@ export function OrderDetailPage(): ReactElement {
             edits={order.edits}
             channelName={cancelSourceName}
           />
+          </OrderDetailCard>
 
           {/* #4526 - the sales document at a glance; the full panel stays on
               Shipping and documents, one click away. */}
-          <section className="detail-section order-detail__doc-box" data-testid="order-overview-sales-document">
+          <section className="order-detail__card detail-section order-detail__doc-box" data-testid="order-overview-sales-document">
             <h3 className="detail-section__title">{copy.salesDocumentBox.title}</h3>
             <div className="order-detail__doc-box-body">
               <SalesDocumentCell
@@ -1308,17 +1321,16 @@ export function OrderDetailPage(): ReactElement {
           and keyed per order: an absent panel would read as "this order cannot
           have returns", which is a fourth wrong answer beside the three the
           panel itself distinguishes (failed / unreadable / confirmed-empty). */}
-      <OrderReturnsPanel
-        key={order.internalOrderId}
-        internalOrderId={internalOrderId}
-      />
+      <OrderDetailCard>
+        <OrderReturnsPanel key={order.internalOrderId} internalOrderId={internalOrderId} />
+      </OrderDetailCard>
 
       </TabsContent>
 
       <TabsContent value="notes" forceMount className="order-detail__tab">
           {/* #3531/#3533 - notes are a fact about every order, independent of
               which integration it came through. Their own tab since #4526. */}
-          <div id="order-notes" tabIndex={-1}>
+          <div id="order-notes" className="order-detail__card" tabIndex={-1}>
             <OrderNotesPanel
               key={order.internalOrderId}
               internalOrderId={internalOrderId}
@@ -1329,7 +1341,7 @@ export function OrderDetailPage(): ReactElement {
 
       <TabsContent value="history" forceMount className="order-detail__tab">
 
-      <section className="detail-section">
+      <section className="order-detail__card detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
         <OrderActivityTimeline
           createdAt={order.createdAt}
@@ -1371,13 +1383,13 @@ export function OrderDetailPage(): ReactElement {
 
       <TabsContent value="technical" forceMount className="order-detail__tab">
         {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
-        <div ref={setTechnicalSlot} />
+        <div ref={setTechnicalSlot} className="order-detail__card" />
           {/* #4526 - ids and processing clocks: reference data, kept off the Overview. */}
-          <section className="detail-section">
+          <section className="order-detail__card detail-section">
             <h3 className="detail-section__title">{summary.title}</h3>
             <KeyValueList items={summaryItems} />
           </section>
-          <section className="detail-section">
+          <section className="order-detail__card detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0
                 ? interpolate(copy.syncStatus.titleWithCount, {
@@ -1437,7 +1449,7 @@ export function OrderDetailPage(): ReactElement {
         </p>
       ) : null}
 
-      <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
+      <section className="order-detail__card detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
       </TabsContent>

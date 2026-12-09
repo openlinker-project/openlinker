@@ -740,8 +740,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
   }
 }
 
-/* Order detail: the closed "Technical data" section at the bottom of History (#4379). */
-
 /* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
 .shipping-notice { display: grid; gap: 8px; }
 .bench-closed__cols .shipping-notice__title { margin-bottom: 8px; line-height: 1.5; }

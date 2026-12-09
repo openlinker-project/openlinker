@@ -35,11 +35,10 @@ import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import {
   ConnectionCell,
-  readConnectionEnvironment,
+  toConnectionChipChannel,
   useConnectionsQuery,
 } from '../../features/connections';
 import type { Connection, ConnectionChipChannel } from '../../features/connections';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { useCustomerRowsQuery } from '../../features/customers/hooks/use-customers-query';
 import { useCustomersTotal } from '../../features/customers/hooks/use-customers-total';
@@ -157,14 +156,7 @@ export function CustomersListPage(): ReactElement {
   const channelOf = useMemo(
     () =>
       (connection: Connection | undefined): ConnectionChipChannel | undefined =>
-        connection
-          ? {
-              platformType: connection.platformType,
-              label: resolvePlatformLabel(platforms, connection.platformType),
-              shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-              environment: readConnectionEnvironment(connection.config),
-            }
-          : undefined,
+        toConnectionChipChannel(connection, platforms),
     [platforms]
   );
 

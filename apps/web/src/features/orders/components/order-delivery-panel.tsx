@@ -25,6 +25,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
+import { pickupPointKindLabel } from '../lib/pickup-point-kind';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
@@ -311,12 +312,7 @@ export function OrderDeliveryPanel({
 
   // Point-kind label (#1433) — Paczkomat (apm) vs PaczkoPunkt (pop). Absent
   // pointType falls back to no kind label (pre-#1433 behaviour).
-  const pickupKindLabel =
-    pickupPoint?.pointType === 'pop'
-      ? 'PaczkoPunkt'
-      : pickupPoint?.pointType === 'apm'
-        ? 'Paczkomat'
-        : undefined;
+  const pickupKindLabel = pickupPointKindLabel(pickupPoint?.pointType) ?? undefined;
 
   if (pickupPoint) {
     // #4526 - a fact row like the rest of the card, not a box inside it.

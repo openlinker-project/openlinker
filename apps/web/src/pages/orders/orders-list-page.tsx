@@ -141,6 +141,7 @@ import {
   paymentBlocksDispatch,
   selectOrderPeekNextKind,
 } from '../../features/orders/lib/order-peek-next';
+import { pickupPointKindLabel } from '../../features/orders/lib/pickup-point-kind';
 import { OrderShipmentPopover } from '../../features/orders/components/order-shipment-popover';
 import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
@@ -1599,7 +1600,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   function renderShipmentPopover(order: OrderRecord, carrier: string): ReactElement {
     const parsed = parsedFor(order);
     const point = parsed.pickupPoint;
-    const pointKind = point?.pointType === 'pop' ? 'PaczkoPunkt' : point?.pointType === 'apm' ? 'Paczkomat' : null;
+    const pointKind = pickupPointKindLabel(point?.pointType);
     const due = order.dispatchByAt ?? null;
     const dueView = formatShipBy(due);
     const pop = orders.shipmentPopover;
@@ -1722,7 +1723,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const place = shipTo ? [shipTo.city, shipTo.country].filter(Boolean).join(', ') : '';
     const carrier = carrierFor(order);
     const point = parsed.pickupPoint;
-    const pointKind = point?.pointType === 'pop' ? 'PaczkoPunkt' : point?.pointType === 'apm' ? 'Paczkomat' : null;
+    const pointKind = pickupPointKindLabel(point?.pointType);
     const due = order.dispatchByAt ?? null;
     const unpaid = paymentBlocksDispatch(parsed.paymentStatus);
     const rows: FactRow[] = [

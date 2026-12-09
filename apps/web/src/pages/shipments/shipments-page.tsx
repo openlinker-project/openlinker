@@ -40,10 +40,9 @@ import { useConnectionsQuery } from '../../features/connections/hooks/use-connec
 import {
   ConnectionCell,
   ConnectionFold,
-  readConnectionEnvironment,
+  toConnectionChipChannel,
 } from '../../features/connections';
 import type { ConnectionChipChannel } from '../../features/connections';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { CustomerEntityLabel } from '../../features/customers/components/CustomerEntityLabel';
 import { OrderIdentityCell } from '../../features/orders';
@@ -256,17 +255,8 @@ export function ShipmentsPage(): ReactElement {
 
     // The connection pill, as on the products and customers lists (#4526). Only for
     // a connection the batched read resolved: an unknown one keeps the plain label.
-    const channelOf = (s: Shipment): ConnectionChipChannel | undefined => {
-      const connection = connectionsById.get(s.connectionId);
-      return connection
-        ? {
-            platformType: connection.platformType,
-            label: resolvePlatformLabel(platforms, connection.platformType),
-            shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-            environment: readConnectionEnvironment(connection.config),
-          }
-        : undefined;
-    };
+    const channelOf = (s: Shipment): ConnectionChipChannel | undefined =>
+      toConnectionChipChannel(connectionsById.get(s.connectionId), platforms);
 
     // Processor with the method (and Paczkomat) folded under it (#4044): one
     // question, "who ships this and how", in one cell.

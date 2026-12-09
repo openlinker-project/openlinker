@@ -14,12 +14,9 @@ import { EmptyValue } from '@openlinker/ui';
 import { useFormat, useMessages } from '../../../shared/i18n';
 import {
   ConnectionCell,
-  readConnectionEnvironment,
+  toConnectionChipChannel,
   useConnectionsQuery,
-  type Connection,
-  type ConnectionChipChannel,
 } from '../../connections';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 import { usePlatforms } from '../../../shared/plugins';
 import type {
   MarginChannel,
@@ -119,7 +116,7 @@ export function MarginByChannelTable({
                     connectionId={channel.sourceConnectionId}
                     connection={connection ?? null}
                     loading={connectionsQuery.isLoading}
-                    channel={chipChannelOf(connection, platforms)}
+                    channel={toConnectionChipChannel(connection, platforms)}
                     showId={false}
                   />
                 </td>
@@ -208,17 +205,3 @@ export function MarginByProductTable({ items, currency }: MarginByProductTablePr
   );
 }
 
-/** The connection pill's channel, as the order and product lists build it (#4526). */
-function chipChannelOf(
-  connection: Connection | undefined,
-  platforms: ReturnType<typeof usePlatforms>,
-): ConnectionChipChannel | undefined {
-  return connection
-    ? {
-        platformType: connection.platformType,
-        label: resolvePlatformLabel(platforms, connection.platformType),
-        shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-        environment: readConnectionEnvironment(connection.config),
-      }
-    : undefined;
-}
