@@ -135,6 +135,7 @@ import { OrderListFilterBar } from '../../features/orders/components/order-list-
 import { OrderStatusTabs } from '../../features/orders/components/order-status-tabs';
 import { OrderAttentionSummary } from '../../features/orders/components/order-attention-summary';
 import { OrderPeek, type OrderPeekView } from '../../features/orders/components/order-peek';
+import { PAYMENT_BLOCKS_DISPATCH } from '../../features/orders/components/shipment-action-buttons';
 import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
   describeOrderFilterScope,
@@ -703,6 +704,8 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         order.fulfillmentState === 'not-shipped' &&
         parsed.status !== 'cancelled' &&
         !isHandledInOpenLinker(order) &&
+        // #4526 - the shipping card refuses a label while payment blocks dispatch (#928).
+        !(parsed.paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(parsed.paymentStatus)) &&
         hasLiveOlCarrierRoute(order.deliveryResolution);
       return can ? `/orders/${order.internalOrderId}#shipment` : undefined;
     },
@@ -1546,12 +1549,16 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const sourceShort = sourcePlatform
       ? resolvePlatformShortLabel(platforms, sourcePlatform)
       : undefined;
-    const destPlatform = order.syncStatus[0]
-      ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-      : undefined;
-    const destination = isHandledInOpenLinker(order)
-      ? orders.handledInOpenLinker.channelDestination
-      : channelLabel(destPlatform);
+    // #4526 - who and where it ships, in one line: name · city, country.
+    const shipTo = parsed.shippingAddress;
+    const customerLine = shipTo
+      ? [
+          [shipTo.firstName, shipTo.lastName].filter(Boolean).join(' ').trim() || shipTo.company || null,
+          [shipTo.city, shipTo.country].filter(Boolean).join(', ') || null,
+        ]
+          .filter((part): part is string => Boolean(part))
+          .join(' · ')
+      : '';
     const pay = paymentBadge(parsed.paymentStatus, orders);
     const carrier = carrierFor(order);
     return {
@@ -1565,7 +1572,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           channel={sourceChipChannel(order.sourceConnectionId, sourceLabel)}
         />
       ) : null,
-      destination,
       placed: parsed.placedAt ? (
         <TimeDisplay iso={parsed.placedAt} format="datetime" />
       ) : undefined,
@@ -1584,7 +1590,23 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           {carrier ? <span className="text-muted orders-cell-sub">{carrier}</span> : null}
         </>
       ),
-      money: renderMoneyBadges(order),
+      customer: customerLine || '-',
+      // The payment badge is the header's; the document row carries the document alone.
+      document: (
+        <>
+          <SalesDocumentCell
+            internalOrderId={order.internalOrderId}
+            view={order.salesDocument}
+            layout="row"
+            hasIssuingCapability={hasIssuingCapability}
+            connectionNames={connectionNames}
+          />
+          {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
+          <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
+          <WarehouseReleaseBadge invoice={parsed.invoice} />
+        </>
+      ),
+      hasOpenReturn: order.openReturn != null,
       generateLabelHref: labelHrefFor(order),
       channelUrl:
         parsed.sourceExternalUrl && isSafeHttpUrl(parsed.sourceExternalUrl)
@@ -1596,25 +1618,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           order={order}
           thumbLabel={(sourceShort ?? sourceLabel ?? '').slice(0, 1)}
           onOpenProduct={setProductPeekId}
-          glance={{
-            channel: sourceLabel ? (
-              <ConnectionChip
-                connectionId={order.sourceConnectionId}
-                name={connectionNames.get(order.sourceConnectionId) ?? null}
-                loading={connectionsQuery.isLoading}
-                channel={sourceChipChannel(order.sourceConnectionId, sourceLabel)}
-              />
-            ) : null,
-            document: (
-              <SalesDocumentCell
-                internalOrderId={order.internalOrderId}
-                view={order.salesDocument}
-                layout="row"
-                hasIssuingCapability={hasIssuingCapability}
-                connectionNames={connectionNames}
-              />
-            ),
-          }}
         />
       ),
     };

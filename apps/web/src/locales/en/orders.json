@@ -2729,10 +2729,8 @@
     "shopsLabel": "Payment in each shop"
   },
   "peek": {
-    "billing": "Billing",
     "columns": {
       "open": "Open product",
-      "price": "Price",
       "product": "Product",
       "quantity": "Qty",
       "total": "Total"
@@ -2742,27 +2740,26 @@
     "description": "Order summary. Use the arrow keys or J and K to move between orders.",
     "details": "Details",
     "detailsAria": "Open details for order {ref}",
+    "document": "Document",
     "generateLabel": "Generate label",
-    "glance": {
-      "channel": "Channel",
-      "customer": "Customer",
-      "document": "Document",
-      "shipTo": "Ship by"
-    },
-    "invoice": "Invoice",
-    "itemPrice": "{quantity} × {price}",
     "itemUnmapped": "Not linked to a catalogue product yet",
     "items": "Items",
     "kicker": "Order",
-    "money": "Money",
+    "links": {
+      "document": "Invoice or receipt",
+      "history": "History",
+      "notes": "Notes",
+      "overview": "Addresses and payment",
+      "returns": "Returns",
+      "shipping": "Shipment and label",
+      "technical": "Technical data"
+    },
+    "more": "More on the order page",
     "openOrder": "Open order",
     "openProduct": "Open product {name}",
-    "reference": "Order reference",
-    "shipBy": "Ship-by",
     "shipment": "Shipment",
     "stateAria": "Order state",
     "status": "Status",
-    "synced": "Synced to OpenLinker",
     "viewOn": "View on {channel}"
   },
   "refundConfirmation": {

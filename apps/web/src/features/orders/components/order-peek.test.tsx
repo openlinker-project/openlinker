@@ -15,7 +15,8 @@ const VIEW: OrderPeekView = {
   source: 'Allegro',
   status: null,
   shipment: null,
-  money: null,
+  customer: null,
+  document: null,
   detail: <input aria-label="note field" />,
 };
 

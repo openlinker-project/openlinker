@@ -2881,10 +2881,8 @@
     "shopsLabel": "Płatność w każdym sklepie"
   },
   "peek": {
-    "billing": "Rozliczenie",
     "columns": {
       "open": "Otwórz produkt",
-      "price": "Cena",
       "product": "Produkt",
       "quantity": "Ilość",
       "total": "Razem"
@@ -2894,27 +2892,26 @@
     "description": "Podsumowanie zamówienia. Strzałki albo J i K przechodzą między zamówieniami.",
     "details": "Szczegóły",
     "detailsAria": "Otwórz szczegóły zamówienia {ref}",
+    "document": "Dokument",
     "generateLabel": "Wygeneruj etykietę",
-    "glance": {
-      "channel": "Kanał",
-      "customer": "Klient",
-      "document": "Dokument",
-      "shipTo": "Termin wysyłki"
-    },
-    "invoice": "Faktura",
-    "itemPrice": "{quantity} × {price}",
     "itemUnmapped": "Jeszcze niepowiązany z produktem z katalogu",
     "items": "Pozycje",
     "kicker": "Zamówienie",
-    "money": "Płatność",
+    "links": {
+      "document": "Faktura lub paragon",
+      "history": "Historia",
+      "notes": "Notatki",
+      "overview": "Adresy i płatność",
+      "returns": "Zwroty",
+      "shipping": "Przesyłka i etykieta",
+      "technical": "Dane techniczne"
+    },
+    "more": "Więcej na stronie zamówienia",
     "openOrder": "Otwórz zamówienie",
     "openProduct": "Otwórz produkt {name}",
-    "reference": "Numer zamówienia",
-    "shipBy": "Termin wysyłki",
     "shipment": "Przesyłka",
     "stateAria": "Stan zamówienia",
     "status": "Status",
-    "synced": "Zsynchronizowano z OpenLinker",
     "viewOn": "Zobacz w {channel}"
   },
   "refundConfirmation": {

@@ -1,19 +1,17 @@
 /**
  * OrderPeekDetail (#4026)
  *
- * The lower half of the order peek: the buyer note, the items and the
- * addresses and dates. It carries the facts the old expanded row carried
- * (`OrderRowDetail`), laid out for a side panel: a note callout, the items as
- * a table (a mapped line opens its product's peek) and the addresses and dates
- * as a key-value table - the same primitives the product peek uses.
+ * The lower half of the order peek: the buyer note and the items (a mapped
+ * line opens its product's peek). Addresses, dates and references are the
+ * order page's - the peek links there instead of repeating them (#4526).
  *
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { CopyableId, DataTable, KeyValueList, ProductThumbnail, TimeDisplay } from '@openlinker/ui';
+import { DataTable, ProductThumbnail } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { productImageProxyPath, VariantThumbnail } from '../../products';
-import { parseOrderSnapshot, type ParsedAddress } from '../api/order-snapshot.schema';
+import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import type { OrderBundleComponent } from '../api/orders.types';
 import { GiftLineTag, OrderGiftAttention } from '../../gifts';
 import { useOrderQuery } from '../hooks/use-order-query';
@@ -26,29 +24,10 @@ type PeekRow =
   | { kind: 'item'; id: string; item: ParsedItem }
   | { kind: 'component'; id: string; component: OrderBundleComponent };
 import type { OrderRecord } from '../api/orders.types';
-import { invoiceBadge } from '../lib/order-row';
 import { getBcp47Locale, interpolate, useLocale, useMessages } from '../../../shared/i18n';
 import { OrderRowBuyerNote } from './order-row-buyer-note';
 
 const EMPTY = '-';
-
-function addressLines(address: ParsedAddress | undefined): ReactNode {
-  if (!address) return EMPTY;
-  const name = [address.firstName, address.lastName].filter(Boolean).join(' ').trim();
-  const lines = [
-    name || address.company || null,
-    address.address1,
-    address.address2 || null,
-    [address.postalCode, address.city].filter(Boolean).join(' ').trim() || null,
-    address.country,
-  ].filter((line): line is string => Boolean(line && line.length > 0));
-  if (lines.length === 0) return EMPTY;
-  return lines.map((line, index) => (
-    <span key={index} className="peek-panel__line">
-      {line}
-    </span>
-  ));
-}
 
 export interface OrderPeekDetailProps {
   order: OrderRecord;
@@ -59,15 +38,9 @@ export interface OrderPeekDetailProps {
    * top of the order peek, and a feature may not import a page.
    */
   onOpenProduct?: (productId: string) => void;
-  /**
-   * The mockup's first block: who, where, by when, and the document (#3935).
-   * The page supplies the channel chip and the document cell, the same
-   * renderers the row uses, so the peek and the row cannot disagree.
-   */
-  glance?: { channel: ReactNode; document: ReactNode };
 }
 
-export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: OrderPeekDetailProps): ReactElement {
+export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekDetailProps): ReactElement {
   const COPY = useMessages('orders').peek;
   const buyerNote = useMessages('orders').buyerNote;
   const parsed = parseOrderSnapshot(order.orderSnapshot);
@@ -79,8 +52,6 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: Or
       : amount.toFixed(2);
 
   const bundleCopy = useBundleMessages('bundles');
-  const buyerName =
-    [parsed.shippingAddress?.firstName, parsed.shippingAddress?.lastName].filter(Boolean).join(' ') || null;
   // The bundle components are frozen on the order and arrive with the detail read
   // only; the list row says whether there is anything to fetch (#3935).
   const detail = useOrderQuery(order.hasBundle === true ? order.internalOrderId : '');
@@ -149,23 +120,14 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: Or
       cell: (row) => <span className="tabular">{row.kind === 'component' ? row.component.quantity : row.item.quantity}</span>,
     },
     {
-      id: 'price',
-      header: COPY.columns.price,
+      id: 'total',
+      header: COPY.columns.total,
       align: 'right',
-      hideBelow: 480,
+      // A bundle component has no price of its own; it says where its money is.
       cell: (row) =>
         row.kind === 'component' ? (
           <span className="text-muted">{bundleCopy.order.inBundlePrice}</span>
         ) : (
-          <span className="tabular">{money(row.item.price)}</span>
-        ),
-    },
-    {
-      id: 'total',
-      header: COPY.columns.total,
-      align: 'right',
-      cell: (row) =>
-        row.kind === 'component' ? null : (
           <span className="tabular order-peek-items__total">{money(row.item.price * row.item.quantity)}</span>
         ),
     },
@@ -214,27 +176,6 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: Or
         </section>
       ) : null}
 
-      {glance ? (
-        <dl className="peek-glance" data-testid="order-peek-glance">
-          <div>
-            <dt className="peek-section__title">{COPY.glance.customer}</dt>
-            <dd>{buyerName ?? EMPTY}</dd>
-          </div>
-          <div>
-            <dt className="peek-section__title">{COPY.glance.channel}</dt>
-            <dd>{glance.channel ?? EMPTY}</dd>
-          </div>
-          <div>
-            <dt className="peek-section__title">{COPY.glance.shipTo}</dt>
-            <dd>{order.dispatchByAt ? <TimeDisplay iso={order.dispatchByAt} format="datetime" /> : EMPTY}</dd>
-          </div>
-          <div>
-            <dt className="peek-section__title">{COPY.glance.document}</dt>
-            <dd>{glance.document}</dd>
-          </div>
-        </dl>
-      ) : null}
-
       <section className="peek-section" aria-labelledby={`${order.internalOrderId}-items`}>
         <h3 className="peek-section__title" id={`${order.internalOrderId}-items`}>
           {COPY.items}
@@ -265,43 +206,6 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: Or
         )}
       </section>
 
-      <section className="peek-section" aria-labelledby={`${order.internalOrderId}-details`}>
-        <h3 className="peek-section__title" id={`${order.internalOrderId}-details`}>
-          {COPY.details}
-        </h3>
-        <KeyValueList
-          className="peek-facts"
-          items={[
-            { id: 'customer', label: COPY.customer, value: <span className="peek-facts__lines">{addressLines(parsed.shippingAddress)}</span> },
-            { id: 'billing', label: COPY.billing, value: <span className="peek-facts__lines">{addressLines(parsed.billingAddress)}</span> },
-            {
-              id: 'ship-by',
-              label: COPY.shipBy,
-              value: order.dispatchByAt ? <TimeDisplay iso={order.dispatchByAt} format="datetime" /> : EMPTY,
-            },
-            {
-              id: 'invoice',
-              label: COPY.invoice,
-              value: parsed.invoice ? (
-                <span className="peek-facts__lines">
-                  <span>{invoiceBadge(parsed.invoice).label}</span>
-                  {parsed.invoice.clearanceReference ? (
-                    <span className="mono-text text-muted">{parsed.invoice.clearanceReference}</span>
-                  ) : null}
-                </span>
-              ) : (
-                EMPTY
-              ),
-            },
-            { id: 'synced', label: COPY.synced, value: <TimeDisplay iso={order.createdAt} format="datetime" /> },
-            {
-              id: 'reference',
-              label: COPY.reference,
-              value: <CopyableId id={parsed.orderNumber ?? order.internalOrderId} />,
-            },
-          ]}
-        />
-      </section>
     </>
   );
 }

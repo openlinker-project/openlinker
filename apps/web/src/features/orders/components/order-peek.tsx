@@ -5,8 +5,9 @@
  * a `SidePanel`: a side sheet over the dimmed, blurred list on a desktop, a
  * bottom sheet on a phone. The header names the order (the order number links
  * to the order page), its channel and placed date, the total and payment; then
- * the actions, a Status / Shipment / Money card built from the SAME renderers
- * as the table cells, and the expanded row's old content (`detail`) unchanged.
+ * the actions, a Status / Shipment / Customer / Document card built from the
+ * SAME renderers as the table cells, the items, and links to the order page for
+ * everything else (#4526: a quick look says each fact once).
  *
  * ↑ ↓ and J K walk the visible rows without closing; Previous / Next do the
  * same in the footer. The panel stays mounted while the order changes, and the
@@ -25,13 +26,17 @@ export interface OrderPeekView {
   /** The channel's order number; falls back to the internal id. */
   reference: string;
   source: ReactNode;
-  destination?: string;
   placed?: ReactNode;
   total?: string;
   payment?: ReactNode;
   status: ReactNode;
   shipment: ReactNode;
-  money: ReactNode;
+  /** Who it ships to, in one line. */
+  customer: ReactNode;
+  /** The sales document and its badges - payment is the header's, not repeated here. */
+  document: ReactNode;
+  /** Shows the Returns link only when the order has one open. */
+  hasOpenReturn?: boolean;
   /** The order on its channel, when the source supplied a safe link. */
   channelUrl?: string;
   channelName?: string;
@@ -74,6 +79,41 @@ function CopyReference({ value }: { value: string }): ReactElement {
   );
 }
 
+/** Everything the peek leaves out, one click away on the order page. */
+function OrderPeekLinks({
+  internalOrderId,
+  hasOpenReturn,
+}: {
+  internalOrderId: string;
+  hasOpenReturn: boolean;
+}): ReactElement {
+  const COPY = useMessages('orders').peek;
+  const base = `/orders/${internalOrderId}`;
+  const links: Array<{ key: string; label: string; to: string }> = [
+    { key: 'overview', label: COPY.links.overview, to: base },
+    { key: 'shipping', label: COPY.links.shipping, to: `${base}#shipment` },
+    { key: 'document', label: COPY.links.document, to: `${base}#invoicing` },
+    ...(hasOpenReturn ? [{ key: 'returns', label: COPY.links.returns, to: `${base}?tab=returns` }] : []),
+    { key: 'notes', label: COPY.links.notes, to: `${base}?tab=notes` },
+    { key: 'history', label: COPY.links.history, to: `${base}?tab=history` },
+    { key: 'technical', label: COPY.links.technical, to: `${base}?tab=technical` },
+  ];
+  return (
+    <nav className="peek-more" aria-label={COPY.more}>
+      <h3 className="peek-section__title">{COPY.more}</h3>
+      <ul className="peek-more__list">
+        {links.map((link) => (
+          <li key={link.key}>
+            <Link className="peek-more__link" to={link.to}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function OrderPeek({
   view,
   position,
@@ -110,7 +150,6 @@ export function OrderPeek({
         view ? (
           <span className="peek-panel__meta">
             {view.source}
-            {view.destination ? <span>→ {view.destination}</span> : null}
             {view.placed ? <span>{view.placed}</span> : null}
           </span>
         ) : null
@@ -151,10 +190,12 @@ export function OrderPeek({
             rows={[
               { label: COPY.status, value: view.status },
               { label: COPY.shipment, value: view.shipment },
-              { label: COPY.money, value: view.money },
+              { label: COPY.customer, value: view.customer },
+              { label: COPY.document, value: view.document },
             ]}
           />
           {view.detail}
+          <OrderPeekLinks internalOrderId={view.internalOrderId} hasOpenReturn={view.hasOpenReturn === true} />
         </>
       ) : null}
     </PeekPanel>

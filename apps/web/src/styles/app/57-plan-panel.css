@@ -1139,7 +1139,7 @@ button.followers-count:focus-visible {
   right: 0;
   width: auto;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--border-subtle);
 }
 .order-detail__progress-card .order-progress__step.order-progress__step--done::before {

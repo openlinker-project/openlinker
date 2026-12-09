@@ -959,3 +959,75 @@
   color: var(--text-muted);
 }
 
+
+/* Order peek, calmer (#4526): status words read as words, one accent (the Open order
+   button), product names in the text colour, and the rest of the order a link away.
+   Scoped by `.peek-more`, which only the order peek renders. */
+.peek-panel:has(.peek-more) .status-badge {
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.peek-panel:has(.peek-more) .peek-panel__state-row .eyebrow {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+.peek-panel:has(.peek-more) .connection-chip__env {
+  background: var(--bg-surface-muted);
+}
+.peek-panel:has(.peek-more) .order-peek-items__row--open .order-peek-items__title {
+  color: var(--text-primary);
+}
+.peek-more {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.peek-more__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.peek-more__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.peek-more__link:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.peek-more__link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.peek-panel:has(.peek-more) .peek-panel__state-value {
+  font-size: 14px;
+}
+.peek-panel:has(.peek-more) .peek-panel__state-value .mono {
+  font-family: var(--font-sans);
+}
+.peek-panel:has(.peek-more) .order-peek-items thead th {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
