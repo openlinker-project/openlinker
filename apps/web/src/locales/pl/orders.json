@@ -3320,6 +3320,15 @@
       "labelReady": "Etykieta gotowa"
     }
   },
+  "shipmentPopover": {
+    "generateLabel": "Wygeneruj etykietę",
+    "notPacked": "Jeszcze nie spakowane",
+    "packing": "Pakowanie",
+    "shipBy": "Termin nadania",
+    "showShipment": "Pokaż przesyłkę",
+    "spoken": "Przesyłka: {carrier}",
+    "state": "Stan"
+  },
   "shipmentTrackingLink": {
     "track": "Śledź przesyłkę (otwiera nową kartę)",
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"

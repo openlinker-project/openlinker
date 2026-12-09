@@ -1439,3 +1439,91 @@ button.followers-count:focus-visible {
   display: inline;
   max-width: none;
 }
+
+/* Status popovers (#4526): the document and shipment popovers share one card - a title
+   line with its glyph, two or three facts, and one action that opens the right tab.
+   Motion comes from the shared animated popover; this only sets the surface. */
+:is(.sales-doc-popover, .ship-pop) {
+  min-width: 17rem;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__head, .ship-pop__head) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__body, .ship-pop__body) {
+  display: grid;
+  gap: 6px;
+  padding: 0 16px 12px;
+  font-size: 13px;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__foot, .ship-pop__foot) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.sales-doc-popover .sales-doc-fact,
+.ship-pop__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sales-doc-popover .sales-doc-fact__label,
+.ship-pop__fact-label {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* The shipment popover's trigger reads like the document line: glyph and words, a quiet
+   underline on hover, a focus ring from the keyboard. */
+.ship-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  margin: -1px -4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.ship-trigger:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.ship-trigger:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.ship-trigger__glyph { display: inline-flex; color: var(--text-muted); }
+.ship-trigger__word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-pop__glyph,
+.sales-doc-popover__head .sales-doc__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+.ship-pop__fact-value { text-align: right; color: var(--text-primary); }
+.sales-doc-popover .sales-doc-fact__value { font-family: var(--font-sans); font-size: 13px; color: var(--text-primary); }

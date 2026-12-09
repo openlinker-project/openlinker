@@ -137,6 +137,7 @@ import { OrderStatusTabs } from '../../features/orders/components/order-status-t
 import { OrderAttentionSummary } from '../../features/orders/components/order-attention-summary';
 import { OrderPeek, type OrderPeekView } from '../../features/orders/components/order-peek';
 import { PAYMENT_BLOCKS_DISPATCH } from '../../features/orders/components/shipment-action-buttons';
+import { OrderShipmentPopover } from '../../features/orders/components/order-shipment-popover';
 import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
   describeOrderFilterScope,
@@ -1067,11 +1068,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                   {copy.generateLabel}
                 </Link>
               ) : null}
-              {carrier ? (
-                <span className="text-muted orders-cell-sub orders-carrier" title={carrier}>
-                  {carrier}
-                </span>
-              ) : null}
+              {carrier ? renderShipmentPopover(order, carrier) : null}
             </span>
           );
         },
@@ -1314,13 +1311,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           },
           shipmentCarrier: (order) => {
             const carrier = carrierFor(order);
-            return carrier ? (
-              <span className="orders-cell-stack">
-                <span className="text-muted orders-cell-sub orders-carrier" title={carrier}>
-                  {carrier}
-                </span>
-              </span>
-            ) : null;
+            return carrier ? <span className="orders-cell-stack">{renderShipmentPopover(order, carrier)}</span> : null;
           },
           moneyTotal: (order) => {
             const parsed = parsedFor(order);
@@ -1610,7 +1601,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             owner={resolveDeliveryOwner(order.deliveryResolution, order.deliveryRider, connectionInfoById)}
             switchable={false}
           />
-          {carrier ? <span>{carrier}</span> : null}
+          {carrier ? renderShipmentPopover(order, carrier) : null}
         </span>
         {point ? (
           <span className="peek-stack__sub">
@@ -1633,6 +1624,65 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           </span>
         ) : null}
       </span>
+    );
+  }
+
+  /**
+   * The shipment popover (#4526): the carrier line opens it; it says where the order
+   * stands for shipping in a few facts and offers one action on the shipment section.
+   */
+  function renderShipmentPopover(order: OrderRecord, carrier: string): ReactElement {
+    const parsed = parsedFor(order);
+    const point = parsed.pickupPoint;
+    const pointKind = point?.pointType === 'pop' ? 'PaczkoPunkt' : point?.pointType === 'apm' ? 'Paczkomat' : null;
+    const due = order.dispatchByAt ?? null;
+    const dueView = formatShipBy(due);
+    const pop = orders.shipmentPopover;
+    const stage = derivePackingStage(order.handledInOpenLinker, orders);
+    const facts = [
+      { key: 'state', label: pop.state, value: fulfillmentBadge(order.fulfillmentState, orders).label },
+      ...(due
+        ? [
+            {
+              key: 'ship-by',
+              label: pop.shipBy,
+              value: (
+                <>
+                  <TimeDisplay iso={due} format="datetime" />
+                  {dueView ? ` (${dueView.remaining})` : null}
+                </>
+              ),
+            },
+          ]
+        : []),
+      ...(point
+        ? [
+            {
+              key: 'pickup',
+              label: pointKind ?? orders.orderDeliveryPanel.pickup.label,
+              value: <span className="mono-text">{point.id}</span>,
+            },
+          ]
+        : []),
+      {
+        key: 'packing',
+        label: pop.packing,
+        value: order.packedAt ? (
+          <TimeDisplay iso={order.packedAt} format="datetime" />
+        ) : stage ? (
+          stage.label
+        ) : (
+          pop.notPacked
+        ),
+      },
+    ];
+    return (
+      <OrderShipmentPopover
+        internalOrderId={order.internalOrderId}
+        carrier={carrier}
+        facts={facts}
+        generateLabelHref={labelHrefFor(order)}
+      />
     );
   }
 

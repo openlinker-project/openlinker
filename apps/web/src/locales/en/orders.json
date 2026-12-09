@@ -3160,6 +3160,15 @@
       "labelReady": "Label ready"
     }
   },
+  "shipmentPopover": {
+    "generateLabel": "Generate label",
+    "notPacked": "Not packed yet",
+    "packing": "Packing",
+    "shipBy": "Ship by",
+    "showShipment": "Show shipment",
+    "spoken": "Shipment: {carrier}",
+    "state": "State"
+  },
   "shipmentTrackingLink": {
     "track": "Track shipment (opens in new tab)",
     "trackOn": "Track shipment on {carrier} (opens in new tab)"

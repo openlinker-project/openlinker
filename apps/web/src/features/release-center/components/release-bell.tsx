@@ -143,6 +143,7 @@ export function ReleaseBell(): ReactElement | null {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        animated
         align="end"
         sideOffset={placement.side}
         alignOffset={placement.align}

@@ -17,17 +17,26 @@
  * chasing it, which is the right answer for a panel anchored to a row: the row
  * the operator opened it from is no longer where they are looking.
  *
+ * `animated` content plays the same spring entrance and exit as the top bar's
+ * user menu (`popoverEntrance`, #4526), so the app's popovers share one motion.
+ * The root shares its open state through context, which is what lets the
+ * content stay mounted long enough to play the exit.
+ *
  * @module shared/ui
  */
 import * as RadixPopover from '@radix-ui/react-popover';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  createContext,
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useState,
   type ComponentPropsWithoutRef,
   type ReactElement,
 } from 'react';
+import { popoverEntrance } from '../motion-presets/motion-presets';
 
 export const PopoverTrigger = RadixPopover.Trigger;
 export const PopoverClose = RadixPopover.Close;
@@ -35,6 +44,9 @@ export const PopoverAnchor = RadixPopover.Anchor;
 
 /** Marks our own content node, so the dismiss handler can ignore scrolls inside it. */
 const CONTENT_SLOT = 'popover-content';
+
+/** The root's open state, read by `animated` content to keep itself mounted through the exit. */
+const PopoverOpenContext = createContext(false);
 
 export interface PopoverProps extends ComponentPropsWithoutRef<typeof RadixPopover.Root> {
   /**
@@ -96,9 +108,11 @@ export function Popover({
   }, [dismissOnViewportChange, isOpen, setOpen]);
 
   return (
-    <RadixPopover.Root {...props} open={isOpen} onOpenChange={setOpen}>
-      {children}
-    </RadixPopover.Root>
+    <PopoverOpenContext.Provider value={isOpen}>
+      <RadixPopover.Root {...props} open={isOpen} onOpenChange={setOpen}>
+        {children}
+      </RadixPopover.Root>
+    </PopoverOpenContext.Provider>
   );
 }
 
@@ -108,13 +122,43 @@ export interface PopoverContentProps extends ComponentPropsWithoutRef<typeof Rad
    * anything in `<body>`, so a popover opened from inside one passes the dialog.
    */
   container?: HTMLElement | null;
+  /** Play the shared spring entrance and exit (the top bar's user menu motion). */
+  animated?: boolean;
 }
 
 export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { className = '', sideOffset = 6, collisionPadding = 8, container, children, ...props },
+  { className = '', sideOffset = 6, collisionPadding = 8, container, animated = false, children, ...props },
   ref,
 ) {
+  const open = useContext(PopoverOpenContext);
   const classes = ['popover__content', className].filter(Boolean).join(' ');
+  if (animated) {
+    return (
+      <AnimatePresence>
+        {open ? (
+          <RadixPopover.Portal container={container ?? undefined} forceMount>
+            <RadixPopover.Content
+              ref={ref}
+              asChild
+              forceMount
+              sideOffset={sideOffset}
+              collisionPadding={collisionPadding}
+              {...props}
+            >
+              <motion.div
+                data-slot={CONTENT_SLOT}
+                className={classes}
+                style={{ transformOrigin: 'var(--radix-popover-content-transform-origin)' }}
+                {...popoverEntrance(true)}
+              >
+                {children}
+              </motion.div>
+            </RadixPopover.Content>
+          </RadixPopover.Portal>
+        ) : null}
+      </AnimatePresence>
+    );
+  }
   return (
     <RadixPopover.Portal container={container ?? undefined}>
       <RadixPopover.Content
