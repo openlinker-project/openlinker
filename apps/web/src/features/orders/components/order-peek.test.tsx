@@ -14,6 +14,7 @@ const VIEW: OrderPeekView = {
   reference: 'A-1001',
   source: 'Allegro',
   status: null,
+  packing: null,
   shipment: null,
   customer: null,
   document: null,

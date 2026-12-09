@@ -42,7 +42,6 @@ export interface OrderPeekDetailProps {
 
 export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekDetailProps): ReactElement {
   const COPY = useMessages('orders').peek;
-  const buyerNote = useMessages('orders').buyerNote;
   const parsed = parseOrderSnapshot(order.orderSnapshot);
   const { locale } = useLocale();
   const currency = parsed.totals?.currency;
@@ -165,15 +164,11 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
           (order.syncStatus ?? []).some((entry) => entry.status === 'failed')
         }
       />
+      {/* Only a note the buyer left; "the channel did not say" is the order page's to explain (#4526). */}
       {order.hasBuyerNote === true ? (
         <dl className="peek-panel__note">
           <OrderRowBuyerNote internalOrderId={order.internalOrderId} />
         </dl>
-      ) : order.buyerNoteState === 'unknown' ? (
-        <section className="peek-panel__note peek-panel__note--empty">
-          <span className="eyebrow">{buyerNote.rowFieldLabel}</span>
-          <p>{buyerNote.listUnknownHint}</p>
-        </section>
       ) : null}
 
       <section className="peek-section" aria-labelledby={`${order.internalOrderId}-items`}>

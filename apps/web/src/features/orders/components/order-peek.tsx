@@ -30,6 +30,8 @@ export interface OrderPeekView {
   total?: string;
   payment?: ReactNode;
   status: ReactNode;
+  /** Packing: OpenLinker's own packing stage, the packed time, or the shop that packs it. */
+  packing: ReactNode;
   shipment: ReactNode;
   /** Who it ships to, in one line. */
   customer: ReactNode;
@@ -189,6 +191,7 @@ export function OrderPeek({
             label={COPY.stateAria}
             rows={[
               { label: COPY.status, value: view.status },
+              { label: COPY.packing, value: view.packing },
               { label: COPY.shipment, value: view.shipment },
               { label: COPY.customer, value: view.customer },
               { label: COPY.document, value: view.document },
