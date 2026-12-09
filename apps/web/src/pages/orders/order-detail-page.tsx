@@ -99,7 +99,6 @@ import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/un
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
 import { DestinationRoutingCallout } from '../../features/orders/components/destination-routing-callout';
-import { OrderHealthSummary } from '../../features/orders/components/order-health-summary';
 import { MultipackHoldBanner } from '../../features/bundles';
 import { orderStatusLabel } from '../../features/orders/lib/order-status-label';
 import { displayConnectionName } from '../../shared/lib/display-connection-name';
@@ -1143,7 +1142,8 @@ export function OrderDetailPage(): ReactElement {
         />
 
       <TabsContent value="overview" forceMount className="order-detail__tab">
-        {/* #4526 - where the order is and how it stands, in one card. */}
+        {/* #4526 - where the order is: the rail alone. Sync detail lives on Technical data,
+            and the rail already says whether it shipped. */}
         <section className="order-detail__progress-card" aria-label={copy.tabs.overview}>
         <OrderProgressLine
           input={{
@@ -1157,16 +1157,6 @@ export function OrderDetailPage(): ReactElement {
             delivered: fulfillment === 'delivered',
           }}
         />
-        <div className="order-detail__flat">
-        <OrderHealthSummary
-          syncStatus={order.syncStatus}
-          fulfillment={fulfillment}
-          failedDestinationId={failedDestinations[0]?.destinationConnectionId ?? null}
-          fulfillmentPending={connectionsQuery.isLoading || shipmentsQuery.isLoading}
-          destinationRoutingBlockReason={order.destinationRoutingBlockReason}
-          handledInOpenLinker={order.handledInOpenLinker}
-        />
-        </div>
         </section>
         {snapshot.items.length > 0 || snapshot.totals ? (
         <section className="detail-section">

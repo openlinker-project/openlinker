@@ -799,17 +799,6 @@
       }
     }
   },
-  "healthSummary": {
-    "allReconciled": "All destinations reconciled",
-    "ariaLabel": "Order health",
-    "awaitingDispatch": "Awaiting dispatch",
-    "blockedUntilSync": "Blocked until sync succeeds",
-    "checking": "Checking…",
-    "fulfilment": "Fulfilment",
-    "noDestinationsConfigured": "No destinations configured",
-    "noShippingDestination": "No shipping destination",
-    "sync": "Sync"
-  },
   "hiddenBadge": {
     "label": "Hidden",
     "title": "Hidden by your buyer data rule. The order is kept in OpenLinker.",

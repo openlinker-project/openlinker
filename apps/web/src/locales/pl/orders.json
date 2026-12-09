@@ -853,17 +853,6 @@
       }
     }
   },
-  "healthSummary": {
-    "allReconciled": "Wszystkie kanały docelowe uzgodnione",
-    "ariaLabel": "Kondycja zamówienia",
-    "awaitingDispatch": "Czeka na nadanie",
-    "blockedUntilSync": "Zablokowane do udanej synchronizacji",
-    "checking": "Sprawdzanie…",
-    "fulfilment": "Realizacja",
-    "noDestinationsConfigured": "Nie skonfigurowano kanałów docelowych",
-    "noShippingDestination": "Brak celu wysyłki",
-    "sync": "Synchro."
-  },
   "hiddenBadge": {
     "label": "Ukryte",
     "title": "Ukryte przez zasady danych kupujących. Zamówienie zostaje w OpenLinkerze.",
