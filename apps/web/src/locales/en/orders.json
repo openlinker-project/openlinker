@@ -1587,11 +1587,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "All issues ({count})",
-    "items": {
-      "one": "{n} item",
-      "other": "{n} items"
-    },
-    "moreItems": "+{count} more",
     "openLinkerId": "OpenLinker ID",
     "paidOn": "Paid on {channel}",
     "payment": {
@@ -1603,11 +1598,7 @@
     "received": "Received",
     "shipBy": "Ship by",
     "sourceNumber": "Sales channel order number",
-    "title": "Order <num>{number}</num>",
-    "units": {
-      "one": "{n} unit",
-      "other": "{n} units"
-    }
+    "title": "Order <num>{number}</num>"
   },
   "orderDetailPage": {
     "activityTitle": "Activity",

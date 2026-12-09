@@ -1671,13 +1671,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "Wszystkie problemy ({count})",
-    "items": {
-      "few": "{n} pozycje",
-      "many": "{n} pozycji",
-      "one": "{n} pozycja",
-      "other": "{n} pozycji"
-    },
-    "moreItems": "jeszcze {count}",
     "openLinkerId": "ID w OpenLinker",
     "paidOn": "Opłacone w {channel}",
     "payment": {
@@ -1689,13 +1682,7 @@
     "received": "Otrzymane",
     "shipBy": "Termin wysyłki",
     "sourceNumber": "Numer w kanale sprzedaży",
-    "title": "Zamówienie <num>{number}</num>",
-    "units": {
-      "few": "{n} sztuki",
-      "many": "{n} sztuk",
-      "one": "{n} sztuka",
-      "other": "{n} sztuki"
-    }
+    "title": "Zamówienie <num>{number}</num>"
   },
   "orderDetailPage": {
     "activityTitle": "Aktywność",

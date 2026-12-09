@@ -46,7 +46,6 @@ import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-
 import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import type { OrderSyncStatusValue } from '../../features/orders/api/orders.types';
-import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
 import {
   OWN_SHOP_PACKING_ANCHOR,
   readOwnShopOrdersBypassRouting,
@@ -620,7 +619,7 @@ export function OrderDetailPage(): ReactElement {
     {
       id: 'sourceConnection',
       label: summary.source,
-      value: <ConnectionEntityLabel connectionId={order.sourceConnectionId} />,
+      value: <OrderConnectionChip connectionId={order.sourceConnectionId} />,
     },
     ...(order.sourceEventId
       ? [{ id: 'sourceEvent', label: summary.sourceEventId, value: order.sourceEventId, mono: true }]
@@ -939,7 +938,6 @@ export function OrderDetailPage(): ReactElement {
             .join(' ') || null
         }
         channelName={cancelSourceName}
-        onOpenProduct={setProductPeekId}
         statusPill={
           nextStep && nextStep.tone !== 'info'
             ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
@@ -1392,7 +1390,7 @@ export function OrderDetailPage(): ReactElement {
                   searchText: `${status.destinationConnectionId} ${status.externalOrderId ?? ''} ${status.status}`,
                   node: (
                     <div className="order-sync-row">
-                    <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
+                    <OrderConnectionChip connectionId={status.destinationConnectionId} />
                     <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
                       {syncStatusLabel(status.status)}
                     </StatusBadge>

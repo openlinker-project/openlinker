@@ -238,10 +238,11 @@ describe('OrderDetailPage', () => {
       expect(screen.getAllByText('InPost Paczkomat').length).toBeGreaterThanOrEqual(1);
     });
 
-    it('summarises item and unit counts in the header', async () => {
+    it('leaves item and unit counts to the pricing table, not the header (#4526)', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
-      expect(await screen.findByText(/1 item · 2 units/)).toBeInTheDocument();
+      await screen.findAllByText('Camera');
+      expect(screen.queryByText(/1 item · 2 units/)).toBeNull();
     });
 
     it('renders the activity audit caption derived from the event count', async () => {

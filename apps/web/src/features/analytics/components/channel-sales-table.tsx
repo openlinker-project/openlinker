@@ -4,8 +4,8 @@
  * `ChannelSalesAnalyticsDto` carries only `sourceConnectionId` — no display
  * name, platform type, or brand colour — so this component joins against
  * `useConnectionsQuery()` and renders identity through `ConnectionCell`
- * (batched-lookup connection column) with a `ConnectionDot` adornment for
- * the per-channel colour.
+ * (batched-lookup connection column) as the connection pill, the same chip
+ * the order and product lists use (#4526).
  *
  * Money column (#1987/#2049/ADR-040): there is exactly ONE system-wide
  * reporting currency — a channel's `netRevenue`/`netAverageOrderValue`/
@@ -76,8 +76,15 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { Button, Chip, DataTable, EmptyValue, ErrorState, LoadingState, Sparkline } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { ConnectionCell, useConnectionsQuery, type Connection } from '../../connections';
-import { ConnectionDot } from '../../orders';
+import {
+  ConnectionCell,
+  readConnectionEnvironment,
+  useConnectionsQuery,
+  type Connection,
+  type ConnectionChipChannel,
+} from '../../connections';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
+import { usePlatforms } from '../../../shared/plugins';
 import { useSalesAnalyticsQuery } from '../hooks/use-sales-analytics-query';
 import { useCoverageByConnectionQuery } from '../hooks/use-coverage-by-connection-query';
 import {
@@ -127,20 +134,33 @@ function ChannelIdentity({
   connectionsLoading: boolean;
   row: ChannelDataRow;
 }): ReactElement {
+  const platforms = usePlatforms();
   return (
     <ConnectionCell
       connectionId={row.channel.sourceConnectionId}
       connection={row.connection ?? null}
       loading={connectionsLoading}
-      adornment={
-        <ConnectionDot
-          name={row.connection?.name ?? null}
-          platformType={row.connection?.platformType}
-        />
-      }
+      channel={chipChannelOf(row.connection, platforms)}
+      showId={false}
     />
   );
 }
+
+/** The connection pill's channel, as the order and product lists build it (#4526). */
+function chipChannelOf(
+  connection: Connection | undefined,
+  platforms: ReturnType<typeof usePlatforms>,
+): ConnectionChipChannel | undefined {
+  return connection
+    ? {
+        platformType: connection.platformType,
+        label: resolvePlatformLabel(platforms, connection.platformType),
+        shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
+        environment: readConnectionEnvironment(connection.config),
+      }
+    : undefined;
+}
+
 
 function ChannelFlags({ row }: { row: ChannelDataRow }): ReactElement | null {
   const copy = useMessages('analytics').channelSalesTable;
