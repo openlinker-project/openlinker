@@ -253,6 +253,29 @@
   align-self: auto;
   cursor: inherit;
 }
+/* Always open, as when hovered, and still: the integration sits beside the name. */
+.connection-chip--expanded {
+  align-self: auto;
+  cursor: inherit;
+}
+.connection-chip--expanded .connection-chip__face {
+  border-color: var(--chip-edge);
+  background: var(--chip-tint);
+}
+.connection-chip--expanded .connection-chip__reveal {
+  position: relative;
+  left: auto;
+  margin-left: calc(var(--chip-overlap) * -1);
+  clip-path: none;
+  pointer-events: auto;
+  box-shadow: none;
+  transition: none;
+}
+.connection-chip--expanded .connection-chip__name {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
 @media (hover: none) {
 .connection-chip__reveal {
     position: relative;

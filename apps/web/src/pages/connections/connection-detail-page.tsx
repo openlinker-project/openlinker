@@ -56,14 +56,16 @@ import {
   DropdownMenuTrigger,
 } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
-import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
+import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
+import { shopUrlOf } from '../../features/connections/lib/connection-shop-url';
+import { ConnectionChip } from '../../features/connections/components/ConnectionChip';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
-import { resolvePlatformLabel } from '../../features/mappings';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
@@ -531,14 +533,18 @@ export function ConnectionDetailPage(): ReactElement {
       description={
         connection ? (
           <span className="connection-meta">
-            {/* The tile names the platform; the line under the name is where the shop is and since when. */}
-            {shopUrlOf(connection) ? (
-              <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
-                {hostOf(shopUrlOf(connection) ?? '')}
-              </a>
-            ) : (
-              <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
-            )}
+            {/* The page is about this connection, so its pill sits open and goes nowhere. */}
+            <ConnectionChip
+              connectionId={connection.id}
+              name={connection.name}
+              expanded
+              channel={{
+                platformType: connection.platformType,
+                label: resolvePlatformLabel(platforms, connection),
+                shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
+                environment: readConnectionEnvironment(connection.config),
+              }}
+            />
             <span>
               {renderRich(copy.created, {
                 date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
@@ -721,7 +727,7 @@ export function ConnectionDetailPage(): ReactElement {
                               label: copy.overview.shop,
                               value: (
                                 <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
-                                  {hostOf(shopUrlOf(connection) ?? '')}
+                                  {shopUrlOf(connection)?.replace(/\/+$/, '')}
                                 </a>
                               ),
                             },

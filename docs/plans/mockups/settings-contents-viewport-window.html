@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings contents: viewport window (#4532)</title>
+<style>
+/* Hallmark · component scope · OpenLinker tokens (libs/ui tokens.css) · 6 sketches of the settings contents rail */
+/* critique: six refinements of one idea (viewport window + title in the label slot), motion only on transform and opacity */
+
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-ext-500-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-display: swap; src: url(../../../apps/web/public/fonts/ibm-plex-sans-latin-ext-600-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-surface: #ffffff;
+  --bg-surface-muted: oklch(96.4% 0.003 260);
+  --bg-strong: oklch(93% 0.005 260);
+  --border-subtle: oklch(93.5% 0.004 260);
+  --border-default: oklch(89.5% 0.005 260);
+  --text-primary: oklch(21% 0.01 260);
+  --text-secondary: oklch(40% 0.012 260);
+  --text-muted: oklch(52.5% 0.01 260);
+  --text-quiet: oklch(64% 0.009 260);
+  --text-on-primary: oklch(18% 0.012 50);
+  --accent-primary: oklch(68% 0.18 50);
+  --accent-ring: oklch(68% 0.18 50 / 0.30);
+  --accent-band: oklch(68% 0.18 50 / 0.10);
+  --accent-window: oklch(68% 0.18 50 / 0.16);
+  --ink: oklch(21% 0.01 260);
+  --on-ink: #ffffff;
+  --channel-prestashop: oklch(60% 0.18 250);
+  --on-channel: oklch(98% 0.01 270);
+  --shadow-xs: 0 1px 2px rgb(15 18 26 / 0.04);
+  --shadow-md: 0 2px 4px rgb(15 18 26 / 0.04), 0 6px 16px rgb(15 18 26 / 0.08);
+  --radius-inner: 4px;
+  --radius-control: 6px;
+  --radius-control-lg: 8px;
+  --radius-surface: 10px;
+  --radius-panel: 14px;
+  --radius-pill: 9999px;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --frame-h: 470px;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg-canvas: oklch(17% 0.008 270);
+  --bg-surface: oklch(21% 0.009 270);
+  --bg-surface-muted: oklch(24% 0.01 270);
+  --bg-strong: oklch(28% 0.011 270);
+  --border-subtle: oklch(28% 0.01 270);
+  --border-default: oklch(33% 0.012 270);
+  --text-primary: oklch(95% 0.005 270);
+  --text-secondary: oklch(78% 0.01 270);
+  --text-muted: oklch(66% 0.012 270);
+  --text-quiet: oklch(54% 0.012 270);
+  --text-on-primary: oklch(16% 0.012 50);
+  --accent-primary: oklch(72% 0.18 50);
+  --accent-ring: oklch(72% 0.18 50 / 0.40);
+  --accent-band: oklch(72% 0.18 50 / 0.12);
+  --accent-window: oklch(72% 0.18 50 / 0.20);
+  --ink: oklch(95% 0.005 270);
+  --on-ink: oklch(17% 0.008 270);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 6px rgb(0 0 0 / 0.35), 0 10px 24px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+.wrap { max-width: 1440px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-7); }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-6); flex-wrap: wrap; }
+.top h1 { margin: 0 0 var(--space-2); font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: break-word; min-width: 0; }
+.top p { margin: 0; color: var(--text-secondary); max-width: 62ch; }
+.theme {
+  display: inline-flex; padding: 3px; border: 1px solid var(--border-default); border-radius: var(--radius-control-lg);
+  background: var(--bg-surface);
+}
+.theme button {
+  border: 0; background: transparent; padding: 6px 12px; border-radius: var(--radius-control); cursor: pointer;
+  color: var(--text-secondary); font-size: 0.875rem;
+}
+.theme button[aria-pressed='true'] { background: var(--bg-strong); color: var(--text-primary); font-weight: 600; }
+.theme button:hover { color: var(--text-primary); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 760px); gap: var(--space-5); }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.card {
+  background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-xs); overflow: hidden; display: grid; grid-template-rows: auto auto 1fr;
+}
+.card-head { display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-5) var(--space-5) var(--space-4); }
+.num {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-control-lg);
+  background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 0.9375rem;
+}
+.card-head h2 { margin: 0; font-size: 1.125rem; line-height: 1.3; font-weight: 600; }
+.card-head p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: 0.9375rem; }
+.rec { color: var(--accent-primary); font-weight: 600; }
+.play {
+  margin-left: auto; flex: none; border: 1px solid var(--border-default); background: var(--bg-surface);
+  border-radius: var(--radius-control-lg); padding: 6px 12px; font-size: 0.875rem; cursor: pointer; color: var(--text-primary);
+  transition: background-color 120ms var(--ease-out);
+}
+.play:hover { background: var(--bg-surface-muted); }
+.play:active { transform: scale(0.97); }
+
+.specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-5); padding: 0 var(--space-5) var(--space-4); font-size: 0.875rem; color: var(--text-secondary); }
+.specs b { display: block; color: var(--text-primary); font-weight: 600; font-size: 0.8125rem; }
+.specs p { margin: 0; }
+
+/* ---------- the frame: one scrollable mini settings page ---------- */
+.frame { position: relative; border-top: 1px solid var(--border-subtle); background: var(--bg-canvas); }
+.scroll { height: var(--frame-h); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.page { padding: var(--space-5) var(--space-5) 0; font-size: 13px; line-height: 1.45; }
+.p-head { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-5); }
+.p-mark {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--radius-surface);
+  background: var(--channel-prestashop); color: var(--on-channel); font-weight: 600; font-size: 1rem;
+}
+.p-head h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
+.p-head p { margin: 2px 0 0; color: var(--text-muted); }
+.layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-5); align-items: start; padding-bottom: 260px; }
+.rail { position: sticky; top: var(--space-4); }
+.sections { display: grid; gap: var(--space-3); }
+.sec { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); padding: var(--space-4); }
+.sec h4 { margin: 0 0 var(--space-3); font-size: 0.9375rem; font-weight: 600; }
+.field { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--space-3); align-items: center; padding: 6px 0; }
+.field span { color: var(--text-secondary); }
+.field i { display: block; height: 26px; border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--bg-canvas); }
+.field i.tall { height: 120px; }
+
+/* shared rail bits */
+.r-label { font-size: 12px; color: var(--text-muted); padding: 0 10px 6px; }
+.r-list { position: relative; display: grid; gap: 1px; }
+.r-link {
+  position: relative; z-index: 1; display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 5px 10px; border-radius: var(--radius-control); cursor: pointer; color: var(--text-muted);
+  font-size: 13px; line-height: 1.45; transition: color 160ms var(--ease-out);
+}
+.r-link:hover { color: var(--text-primary); }
+.r-link[data-visible] { color: var(--text-primary); }
+.r-link[aria-current='true'] { font-weight: 600; }
+
+
+/* the condensed title expands above the list, calmly: no overshoot, title fades in once its space has opened */
+.expand { --e: cubic-bezier(0.32, 0.72, 0, 1); display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(-4px);
+  transition: grid-template-rows 220ms var(--e), opacity 140ms var(--ease-out), transform 220ms var(--e); }
+.expand > div { overflow: hidden; min-height: 0; }
+.expand[data-on] { grid-template-rows: 1fr; opacity: 1; transform: none;
+  transition: grid-template-rows 420ms var(--e), opacity 280ms var(--ease-out) 120ms, transform 420ms var(--e); }
+.expand button { display: grid; width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 10px 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.expand b { font-size: 13px; }
+.expand span { font-size: 12px; color: var(--text-muted); }
+/* (unused) the label-slot swap that was tried and dropped */
+.swap { display: grid; height: 40px; align-items: end; }
+.swap > * { grid-area: 1 / 1; transition: opacity 200ms var(--ease-out), transform 320ms var(--ease-glide); }
+.swap .s-title { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.swap .s-title button {
+  border: 0; background: transparent; padding: 0 10px 6px; cursor: pointer; text-align: left; font-weight: 600;
+  font-size: 13px; color: var(--text-primary); border-radius: var(--radius-control);
+}
+.swap[data-on] .r-label { opacity: 0; transform: translateY(-8px); }
+.swap[data-on] .s-title { opacity: 1; transform: none; pointer-events: auto; transition-delay: 60ms; }
+
+/* a bar drawn from three parts, so rounded ends survive scaling */
+.bar { position: absolute; left: 0; top: 0; width: 100%; height: 0; pointer-events: none; }
+.bar i { position: absolute; left: 0; width: 100%; background: currentColor; }
+.bar .t, .bar .b { height: 3px; }
+.bar .t { top: 0; border-radius: 3px 3px 0 0; }
+.bar .m { top: 0; height: 1px; transform-origin: 0 0; }
+.bar .b { top: 0; border-radius: 0 0 3px 3px; }
+
+.r-list { position: relative; }
+.track { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--border-default); }
+
+/* w1 classic */
+.w1 .win { position: absolute; left: 0; top: 0; width: 2px; height: 1px; transform-origin: 0 0; background: var(--accent-primary); }
+/* w2 rounded, no track */
+.w2 .r-list { padding-left: 4px; }
+.w2 .bar { width: 3px; color: var(--accent-primary); }
+/* w3 two tones */
+.w3 .bar { width: 2px; }
+.w3 .bar.seen { color: var(--text-muted); opacity: 0.55; }
+.w3 .bar.here { color: var(--accent-primary); width: 2px; }
+/* w4 segmented track */
+.w4 .seg { position: absolute; left: 0; width: 2px; top: 0; height: 1px; transform-origin: 0 0; background: var(--border-default); border-radius: 0; }
+.w4 .seg.on { background: var(--accent-primary); }
+/* w5 proportion strip */
+.w5 .strip { position: relative; display: flex; gap: 2px; height: 6px; margin: 2px 10px 12px; }
+.w5 .strip i { display: block; height: 100%; background: var(--bg-strong); border-radius: 1px; }
+.w5 .lens { position: absolute; left: 0; top: -2px; bottom: -2px; width: 1px; transform-origin: 0 0; background: var(--accent-primary); opacity: 0.9; border-radius: 0; }
+.w5 .r-link[data-visible] { box-shadow: none; }
+/* w6 proportional rail */
+.w6 .r-list { height: 330px; }
+.w6 .r-link { position: absolute; left: 0; right: 0; top: 0; padding: 0 10px 0 14px; line-height: 1.35; }
+.w6 .notch { position: absolute; left: 0; width: 6px; height: 1px; background: var(--border-strong, var(--text-quiet)); }
+.w6 .win { position: absolute; left: 0; top: 0; width: 2px; height: 1px; transform-origin: 0 0; background: var(--accent-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+</style></head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div>
+      <h1>Settings contents: viewport window</h1>
+      <p>Spec for #4532. The marker spans exactly the entries of the sections on screen, and the condensed title expands above the list calmly, with no overshoot. States: <code>top</code> (title hidden) and <code>scrolled</code> (title shown).</p>
+    </div>
+    <div class="theme" role="group" aria-label="State">
+      <button type="button" data-state-set="top" aria-pressed="true">top</button>
+      <button type="button" data-state-set="scrolled" aria-pressed="false">scrolled</button>
+    </div>
+    <div class="theme" role="group" aria-label="Motyw">
+      <button type="button" data-theme-set="light" aria-pressed="false">Jasny</button>
+      <button type="button" data-theme-set="dark" aria-pressed="true">Ciemny</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const SECTIONS = [
+  ['general', 'Ogólne', ['Nazwa połączenia', 'Platforma', 'Status']],
+  ['platform', 'Ustawienia platformy', ['Adres sklepu', 'Adres sklepu dla klientów', 'ID sklepu', 'Adres zwrotny OpenLinker', 'Przewoźnik zapasowy']],
+  ['limit', 'Limit zapytań', ['Zapytań na minutę', 'Równoległe zapytania']],
+  ['stock', 'Stan i cena', ['Rezerwa stanu', 'Próg zerowania stanu', 'Reguła ceny', 'Zaokrąglanie']],
+  ['buyers', 'Dane kupujących', ['Przechowywanie danych', 'Usuwanie po']],
+  ['shipping', 'Kto wysyła', ['Kto realizuje wysyłkę', 'Domyślny przewoźnik', 'Godzina odcięcia']],
+  ['advanced', 'Zaawansowane', ['Konfiguracja JSON']],
+];
+const VARIANTS = [
+  { key: 'w1', name: 'Klasyczne okno', idea: 'Opcja 1 bez zmian, jako punkt odniesienia.',
+    marker: 'Kreska 2 px na cienkim torze, obejmuje dokładnie pozycje sekcji widocznych na ekranie.', diff: 'Wersja wybrana do wdrożenia.' },
+];
+const fieldsHtml = (fields) => fields.map((f) => `<div class="field"><span>${f}</span><i${f === 'Konfiguracja JSON' ? ' class="tall"' : ''}></i></div>`).join('');
+const bar = (cls) => `<span class="bar ${cls}" aria-hidden="true"><i class="t"></i><i class="m"></i><i class="b"></i></span>`;
+function railHtml(key) {
+  const links = SECTIONS.map(([id, label]) => `<button type="button" class="r-link" data-go="${id}">${label}</button>`).join('');
+  const head = `<div class="expand"><div><button type="button" data-top><b>Sklep PrestaShop</b><span>Ustawienia połączenia</span></button></div></div><div class="r-label">Na tej stronie</div>`;
+  const extras = {
+    w1: '<span class="track"></span><span class="win" aria-hidden="true"></span>',
+    w2: bar('one'),
+    w3: '<span class="track"></span>' + bar('seen') + bar('here'),
+    w4: SECTIONS.map(() => '<span class="seg" aria-hidden="true"></span><span class="seg on" aria-hidden="true"></span>').join(''),
+    w5: '',
+    w6: '<span class="track"></span>' + SECTIONS.map(() => '<span class="notch" aria-hidden="true"></span>').join('') + '<span class="win" aria-hidden="true"></span>',
+  }[key];
+  const strip = key === 'w5' ? `<div class="strip" aria-hidden="true">${SECTIONS.map(() => '<i></i>').join('')}<span class="lens"></span></div>` : '';
+  return `${head}${strip}<div class="r-list">${extras}${links}</div>`;
+}
+function cardHtml(v, i) {
+  return `<article class="card ${v.key}" data-variant="${v.key}">
+    <div class="card-head"><span class="num">${i + 1}</span>
+      <div><h2>${v.name}</h2><p>${v.idea}</p></div>
+      <button type="button" class="play">Przewiń</button></div>
+    <div class="specs"><p><b>Znacznik</b>${v.marker}</p><p><b>Czym różni się od 1</b>${v.diff}</p></div>
+    <div class="frame"><div class="scroll" tabindex="0" aria-label="Wariant ${i + 1}: ${v.name}"><div class="page">
+      <header class="p-head"><span class="p-mark">P</span><div><h3>Sklep PrestaShop</h3><p>Połączenie ze sklepem: katalog, stany i zamówienia.</p></div></header>
+      <div class="layout"><nav class="rail" aria-label="Sekcje">${railHtml(v.key)}</nav>
+        <div class="sections">${SECTIONS.map(([id, label, f]) => `<section class="sec" data-sec="${id}"><h4>${label}</h4>${fieldsHtml(f)}</section>`).join('')}</div>
+      </div></div></div></div>
+  </article>`;
+}
+document.getElementById('grid').innerHTML = VARIANTS.map(cardHtml).join('');
+
+const clamp01 = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* page position -> rail position, continuous: the shipped settings-toc-rail mapping */
+function mapToRail(segs, y) {
+  if (y <= segs[0].start) return segs[0].a;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (y < s.end) return s.a + (s.b - s.a) * clamp01((y - s.start) / (s.end - s.start || 1));
+    const n = segs[i + 1];
+    if (n && y < n.start) return s.b + (n.a - s.b) * clamp01((y - s.end) / (n.start - s.end || 1));
+  }
+  return segs[segs.length - 1].b;
+}
+function setBar(el, a, size) {
+  const s = Math.max(6, size);
+  el.style.transform = `translate3d(0, ${a}px, 0)`;
+  el.querySelector('.m').style.transform = `translate3d(0, 3px, 0) scaleY(${s - 6})`;
+  el.querySelector('.b').style.transform = `translate3d(0, ${s - 3}px, 0)`;
+  el.style.visibility = size > 0 ? 'visible' : 'hidden';
+}
+const vbar = (el, a, size) => { el.style.transform = `translate3d(0, ${a}px, 0) scaleY(${Math.max(0, size)})`; };
+
+function setup(card) {
+  const key = card.dataset.variant;
+  const scroller = card.querySelector('.scroll');
+  const head = card.querySelector('.p-head');
+  const secs = [...card.querySelectorAll('.sec')];
+  const links = [...card.querySelectorAll('.r-link')];
+  links.forEach((l, i) => l.addEventListener('click', () => scroller.scrollTo({ top: secs[i].offsetTop - 16, behavior: reduce ? 'auto' : 'smooth' })));
+  card.querySelectorAll('[data-top]').forEach((b) => b.addEventListener('click', () => scroller.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })));
+
+  const total = secs.reduce((n, s) => n + s.offsetHeight, 0);
+  if (key === 'w5') card.querySelectorAll('.strip i').forEach((el, i) => { el.style.flex = `${secs[i].offsetHeight} 0 0`; });
+  let railPos = null;
+  if (key === 'w6') {
+    const H = card.querySelector('.r-list').clientHeight; const gap = 26;
+    let y = 0; railPos = secs.map((s) => { const a = y; y = Math.max(a + gap, a + (s.offsetHeight / total) * H); return [a, y]; });
+    const scale = H / y; railPos = railPos.map(([a, b]) => [a * scale, b * scale]);
+    links.forEach((l, i) => { l.style.transform = `translate3d(0, ${railPos[i][0]}px, 0)`; });
+    card.querySelectorAll('.notch').forEach((n, i) => { n.style.transform = `translate3d(0, ${railPos[i][0]}px, 0)`; });
+  }
+
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    const top = scroller.scrollTop; const h = scroller.clientHeight; const bottom = top + h;
+    const visible = [];
+    secs.forEach((s, i) => {
+      const overlap = Math.min(s.offsetTop + s.offsetHeight, bottom) - Math.max(s.offsetTop, top);
+      const vis = overlap >= Math.min(24, s.offsetHeight / 2);
+      links[i].toggleAttribute('data-visible', vis);
+      if (vis) visible.push(i);
+    });
+    const cur = visible.length ? visible[0] : 0;
+    links.forEach((l, i) => (i === cur ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current')));
+    card.querySelector('.expand').toggleAttribute('data-on', head.offsetTop + head.offsetHeight < top + 6);
+
+    const lk = (i) => [links[i].offsetTop, links[i].offsetTop + links[i].offsetHeight];
+    const segs = secs.map((s, i) => {
+      const [a, b] = railPos ? railPos[i] : lk(i);
+      return { start: s.offsetTop, end: s.offsetTop + s.offsetHeight, a, b };
+    });
+    const a = mapToRail(segs, top + 16); const b = mapToRail(segs, bottom);
+
+    if (key === 'w1' && visible.length) {
+      // the bar spans exactly the entries marked as on screen, so it and the bold text agree
+      const s0 = lk(visible[0])[0]; const s1 = lk(visible[visible.length - 1])[1];
+      vbar(card.querySelector('.win'), s0, s1 - s0);
+    }
+    if (key === 'w2') setBar(card.querySelector('.bar.one'), a, b - a);
+    if (key === 'w3') {
+      setBar(card.querySelector('.bar.seen'), a, b - a);
+      // the accent marks the entry that fills most of the window, so it never collapses to a sliver
+      let best = [0, 0, 0, cur];
+      links.forEach((l, i) => { const [c0, c1] = lk(i); const o = Math.min(b, c1) - Math.max(a, c0); if (o > best[0]) best = [o, Math.max(a, c0), Math.min(b, c1), i]; });
+      setBar(card.querySelector('.bar.here'), best[1], best[2] - best[1]);
+      links.forEach((l, i) => (i === best[3] ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current')));
+    }
+    if (key === 'w4') {
+      const parts = card.querySelectorAll('.seg');
+      links.forEach((l, i) => {
+        const [s0, s1] = [l.offsetTop + 3, l.offsetTop + l.offsetHeight - 3];
+        vbar(parts[i * 2], s0, s1 - s0);
+        const f0 = Math.max(a, s0); const f1 = Math.min(b, s1);
+        vbar(parts[i * 2 + 1], f0, Math.max(0, f1 - f0));
+      });
+    }
+    if (key === 'w5') {
+      const strip = card.querySelector('.strip'); const W = strip.clientWidth; const cells = [...strip.querySelectorAll('i')];
+      const ssegs = secs.map((s, i) => ({ start: s.offsetTop, end: s.offsetTop + s.offsetHeight, a: cells[i].offsetLeft, b: cells[i].offsetLeft + cells[i].offsetWidth }));
+      const x0 = mapToRail(ssegs, top + 16); const x1 = mapToRail(ssegs, bottom);
+      card.querySelector('.lens').style.transform = `translate3d(${x0}px, 0, 0) scaleX(${Math.max(3, Math.min(W - x0, x1 - x0))})`;
+    }
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
+  scroller.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  update();
+
+  card.querySelector('.play').addEventListener('click', () => {
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    if (reduce) { scroller.scrollTop = scroller.scrollTop > 0 ? 0 : max; return; }
+    const from = scroller.scrollTop; const to = from > max / 2 ? 0 : max; const dur = 5200; const t0 = performance.now();
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const step = (now) => { const t = clamp01((now - t0) / dur); scroller.scrollTop = from + (to - from) * ease(t); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+document.querySelectorAll('.card').forEach(setup);
+document.body.dataset.state = 'top';
+document.querySelectorAll('[data-state-set]').forEach((b) => b.addEventListener('click', () => {
+  const sc = document.querySelector('.scroll');
+  sc.scrollTop = b.dataset.stateSet === 'top' ? 0 : 600;
+  document.body.dataset.state = b.dataset.stateSet;
+  document.querySelectorAll('[data-state-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet;
+  document.querySelectorAll('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+</script>
+</body>
+</html>

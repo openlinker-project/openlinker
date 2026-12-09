@@ -984,10 +984,6 @@
   "editConnectionPage": {
     "backLabel": "Wróć do połączenia",
     "description": "Zmień nazwę połączenia, konfigurację i ustawienia adaptera.",
-    "environment": {
-      "production": "Produkcja",
-      "sandbox": "Sandbox"
-    },
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },

@@ -79,10 +79,11 @@
   left: -1px;
   top: 0;
   width: 2px;
-  height: 0;
+  height: 1px;
   background: var(--accent-primary);
-  /* Driven per frame from scroll; any easing here would lag the page. */
+  transform-origin: 0 0;
   opacity: 0;
+  transition: transform 220ms var(--ease-out), opacity 140ms var(--ease-out);
   will-change: transform;
 }
 .settings-page__toc-link {
@@ -104,24 +105,36 @@
     color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out);
 }
-.settings-page__toc-link:hover:not(:focus-visible) { color: var(--text-primary); background: var(--bg-surface-muted); box-shadow: none; }
+.settings-page__toc-link:hover:not(:focus-visible) { color: var(--text-primary); background: transparent; box-shadow: none; }
+/* Overrides the global button press colour: this is navigation, not an action. */
+.settings-page__toc-link:active { color: var(--text-primary); background: transparent; border-color: transparent; }
 .settings-page__toc-link:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .settings-page__toc-link[data-visible='true'] {
   color: var(--text-primary);
   font-weight: 600;
 }
 .settings-page__toc-page {
+  /* No overshoot: opening pushes the list down, and a spring made it bounce. */
+  --toc-page-ease: cubic-bezier(0.32, 0.72, 0, 1);
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transform: translateY(var(--space-2));
-  transform-origin: left top;
+  transform: translateY(calc(var(--space-1) * -1));
   transition:
-    grid-template-rows var(--duration-slow) var(--ease-spring),
-    opacity var(--duration-normal) var(--ease-out),
-    transform var(--duration-slow) var(--ease-spring);
+    grid-template-rows 220ms var(--toc-page-ease),
+    opacity 140ms var(--ease-out),
+    transform 220ms var(--toc-page-ease);
 }
-.settings-page__toc-page[data-on='true'] { grid-template-rows: 1fr; opacity: 1; transform: none; }
+/* Opening is slower than closing, and the title fades in once its space has opened. */
+.settings-page__toc-page[data-on='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: none;
+  transition:
+    grid-template-rows 420ms var(--toc-page-ease),
+    opacity 280ms var(--ease-out) 120ms,
+    transform 420ms var(--toc-page-ease);
+}
 .settings-page__toc-page > div { overflow: hidden; min-height: 0; }
 .settings-page__toc .settings-page__toc-page-btn {
   display: grid;
@@ -247,7 +260,7 @@
     left: 0;
     top: auto;
     bottom: 0;
-    width: 0;
+    width: 1px;
     height: 2px;
   }
 }
@@ -265,7 +278,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
 .settings-page__toc-page,
-  .settings-page__toc-link { transition: none; }
+  .settings-page__toc-page[data-on='true'],
+  .settings-page__toc-link,
+  .settings-page__toc-mark { transition: none; }
 }
 .settings-page__mark[data-channel='allegro'] { --mark-hue: var(--channel-allegro); --mark-ink: oklch(18% 0.02 270); }
 .settings-page__mark[data-channel='prestashop'] { --mark-hue: var(--channel-prestashop); --mark-ink: oklch(98% 0.01 270); }

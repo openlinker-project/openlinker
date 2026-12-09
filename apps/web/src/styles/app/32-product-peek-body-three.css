@@ -314,13 +314,12 @@
 
 .routing-split__bar {
   display: flex;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  border: 1px solid var(--border-default);
+  gap: 2px;
+  height: 8px;
 }
 
 .routing-split__seg {
+  border-radius: var(--radius-pill);
   transition: flex-grow var(--duration-normal) ease;
 }
 
@@ -496,41 +495,40 @@
   color: var(--text-muted);
 }
 /* ── Mapping pairing route strip (#1784) ──────────────────────────────
- * Source -> destination pair shown under the Mapping Configuration title.
- * Two labelled platform nodes joined by a directional connector; stacks
- * vertically on narrow viewports (see the responsive block below).
+ * Source -> destination pair shown under the Mapping Configuration title,
+ * as the same connection pills the rest of the app uses; wraps when narrow.
  */
 .mapping-pair {
-  margin: var(--space-4) 0 var(--space-5);
-}
-.mapping-pair__row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: stretch;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface-elevated);
-  overflow: hidden;
-}
-.mapping-pair__node {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+/* Which source feeds which shop: two connection pills and an arrow. */
+.mapping-pair__row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-4);
   min-width: 0;
 }
-.mapping-pair__node--dest {
-  align-items: flex-end;
-  text-align: right;
-  background: var(--bg-surface);
-}
-.mapping-pair__role {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.mapping-pair__to { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mapping-pair__arrow { color: var(--text-muted); font-size: 0.875rem; }
+.mapping-pair__empty {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h-xs);
+  padding: 0 10px;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
+.mapping-pair__picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.mapping-pair__meta { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.mapping-pair .control--select { max-width: 22rem; }
 .infakt-webhook__events {
   list-style: none;
   margin: 0;
@@ -626,99 +624,6 @@
   .infakt-webhook__seam { height: 1px; width: 100%; }
   .infakt-webhook__seam-glyph { transform: translate(-50%, -50%) rotate(90deg); }
 }
-.mapping-pair__connector {
-  position: relative;
-  width: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(var(--border-subtle), var(--border-subtle)) center / 100% 1px no-repeat;
-}
-.mapping-pair__arrow {
-  position: relative;
-  z-index: 1;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-pill);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-}
-.mapping-pair__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-.mapping-pair__chip--dest {
-  /* Neutral surface — the dest chip is read-only, so it must not borrow the
-     signal-orange accent reserved for actions/active/focus (#1784 S13).
-     Direction is carried by the role eyebrows + arrow, not colour. */
-  background: var(--bg-surface-muted);
-  border-color: var(--border-default);
-}
-.mapping-pair__chip--empty {
-  color: var(--text-muted);
-  font-weight: 400;
-  border-style: dashed;
-}
-.mapping-pair__glyph {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-control);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  background: var(--bg-surface-muted);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-default);
-}
-.mapping-pair__chip-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.mapping-pair__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mapping-pair__platform {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.mapping-pair__meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin: var(--space-2) 0 0;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.mapping-pair__lock {
-  color: var(--text-disabled);
-}
-.mapping-pair .control--select {
-  max-width: 22rem;
-}
 
 /* ── Responsive: mapping tables collapse to cards (#1784) ──────────────
  * Scoped to `.data-table--stackable` (the mapping + routing tables) so the
@@ -727,28 +632,6 @@
  * column label, surfaced from the visually-hidden <th> via `data-label`.
  */
 @media (max-width: 599.98px) {
-  .mapping-pair__row {
-    grid-template-columns: 1fr;
-  }
-  .mapping-pair__node--dest {
-    align-items: flex-start;
-    text-align: left;
-  }
-  .mapping-pair__connector {
-    width: auto;
-    height: 2.5rem;
-    background: linear-gradient(var(--border-subtle), var(--border-subtle)) center / 1px 100% no-repeat;
-  }
-  .mapping-pair__arrow {
-    transform: rotate(90deg);
-  }
-  .mapping-pair__chip {
-    width: 100%;
-  }
-  .mapping-pair .control--select {
-    max-width: none;
-  }
-
   .data-table--stackable tbody {
     display: block;
     width: 100%;
