@@ -9,7 +9,7 @@ import type {
   OrderRecord,
   OrderSyncStatusValue,
 } from '../../features/orders/api/orders.types';
-import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
+import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
 import { interpolate, labelFor, useFormat, useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
@@ -50,7 +50,7 @@ function buildCustomerItems(
       id: 'lastSource',
       label: copy.lastSource,
       value: customer.lastSourceConnectionId ? (
-        <ConnectionEntityLabel connectionId={customer.lastSourceConnectionId} />
+        <OrderConnectionChip connectionId={customer.lastSourceConnectionId} />
       ) : (
         <EmptyValue />
       ),
@@ -98,7 +98,7 @@ function buildOrderColumns(copy: CustomerDetailCopy['orders']): DataTableColumn<
     id: 'sourceConnection',
     header: copy.columns.source,
     cell: (order) => (
-      <ConnectionEntityLabel connectionId={order.sourceConnectionId} showId={false} />
+      <OrderConnectionChip connectionId={order.sourceConnectionId} />
     ),
     hideBelow: 768,
   },

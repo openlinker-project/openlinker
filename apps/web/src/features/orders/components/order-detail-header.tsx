@@ -12,20 +12,18 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 
 import { ConnectionEntityLabel } from '../../connections';
 import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
-import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { formatOrderNumber } from './order-number';
 import type { OrderRecord } from '../api/orders.types';
 import { minorUnitExponentFor } from '../../invoicing';
 import { paymentMethodChipLabel } from '../lib/payment-method';
 import { OrderRefundStateBadge } from './order-refund-state-badge';
 import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.schema';
-import { deriveHealthLevel, healthLabel, rollupSyncStatus, totalUnits, type OrderHealthLevel } from '../lib/order-health';
-import { isOrderLifecyclePhase, orderLifecyclePhaseWaitingOn } from '../lib/order-lifecycle-phase';
+import { deriveHealthLevel, healthLabel, rollupSyncStatus, type OrderHealthLevel } from '../lib/order-health';
 import { OrderPhaseOrWaitingBadge } from './order-phase-or-waiting-badge';
 import { OrderEditedBadge } from './order-edited-badge';
 
@@ -53,8 +51,6 @@ interface OrderDetailHeaderProps {
   deliveryFact?: string | null;
   shipByFact?: { iso: string; tone: StatusBadgeTone } | null;
   channelName?: string | null;
-  /** Opens a product's peek instead of navigating to its page (#4286). */
-  onOpenProduct?: (productId: string) => void;
   /** The most urgent problem as a status pill; falls back to the health badge when there is none. */
   statusPill?: { tone: StatusBadgeTone; label: string } | null;
 }
@@ -86,13 +82,11 @@ export function OrderDetailHeader({
   deliveryFact = null,
   shipByFact = null,
   channelName = null,
-  onOpenProduct,
   statusPill = null,
 }: OrderDetailHeaderProps): ReactElement {
   const copy = useMessages('orders').orderDetailHeader;
   const paymentLabels: Record<PaymentStatus, string> = copy.payment;
   const format = useFormat();
-  const plural = usePlural();
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
@@ -101,10 +95,6 @@ export function OrderDetailHeader({
   const sourceNumber = snapshot.orderNumber?.trim() || null;
   const rawNumber = sourceNumber ?? order.internalOrderId;
 
-  const firstItem = snapshot.items[0];
-  const itemCount = snapshot.items.length;
-  const unitCount = totalUnits(snapshot.items);
-  const productName = firstItem?.name ?? firstItem?.sku ?? firstItem?.productId ?? null;
 
   return (
     <header className="order-header order-header--card" data-accent={accent}>
@@ -198,20 +188,8 @@ export function OrderDetailHeader({
             {interpolate(copy.allIssues, { count: issuesCount })}
           </button>
         ) : null}
-        <span className="order-header__phase-note text-muted">
-          {[
-            isOrderLifecyclePhase(order.lifecyclePhase)
-              ? orderLifecyclePhaseWaitingOn(order.lifecyclePhase)
-              : null,
-            // C-23: the channel snapshot keeps saying `processing` until a re-poll, so beside a Cancelled phase it would read as a second status.
-            snapshot.status && !isChannelStatusStale(order.lifecyclePhase, snapshot.status)
-              ? snapshot.status
-              : null,
-            methodLabel,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        {/* #4526 - the phase badge already names the state; the raw channel status lives in Technical data. */}
+        {methodLabel ? <span className="order-header__phase-note text-muted">{methodLabel}</span> : null}
         <OrderEditedBadge
           edited={order.editedInOpenLinker}
           needsAttention={order.editsNeedAttention}
@@ -238,39 +216,7 @@ export function OrderDetailHeader({
 
       {tags}
 
-      {itemCount > 0 ? (
-        <div className="order-header__summary-line">
-          <strong>
-            {plural(itemCount, copy.items)} · {plural(unitCount, copy.units)}
-          </strong>
-          {productName ? (
-            <>
-              <span className="order-header__summary-sep">—</span>
-              {firstItem?.productId ? (
-                <Link
-                  className="order-product-link"
-                  to={`/products/${firstItem.productId}`}
-                  onClick={(event) => {
-                    // A plain click opens the peek; modified clicks still open the page.
-                    if (!onOpenProduct || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                    event.preventDefault();
-                    onOpenProduct(firstItem.productId as string);
-                  }}
-                >
-                  {productName}
-                </Link>
-              ) : (
-                <span className="order-product-link order-product-link--plain">{productName}</span>
-              )}
-              {itemCount > 1 ? (
-                <span className="text-muted">
-                  {interpolate(copy.moreItems, { count: format.number(itemCount - 1) })}
-                </span>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      ) : null}
+      {/* #4526 - items and units are the pricing table's, right below; not repeated here. */}
       </div>
       <div className="order-header__aside">
         {snapshot.totals ? (
@@ -283,7 +229,7 @@ export function OrderDetailHeader({
           </strong>
         ) : null}
         {snapshot.paymentStatus ? (
-          <span className="order-header__paid text-muted">
+          <span className={`order-header__paid order-header__paid--${snapshot.paymentStatus}`}>
             {snapshot.paymentStatus === 'paid' ? <span aria-hidden="true">✓ </span> : null}
             {snapshot.paymentStatus === 'paid' && channelName
               ? interpolate(copy.paidOn, { channel: channelName })

@@ -1,0 +1,547 @@
+/* Order operator pass (#4526): the order page, the order peek, the orders and
+   products lists and their popovers in the pack bench's card language.
+   Kept in one file so the rules for this pass have an owner; it loads after
+   the plan panel file, which it refines. */
+
+/* ── Order detail, pass 3 (#4526): the pack bench's card language ────────
+   Every block is one StatusCard-style panel (shell surface, subtle border,
+   panel radius, 16/24/16 inset, a 15/650 title). Nothing nests a second card:
+   key/value lists read as the bench's FactList (muted sentence-case term,
+   hairline rows), the pricing table sits flush, and the progress rail and the
+   three health facts share one card. */
+.order-detail__card:not(:empty) {
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4) var(--space-5) var(--space-4);
+}
+.order-detail__tab .detail-section {
+  gap: 12px;
+}
+.order-detail__tab .detail-section__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+
+/* Inner boxes become plain content of their card. */
+.order-detail__tab .order-delivery__card,
+.order-detail__tab .order-detail__doc-box-body {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Key/value lists read as the bench's FactList. */
+.order-detail__tab .key-value-list {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+@media (min-width: 768px) {
+  .order-detail__tab .key-value-list {
+    grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+  }
+}
+.order-detail__tab .key-value-list__label,
+.order-detail__tab .key-value-list__value {
+  padding: 9px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.order-detail__tab .key-value-list__label {
+  padding-right: 12px;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  background: transparent;
+}
+.order-detail__tab .key-value-list__value {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Customer: the same title as every other card. */
+.order-detail__tab .order-customer-card__label {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+
+/* Progress (#4526): dots on one rail, edge to edge. The first dot sits on the card's left
+   edge and the last on its right, the rest at even shares between, so the green fill
+   (to the current step) always ends on a dot. On arrival the fill draws in, the dots it
+   reaches pop in behind it, and the current dot breathes. All transform/opacity; still
+   under reduced motion. */
+.order-detail__card.order-detail__progress-card {
+  padding: 22px 24px 20px;
+}
+.order-detail__progress-card .order-progress {
+  --dot: 18px;
+  position: relative;
+  display: block;
+  height: 66px;
+  padding: 0 !important;
+  margin: 0;
+}
+.order-detail__progress-card .order-progress::before,
+.order-detail__progress-card .order-progress::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--dot) / 2 - 1.5px);
+  left: calc(var(--dot) / 2);
+  height: 3px;
+  border-radius: var(--radius-pill);
+}
+.order-detail__progress-card .order-progress::before {
+  right: calc(var(--dot) / 2);
+  background: var(--border-subtle);
+}
+.order-detail__progress-card .order-progress::after {
+  width: calc((100% - var(--dot)) * var(--order-progress-fill, 0));
+  background: linear-gradient(90deg, var(--status-success), var(--status-success) 70%, var(--accent-primary));
+  transform-origin: left center;
+}
+.order-detail__progress-card .order-progress__step {
+  position: absolute;
+  top: 0;
+  left: calc(var(--dot) / 2 + (100% - var(--dot)) * var(--order-progress-at, 0));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.order-detail__progress-card .order-progress__step::before,
+.order-detail__progress-card .order-progress__step:first-child::before {
+  display: none;
+}
+.order-detail__progress-card .order-progress__step:first-child {
+  left: 0;
+  align-items: flex-start;
+  text-align: left;
+  transform: none;
+}
+.order-detail__progress-card .order-progress__step:last-child {
+  left: auto;
+  right: 0;
+  align-items: flex-end;
+  text-align: right;
+  transform: none;
+}
+.order-detail__progress-card .order-progress__dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  margin-bottom: 8px;
+  border: 2px solid var(--border-default);
+  border-radius: 50%;
+  background: var(--bg-shell);
+  color: var(--text-on-primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.order-detail__progress-card .order-progress__step--done .order-progress__dot {
+  border-color: var(--status-success);
+  background: var(--status-success);
+}
+/* The current step: an accent ring around a hollow centre - here, not there yet. */
+.order-detail__progress-card .order-progress__step--current .order-progress__dot {
+  border: 5px solid var(--accent-primary);
+  background: var(--bg-shell);
+}
+.order-detail__progress-card .order-progress__step--current .order-progress__dot::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-primary);
+  opacity: 0;
+}
+.order-detail__progress-card .order-progress__label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.order-detail__progress-card .order-progress__step--todo .order-progress__label {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.order-detail__progress-card .order-progress__detail {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-detail__progress-card .order-progress::after {
+    animation: order-rail-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .order-detail__progress-card .order-progress__step--done .order-progress__dot,
+  .order-detail__progress-card .order-progress__step--current .order-progress__dot {
+    animation: order-dot-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation-delay: calc(var(--order-progress-at, 0) * 700ms + 80ms);
+  }
+  .order-detail__progress-card .order-progress__step--current .order-progress__dot::after {
+    animation: order-dot-breathe 2.4s ease-out 1.1s infinite;
+  }
+  .order-detail__progress-card .order-progress__label,
+  .order-detail__progress-card .order-progress__detail {
+    animation: order-step-text 360ms ease-out both;
+    animation-delay: calc(var(--order-progress-at, 0) * 500ms + 120ms);
+  }
+}
+@keyframes order-rail-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes order-dot-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes order-dot-breathe {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes order-step-text {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+/* A phone has no room for six labels on one line: the steps fall back to a static
+   three-column grid, dots beside their labels, no rail. */
+@media (max-width: 767px) {
+  .order-detail__progress-card .order-progress {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 8px;
+    height: auto;
+  }
+  .order-detail__progress-card .order-progress::before,
+  .order-detail__progress-card .order-progress::after {
+    display: none;
+  }
+  .order-detail__progress-card .order-progress__step,
+  .order-detail__progress-card .order-progress__step:first-child,
+  .order-detail__progress-card .order-progress__step:last-child {
+    position: static;
+    align-items: flex-start;
+    text-align: left;
+    transform: none;
+    white-space: normal;
+  }
+}
+
+/* Pricing: one card, the table flush with the title, plain headers. */
+.order-detail__tab .order-pricing {
+  --order-pricing-inset: 0px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.order-detail__tab .order-pricing .data-table thead th {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  background: transparent;
+}
+.order-detail__tab .order-pricing__summary {
+  background: transparent;
+  padding-bottom: 2px;
+  align-items: start;
+}
+/* Money reads like the bench prints it: sans with even figures. Mono stays for codes. */
+.order-detail__tab .order-pricing :is(.mono-text, .order-totals dd) {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* The product takes the slack; every figure column hugs its content. */
+.order-detail__tab .order-pricing .data-table :is(th, td):first-child {
+  width: 100%;
+}
+.order-detail__tab .order-pricing .data-table :is(th, td):not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+  padding-left: 28px;
+}
+.order-detail__tab .order-pricing .order-line-item__name--link {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.order-detail__tab .order-pricing .order-line-money__sub {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.order-detail__tab .order-pricing .order-totals__row--total dt {
+  font-size: 14px;
+}
+.order-detail__tab .order-pricing .order-totals__row--total dd {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Packing and hold: a state line at the card's reading size, action at its end. */
+.order-detail__tab :is(.order-packed-control, .order-hold-panel) {
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+
+/* Header, pass 4 (#4526): no coloured top bar unless something is wrong, payment
+   in the tone of its state, status pills at the bench's badge scale. */
+.order-header--card:not([data-accent='error']):not([data-accent='warning']) {
+  border-top: 1px solid var(--border-default);
+}
+.order-header__paid { color: var(--text-muted); }
+.order-header__paid--paid { color: var(--status-success); }
+.order-header__paid--awaiting { color: var(--status-warning); }
+.order-header__status-row .status-badge {
+  min-height: 0;
+  padding: 2px 9px;
+  font-size: 0.8125rem;
+}
+
+/* The sales document box: the buyer's tax id under the document state. */
+.order-detail__doc-box-tax {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+}
+/* The technical tab's portal slot takes no room until a panel renders into it. */
+.order-detail__card:empty { display: none; }
+
+/* Delivery: the pickup point is a fact row - code, then where and who chose it. */
+.order-delivery__pickup-row { display: grid; gap: 2px; }
+.order-delivery__pickup-row .order-delivery__pickup-caption { font-size: 0.8125rem; }
+
+/* Packing and hold share one card, split by a hairline (#4526). */
+.order-detail__work-card { display: grid; gap: 0; }
+.order-detail__work-card > :not(:empty) ~ :not(:empty) {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-detail__work-card .detail-section { border: 0; padding: 0; background: transparent; box-shadow: none; }
+/* Status badges inside the order read as words, not mono capitals (bench rule: mono is for codes). */
+.order-detail__tab .status-badge {
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* Shipping and documents: each card carries its own title, so the column headings stay for
+   assistive tech only (#4526). */
+.order-ship-docs__h {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Tabs at the card-title scale: lighter than the cards they open. */
+.order-detail__tab-list .tabs__trigger {
+  font-size: 14px;
+  font-weight: 500;
+}
+.order-detail__tab-list .tabs__trigger[data-state='active'] {
+  font-weight: 600;
+  border-bottom-width: 2px;
+}
+/* Empty notes and returns: a quiet line in the card, not a box with its own heading. */
+.order-detail__tab .state-card {
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+  text-align: left;
+  align-items: flex-start;
+}
+.order-detail__tab .state-card .state-card__title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.order-detail__tab .state-card .state-card__message {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+/* A clipped inline-block sits on its bottom edge, which dropped the "cost" prefix below its
+   figure; money in this table never needs the identifier ellipsis. */
+.order-detail__tab .order-pricing .data-table td .mono-text {
+  display: inline;
+  max-width: none;
+}
+
+/* Status popovers (#4526): the document and shipment popovers share one card - a title
+   line with its glyph, two or three facts, and one action that opens the right tab.
+   Motion comes from the shared animated popover; this only sets the surface. */
+:is(.sales-doc-popover, .ship-pop) {
+  min-width: 17rem;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__head, .ship-pop__head) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__body, .ship-pop__body) {
+  display: grid;
+  gap: 6px;
+  padding: 0 16px 12px;
+  font-size: 13px;
+}
+:is(.sales-doc-popover, .ship-pop) :is(.sales-doc-popover__foot, .ship-pop__foot) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.sales-doc-popover .sales-doc-fact,
+.ship-pop__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sales-doc-popover .sales-doc-fact__label,
+.ship-pop__fact-label {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* The shipment popover's trigger reads like the document line: glyph and words, a quiet
+   underline on hover, a focus ring from the keyboard. */
+.ship-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  margin: -1px -4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.ship-trigger:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.ship-trigger:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.ship-trigger__glyph { display: inline-flex; color: var(--text-muted); }
+.ship-trigger__word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-pop__glyph,
+.sales-doc-popover__head .sales-doc__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+.ship-pop__fact-value { text-align: right; color: var(--text-primary); }
+.sales-doc-popover .sales-doc-fact__value { font-family: var(--font-sans); font-size: 13px; color: var(--text-primary); }
+
+/* Products list (#4526): the master count in brackets is a hover target, quiet until asked;
+   the SKU label and its mono value share one baseline. */
+.products-stock-master {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.products-stock-master:hover { color: var(--text-primary); }
+.products-stock-master:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.products-stale-hint { margin: 0; font-size: 13px; line-height: 1.45; }
+.products-cell-sub:has(> .mono-text) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* Orders list cells (#4526): the copyable order number is taller than a text line, so the
+   headline reserves its height and the product line never slides under it; stacked blocks
+   in one cell keep a small gap so a wrapped name does not touch the line below. */
+.order-cell__headline { min-height: 32px; align-items: center; }
+.order-cell__body { gap: 4px; }
+.data-table td > .orders-cell-stack + .orders-cell-stack { margin-top: 4px; }
+/* In the fixed-layout list the 250px cap is wider than a narrow Order column, and the cell does not clip (it holds a channel chip), so the product line spilled into Customer. Cap at the column instead. */
+.list-table--fixed .order-cell,
+.list-table--fixed .order-cell__body,
+.list-table--fixed .order-cell__body > .copy-pill { max-width: 100%; }
+
+/* Packing card (#4526): the hint explains what the state means; with the OMS on, the stage reads like the bench. */
+.order-packed-control__hint { margin: 0 0 var(--space-2); color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; }
+.order-packed-control { flex-wrap: wrap; gap: var(--space-2); }
+.order-packed-control__stage { font-weight: 600; color: var(--text-primary); }
+.order-packed-control__stage--packing { color: var(--status-info-fg); }
+.detail-section > .fact-list + .order-packed-control__hint { margin-top: var(--space-2); }
+
+/* Order detail (#4526): quiet notes sit in one row under the header, not as banners. */
+.order-detail__notes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.note-chip-rows { list-style: none; margin: var(--space-3) 0 0; padding: 0 var(--space-4); display: grid; gap: var(--space-2); }
+.note-chip-rows__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* The customer card keeps a left rule of its own elsewhere; inside an order page card it is the card. */
+.order-detail__card > .order-customer-card { padding: 0; border-left: 0; }

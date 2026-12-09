@@ -18,41 +18,88 @@
   font-weight: 600;
 }
 
+/* Rolled up behind the badge at rest and unrolled to the right on hover, the
+   motion the connection chip's reveal uses (#4526). The layer starts exactly at
+   the badge's edge (no overlap, so the two tints never stack into a darker
+   band) and the badge squares its right corners while it is open, so badge and
+   layer read as one even pill. Only clip-path, opacity, transform and the
+   corner radius move, so the bar never reflows. */
+.environment-badge--reveal {
+  --env-reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --env-reveal-spring: linear(0, 0.043, 0.152, 0.298, 0.459, 0.618, 0.761, 0.883, 0.978, 1.048, 1.094, 1.118, 1.126, 1.122, 1.108, 1.09, 1.07, 1.05, 1.031, 1.016, 1.003, 0.994, 0.988, 0.985, 1);
+  transition:
+    border-top-right-radius 90ms var(--ease-out) 150ms,
+    border-bottom-right-radius 90ms var(--ease-out) 150ms,
+    border-right-color 90ms var(--ease-out) 150ms;
+}
 .environment-badge__version-clip {
   position: absolute;
   top: -1px;
   bottom: -1px;
-  left: calc(100% - 0.6rem);
+  left: 100%;
   z-index: 5;
   display: flex;
   align-items: center;
-  padding-left: 0.9rem;
-  padding-right: 0.6rem;
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-  background: inherit;
-  color: inherit;
+  padding: 0 0.65rem 0 0.15rem;
   border: 1px solid;
   border-color: inherit;
   border-left-width: 0;
-  opacity: 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: inherit;
+  color: inherit;
+  clip-path: inset(-12px 100% -12px 0);
   pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  transition: clip-path 160ms var(--ease-standard);
 }
 
 .environment-badge__version {
   white-space: nowrap;
   font-size: 0.75rem;
-  font-weight: 400;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity 100ms var(--ease-out),
+    transform 160ms var(--ease-out);
 }
 
-.environment-badge--reveal:hover .environment-badge__version-clip,
-.environment-badge--reveal:focus-visible .environment-badge__version-clip {
+.environment-badge--reveal:is(:hover, :focus-visible) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-color: transparent;
+  transition:
+    border-top-right-radius 60ms var(--ease-out),
+    border-bottom-right-radius 60ms var(--ease-out),
+    border-right-color 60ms var(--ease-out);
+}
+
+.environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip {
+  clip-path: inset(-12px -12px -12px 0);
+  transition: clip-path 380ms var(--env-reveal-ease);
+}
+
+.environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version {
   opacity: 1;
+  transform: none;
+  transition:
+    opacity 200ms var(--ease-out) 60ms,
+    transform 560ms var(--env-reveal-spring) 40ms;
+}
+
+.environment-badge--reveal:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .environment-badge__version-clip {
+  .environment-badge--reveal,
+  .environment-badge__version-clip,
+  .environment-badge__version,
+  .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip,
+  .environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version {
     transition: none;
+    transform: none;
   }
 }
 
@@ -561,14 +608,6 @@
   flex-direction: column;
 }
 
-/* The demo banner wraps to two lines on narrow viewports; from tablet up it is
-   one line, so the offset a sticky sub-header must clear gets smaller (#2227). */
-@media (min-width: 768px) {
-  :root {
-    --demo-banner-height: 32px;
-  }
-}
-
 .shell-topbar {
   position: sticky;
   top: 0;
@@ -1039,3 +1078,110 @@
   animation: page-fade-in 320ms var(--ease-out) backwards;
 }
 
+/* ── Demo mode pill in the top bar (#4526) ───────────────────────── */
+/* In-app notice (#4526): a pill in the top bar for a viewer when
+   OL_DEMO_MODE=true, opening a popover with the full sentence. It used to be a
+   sticky strip under the bar, which did not fit the floating shell (#4306) and
+   pushed every sticky offset down by its own height. Same footprint as the
+   release bell beside it, so the bar keeps one row of equal controls. */
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  flex: none;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.demo-pill:hover,
+.demo-pill[aria-expanded='true'] {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+}
+
+.demo-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.demo-pill__icon,
+.demo-pop__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--status-info-fg);
+}
+
+.demo-pill__label--short {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .demo-pill__label--full {
+    display: none;
+  }
+
+  .demo-pill__label--short {
+    display: inline;
+  }
+}
+
+/* On a phone the pill takes the room the crumb trail had, which left the group
+   and a dangling separator with the page name cut off. Name only the page, as
+   the pack bench's phone bar does. */
+@media (max-width: 640px) {
+  .shell-topbar:has(.demo-pill) .shell-crumbs__group,
+  .shell-topbar:has(.demo-pill) .shell-crumbs__sep {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .demo-pill {
+    height: var(--control-h-lg);
+  }
+}
+
+/* The panel is the shared MotionPopover (same motion as the language and theme
+   switches); only its inner layout is this notice's own. */
+.motion-popover.demo-pop {
+  padding: var(--space-4);
+}
+
+.demo-pop__body {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.demo-pop__icon {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: var(--status-info-soft);
+}
+
+.demo-pop__text {
+  margin: 0;
+}
+
+.demo-pop__text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}

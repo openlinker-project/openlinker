@@ -262,7 +262,7 @@ describe('AppShell', () => {
     expect(promptTemplates.closest('a')).toHaveAttribute('href', '/ai/prompt-templates');
   });
 
-  it('shows the demo banner for a viewer session in demo mode (#1468)', async () => {
+  it('shows the demo-mode pill for a viewer session in demo mode (#1468, #4526)', async () => {
     const viewerAdapter = createAuthenticatedSessionAdapter({
       id: 'u2',
       username: 'viewer',
@@ -276,10 +276,12 @@ describe('AppShell', () => {
     });
     renderShell({ pathname: '/', apiClient: demoApiClient, sessionAdapter: viewerAdapter });
 
+    // The notice is a top-bar pill since #4526; its sentence opens in a popover.
+    await userEvent.click(await screen.findByRole('button', { name: 'Demo: view only' }));
     expect(await screen.findByRole('note', { name: 'Demo mode notice' })).toBeInTheDocument();
   });
 
-  it('hides the demo banner for an admin session in demo mode (#1468)', async () => {
+  it('hides the demo-mode pill for an admin session in demo mode (#1468, #4526)', async () => {
     const demoApiClient = createMockApiClient({
       system: { getConfig: vi.fn().mockResolvedValue({ demoMode: true }) },
     });
@@ -290,10 +292,11 @@ describe('AppShell', () => {
     // the primary nav — desktop + mobile drawer both render the label.
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     await within(primary).findByText('Prompt templates');
+    expect(screen.queryByRole('button', { name: 'Demo: view only' })).toBeNull();
     expect(screen.queryByRole('note', { name: 'Demo mode notice' })).toBeNull();
   });
 
-  it('never renders an analytics status or opt-out in the demo banner (#1938)', async () => {
+  it('never renders an analytics status or opt-out in the demo notice (#1938)', async () => {
     const viewerAdapter = createAuthenticatedSessionAdapter({
       id: 'u2',
       username: 'viewer',
@@ -312,6 +315,7 @@ describe('AppShell', () => {
     });
     renderShell({ pathname: '/', apiClient: demoApiClient, sessionAdapter: viewerAdapter });
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Demo: view only' }));
     expect(await screen.findByRole('note', { name: 'Demo mode notice' })).toBeInTheDocument();
     expect(screen.queryByText('Analytics on.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();

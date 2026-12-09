@@ -661,8 +661,8 @@ button.followers-count:focus-visible {
   .order-header__actions { justify-content: flex-start; }
   .order-header__actions .button { min-height: 44px; }
 }
-.order-detail__tab > *:not(:empty):not(.order-detail__parse-warning-row) { background: var(--bg-shell); border: 1px solid var(--border-default); border-radius: var(--radius-surface); padding: 20px 24px; min-width: 0; }
-.order-detail__tab > * .detail-section { border: 0; padding: 0; background: transparent; }
+.order-detail__card:not(:empty) { background: var(--bg-shell); border: 1px solid var(--border-default); border-radius: var(--radius-surface); padding: 20px 24px; min-width: 0; }
+.order-detail__card .detail-section { border: 0; padding: 0; background: transparent; }
 
 /* ── Order detail redesign, pass 2 (#4286) ─────────────────────────────── */
 /* page chrome: the order card carries its own title, so the page title and eyebrow stay for assistive tech only */
@@ -707,10 +707,8 @@ button.followers-count:focus-visible {
 .order-progress__detail { font-size: 0.75rem; color: var(--text-muted); }
 /* overview layout */
 .order-detail__flat { background: none !important; border: 0 !important; padding: 0 !important; }
-.order-detail__tab > .order-progress { background: none !important; border: 0 !important; padding: 18px 8px 8px !important; }
 .order-detail__overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 24px; align-items: start; background: none !important; border: 0 !important; padding: 0 !important; }
 .order-detail__overview-main, .order-detail__overview-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.order-detail__overview-main > *:not(:empty), .order-detail__overview-side > *:not(:empty) { background: var(--bg-shell); border: 1px solid var(--border-default); border-radius: var(--radius-surface); padding: 20px 24px; min-width: 0; }
 @media (max-width: 1599px) { .order-detail__overview-grid { grid-template-columns: minmax(0, 1fr); } }
 .order-detail__tab[data-state='active'] { gap: 24px; }
 /* tab strip */
@@ -733,18 +731,17 @@ button.followers-count:focus-visible {
   .order-progress__step:nth-child(4)::before { display: none; }
   .order-header__footer .order-next-step { padding: 14px 16px; }
   .order-next-step .button, .order-next-step__also .linkbtn { min-height: 44px; }
-  .order-detail__tab > *:not(:empty) { padding: 16px; }
+  .order-detail__card:not(:empty) { padding: 16px; }
 }
 .order-next-step .linkbtn { background: none; border: 0; padding: 0; color: var(--accent-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; box-shadow: none; min-height: 0; }
 .order-detail__overview-grid { grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); }
-.order-detail__tab > .detail-section { background: var(--bg-shell); }
+.order-detail__card.detail-section { background: var(--bg-shell); }
 @media (max-width: 760px) {
   .order-detail__tab .key-value-list { display: block; }
   .order-detail__tab .key-value-list__label { display: block; border-bottom: 0; padding-bottom: 2px; }
   .order-detail__tab .key-value-list__value { display: block; padding-top: 0; overflow-wrap: anywhere; }
-  .order-detail__tab > *, .order-detail__overview-main > *, .order-detail__overview-side > * { overflow-x: auto; }
-  .order-detail__overview-main > *:not(:empty), .order-detail__overview-side > *:not(:empty) { padding: 14px; }
-  .order-detail__tab > *:not(:empty) { padding: 14px; }
+  .order-detail__card { overflow-x: auto; }
+  .order-detail__card:not(:empty) { padding: 14px; }
   .order-detail__tab-list { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
 }
 
@@ -759,8 +756,7 @@ button.followers-count:focus-visible {
 .order-detail__tab-list { gap: 2px; }
 .order-detail__tab-list .tabs__trigger { padding: 10px 14px; font-size: 0.90625rem; font-weight: 500; min-height: 44px; }
 .order-detail__tab[data-state='active'] { gap: 28px; padding-top: 22px; }
-.order-detail__tab > *:not(:empty):not(.order-detail__parse-warning-row),
-.order-detail__overview-main > *:not(:empty), .order-detail__overview-side > *:not(:empty) { border-radius: var(--radius-surface); padding: 20px 24px 22px; }
+.order-detail__card:not(:empty) { border-radius: var(--radius-surface); padding: 20px 24px 22px; }
 .order-detail__overview-main, .order-detail__overview-side { gap: 28px; }
 .order-detail__overview-grid { gap: 28px; }
 @media (max-width: 760px) { .order-header__title { font-size: 1.375rem; } }
@@ -1029,5 +1025,3 @@ button.followers-count:focus-visible {
     animation: none;
   }
 }
-
-

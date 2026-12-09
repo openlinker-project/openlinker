@@ -61,6 +61,21 @@ describe('KpiCard', () => {
     const { container } = render(<KpiCard label="Unassigned" value={3} />);
     expect(container.firstChild).not.toHaveClass('kpi-card--compact');
   });
+
+  it('should show the corner arrow only on a linked card (#4526)', () => {
+    const { container, rerender } = render(<KpiCard label="Queued" value={0} />);
+    expect(container.querySelector('.kpi-card__go')).toBeNull();
+
+    rerender(<KpiCard label="Queued" value={0} href="#queue" />);
+    expect(container.querySelector('.kpi-card__go')).not.toBeNull();
+
+    rerender(
+      <MemoryRouter>
+        <KpiCard label="Queued" value={0} to="/jobs-logs" />
+      </MemoryRouter>
+    );
+    expect(container.querySelector('a.kpi-card .kpi-card__go')).not.toBeNull();
+  });
 });
 
 describe('KpiGrid', () => {

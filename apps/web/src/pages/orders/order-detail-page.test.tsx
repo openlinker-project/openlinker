@@ -215,16 +215,10 @@ describe('OrderDetailPage', () => {
       },
     };
 
-    it('derives the sync health cell from syncStatus', async () => {
-      const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
-      renderDetail(api);
-      expect(await screen.findByText('1 of 1 synced')).toBeInTheDocument();
-    });
-
     it('surfaces the tax treatment as gross for tax-inclusive totals', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
-      expect(await screen.findByText(/gross · source-authoritative/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Gross prices, as the source reports them/)).toBeInTheDocument();
       expect(screen.getAllByText('Camera').length).toBeGreaterThan(0);
     });
 
@@ -238,10 +232,11 @@ describe('OrderDetailPage', () => {
       expect(screen.getAllByText('InPost Paczkomat').length).toBeGreaterThanOrEqual(1);
     });
 
-    it('summarises item and unit counts in the header', async () => {
+    it('leaves item and unit counts to the pricing table, not the header (#4526)', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
-      expect(await screen.findByText(/1 item · 2 units/)).toBeInTheDocument();
+      await screen.findAllByText('Camera');
+      expect(screen.queryByText(/1 item · 2 units/)).toBeNull();
     });
 
     it('renders the activity audit caption derived from the event count', async () => {
@@ -335,11 +330,11 @@ describe('OrderDetailPage', () => {
 
       renderDetail(api);
 
-      expect(await screen.findByText('Carrier')).toBeInTheDocument();
-      // Appears three times: the "Method" field, the "Carrier" field's fallback
-      // to the same value (no shipment record exists for this order) and the
-      // header's delivery line. The Shipping tab and its method row are gone.
-      expect(screen.getAllByText('InPost Paczkomat').length).toBe(3);
+      expect(await screen.findByText('Method')).toBeInTheDocument();
+      expect(screen.queryByText('Carrier')).toBeNull();
+      // Appears twice: the "Method" field (a carrier spelled the same folds into it, #4526)
+      // and the header's delivery line.
+      expect(screen.getAllByText('InPost Paczkomat').length).toBe(2);
     });
 
     it('renders "-" for carrier when neither a shipment nor a delivery method is present', async () => {
@@ -661,7 +656,7 @@ describe('OrderDetailPage', () => {
 describe('OrderDetailPage — lifecycle phase (#2310)', () => {
   afterEach(cleanup);
 
-  it('shows the phase badge beside the health badge with its waiting-on line', async () => {
+  it('shows the phase badge beside the health badge (#4526: the header keeps no waiting-on sentence)', async () => {
     const api = createMockApiClient({
       orders: {
         getById: vi.fn().mockResolvedValue({ ...sampleOrder, lifecyclePhase: 'blocked' }),
@@ -671,10 +666,9 @@ describe('OrderDetailPage — lifecycle phase (#2310)', () => {
     renderDetail(api);
 
     expect(await screen.findByText('Blocked')).toBeInTheDocument();
-    // The detail page has room for the sentence the row does not.
     expect(
-      screen.getByText('Waiting on OpenLinker - the order cannot be matched yet.'),
-    ).toBeInTheDocument();
+      screen.queryByText('Waiting on OpenLinker - the order cannot be matched yet.'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders no phase surface at all for a payload predating the field', async () => {
@@ -843,7 +837,7 @@ describe('OrderDetailPage — the returns panel (#2640)', () => {
   });
 });
 
-describe('OrderDetailPage — buyer tax id in the Summary block (#3180)', () => {
+describe('OrderDetailPage — buyer tax id beside the sales document (#3180, #4526)', () => {
   afterEach(cleanup);
 
   it('renders the id verbatim on the "order-buyer-tax-id" hook when present', async () => {
@@ -1002,15 +996,17 @@ describe('OrderDetailPage - tabs (#4286)', () => {
       'Overview',
       'Shipping and documents',
       'Returns',
+      'Notes',
       'History',
+      'Technical data',
     ]);
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-state', 'active');
   });
 
   it.each([
     ['?tab=history', 'History'],
-    ['?tab=notes', 'History'],
-    ['?tab=technical', 'History'],
+    ['?tab=notes', 'Notes'],
+    ['?tab=technical', 'Technical data'],
     ['?tab=documents', 'Shipping and documents'],
     ['?tab=packing', 'Overview'],
   ])('should open the tab that holds the content of %s', async (query, label) => {
@@ -1034,22 +1030,18 @@ describe('OrderDetailPage - tabs (#4286)', () => {
     ).not.toBeNull();
   });
 
-  it('should put the notes above the timeline on History and keep technical data closed (#4379)', async () => {
+  it('should give the notes and the technical data their own tabs (#4526)', async () => {
     renderAt('/orders/ol_order_abc123');
     await screen.findByText('ol_order_abc123');
-    const history = tabPanel('history');
-    expect(history?.querySelector('#order-notes')).not.toBeNull();
-    expect(history?.querySelector('details#order-technical')).not.toHaveAttribute('open');
+    expect(tabPanel('notes')?.querySelector('#order-notes')).not.toBeNull();
+    expect(tabPanel('history')?.querySelector('#order-notes')).toBeNull();
+    expect(tabPanel('technical')?.querySelector('#order-raw-snapshot')).not.toBeNull();
   });
 
-  it('should open the technical section for #order-raw-snapshot and the legacy ?tab=technical (#4379)', async () => {
+  it('should open Technical data for #order-raw-snapshot (#4526)', async () => {
     renderAt('/orders/ol_order_abc123#order-raw-snapshot');
     await screen.findByText('ol_order_abc123');
-    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
-    cleanup();
-    renderAt('/orders/ol_order_abc123?tab=technical');
-    await screen.findByText('ol_order_abc123');
-    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
+    expect(screen.getByRole('tab', { name: /^Technical data/ })).toHaveAttribute('data-state', 'active');
   });
 
   it('should keep inactive panels mounted so their state survives a tab change', async () => {

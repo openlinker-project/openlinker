@@ -63,11 +63,20 @@
   border-color: var(--status-error-border);
 }
 .popover-on-hover__body {
-  margin: -6px;
+  /* Plain content gets the panel's own inset; a PopoverCard brings its own (#4526). */
+  padding: 12px 14px 14px;
   font-size: 0.875rem;
   line-height: 1.45;
   color: var(--text-secondary);
 }
+.popover-on-hover__body:has(> .popover-card) { padding: 0; }
+.motion-popover.popover-on-hover .motion-popover__head {
+  padding: 12px 14px 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.motion-popover.popover-on-hover .motion-popover__head + .popover-on-hover__body { padding-top: 4px; }
 .motion-popover.popover-on-hover {
   overflow: hidden;
 }

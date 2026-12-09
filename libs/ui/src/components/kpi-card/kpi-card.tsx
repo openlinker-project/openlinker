@@ -17,7 +17,7 @@ import { Sparkline, type SparklineTone } from '../sparkline/sparkline';
 /**
  * Small inline SVG icon paired with error/warning tones so operators have
  * a non-colour signal alongside the tint (see ui-components.md a11y rule:
- * "Color is never the only signal"). Neutral/success tones render no icon.
+ * "Color is never the only signal"). Success gets a check; neutral renders no icon.
  */
 function ToneIcon({ tone }: { tone: KpiCardTone }): ReactNode {
   if (tone === 'warning') {
@@ -60,7 +60,45 @@ function ToneIcon({ tone }: { tone: KpiCardTone }): ReactNode {
       </span>
     );
   }
+  if (tone === 'success') {
+    return (
+      <span className="kpi-card__icon" aria-hidden="true">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+        </svg>
+      </span>
+    );
+  }
   return null;
+}
+
+/** The corner arrow a linked card carries, so it reads as a way somewhere before hover (#4526). */
+function GoIcon(): ReactNode {
+  return (
+    <span className="kpi-card__go" aria-hidden="true">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M5 11 11 5M6 5h5v5" />
+      </svg>
+    </span>
+  );
 }
 
 export type KpiCardTone = 'error' | 'neutral' | 'success' | 'warning';
@@ -126,6 +164,9 @@ export const KpiCard = forwardRef<HTMLElement, KpiCardProps>(function KpiCard(
     .filter(Boolean)
     .join(' ');
 
+  const linked =
+    ('to' in rest && rest.to !== undefined) || ('href' in rest && Boolean(rest.href));
+
   const body = (
     <>
       <div className="kpi-card__label">
@@ -143,6 +184,7 @@ export const KpiCard = forwardRef<HTMLElement, KpiCardProps>(function KpiCard(
             className="kpi-card__sparkline"
           />
         ) : null}
+        {linked ? <GoIcon /> : null}
       </div>
       <div className="kpi-card__value">
         <span>{value}</span>

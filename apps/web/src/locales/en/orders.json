@@ -799,23 +799,6 @@
       }
     }
   },
-  "healthSummary": {
-    "allReconciled": "All destinations reconciled",
-    "ariaLabel": "Order health",
-    "awaitingDispatch": "Awaiting dispatch",
-    "blockedUntilSync": "Blocked until sync succeeds",
-    "checking": "Checking…",
-    "fulfilment": "Fulfilment",
-    "items": {
-      "one": "{n} item · source-priced",
-      "other": "{n} items · source-priced"
-    },
-    "noDestinationsConfigured": "No destinations configured",
-    "noLineItems": "No line items",
-    "noShippingDestination": "No shipping destination",
-    "sync": "Sync",
-    "total": "Total"
-  },
   "hiddenBadge": {
     "label": "Hidden",
     "title": "Hidden by your buyer data rule. The order is kept in OpenLinker.",
@@ -1573,6 +1556,7 @@
     "method": "Method",
     "pickup": {
       "buyerSelectedVia": "buyer-selected via {provider}",
+      "label": "Pickup point",
       "operatorSelected": "operator-selected"
     },
     "shipTo": "Ship to",
@@ -1587,11 +1571,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "All issues ({count})",
-    "items": {
-      "one": "{n} item",
-      "other": "{n} items"
-    },
-    "moreItems": "+{count} more",
     "openLinkerId": "OpenLinker ID",
     "paidOn": "Paid on {channel}",
     "payment": {
@@ -1603,11 +1582,7 @@
     "received": "Received",
     "shipBy": "Ship by",
     "sourceNumber": "Sales channel order number",
-    "title": "Order <num>{number}</num>",
-    "units": {
-      "one": "{n} unit",
-      "other": "{n} units"
-    }
+    "title": "Order <num>{number}</num>"
   },
   "orderDetailPage": {
     "activityTitle": "Activity",
@@ -1647,11 +1622,15 @@
       },
       "showAll": "Show all"
     },
-    "notApplicableDestinations": {
-      "one": "{n} destination does not apply to this order",
-      "other": "{n} destinations do not apply to this order"
+    "notApplicableChip": {
+      "one": "{n} channel skipped",
+      "other": "{n} channels skipped"
     },
-    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. After you publish these products to this shop, use Check again to create the order.",
+    "notApplicableDestinations": {
+      "one": "Not copied to {n} channel",
+      "other": "Not copied to {n} channels"
+    },
+    "notApplicableReason": "None of this order's products are in this shop, so the order is not copied there. Nothing is wrong. If you add the products, check again.",
     "notApplicableRecheck": "Check again",
     "notFound": "Order not found",
     "parseWarnings": {
@@ -1679,6 +1658,10 @@
     "retryQueuedTitle": "Retry queued",
     "retrying": "Retrying…",
     "routedNote": "This order is handled by OMS routing, so it is not copied to destinations and cannot be retried here.",
+    "salesDocumentBox": {
+      "open": "Show details",
+      "title": "Sales document"
+    },
     "shipTo": {
       "pickupPoint": "Pickup point",
       "title": "Ship to"
@@ -1724,6 +1707,7 @@
       "ariaLabel": "Order sections",
       "history": "History",
       "needsAttention": "Needs attention",
+      "notes": "Notes",
       "overview": "Overview",
       "returns": "Returns",
       "seeMore": "See more",
@@ -2278,8 +2262,8 @@
   "orderLineItems": {
     "caption": "Order line items",
     "columns": {
+      "costAndMargin": "Cost and margin",
       "costAtOrderTime": "Cost at order time",
-      "margin": "Margin",
       "product": "Product",
       "qty": "Qty",
       "taxRate": "Tax rate",
@@ -2292,11 +2276,13 @@
         "other": "Add cost for {n} variants"
       },
       "addCostFor": "Add cost for: {names}",
+      "costPrefix": "cost",
       "currencyMismatchTitle": "The cost is in a different currency than the order, so it is not used in margin.",
       "enteredAfterSaleTitle": "Ordered before the cost was entered",
       "footnoteFrozen": "Cost is taken from the product when the order arrives and never changes afterwards.",
       "footnoteNextOrder": "Adding a cost now will not change this order; it counts from the next one.",
       "fromComponents": "calculated from components",
+      "infoLabel": "How cost and margin are counted",
       "marginFromComponents": "not calculated for a bundle",
       "marginNotAvailable": "margin not available",
       "noVariant": "no variant",
@@ -2395,15 +2381,20 @@
     }
   },
   "orderPricing": {
+    "basis": {
+      "gross": "Gross prices, as the source reports them",
+      "net": "Net prices, as the source reports them"
+    },
     "buyerPaidOnChannel": "The buyer paid <b>{paid}</b> on {channel}; the label, invoice and pack bench use the edited order (<b>{total}</b>).",
     "buyerPaidOnSalesChannel": "The buyer paid <b>{paid}</b> on the sales channel; the label, invoice and pack bench use the edited order (<b>{total}</b>).",
     "editedOn": "Edited in OpenLinker on <time></time>.",
+    "infoLabel": "How OpenLinker uses these prices",
     "pinsBuyerPaidPrice": "OpenLinker pins the <b>buyer-paid ({treatment}) price</b> onto the destination - it does not use the destination’s catalogue price.",
+    "priceTerm": "Price sent to the destination",
     "treatment": {
       "gross": "gross",
       "net": "net"
-    },
-    "treatmentBadge": "{treatment} · source-authoritative"
+    }
   },
   "orderRow": {
     "invoice": {
@@ -2492,6 +2483,8 @@
       "message": "Dispatched outside OpenLinker - no label to generate here.",
       "title": "Dispatched outside OpenLinker"
     },
+    "paymentBlocksLabel": "Waiting for payment. You can generate the label once {channel} confirms it.",
+    "paymentBlocksLabelNoChannel": "Waiting for payment. You can generate the label once the sales channel confirms it.",
     "shopFulfilled": {
       "generic": "The destination shop ships this order with its own carrier. OpenLinker won't create a second label here, and updates the dispatch and delivery status as the shop reports it.",
       "named": "{shop} ships this order with its own carrier. OpenLinker won't create a second label here, and updates the dispatch and delivery status as the shop reports it.",
@@ -2635,9 +2628,17 @@
   "packedControl": {
     "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
+    "manualHint": "OpenLinker does not pack this order. Mark it packed when you pack it yourself: it is a note on the order list and sends nothing.",
     "markPacked": "Mark packed",
+    "markPackedManual": "Mark packed manually",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
+    "oms": {
+      "boardLink": "Open packing tasks",
+      "packer": "Packer",
+      "parcels": "Parcels",
+      "stage": "Stage"
+    },
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
     "packedInShop": "You pack this order in the {connection} panel.",
@@ -2729,40 +2730,77 @@
     "shopsLabel": "Payment in each shop"
   },
   "peek": {
-    "billing": "Billing",
     "columns": {
       "open": "Open product",
-      "price": "Price",
       "product": "Product",
       "quantity": "Qty",
       "total": "Total"
     },
     "copyReference": "Copy order number",
-    "customer": "Customer",
     "description": "Order summary. Use the arrow keys or J and K to move between orders.",
     "details": "Details",
     "detailsAria": "Open details for order {ref}",
-    "generateLabel": "Generate label",
-    "glance": {
-      "channel": "Channel",
-      "customer": "Customer",
+    "facts": {
+      "delivery": "Delivery",
       "document": "Document",
-      "shipTo": "Ship by"
+      "packing": "Packing",
+      "payment": "Payment",
+      "recipient": "Recipient",
+      "shipBy": "Ship by"
     },
-    "invoice": "Invoice",
-    "itemPrice": "{quantity} × {price}",
+    "generateLabel": "Generate label",
     "itemUnmapped": "Not linked to a catalogue product yet",
     "items": "Items",
+    "itemsShipping": "Shipping",
+    "itemsTotal": "Total",
     "kicker": "Order",
-    "money": "Money",
+    "links": {
+      "document": "Invoice or receipt",
+      "history": "History",
+      "notes": "Notes",
+      "overview": "Addresses and payment",
+      "returns": "Returns",
+      "shipping": "Shipment and label",
+      "technical": "Technical data"
+    },
+    "more": "More on the order page",
+    "next": {
+      "attention": "Something stops this order. Open it to see what.",
+      "cancelled": {
+        "text": "Nothing to ship.",
+        "title": "Cancelled"
+      },
+      "delivered": {
+        "text": "Nothing left to do.",
+        "title": "Delivered"
+      },
+      "dispatched": {
+        "text": "On its way to the buyer.",
+        "title": "Shipped"
+      },
+      "packed": {
+        "text": "Hand the parcel to the carrier.",
+        "textBy": "Hand the parcel to the carrier by {date}.",
+        "title": "Packed"
+      },
+      "shop": {
+        "text": "OpenLinker only follows this order.",
+        "title": "Packed by the destination shop"
+      },
+      "toPack": {
+        "text": "Pack it and get a label.",
+        "textBy": "Pack it and ship it by {date}.",
+        "title": "To pack"
+      },
+      "unpaid": {
+        "text": "The buyer hasn't paid yet. Don't ship; once paid it moves to packing.",
+        "title": "Waiting for payment"
+      }
+    },
     "openOrder": "Open order",
     "openProduct": "Open product {name}",
-    "reference": "Order reference",
-    "shipBy": "Ship-by",
-    "shipment": "Shipment",
-    "stateAria": "Order state",
-    "status": "Status",
-    "synced": "Synced to OpenLinker",
+    "packedByShop": "Packed by the destination shop",
+    "packingBoard": "Packing tasks",
     "viewOn": "View on {channel}"
   },
   "refundConfirmation": {
@@ -3129,7 +3167,7 @@
   },
   "shipmentActionButtons": {
     "blockReason": {
-      "payment": "Cannot regenerate yet - awaiting payment.",
+      "payment": "Cannot generate yet - awaiting payment.",
       "permission": "Generating a label needs permission to manage shipments.",
       "postWaybill": "That shipment already holds a carrier waybill - regenerating would buy a second label. Cancel it with the carrier first.",
       "route": "Routed carrier isn't available to dispatch - resolve delivery routing first.",
@@ -3169,6 +3207,15 @@
       "inTransit": "In transit",
       "labelReady": "Label ready"
     }
+  },
+  "shipmentPopover": {
+    "generateLabel": "Generate label",
+    "notPacked": "Not packed yet",
+    "packing": "Packing",
+    "shipBy": "Ship by",
+    "showShipment": "Show shipment",
+    "spoken": "Shipment: {carrier}",
+    "state": "State"
   },
   "shipmentTrackingLink": {
     "track": "Track shipment (opens in new tab)",

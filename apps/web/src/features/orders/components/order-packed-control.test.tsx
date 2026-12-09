@@ -40,6 +40,7 @@ function renderControl(
   const api = createMockApiClient({
     orders,
     system: { getConfig: vi.fn().mockResolvedValue({ demoMode: opts.demoMode ?? false }) },
+    users: { listPackers: vi.fn().mockResolvedValue({ packers: [{ id: 'user_7', username: 'anna' }] }) },
   });
 
   renderWithProviders(
@@ -65,7 +66,7 @@ describe('OrderPackedControl (#2288)', () => {
     const orders = renderControl();
     const user = userEvent.setup();
 
-    expect(screen.getByText('Not packed yet.')).toBeInTheDocument();
+    expect(screen.getByText(/OpenLinker does not pack this order/)).toBeInTheDocument();
     const button = await screen.findByRole('button', { name: 'Mark packed' });
     await user.click(button);
 
@@ -79,7 +80,7 @@ describe('OrderPackedControl (#2288)', () => {
     const orders = renderControl({ packedAt: PACKED_AT, packedByUserId: 'user_7' });
     const user = userEvent.setup();
 
-    expect(screen.getByText('user_7')).toBeInTheDocument();
+    expect(await screen.findByText('anna')).toBeInTheDocument();
     const undo = await screen.findByRole('button', { name: 'Undo' });
     await user.click(undo);
 
@@ -93,7 +94,7 @@ describe('OrderPackedControl (#2288)', () => {
     renderControl({ packedAt: PACKED_AT, packedByUserId: 'user_7' }, { user: VIEWER });
 
     // The packed FACT is read-only information — a viewer sees it.
-    expect(screen.getByText('user_7')).toBeInTheDocument();
+    expect(await screen.findByText('anna')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
@@ -120,8 +121,18 @@ describe('OrderPackedControl (#2288)', () => {
       'href',
       '/connections/conn-1#own-shop-packing'
     );
-    expect(screen.queryByText('Not packed yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/OpenLinker does not pack this order/)).not.toBeInTheDocument();
     const button = await screen.findByRole('button', { name: 'Mark packed' });
     expect(button).toHaveClass('button--secondary');
+  });
+
+  it('reports the pack bench and keeps marking by hand secondary when OpenLinker packs the order', async () => {
+    renderControl({ handled: { stage: 'packing', workCount: 2, assignment: 'single', assignedToUserId: 'user_7' } });
+
+    expect(document.querySelector('.order-packed-control__stage--packing')).toHaveTextContent('Packing');
+    expect(await screen.findByText('anna')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open packing tasks' })).toHaveAttribute('href', '/fulfillment');
+    expect(await screen.findByRole('button', { name: 'Mark packed manually' })).toHaveClass('button--ghost');
   });
 });

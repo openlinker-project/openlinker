@@ -12,9 +12,9 @@ import type { ViewDefinition } from './saved-view.types';
 
 type Parts = Pick<ViewDefinition, 'parts'>;
 
-/** Every field id of a column in its default order. */
+/** The field ids a column shows by default, in order; a `defaultHidden` field is left out. */
 export function partIds<Row>(column: ColumnDef<Row>): string[] {
-  return (column.parts ?? []).map((part) => part.id);
+  return (column.parts ?? []).filter((part) => !part.defaultHidden).map((part) => part.id);
 }
 
 /** The visible fields of a column, in the order the view shows them. Unknown ids are skipped. */

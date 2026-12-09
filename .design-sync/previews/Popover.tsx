@@ -28,3 +28,16 @@ export const Closed = () => (
       <PopoverContent>Re-sync offer mappings with Allegro.</PopoverContent>
     </Popover>
   );
+
+export const Animated = () => (
+    <div style={{ padding: '48px 48px 220px' }}>
+      <Popover defaultOpen>
+        <PopoverTrigger asChild>
+          <Button tone="secondary">Open with motion</Button>
+        </PopoverTrigger>
+        <PopoverContent animated>
+          <p>The same spring entrance and exit as the top bar's user menu.</p>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );

@@ -891,7 +891,6 @@
         "other": "łącznie {n} błędu"
       }
     },
-    "infraNodeWithName": "{platform} ({name})",
     "infrastructure": {
       "checked": "Sprawdzono",
       "errorTitle": "Kontrola kondycji nie powiodła się",
@@ -902,6 +901,7 @@
     },
     "kpis": {
       "activeOfTotal": "{active} / {total}",
+      "connectedSystems": "Połączone systemy",
       "failedJobs": "Nieudane zadania w tle",
       "integrationHealth": "Kondycja integracji",
       "needAttention": {
@@ -910,6 +910,7 @@
         "one": "{n} zadanie w tle wymaga uwagi",
         "other": "{n} zadania w tle wymaga uwagi"
       },
+      "noConnectedSystems": "Żaden sklep ani katalog nie jest tu testowany",
       "noFailures": "Brak błędów",
       "queueEmpty": "Kolejka pusta",
       "queuedJobs": "Zadania w kolejce",
@@ -922,7 +923,6 @@
       }
     },
     "noConnections": "Brak skonfigurowanych połączeń. <link>Dodaj pierwsze połączenie.</link>",
-    "noInfraNodes": "Nie wykryto elementów infrastruktury",
     "refresh": "Odśwież",
     "refreshing": "Odświeżanie…",
     "retry": "Ponów",

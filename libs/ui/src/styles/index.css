@@ -68,6 +68,7 @@
 @import '../components/settings-facts-bar/settings-facts-bar.css' layer(ol.components);
 @import '../components/settings-glyph/settings-glyph.css' layer(ol.components);
 @import '../components/icon-with-popover-tooltip/icon-with-popover-tooltip.css' layer(ol.components);
+@import '../components/note-chip/note-chip.css' layer(ol.components);
 @import '../components/popover-card/popover-card.css' layer(ol.components);
 @import '../components/status-card/status-card.css' layer(ol.components);
 @import '../components/stage-rail/stage-rail.css' layer(ol.components);

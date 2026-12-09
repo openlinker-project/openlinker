@@ -59,7 +59,8 @@ export function deriveOrderIssues(input: OrderNextStepInput): OrderNextStep[] {
     issues.push({
       kind: 'failed-destinations',
       tone: 'error',
-      tab: 'history',
+      // Where the per-destination sync status lives (#4526).
+      tab: 'technical',
       value: input.failedDestinationCount,
     });
   }

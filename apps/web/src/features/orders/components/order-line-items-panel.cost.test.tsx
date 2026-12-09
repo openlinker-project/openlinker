@@ -111,7 +111,7 @@ describe('OrderLineItemsPanel cost columns (#3588)', () => {
   it('should hide the cost columns when margin tracking is off', async () => {
     const { listLineCosts } = render({ trackMargin: false });
     await waitFor(() => {
-      expect(screen.queryByText('Cost at order time')).toBeNull();
+      expect(screen.queryByText('Cost and margin')).toBeNull();
     });
     expect(screen.queryByTestId('order-items-cost-table')).toBeNull();
     expect(listLineCosts).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe('OrderLineItemsPanel cost columns (#3588)', () => {
     await waitFor(() => {
       expect(screen.getByText('Kubek')).toBeInTheDocument();
     });
-    expect(screen.queryByText('Cost at order time')).toBeNull();
+    expect(screen.queryByText('Cost and margin')).toBeNull();
     expect(listLineCosts).not.toHaveBeenCalled();
   });
 });

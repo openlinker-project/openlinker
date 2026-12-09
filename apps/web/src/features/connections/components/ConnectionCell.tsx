@@ -66,6 +66,12 @@ export interface ConnectionCellProps {
    * for glyphs that are not a channel (a carrier `ConnectionDot`).
    */
   channel?: ConnectionChipChannel;
+  /**
+   * Show the shortened, copyable connection id on line 2 (default). A list that
+   * shows the channel chip and never needs the raw id passes `false`; a
+   * non-active status note still renders (#4526).
+   */
+  showId?: boolean;
   className?: string;
 }
 
@@ -78,6 +84,7 @@ export function ConnectionCell({
   loading: loadingProp = false,
   adornment,
   channel,
+  showId = true,
   className = '',
 }: ConnectionCellProps): ReactElement {
   // The all-zero placeholder id (#2745) is never a real connection - line 1
@@ -127,20 +134,22 @@ export function ConnectionCell({
             </>
           )}
         </span>
-        {isSystem ? null : (
+        {isSystem || (!showId && !statusNote) ? null : (
           <span className="connection-cell__meta">
-            <CopyableId
-              id={connectionId}
-              label={shortenId(connectionId)}
-              copyLabel={
-                resolvedName ? interpolate(copy.copyNamedId, { name: resolvedName }) : copy.copyId
-              }
-              copiedLabel={
-                resolvedName
-                  ? interpolate(copy.copiedNamedId, { name: resolvedName })
-                  : copy.copiedId
-              }
-            />
+            {showId ? (
+              <CopyableId
+                id={connectionId}
+                label={shortenId(connectionId)}
+                copyLabel={
+                  resolvedName ? interpolate(copy.copyNamedId, { name: resolvedName }) : copy.copyId
+                }
+                copiedLabel={
+                  resolvedName
+                    ? interpolate(copy.copiedNamedId, { name: resolvedName })
+                    : copy.copiedId
+                }
+              />
+            ) : null}
             {statusNote ? (
               <span
                 className={`connection-cell__status connection-cell__status--${resolvedStatus}`}

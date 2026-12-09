@@ -378,6 +378,14 @@ export function OrderShipmentPanel({
         <LabelCard
           variant="panel"
           input={labelInput}
+          // #4526 - a label waits for payment (#928); the card says so instead of "generate it here".
+          calloutBody={
+            paymentBlocksDispatch && activeShipment === null
+              ? (sourcePlatform?.displayName ?? channelName)
+                ? interpolate(copy.paymentBlocksLabel, { channel: sourcePlatform?.displayName ?? channelName ?? '' })
+                : copy.paymentBlocksLabelNoChannel
+              : undefined
+          }
           carrierDetail={
             shippingPlatform?.isShippingBroker === true
               ? getCarrierDisplayName(activeShipment?.carrier ?? null)

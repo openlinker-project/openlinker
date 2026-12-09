@@ -659,6 +659,8 @@ function ProductsListPageBody(): ReactElement {
                 // One clickable chip (#3670): the platform at rest, the
                 // connection name sliding out on hover.
                 channel={originChipChannel(origin)}
+                // The chip already names the connection; the raw id is noise here (#4526).
+                showId={false}
               />
             );
           },
@@ -691,7 +693,7 @@ function ProductsListPageBody(): ReactElement {
           updated: (product) => (
             <span className="products-cell-stack products-cell-stack--end">
               <span className="products-cell-sub products-cell-sub--date mono tabular">
-                {copy.row.updatedPrefix} <TimeDisplay iso={product.updatedAt} format="date" />
+                <TimeDisplay iso={product.updatedAt} format="date" />
               </span>
             </span>
           ),

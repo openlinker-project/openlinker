@@ -677,9 +677,9 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     expect(fold).not.toBeNull();
 
     const foldEl = fold as HTMLElement;
-    // The carrier dot, same adornment the desktop cell passes on this page.
-    expect(foldEl.querySelector('.conn-fold__adornment .conn-dot')).not.toBeNull();
-    expect(within(foldEl).getByRole('link', { name: 'InPost' })).toBeInTheDocument();
+    // The connection pill, same as the desktop cell on this page (#4526).
+    expect(foldEl.querySelector('.connection-chip')).not.toBeNull();
+    expect(within(foldEl).getAllByRole('link')).toHaveLength(1);
     // No copyable id: the tablet form answers "which connection", not "give me
     // its id" — copying reveals on row hover, which touch does not have.
     expect(foldEl.querySelector('.copyable-id')).toBeNull();
@@ -707,25 +707,19 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     expect(within(table).queryByText('Provider')).not.toBeInTheDocument();
 
     // The hand-rolled `.shipments-page__provider` span is gone; the column is
-    // the shared cell, which adds the shortened id + Copy the old one lacked.
+    // the shared cell with the connection pill (#4526).
     const connectionCell = table.querySelector('.connection-cell');
     expect(connectionCell).not.toBeNull();
     expect(table.querySelector('.shipments-page__provider')).toBeNull();
 
     const cell = connectionCell as HTMLElement;
-    // Scoped to the cell — `ConnectionDot` also carries a duplicate `sr-only`
-    // "InPost" for its accessible name, and "InPost" is separately an
-    // `<option>` in the toolbar's connection filter.
-    expect(within(cell).getByRole('link', { name: 'InPost' })).toHaveAttribute(
-      'href',
-      '/connections/conn_inpost',
-    );
-    // The carrier glyph the column already showed, now the cell's adornment.
-    expect(cell.querySelector('.connection-cell__adornment .conn-dot')).not.toBeNull();
-    // Copy writes the full connection id, never the shortened display form.
-    expect(
-      within(cell).getByRole('button', { name: 'Copy connection ID for InPost' }),
-    ).toBeInTheDocument();
+    // Scoped to the cell - "InPost" is separately an `<option>` in the toolbar's
+    // connection filter. One link: the pill, with no copyable id under it (#4526).
+    const chip = cell.querySelector('.connection-chip');
+    expect(chip).not.toBeNull();
+    expect(within(cell).getAllByRole('link')).toHaveLength(1);
+    expect(within(cell).getByRole('link')).toHaveAttribute('href', '/connections/conn_inpost');
+    expect(within(cell).queryByRole('button', { name: /Copy connection ID/ })).toBeNull();
   });
 
   it('should render the Action column with a plain, non-interactive severity label per status', async () => {

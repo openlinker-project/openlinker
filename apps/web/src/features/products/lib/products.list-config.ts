@@ -133,7 +133,7 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
         parts: [
           { id: 'price', label: labels.price, sort: 'price', headerLabel: labels.price, render: cells.price },
           { id: 'updated', label: labels.moneyUpdated, sort: 'updatedAt', headerLabel: labels.updated, render: cells.updated },
-          { id: 'created', label: labels.created, sort: 'createdAt', headerLabel: labels.created, render: cells.created },
+          { id: 'created', label: labels.created, sort: 'createdAt', headerLabel: labels.created, defaultHidden: true, render: cells.created },
         ],
       },
     ], { hideBelow: PRODUCT_COLUMN_HIDE_BELOW, lines: PRODUCT_COLUMN_LINES }),

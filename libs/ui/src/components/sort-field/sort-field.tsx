@@ -8,9 +8,10 @@
  * `prefers-reduced-motion` switches all of it off in index.css.
  *
  * `SortStack` groups several fields for a stacked column whose cell shows more
- * than one sortable field. They flow in a row and wrap, rather than standing one
- * per line: a four-field money column stacked vertically made every list
- * header about 140px tall.
+ * than one sortable field. They stand one per line, in the order the cell stacks
+ * its values (#4526): side by side they read as separate columns. The cost is a
+ * taller header when a column stacks four fields, accepted so a header and its
+ * cell read the same way.
  *
  * @module shared/ui
  */

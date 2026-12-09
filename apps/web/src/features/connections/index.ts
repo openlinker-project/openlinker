@@ -140,6 +140,7 @@ export { ConnectionFold } from './components/ConnectionFold';
 export { ConnectionChip } from './components/ConnectionChip';
 export type { ConnectionChipChannel, ConnectionChipProps } from './components/ConnectionChip';
 export { readConnectionEnvironment } from './lib/connection-environment';
+export { toConnectionChipChannel } from './lib/connection-chip-channel';
 export type { ConnectionEnvironment } from './lib/connection-environment';
 export type { ConnectionFoldProps } from './components/ConnectionFold';
 export type { ConnectionCellProps, ConnectionCellFacts } from './components/ConnectionCell';

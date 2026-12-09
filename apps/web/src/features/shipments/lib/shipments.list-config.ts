@@ -86,7 +86,7 @@ export function createShipmentsListRegistry(
       width: '17%',
     },
     columns: [
-      { id: 'orderId', label: copy.columns.order, defaultVisible: true, header: copy.columns.order, render: render.order, width: '22%', lines: 2 },
+      { id: 'orderId', label: copy.columns.order, defaultVisible: true, header: copy.columns.order, render: render.order, width: '20%', lines: 2 },
       { id: 'action', label: copy.columns.action, defaultVisible: true, header: copy.columns.action, render: render.action, width: '8%' },
       {
         id: 'processor',
@@ -106,7 +106,7 @@ export function createShipmentsListRegistry(
         defaultVisible: true,
         header: copy.columns.connection,
         render: render.connection,
-        width: '12%',
+        width: '14%',
         hideBelow: 1024,
       },
       {

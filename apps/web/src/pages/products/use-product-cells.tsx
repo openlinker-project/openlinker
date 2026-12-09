@@ -10,7 +10,14 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { StatusBadge } from '@openlinker/ui';
+import {
+  ArchiveIcon,
+  ErrorPopoverTooltip,
+  PopoverCard,
+  PopoverOnHover,
+  StatusBadge,
+  WarningPopoverTooltip,
+} from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';
@@ -64,6 +71,7 @@ export interface BuildProductPeekViewOptions {
 
 export function useProductCells() {
   const copy = useMessages('products').productsListPage;
+  const stalenessCopy = useMessages('products').productStaleness;
   const bundleCopy = useMessages('bundles');
   const format = useFormat();
   const plural = usePlural();
@@ -199,6 +207,39 @@ export function useProductCells() {
                     <span className="text-muted" style={{ fontSize: '0.75rem' }}>
                       {copy.stock.toSell}
                     </span>
+                    {/* #4526 - the master's own count beside it, explained on hover, instead of
+                        a second "master N" line under the badge. */}
+                    {product.totalAvailable !== undefined &&
+                    product.totalAvailable !== product.availableToPromise ? (
+                      <>
+                        {' '}
+                        <PopoverOnHover
+                          width={300}
+                          ariaLabel={interpolate(copy.stock.masterAria, { n: format.number(product.totalAvailable) })}
+                          trigger={(props) => (
+                            <button
+                              type="button"
+                              className="products-stock-master tabular"
+                              aria-label={interpolate(copy.stock.masterAria, {
+                                n: format.number(product.totalAvailable ?? 0),
+                              })}
+                              {...props}
+                            >
+                              ({format.number(product.totalAvailable ?? 0)})
+                            </button>
+                          )}
+                        >
+                          <PopoverCard
+                            tone="info"
+                            icon={<ArchiveIcon />}
+                            title={copy.stock.masterTitle}
+                            summary={interpolate(copy.stock.masterHint, {
+                              n: format.number(product.totalAvailable ?? 0),
+                            })}
+                          />
+                        </PopoverOnHover>
+                      </>
+                    ) : null}
                   </>
                 )}
               </span>
@@ -243,10 +284,6 @@ export function useProductCells() {
                 data-testid={`bundle-list-from-components-${product.sku ?? product.id}`}
               >
                 {bundleCopy.list.fromComponents}
-              </span>
-            ) : product.totalAvailable !== undefined ? (
-              <span className="text-muted products-cell-sub tabular">
-                {interpolate(copy.stock.master, { n: format.number(product.totalAvailable) })}
               </span>
             ) : null}
           </span>
@@ -318,12 +355,16 @@ export function useProductCells() {
   const renderStalenessBadge = useCallback((product: Product): ReactNode => {
     const staleness = deriveProductStaleness(product);
     if (!staleness) return null;
+    // #4526 - a triangle beside the name; the words open on hover instead of crowding the row.
+    const Tip = staleness.isFullyStale ? ErrorPopoverTooltip : WarningPopoverTooltip;
     return (
-      <StatusBadge tone={staleness.tone} withDot compact>
-        {staleness.label}
-      </StatusBadge>
+      <Tip label={staleness.label} title={staleness.label} width={280}>
+        <p className="products-stale-hint">
+          {staleness.isFullyStale ? stalenessCopy.fullyStaleHint : stalenessCopy.partlyStaleHint}
+        </p>
+      </Tip>
     );
-  }, []);
+  }, [stalenessCopy]);
 
   const buildPeekView = useCallback(
     (

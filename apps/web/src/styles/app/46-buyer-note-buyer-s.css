@@ -377,9 +377,20 @@
 .analytics-margin__trend svg {
   display: block;
   width: 100%;
-  max-width: 600px;
   min-width: 360px;
   height: auto;
+}
+
+/* #4526 - trend and channel table side by side once there is room for both. */
+.analytics-margin__pair {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 1280px) {
+  .analytics-margin__pair:has(.analytics-margin__pair-trend) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
 }
 
 .analytics-margin__trend text {

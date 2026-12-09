@@ -7,7 +7,7 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import type { ReactElement } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { TimeDisplay } from '@openlinker/ui';
 
@@ -44,7 +44,7 @@ export function OrderProgressLine({ input }: { input: OrderProgressInput }): Rea
       key: 'placed',
       label: copy.placed,
       detail: input.placedAt ? (
-        <TimeDisplay iso={input.placedAt} format="datetime" className="mono-text tabular" />
+        <TimeDisplay iso={input.placedAt} format="datetime" className="tabular" />
       ) : null,
     },
     { key: 'paid', label: copy.paid, detail: null },
@@ -60,19 +60,25 @@ export function OrderProgressLine({ input }: { input: OrderProgressInput }): Rea
       key: 'packed',
       label: copy.packed,
       detail: input.packedAt ? (
-        <TimeDisplay iso={input.packedAt} format="datetime" className="mono-text tabular" />
+        <TimeDisplay iso={input.packedAt} format="datetime" className="tabular" />
       ) : null,
     },
     { key: 'shipped', label: copy.shipped, detail: null },
     { key: 'delivered', label: copy.delivered, detail: null },
   ];
+  // #4526 - the rail fills to the current step; each dot sits at an even share of the width,
+  // so the fill and the dots agree whatever the labels' lengths.
+  const last = steps.length - 1;
+  const reached = Math.min(current, last);
+  const railStyle = { '--order-progress-fill': reached / last } as CSSProperties;
   return (
-    <ol className="order-progress" aria-label={copy.label}>
+    <ol className="order-progress" aria-label={copy.label} style={railStyle}>
       {steps.map((step, i) => (
         <li
           key={step.key}
           className={`order-progress__step order-progress__step--${stateOf(i)}`}
           aria-current={stateOf(i) === 'current' ? 'step' : undefined}
+          style={{ '--order-progress-at': i / last, '--order-progress-i': i } as CSSProperties}
         >
           <span className="order-progress__dot" aria-hidden="true">
             {stateOf(i) === 'done' ? '✓' : ''}

@@ -199,7 +199,7 @@ describe('InsightsPage', () => {
     expect(screen.getByTestId('system-health-summary')).toHaveTextContent('1 of 5 checks failing.');
   });
 
-  it('reflects the real node set (not a fixed string) in the System health KPI description', async () => {
+  it('lists the core services under System health and the tested shops under Connected systems (#4526)', async () => {
     const apiClient = createMockApiClient({
       health: {
         getDevStackHealth: vi.fn().mockResolvedValue({
@@ -225,12 +225,12 @@ describe('InsightsPage', () => {
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
     await waitFor(() => {
-      const card = findCardByLabel(container, 'System health');
-      expect(
-        within(card).getByText(
-          'Postgres · Redis · PrestaShop · Worker · WooCommerce (My WooCommerce Shop)'
-        )
-      ).toBeInTheDocument();
+      const core = findCardByLabel(container, 'System health');
+      expect(within(core).getByText('PostgreSQL, Redis, Worker')).toBeInTheDocument();
+      const connected = findCardByLabel(container, 'Connected systems');
+      expect(within(connected).getByText('2 / 2')).toBeInTheDocument();
+      expect(within(connected).getByText(/My WooCommerce Shop/)).toBeInTheDocument();
+      expect(within(connected).getByText(/PrestaShop/)).toBeInTheDocument();
     });
   });
 
@@ -335,7 +335,8 @@ describe('InsightsPage', () => {
       expect(failedCard).toHaveClass('kpi-card');
     });
     const failedCard = findCardByLabel(container, 'Failed jobs');
-    expect(failedCard.tagName).toBe('DIV');
+    // #4526: every card goes somewhere; with no failures it opens the job list.
+    expect(failedCard).toHaveAttribute('href', '/jobs-logs');
     expect(failedCard).not.toHaveClass('kpi-card--error');
     expect(failedCard).not.toHaveClass('kpi-card--success');
   });
