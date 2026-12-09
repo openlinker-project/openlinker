@@ -31,6 +31,7 @@ import type {
   RoutingPlan,
 } from '@openlinker/core/fulfillment';
 import type { IFulfillmentWorkQueryService } from '@openlinker/core/fulfillment';
+import { isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
 import type { IInventoryQueryService, ILocationService } from '@openlinker/core/inventory';
 
 import type { DraftRuleComparison, DraftRuleEvaluator } from './draft-rule-evaluator.capability';
@@ -124,7 +125,7 @@ export class OlFulfillmentRouter implements FulfillmentRouterPort, DraftRuleEval
     const rules = await this.deps.rules.listActiveRules(this.deps.connectionId, now);
 
     const candidates = await this.loadCandidates();
-    const stock = await this.loadStock(input);
+    const stock = assumeUnmatchedLinesInStock(input, candidates, await this.loadStock(input));
     const blockedConnectionIds = new Set<string>(
       await this.deps.works.listBlockingRejectionConnectionIds(input.orderId)
     );
@@ -201,7 +202,13 @@ export class OlFulfillmentRouter implements FulfillmentRouterPort, DraftRuleEval
    * failure directions only one is safe, and this is it.
    */
   private async loadStock(input: RoutingInput): Promise<ReadonlyMap<string, number>> {
-    const variantIds = [...new Set(input.lines.map((line) => line.productVariantId))];
+    // An unmatched line (#4280) has no inventory row anywhere; it is covered by
+    // `assumeUnmatchedLinesInStock` instead of being read.
+    const variantIds = [
+      ...new Set(
+        input.lines.map((line) => line.productVariantId).filter((id) => !isUnmatchedProductId(id))
+      ),
+    ];
     const byItemId = new Map<string, { key: string; quantity: number }>();
 
     for (const variantId of variantIds) {
@@ -277,6 +284,37 @@ export class OlFulfillmentRouter implements FulfillmentRouterPort, DraftRuleEval
 
     return stock;
   }
+}
+
+/**
+ * A line from a connection with no catalogue (`catalogueMode: 'none'`, #4280)
+ * names a marketplace offer, not a product, so no master or warehouse can ever
+ * report its stock. The marketplace offer's own stock is the source of truth and
+ * the sale already happened against it, so such a line is treated as in stock:
+ * every candidate location holds exactly the quantity the order demands.
+ * Without this the line reads as zero everywhere and the order is held as
+ * `routing-refused` forever, since nothing will ever restock it.
+ */
+export function assumeUnmatchedLinesInStock(
+  input: RoutingInput,
+  candidates: readonly RoutingCandidate[],
+  stock: ReadonlyMap<string, number>
+): ReadonlyMap<string, number> {
+  const demand = new Map<string, number>();
+  for (const line of input.lines) {
+    if (isUnmatchedProductId(line.productVariantId)) {
+      demand.set(line.productVariantId, (demand.get(line.productVariantId) ?? 0) + line.quantity);
+    }
+  }
+  if (demand.size === 0) return stock;
+
+  const result = new Map(stock);
+  for (const candidate of candidates) {
+    for (const [variantId, quantity] of demand) {
+      result.set(stockKey(candidate.locationId, variantId), quantity);
+    }
+  }
+  return result;
 }
 
 /**

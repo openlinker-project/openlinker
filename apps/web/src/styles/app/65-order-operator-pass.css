@@ -287,6 +287,7 @@
   white-space: nowrap;
   padding-left: 28px;
 }
+.order-detail__tab .order-pricing .order-line-item__name,
 .order-detail__tab .order-pricing .order-line-item__name--link {
   color: var(--text-primary);
   font-weight: 600;

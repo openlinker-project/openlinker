@@ -903,6 +903,8 @@
       "linkedTitle": "Powiązany z katalogiem",
       "noneBody": "Zamówienia przychodzą z własnymi pozycjami marketplace'u (oferta, SKU, nazwa, cena) i nie są dopasowywane do produktów. Stany magazynowe, oferty z katalogu i raporty per produkt nie dotyczą tych zamówień.",
       "noneHint": "Tylko ten marketplace. Pozycje zamówień zostają takie, jak je przysłał marketplace.",
+      "noneStockBody": "To połączenie nie ma katalogu ani magazynu, więc OpenLinker nie zna stanów tych produktów. Każde zamówienie z niego traktujemy tak, jakby towar był na stanie, i kierujemy je do pakowania. Źródłem prawdy o stanie jest stan oferty w marketplace.",
+      "noneStockTitle": "Nie ma skąd brać stanu magazynowego",
       "noneTitle": "Bez katalogu"
     },
     "errorTitle": "Nie udało się zaktualizować połączenia",

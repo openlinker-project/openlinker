@@ -246,7 +246,11 @@ function renderStatusBadges(
       {/* #2342 — a hold is an exception (style guide § order-row signals). */}
       <OrderHoldBadge reason={order.activeHoldReason} compact />
       {/* #2703 / #2704 - why routing narrowed the destination fan-out. */}
-      <OrderDestinationRoutingBadge reason={order.destinationRoutingBlockReason} compact />
+      <OrderDestinationRoutingBadge
+        reason={order.destinationRoutingBlockReason}
+        sourceConnectionId={order.sourceConnectionId}
+        compact
+      />
       {/* #3544 - edited here; the channel keeps the original. */}
       <OrderEditedBadge
         edited={order.editedInOpenLinker}
@@ -2444,6 +2448,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                     <OrderHoldBadge reason={order.activeHoldReason} compact />
                     <OrderDestinationRoutingBadge
                       reason={order.destinationRoutingBlockReason}
+                      sourceConnectionId={order.sourceConnectionId}
                       compact
                     />
                     <OrderEditedBadge

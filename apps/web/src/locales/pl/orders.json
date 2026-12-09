@@ -546,11 +546,12 @@
   },
   "destinationRouting": {
     "attentionSyncHint": "Kierowanie wymaga uwagi",
+    "offlineDestinations": "Wyłączone sklepy docelowe",
     "partialSyncHint": "Nie dotarto do części wybranych kanałów docelowych",
     "reasons": {
       "no-active-destination": {
-        "hint": "Każde połączenie, które może przyjąć to zamówienie, jest wyłączone lub wymaga uwagi. Zamówienie zostanie skopiowane automatycznie, gdy któreś z nich znów będzie aktywne. Dokument sprzedaży jest ustalany mimo to.",
-        "label": "Brak aktywnego kanału docelowego"
+        "hint": "Sklepy, które przyjmują kopie zamówień, są wyłączone. Zamówienie skopiuje się samo, gdy któryś z nich znów zadziała.",
+        "label": "Nie skopiowano do sklepu"
       },
       "no-destination-configured": {
         "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Dokument sprzedaży i tak zostanie wystawiony. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
@@ -2420,6 +2421,10 @@
     "emptyTitle": "Brak pozycji",
     "idPrefix": "ID:",
     "jumpToNextFlagged": "Przejdź do następnej oznaczonej",
+    "notInCatalogue": {
+      "hint": "To połączenie nie ma katalogu, więc pozycja zostaje taka, jak przysłał ją marketplace. Jej stan nie jest śledzony; zamówienie traktujemy jak towar na stanie.",
+      "label": "Brak w katalogu"
+    },
     "offerPrefix": "Oferta:",
     "onlyFlagged": "Tylko oznaczone",
     "qtyWas": "było {quantity}",

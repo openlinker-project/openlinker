@@ -496,11 +496,12 @@
   },
   "destinationRouting": {
     "attentionSyncHint": "Routing needs attention",
+    "offlineDestinations": "Switched-off destination shops",
     "partialSyncHint": "Some routed destinations were not reached",
     "reasons": {
       "no-active-destination": {
-        "hint": "Every connection that can receive this order is disabled or needs attention. The order is copied automatically once one of them is active again. Its sales document is decided anyway.",
-        "label": "No active destination"
+        "hint": "The shops that receive copies of orders are switched off. The order is copied once one of them is back on.",
+        "label": "Not copied to a destination shop"
       },
       "no-destination-configured": {
         "hint": "No other connection creates orders, so there is nothing to copy this order to. Its sales document is still issued. Add an order destination in Connections if orders should be copied elsewhere.",
@@ -2294,6 +2295,10 @@
     "emptyTitle": "No line items",
     "idPrefix": "ID:",
     "jumpToNextFlagged": "Jump to next flagged",
+    "notInCatalogue": {
+      "hint": "This connection has no catalogue, so the line stays as the marketplace sent it. Stock is not tracked for it; the order is treated as in stock.",
+      "label": "Not in catalogue"
+    },
     "offerPrefix": "Offer:",
     "onlyFlagged": "Only flagged",
     "qtyWas": "was {quantity}",

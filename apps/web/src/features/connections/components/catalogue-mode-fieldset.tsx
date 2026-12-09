@@ -23,6 +23,7 @@
  * @module apps/web/src/features/connections/components
  */
 import { useRef, type ReactElement, type ReactNode } from 'react';
+import { Alert } from '@openlinker/ui';
 import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
 import { useMessages } from '../../../shared/i18n';
 import type { CatalogueMode } from '../lib/catalogue-mode';
@@ -85,7 +86,16 @@ export function CatalogueModeFieldset({
             .filter(Boolean)
             .join(' ')}
         >
-          {value === 'none' ? <p className="catalogue-mode__note">{copy.noneBody}</p> : children}
+          {value === 'none' ? (
+            <>
+              <p className="catalogue-mode__note">{copy.noneBody}</p>
+              <Alert tone="info" title={copy.noneStockTitle}>
+                {copy.noneStockBody}
+              </Alert>
+            </>
+          ) : (
+            children
+          )}
         </div>
       </div>
     </fieldset>
