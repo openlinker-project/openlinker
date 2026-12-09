@@ -89,3 +89,22 @@ describe('v0.22.0 showcases per session', () => {
     expect(ids('viewer', 'off')).toEqual(['order-shipping-tab']);
   });
 });
+
+describe('v0.23.0 showcases per session', () => {
+  const ids = (permissions: readonly string[]): string[] =>
+    buildShowcaseInstances(RELEASE_SHOWCASES, '0.23.0', {
+      oms: 'off',
+      role: 'viewer',
+      can: (permission) => permissions.includes(permission),
+    })
+      .filter((instance) => instance.showcase.introducedIn === '0.23.0')
+      .map((instance) => instance.showcase.id);
+
+  it('should walk the sales documents page for a role that reads invoices', () => {
+    expect(ids(['invoices:read'])).toEqual(['sales-documents-per-channel']);
+  });
+
+  it('should offer it to nobody who cannot read invoices', () => {
+    expect(ids(['bench:read'])).toEqual([]);
+  });
+});

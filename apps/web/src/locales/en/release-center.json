@@ -244,6 +244,27 @@
       },
       "title": "News and notifications",
       "why": "See where each release's changes and things to set up live."
+    },
+    "sales-documents-per-channel": {
+      "details": {
+        "0": "A connection marked primary before this release now issues the document for Other countries, so those orders keep getting the same document."
+      },
+      "stops": {
+        "0": {
+          "body": "Pick a delivery country. Pick a channel to see only the rules that apply to it. A rule can now name the sales channel, the payment method, whether the buyer asked for an invoice, and the currency.",
+          "title": "Country and channel"
+        },
+        "1": {
+          "body": "This row decides for orders that no rule matches: a document and its issuer, Like the other countries, or Hold.",
+          "title": "Other orders"
+        },
+        "2": {
+          "body": "See what each order gets under the current rules and which rule decided. Nothing is issued here.",
+          "title": "Check orders"
+        }
+      },
+      "title": "Sales documents per sales channel",
+      "why": "Rules per delivery country and sales channel, a last row for orders no rule matches, and a check of what each order gets."
     }
   },
   "steps": {

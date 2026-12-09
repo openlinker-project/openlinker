@@ -176,7 +176,8 @@ test.describe('dhl - sandbox carrier', () => {
       limit: 5,
     });
     expect(points.length, `DHL service points near ${POINT_SEARCH_POSTCODE}`).toBeGreaterThan(0);
-    const point = points[0];
+    // A staffed POP point: its label reads "DHL PUNKT ODBIORU", a locker's "DHL AUTOMAT".
+    const point = points.find((p) => p.pointType === 'pop') ?? points[0];
 
     pickup = await dispatch(api, env, 'pickup_point', { paczkomatId: point.providerId });
     const { shipment } = pickup;

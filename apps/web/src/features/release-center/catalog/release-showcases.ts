@@ -68,6 +68,17 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
     appliesWhen: (ctx) => ctx.oms === 'on' && ctx.can('connections:read'),
     stops: [{ routePattern: 'settings/packing/rules', target: 'packing-rules-flow' }],
   },
+  {
+    id: 'sales-documents-per-channel',
+    introducedIn: '0.23.0',
+    // The page is readable by every role with invoices; the API answers what each may change.
+    appliesWhen: (ctx) => ctx.can('invoices:read'),
+    stops: [
+      { routePattern: 'settings/sales-documents', target: 'sales-documents-scope' },
+      { routePattern: 'settings/sales-documents', target: 'sales-documents-last-row' },
+      { routePattern: 'settings/sales-documents', target: 'sales-documents-check' },
+    ],
+  },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {
     id: 'first-steps',

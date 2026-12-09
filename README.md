@@ -18,7 +18,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/plans/371-dashboard-dark.png">
-    <img alt="OpenLinker admin dashboard — jobs, connections, and recent orders at a glance" src="docs/plans/371-dashboard-light.png" width="900">
+    <img alt="OpenLinker system health - connections, failed and queued jobs, and infrastructure checks at a glance" src="docs/plans/371-dashboard-light.png" width="900">
   </picture>
 </p>
 
@@ -39,7 +39,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 <p align="center">
   <img alt="Connections page — multi-store, multi-marketplace from one instance" src="docs/plans/371-connections-light.png" width="430">
   &nbsp;
-  <img alt="Create-offer wizard — category, parameters, GPSR, policies in one flow" src="docs/plans/371-wizard-light.png" width="430">
+  <img alt="Analytics - revenue, orders and order value across every connected channel" src="docs/plans/readme-analytics-light.png" width="430">
 </p>
 
 ---
@@ -58,7 +58,8 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |
-| **[Furgonetka](./libs/integrations/furgonetka/)** | Shipping broker *(labels, tracking and protocols across many carriers, carrier service chosen per routing rule)* | ✅ Live |
+| **[Furgonetka](./libs/integrations/furgonetka/)** | Shipping broker *(labels, tracking and protocols across many carriers, carrier service chosen per routing rule, cash on delivery)* | ✅ Live |
+| **[DHL Parcel Polska](./libs/integrations/dhl-parcel/)** *([guide](./libs/integrations/dhl-parcel/docs/setup-guide.md))* | Shipping *(DHL24 WebAPI v2: courier and pickup-point labels, cash on delivery, protocols, cancel, tracking)* | ✅ Live |
 | **[Subiekt GT](./libs/integrations/subiekt/)** *([guide](./libs/integrations/subiekt/docs/setup-guide.md) · [tutorial](./libs/integrations/subiekt/docs/tutorial.md))* | Invoicing · Catalogue · Stock · Order ingestion · Order creation *(via the Sfera GT bridge, COM automation)* | ✅ Live |
 | **[Subiekt nexo](./libs/integrations/subiekt-nexo/)** *([guide](./libs/integrations/subiekt-nexo/docs/setup-guide.md) · [tutorial](./libs/integrations/subiekt-nexo/docs/tutorial.md))* | Invoicing *(via the Sfera bridge, a separate product from Subiekt GT)* | ✅ Live |
 | **[KSeF](./libs/integrations/ksef/)** *([guide](./libs/integrations/ksef/docs/setup-guide.md) · [tutorial](./libs/integrations/ksef/docs/tutorial.md))* | Invoicing *(Polish national e-invoicing)* | ✅ Live |
@@ -67,7 +68,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[OpenLinker OMS](./libs/oms/)** | Order management *(routing, fulfilment work, pack bench; off until an operator enables it)* | ✅ Live, opt-in |
 | BigCommerce · Magento | Shop | 📋 Planned |
 | eBay · OLX · Empik · Bol | Marketplace | 📋 Planned |
-| DHL · FedEx · ORLEN Paczka · GLS | Shipping *(siblings under `ShippingProviderManagerPort`)* | 📋 Planned |
+| FedEx · ORLEN Paczka · GLS | Shipping *(siblings under `ShippingProviderManagerPort`)* | 📋 Planned |
 | Fakturownia · iFirma · wFirma | Invoicing *(siblings under `InvoicingPort`)* | 📋 Planned |
 
 eBay and TikTok Shop are in research ([#2878](https://github.com/openlinker-project/openlinker/issues/2878)), with no code yet.
@@ -87,7 +88,7 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 | **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · WooCommerce and Shopify *(stock write-back only)* |
 | **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |
 | **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS · Amazon *(Multi-Channel Fulfillment)* |
-| **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD · Furgonetka |
+| **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD · DHL Parcel · Furgonetka |
 | **Invoicing** | Issue fiscal documents and, where supported, submit them to a tax authority for clearance *(via `InvoicingPort`)* | Subiekt GT · Subiekt nexo · KSeF · Infakt · eparagony.pl |
 | **Fiscal receipts** | Register a sale as a fiscal receipt through a provider that drives the fiscal device *(via `FiscalizationPort`)* | eparagony.pl |
 | **Content suggestion** | Provider-agnostic AI completions with editable, versioned prompts | AI router *(Anthropic, OpenAI)* |
@@ -178,6 +179,7 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Route orders to a location *(OMS)* | ⚠️ | Opt-in OMS module; preview, see [Order management](#order-management-oms) |
 | Pack bench + packing assignment *(OMS)* | ✅ | Opt-in OMS module |
 | Generate invoices / fiscal documents *(+ tax-authority clearance)* | ✅ | `InvoicingPort` — Subiekt GT, Subiekt nexo, KSeF, Infakt, eparagony.pl |
+| Choose the sales document per channel and country | ✅ | Rules on sales channel, payment method, buyer asking for an invoice, currency and order value, per country; an order check shows which rule decided and why |
 | KSeF invoice as PDF | ✅ | Drawn by OpenLinker once KSeF clears the invoice, with KOD I. No KOD II, so an offline invoice has no PDF until it clears. |
 | Attach the invoice to the marketplace order | ⚠️ | Allegro only, automatic after issue, bulk-issued invoices included; only PDF files are sent. Older invoices are sent only on an admin retry; receipts are never sent. |
 | Accounting export / GL / valuation | — | *Out of scope; integrate accounting separately* |
@@ -202,8 +204,8 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Carrier mapping *(marketplace ↔ physical carrier)* | ✅ | Host-provided carrier-mapping service |
 | Pickup-point handling *(Paczkomat, etc.)* | ✅ | Through `OrderSourcePort` order shape |
 | Buyer-paid shipping cost round-trip | ✅ | `OrderProcessorManagerPort` + plugin-owned shop module |
-| Generate shipping labels + handover protocols | ✅ | `ShippingProviderManagerPort` - InPost, DPD, Allegro, Furgonetka |
-| Fetch tracking + push status back to marketplace | ✅ | `ShippingProviderManagerPort` tracking + order-status writeback *(ADR-027)* |
+| Generate shipping labels + handover protocols | ✅ | `ShippingProviderManagerPort` - InPost, DPD, DHL Parcel, Allegro, Furgonetka |
+| Fetch tracking + push status back to the sales channel | ✅ | `ShippingProviderManagerPort` tracking + order-status writeback *(ADR-027)*. The real carrier and tracking number reach Allegro, Amazon, Shopify, Shoper, Subiekt GT and Erli (Erli only with `OL_ERLI_DISPATCH_WRITEBACK_ENABLED=true`, off by default); a Furgonetka parcel is reported under its carrier. PrestaShop shows the number under the order's carrier; WooCommerce gets it as a customer note with the carrier and tracking link. |
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |

@@ -8,7 +8,7 @@
  * @module libs/integrations/dhl-parcel/src/infrastructure/mappers/__tests__
  */
 import { XMLParser } from 'fast-xml-parser';
-import type { GenerateLabelCommand } from '@openlinker/core/shipping';
+import type { GenerateLabelCommand, PickupPoint } from '@openlinker/core/shipping';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { loadFixture } from '../../../__tests__/fixtures/load-fixture';
 import type { DhlConnectionConfig } from '../../../domain/types/dhl-config.types';
@@ -18,6 +18,7 @@ import {
   buildPointSearchBody,
   decodeLabel,
   extractShipmentId,
+  interleavePointTypes,
   toDhlPostcode,
   toGenerateLabelResult,
   toPickupPoint,
@@ -276,5 +277,29 @@ describe('buildPointSearchBody', () => {
 
   it('should strip non-digits from a postcode', () => {
     expect(toDhlPostcode('02-495')).toBe('02495');
+  });
+});
+
+describe('interleavePointTypes', () => {
+  const point = (providerId: string, pointType?: 'apm' | 'pop'): PickupPoint => ({
+    providerId,
+    name: providerId,
+    address: { line1: '', city: 'Kraków', postalCode: '31-870', country: 'PL' },
+    status: 'active',
+    ...(pointType ? { pointType } : {}),
+  });
+
+  it('should bring lockers DHL lists last into the head of the list when slicing to a limit', () => {
+    const dhlOrder = [point('p1', 'pop'), point('p2', 'pop'), point('p3', 'pop'), point('b1', 'apm'), point('b2', 'apm')];
+
+    const result = interleavePointTypes(dhlOrder).slice(0, 2).map((p) => p.providerId);
+
+    expect(result).toEqual(['p1', 'b1']);
+  });
+
+  it('should keep DHL order within each kind and drop nothing when point types are missing', () => {
+    const result = interleavePointTypes([point('a'), point('b1', 'apm'), point('b'), point('b2', 'apm')]);
+
+    expect(result.map((p) => p.providerId)).toEqual(['a', 'b1', 'b', 'b2']);
   });
 });

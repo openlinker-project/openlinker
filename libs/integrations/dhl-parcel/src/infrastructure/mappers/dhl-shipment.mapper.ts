@@ -352,6 +352,23 @@ const POINT_SEARCH_RADIUS_KM = 5;
  * invalid postcode (verified live on the sandbox), so a city-only query cannot
  * be answered and is not sent.
  */
+/**
+ * Alternate lockers (`apm`) with staffed points, keeping DHL's own order
+ * within each kind. DHL lists every locker after every staffed point, so a
+ * plain head-of-list slice to the caller's limit hid every DHL BOX near any
+ * town with enough Żabkas.
+ */
+export function interleavePointTypes(points: readonly PickupPoint[]): PickupPoint[] {
+  const lockers = points.filter((p) => p.pointType === 'apm');
+  const others = points.filter((p) => p.pointType !== 'apm');
+  const result: PickupPoint[] = [];
+  for (let i = 0; i < Math.max(lockers.length, others.length); i += 1) {
+    if (i < others.length) result.push(others[i]);
+    if (i < lockers.length) result.push(lockers[i]);
+  }
+  return result;
+}
+
 export function buildPointSearchBody(query: FindPickupPointsQuery): string | null {
   const postcode = query.postalCode ? toDhlPostcode(query.postalCode) : undefined;
   const city = query.city || query.searchText;

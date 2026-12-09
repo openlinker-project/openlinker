@@ -8,50 +8,10 @@
  * @module libs/integrations/prestashop/src/infrastructure/mappers/__tests__
  */
 import {
-  derivePrestashopPaymentMethod,
+  classifyPrestashopPaymentModule,
+  readPrestashopPaymentModule,
   withCashOnDeliveryPaymentStatus,
 } from '../prestashop-payment-method';
-
-describe('derivePrestashopPaymentMethod', () => {
-  it.each([
-    ['ps_cashondelivery', 'cash_on_delivery'],
-    ['ps_wirepayment', 'bank_transfer'],
-    ['PS_CashOnDelivery', 'cash_on_delivery'],
-    ['  ps_wirepayment  ', 'bank_transfer'],
-  ])('should map the core module %j to %s', (module, expected) => {
-    expect(derivePrestashopPaymentMethod({ module })).toBe(expected);
-  });
-
-  it.each([
-    ['ps_checkpayment'],
-    ['paypal'],
-    ['payu'],
-    ['przelewy24'],
-    ['ps_cashondelivery_plus'],
-    [''],
-  ])('should report unknown for the module %j', (module) => {
-    expect(derivePrestashopPaymentMethod({ module })).toBe('unknown');
-  });
-
-  it.each([[undefined], [null], [42], [{}]])(
-    'should report unknown for a missing or non-string module column (%p)',
-    (module) => {
-      expect(derivePrestashopPaymentMethod({ module })).toBe('unknown');
-    },
-  );
-
-  it('should report unknown for an order with no module at all', () => {
-    expect(derivePrestashopPaymentMethod({})).toBe('unknown');
-  });
-
-  it('should not read the human-readable payment label', () => {
-    expect(
-      derivePrestashopPaymentMethod({ module: 'payu', payment: 'Cash on delivery' } as {
-        module: string;
-      }),
-    ).toBe('unknown');
-  });
-});
 
 describe('withCashOnDeliveryPaymentStatus', () => {
   it.each(['pending', 'processing', 'shipped', 'delivered'] as const)(
@@ -82,4 +42,40 @@ describe('withCashOnDeliveryPaymentStatus', () => {
       expect(withCashOnDeliveryPaymentStatus(undefined, method, 'processing')).toBeUndefined();
     },
   );
+});
+
+describe('classifyPrestashopPaymentModule (#3774)', () => {
+  it.each([
+    ['ps_cashondelivery', 'cash_on_delivery'],
+    ['ps_wirepayment', 'bank_transfer'],
+    ['PS_CashOnDelivery', 'cash_on_delivery'],
+    ['  PS_WirePayment ', 'bank_transfer'],
+    ['ps_checkpayment', 'unknown'],
+    ['paypal', 'unknown'],
+    ['payu', 'unknown'],
+    ['przelewy24', 'unknown'],
+    ['ps_cashondelivery_plus', 'unknown'],
+    ['', 'unknown'],
+  ])('should classify module %j as %s', (moduleName, expected) => {
+    expect(classifyPrestashopPaymentModule(moduleName)).toBe(expected);
+  });
+});
+
+describe('readPrestashopPaymentModule (#3774)', () => {
+  it('should return the module trimmed but with its case left alone', () => {
+    expect(readPrestashopPaymentModule({ module: '  PayU ' })).toBe('PayU');
+  });
+
+  it.each([[{}], [{ module: '' }], [{ module: '   ' }], [{ module: 42 }], [{ module: null }]])(
+    'should report nothing for %j',
+    (order) => {
+      expect(readPrestashopPaymentModule(order)).toBeUndefined();
+    }
+  );
+
+  it('should not read the human-readable payment label', () => {
+    expect(readPrestashopPaymentModule({ module: 'payu', payment: 'Cash on delivery' })).toBe(
+      'payu'
+    );
+  });
 });
