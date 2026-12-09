@@ -310,6 +310,39 @@ describe('mapShoperOrderToIncoming', () => {
     );
   });
 
+  it('should resolve an unknown payment id through the operator map and let the COD flag win (#3774)', () => {
+    const map = new Map([
+      ['4', 'online' as const],
+      ['9', 'cash_on_delivery' as const],
+    ]);
+    const mapped = mapShoperOrderToIncoming(buildOrderRow({ payment_id: '4' }), LINES, { ...CTX, paymentMethodMap: map });
+    const unmapped = mapShoperOrderToIncoming(buildOrderRow({ payment_id: '5' }), LINES, { ...CTX, paymentMethodMap: map });
+    const flagged = mapShoperOrderToIncoming(
+      buildOrderRow({ payment_id: '4', is_cash_on_delivery: true, is_paid: false, paid: '0.00' }),
+      LINES,
+      { ...CTX, paymentMethodMap: map },
+    );
+
+    expect(mapped.paymentMethod).toBe('online');
+    expect(unmapped.paymentMethod).toBe('unknown');
+    expect(flagged.paymentMethod).toBe('cash_on_delivery');
+    expect(checkPaymentFactsConsistency(mapped)).toEqual([]);
+  });
+
+  it('should collect the order total for a payment the operator mapped to cash on delivery (#3774)', () => {
+    const map = new Map([['9', 'cash_on_delivery' as const]]);
+    const incoming = mapShoperOrderToIncoming(
+      buildOrderRow({ payment_id: '9', is_cash_on_delivery: false, is_paid: false, paid: '0.00' }),
+      LINES,
+      { ...CTX, paymentMethodMap: map },
+    );
+
+    expect(incoming.paymentMethod).toBe('cash_on_delivery');
+    expect(incoming.paymentStatus).toBe('cod');
+    expect(incoming).toHaveProperty('codToCollect');
+    expect(checkPaymentFactsConsistency(incoming)).toEqual([]);
+  });
+
   it('should drop a guest/blank customer id and an address with no street and no city', () => {
     const incoming = mapShoperOrderToIncoming(
       buildOrderRow({ user_id: '0', delivery_address: { street1: '', city: '' } }),

@@ -27,6 +27,7 @@ import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
   readSourceBuyerTaxId,
+  resolveSourcePaymentMethod,
   toCodToCollect,
 } from '@openlinker/core/orders';
 
@@ -83,6 +84,12 @@ export interface ShoperIncomingOrderContext {
   readonly shippingName: string | null;
   /** IANA zone of the shop's naive timestamps; null reads them as UTC. */
   readonly timezone: string | null;
+  /**
+   * The operator's payment map (#3774), read by `readPaymentMethodMap`. It only
+   * fills what Shoper leaves `unknown`: a payment id is the shop owner's own row,
+   * so Shoper fixes the meaning of none of them.
+   */
+  readonly paymentMethodMap?: ReadonlyMap<string, PaymentMethod>;
 }
 
 function num(raw: string | number | null | undefined): number | undefined {
@@ -381,7 +388,6 @@ export function mapShoperOrderToIncoming(
   const placedAt = shopLocalToIso(row.date, ctx.timezone);
   const createdAt = placedAt ?? EPOCH_ISO;
   const updatedAt = shopLocalToIso(row.status_date, ctx.timezone) ?? createdAt;
-  const paymentStatus = mapShoperPaymentStatus(row, ctx.status);
   const userId = num(row.user_id);
   const email = nonEmpty(row.email);
   const shippingAddress = mapAddress(row.delivery_address);
@@ -390,8 +396,6 @@ export function mapShoperOrderToIncoming(
   const pickupPoint = mapShoperPickupPoint(row.pickup_point);
   // The courier collects the whole order on delivery; the amount rule is shared
   // with every other source so none of them spells "how much" differently (#3294).
-  const codToCollect =
-    row.is_cash_on_delivery === true ? toCodToCollect(total, currency) : undefined;
   const orderUrl = nonEmpty(row.order_url);
   const shippingId = nonEmpty(row.shipping_id === null || row.shipping_id === undefined ? undefined : String(row.shipping_id));
   // The shop's own payment id, verbatim: the key an operator's payment mapping is
@@ -399,6 +403,21 @@ export function mapShoperOrderToIncoming(
   const sourcePaymentMethod = nonEmpty(
     row.payment_id === null || row.payment_id === undefined ? undefined : String(row.payment_id),
   );
+  // The order's own COD flag wins; the operator's map only fills an `unknown` (#3774).
+  const { method: paymentMethod } = resolveSourcePaymentMethod({
+    platformMethod: mapShoperPaymentMethod(row),
+    sourcePaymentMethod,
+    map: ctx.paymentMethodMap ?? new Map<string, PaymentMethod>(),
+  });
+  // A payment the operator mapped to COD is collected like Shoper's own "Pobranie",
+  // unless the order is paid or terminal (the status rule above already says so).
+  const paymentStatus =
+    mapShoperPaymentStatus(row, ctx.status) ??
+    (paymentMethod === PAYMENT_METHOD.CashOnDelivery && ctx.status?.type !== 4 ? PAYMENT_STATUS.Cod : undefined);
+  const codToCollect =
+    row.is_cash_on_delivery === true || paymentStatus === PAYMENT_STATUS.Cod
+      ? toCodToCollect(total, currency)
+      : undefined;
 
   return {
     externalOrderId: String(row.order_id),
@@ -406,7 +425,7 @@ export function mapShoperOrderToIncoming(
     ...(orderUrl === undefined ? {} : { externalUrl: orderUrl }),
     status: mapShoperOrderStatus(ctx.status),
     ...(paymentStatus === undefined ? {} : { paymentStatus }),
-    paymentMethod: mapShoperPaymentMethod(row),
+    paymentMethod,
     ...(sourcePaymentMethod === undefined ? {} : { sourcePaymentMethod }),
     ...(userId !== undefined && userId > 0 ? { customerExternalId: String(row.user_id) } : {}),
     ...(email === undefined ? {} : { customerEmail: email }),

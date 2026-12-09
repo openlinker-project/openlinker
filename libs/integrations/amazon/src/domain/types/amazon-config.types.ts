@@ -14,6 +14,7 @@
  */
 import type { AmazonEnvironment, AmazonRegion } from '../../amazon.constants';
 import type { AmazonMcfShippingSpeed } from './amazon-mcf.types';
+import type { PaymentMethod } from '@openlinker/core/orders';
 
 export interface AmazonConnectionConfig {
   readonly region: AmazonRegion;
@@ -61,6 +62,12 @@ export interface AmazonConnectionConfig {
    * other channels (#4185). Absent means `Standard`.
    */
   readonly mcfShippingSpeed?: AmazonMcfShippingSpeed;
+  /**
+   * The operator's payment map (#3774), read from `config.paymentMethodMap` by
+   * the factory with `readPaymentMethodMap`. It only fills a payment method
+   * Amazon leaves `unknown`.
+   */
+  readonly paymentMethodMap?: ReadonlyMap<string, PaymentMethod>;
 }
 
 export interface AmazonNotificationQueue {

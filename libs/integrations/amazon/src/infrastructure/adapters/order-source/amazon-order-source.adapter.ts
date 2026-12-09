@@ -53,6 +53,8 @@ import type {
   OrderFeedOutput,
   OrderLifecycleEvent,
   OrderSourcePort,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
   OrderFulfillmentReadback,
   OrderStatusWriteback,
   OrderWindowInput,
@@ -98,7 +100,10 @@ import {
   type AmazonSearchOrdersResponse,
 } from '../../../domain/types/amazon-order.types';
 import type { AmazonSpApiClient } from '../../http/amazon-spapi-client';
-import { mapAmazonOrderToIncomingOrder } from '../../mappers/amazon-incoming-order.mapper';
+import {
+  classifyAmazonPaymentMethod,
+  mapAmazonOrderToIncomingOrder,
+} from '../../mappers/amazon-incoming-order.mapper';
 import type { AmazonOrderLineRef } from '../../../domain/policies/amazon-order-line-ref.policy';
 import { AMAZON_TERMINAL_RETURN_STATUSES } from '../../mappers/amazon-return.mapper';
 import type { AmazonReturnReader } from '../returns/amazon-return-reader';
@@ -141,9 +146,15 @@ export class AmazonOrderSourceAdapter
     OrderFulfillmentReadback,
     SourceOptionsReader,
     ReturnSourceReader,
-    OrderWindowReader
+    OrderWindowReader,
+    PlatformPaymentMethodClassifier
 {
   private readonly logger = new Logger(AmazonOrderSourceAdapter.name);
+
+  /** What Amazon's own `paymentMethod` means (#3774); see `classifyAmazonPaymentMethod`. */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyAmazonPaymentMethod(sourcePaymentMethod);
+  }
 
   constructor(
     private readonly connectionId: string,
@@ -298,10 +309,10 @@ export class AmazonOrderSourceAdapter
         : {}),
     };
     if (!isWithinAmazonBuyerDataWindow(anchor, this.now())) {
-      return mapAmazonOrderToIncomingOrder(withoutBuyer, this.orderLineRef);
+      return mapAmazonOrderToIncomingOrder(withoutBuyer, this.orderLineRef, this.config.paymentMethodMap);
     }
     const order = await this.readOrder(input.externalOrderId);
-    return mapAmazonOrderToIncomingOrder(order, this.orderLineRef);
+    return mapAmazonOrderToIncomingOrder(order, this.orderLineRef, this.config.paymentMethodMap);
   }
 
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {

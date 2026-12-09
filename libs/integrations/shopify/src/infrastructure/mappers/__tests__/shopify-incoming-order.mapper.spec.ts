@@ -186,6 +186,28 @@ describe('mapShopifyOrderToIncoming', () => {
     expect(configured.metadata).not.toHaveProperty('unrecognisedUnpaidGateway');
   });
 
+  it('should read a gateway from the operator payment map like one listed in the gateway settings (#3774)', () => {
+    const map = new Map([
+      ['płatność przy odbiorze', 'cash_on_delivery' as const],
+      ['przelewy24', 'online' as const],
+    ]);
+    const cod = mapShopifyOrderToIncoming(
+      order({ displayFinancialStatus: 'PENDING', paymentGatewayNames: ['Płatność przy odbiorze'] }),
+      { ...CTX, paymentMethodMap: map },
+    );
+    const online = mapShopifyOrderToIncoming(order({ paymentGatewayNames: ['Przelewy24'] }), {
+      ...CTX,
+      paymentMethodMap: map,
+    });
+
+    expect(cod.paymentMethod).toBe('cash_on_delivery');
+    expect(cod.paymentStatus).toBe('cod');
+    expect(cod.codToCollect).toBeDefined();
+    expect(cod.metadata).not.toHaveProperty('unrecognisedUnpaidGateway');
+    expect(online.paymentMethod).toBe('online');
+    expect(online.sourcePaymentMethod).toBe('Przelewy24');
+  });
+
   it('should keep the buyer tax id when no address survives, without inventing a country', () => {
     const incoming = mapShopifyOrderToIncoming(
       order({

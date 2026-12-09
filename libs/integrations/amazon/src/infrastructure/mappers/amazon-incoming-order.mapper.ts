@@ -41,7 +41,9 @@
  * @module libs/integrations/amazon/src/infrastructure/mappers
  */
 import {
+  PAYMENT_METHOD,
   readSourceBuyerTaxId,
+  resolveSourcePaymentMethod,
   toCodToCollect,
   type IncomingOrder,
   type IncomingOrderAddress,
@@ -62,10 +64,14 @@ import type { AmazonOrderLineRef } from '../../domain/policies/amazon-order-line
 
 const COD_PAYMENT_METHOD = 'CashOnDelivery';
 
-export function mapAmazonOrderToIncomingOrder(order: AmazonOrder, lineRef: AmazonOrderLineRef = 'offer'): IncomingOrder {
+export function mapAmazonOrderToIncomingOrder(
+  order: AmazonOrder,
+  lineRef: AmazonOrderLineRef = 'offer',
+  paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
+): IncomingOrder {
   const currency = findCurrency(order);
   const fulfillmentStatus = order.fulfillment?.fulfillmentStatus;
-  const paymentMethod = readPaymentMethod(order);
+  const paymentMethod = readPaymentMethod(order, paymentMethodMap);
   const shippingAddress = order.recipient?.deliveryAddress
     ? toAddress(order.recipient.deliveryAddress)
     : undefined;
@@ -358,12 +364,45 @@ function toOrderStatus(status: string | undefined, order: AmazonOrder): OrderSta
   }
 }
 
-function readPaymentMethod(order: AmazonOrder): PaymentMethod {
-  const methods = (order.payment?.paymentExecutions ?? []).map((execution) => execution.paymentMethod);
-  if (methods.includes(COD_PAYMENT_METHOD)) {
-    return 'cash_on_delivery';
+/**
+ * What Amazon's own `PaymentExecution.paymentMethod` says (#3774), 1:1:
+ * `CashOnDelivery` is cash on delivery and `CreditCard` is an online payment.
+ * `ConvenienceStore`, `Invoice` and `Pix` name methods the neutral vocabulary
+ * has no exact word for, so they are `unknown` until the operator maps them.
+ */
+export function classifyAmazonPaymentMethod(paymentMethod: string): PaymentMethod {
+  switch (paymentMethod.trim()) {
+    case COD_PAYMENT_METHOD:
+      return PAYMENT_METHOD.CashOnDelivery;
+    case 'CreditCard':
+      return PAYMENT_METHOD.Online;
+    default:
+      return PAYMENT_METHOD.Unknown;
   }
-  return 'online';
+}
+
+/**
+ * Any `CashOnDelivery` execution makes the order COD (the courier collects).
+ * Otherwise the first execution's method answers, through the operator map for
+ * one Amazon leaves `unknown`. With no execution at all Amazon collected the
+ * payment itself, which is an online payment.
+ */
+function readPaymentMethod(order: AmazonOrder, map: ReadonlyMap<string, PaymentMethod>): PaymentMethod {
+  const methods = (order.payment?.paymentExecutions ?? [])
+    .map((execution) => execution.paymentMethod?.trim())
+    .filter((method): method is string => method !== undefined && method !== '');
+  if (methods.includes(COD_PAYMENT_METHOD)) {
+    return PAYMENT_METHOD.CashOnDelivery;
+  }
+  const first = methods[0];
+  if (first === undefined) {
+    return PAYMENT_METHOD.Online;
+  }
+  return resolveSourcePaymentMethod({
+    platformMethod: classifyAmazonPaymentMethod(first),
+    sourcePaymentMethod: first,
+    map,
+  }).method;
 }
 
 function toPaymentStatus(status: string | undefined, method: PaymentMethod): PaymentStatus {

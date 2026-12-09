@@ -89,6 +89,8 @@ import type {
   OrderSourcePort,
   OrderStatusWriteback,
   OrderWritebackResult,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
   SourceOptionsReader,
 } from '@openlinker/core/orders';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
@@ -101,6 +103,11 @@ import { Logger } from '@openlinker/shared/logging';
 import { addWorkingDays } from '@openlinker/shared/date';
 import type { ErliDispatchTime } from '../../domain/types/erli-connection.types';
 import type { ErliProductResource } from './erli-product.types';
+import {
+  classifyErliPaymentMethodCode,
+  erliPaymentPath,
+  type ErliPaymentRecord,
+} from './erli-payment-method';
 import { ERLI_PRODUCT_ID_PATTERN, erliProductPath } from '../../erli.constants';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
@@ -155,7 +162,12 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader, OrderFeedBootstrap
+  implements
+    OrderSourcePort,
+    OrderStatusWriteback,
+    SourceOptionsReader,
+    OrderFeedBootstrap,
+    PlatformPaymentMethodClassifier
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -181,6 +193,8 @@ export class ErliOrderSourceAdapter
      * (no fabrication).
      */
     private readonly defaultDispatchTime?: ErliDispatchTime,
+    /** The operator's payment map (#3774), read once by the factory. */
+    private readonly paymentMethodMap: ReadonlyMap<string, PaymentMethod> = new Map(),
   ) {}
 
   /**
@@ -333,13 +347,48 @@ export class ErliOrderSourceAdapter
     }
 
     const order = assertErliOrder(response.data);
-    const incoming = mapErliOrderToIncomingOrder(order);
+    const payment = await this.readPayment(order);
+    const incoming = mapErliOrderToIncomingOrder(order, payment, this.paymentMethodMap);
     // Ship-by (#1776) is derived HERE, post-mapping, because resolving the
     // authoritative per-offer handling time needs per-offer product GETs (I/O) —
     // the mapper stays pure. Absent inputs leave the window unmapped (no
     // fabrication); the derived window is marked `estimated: true`.
     const dispatchTime = await this.deriveDispatchWindow(order);
     return dispatchTime !== undefined ? { ...incoming, dispatchTime } : incoming;
+  }
+
+  /**
+   * What Erli itself says a payment `methodCode` means (#3774); see
+   * `erli-payment-method.ts`. Cash on delivery has no payment record and is
+   * read per order from `delivery.cod`.
+   */
+  classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
+    return classifyErliPaymentMethodCode(sourcePaymentMethod);
+  }
+
+  /**
+   * The order's payment record (#3774), which carries PayU's `methodCode`. A COD
+   * order has none. Best-effort: a failed read leaves the method `unknown` and
+   * never fails the order, which is the answer the order had before this read.
+   */
+  private async readPayment(order: ErliOrder): Promise<ErliPaymentRecord | undefined> {
+    const paymentId = order.payment?.id;
+    if (order.delivery.cod || typeof paymentId !== 'number') {
+      return undefined;
+    }
+    try {
+      const response = await this.httpClient.get<unknown>(erliPaymentPath(paymentId), {
+        queryParams: { type: 'payment' },
+      });
+      const body = response.data;
+      return typeof body === 'object' && body !== null ? (body as ErliPaymentRecord) : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `Erli payment ${String(paymentId)} of order ${order.id} could not be read; ` +
+          `its payment method stays unknown (connection: ${this.connectionId}): ${(error as Error).message}`,
+      );
+      return undefined;
+    }
   }
 
   /**
