@@ -2495,6 +2495,8 @@
       "message": "Dispatched outside OpenLinker - no label to generate here.",
       "title": "Dispatched outside OpenLinker"
     },
+    "paymentBlocksLabel": "Waiting for payment. You can generate the label once {channel} confirms it.",
+    "paymentBlocksLabelNoChannel": "Waiting for payment. You can generate the label once the sales channel confirms it.",
     "shopFulfilled": {
       "generic": "The destination shop ships this order with its own carrier. OpenLinker won't create a second label here, and updates the dispatch and delivery status as the shop reports it.",
       "named": "{shop} ships this order with its own carrier. OpenLinker won't create a second label here, and updates the dispatch and delivery status as the shop reports it.",
@@ -3132,7 +3134,7 @@
   },
   "shipmentActionButtons": {
     "blockReason": {
-      "payment": "Cannot regenerate yet - awaiting payment.",
+      "payment": "Cannot generate yet - awaiting payment.",
       "permission": "Generating a label needs permission to manage shipments.",
       "postWaybill": "That shipment already holds a carrier waybill - regenerating would buy a second label. Cancel it with the carrier first.",
       "route": "Routed carrier isn't available to dispatch - resolve delivery routing first.",

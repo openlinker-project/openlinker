@@ -2625,6 +2625,8 @@
       "message": "Nadane poza OpenLinker - nie ma tu etykiety do wygenerowania.",
       "title": "Nadane poza OpenLinker"
     },
+    "paymentBlocksLabel": "Czeka na płatność. Etykietę wygenerujesz, gdy {channel} potwierdzi płatność.",
+    "paymentBlocksLabelNoChannel": "Czeka na płatność. Etykietę wygenerujesz, gdy kanał sprzedaży potwierdzi płatność.",
     "shopFulfilled": {
       "generic": "Sklep docelowy wysyła to zamówienie własnym przewoźnikiem. OpenLinker nie utworzy tu drugiej etykiety i aktualizuje status nadania i doręczenia na podstawie informacji ze sklepu.",
       "named": "{shop} wysyła to zamówienie własnym przewoźnikiem. OpenLinker nie utworzy tu drugiej etykiety i aktualizuje status nadania i doręczenia na podstawie informacji ze sklepu.",
@@ -3294,7 +3296,7 @@
   },
   "shipmentActionButtons": {
     "blockReason": {
-      "payment": "Nie można jeszcze wygenerować ponownie - czeka na płatność.",
+      "payment": "Nie można jeszcze wygenerować - czeka na płatność.",
       "permission": "Generowanie etykiety wymaga uprawnienia do zarządzania przesyłkami.",
       "postWaybill": "Ta przesyłka ma już list przewozowy przewoźnika - ponowne generowanie oznaczałoby zakup drugiej etykiety. Najpierw anuluj ją u przewoźnika.",
       "route": "Wybrany przewoźnik nie jest dostępny do nadania - najpierw rozwiąż kierowanie dostawy.",
