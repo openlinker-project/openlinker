@@ -23,7 +23,7 @@
  * @module apps/web/src/features/connections/components
  */
 import { useRef, type ReactElement, type ReactNode } from 'react';
-import { Alert } from '@openlinker/ui';
+import { InfoIcon } from '@openlinker/ui';
 import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
 import { useMessages } from '../../../shared/i18n';
 import type { CatalogueMode } from '../lib/catalogue-mode';
@@ -87,12 +87,14 @@ export function CatalogueModeFieldset({
             .join(' ')}
         >
           {value === 'none' ? (
-            <>
-              <p className="catalogue-mode__note">{copy.noneBody}</p>
-              <Alert tone="info" title={copy.noneStockTitle}>
-                {copy.noneStockBody}
-              </Alert>
-            </>
+            <div className="catalogue-mode__note">
+              <p>{copy.noneBody}</p>
+              {/* #4531 - nothing reports these lines' stock, so routing treats them as in stock. */}
+              <p className="catalogue-mode__note-stock">
+                <InfoIcon aria-hidden="true" />
+                <span>{copy.noneStockBody}</span>
+              </p>
+            </div>
           ) : (
             children
           )}

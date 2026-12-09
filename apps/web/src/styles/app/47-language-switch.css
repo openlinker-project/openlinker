@@ -1082,3 +1082,8 @@
   display: grid;
   gap: var(--space-1);
 }
+.order-destination-routing-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

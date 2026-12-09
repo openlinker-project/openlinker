@@ -782,7 +782,7 @@
       "routing-refused": {
         "fact": "Stock",
         "hint": "OpenLinker is holding this order: a line is out of stock at every location. It is re-routed automatically when stock returns.",
-        "label": "Waiting: stock"
+        "label": "Out of stock"
       }
     },
     "workStages": {
@@ -1254,7 +1254,8 @@
       "shipBy": "Ship-by",
       "shipment": "Shipment",
       "status": "Status",
-      "total": "Total"
+      "total": "Total",
+      "warnings": "Warnings"
     },
     "empty": {
       "allClear": {

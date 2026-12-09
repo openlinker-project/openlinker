@@ -47,9 +47,18 @@ import {
   resolveDestinationRoutingCopy,
 } from '../lib/destination-routing';
 
+/**
+ * - `full`: a neutral reason as a badge; a fault as a warning badge with the
+ *   warning mark beside it (the order peek, the mobile card).
+ * - `neutral`: neutral reasons only; the table shows faults in its own column.
+ * - `mark`: faults only, as the bare warning mark (the table's warnings column).
+ */
+export type OrderDestinationRoutingDisplay = 'full' | 'neutral' | 'mark';
+
 interface OrderDestinationRoutingBadgeProps {
   /** The row's `destinationRoutingBlockReason`; absent or unknown renders nothing. */
   reason: string | null | undefined;
+  display?: OrderDestinationRoutingDisplay;
   /** The order's own connection, never listed as a destination. */
   sourceConnectionId?: string;
   /** Compact badge for a table row / card badge-row. */
@@ -59,6 +68,7 @@ interface OrderDestinationRoutingBadgeProps {
 export function OrderDestinationRoutingBadge({
   reason,
   sourceConnectionId,
+  display = 'full',
   compact = false,
 }: OrderDestinationRoutingBadgeProps): ReactElement | null {
   const orders = useMessages('orders');
@@ -69,7 +79,8 @@ export function OrderDestinationRoutingBadge({
     isDestinationRoutingBlockReason(reason) && DESTINATION_ROUTING_ATTENTION_REASONS.includes(reason);
 
   if (needsAttention) {
-    return (
+    if (display === 'neutral') return null;
+    const mark = (
       <DestinationRoutingWarning
         label={copy.label}
         hint={copy.hint}
@@ -77,7 +88,17 @@ export function OrderDestinationRoutingBadge({
         sourceConnectionId={sourceConnectionId}
       />
     );
+    if (display === 'mark') return mark;
+    return (
+      <span className="order-destination-routing-status">
+        <StatusBadge tone="warning" withDot compact={compact}>
+          {copy.label}
+        </StatusBadge>
+        {mark}
+      </span>
+    );
   }
+  if (display === 'mark') return null;
 
   return (
     // `StatusBadge` takes no `title`, so the hint rides on a wrapper and is also

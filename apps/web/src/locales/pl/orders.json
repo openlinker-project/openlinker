@@ -836,7 +836,7 @@
       "routing-refused": {
         "fact": "Stan magazynowy",
         "hint": "OpenLinker wstrzymuje to zamówienie: jednej z pozycji brakuje we wszystkich lokalizacjach. Zostanie skierowane ponownie automatycznie, gdy towar wróci.",
-        "label": "Czeka: stan"
+        "label": "Brak towaru"
       }
     },
     "workStages": {
@@ -1332,7 +1332,8 @@
       "shipBy": "Termin wysyłki",
       "shipment": "Przesyłka",
       "status": "Status",
-      "total": "Razem"
+      "total": "Razem",
+      "warnings": "Ostrzeżenia"
     },
     "empty": {
       "allClear": {

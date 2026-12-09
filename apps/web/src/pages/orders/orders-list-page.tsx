@@ -59,7 +59,10 @@ import {
 } from '../../features/orders/lib/handled-in-openlinker';
 import { usePackersQuery } from '../../features/users';
 import { OrderHoldBadge } from '../../features/orders/components/order-hold-badge';
-import { OrderDestinationRoutingBadge } from '../../features/orders/components/order-destination-routing-badge';
+import {
+  OrderDestinationRoutingBadge,
+  type OrderDestinationRoutingDisplay,
+} from '../../features/orders/components/order-destination-routing-badge';
 import { OrderEditedBadge } from '../../features/orders/components/order-edited-badge';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -223,7 +226,7 @@ function hasTaxRateConflict(parsed: ReturnType<typeof parseOrderSnapshot>): bool
  */
 function renderStatusBadges(
   order: OrderRecord,
-  options: { phase?: boolean; health?: boolean } = {},
+  options: { phase?: boolean; health?: boolean; routing?: OrderDestinationRoutingDisplay } = {},
 ): ReactElement {
   const h = deriveOrderHealth(order);
   return (
@@ -249,6 +252,7 @@ function renderStatusBadges(
       <OrderDestinationRoutingBadge
         reason={order.destinationRoutingBlockReason}
         sourceConnectionId={order.sourceConnectionId}
+        display={options.routing ?? 'full'}
         compact
       />
       {/* #3544 - edited here; the channel keeps the original. */}
@@ -977,6 +981,21 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         width: '2.5rem',
       },
       {
+        // #4531 - faults sit here, left of the number, so a row that needs a
+        // look stands out without another label in the Status column.
+        id: 'warnings',
+        header: <span className="sr-only">{copy.columns.warnings}</span>,
+        cell: (order) => (
+          <OrderDestinationRoutingBadge
+            reason={order.destinationRoutingBlockReason}
+            sourceConnectionId={order.sourceConnectionId}
+            display="mark"
+          />
+        ),
+        align: 'left',
+        width: '2rem',
+      },
+      {
         id: 'order',
         width: '20%',
         // #2538 - OrderIdentityCell stacks a thumbnail, the order number and a meta line.
@@ -1051,7 +1070,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         // Over three badges show two + "+N more" (#4026); the peek lists all.
         cell: (order) => (
           <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-            {renderStatusBadges(order)}
+            {renderStatusBadges(order, { routing: 'neutral' })}
           </CappedBadges>
         ),
       },
@@ -1203,7 +1222,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   // its own `title`/`subtitle` functions, never this `columns` array.
   const visibleColumns = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.id, c] as const));
-    const structural = [selectionEnabled ? byId.get('select') : undefined, byId.get('order')].filter(
+    const structural = [
+      selectionEnabled ? byId.get('select') : undefined,
+      byId.get('warnings'),
+      byId.get('order'),
+    ].filter(
       (c): c is DataTableColumn<OrderRecord> => c !== undefined,
     );
     const optional = visibleColumnIds
@@ -1303,7 +1326,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           },
           status: (order) => (
             <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-              {renderStatusBadges(order)}
+              {renderStatusBadges(order, { routing: 'neutral' })}
             </CappedBadges>
           ),
           shipmentState: (order) => {
@@ -1459,9 +1482,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const viewColumns = useMemo<DataTableColumn<OrderRecord>[]>(() => {
     if (!toViewColumns) return [];
     const select = columns.find((c) => c.id === 'select');
+    const warnings = columns.find((c) => c.id === 'warnings');
     const peek = columns.find((c) => c.id === 'peek');
     return [
       ...(selectionEnabled && select ? [select] : []),
+      ...(warnings ? [warnings] : []),
       ...toViewColumns(),
       ...(peek ? [peek] : []),
     ];

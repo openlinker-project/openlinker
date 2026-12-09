@@ -53,18 +53,33 @@ describe('OrderDestinationRoutingBadge (#2703)', () => {
     );
   });
 
-  it('should render a fault as a warning mark rather than a status badge', () => {
+  it('should render a fault as a warning badge with its mark, and as the bare mark in the warnings column', () => {
     expect(DESTINATION_ROUTING_ATTENTION_REASONS).not.toContain('routed-to-no-destination');
     expect(DESTINATION_ROUTING_ATTENTION_REASONS.length).toBeGreaterThan(0);
 
     for (const reason of DESTINATION_ROUTING_ATTENTION_REASONS) {
-      const { container, unmount } = renderWithProviders(
-        <OrderDestinationRoutingBadge reason={reason} />
-      );
-      expect(container.querySelector('.order-destination-routing-warning')).not.toBeNull();
-      expect(container.querySelector('[class*="status-badge"]')).toBeNull();
-      unmount();
+      const full = renderWithProviders(<OrderDestinationRoutingBadge reason={reason} />);
+      expect(full.container.querySelector('.order-destination-routing-warning')).not.toBeNull();
+      expect(full.container.querySelector('[class*="status-badge"]')).not.toBeNull();
+      full.unmount();
+
+      const mark = renderWithProviders(<OrderDestinationRoutingBadge reason={reason} display="mark" />);
+      expect(mark.container.querySelector('.order-destination-routing-warning')).not.toBeNull();
+      expect(mark.container.querySelector('[class*="status-badge"]')).toBeNull();
+      mark.unmount();
+
+      // The table's Status column leaves the fault to the warnings column.
+      const neutral = renderWithProviders(<OrderDestinationRoutingBadge reason={reason} display="neutral" />);
+      expect(neutral.container.querySelector(RENDERED)).toBeNull();
+      neutral.unmount();
     }
+  });
+
+  it('should keep a neutral decision out of the warnings column', () => {
+    const { container } = renderWithProviders(
+      <OrderDestinationRoutingBadge reason="routed-to-no-destination" display="mark" />
+    );
+    expect(container.querySelector(RENDERED)).toBeNull();
   });
 
   it('should list only switched-off destination shops other than the source in the popover', async () => {
