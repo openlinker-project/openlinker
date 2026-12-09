@@ -1491,7 +1491,7 @@
     "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
   },
   "paymentMethods": {
-    "codNote": "Za pobraniem dodatkowo wpisuje sumę zamówienia jako kwotę, którą pobiera kurier.",
+    "codNote": "Wybór „Za pobraniem” wpisuje też sumę zamówienia jako kwotę, którą pobiera kurier.",
     "empty": "W ostatnich {days} dniach nie było jeszcze zamówień z modułem płatności. Moduły pojawią się tutaj, gdy przyjdą zamówienia.",
     "intro": "Wskaż, co oznacza każdy z Twoich modułów płatności, żeby zamówienie opłacone przez niego nie zostało oznaczone jako „nieznane”. Zmiany dotyczą zamówień, które przyjdą po zapisaniu.",
     "lastSeen": "ostatnio {date}",

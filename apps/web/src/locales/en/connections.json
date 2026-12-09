@@ -1459,7 +1459,7 @@
     "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
   },
   "paymentMethods": {
-    "codNote": "Cash on delivery also fills in the order total as the amount the courier collects.",
+    "codNote": "Choosing \"Cash on delivery\" also fills in the order total as the amount the courier collects.",
     "empty": "No orders with a payment module in the last {days} days yet. Modules appear here once orders arrive.",
     "intro": "Tell OpenLinker what each of your payment modules means, so an order paid with it is not left as \"unknown\". Changes apply to orders received after you save.",
     "lastSeen": "last seen {date}",
