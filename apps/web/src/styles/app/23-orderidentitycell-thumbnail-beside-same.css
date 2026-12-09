@@ -860,3 +860,31 @@ input.bulk-dispatch__num--wide {
   }
 }
 
+
+/* #4531 - a fault pinned to the thumbnail's bottom-right corner. */
+.order-cell__thumb {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.order-cell__thumb-badge {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: inline-flex;
+}
+.order-cell__thumb-badge .icon-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 0 0 1.5px var(--bg-surface-elevated), 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.order-cell__thumb-badge .icon-tip svg {
+  width: 12px;
+  height: 12px;
+}

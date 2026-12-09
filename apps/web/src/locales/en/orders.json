@@ -500,8 +500,8 @@
     "partialSyncHint": "Some routed destinations were not reached",
     "reasons": {
       "no-active-destination": {
-        "hint": "The shops that receive copies of orders are switched off. The order is copied once one of them is back on.",
-        "label": "Not copied to a destination shop"
+        "hint": "The shops that receive your orders are switched off. Syncing resumes on its own once you switch one on:",
+        "label": "Not synced to a shop"
       },
       "no-destination-configured": {
         "hint": "No other connection creates orders, so there is nothing to copy this order to. Its sales document is still issued. Add an order destination in Connections if orders should be copied elsewhere.",
@@ -758,6 +758,8 @@
   "handledInOpenLinker": {
     "assignedUnknown": "Assigned",
     "channelDestination": "OpenLinker",
+    "offerStockHint": "This connection has no catalogue. The order goes to packing as if the goods were in stock.",
+    "offerStockLabel": "Stock from offer",
     "severalPackers": "Several packers",
     "syncHint": "Handled in OpenLinker",
     "syncLabel": "In OpenLinker",
@@ -1254,8 +1256,7 @@
       "shipBy": "Ship-by",
       "shipment": "Shipment",
       "status": "Status",
-      "total": "Total",
-      "warnings": "Warnings"
+      "total": "Total"
     },
     "empty": {
       "allClear": {

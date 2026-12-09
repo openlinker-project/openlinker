@@ -555,6 +555,15 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           tags={tags}
           hasGift={parsed.items.some((item) => item.gift != null)}
           hasBundle={order.hasBundle === true}
+          thumbnailSize="md"
+          // #4531 - a fault rides on the thumbnail's corner, not as another label.
+          thumbnailBadge={
+            <OrderDestinationRoutingBadge
+              reason={order.destinationRoutingBlockReason}
+              sourceConnectionId={order.sourceConnectionId}
+              display="mark"
+            />
+          }
         />
       );
     },
@@ -981,21 +990,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         width: '2.5rem',
       },
       {
-        // #4531 - faults sit here, left of the number, so a row that needs a
-        // look stands out without another label in the Status column.
-        id: 'warnings',
-        header: <span className="sr-only">{copy.columns.warnings}</span>,
-        cell: (order) => (
-          <OrderDestinationRoutingBadge
-            reason={order.destinationRoutingBlockReason}
-            sourceConnectionId={order.sourceConnectionId}
-            display="mark"
-          />
-        ),
-        align: 'left',
-        width: '2rem',
-      },
-      {
         id: 'order',
         width: '20%',
         // #2538 - OrderIdentityCell stacks a thumbnail, the order number and a meta line.
@@ -1222,11 +1216,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   // its own `title`/`subtitle` functions, never this `columns` array.
   const visibleColumns = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.id, c] as const));
-    const structural = [
-      selectionEnabled ? byId.get('select') : undefined,
-      byId.get('warnings'),
-      byId.get('order'),
-    ].filter(
+    const structural = [selectionEnabled ? byId.get('select') : undefined, byId.get('order')].filter(
       (c): c is DataTableColumn<OrderRecord> => c !== undefined,
     );
     const optional = visibleColumnIds
@@ -1482,11 +1472,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const viewColumns = useMemo<DataTableColumn<OrderRecord>[]>(() => {
     if (!toViewColumns) return [];
     const select = columns.find((c) => c.id === 'select');
-    const warnings = columns.find((c) => c.id === 'warnings');
     const peek = columns.find((c) => c.id === 'peek');
     return [
       ...(selectionEnabled && select ? [select] : []),
-      ...(warnings ? [warnings] : []),
       ...toViewColumns(),
       ...(peek ? [peek] : []),
     ];
@@ -2474,6 +2462,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                     <OrderDestinationRoutingBadge
                       reason={order.destinationRoutingBlockReason}
                       sourceConnectionId={order.sourceConnectionId}
+                      display="neutral"
                       compact
                     />
                     <OrderEditedBadge

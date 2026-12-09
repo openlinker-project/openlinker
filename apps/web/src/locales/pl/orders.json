@@ -550,8 +550,8 @@
     "partialSyncHint": "Nie dotarto do części wybranych kanałów docelowych",
     "reasons": {
       "no-active-destination": {
-        "hint": "Sklepy, które przyjmują kopie zamówień, są wyłączone. Zamówienie skopiuje się samo, gdy któryś z nich znów zadziała.",
-        "label": "Nie skopiowano do sklepu"
+        "hint": "Sklepy, do których synchronizujemy zamówienia, są wyłączone. Synchronizacja ruszy sama, gdy włączysz któryś z nich:",
+        "label": "Brak synchronizacji ze sklepem"
       },
       "no-destination-configured": {
         "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Dokument sprzedaży i tak zostanie wystawiony. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
@@ -812,6 +812,8 @@
   "handledInOpenLinker": {
     "assignedUnknown": "Przypisane",
     "channelDestination": "OpenLinker",
+    "offerStockHint": "To połączenie nie ma katalogu. Zamówienie trafia do pakowania tak, jakby towar był na stanie.",
+    "offerStockLabel": "Stan z oferty",
     "severalPackers": "Kilku pakowaczy",
     "syncHint": "Obsługiwane w OpenLinker",
     "syncLabel": "W OpenLinker",
@@ -1332,8 +1334,7 @@
       "shipBy": "Termin wysyłki",
       "shipment": "Przesyłka",
       "status": "Status",
-      "total": "Razem",
-      "warnings": "Ostrzeżenia"
+      "total": "Razem"
     },
     "empty": {
       "allClear": {
