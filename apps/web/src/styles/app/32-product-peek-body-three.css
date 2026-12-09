@@ -90,9 +90,8 @@
   background: var(--accent-primary-soft);
   color: var(--accent-primary);
 }
-.order-peek-items__row--open:hover .peek-arrow__chevron {
-  transform: translateX(2px) rotate(45deg);
-}
+.order-peek-items__row--open:hover .peek-arrow__glyph { transform: translateX(1px); }
+.order-peek-items__row--open:hover .peek-arrow__shaft { transform: scaleX(1); opacity: 1; }
 /* A line with no product to open is not interactive at all. */
 .order-peek-items .order-peek-items__row--static {
   cursor: default;
@@ -101,7 +100,7 @@
   background: transparent;
 }
 @media (prefers-reduced-motion: reduce) {
-  .order-peek-items__row--open:hover .peek-arrow__chevron { transform: rotate(45deg); }
+  .order-peek-items__row--open:hover .peek-arrow__glyph { transform: none; }
 }
 
 /* Order peek facts: the shared KeyValueList, label column sized to its labels. */

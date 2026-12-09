@@ -914,50 +914,69 @@
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
+  box-shadow: none;
   cursor: pointer;
   color: var(--text-muted);
   transition:
-    background var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background-color 200ms var(--peek-arrow-ease),
+    color 200ms var(--peek-arrow-ease),
+    transform 160ms var(--peek-arrow-ease);
 }
-.peek-arrow__chevron {
-  width: 0.4375rem;
-  height: 0.4375rem;
-  /* Optical centre: a rotated corner's mass sits left of its box. */
-  margin-left: -2px;
-  border-top: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  border-radius: 1px;
-  transform: rotate(45deg);
-  transition: transform 260ms var(--peek-arrow-ease);
+/* #4526: one SVG glyph, centred on its own 16px box. The shaft rests at zero length and
+   draws in from the tip on hover while the mark eases right, so the chevron becomes an
+   arrow toward the panel instead of jumping inside a ring that appears. */
+.peek-arrow__glyph {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+  transition: transform 320ms var(--peek-arrow-ease);
+}
+.peek-arrow__shaft {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 320ms var(--peek-arrow-ease),
+    opacity 120ms linear;
 }
 .list-table--fixed tr:hover .peek-arrow,
+.peek-arrow:hover,
 .peek-arrow:focus-visible {
-  border-color: var(--border-default);
-  background: var(--bg-surface);
+  background: var(--bg-surface-hover);
   color: var(--text-primary);
 }
-.list-table--fixed tr:hover .peek-arrow__chevron,
-.peek-arrow:focus-visible .peek-arrow__chevron {
-  transform: translateX(2px) rotate(45deg);
+.list-table--fixed tr:hover .peek-arrow__glyph,
+.peek-arrow:hover .peek-arrow__glyph,
+.peek-arrow:focus-visible .peek-arrow__glyph {
+  transform: translateX(1px);
 }
-.peek-arrow:active { transform: scale(0.94); }
+.list-table--fixed tr:hover .peek-arrow__shaft,
+.peek-arrow:hover .peek-arrow__shaft,
+.peek-arrow:focus-visible .peek-arrow__shaft {
+  transform: scaleX(1);
+  opacity: 1;
+}
+.peek-arrow:active { transform: scale(0.92); }
 .list-row--peek .peek-arrow,
 .list-table--fixed tr.list-row--peek:hover .peek-arrow {
-  border-color: var(--accent-primary);
   background: var(--accent-primary);
   color: var(--text-on-primary);
 }
 .peek-arrow:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 @media (prefers-reduced-motion: reduce) {
   .peek-arrow,
-  .peek-arrow__chevron { transition: none; }
-  .list-table--fixed tr:hover .peek-arrow__chevron { transform: rotate(45deg); }
+  .peek-arrow__glyph,
+  .peek-arrow__shaft { transition: none; }
+  .list-table--fixed tr:hover .peek-arrow__glyph,
+  .peek-arrow:hover .peek-arrow__glyph { transform: none; }
   .peek-arrow:active { transform: none; }
 }
 

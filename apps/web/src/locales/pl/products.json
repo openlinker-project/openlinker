@@ -590,7 +590,6 @@
       "select": "Zaznacz {name}",
       "sku": "SKU: <value>{sku}</value>",
       "unselect": "Odznacz {name}",
-      "updatedPrefix": "akt.",
       "variantsBadge": {
         "few": "{n} warianty",
         "many": "{n} wariantów",

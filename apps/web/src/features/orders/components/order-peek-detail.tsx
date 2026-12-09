@@ -26,6 +26,7 @@ type PeekRow =
 import type { OrderRecord } from '../api/orders.types';
 import { getBcp47Locale, interpolate, useLocale, useMessages } from '../../../shared/i18n';
 import { OrderRowBuyerNote } from './order-row-buyer-note';
+import { PeekGlyph } from '../../../shared/ui/capped-badges';
 
 const EMPTY = '-';
 
@@ -148,7 +149,7 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
               onOpenProduct(productId);
             }}
           >
-            <span className="peek-arrow__chevron" aria-hidden="true" />
+            <PeekGlyph />
           </button>
         );
       },

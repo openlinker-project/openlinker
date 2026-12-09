@@ -10,7 +10,14 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { ErrorPopoverTooltip, PopoverOnHover, StatusBadge, WarningPopoverTooltip } from '@openlinker/ui';
+import {
+  ArchiveIcon,
+  ErrorPopoverTooltip,
+  PopoverCard,
+  PopoverOnHover,
+  StatusBadge,
+  WarningPopoverTooltip,
+} from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';
@@ -202,12 +209,12 @@ export function useProductCells() {
                     </span>
                     {/* #4526 - the master's own count beside it, explained on hover, instead of
                         a second "master N" line under the badge. */}
-                    {product.totalAvailable !== undefined ? (
+                    {product.totalAvailable !== undefined &&
+                    product.totalAvailable !== product.availableToPromise ? (
                       <>
                         {' '}
                         <PopoverOnHover
-                          width={260}
-                          title={copy.stock.masterTitle}
+                          width={300}
                           ariaLabel={interpolate(copy.stock.masterAria, { n: format.number(product.totalAvailable) })}
                           trigger={(props) => (
                             <button
@@ -222,9 +229,14 @@ export function useProductCells() {
                             </button>
                           )}
                         >
-                          <p className="products-stock-master__hint">
-                            {interpolate(copy.stock.masterHint, { n: format.number(product.totalAvailable) })}
-                          </p>
+                          <PopoverCard
+                            tone="info"
+                            icon={<ArchiveIcon />}
+                            title={copy.stock.masterTitle}
+                            summary={interpolate(copy.stock.masterHint, {
+                              n: format.number(product.totalAvailable ?? 0),
+                            })}
+                          />
                         </PopoverOnHover>
                       </>
                     ) : null}

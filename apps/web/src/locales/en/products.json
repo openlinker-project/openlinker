@@ -548,7 +548,6 @@
       "select": "Select {name}",
       "sku": "SKU: <value>{sku}</value>",
       "unselect": "Unselect {name}",
-      "updatedPrefix": "upd.",
       "variantsBadge": {
         "one": "{n} variant",
         "other": "{n} variants"

@@ -1544,7 +1544,6 @@ button.followers-count:focus-visible {
 }
 .products-stock-master:hover { color: var(--text-primary); }
 .products-stock-master:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.products-stock-master__hint,
 .products-stale-hint { margin: 0; font-size: 13px; line-height: 1.45; }
 .products-cell-sub:has(> .mono-text) {
   display: inline-flex;
