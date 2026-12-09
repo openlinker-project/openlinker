@@ -1051,3 +1051,102 @@
 }
 .peek-stack__link:hover { color: var(--text-primary); }
 .peek-stack__link:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+
+/* Order peek, pass 3 (#4526): one next-step card leads, plain facts follow, the money
+   sits with the items, and the rest of the order is a line of quiet links. */
+.order-peek__number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.peek-panel:has(.peek-more) .order-peek__next {
+  margin: 0;
+}
+.order-peek__next-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.order-peek__next-extras:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.order-peek__next-extras:empty { display: none; }
+.order-peek__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.order-peek-sum {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 10px 14px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-peek-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.order-peek-sum dt, .order-peek-sum dd { margin: 0; }
+.order-peek-sum__total {
+  font-size: 15px !important;
+  font-weight: 650;
+  color: var(--text-primary) !important;
+}
+.peek-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.peek-more__label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.peek-more__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.peek-more .peek-more__link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-default);
+  text-underline-offset: 3px;
+}
+.peek-more .peek-more__link:hover {
+  background: transparent;
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
+}
+
+/* The title is a name now, not an id: body face at the header's size. */
+.peek-panel:has(.peek-more) .peek-panel__title-link {
+  font-family: var(--font-sans);
+  font-weight: 650;
+}
+/* Facts: a narrow label column, the value starts at one edge. */
+.peek-panel:has(.peek-more) .fact-list > div {
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+}
+.peek-panel:has(.peek-more) .fact-list dd { text-align: left; justify-content: flex-start; }
+.peek-stack > .ship-trigger { justify-self: start; }

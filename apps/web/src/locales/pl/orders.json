@@ -2877,14 +2877,22 @@
       "total": "Razem"
     },
     "copyReference": "Kopiuj numer zamówienia",
-    "customer": "Klient",
     "description": "Podsumowanie zamówienia. Strzałki albo J i K przechodzą między zamówieniami.",
     "details": "Szczegóły",
     "detailsAria": "Otwórz szczegóły zamówienia {ref}",
-    "document": "Dokument",
+    "facts": {
+      "delivery": "Dostawa",
+      "document": "Dokument",
+      "packing": "Pakowanie",
+      "payment": "Płatność",
+      "recipient": "Odbiorca",
+      "shipBy": "Termin nadania"
+    },
     "generateLabel": "Wygeneruj etykietę",
     "itemUnmapped": "Jeszcze niepowiązany z produktem z katalogu",
     "items": "Pozycje",
+    "itemsShipping": "Wysyłka",
+    "itemsTotal": "Razem",
     "kicker": "Zamówienie",
     "links": {
       "document": "Faktura lub paragon",
@@ -2896,15 +2904,43 @@
       "technical": "Dane techniczne"
     },
     "more": "Więcej na stronie zamówienia",
+    "next": {
+      "attention": "Coś zatrzymuje to zamówienie. Otwórz je, żeby zobaczyć co.",
+      "cancelled": {
+        "text": "Nie ma nic do wysłania.",
+        "title": "Anulowane"
+      },
+      "delivered": {
+        "text": "Nic więcej do zrobienia.",
+        "title": "Dostarczone"
+      },
+      "dispatched": {
+        "text": "W drodze do kupującego.",
+        "title": "Wysłane"
+      },
+      "packed": {
+        "text": "Nadaj paczkę.",
+        "textBy": "Nadaj paczkę do {date}.",
+        "title": "Spakowane"
+      },
+      "shop": {
+        "text": "OpenLinker tylko śledzi to zamówienie.",
+        "title": "Pakuje sklep docelowy"
+      },
+      "toPack": {
+        "text": "Spakuj i przygotuj etykietę.",
+        "textBy": "Spakuj i nadaj do {date}.",
+        "title": "Do spakowania"
+      },
+      "unpaid": {
+        "text": "Kupujący jeszcze nie zapłacił. Nie wysyłaj; po wpłacie trafi do pakowania.",
+        "title": "Czeka na płatność"
+      }
+    },
     "openOrder": "Otwórz zamówienie",
     "openProduct": "Otwórz produkt {name}",
     "packedByShop": "Pakuje sklep docelowy",
-    "packing": "Pakowanie",
     "packingBoard": "Zadania pakowania",
-    "shipBy": "Wysłać do",
-    "shipment": "Przesyłka",
-    "stateAria": "Stan zamówienia",
-    "status": "Status",
     "viewOn": "Zobacz w {channel}"
   },
   "refundConfirmation": {

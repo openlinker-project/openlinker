@@ -1,13 +1,21 @@
 /**
- * OrderPeek (#4026)
+ * OrderPeek (#4026, reworked #4526)
  *
  * The order summary that replaced the orders list's inline expanded row. It is
  * a `SidePanel`: a side sheet over the dimmed, blurred list on a desktop, a
- * bottom sheet on a phone. The header names the order (the order number links
- * to the order page), its channel and placed date, the total and payment; then
- * the actions, a Status / Shipment / Customer / Document card built from the
- * SAME renderers as the table cells, the items, and links to the order page for
- * everything else (#4526: a quick look says each fact once).
+ * bottom sheet on a phone.
+ *
+ * #4526 read it with three reviewers and a competitor comparison, and the
+ * panel now answers one question first: what happens to this order next.
+ * - The title is the recipient, the human handle; the order number, channel and
+ *   date are the line under it.
+ * - One bench-style card says the next step in a sentence, with the time left
+ *   as its badge, and carries the one action that moves the order on. It
+ *   replaces the old payment pill, status pill and shipment pill, which each
+ *   answered a different question in a different colour.
+ * - Plain fact rows follow (recipient, delivery, ship-by, payment, packing,
+ *   document), then the items with shipping and the total, then quiet links to
+ *   the order page for everything else.
  *
  * ↑ ↓ and J K walk the visible rows without closing; Previous / Next do the
  * same in the footer. The panel stays mounted while the order changes, and the
@@ -17,33 +25,39 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { PeekPanel, PeekStateCard } from '../../../shared/ui/peek-panel';
+import { FactList, StatusCard, type FactRow } from '@openlinker/ui';
+import { PeekPanel } from '../../../shared/ui/peek-panel';
 import { formatOrderRef } from './order-identity-cell';
 import { interpolate, useMessages } from '../../../shared/i18n';
+
+/** The one next step the card states. */
+export interface OrderPeekNextStep {
+  icon: ReactNode;
+  title: string;
+  text?: ReactNode;
+  /** The card's single toned badge, e.g. the time left to ship. */
+  badge?: ReactNode;
+  /** Exceptions that sit beside the step (a hold, a return, an edit). */
+  extras?: ReactNode;
+}
 
 export interface OrderPeekView {
   internalOrderId: string;
   /** The channel's order number; falls back to the internal id. */
   reference: string;
+  /** The recipient's name: the panel's title when known. */
+  buyer?: string | null;
   source: ReactNode;
   placed?: ReactNode;
-  total?: string;
-  payment?: ReactNode;
-  status: ReactNode;
-  /** Packing: OpenLinker's own packing stage, the packed time, or the shop that packs it. */
-  packing: ReactNode;
-  shipment: ReactNode;
-  /** Who it ships to, in one line. */
-  customer: ReactNode;
-  /** The sales document and its badges - payment is the header's, not repeated here. */
-  document: ReactNode;
-  /** Shows the Returns link only when the order has one open. */
-  hasOpenReturn?: boolean;
+  next: OrderPeekNextStep;
+  facts: readonly FactRow[];
   /** The order on its channel, when the source supplied a safe link. */
   channelUrl?: string;
   channelName?: string;
   /** Present only when OpenLinker can generate a label for this order. */
   generateLabelHref?: string;
+  /** Shows the Returns link only when the order has one open. */
+  hasOpenReturn?: boolean;
   detail: ReactNode;
 }
 
@@ -56,7 +70,7 @@ export interface OrderPeekProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** The mockup's quiet "Copy" beside the order number. */
+/** The quiet "Copy" beside the order number. */
 function CopyReference({ value }: { value: string }): ReactElement {
   const COPY = useMessages('orders').peek;
   const common = useMessages('ui').common;
@@ -102,7 +116,7 @@ function OrderPeekLinks({
   ];
   return (
     <nav className="peek-more" aria-label={COPY.more}>
-      <h3 className="peek-section__title">{COPY.more}</h3>
+      <span className="peek-more__label">{COPY.more}</span>
       <ul className="peek-more__list">
         {links.map((link) => (
           <li key={link.key}>
@@ -124,6 +138,7 @@ export function OrderPeek({
   onOpenChange,
 }: OrderPeekProps): ReactElement {
   const COPY = useMessages('orders').peek;
+  const ref = view ? formatOrderRef(view.reference) : '';
   return (
     <PeekPanel
       open={view !== null}
@@ -137,12 +152,12 @@ export function OrderPeek({
         view ? (
           <span className="peek-panel__ref">
             <Link className="peek-panel__title-link" to={`/orders/${view.internalOrderId}`}>
-              {formatOrderRef(view.reference)}
+              {view.buyer ?? ref}
               <span className="peek-panel__title-arrow" aria-hidden="true">
                 ↗
               </span>
             </Link>
-            <CopyReference value={view.reference} />
+            {view.buyer ? null : <CopyReference value={view.reference} />}
           </span>
         ) : (
           COPY.kicker
@@ -151,52 +166,51 @@ export function OrderPeek({
       meta={
         view ? (
           <span className="peek-panel__meta">
+            {view.buyer ? (
+              <span className="order-peek__number">
+                <span className="mono-text">{ref}</span>
+                <CopyReference value={view.reference} />
+              </span>
+            ) : null}
             {view.source}
             {view.placed ? <span>{view.placed}</span> : null}
           </span>
         ) : null
       }
-      headerAside={
-        view ? (
-          <>
-            {view.total ? <span className="peek-panel__total tabular">{view.total}</span> : null}
-            {view.payment}
-          </>
-        ) : null
-      }
     >
       {view ? (
         <>
-          <div className="peek-panel__actions">
-            <Link className="button button--primary button--sm" to={`/orders/${view.internalOrderId}`}>
-              {COPY.openOrder}
-            </Link>
-            {view.channelUrl && view.channelName ? (
-              <a
-                className="button button--secondary button--sm"
-                href={view.channelUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {interpolate(COPY.viewOn, { channel: view.channelName })} <span aria-hidden="true">↗</span>
-              </a>
-            ) : null}
-            {view.generateLabelHref ? (
-              <Link className="button button--secondary button--sm" to={view.generateLabelHref}>
-                {COPY.generateLabel}
+          <StatusCard
+            className="order-peek__next"
+            icon={view.next.icon}
+            title={view.next.title}
+            aside={view.next.badge}
+            data-testid="order-peek-next"
+          >
+            {view.next.text ? <p className="order-peek__next-text">{view.next.text}</p> : null}
+            {view.next.extras ? <div className="order-peek__next-extras">{view.next.extras}</div> : null}
+            <div className="order-peek__actions">
+              {view.generateLabelHref ? (
+                <Link className="button button--primary button--sm" to={view.generateLabelHref}>
+                  {COPY.generateLabel}
+                </Link>
+              ) : null}
+              <Link className="button button--secondary button--sm" to={`/orders/${view.internalOrderId}`}>
+                {COPY.openOrder}
               </Link>
-            ) : null}
-          </div>
-          <PeekStateCard
-            label={COPY.stateAria}
-            rows={[
-              { label: COPY.status, value: view.status },
-              { label: COPY.packing, value: view.packing },
-              { label: COPY.shipment, value: view.shipment },
-              { label: COPY.customer, value: view.customer },
-              { label: COPY.document, value: view.document },
-            ]}
-          />
+              {view.channelUrl && view.channelName ? (
+                <a
+                  className="button button--ghost button--sm"
+                  href={view.channelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {interpolate(COPY.viewOn, { channel: view.channelName })} <span aria-hidden="true">↗</span>
+                </a>
+              ) : null}
+            </div>
+          </StatusCard>
+          <FactList rows={view.facts} />
           {view.detail}
           <OrderPeekLinks internalOrderId={view.internalOrderId} hasOpenReturn={view.hasOpenReturn === true} />
         </>

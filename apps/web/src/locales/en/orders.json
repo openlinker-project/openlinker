@@ -2725,14 +2725,22 @@
       "total": "Total"
     },
     "copyReference": "Copy order number",
-    "customer": "Customer",
     "description": "Order summary. Use the arrow keys or J and K to move between orders.",
     "details": "Details",
     "detailsAria": "Open details for order {ref}",
-    "document": "Document",
+    "facts": {
+      "delivery": "Delivery",
+      "document": "Document",
+      "packing": "Packing",
+      "payment": "Payment",
+      "recipient": "Recipient",
+      "shipBy": "Ship by"
+    },
     "generateLabel": "Generate label",
     "itemUnmapped": "Not linked to a catalogue product yet",
     "items": "Items",
+    "itemsShipping": "Shipping",
+    "itemsTotal": "Total",
     "kicker": "Order",
     "links": {
       "document": "Invoice or receipt",
@@ -2744,15 +2752,43 @@
       "technical": "Technical data"
     },
     "more": "More on the order page",
+    "next": {
+      "attention": "Something stops this order. Open it to see what.",
+      "cancelled": {
+        "text": "Nothing to ship.",
+        "title": "Cancelled"
+      },
+      "delivered": {
+        "text": "Nothing left to do.",
+        "title": "Delivered"
+      },
+      "dispatched": {
+        "text": "On its way to the buyer.",
+        "title": "Shipped"
+      },
+      "packed": {
+        "text": "Hand the parcel to the carrier.",
+        "textBy": "Hand the parcel to the carrier by {date}.",
+        "title": "Packed"
+      },
+      "shop": {
+        "text": "OpenLinker only follows this order.",
+        "title": "Packed by the destination shop"
+      },
+      "toPack": {
+        "text": "Pack it and get a label.",
+        "textBy": "Pack it and ship it by {date}.",
+        "title": "To pack"
+      },
+      "unpaid": {
+        "text": "The buyer hasn't paid yet. Don't ship; once paid it moves to packing.",
+        "title": "Waiting for payment"
+      }
+    },
     "openOrder": "Open order",
     "openProduct": "Open product {name}",
     "packedByShop": "Packed by the destination shop",
-    "packing": "Packing",
     "packingBoard": "Packing tasks",
-    "shipBy": "Ship by",
-    "shipment": "Shipment",
-    "stateAria": "Order state",
-    "status": "Status",
     "viewOn": "View on {channel}"
   },
   "refundConfirmation": {

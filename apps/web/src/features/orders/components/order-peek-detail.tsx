@@ -199,6 +199,19 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
             }
           />
         )}
+        {/* #4526 - the money sits with what it paid for: shipping, then the total. */}
+        {parsed.totals ? (
+          <dl className="order-peek-sum">
+            <div>
+              <dt>{COPY.itemsShipping}</dt>
+              <dd className="tabular">{money(parsed.totals.shippingGross ?? parsed.totals.shipping)}</dd>
+            </div>
+            <div className="order-peek-sum__total">
+              <dt>{COPY.itemsTotal}</dt>
+              <dd className="tabular">{money(parsed.totals.total)}</dd>
+            </div>
+          </dl>
+        ) : null}
       </section>
 
     </>
