@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
@@ -167,5 +167,44 @@ describe('Popover (Radix wrapper)', () => {
       </Popover>,
     );
     expect(screen.getByText('Body')).toBeInTheDocument();
+  });
+
+  describe('animated content (#4526)', () => {
+    it('should open on the trigger and apply className and ref to the panel', async () => {
+      const user = userEvent.setup();
+      const ref = { current: null as HTMLDivElement | null };
+      render(
+        <Popover>
+          <PopoverTrigger>Shipment</PopoverTrigger>
+          <PopoverContent animated ref={ref} className="ship-pop">
+            Shipment body
+          </PopoverContent>
+        </Popover>,
+      );
+
+      expect(screen.queryByText('Shipment body')).toBeNull();
+      await user.click(screen.getByText('Shipment'));
+      const panel = screen.getByText('Shipment body');
+      expect(panel).toHaveClass('popover__content', 'ship-pop');
+      expect(ref.current).toBe(panel);
+    });
+
+    it('should stay mounted through its exit and then unmount', async () => {
+      const user = userEvent.setup();
+      render(
+        <Popover>
+          <PopoverTrigger>Shipment</PopoverTrigger>
+          <PopoverContent animated>Shipment body</PopoverContent>
+        </Popover>,
+      );
+
+      await user.click(screen.getByText('Shipment'));
+      await user.keyboard('{Escape}');
+      // The exit animation keeps the panel in the DOM for a moment.
+      expect(screen.getByText('Shipment body')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText('Shipment body')).toBeNull();
+      });
+    });
   });
 });

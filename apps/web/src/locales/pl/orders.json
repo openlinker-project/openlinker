@@ -2779,7 +2779,7 @@
     "notPacked": "Jeszcze niespakowane.",
     "oms": {
       "boardLink": "Otwórz zadania pakowania",
-      "packer": "Pakujący",
+      "packer": "Pakowacz",
       "parcels": "Paczki",
       "stage": "Etap"
     },
@@ -2900,7 +2900,7 @@
       "packing": "Pakowanie",
       "payment": "Płatność",
       "recipient": "Odbiorca",
-      "shipBy": "Termin nadania"
+      "shipBy": "Termin wysyłki"
     },
     "generateLabel": "Wygeneruj etykietę",
     "itemUnmapped": "Jeszcze niepowiązany z produktem z katalogu",
@@ -3374,7 +3374,7 @@
     "generateLabel": "Wygeneruj etykietę",
     "notPacked": "Jeszcze nie spakowane",
     "packing": "Pakowanie",
-    "shipBy": "Termin nadania",
+    "shipBy": "Termin wysyłki",
     "showShipment": "Pokaż przesyłkę",
     "spoken": "Przesyłka: {carrier}",
     "state": "Stan"

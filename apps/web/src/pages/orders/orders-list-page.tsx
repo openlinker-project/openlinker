@@ -136,7 +136,11 @@ import { OrderListFilterBar } from '../../features/orders/components/order-list-
 import { OrderStatusTabs } from '../../features/orders/components/order-status-tabs';
 import { OrderAttentionSummary } from '../../features/orders/components/order-attention-summary';
 import { OrderPeek, type OrderPeekNextStep, type OrderPeekView } from '../../features/orders/components/order-peek';
-import { PAYMENT_BLOCKS_DISPATCH } from '../../features/orders/components/shipment-action-buttons';
+import {
+  canOfferGenerateLabel,
+  paymentBlocksDispatch,
+  selectOrderPeekNextKind,
+} from '../../features/orders/lib/order-peek-next';
 import { OrderShipmentPopover } from '../../features/orders/components/order-shipment-popover';
 import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
@@ -707,13 +711,14 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const labelHrefFor = useCallback(
     (order: OrderRecord): string | undefined => {
       const parsed = parsedFor(order);
-      const can =
-        order.fulfillmentState === 'not-shipped' &&
-        parsed.status !== 'cancelled' &&
-        !isHandledInOpenLinker(order) &&
-        // #4526 - the shipping card refuses a label while payment blocks dispatch (#928).
-        !(parsed.paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(parsed.paymentStatus)) &&
-        hasLiveOlCarrierRoute(order.deliveryResolution);
+      // #4526 - one rule with the order page: never offer a label the shipping card refuses.
+      const can = canOfferGenerateLabel({
+        fulfillmentState: order.fulfillmentState,
+        cancelled: parsed.status === 'cancelled',
+        onPackBench: isHandledInOpenLinker(order),
+        paymentStatus: parsed.paymentStatus,
+        hasLiveCarrierRoute: hasLiveOlCarrierRoute(order.deliveryResolution),
+      });
       return can ? `/orders/${order.internalOrderId}#shipment` : undefined;
     },
     [parsedFor],
@@ -1670,42 +1675,36 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const extras = renderStatusBadges(order, { phase: false, health: false });
     const shipBy = (withDeadline: string, without: string): string =>
       deadline ? interpolate(withDeadline, { date: deadline }) : without;
-    if (cancelled) return { icon: <ErrorIcon />, title: next.cancelled.title, text: next.cancelled.text, extras };
-    if (h.key === 'needs_attention' || h.key === 'source_deleted' || h.key === 'awaiting_mapping') {
-      return { icon: <WarningIcon />, title: h.label, text: h.reason ?? next.attention, badge, extras };
-    }
-    if (order.fulfillmentState === 'delivered') {
-      return { icon: <CheckIcon />, title: next.delivered.title, text: next.delivered.text, extras };
-    }
-    if (order.fulfillmentState === 'dispatched') {
-      return { icon: <TruckIcon />, title: next.dispatched.title, text: next.dispatched.text, extras };
-    }
-    if (parsed.paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(parsed.paymentStatus)) {
-      return { icon: <PauseIcon />, title: next.unpaid.title, text: next.unpaid.text, badge, extras };
-    }
-    if (isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds)) {
-      return { icon: <TruckIcon />, title: next.shop.title, text: next.shop.text, badge, extras };
-    }
-    if (order.packedAt) {
-      return {
-        icon: <LabelTagIcon />,
-        title: next.packed.title,
-        text: shipBy(next.packed.textBy, next.packed.text),
-        badge,
-        extras,
-      };
-    }
     const stage = showsPackingStage(order) ? derivePackingStage(order.handledInOpenLinker, orders) : null;
-    if (stage) {
-      return { icon: <ArchiveIcon />, title: stage.label, text: stage.hint, badge, extras };
+    const kind = selectOrderPeekNextKind({
+      cancelled,
+      needsAttention: h.key === 'needs_attention' || h.key === 'source_deleted' || h.key === 'awaiting_mapping',
+      fulfillmentState: order.fulfillmentState,
+      paymentStatus: parsed.paymentStatus,
+      ownedByDestination: isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds),
+      packedAt: order.packedAt,
+      onPackBench: stage !== null,
+    });
+    switch (kind) {
+      case 'cancelled':
+        return { icon: <ErrorIcon />, title: next.cancelled.title, text: next.cancelled.text, extras };
+      case 'attention':
+        return { icon: <WarningIcon />, title: h.label, text: h.reason ?? next.attention, badge, extras };
+      case 'delivered':
+        return { icon: <CheckIcon />, title: next.delivered.title, text: next.delivered.text, extras };
+      case 'dispatched':
+        return { icon: <TruckIcon />, title: next.dispatched.title, text: next.dispatched.text, extras };
+      case 'unpaid':
+        return { icon: <PauseIcon />, title: next.unpaid.title, text: next.unpaid.text, badge, extras };
+      case 'shop':
+        return { icon: <TruckIcon />, title: next.shop.title, text: next.shop.text, badge, extras };
+      case 'packed':
+        return { icon: <LabelTagIcon />, title: next.packed.title, text: shipBy(next.packed.textBy, next.packed.text), badge, extras };
+      case 'bench':
+        return { icon: <ArchiveIcon />, title: stage?.label ?? next.toPack.title, text: stage?.hint, badge, extras };
+      case 'to-pack':
+        return { icon: <ArchiveIcon />, title: next.toPack.title, text: shipBy(next.toPack.textBy, next.toPack.text), badge, extras };
     }
-    return {
-      icon: <ArchiveIcon />,
-      title: next.toPack.title,
-      text: shipBy(next.toPack.textBy, next.toPack.text),
-      badge,
-      extras,
-    };
   }
 
   function buildPeekView(order: OrderRecord): OrderPeekView {
@@ -1725,7 +1724,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const point = parsed.pickupPoint;
     const pointKind = point?.pointType === 'pop' ? 'PaczkoPunkt' : point?.pointType === 'apm' ? 'Paczkomat' : null;
     const due = order.dispatchByAt ?? null;
-    const unpaid = parsed.paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(parsed.paymentStatus);
+    const unpaid = paymentBlocksDispatch(parsed.paymentStatus);
     const rows: FactRow[] = [
       ...(buyer || place ? [{ key: 'recipient', label: facts.recipient, value: [buyer, place].filter(Boolean).join(', ') }] : []),
       ...(carrier || point

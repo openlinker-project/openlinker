@@ -122,7 +122,11 @@ export interface PopoverContentProps extends ComponentPropsWithoutRef<typeof Rad
    * anything in `<body>`, so a popover opened from inside one passes the dialog.
    */
   container?: HTMLElement | null;
-  /** Play the shared spring entrance and exit (the top bar's user menu motion). */
+  /**
+   * Play the shared spring entrance and exit (the top bar's user menu motion).
+   * Reads the open state from this package's `Popover` root, so it renders
+   * nothing under any other root.
+   */
   animated?: boolean;
 }
 

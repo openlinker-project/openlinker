@@ -95,7 +95,7 @@ import { SalesDocumentPanel } from '../../features/orders/components/sales-docum
 import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { ORDER_CHECK_FROM, salesDocumentsPaths } from '../../features/sales-documents';
 import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
-import { PAYMENT_BLOCKS_DISPATCH } from '../../features/orders/components/shipment-action-buttons';
+import { canOfferGenerateLabel } from '../../features/orders/lib/order-peek-next';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
@@ -804,13 +804,14 @@ export function OrderDetailPage(): ReactElement {
     { id: 'technical', label: copy.tabs.technical, flag: issueTabs.has('technical') },
   ];
 
-  const canGenerateLabel =
-    fulfillment === 'not-shipped' &&
-    !isCancelledOrder &&
-    // #4526 - never offer a label the shipping card will refuse (payment, #928).
-    !(snapshot.paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(snapshot.paymentStatus)) &&
-    hasShippingCapability &&
-    hasLiveOlCarrierRoute(order.deliveryResolution);
+  // #4526 - one rule with the orders list: never offer a label the shipping card refuses (#928).
+  const canGenerateLabel = canOfferGenerateLabel({
+    fulfillmentState: fulfillment,
+    cancelled: isCancelledOrder,
+    paymentStatus: snapshot.paymentStatus,
+    hasShippingCapability,
+    hasLiveCarrierRoute: hasLiveOlCarrierRoute(order.deliveryResolution),
+  });
   const headerActions = (
     <>
     <OrderConfirmRefundAction
