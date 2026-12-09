@@ -1268,3 +1268,11 @@
   font-size: 0.8rem;
   margin: 0;
 }
+
+/* #4526 - the System health cards jump to their panel; glide there instead, unless the
+   person asked for less motion. Scoped to the page so route changes still land at the top. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.insights-anchor) {
+    scroll-behavior: smooth;
+  }
+}

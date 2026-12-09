@@ -56,7 +56,7 @@ function MarginKpi({
         <span className="kpi-card__label-text">{label}</span>
       </div>
       <div className="kpi-card__headline">
-        <div className="kpi-card__value mono-text tabular">
+        <div className="kpi-card__value tabular">
           {value === null ? <EmptyValue label={absentLabel ?? copy.noFigure} /> : value}
         </div>
         <div className="kpi-card__metric">{metric}</div>
@@ -245,15 +245,18 @@ export function MarginPanel({
           open={coverageOpen}
           onOpenChange={setCoverageOpen}
         />
+        {/* #4526 - on a wide screen the trend sits beside the channel table instead of
+            leaving half the card empty. */}
+        <div className="analytics-margin__pair">
         {data.trend.length > 0 ? (
-          <div>
+          <div className="analytics-margin__pair-trend">
             <p className="analytics-margin__basis">
               {renderRich(copy.trendTitle, strong)}
             </p>
             <MarginTrendChart points={data.trend} currency={data.currency} />
           </div>
         ) : null}
-        <div>
+        <div className="analytics-margin__pair-channels">
           <h4 className="section-title analytics-margin__subtitle">{copy.byChannel}</h4>
           <MarginByChannelTable
             channels={data.channels}
@@ -263,6 +266,7 @@ export function MarginPanel({
           <p className="data-table__footnote">
             {copy.byChannelFootnote}
           </p>
+        </div>
         </div>
         <div>
           <div className="panel__header analytics-margin__subheader">
