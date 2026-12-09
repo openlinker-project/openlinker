@@ -1551,3 +1551,14 @@ button.followers-count:focus-visible {
   align-items: baseline;
   gap: 4px;
 }
+
+/* Orders list cells (#4526): the copyable order number is taller than a text line, so the
+   headline reserves its height and the product line never slides under it; stacked blocks
+   in one cell keep a small gap so a wrapped name does not touch the line below. */
+.order-cell__headline { min-height: 32px; align-items: center; }
+.order-cell__body { gap: 4px; }
+.data-table td > .orders-cell-stack + .orders-cell-stack { margin-top: 4px; }
+/* In the fixed-layout list the 250px cap is wider than a narrow Order column, and the cell does not clip (it holds a channel chip), so the product line spilled into Customer. Cap at the column instead. */
+.list-table--fixed .order-cell,
+.list-table--fixed .order-cell__body,
+.list-table--fixed .order-cell__body > .copy-pill { max-width: 100%; }
