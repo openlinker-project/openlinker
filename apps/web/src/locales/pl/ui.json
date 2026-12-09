@@ -149,6 +149,8 @@
   "demoBanner": {
     "body": "Możesz przeglądać wszystkie dane; zapisywanie jest wyłączone.",
     "label": "Informacja o trybie demo",
+    "pill": "Demo: tylko podgląd",
+    "pillShort": "Demo",
     "title": "Tryb demo - tylko do odczytu."
   },
   "density": {

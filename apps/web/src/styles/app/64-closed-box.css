@@ -935,7 +935,8 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
  * app, so what it inherited from them is carried here explicitly: the v8
  * elevations, quiet text and warm selection under `.sd-root` (the same
  * mapping the v8 block applies to its own surfaces), the page box of
- * `b7-page` as `.sd-page`, `b7-order__back` as `.sd-back`, and `b6-btn` as the
+ * `b7-page` as `.sd-page` (full width since #4526, under the shared settings
+ * PageLayout header that replaced the mockup's own back line and title), and `b6-btn` as the
  * shared `Button` at the mockup's 38 px control height. `--v8-*` names map to
  * the app tokens (--bg-hover-soft, --bg-selected-warm, --ring-soft,
  * --ease-out, --radius-xl, --radius-lg). The `sd-` prefix is kept so the
@@ -981,8 +982,7 @@ body > .sd-root { zoom: calc(var(--ui-zoom) * var(--sd-zoom)); }
    viewport suggests, so the page-layout breakpoints below are container queries on this box at
    the mockup's width minus its gutters (64 px; 32 px at the phone breakpoint, where the gutter
    is 16 px). The drawer and the toast live outside the page and keep viewport queries. */
-.sd-page { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 8px 0 92px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; container: sd-page / inline-size; }
-.sd-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; color: var(--text-muted); }
+.sd-page { flex: 1; width: 100%; padding: 8px 0 92px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; container: sd-page / inline-size; }
 .sd-sp { flex: 1 1 auto; }
 .sd-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-secondary); padding: 4px 2px; border-radius: var(--radius-control); }
 .sd-link:hover { color: var(--text-primary); background: var(--bg-hover-soft); }
@@ -1023,11 +1023,7 @@ body > .sd-root { zoom: calc(var(--ui-zoom) * var(--sd-zoom)); }
 .sd-root :is(.sd-search, .sd-amount label, .sd-input) input:focus-visible { outline: none !important; box-shadow: none !important; }
 
 /* shell */
-.sd-root .sd-page { max-width: 1216px; gap: 24px; }
-.sd-back a { text-decoration: none; }
-.sd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-.sd-head h1 { text-wrap: balance; margin: 0 0 6px; font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: break-word; min-width: 0; }
-.sd-head p { margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.sd-root .sd-page { gap: 24px; }
 .sd-market { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .sd-market select { min-width: 220px; }
 
@@ -1334,7 +1330,6 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 .sd-trace__how { justify-self: start; font-size: 13px; }
 
 /* order page */
-.sd-head--order { align-items: flex-start; }
 .sd-ometa { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px !important; }
 .sd-total { display: grid; justify-items: end; gap: 4px; }
 .sd-total small { font-size: 13px; color: var(--text-muted); }
@@ -1350,7 +1345,6 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 .sd-doccard--held { box-shadow: inset 0 0 0 1.5px var(--status-error-border), var(--elev-2); }
 .sd-doccard__who { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--text-secondary); }
 .sd-why { padding-top: 12px; }
-.sd-head .sd-ometa { max-width: none; }
 .sd-plan :is(span, li) > code { font-family: var(--font-mono); font-size: 0.92em; }
 
 /* plan */
@@ -1418,7 +1412,6 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
    shrink-to-fit row it sizes, so it cut every name short even with room to spare. */
 .sd-conn b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-conn > span:last-child:not(.sd-logo) { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sd-head__ctl { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .sd-h1-ch { display: flex; align-items: center; gap: 12px; }
 .sd-scope { position: relative; display: grid; gap: 4px; }
 .sd-scope__lab { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
@@ -1435,7 +1428,7 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 .sd-scope__opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 0 10px; border-radius: var(--radius-surface); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
 .sd-scope__opt b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-scope__opt small { font-size: 12px; color: var(--text-muted); }
-.sd-backbtn, .sd-namebtn, .sd-linkbtn { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; cursor: pointer; }
+.sd-namebtn, .sd-linkbtn { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; cursor: pointer; }
 .sd-namebtn { font-weight: 600; font-size: 14px; text-align: left; text-decoration: underline; text-decoration-color: var(--border-default); text-underline-offset: 3px; }
 .sd-linkbtn { font-size: 13px; font-weight: 600; }
 .sd-matrix__name { display: grid; justify-items: start; min-width: 0; }
@@ -1455,16 +1448,15 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 .sd-waiting__n { display: grid; place-content: center; align-self: center; text-align: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: var(--radius-surface); background: var(--bg-surface-muted); color: var(--text-primary); font-size: 16px; font-variant-numeric: tabular-nums; }
 .sd-filter-sel { margin: 0 0 16px; max-width: 360px; }
 @media (max-width: 640px) { .sd-chpick__tools { grid-template-columns: minmax(0, 1fr); } }
-@container sd-page (max-width: 608px) { .sd-scope__btn { min-width: 0; width: 100%; } .sd-head__ctl { width: 100%; } .sd-scope, .sd-market { flex: 1 1 100%; } }
-.sd-root :is(.sd-scope__btn, .sd-scope__opt, .sd-backbtn, .sd-namebtn, .sd-linkbtn, .sd-waiting) { height: auto; white-space: normal; letter-spacing: normal; border: 0; justify-content: flex-start; }
+@container sd-page (max-width: 608px) { .sd-scope__btn { min-width: 0; width: 100%; } .sd-scope, .sd-market { flex: 1 1 100%; } }
+.sd-root :is(.sd-scope__btn, .sd-scope__opt, .sd-namebtn, .sd-linkbtn, .sd-waiting) { height: auto; white-space: normal; letter-spacing: normal; border: 0; justify-content: flex-start; }
 .sd-root .sd-scope__btn { background: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-default); }
 .sd-root .sd-scope__btn:hover { background: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .sd-root .sd-scope__opt { background: transparent; color: var(--text-primary); box-shadow: none; }
 .sd-root .sd-scope__opt:hover { background: var(--bg-hover-soft); color: var(--text-primary); }
 .sd-root .sd-scope__opt[aria-current='true'], .sd-root .sd-scope__opt[aria-current='true']:hover { background: var(--bg-selected-warm); color: var(--text-primary); font-weight: 600; }
-.sd-root :is(.sd-backbtn, .sd-namebtn, .sd-linkbtn) { background: transparent; box-shadow: none; color: inherit; }
-.sd-root :is(.sd-backbtn, .sd-namebtn, .sd-linkbtn):hover { background: transparent; color: var(--text-primary); text-decoration: underline; }
-.sd-root .sd-backbtn { color: var(--text-secondary); font-size: 13px; }
+.sd-root :is(.sd-namebtn, .sd-linkbtn) { background: transparent; box-shadow: none; color: inherit; }
+.sd-root :is(.sd-namebtn, .sd-linkbtn):hover { background: transparent; color: var(--text-primary); text-decoration: underline; }
 .sd-root .sd-waiting { display: grid; background: var(--bg-surface); color: var(--text-primary); }
 .sd-root .sd-waiting:hover { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-3); }
 
@@ -1506,8 +1498,8 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
   .sd-amount input, .sd-input input, .sd-search input, .sd-date input { font-size: 16px; }
   /* the anchor sits beside the hit area: a container query on the page cannot reach the drawer,
      a portal, where an unanchored hit area covered the whole sheet and swallowed its taps */
-  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-backbtn, .sd-namebtn) { position: relative; }
-  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-backbtn, .sd-namebtn)::after { content: ''; position: absolute; inset: -12px -6px; }
+  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-namebtn) { position: relative; }
+  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-namebtn)::after { content: ''; position: absolute; inset: -12px -6px; }
   .sd-root .sd-page { padding: 0 0 env(safe-area-inset-bottom, 0px); gap: 16px; }
   .sd-toast { left: 16px; right: 16px; translate: none; justify-content: center; text-align: center; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .sd-chpick__bar > span { flex: 1 1 100%; margin-right: 0; }
@@ -1518,7 +1510,6 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
   .sd-rule__then { grid-column: 1; }
   .sd-rule__act { grid-row: auto; grid-column: 1; justify-content: flex-start; margin-left: -6px; }
   .sd-card { padding: 18px 16px; }
-  .sd-head h1 { font-size: 20px; }
   .sd-scope__pop { right: 0; width: auto; }
   .sd-total { justify-items: start; }
   .sd-default__edit .sd-seg { min-width: 0; justify-self: stretch; }
@@ -1552,13 +1543,10 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 
 /* help: a ? beside a heading opens the guide at that entry */
 .sd-h2-help { display: inline-flex; align-items: center; gap: 8px; }
-.sd-head__ctl .pm-helpbtn { align-self: flex-end; height: 38px; }
 .sd-root .sd-world > span > b.sd-h2-help { display: inline-flex; }
 
 .sd-root .sd-rule__act { gap: 2px; }
 .sd-rule__warn .icon-tip { margin: -4px 0 -4px -4px; }
-.sd-headbtn { display: inline-flex; align-items: center; gap: 8px; height: 38px; }
-.sd-headbtn svg { width: 16px; height: 16px; }
 /* a big table: find a channel, see the clashes first, page through the rest */
 .sd-matrix__table { display: grid; gap: 10px; }
 .sd-mtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -2013,7 +2001,6 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-root .button--danger { border-color: transparent; background: var(--status-error) !important; color: var(--sd-on-color) !important; box-shadow: var(--elev-1) !important; }
 .sd-root .button--danger:hover:not(:disabled) { background: color-mix(in oklab, var(--status-error) 88%, var(--text-primary)) !important; }
 .sd-root .button[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
-.sd-head { align-items: flex-start; }
 .sd-held-txt { color: var(--status-error-fg); font-weight: 600; }
 .sd-subnav a[aria-current='page']::after, .sd-t2-tabs button::after { background: var(--text-primary); }
 
@@ -2050,7 +2037,7 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-root .sd-menu__item.is-danger b { color: var(--status-error-fg); }
 
 /* header counters: plain buttons that open the filtered list */
-.sd-root .sd-head__stats { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; }
+.sd-root .sd-head__stats { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 .sd-root .sd-stat { display: inline-flex; align-items: center; gap: 6px; height: auto; min-height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-secondary); box-shadow: none; font: inherit; font-size: 13px; letter-spacing: normal; white-space: nowrap; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-default); text-underline-offset: 3px; }
 .sd-root .sd-stat:hover:not(:disabled) { background: transparent; color: var(--text-primary); }
 .sd-stat b { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }

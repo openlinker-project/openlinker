@@ -9,6 +9,14 @@ describe('column parts', () => {
     expect(partIds(total)).toEqual(['amount', 'payment', 'created']);
   });
 
+  it('should leave a defaultHidden field out of the default set until a view turns it on', () => {
+    const column = { ...total, parts: total.parts!.map((part) => (part.id === 'created' ? { ...part, defaultHidden: true } : part)) };
+    expect(partIds(column)).toEqual(['amount', 'payment']);
+    expect(partsOf(column, { parts: {} }).map((part) => part.id)).toEqual(['amount', 'payment']);
+    expect(partsOf(column, { parts: { total: ['amount', 'created'] } }).map((part) => part.id)).toEqual(['amount', 'created']);
+    expect(setPartsIn(column, { parts: {} }, ['amount', 'payment']).parts).toEqual({});
+  });
+
   it('should show the default fields when the view stores no deviation', () => {
     expect(partsOf(total, { parts: {} }).map((part) => part.id)).toEqual(['amount', 'payment', 'created']);
   });

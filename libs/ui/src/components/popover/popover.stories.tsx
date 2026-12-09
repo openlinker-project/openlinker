@@ -38,3 +38,18 @@ export const Closed: Story = {
     </Popover>
   ),
 };
+
+export const Animated: Story = {
+  render: () => (
+    <div style={{ padding: '48px 48px 220px' }}>
+      <Popover defaultOpen>
+        <PopoverTrigger asChild>
+          <Button tone="secondary">Open with motion</Button>
+        </PopoverTrigger>
+        <PopoverContent animated>
+          <p>The same spring entrance and exit as the top bar's user menu.</p>
+        </PopoverContent>
+      </Popover>
+    </div>
+  ),
+};

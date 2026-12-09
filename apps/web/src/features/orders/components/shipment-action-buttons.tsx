@@ -11,7 +11,6 @@
  * @module apps/web/src/features/orders/components
  */
 import { canRegenerateLabel, CAN_GENERATE } from '../../shipments';
-import type { PaymentStatus } from '../api/order-snapshot.schema';
 import type {
   GenerateLabelBlock,
   GenerateLabelBlockInput,
@@ -29,10 +28,7 @@ import type {
  * auto-open guard, which must apply the same payment gate this button does
  * rather than opening the form unconditionally.
  */
-export const PAYMENT_BLOCKS_DISPATCH: ReadonlySet<PaymentStatus> = new Set([
-  'awaiting',
-  'refunded',
-]);
+export { PAYMENT_BLOCKS_DISPATCH } from '../lib/order-peek-next';
 
 const BLOCK_REASON_KEY = {
   permission: 'permission',

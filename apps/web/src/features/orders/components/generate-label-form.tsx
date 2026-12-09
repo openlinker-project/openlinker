@@ -25,6 +25,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
+import { pickupPointKindLabel } from '../lib/pickup-point-kind';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useConnectionsQuery } from '../../connections';
@@ -163,7 +164,7 @@ export function GenerateLabelForm({
   // Point-kind label (#1433) — `pop` ⇒ PaczkoPunkt, `apm` or absent ⇒
   // Paczkomat (mirrors the order-delivery panel mapping; the pickup field only
   // renders for the paczkomat flow, so absent defaults to Paczkomat here).
-  const lockerPointLabel = snapshot.pickupPoint?.pointType === 'pop' ? 'PaczkoPunkt' : 'Paczkomat';
+  const lockerPointLabel = pickupPointKindLabel(snapshot.pickupPoint?.pointType) ?? 'Paczkomat';
   // Clear courier signal: the method is known-courier, or — until the snapshot
   // carries the method (#952) — the order has a full street address but no
   // pickup point. Suppresses the locker retry hint on courier orders that will

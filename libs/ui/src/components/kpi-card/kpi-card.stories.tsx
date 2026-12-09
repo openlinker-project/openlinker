@@ -64,6 +64,15 @@ const WithValueSuffixRender = () => (
   </div>
 );
 
+const LinkedRender = () => (
+  <div style={grid4}>
+    <KpiCard label="Integration health" value="6 / 6" tone="warning" href="#connections" description="1 connection with failing jobs" />
+    <KpiCard label="System health" value="OK" tone="success" href="#infrastructure" description="PostgreSQL, Redis, Worker" />
+    <KpiCard label="Failed jobs" value="45" tone="error" href="#jobs" description="45 jobs need attention" />
+    <KpiCard label="Queued jobs" value="0" tone="neutral" href="#queue" description="Queue empty" />
+  </div>
+);
+
 const meta: Meta = {
   title: 'Components/KpiCard',
   component: KpiCard,
@@ -77,3 +86,5 @@ export const Tones: Story = { render: () => <TonesRender /> };
 export const WithDescription: Story = { render: () => <WithDescriptionRender /> };
 export const WithSparkline: Story = { render: () => <WithSparklineRender /> };
 export const WithValueSuffix: Story = { render: () => <WithValueSuffixRender /> };
+/** A card with `href` or `to`: corner arrow, lift on hover, press settle (#4526). */
+export const Linked: Story = { render: () => <LinkedRender /> };

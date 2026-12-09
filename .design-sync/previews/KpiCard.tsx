@@ -59,3 +59,12 @@ export const WithValueSuffix = () => (
     <KpiCard label="Channels live" value="4" valueSuffix="/ 6" tone="neutral" />
   </div>
 );
+
+export const Linked = () => (
+  <div style={grid4}>
+    <KpiCard label="Integration health" value="6 / 6" tone="warning" href="#connections" description="1 connection with failing jobs" />
+    <KpiCard label="System health" value="OK" tone="success" href="#infrastructure" description="PostgreSQL, Redis, Worker" />
+    <KpiCard label="Failed jobs" value="45" tone="error" href="#jobs" description="45 jobs need attention" />
+    <KpiCard label="Queued jobs" value="0" tone="neutral" href="#queue" description="Queue empty" />
+  </div>
+);

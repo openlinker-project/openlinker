@@ -35,7 +35,9 @@ describe('OrderDeliveryPanel', () => {
         sourcePlatformType="allegro"
       />,
     );
-    expect(screen.getByText(/PaczkoPunkt\s+POP-OLS19/)).toBeInTheDocument();
+    // #4526 - the point kind is the row's label, the code its value.
+    expect(screen.getByText('PaczkoPunkt')).toBeInTheDocument();
+    expect(screen.getByText('POP-OLS19')).toBeInTheDocument();
   });
 
   it('should label the pickup code as Paczkomat when pointType is apm (#1433)', () => {
@@ -45,7 +47,9 @@ describe('OrderDeliveryPanel', () => {
         sourcePlatformType="allegro"
       />,
     );
-    expect(screen.getByText(/Paczkomat\s+OLS06A/)).toBeInTheDocument();
+    // #4526 - the point kind is the row's label, the code its value.
+    expect(screen.getByText('Paczkomat')).toBeInTheDocument();
+    expect(screen.getByText('OLS06A')).toBeInTheDocument();
   });
 
   describe('carrier field (#1617)', () => {

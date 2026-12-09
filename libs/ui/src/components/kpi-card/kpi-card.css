@@ -1,5 +1,7 @@
-/* kpi-card: moved verbatim from the app stylesheet, original order kept. */
+/* kpi-card: a calm surface card. The tone lives in a small icon tile, the value
+   colour and a faint tint on error/warning, never in a fully painted card (#4526). */
 .kpi-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -9,43 +11,103 @@
   border-radius: var(--radius-surface);
   color: var(--text-primary);
   text-decoration: none;
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
   height: 100%;
   min-height: 7rem;
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+/* A linked card lifts on hover and settles on press; its corner arrow wakes up.
+   Only links move: a card that goes nowhere stays still (#4526). */
+a.kpi-card {
+  cursor: pointer;
 }
 a.kpi-card:hover {
+  box-shadow: var(--shadow-md), var(--shadow-inset-top);
+  transform: translateY(-2px);
+}
+a.kpi-card:not(.kpi-card--error, .kpi-card--warning):hover {
   border-color: var(--border-default);
-  box-shadow: var(--shadow-sm);
+}
+a.kpi-card:active {
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+  transform: translateY(0) scale(0.99);
+  transition-duration: var(--duration-fast);
 }
 a.kpi-card:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
+}
+.kpi-card__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* In the card's corner, out of the label's flow, so a long label keeps its width. */
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  opacity: 0.55;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out),
+    background-color var(--duration-normal) var(--ease-out),
+    color var(--duration-normal) var(--ease-out);
+}
+a.kpi-card:is(:hover, :focus-visible) .kpi-card__go {
+  opacity: 1;
+  color: var(--text-primary);
+  background: var(--bg-surface-muted);
+  transform: translate(2px, -2px);
+}
+a.kpi-card:hover .kpi-card__icon {
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .kpi-card__go,
+  .kpi-card__icon {
+    transition-duration: 0ms;
+  }
+  a.kpi-card:is(:hover, :active),
+  a.kpi-card:hover .kpi-card__icon,
+  a.kpi-card:is(:hover, :focus-visible) .kpi-card__go {
+    transform: none;
+  }
 }
 .kpi-card__label {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 1.75rem;
 }
 .kpi-card__label-text {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--text-secondary);
 }
 .kpi-card__icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  color: currentColor;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  transition: transform var(--duration-normal) var(--ease-out);
 }
 .kpi-card__value {
   font-size: 2rem;
@@ -57,6 +119,8 @@ a.kpi-card:focus-visible {
   align-items: baseline;
   gap: var(--space-2);
   color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 .kpi-card__value-suffix {
   font-size: 0.8125rem;
@@ -65,36 +129,36 @@ a.kpi-card:focus-visible {
   letter-spacing: var(--tracking-normal);
 }
 .kpi-card__description {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.4;
+  margin-top: auto;
+  font-size: 0.8125rem;
+  line-height: 1.45;
   color: var(--text-secondary);
+  overflow-wrap: break-word;
 }
 .kpi-card--error {
-  background: var(--status-error-soft);
+  background: color-mix(in oklch, var(--status-error-soft) 45%, var(--bg-surface));
   border-color: var(--status-error-border);
 }
-.kpi-card--error .kpi-card__label-text,
-.kpi-card--error .kpi-card__value,
-.kpi-card--error .kpi-card__description {
+.kpi-card--error .kpi-card__icon {
+  background: var(--status-error-soft);
+  color: var(--status-error-strong);
+}
+.kpi-card--error .kpi-card__value {
   color: var(--status-error-strong);
 }
 .kpi-card--warning {
-  background: var(--status-warning-soft);
+  background: color-mix(in oklch, var(--status-warning-soft) 45%, var(--bg-surface));
   border-color: var(--status-warning-border);
 }
-.kpi-card--warning .kpi-card__label-text,
-.kpi-card--warning .kpi-card__value,
-.kpi-card--warning .kpi-card__description {
+.kpi-card--warning .kpi-card__icon {
+  background: var(--status-warning-soft);
   color: var(--status-warning-strong);
 }
-.kpi-card--success {
-  background: var(--status-success-soft);
-  border-color: var(--status-success-border);
+.kpi-card--warning .kpi-card__value {
+  color: var(--status-warning-strong);
 }
-.kpi-card--success .kpi-card__label-text,
-.kpi-card--success .kpi-card__value,
-.kpi-card--success .kpi-card__description {
+.kpi-card--success .kpi-card__icon {
+  background: var(--status-success-soft);
   color: var(--status-success-strong);
 }
 .kpi-grid {

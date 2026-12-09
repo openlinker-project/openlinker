@@ -26,6 +26,8 @@ export interface PartDef<Row> {
   sort?: string;
   /** Short header label for the field's sort button. Fields without one get no header button. */
   headerLabel?: string;
+  /** Left out of the column until a view turns it on in the Columns panel. */
+  defaultHidden?: boolean;
   render: (row: Row) => ReactNode;
 }
 

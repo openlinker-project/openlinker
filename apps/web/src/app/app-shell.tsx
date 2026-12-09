@@ -51,7 +51,7 @@ import { EnvironmentBadge } from '../shared/ui/environment-badge';
 import { ThemePicker, useThemeOptions } from '../features/appearance';
 import { useToast } from '../shared/ui/toast-provider';
 import { CommandPaletteProvider, useCommandPalette } from './command-palette-provider';
-import { DemoBanner } from '../shared/ui/demo-banner';
+import { DemoModePill } from '../shared/ui/demo-mode-pill';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';
 import { captureDemoEvent, initDemoIntegrations } from '../features/demo';
@@ -894,9 +894,12 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
         </dialog>
 
         <div className="shell-main">
-          <ShellTopbar onOpenMenu={openDrawer} onLogout={handleLogout} alerts={<ReleaseBell />} />
-
-          {demoMode && isViewerOnly ? <DemoBanner /> : null}
+          <ShellTopbar
+            onOpenMenu={openDrawer}
+            onLogout={handleLogout}
+            alerts={<ReleaseBell />}
+            beforeProfile={demoMode && isViewerOnly ? <DemoModePill /> : null}
+          />
 
           {/* `key={location.pathname}` retriggers the .shell-content
             cross-fade animation on every route change (#775). */}

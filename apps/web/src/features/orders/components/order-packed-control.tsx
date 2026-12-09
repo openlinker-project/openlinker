@@ -25,8 +25,8 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import type { ReactElement } from 'react';
-import { Button, TimeDisplay } from '@openlinker/ui';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Button, FactList, TimeDisplay, type FactRow } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -36,6 +36,9 @@ import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { useMarkPackedMutation } from '../hooks/use-mark-packed-mutation';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { Link } from 'react-router-dom';
+import type { OrderHandledInOpenLinker } from '../api/orders.types';
+import { usePackersQuery } from '../../users';
+import { derivePackerLabel, derivePackingStage, type WaitingView } from '../lib/handled-in-openlinker';
 
 export interface OrderPackedControlProps {
   internalOrderId: string;
@@ -43,6 +46,10 @@ export interface OrderPackedControlProps {
   packedByUserId: string | null | undefined;
   /** Set when the operator packs this order in the shop's panel (#4452). */
   packedInShop?: PackedInShop | null;
+  /** Live pack-bench work, when OpenLinker packs the order itself (OMS on). */
+  handled?: OrderHandledInOpenLinker;
+  /** OpenLinker holds the order before it reaches the bench (OMS on). */
+  waiting?: WaitingView | null;
 }
 
 /** Where an own-shop order is packed, and the way to change it (#4452). */
@@ -58,6 +65,8 @@ export function OrderPackedControl({
   packedAt,
   packedByUserId,
   packedInShop = null,
+  handled,
+  waiting = null,
 }: OrderPackedControlProps): ReactElement {
   const { showToast } = useToast();
   const demoMode = useDemoMode();
@@ -66,6 +75,23 @@ export function OrderPackedControl({
   const copy = useMessages('orders').packedControl;
 
   const packed = Boolean(packedAt);
+  const ordersCopy = useMessages('orders');
+  // #4526 - with the OMS on, the card reports the pack bench: stage, who packs it, how many
+  // parcels, and the way to the packing tasks. Marking packed by hand is a fallback then.
+  const stage = derivePackingStage(handled, ordersCopy);
+  const needsRoster =
+    Boolean(packedByUserId) || (handled?.assignment === 'single' && Boolean(handled.assignedToUserId));
+  const packersQuery = usePackersQuery({ enabled: needsRoster });
+  // `null` until the roster LOADED, so a failed or pending read never claims a name.
+  const packerNameById = useMemo(
+    () =>
+      packersQuery.isSuccess
+        ? new Map(packersQuery.data.packers.map((packer) => [packer.id, packer.username]))
+        : null,
+    [packersQuery.isSuccess, packersQuery.data]
+  );
+  const omsActive = Boolean(stage) || Boolean(waiting);
+  const packedByName = packedByUserId ? (packerNameById?.get(packedByUserId) ?? null) : null;
 
   const handleToggle = (): void => {
     markPacked.mutate(
@@ -93,21 +119,62 @@ export function OrderPackedControl({
       : copy.marking
     : packed
       ? copy.undo
-      : copy.markPacked;
+      : omsActive
+        ? copy.markPackedManual
+        : copy.markPacked;
+
+  const omsRows: FactRow[] = [];
+  if (!packed && stage) {
+    omsRows.push({
+      key: 'stage',
+      label: copy.oms.stage,
+      value: (
+        <span className={`order-packed-control__stage order-packed-control__stage--${stage.stage}`}>
+          <span aria-hidden="true">{stage.mark}</span> {stage.label}
+        </span>
+      ),
+    });
+    const who = derivePackerLabel(handled, packerNameById, ordersCopy);
+    if (who) omsRows.push({ key: 'packer', label: copy.oms.packer, value: who });
+    if (handled && handled.workCount > 1) {
+      omsRows.push({ key: 'parcels', label: copy.oms.parcels, value: String(handled.workCount) });
+    }
+  }
+  let omsBody: ReactNode = null;
+  if (!packed && waiting) {
+    omsBody = (
+      <p className="order-packed-control__hint">
+        <strong>{waiting.label}.</strong> {waiting.hint}
+      </p>
+    );
+  } else if (omsRows.length > 0 && stage) {
+    omsBody = (
+      <>
+        <FactList rows={omsRows} />
+        <p className="order-packed-control__hint">{stage.hint}</p>
+      </>
+    );
+  }
 
   return (
     <section className="detail-section">
       <h3 className="detail-section__title">{copy.title}</h3>
+      {omsBody}
       <div className="ds-row order-packed-control">
+        {omsActive && !packed ? (
+          <Link className="button button--secondary button--sm" to="/fulfillment">
+            {copy.oms.boardLink}
+          </Link>
+        ) : null}
         {packedAt ? (
           <span className="orders-packed-state">
             {/* Glyph + word, never colour alone (#2081). */}
             <span className="orders-packed-tick__mark" aria-hidden="true">
               ✓
             </span>{' '}
-            {renderRich(packedByUserId ? copy.packedAtBy : copy.packedAt, {
+            {renderRich(packedByName ? copy.packedAtBy : copy.packedAt, {
               time: () => <TimeDisplay iso={packedAt} format="relative" />,
-              user: () => <span className="mono-text">{packedByUserId}</span>,
+              user: () => <span>{packedByName}</span>,
             })}
           </span>
         ) : packedInShop ? (
@@ -117,13 +184,13 @@ export function OrderPackedControl({
               : copy.packedInShopUnnamed}{' '}
             <Link to={packedInShop.changeHref}>{copy.changeWhere}</Link>
           </span>
-        ) : (
-          <span className="text-muted">{copy.notPacked}</span>
+        ) : omsActive ? null : (
+          <span className="order-packed-control__hint">{copy.manualHint}</span>
         )}
         {packWrite.visible ? (
           <ReadOnlyLock active={packWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
             <Button
-              tone={packed ? 'ghost' : packedInShop ? 'secondary' : 'primary'}
+              tone={packed || omsActive ? 'ghost' : 'secondary'}
               className="button--sm"
               disabled={markPacked.isPending || packWrite.demoReadOnly}
               onClick={handleToggle}

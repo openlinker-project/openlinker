@@ -13,9 +13,8 @@ const VIEW: OrderPeekView = {
   internalOrderId: 'ol_order_1',
   reference: 'A-1001',
   source: 'Allegro',
-  status: null,
-  shipment: null,
-  money: null,
+  next: { icon: null, title: 'To pack' },
+  facts: [],
   detail: <input aria-label="note field" />,
 };
 

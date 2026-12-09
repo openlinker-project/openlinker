@@ -629,7 +629,7 @@
    tokens: they are this screen's rhythm, not the design system's. */
 .retention-studio,
 .retention-studio__sheet {
-  --rs-top: calc(var(--shell-topbar-height, 52px) + var(--demo-banner-height, 0px) + var(--space-4));
+  --rs-top: calc(var(--shell-topbar-height, 52px) + var(--space-4));
   --rs-bar: 4.5rem;
   --rs-rail: 22rem;
   /* Zone colours are the status tokens mixed down into the surface, so the three

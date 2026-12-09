@@ -2350,7 +2350,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     expect(source.textContent).toBe('Erli');
   });
 
-  it('resolves the row-detail Destination label from the registry', async () => {
+  it('resolves the peek source label from the registry', async () => {
     const user = userEvent.setup();
     const mockApi = mockCrossChannelApi();
 
@@ -2359,9 +2359,9 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     await screen.findByText('ALG-882414');
     await user.click(container.querySelector('.data-table__row') as HTMLElement);
 
-    // #4026 - the peek header names the destination.
+    // #4526 - the peek header names the source channel (the destination left the header).
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/WooCommerce/)).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Erli/).length).toBeGreaterThan(0);
   });
 });
 

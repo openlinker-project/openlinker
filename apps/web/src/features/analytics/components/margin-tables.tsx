@@ -12,8 +12,12 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyValue } from '@openlinker/ui';
 import { useFormat, useMessages } from '../../../shared/i18n';
-import { ConnectionCell, useConnectionsQuery } from '../../connections';
-import { ConnectionDot } from '../../orders';
+import {
+  ConnectionCell,
+  toConnectionChipChannel,
+  useConnectionsQuery,
+} from '../../connections';
+import { usePlatforms } from '../../../shared/plugins';
 import type {
   MarginChannel,
   MarginFigures,
@@ -82,6 +86,7 @@ export function MarginByChannelTable({
   const copy = useMessages('analytics').marginTables;
   const connectionsQuery = useConnectionsQuery();
   const connectionsById = new Map((connectionsQuery.data ?? []).map((c) => [c.id, c]));
+  const platforms = usePlatforms();
 
   return (
     <div
@@ -111,12 +116,8 @@ export function MarginByChannelTable({
                     connectionId={channel.sourceConnectionId}
                     connection={connection ?? null}
                     loading={connectionsQuery.isLoading}
-                    adornment={
-                      <ConnectionDot
-                        name={connection?.name ?? null}
-                        platformType={connection?.platformType}
-                      />
-                    }
+                    channel={toConnectionChipChannel(connection, platforms)}
+                    showId={false}
                   />
                 </td>
                 <FigureCells figures={channel} currency={currency} />
@@ -203,3 +204,4 @@ export function MarginByProductTable({ items, currency }: MarginByProductTablePr
     </div>
   );
 }
+

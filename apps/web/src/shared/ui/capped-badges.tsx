@@ -64,10 +64,25 @@ export interface PeekArrowProps {
  * pinned last column (`stickyRightColumns`) and the `list-table--fixed` table
  * class, which centres it and drives its hover motion.
  */
+/**
+ * The peek cue drawn as one 16px glyph (#4526): a round-capped chevron whose box is centred on
+ * the button, plus a shaft that stays at zero length until the row is hovered. On hover the
+ * shaft draws in from the tip and the whole mark eases right, so the chevron becomes an arrow
+ * pointing at the panel it opens.
+ */
+export function PeekGlyph(): ReactElement {
+  return (
+    <svg className="peek-arrow__glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path className="peek-arrow__shaft" d="M4.25 8h5.5" />
+      <path className="peek-arrow__head" d="M6.25 4.5 9.75 8l-3.5 3.5" />
+    </svg>
+  );
+}
+
 export function PeekArrow({ label, onOpen }: PeekArrowProps): ReactElement {
   return (
     <button type="button" className="peek-arrow" aria-label={label} onClick={onOpen}>
-      <span className="peek-arrow__chevron" aria-hidden="true" />
+      <PeekGlyph />
     </button>
   );
 }

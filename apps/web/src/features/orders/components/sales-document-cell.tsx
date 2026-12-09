@@ -270,6 +270,7 @@ export function SalesDocumentCell({
         </button>
       </PopoverTrigger>
       <PopoverContent
+        animated
         align="start"
         className={`sales-doc-popover${layout === 'row' ? ' sales-doc-popover--row' : ''}`}
       >
@@ -280,23 +281,21 @@ export function SalesDocumentCell({
           </span>
         </div>
         <div className="sales-doc-popover__body">{popoverBody}</div>
+        {/* #4526 - one action, and it lands on the order's document section. */}
         <div className="sales-doc-popover__foot">
-          <Link className="orders-row-cta" to={`/orders/${internalOrderId}#invoicing`}>
-            {copy.openOrder}
-          </Link>
-          {showAction && actionLabel ? (
-            <Link className="orders-row-cta" to={`/orders/${internalOrderId}#invoicing`}>
-              <span className="orders-row-cta__plus" aria-hidden="true">
-                +
-              </span>{' '}
-              {actionLabel}
-            </Link>
-          ) : null}
           {state.kind === null ? (
-            <Link className="orders-row-cta" to="/settings/sales-documents">
+            <Link className="button button--secondary button--sm" to="/settings/sales-documents">
               {copy.setRouting}
             </Link>
-          ) : null}
+          ) : showAction && actionLabel ? (
+            <Link className="button button--primary button--sm" to={`/orders/${internalOrderId}#invoicing`}>
+              {actionLabel}
+            </Link>
+          ) : (
+            <Link className="button button--secondary button--sm" to={`/orders/${internalOrderId}#invoicing`}>
+              {copy.openOrder}
+            </Link>
+          )}
         </div>
       </PopoverContent>
     </Popover>

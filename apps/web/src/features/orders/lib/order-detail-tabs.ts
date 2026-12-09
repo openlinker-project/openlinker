@@ -17,7 +17,10 @@ export const ORDER_DETAIL_TAB_IDS = [
   // "Generate label" button keep working; the tab is "Shipping and documents".
   'shipping',
   'returns',
+  // #4526 - notes and technical data have their own tabs; History is the timeline alone.
+  'notes',
   'history',
+  'technical',
 ] as const;
 
 export type OrderDetailTabId = (typeof ORDER_DETAIL_TAB_IDS)[number];
@@ -32,8 +35,6 @@ export const DEFAULT_ORDER_DETAIL_TAB: OrderDetailTabId = 'overview';
 export const LEGACY_TAB_ALIAS: Readonly<Record<string, OrderDetailTabId>> = {
   documents: 'shipping',
   packing: 'overview',
-  notes: 'history',
-  technical: 'history',
 };
 
 /** Anchor element id -> the tab whose panel contains it. */
@@ -42,8 +43,8 @@ const ANCHOR_TAB: Readonly<Record<string, OrderDetailTabId>> = {
   invoicing: 'shipping',
   packing: 'overview',
   hold: 'overview',
-  'order-notes': 'history',
-  'order-raw-snapshot': 'history',
+  'order-notes': 'notes',
+  'order-raw-snapshot': 'technical',
 };
 
 export function isOrderDetailTabId(value: string | null | undefined): value is OrderDetailTabId {

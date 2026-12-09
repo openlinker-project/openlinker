@@ -778,11 +778,8 @@
   position: relative;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .release-panel { animation: release-panel-in 360ms var(--ease-out) both; }
+  /* The panel itself springs in through the shared animated popover (#4526). */
   .release-card { animation: release-fade-up 360ms var(--ease-out) both; }
-}
-@keyframes release-panel-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
 }
 .release-card[data-unread='true'] {
   border-color: var(--accent-primary-border);

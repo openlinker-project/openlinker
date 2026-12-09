@@ -133,6 +133,8 @@
   "demoBanner": {
     "body": "You can explore all data; write actions are disabled.",
     "label": "Demo mode notice",
+    "pill": "Demo: view only",
+    "pillShort": "Demo",
     "title": "Demo mode - read-only."
   },
   "density": {

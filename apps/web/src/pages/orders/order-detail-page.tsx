@@ -10,13 +10,13 @@
  *
  * @module apps/web/src/pages/orders
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useIsPackerSession, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { Alert, Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, StatusBadge, Tabs, TabsContent, TimeDisplay } from '@openlinker/ui';
+import { Alert, Button, ErrorState, KeyValueList, LoadingState, NoteChip, PageLayout, PopoverCard, RawPayloadPanel, SkippedIcon, StatusBadge, Tabs, TabsContent, TimeDisplay } from '@openlinker/ui';
 import type { KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
@@ -41,13 +41,11 @@ import {
   shouldShowShippingNotice,
 } from '../../features/orders/lib/shipping-notice-rows';
 import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
-import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
 import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import type { OrderSyncStatusValue } from '../../features/orders/api/orders.types';
-import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
 import {
   OWN_SHOP_PACKING_ANCHOR,
   readOwnShopOrdersBypassRouting,
@@ -64,6 +62,7 @@ import { OrderBuyerTaxIdValue } from '../../features/orders/components/order-buy
 import { OrderActivityTimeline } from '../../features/orders/components/order-activity-timeline';
 import { useSubjectAutomationRunsQuery } from '../../features/automation';
 import { OrderPackedControl } from '../../features/orders/components/order-packed-control';
+import { deriveWaiting } from '../../features/orders/lib/handled-in-openlinker';
 import { useFulfilmentOwnedConnectionIds } from '../../features/orders/hooks/use-fulfilment-owned-connection-ids';
 import { isFulfilmentOwnedByDestination } from '../../features/orders/lib/fulfilment-ownership';
 import { describeSalesDocumentBlockDetail } from '../../features/orders/lib/sales-document-block-detail';
@@ -93,13 +92,14 @@ import { OrderShipmentPanel } from '../../features/orders/components/order-shipm
 import { BenchChangeParcelDialog } from '../../features/bench';
 import { SHIPMENT_LOCKER_TEMPLATE_VALUES } from '../../features/shipments';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
+import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { ORDER_CHECK_FROM, salesDocumentsPaths } from '../../features/sales-documents';
 import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
+import { canOfferGenerateLabel } from '../../features/orders/lib/order-peek-next';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
 import { DestinationRoutingCallout } from '../../features/orders/components/destination-routing-callout';
-import { OrderHealthSummary } from '../../features/orders/components/order-health-summary';
 import { MultipackHoldBanner } from '../../features/bundles';
 import { orderStatusLabel } from '../../features/orders/lib/order-status-label';
 import { displayConnectionName } from '../../shared/lib/display-connection-name';
@@ -166,6 +166,11 @@ const SHIP_BY_TONE: Record<ShipByLevel, StatusBadgeTone> = {
   overdue: 'error',
 };
 
+/** One card on the order page (#4526): the explicit class the page's card styles key on. */
+function OrderDetailCard({ children }: { children: ReactNode }): ReactElement {
+  return <div className="order-detail__card">{children}</div>;
+}
+
 export function OrderDetailPage(): ReactElement {
   const { internalOrderId = '' } = useParams<{ internalOrderId: string }>();
   const ordersCopy = useMessages('orders');
@@ -222,7 +227,7 @@ export function OrderDetailPage(): ReactElement {
   const [retryTabConsumed, setRetryTabConsumed] = useState(false);
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
   const [productPeekId, setProductPeekId] = useState<string | null>(null);
-  // Where SalesDocumentPanel puts its technical key/value list: the History tab's "Technical data" section (#4380).
+  // Where SalesDocumentPanel puts its technical key/value list: the "Technical data" tab (#4380, its own tab since #4526).
   const [technicalSlot, setTechnicalSlot] = useState<HTMLDivElement | null>(null);
   const [cancelOutcome, setCancelOutcome] = useState<{
     internalOrderId: string;
@@ -290,9 +295,6 @@ export function OrderDetailPage(): ReactElement {
     hasRetryShipmentId: retryShipmentId !== undefined && !retryTabConsumed,
   });
   const activeTab: OrderDetailTabId = resolvedTab;
-  // "Technical data" is closed unless the URL points at something inside it: the failed-destinations "view raw" link or the legacy `?tab=technical` (#4379).
-  const technicalTargeted =
-    searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
   const [labelFormSignal, setLabelFormSignal] = useState(0);
   const handleTabChange = useCallback(
@@ -623,7 +625,7 @@ export function OrderDetailPage(): ReactElement {
     {
       id: 'sourceConnection',
       label: summary.source,
-      value: <ConnectionEntityLabel connectionId={order.sourceConnectionId} />,
+      value: <OrderConnectionChip connectionId={order.sourceConnectionId} />,
     },
     ...(order.sourceEventId
       ? [{ id: 'sourceEvent', label: summary.sourceEventId, value: order.sourceEventId, mono: true }]
@@ -661,15 +663,6 @@ export function OrderDetailPage(): ReactElement {
           },
         ]
       : []),
-    // Buyer tax id (#2599/#3180) — appended last, and rendered UNCONDITIONALLY:
-    // the column carries three answers and two of them ("asserted none" vs
-    // "not asserted") are easy to confuse, so the row is never omitted the way
-    // an absent optional fact elsewhere in this list is.
-    {
-      id: 'buyerTaxId',
-      label: summary.buyerTaxId,
-      value: <OrderBuyerTaxIdValue buyerTaxId={order.buyerTaxId} />,
-    },
   ];
 
 
@@ -704,14 +697,18 @@ export function OrderDetailPage(): ReactElement {
     overview: copy.tabs.overview,
     shipping: copy.tabs.shippingAndDocuments,
     returns: copy.tabs.returns,
+    notes: copy.tabs.notes,
     history: copy.tabs.history,
+    technical: copy.tabs.technical,
   };
 
   // Packing and hold always live on Overview (#4378).
   const packingPanels = (
     <>
+          {/* #4526 - packing and hold are two lines of one card: what the operator does to the order. */}
+          <section className="order-detail__card order-detail__work-card">
           {/* Packing is a fact about EVERY order, so this sits in the always
-              rendered left stack rather than inside the capability-gated
+              rendered overview rather than inside the capability-gated
               shipment panel — an order with no shipping-capable connection
               still gets packed. */}
           {/* #2118 - hidden for an order routed to a destination the operator
@@ -725,6 +722,8 @@ export function OrderDetailPage(): ReactElement {
                 internalOrderId={internalOrderId}
                 packedAt={order.packedAt}
                 packedByUserId={order.packedByUserId}
+                handled={order.handledInOpenLinker}
+                waiting={deriveWaiting(order, ordersCopy)}
                 packedInShop={
                   order.fulfillmentRoutingSkipReason === 'own-shop-order' && !order.packedAt
                     ? {
@@ -753,6 +752,7 @@ export function OrderDetailPage(): ReactElement {
             activeHold={order.activeHold}
             holdHistory={order.holdHistory}
           />
+          </section>
 
       {/* #2411 — work-grain holds. Full width and BELOW the grid: a routed
           order can carry several fulfilment tasks, each with its own lines and
@@ -769,15 +769,16 @@ export function OrderDetailPage(): ReactElement {
           panel's DOM once it can render nothing (`hideWhenEmpty`). */}
       {/* #3557 - the routing decision (stuck / resolved / healthy). Read only.
           Not even queried unless routing is on. Namespaced key, as above. */}
-      <RoutingDecisionPanel
-        key={`routing-decision:${order.internalOrderId}`}
-        internalOrderId={order.internalOrderId}
-        orderBlockReason={order.fulfillmentBlockReason}
-        enabled={omsRouting === 'on'}
-      />
+      <OrderDetailCard key={`routing-decision:${order.internalOrderId}`}>
+        <RoutingDecisionPanel
+          internalOrderId={order.internalOrderId}
+          orderBlockReason={order.fulfillmentBlockReason}
+          enabled={omsRouting === 'on'}
+        />
+      </OrderDetailCard>
 
+      <OrderDetailCard key={`fulfilment-tasks:${order.internalOrderId}`}>
       <OrderFulfillmentTasksPanel
-        key={`fulfilment-tasks:${order.internalOrderId}`}
         internalOrderId={internalOrderId}
         hideWhenEmpty={omsRouting !== 'on'}
         ownShopSkip={
@@ -790,6 +791,7 @@ export function OrderDetailPage(): ReactElement {
             : null
         }
       />
+      </OrderDetailCard>
 
     </>
   );
@@ -804,14 +806,19 @@ export function OrderDetailPage(): ReactElement {
     { id: 'overview', label: copy.tabs.overview, flag: issueTabs.has('overview') },
     { id: 'shipping', label: copy.tabs.shippingAndDocuments, flag: issueTabs.has('shipping') },
     { id: 'returns', label: copy.tabs.returns },
+    { id: 'notes', label: copy.tabs.notes },
     { id: 'history', label: copy.tabs.history, flag: issueTabs.has('history') },
+    { id: 'technical', label: copy.tabs.technical, flag: issueTabs.has('technical') },
   ];
 
-  const canGenerateLabel =
-    fulfillment === 'not-shipped' &&
-    !isCancelledOrder &&
-    hasShippingCapability &&
-    hasLiveOlCarrierRoute(order.deliveryResolution);
+  // #4526 - one rule with the orders list: never offer a label the shipping card refuses (#928).
+  const canGenerateLabel = canOfferGenerateLabel({
+    fulfillmentState: fulfillment,
+    cancelled: isCancelledOrder,
+    paymentStatus: snapshot.paymentStatus,
+    hasShippingCapability,
+    hasLiveCarrierRoute: hasLiveOlCarrierRoute(order.deliveryResolution),
+  });
   const headerActions = (
     <>
     <OrderConfirmRefundAction
@@ -938,7 +945,6 @@ export function OrderDetailPage(): ReactElement {
             .join(' ') || null
         }
         channelName={cancelSourceName}
-        onOpenProduct={setProductPeekId}
         statusPill={
           nextStep && nextStep.tone !== 'info'
             ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
@@ -1064,35 +1070,42 @@ export function OrderDetailPage(): ReactElement {
         </Alert>
       ) : null}
 
+      {/* #4526 - a channel the order does not apply to is fine, not news: a quiet note
+          whose panel explains it and carries the recheck, instead of a full-width banner. */}
       {notApplicableDestinations.length > 0 ? (
-        <Alert
-          tone="info"
-          title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
-          data-testid="order-not-applicable-destinations"
-        >
-          <ul className="order-detail__failed-list">
-            {notApplicableDestinations.map((status) => (
-              <li key={status.destinationConnectionId} className="order-detail__failed-row">
-                <div className="order-detail__failed-main">
-                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
-                  <span>{copy.notApplicableReason}</span>
-                </div>
-                {isRoutedOrder ? null : (
-                  <Button
-                    tone="secondary"
-                    className="button--sm"
-                    onClick={() => handleRetry(status.destinationConnectionId)}
-                    disabled={pendingDestinationId === status.destinationConnectionId}
-                  >
-                    {pendingDestinationId === status.destinationConnectionId
-                      ? copy.retrying
-                      : copy.notApplicableRecheck}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Alert>
+        <div className="order-detail__notes">
+          <NoteChip
+            label={plural(notApplicableDestinations.length, copy.notApplicableChip)}
+            data-testid="order-not-applicable-destinations"
+          >
+            <PopoverCard
+              tone="neutral"
+              icon={<SkippedIcon />}
+              title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
+              summary={copy.notApplicableReason}
+            >
+              <ul className="note-chip-rows">
+                {notApplicableDestinations.map((status) => (
+                  <li key={status.destinationConnectionId} className="note-chip-rows__row">
+                    <OrderConnectionChip connectionId={status.destinationConnectionId} />
+                    {isRoutedOrder ? null : (
+                      <Button
+                        tone="secondary"
+                        className="button--sm"
+                        onClick={() => handleRetry(status.destinationConnectionId)}
+                        disabled={pendingDestinationId === status.destinationConnectionId}
+                      >
+                        {pendingDestinationId === status.destinationConnectionId
+                          ? copy.retrying
+                          : copy.notApplicableRecheck}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PopoverCard>
+          </NoteChip>
+        </div>
       ) : null}
 
       <DestinationRoutingCallout
@@ -1147,6 +1160,9 @@ export function OrderDetailPage(): ReactElement {
         />
 
       <TabsContent value="overview" forceMount className="order-detail__tab">
+        {/* #4526 - where the order is: the rail alone. Sync detail lives on Technical data,
+            and the rail already says whether it shipped. */}
+        <section className="order-detail__card order-detail__progress-card" aria-label={copy.tabs.overview}>
         <OrderProgressLine
           input={{
             placedAt: snapshot.placedAt ?? null,
@@ -1159,20 +1175,9 @@ export function OrderDetailPage(): ReactElement {
             delivered: fulfillment === 'delivered',
           }}
         />
-        <div className="order-detail__flat">
-        <OrderHealthSummary
-          syncStatus={order.syncStatus}
-          fulfillment={fulfillment}
-          totals={snapshot.totals}
-          itemCount={snapshot.items.length}
-          failedDestinationId={failedDestinations[0]?.destinationConnectionId ?? null}
-          fulfillmentPending={connectionsQuery.isLoading || shipmentsQuery.isLoading}
-          destinationRoutingBlockReason={order.destinationRoutingBlockReason}
-          handledInOpenLinker={order.handledInOpenLinker}
-        />
-        </div>
+        </section>
         {snapshot.items.length > 0 || snapshot.totals ? (
-        <section className="detail-section">
+        <section className="order-detail__card detail-section">
           <h3 className="detail-section__title">{copy.pricingTitle}</h3>
           <OrderPricingPanel
             items={snapshot.items}
@@ -1189,22 +1194,25 @@ export function OrderDetailPage(): ReactElement {
       ) : null}
         <div className="order-detail__overview-grid" data-tour="order-detail">
           <div className="order-detail__overview-main">
-          
-          <section className="detail-section">
-            <h3 className="detail-section__title">{summary.title}</h3>
-            <KeyValueList items={summaryItems} />
-          </section>
+          {/* #4526 - who bought it first, then what was bought. */}
+          <OrderDetailCard>
+            <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+          </OrderDetailCard>
 
           {/* #3963 - did a payment that arrived after the shops got the order reach them? */}
-          <OrderPaymentPanel
-            internalOrderId={order.internalOrderId}
-            entries={order.paymentWriteback ?? []}
-            sourceName={cancelSourceName}
-            amountLabel={cancelTotalLabel}
-          />
+          <OrderDetailCard>
+            <OrderPaymentPanel
+              internalOrderId={order.internalOrderId}
+              entries={order.paymentWriteback ?? []}
+              sourceName={cancelSourceName}
+              amountLabel={cancelTotalLabel}
+            />
+          </OrderDetailCard>
+          {/* #4526 - packing and hold are what the operator does to the order, beside its facts. */}
           {packingPanels}
           </div>
           <div className="order-detail__overview-side">
+          <OrderDetailCard>
           <OrderDeliveryPanel
             shippingAddress={snapshot.shippingAddress}
             shipping={snapshot.shipping}
@@ -1222,8 +1230,35 @@ export function OrderDetailPage(): ReactElement {
             edits={order.edits}
             channelName={cancelSourceName}
           />
+          </OrderDetailCard>
 
-          <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+          {/* #4526 - the sales document at a glance; the full panel stays on
+              Shipping and documents, one click away. */}
+          <section className="order-detail__card detail-section order-detail__doc-box" data-testid="order-overview-sales-document">
+            <h3 className="detail-section__title">{copy.salesDocumentBox.title}</h3>
+            <div className="order-detail__doc-box-body">
+              <SalesDocumentCell
+                internalOrderId={order.internalOrderId}
+                view={order.salesDocument}
+                layout="row"
+                hasIssuingCapability={connections.some(
+                  (c) =>
+                    c.enabledCapabilities.includes('Invoicing') ||
+                    c.enabledCapabilities.includes('Fiscalization'),
+                )}
+                connectionNames={new Map(connections.map((c) => [c.id, c.name] as const))}
+              />
+              <Button tone="ghost" className="button--sm" onClick={() => goToAnchor('invoicing')}>
+                {copy.salesDocumentBox.open}
+              </Button>
+            </div>
+            {/* Buyer tax id (#2599/#3180, #4526): it decides receipt or invoice, so it sits beside the
+                document, and always renders - "asserted none" and "not asserted" are easy to confuse. */}
+            <p className="order-detail__doc-box-tax">
+              <span className="text-muted">{summary.buyerTaxId}</span>
+              <OrderBuyerTaxIdValue buyerTaxId={order.buyerTaxId} />
+            </p>
+          </section>
           </div>
         </div>
       </TabsContent>
@@ -1286,25 +1321,27 @@ export function OrderDetailPage(): ReactElement {
           and keyed per order: an absent panel would read as "this order cannot
           have returns", which is a fourth wrong answer beside the three the
           panel itself distinguishes (failed / unreadable / confirmed-empty). */}
-      <OrderReturnsPanel
-        key={order.internalOrderId}
-        internalOrderId={internalOrderId}
-      />
+      <OrderDetailCard>
+        <OrderReturnsPanel key={order.internalOrderId} internalOrderId={internalOrderId} />
+      </OrderDetailCard>
 
       </TabsContent>
 
-      <TabsContent value="history" forceMount className="order-detail__tab">
-          {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
-              every order, independent of which integration it came through. */}
-          <div id="order-notes" tabIndex={-1}>
+      <TabsContent value="notes" forceMount className="order-detail__tab">
+          {/* #3531/#3533 - notes are a fact about every order, independent of
+              which integration it came through. Their own tab since #4526. */}
+          <div id="order-notes" className="order-detail__card" tabIndex={-1}>
             <OrderNotesPanel
               key={order.internalOrderId}
               internalOrderId={internalOrderId}
               channelNames={orderChannelNames}
             />
           </div>
+      </TabsContent>
 
-      <section className="detail-section">
+      <TabsContent value="history" forceMount className="order-detail__tab">
+
+      <section className="order-detail__card detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
         <OrderActivityTimeline
           createdAt={order.createdAt}
@@ -1342,13 +1379,17 @@ export function OrderDetailPage(): ReactElement {
         />
       </section>
 
-      <OrderTechnicalSection
-        title={copy.tabs.technical}
-        forceOpen={technicalTargeted}
-      >
+      </TabsContent>
+
+      <TabsContent value="technical" forceMount className="order-detail__tab">
         {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
-        <div ref={setTechnicalSlot} />
-          <section className="detail-section">
+        <div ref={setTechnicalSlot} className="order-detail__card" />
+          {/* #4526 - ids and processing clocks: reference data, kept off the Overview. */}
+          <section className="order-detail__card detail-section">
+            <h3 className="detail-section__title">{summary.title}</h3>
+            <KeyValueList items={summaryItems} />
+          </section>
+          <section className="order-detail__card detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0
                 ? interpolate(copy.syncStatus.titleWithCount, {
@@ -1363,7 +1404,7 @@ export function OrderDetailPage(): ReactElement {
                   searchText: `${status.destinationConnectionId} ${status.externalOrderId ?? ''} ${status.status}`,
                   node: (
                     <div className="order-sync-row">
-                    <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
+                    <OrderConnectionChip connectionId={status.destinationConnectionId} />
                     <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
                       {syncStatusLabel(status.status)}
                     </StatusBadge>
@@ -1408,11 +1449,9 @@ export function OrderDetailPage(): ReactElement {
         </p>
       ) : null}
 
-      <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
+      <section className="order-detail__card detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
-      </OrderTechnicalSection>
-
       </TabsContent>
 
       </Tabs>

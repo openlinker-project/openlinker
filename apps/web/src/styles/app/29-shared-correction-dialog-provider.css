@@ -607,34 +607,6 @@
 
 /* ── Demo Mode (#1127) ─────────────────────────────────────────── */
 
-/* In-app banner: shown below topbar in AppShell for all authenticated
-   users when OL_DEMO_MODE=true. */
-.demo-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 7px var(--space-4);
-  background: var(--status-info-soft);
-  border-bottom: 1px solid var(--status-info-border);
-  color: var(--status-info-fg);
-  font-size: 12px;
-  flex-shrink: 0;
-  /* Stick directly below the sticky topbar (height: 52px) so the demo-mode
-     reminder stays visible while shell content scrolls. z-index sits above
-     scrolled .shell-content but below the topbar (z-index: 10) so the two
-     header blocks never overlap. */
-  position: sticky;
-  top: var(--shell-topbar-height);
-  min-height: var(--demo-banner-height);
-  z-index: 9;
-}
-
-.demo-banner__icon {
-  flex-shrink: 0;
-  font-size: 14px;
-  line-height: 1;
-}
-
 /* Login / register page: info bar at top of the form-card. */
 .guest-form__demo-bar {
   display: flex;

@@ -853,25 +853,6 @@
       }
     }
   },
-  "healthSummary": {
-    "allReconciled": "Wszystkie kanały docelowe uzgodnione",
-    "ariaLabel": "Kondycja zamówienia",
-    "awaitingDispatch": "Czeka na nadanie",
-    "blockedUntilSync": "Zablokowane do udanej synchronizacji",
-    "checking": "Sprawdzanie…",
-    "fulfilment": "Realizacja",
-    "items": {
-      "few": "{n} pozycje · ceny ze źródła",
-      "many": "{n} pozycji · ceny ze źródła",
-      "one": "{n} pozycja · ceny ze źródła",
-      "other": "{n} pozycji · ceny ze źródła"
-    },
-    "noDestinationsConfigured": "Nie skonfigurowano kanałów docelowych",
-    "noLineItems": "Brak pozycji",
-    "noShippingDestination": "Brak celu wysyłki",
-    "sync": "Synchro.",
-    "total": "Razem"
-  },
   "hiddenBadge": {
     "label": "Ukryte",
     "title": "Ukryte przez zasady danych kupujących. Zamówienie zostaje w OpenLinkerze.",
@@ -1657,6 +1638,7 @@
     "method": "Metoda",
     "pickup": {
       "buyerSelectedVia": "wybrane przez kupującego w {provider}",
+      "label": "Punkt odbioru",
       "operatorSelected": "wybrane przez operatora"
     },
     "shipTo": "Wysyłka do",
@@ -1671,13 +1653,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "Wszystkie problemy ({count})",
-    "items": {
-      "few": "{n} pozycje",
-      "many": "{n} pozycji",
-      "one": "{n} pozycja",
-      "other": "{n} pozycji"
-    },
-    "moreItems": "jeszcze {count}",
     "openLinkerId": "ID w OpenLinker",
     "paidOn": "Opłacone w {channel}",
     "payment": {
@@ -1689,13 +1664,7 @@
     "received": "Otrzymane",
     "shipBy": "Termin wysyłki",
     "sourceNumber": "Numer w kanale sprzedaży",
-    "title": "Zamówienie <num>{number}</num>",
-    "units": {
-      "few": "{n} sztuki",
-      "many": "{n} sztuk",
-      "one": "{n} sztuka",
-      "other": "{n} sztuki"
-    }
+    "title": "Zamówienie <num>{number}</num>"
   },
   "orderDetailPage": {
     "activityTitle": "Aktywność",
@@ -1739,13 +1708,19 @@
       },
       "showAll": "Pokaż wszystkie"
     },
-    "notApplicableDestinations": {
-      "few": "{n} kanały docelowe nie dotyczą tego zamówienia",
-      "many": "{n} kanałów docelowych nie dotyczy tego zamówienia",
-      "one": "{n} kanał docelowy nie dotyczy tego zamówienia",
-      "other": "{n} kanału docelowego nie dotyczy tego zamówienia"
+    "notApplicableChip": {
+      "few": "Pominięto {n} kanały",
+      "many": "Pominięto {n} kanałów",
+      "one": "Pominięto {n} kanał",
+      "other": "Pominięto {n} kanału"
     },
-    "notApplicableReason": "Żaden produkt z tego zamówienia nie istnieje w tym sklepie, więc OpenLinker nie tworzy tam kopii. To nie jest błąd. Gdy opublikujesz te produkty w tym sklepie, kliknij Sprawdź ponownie, aby utworzyć zamówienie.",
+    "notApplicableDestinations": {
+      "few": "Nie skopiowano do {n} kanałów",
+      "many": "Nie skopiowano do {n} kanałów",
+      "one": "Nie skopiowano do {n} kanału",
+      "other": "Nie skopiowano do {n} kanału"
+    },
+    "notApplicableReason": "Żadnego produktu z tego zamówienia nie ma w tym sklepie, więc nie kopiujemy tam zamówienia. Nic złego się nie dzieje. Gdy dodasz te produkty, sprawdź ponownie.",
     "notApplicableRecheck": "Sprawdź ponownie",
     "notFound": "Nie znaleziono zamówienia",
     "parseWarnings": {
@@ -1775,6 +1750,10 @@
     "retryQueuedTitle": "Ponowienie w kolejce",
     "retrying": "Ponawianie…",
     "routedNote": "To zamówienie obsługuje routing OMS, więc nie jest kopiowane do miejsc docelowych i nie można go tu ponowić.",
+    "salesDocumentBox": {
+      "open": "Pokaż szczegóły",
+      "title": "Dokument sprzedaży"
+    },
     "shipTo": {
       "pickupPoint": "Punkt odbioru",
       "title": "Dostawa do"
@@ -1820,6 +1799,7 @@
       "ariaLabel": "Sekcje zamówienia",
       "history": "Historia",
       "needsAttention": "Wymaga uwagi",
+      "notes": "Notatki",
       "overview": "Przegląd",
       "returns": "Zwroty",
       "seeMore": "Więcej",
@@ -2406,8 +2386,8 @@
   "orderLineItems": {
     "caption": "Pozycje zamówienia",
     "columns": {
+      "costAndMargin": "Koszt i marża",
       "costAtOrderTime": "Koszt w chwili zamówienia",
-      "margin": "Marża",
       "product": "Produkt",
       "qty": "Ilość",
       "taxRate": "Stawka VAT",
@@ -2422,11 +2402,13 @@
         "other": "Dodaj koszt dla {n} wariantu"
       },
       "addCostFor": "Dodaj koszt dla: {names}",
+      "costPrefix": "koszt",
       "currencyMismatchTitle": "Koszt jest w innej walucie niż zamówienie, więc nie jest uwzględniany w marży.",
       "enteredAfterSaleTitle": "Zamówione przed wpisaniem kosztu",
       "footnoteFrozen": "Koszt jest pobierany z produktu w chwili otrzymania zamówienia i później się nie zmienia.",
       "footnoteNextOrder": "Dodanie kosztu teraz nie zmieni tego zamówienia; będzie liczony od następnego.",
       "fromComponents": "liczony ze składników",
+      "infoLabel": "Jak liczone są koszt i marża",
       "marginFromComponents": "nie liczona dla zestawu",
       "marginNotAvailable": "marża niedostępna",
       "noVariant": "brak wariantu",
@@ -2527,15 +2509,20 @@
     }
   },
   "orderPricing": {
+    "basis": {
+      "gross": "Ceny brutto, tak jak podaje źródło",
+      "net": "Ceny netto, tak jak podaje źródło"
+    },
     "buyerPaidOnChannel": "Kupujący zapłacił <b>{paid}</b> w {channel}; etykieta, faktura i stanowisko pakowania korzystają ze zmienionego zamówienia (<b>{total}</b>).",
     "buyerPaidOnSalesChannel": "Kupujący zapłacił <b>{paid}</b> w kanale sprzedaży; etykieta, faktura i stanowisko pakowania korzystają ze zmienionego zamówienia (<b>{total}</b>).",
     "editedOn": "Zmieniono w OpenLinker <time></time>.",
+    "infoLabel": "Jak OpenLinker używa tych cen",
     "pinsBuyerPaidPrice": "OpenLinker przenosi do kanału docelowego <b>cenę zapłaconą przez kupującego ({treatment})</b> - nie używa ceny z katalogu kanału docelowego.",
+    "priceTerm": "Cena wysyłana do kanału docelowego",
     "treatment": {
       "gross": "brutto",
       "net": "netto"
-    },
-    "treatmentBadge": "{treatment} · według źródła"
+    }
   },
   "orderRow": {
     "invoice": {
@@ -2626,6 +2613,8 @@
       "message": "Nadane poza OpenLinker - nie ma tu etykiety do wygenerowania.",
       "title": "Nadane poza OpenLinker"
     },
+    "paymentBlocksLabel": "Czeka na płatność. Etykietę wygenerujesz, gdy {channel} potwierdzi płatność.",
+    "paymentBlocksLabelNoChannel": "Czeka na płatność. Etykietę wygenerujesz, gdy kanał sprzedaży potwierdzi płatność.",
     "shopFulfilled": {
       "generic": "Sklep docelowy wysyła to zamówienie własnym przewoźnikiem. OpenLinker nie utworzy tu drugiej etykiety i aktualizuje status nadania i doręczenia na podstawie informacji ze sklepu.",
       "named": "{shop} wysyła to zamówienie własnym przewoźnikiem. OpenLinker nie utworzy tu drugiej etykiety i aktualizuje status nadania i doręczenia na podstawie informacji ze sklepu.",
@@ -2783,9 +2772,17 @@
   "packedControl": {
     "changeWhere": "Zmień, gdzie pakujesz",
     "clearing": "Usuwanie…",
+    "manualHint": "OpenLinker nie pakuje tego zamówienia. Oznacz je jako spakowane, gdy pakujesz je sam: to tylko informacja na liście zamówień, nic nie wysyła.",
     "markPacked": "Oznacz jako spakowane",
+    "markPackedManual": "Oznacz ręcznie jako spakowane",
     "marking": "Oznaczanie…",
     "notPacked": "Jeszcze niespakowane.",
+    "oms": {
+      "boardLink": "Otwórz zadania pakowania",
+      "packer": "Pakowacz",
+      "parcels": "Paczki",
+      "stage": "Etap"
+    },
     "packedAt": "Spakowano <time></time>",
     "packedAtBy": "Spakowano <time></time>, <user></user>",
     "packedInShop": "To zamówienie pakujesz w panelu {connection}.",
@@ -2887,40 +2884,77 @@
     "shopsLabel": "Płatność w każdym sklepie"
   },
   "peek": {
-    "billing": "Rozliczenie",
     "columns": {
       "open": "Otwórz produkt",
-      "price": "Cena",
       "product": "Produkt",
       "quantity": "Ilość",
       "total": "Razem"
     },
     "copyReference": "Kopiuj numer zamówienia",
-    "customer": "Klient",
     "description": "Podsumowanie zamówienia. Strzałki albo J i K przechodzą między zamówieniami.",
     "details": "Szczegóły",
     "detailsAria": "Otwórz szczegóły zamówienia {ref}",
-    "generateLabel": "Wygeneruj etykietę",
-    "glance": {
-      "channel": "Kanał",
-      "customer": "Klient",
+    "facts": {
+      "delivery": "Dostawa",
       "document": "Dokument",
-      "shipTo": "Termin wysyłki"
+      "packing": "Pakowanie",
+      "payment": "Płatność",
+      "recipient": "Odbiorca",
+      "shipBy": "Termin wysyłki"
     },
-    "invoice": "Faktura",
-    "itemPrice": "{quantity} × {price}",
+    "generateLabel": "Wygeneruj etykietę",
     "itemUnmapped": "Jeszcze niepowiązany z produktem z katalogu",
     "items": "Pozycje",
+    "itemsShipping": "Wysyłka",
+    "itemsTotal": "Razem",
     "kicker": "Zamówienie",
-    "money": "Płatność",
+    "links": {
+      "document": "Faktura lub paragon",
+      "history": "Historia",
+      "notes": "Notatki",
+      "overview": "Adresy i płatność",
+      "returns": "Zwroty",
+      "shipping": "Przesyłka i etykieta",
+      "technical": "Dane techniczne"
+    },
+    "more": "Więcej na stronie zamówienia",
+    "next": {
+      "attention": "Coś zatrzymuje to zamówienie. Otwórz je, żeby zobaczyć co.",
+      "cancelled": {
+        "text": "Nie ma nic do wysłania.",
+        "title": "Anulowane"
+      },
+      "delivered": {
+        "text": "Nic więcej do zrobienia.",
+        "title": "Dostarczone"
+      },
+      "dispatched": {
+        "text": "W drodze do kupującego.",
+        "title": "Wysłane"
+      },
+      "packed": {
+        "text": "Nadaj paczkę.",
+        "textBy": "Nadaj paczkę do {date}.",
+        "title": "Spakowane"
+      },
+      "shop": {
+        "text": "OpenLinker tylko śledzi to zamówienie.",
+        "title": "Pakuje sklep docelowy"
+      },
+      "toPack": {
+        "text": "Spakuj i przygotuj etykietę.",
+        "textBy": "Spakuj i nadaj do {date}.",
+        "title": "Do spakowania"
+      },
+      "unpaid": {
+        "text": "Kupujący jeszcze nie zapłacił. Nie wysyłaj; po wpłacie trafi do pakowania.",
+        "title": "Czeka na płatność"
+      }
+    },
     "openOrder": "Otwórz zamówienie",
     "openProduct": "Otwórz produkt {name}",
-    "reference": "Numer zamówienia",
-    "shipBy": "Termin wysyłki",
-    "shipment": "Przesyłka",
-    "stateAria": "Stan zamówienia",
-    "status": "Status",
-    "synced": "Zsynchronizowano z OpenLinker",
+    "packedByShop": "Pakuje sklep docelowy",
+    "packingBoard": "Zadania pakowania",
     "viewOn": "Zobacz w {channel}"
   },
   "refundConfirmation": {
@@ -3295,7 +3329,7 @@
   },
   "shipmentActionButtons": {
     "blockReason": {
-      "payment": "Nie można jeszcze wygenerować ponownie - czeka na płatność.",
+      "payment": "Nie można jeszcze wygenerować - czeka na płatność.",
       "permission": "Generowanie etykiety wymaga uprawnienia do zarządzania przesyłkami.",
       "postWaybill": "Ta przesyłka ma już list przewozowy przewoźnika - ponowne generowanie oznaczałoby zakup drugiej etykiety. Najpierw anuluj ją u przewoźnika.",
       "route": "Wybrany przewoźnik nie jest dostępny do nadania - najpierw rozwiąż kierowanie dostawy.",
@@ -3335,6 +3369,15 @@
       "inTransit": "W drodze",
       "labelReady": "Etykieta gotowa"
     }
+  },
+  "shipmentPopover": {
+    "generateLabel": "Wygeneruj etykietę",
+    "notPacked": "Jeszcze nie spakowane",
+    "packing": "Pakowanie",
+    "shipBy": "Termin wysyłki",
+    "showShipment": "Pokaż przesyłkę",
+    "spoken": "Przesyłka: {carrier}",
+    "state": "Stan"
   },
   "shipmentTrackingLink": {
     "track": "Śledź przesyłkę (otwiera nową kartę)",

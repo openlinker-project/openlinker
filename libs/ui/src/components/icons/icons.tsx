@@ -77,6 +77,16 @@ export function InfoIcon(props: IconProps): ReactElement {
   );
 }
 
+/** A dashed ring with a dash through it: left out here on purpose, nothing went wrong. */
+export function SkippedIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="8" cy="8" r="6" strokeDasharray="2.4 2.1" />
+      <path d="M5.5 8h5" />
+    </Glyph>
+  );
+}
+
 /** A play mark in a circle: check this against real orders, nothing is issued. */
 export function TestRunIcon(props: IconProps): ReactElement {
   return (

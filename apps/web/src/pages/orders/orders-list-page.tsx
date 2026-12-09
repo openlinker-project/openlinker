@@ -27,10 +27,10 @@
  *
  * @module pages/orders
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
-import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
+import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
+import type { DataTableColumn, FactRow, StatusBadgeTone } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
@@ -51,6 +51,7 @@ import { OrderPhaseOrWaitingBadge } from '../../features/orders/components/order
 import { OrderPackingStage } from '../../features/orders/components/order-packing-stage';
 import {
   derivePackerLabel,
+  derivePackingStage,
   deriveWaiting,
   isHandledInOpenLinker,
   needsPackerNames,
@@ -134,7 +135,14 @@ import { GiftsGuide } from '../../features/gifts';
 import { OrderListFilterBar } from '../../features/orders/components/order-list-filter-bar';
 import { OrderStatusTabs } from '../../features/orders/components/order-status-tabs';
 import { OrderAttentionSummary } from '../../features/orders/components/order-attention-summary';
-import { OrderPeek, type OrderPeekView } from '../../features/orders/components/order-peek';
+import { OrderPeek, type OrderPeekNextStep, type OrderPeekView } from '../../features/orders/components/order-peek';
+import {
+  canOfferGenerateLabel,
+  paymentBlocksDispatch,
+  selectOrderPeekNextKind,
+} from '../../features/orders/lib/order-peek-next';
+import { pickupPointKindLabel } from '../../features/orders/lib/pickup-point-kind';
+import { OrderShipmentPopover } from '../../features/orders/components/order-shipment-popover';
 import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
   describeOrderFilterScope,
@@ -213,17 +221,22 @@ function hasTaxRateConflict(parsed: ReturnType<typeof parseOrderSnapshot>): bool
  * peek (all of them). Every badge sits BESIDE health, never instead of it:
  * `OrderHealthValues` is a partition whose values sum to the status tabs.
  */
-function renderStatusBadges(order: OrderRecord): ReactElement {
+function renderStatusBadges(
+  order: OrderRecord,
+  options: { phase?: boolean; health?: boolean } = {},
+): ReactElement {
   const h = deriveOrderHealth(order);
   return (
     <>
-      <StatusBadge tone={h.tone} withDot compact>
-        {h.label}
-      </StatusBadge>
+      {options.health === false ? null : (
+        <StatusBadge tone={h.tone} withDot compact>
+          {h.label}
+        </StatusBadge>
+      )}
       {/* #4289 - only visible on the Hidden view; beside health, never inside it. */}
       <OrderHiddenBadge hiddenAt={order.hiddenAt} personalDataErasedAt={order.personalDataErasedAt} />
       {/* #2310 — the phase says what stage it is at (ADR-059). */}
-      <OrderPhaseOrWaitingBadge order={order} compact />
+      {options.phase === false ? null : <OrderPhaseOrWaitingBadge order={order} compact />}
       {/* #2350 — a stock shortfall is an exception, so a Status badge. */}
       <StockAtRiskBadge shortfalls={order.reservationShortfalls} />
       {/* #2998 — neutral: a return is routine, not a failure. */}
@@ -244,7 +257,7 @@ function renderStatusBadges(order: OrderRecord): ReactElement {
       <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
       {/* #3963 - only on a row whose payment did not reach a shop. */}
       <OrderPaymentMarker entries={order.paymentWriteback} />
-      {h.reason ? (
+      {h.reason && options.health !== false ? (
         <span className="orders-status-reason" title={h.reason}>
           {h.reason}
         </span>
@@ -699,19 +712,36 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const labelHrefFor = useCallback(
     (order: OrderRecord): string | undefined => {
       const parsed = parsedFor(order);
-      const can =
-        order.fulfillmentState === 'not-shipped' &&
-        parsed.status !== 'cancelled' &&
-        !isHandledInOpenLinker(order) &&
-        hasLiveOlCarrierRoute(order.deliveryResolution);
+      // #4526 - one rule with the order page: never offer a label the shipping card refuses.
+      const can = canOfferGenerateLabel({
+        fulfillmentState: order.fulfillmentState,
+        cancelled: parsed.status === 'cancelled',
+        onPackBench: isHandledInOpenLinker(order),
+        paymentStatus: parsed.paymentStatus,
+        hasLiveCarrierRoute: hasLiveOlCarrierRoute(order.deliveryResolution),
+      });
       return can ? `/orders/${order.internalOrderId}#shipment` : undefined;
     },
     [parsedFor],
   );
 
+  const deliveryOutcomeFor = useCallback(
+    (order: OrderRecord) =>
+      deriveDeliveryOutcome({
+        processorKind: order.deliveryResolution?.processorKind,
+        hasMethod: Boolean(order.sourceDeliveryMethodId ?? order.sourceDeliveryMethodName),
+        // Snapshot-only divergence (documented, not silent): the list uses the
+        // rollup `fulfillmentState`; the detail uses booked-shipment presence.
+        isFulfilled:
+          order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
+        processorAvailable: order.deliveryResolution?.processorAvailable,
+        cancelled: parsedFor(order).status === 'cancelled',
+      }),
+    [parsedFor],
+  );
+
   const renderShipmentBadges = useCallback(
     (order: OrderRecord): ReactElement => {
-      const parsed = parsedFor(order);
       const f = fulfillmentBadge(order.fulfillmentState, orders);
       // BE-owned SLA bucket drives the badge (#1108); the live countdown stays
       // client-side, falling back to the client-derived urgency for older
@@ -731,16 +761,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         </span>
       ) : null;
       // Mapping-aware delivery chip (#1793): outcome + rider stacked.
-      const deliveryOutcome = deriveDeliveryOutcome({
-        processorKind: order.deliveryResolution?.processorKind,
-        hasMethod: Boolean(order.sourceDeliveryMethodId ?? order.sourceDeliveryMethodName),
-        // Snapshot-only divergence (documented, not silent): the list uses the
-        // rollup `fulfillmentState`; the detail uses booked-shipment presence.
-        isFulfilled:
-          order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
-        processorAvailable: order.deliveryResolution?.processorAvailable,
-        cancelled: parsed.status === 'cancelled',
-      });
+      const deliveryOutcome = deliveryOutcomeFor(order);
       const canGenerateLabel = labelHrefFor(order) !== undefined;
       return (
         <>
@@ -795,7 +816,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         </>
       );
     },
-    [parsedFor, labelHrefFor, fulfilmentOwnedIds, packerNameById, connectionInfoById],
+    [parsedFor, labelHrefFor, deliveryOutcomeFor, fulfilmentOwnedIds, packerNameById, connectionInfoById],
   );
 
   const renderMoneyBadges = useCallback(
@@ -1058,11 +1079,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                   {copy.generateLabel}
                 </Link>
               ) : null}
-              {carrier ? (
-                <span className="text-muted orders-cell-sub orders-carrier" title={carrier}>
-                  {carrier}
-                </span>
-              ) : null}
+              {carrier ? renderShipmentPopover(order, carrier) : null}
             </span>
           );
         },
@@ -1305,13 +1322,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           },
           shipmentCarrier: (order) => {
             const carrier = carrierFor(order);
-            return carrier ? (
-              <span className="orders-cell-stack">
-                <span className="text-muted orders-cell-sub orders-carrier" title={carrier}>
-                  {carrier}
-                </span>
-              </span>
-            ) : null;
+            return carrier ? <span className="orders-cell-stack">{renderShipmentPopover(order, carrier)}</span> : null;
           },
           moneyTotal: (order) => {
             const parsed = parsedFor(order);
@@ -1539,6 +1550,164 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const peekOrder = peekIndex >= 0 ? items[peekIndex] : undefined;
   const peekView: OrderPeekView | null = peekOrder ? buildPeekView(peekOrder) : null;
 
+  /**
+   * The peek's packing row (#4526): where OpenLinker's own packing has got with
+   * the order and who packs it, the time it was packed, or that a shop packs it.
+   */
+  function renderPeekPacking(order: OrderRecord): ReactNode {
+    // An order OpenLinker packs itself links to its packing tasks; the board says who and where.
+    const board = order.handledInOpenLinker ? (
+      <Link className="peek-stack__link" to="/fulfillment">
+        {orders.peek.packingBoard}
+      </Link>
+    ) : null;
+    if (showsPackingStage(order)) {
+      const stage = derivePackingStage(order.handledInOpenLinker, orders);
+      return (
+        <span className="peek-stack">
+          <OrderPackingStage
+            handled={order.handledInOpenLinker}
+            who={derivePackerLabel(order.handledInOpenLinker, packerNameById, orders)}
+          />
+          {stage ? <span className="peek-stack__sub">{stage.hint}</span> : null}
+          {board}
+        </span>
+      );
+    }
+    if (isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds)) {
+      return <span className="text-muted">{orders.peek.packedByShop}</span>;
+    }
+    const packedBy = order.packedByUserId ? packerNameById?.get(order.packedByUserId) : undefined;
+    return (
+      <span className="peek-stack">
+        <span className="peek-stack__line">
+          <OrderPackedTick
+            packedAt={order.packedAt}
+            layout="row"
+            emptyFallback={<span className="text-muted">{orders.packedControl.notPacked}</span>}
+          />
+          {order.packedAt && packedBy ? <span className="text-muted">{packedBy}</span> : null}
+        </span>
+        {board}
+      </span>
+    );
+  }
+
+  /**
+   * The shipment popover (#4526): the carrier line opens it; it says where the order
+   * stands for shipping in a few facts and offers one action on the shipment section.
+   */
+  function renderShipmentPopover(order: OrderRecord, carrier: string): ReactElement {
+    const parsed = parsedFor(order);
+    const point = parsed.pickupPoint;
+    const pointKind = pickupPointKindLabel(point?.pointType);
+    const due = order.dispatchByAt ?? null;
+    const dueView = formatShipBy(due);
+    const pop = orders.shipmentPopover;
+    const stage = derivePackingStage(order.handledInOpenLinker, orders);
+    const facts = [
+      { key: 'state', label: pop.state, value: fulfillmentBadge(order.fulfillmentState, orders).label },
+      ...(due
+        ? [
+            {
+              key: 'ship-by',
+              label: pop.shipBy,
+              value: (
+                <>
+                  <TimeDisplay iso={due} format="datetime" />
+                  {dueView ? ` (${dueView.remaining})` : null}
+                </>
+              ),
+            },
+          ]
+        : []),
+      ...(point
+        ? [
+            {
+              key: 'pickup',
+              label: pointKind ?? orders.orderDeliveryPanel.pickup.label,
+              value: <span className="mono-text">{point.id}</span>,
+            },
+          ]
+        : []),
+      {
+        key: 'packing',
+        label: pop.packing,
+        value: order.packedAt ? (
+          <TimeDisplay iso={order.packedAt} format="datetime" />
+        ) : stage ? (
+          stage.label
+        ) : (
+          pop.notPacked
+        ),
+      },
+    ];
+    return (
+      <OrderShipmentPopover
+        internalOrderId={order.internalOrderId}
+        carrier={carrier}
+        facts={facts}
+        generateLabelHref={labelHrefFor(order)}
+      />
+    );
+  }
+
+  /**
+   * The next step the peek's card states (#4526): one sentence an operator can act
+   * on, picked in the order that matters - a dead end first, then where the order
+   * stands in shipping. The time left to ship is its badge.
+   */
+  function derivePeekNext(order: OrderRecord): OrderPeekNextStep {
+    const parsed = parsedFor(order);
+    const next = orders.peek.next;
+    const h = deriveOrderHealth(order);
+    const due = order.dispatchByAt ?? null;
+    const deadline = due ? format.dateTime(due) : null;
+    const dueView = formatShipBy(due);
+    const sla = slaBadge(order.slaState, orders);
+    const shipped = order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered';
+    const cancelled = parsed.status === 'cancelled' || order.lifecyclePhase === 'cancelled';
+    const badge =
+      !shipped && !cancelled && dueView ? (
+        <StatusCardBadge tone={sla?.tone === 'error' ? 'err' : sla?.tone === 'warning' ? 'warn' : 'off'}>
+          {dueView.remaining}
+        </StatusCardBadge>
+      ) : undefined;
+    const extras = renderStatusBadges(order, { phase: false, health: false });
+    const shipBy = (withDeadline: string, without: string): string =>
+      deadline ? interpolate(withDeadline, { date: deadline }) : without;
+    const stage = showsPackingStage(order) ? derivePackingStage(order.handledInOpenLinker, orders) : null;
+    const kind = selectOrderPeekNextKind({
+      cancelled,
+      needsAttention: h.key === 'needs_attention' || h.key === 'source_deleted' || h.key === 'awaiting_mapping',
+      fulfillmentState: order.fulfillmentState,
+      paymentStatus: parsed.paymentStatus,
+      ownedByDestination: isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds),
+      packedAt: order.packedAt,
+      onPackBench: stage !== null,
+    });
+    switch (kind) {
+      case 'cancelled':
+        return { icon: <ErrorIcon />, title: next.cancelled.title, text: next.cancelled.text, extras };
+      case 'attention':
+        return { icon: <WarningIcon />, title: h.label, text: h.reason ?? next.attention, badge, extras };
+      case 'delivered':
+        return { icon: <CheckIcon />, title: next.delivered.title, text: next.delivered.text, extras };
+      case 'dispatched':
+        return { icon: <TruckIcon />, title: next.dispatched.title, text: next.dispatched.text, extras };
+      case 'unpaid':
+        return { icon: <PauseIcon />, title: next.unpaid.title, text: next.unpaid.text, badge, extras };
+      case 'shop':
+        return { icon: <TruckIcon />, title: next.shop.title, text: next.shop.text, badge, extras };
+      case 'packed':
+        return { icon: <LabelTagIcon />, title: next.packed.title, text: shipBy(next.packed.textBy, next.packed.text), badge, extras };
+      case 'bench':
+        return { icon: <ArchiveIcon />, title: stage?.label ?? next.toPack.title, text: stage?.hint, badge, extras };
+      case 'to-pack':
+        return { icon: <ArchiveIcon />, title: next.toPack.title, text: shipBy(next.toPack.textBy, next.toPack.text), badge, extras };
+    }
+  }
+
   function buildPeekView(order: OrderRecord): OrderPeekView {
     const parsed = parsedFor(order);
     const sourcePlatform = platformByConnection.get(order.sourceConnectionId);
@@ -1546,17 +1715,71 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const sourceShort = sourcePlatform
       ? resolvePlatformShortLabel(platforms, sourcePlatform)
       : undefined;
-    const destPlatform = order.syncStatus[0]
-      ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-      : undefined;
-    const destination = isHandledInOpenLinker(order)
-      ? orders.handledInOpenLinker.channelDestination
-      : channelLabel(destPlatform);
-    const pay = paymentBadge(parsed.paymentStatus, orders);
+    const facts = orders.peek.facts;
+    const shipTo = parsed.shippingAddress;
+    const buyer = shipTo
+      ? [shipTo.firstName, shipTo.lastName].filter(Boolean).join(' ').trim() || shipTo.company || null
+      : null;
+    const place = shipTo ? [shipTo.city, shipTo.country].filter(Boolean).join(', ') : '';
     const carrier = carrierFor(order);
+    const point = parsed.pickupPoint;
+    const pointKind = pickupPointKindLabel(point?.pointType);
+    const due = order.dispatchByAt ?? null;
+    const unpaid = paymentBlocksDispatch(parsed.paymentStatus);
+    const rows: FactRow[] = [
+      ...(buyer || place ? [{ key: 'recipient', label: facts.recipient, value: [buyer, place].filter(Boolean).join(', ') }] : []),
+      ...(carrier || point
+        ? [
+            {
+              key: 'delivery',
+              label: facts.delivery,
+              value: (
+                <span className="peek-stack">
+                  {carrier ? renderShipmentPopover(order, carrier) : null}
+                  {point ? (
+                    <span className="peek-stack__sub">
+                      <span>
+                        {pointKind ?? orders.orderDeliveryPanel.pickup.label}{' '}
+                        <span className="mono-text">{point.id}</span>
+                        {point.description ? `, ${point.description}` : null}
+                      </span>
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
+          ]
+        : []),
+      ...(due ? [{ key: 'ship-by', label: facts.shipBy, value: <TimeDisplay iso={due} format="datetime" /> }] : []),
+      // While unpaid the card already says so; the row would repeat it.
+      ...(parsed.paymentStatus && !unpaid
+        ? [{ key: 'payment', label: facts.payment, value: orders.orderDetailHeader.payment[parsed.paymentStatus] }]
+        : []),
+      // Packing says nothing while the buyer has not paid.
+      ...(unpaid ? [] : [{ key: 'packing', label: facts.packing, value: renderPeekPacking(order) }]),
+      {
+        key: 'document',
+        label: facts.document,
+        value: (
+          <span className="peek-stack__line">
+            <SalesDocumentCell
+              internalOrderId={order.internalOrderId}
+              view={order.salesDocument}
+              layout="row"
+              hasIssuingCapability={hasIssuingCapability}
+              connectionNames={connectionNames}
+            />
+            {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
+            <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
+            <WarehouseReleaseBadge invoice={parsed.invoice} />
+          </span>
+        ),
+      },
+    ];
     return {
       internalOrderId: order.internalOrderId,
       reference: parsed.orderNumber ?? order.internalOrderId,
+      buyer,
       source: sourceLabel ? (
         <ConnectionChip
           connectionId={order.sourceConnectionId}
@@ -1565,26 +1788,12 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           channel={sourceChipChannel(order.sourceConnectionId, sourceLabel)}
         />
       ) : null,
-      destination,
       placed: parsed.placedAt ? (
         <TimeDisplay iso={parsed.placedAt} format="datetime" />
       ) : undefined,
-      total: parsed.totals
-        ? format.money(parsed.totals.total, parsed.totals.currency)
-        : undefined,
-      payment: pay ? (
-        <StatusBadge tone={pay.tone} withDot compact>
-          {pay.label}
-        </StatusBadge>
-      ) : null,
-      status: renderStatusBadges(order),
-      shipment: (
-        <>
-          {renderShipmentBadges(order)}
-          {carrier ? <span className="text-muted orders-cell-sub">{carrier}</span> : null}
-        </>
-      ),
-      money: renderMoneyBadges(order),
+      next: derivePeekNext(order),
+      facts: rows,
+      hasOpenReturn: order.openReturn != null,
       generateLabelHref: labelHrefFor(order),
       channelUrl:
         parsed.sourceExternalUrl && isSafeHttpUrl(parsed.sourceExternalUrl)
@@ -1596,25 +1805,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           order={order}
           thumbLabel={(sourceShort ?? sourceLabel ?? '').slice(0, 1)}
           onOpenProduct={setProductPeekId}
-          glance={{
-            channel: sourceLabel ? (
-              <ConnectionChip
-                connectionId={order.sourceConnectionId}
-                name={connectionNames.get(order.sourceConnectionId) ?? null}
-                loading={connectionsQuery.isLoading}
-                channel={sourceChipChannel(order.sourceConnectionId, sourceLabel)}
-              />
-            ) : null,
-            document: (
-              <SalesDocumentCell
-                internalOrderId={order.internalOrderId}
-                view={order.salesDocument}
-                layout="row"
-                hasIssuingCapability={hasIssuingCapability}
-                connectionNames={connectionNames}
-              />
-            ),
-          }}
         />
       ),
     };

@@ -149,7 +149,7 @@ export function SalesDocumentListCell({
           {line}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="sales-doc-popover">
+      <PopoverContent animated align="start" className="sales-doc-popover">
         <div className="sales-doc-popover__head">
           <span className={`sales-doc sales-doc--${tone}`}>
             <DocumentKindGlyph
@@ -185,11 +185,11 @@ export function SalesDocumentListCell({
             </p> : null}
         </div>
         <div className="sales-doc-popover__foot">
-          <Link className="orders-row-cta" to={`/orders/${orderId}#invoicing`}>
-            {copy.openOrder}
-          </Link>
-          <Link className="orders-row-cta" to={documentHref(document)}>
+          <Link className="button button--primary button--sm" to={documentHref(document)}>
             {copy.viewDocument}
+          </Link>
+          <Link className="button button--ghost button--sm" to={`/orders/${orderId}#invoicing`}>
+            {copy.openOrder}
           </Link>
         </div>
       </PopoverContent>
