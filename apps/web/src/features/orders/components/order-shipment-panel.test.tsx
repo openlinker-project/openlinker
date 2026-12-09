@@ -1016,9 +1016,9 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     // as its title.
     const generate = screen.getByRole('button', { name: /generate/i });
     expect(generate).toBeDisabled();
-    expect(generate).toHaveAttribute('title', 'Cannot regenerate yet - awaiting payment.');
+    expect(generate).toHaveAttribute('title', 'Cannot generate yet - awaiting payment.');
     // The reason is on the page as text too, not only on the greyed button.
-    expect(screen.getByText('Cannot regenerate yet - awaiting payment.')).toBeInTheDocument();
+    expect(screen.getByText('Cannot generate yet - awaiting payment.')).toBeInTheDocument();
   });
 
   it('should not auto-open when the order has no live OL carrier route (#1799) — explains the block instead', async () => {

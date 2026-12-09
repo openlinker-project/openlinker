@@ -130,7 +130,7 @@ describe('ChannelSalesTable', () => {
 
     renderWithProviders(<ChannelSalesTable netGrossBasis="net" filters={FILTERS} />, { apiClient });
 
-    expect(await screen.findByRole('link', { name: 'Allegro — main' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Allegro\ —\ main/ })).toBeInTheDocument();
     // Appears twice: the channel's own row, plus the Total · PLN row it
     // fully composes (a single-contributor Total is intentionally still
     // emitted, matching groupChannelTotalsByCurrency's documented rule).
@@ -185,7 +185,7 @@ describe('ChannelSalesTable', () => {
 
     renderWithProviders(<ChannelSalesTable netGrossBasis="net" filters={FILTERS} />, { apiClient });
 
-    await screen.findByRole('link', { name: 'Allegro — main' });
+    await screen.findByRole('link', { name: /^Allegro\ —\ main/ });
 
     // 40 unitsSold + 5 unconvertedUnitsSold = 45, on both the channel row and
     // the Total row it fully composes — reconciling with the headline KPI's
@@ -360,7 +360,7 @@ describe('ChannelSalesTable', () => {
 
     renderWithProviders(<ChannelSalesTable netGrossBasis="net" filters={FILTERS} />, { apiClient });
 
-    expect(await screen.findByRole('link', { name: 'Allegro — main' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Allegro\ —\ main/ })).toBeInTheDocument();
     expect(screen.getByText('Total · PLN')).toBeInTheDocument();
   });
 
@@ -388,7 +388,7 @@ describe('ChannelSalesTable', () => {
 
     renderWithProviders(<ChannelSalesTable netGrossBasis="net" filters={FILTERS} />, { apiClient });
 
-    expect(await screen.findByRole('link', { name: 'Erli' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Erli/ })).toBeInTheDocument();
     expect(
       screen.getByLabelText('No Net sales figure can be given for this channel in range')
     ).toBeInTheDocument();
@@ -440,8 +440,8 @@ describe('ChannelSalesTable', () => {
         { apiClient }
       );
 
-      const conn1Row = (await screen.findByRole('link', { name: 'Allegro — main' })).closest('tr');
-      const conn2Row = (await screen.findByRole('link', { name: 'Sklep główny' })).closest('tr');
+      const conn1Row = (await screen.findByRole('link', { name: /^Allegro\ —\ main/ })).closest('tr');
+      const conn2Row = (await screen.findByRole('link', { name: /^Sklep\ główny/ })).closest('tr');
       expect(conn1Row).not.toBeNull();
       expect(conn2Row).not.toBeNull();
 
@@ -490,7 +490,7 @@ describe('ChannelSalesTable', () => {
         { apiClient }
       );
 
-      const row = (await screen.findByRole('link', { name: 'Allegro — main' })).closest('tr');
+      const row = (await screen.findByRole('link', { name: /^Allegro\ —\ main/ })).closest('tr');
       expect(row).not.toBeNull();
       // One note per open category this channel has an order in — every
       // category is represented, none silently dropped.
@@ -544,7 +544,7 @@ describe('ChannelSalesTable', () => {
       { apiClient }
     );
 
-    await screen.findByRole('link', { name: 'Allegro — main' });
+    await screen.findByRole('link', { name: /^Allegro\ —\ main/ });
     // The one channel row's Net sales + AOV cells — no Total row is emitted
     // here since nothing is stamped yet (groupChannelTotalsByCurrency's own
     // rule), so exactly 2 occurrences, never a bare "PLN 0.00".
@@ -592,7 +592,7 @@ describe('ChannelSalesTable', () => {
       { apiClient }
     );
 
-    await screen.findByRole('link', { name: 'Allegro — main' });
+    await screen.findByRole('link', { name: /^Allegro\ —\ main/ });
     // Channel row + Total row both read €637.20 (one channel), so 2 occurrences.
     expect(screen.getAllByText('€637.20')).toHaveLength(2); // Net sales: 2700 * 0.236
     expect(screen.getAllByText('€25.49')).toHaveLength(2); // AOV: 108 * 0.236

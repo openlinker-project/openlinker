@@ -16,7 +16,7 @@ import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { Alert, Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, StatusBadge, Tabs, TabsContent, TimeDisplay } from '@openlinker/ui';
+import { Alert, Button, ErrorState, KeyValueList, LoadingState, NoteChip, PageLayout, PopoverCard, RawPayloadPanel, SkippedIcon, StatusBadge, Tabs, TabsContent, TimeDisplay } from '@openlinker/ui';
 import type { KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
@@ -62,6 +62,7 @@ import { OrderBuyerTaxIdValue } from '../../features/orders/components/order-buy
 import { OrderActivityTimeline } from '../../features/orders/components/order-activity-timeline';
 import { useSubjectAutomationRunsQuery } from '../../features/automation';
 import { OrderPackedControl } from '../../features/orders/components/order-packed-control';
+import { deriveWaiting } from '../../features/orders/lib/handled-in-openlinker';
 import { useFulfilmentOwnedConnectionIds } from '../../features/orders/hooks/use-fulfilment-owned-connection-ids';
 import { isFulfilmentOwnedByDestination } from '../../features/orders/lib/fulfilment-ownership';
 import { describeSalesDocumentBlockDetail } from '../../features/orders/lib/sales-document-block-detail';
@@ -716,6 +717,8 @@ export function OrderDetailPage(): ReactElement {
                 internalOrderId={internalOrderId}
                 packedAt={order.packedAt}
                 packedByUserId={order.packedByUserId}
+                handled={order.handledInOpenLinker}
+                waiting={deriveWaiting(order, ordersCopy)}
                 packedInShop={
                   order.fulfillmentRoutingSkipReason === 'own-shop-order' && !order.packedAt
                     ? {
@@ -1059,35 +1062,42 @@ export function OrderDetailPage(): ReactElement {
         </Alert>
       ) : null}
 
+      {/* #4526 - a channel the order does not apply to is fine, not news: a quiet note
+          whose panel explains it and carries the recheck, instead of a full-width banner. */}
       {notApplicableDestinations.length > 0 ? (
-        <Alert
-          tone="info"
-          title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
-          data-testid="order-not-applicable-destinations"
-        >
-          <ul className="order-detail__failed-list">
-            {notApplicableDestinations.map((status) => (
-              <li key={status.destinationConnectionId} className="order-detail__failed-row">
-                <div className="order-detail__failed-main">
-                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
-                  <span>{copy.notApplicableReason}</span>
-                </div>
-                {isRoutedOrder ? null : (
-                  <Button
-                    tone="secondary"
-                    className="button--sm"
-                    onClick={() => handleRetry(status.destinationConnectionId)}
-                    disabled={pendingDestinationId === status.destinationConnectionId}
-                  >
-                    {pendingDestinationId === status.destinationConnectionId
-                      ? copy.retrying
-                      : copy.notApplicableRecheck}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Alert>
+        <div className="order-detail__notes">
+          <NoteChip
+            label={plural(notApplicableDestinations.length, copy.notApplicableChip)}
+            data-testid="order-not-applicable-destinations"
+          >
+            <PopoverCard
+              tone="neutral"
+              icon={<SkippedIcon />}
+              title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
+              summary={copy.notApplicableReason}
+            >
+              <ul className="note-chip-rows">
+                {notApplicableDestinations.map((status) => (
+                  <li key={status.destinationConnectionId} className="note-chip-rows__row">
+                    <OrderConnectionChip connectionId={status.destinationConnectionId} />
+                    {isRoutedOrder ? null : (
+                      <Button
+                        tone="secondary"
+                        className="button--sm"
+                        onClick={() => handleRetry(status.destinationConnectionId)}
+                        disabled={pendingDestinationId === status.destinationConnectionId}
+                      >
+                        {pendingDestinationId === status.destinationConnectionId
+                          ? copy.retrying
+                          : copy.notApplicableRecheck}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PopoverCard>
+          </NoteChip>
+        </div>
       ) : null}
 
       <DestinationRoutingCallout

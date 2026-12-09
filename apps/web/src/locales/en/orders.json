@@ -1622,11 +1622,15 @@
       },
       "showAll": "Show all"
     },
-    "notApplicableDestinations": {
-      "one": "{n} destination does not apply to this order",
-      "other": "{n} destinations do not apply to this order"
+    "notApplicableChip": {
+      "one": "{n} channel skipped",
+      "other": "{n} channels skipped"
     },
-    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. After you publish these products to this shop, use Check again to create the order.",
+    "notApplicableDestinations": {
+      "one": "Not copied to {n} channel",
+      "other": "Not copied to {n} channels"
+    },
+    "notApplicableReason": "None of this order's products are in this shop, so the order is not copied there. Nothing is wrong. If you add the products, check again.",
     "notApplicableRecheck": "Check again",
     "notFound": "Order not found",
     "parseWarnings": {
@@ -2624,9 +2628,17 @@
   "packedControl": {
     "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
+    "manualHint": "OpenLinker does not pack this order. Mark it packed when you pack it yourself: it is a note on the order list and sends nothing.",
     "markPacked": "Mark packed",
+    "markPackedManual": "Mark packed manually",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
+    "oms": {
+      "boardLink": "Open packing tasks",
+      "packer": "Packer",
+      "parcels": "Parcels",
+      "stage": "Stage"
+    },
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
     "packedInShop": "You pack this order in the {connection} panel.",

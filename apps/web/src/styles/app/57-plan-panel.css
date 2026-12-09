@@ -1561,3 +1561,15 @@ button.followers-count:focus-visible {
 .list-table--fixed .order-cell,
 .list-table--fixed .order-cell__body,
 .list-table--fixed .order-cell__body > .copy-pill { max-width: 100%; }
+
+/* Packing card (#4526): the hint explains what the state means; with the OMS on, the stage reads like the bench. */
+.order-packed-control__hint { margin: 0 0 var(--space-2); color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; }
+.order-packed-control { flex-wrap: wrap; gap: var(--space-2); }
+.order-packed-control__stage { font-weight: 600; color: var(--text-primary); }
+.order-packed-control__stage--packing { color: var(--status-info-fg); }
+.detail-section > .fact-list + .order-packed-control__hint { margin-top: var(--space-2); }
+
+/* Order detail (#4526): quiet notes sit in one row under the header, not as banners. */
+.order-detail__notes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.note-chip-rows { list-style: none; margin: var(--space-3) 0 0; padding: 0 var(--space-4); display: grid; gap: var(--space-2); }
+.note-chip-rows__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

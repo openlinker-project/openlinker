@@ -215,12 +215,6 @@ describe('OrderDetailPage', () => {
       },
     };
 
-    it('derives the sync health cell from syncStatus', async () => {
-      const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
-      renderDetail(api);
-      expect(await screen.findByText('1 of 1 synced')).toBeInTheDocument();
-    });
-
     it('surfaces the tax treatment as gross for tax-inclusive totals', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
@@ -662,7 +656,7 @@ describe('OrderDetailPage', () => {
 describe('OrderDetailPage — lifecycle phase (#2310)', () => {
   afterEach(cleanup);
 
-  it('shows the phase badge beside the health badge with its waiting-on line', async () => {
+  it('shows the phase badge beside the health badge (#4526: the header keeps no waiting-on sentence)', async () => {
     const api = createMockApiClient({
       orders: {
         getById: vi.fn().mockResolvedValue({ ...sampleOrder, lifecyclePhase: 'blocked' }),
@@ -672,10 +666,9 @@ describe('OrderDetailPage — lifecycle phase (#2310)', () => {
     renderDetail(api);
 
     expect(await screen.findByText('Blocked')).toBeInTheDocument();
-    // The detail page has room for the sentence the row does not.
     expect(
-      screen.getByText('Waiting on OpenLinker - the order cannot be matched yet.'),
-    ).toBeInTheDocument();
+      screen.queryByText('Waiting on OpenLinker - the order cannot be matched yet.'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders no phase surface at all for a payload predating the field', async () => {
