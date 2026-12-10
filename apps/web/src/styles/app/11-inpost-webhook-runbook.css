@@ -84,8 +84,7 @@
   max-height: min(calc(94 * var(--ui-vh)), 880px);
 }
 
-
-   One reserved slot under the order-id field. Its minimum height fits the
+/* One reserved slot under the order-id field. Its minimum height fits the
    tallest compact result (the in-progress alert plus a short preview), so
    pasting a number never makes the dialog jump. */
 .single-order__slot {
