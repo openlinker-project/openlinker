@@ -30,7 +30,7 @@ function render(input: Partial<OrderProgressInput>): RenderedStep[] {
   const { container } = renderWithProviders(<OrderProgressLine input={{ ...base, ...input }} />);
   return Array.from(container.querySelectorAll('li')).map((li) => ({
     label: li.querySelector('.order-progress__label')?.textContent ?? '',
-    state: /--(done|current|todo)/.exec(li.className)?.[1] ?? '',
+    state: /--(done|current|todo|stopped)/.exec(li.className)?.[1] ?? '',
     detail: li.querySelector('.order-progress__detail')?.textContent ?? null,
     current: li.getAttribute('aria-current') === 'step',
   }));
@@ -86,6 +86,12 @@ describe('OrderProgressLine', () => {
   it('should keep paid done and say refunded after a refund', () => {
     const paid = render({ paymentStatus: 'refunded' }).find((s) => s.label === 'Paid');
     expect(paid).toMatchObject({ state: 'done', detail: 'Refunded' });
+  });
+
+  it('should keep the paid step and say refunded when a cash-on-delivery order is refunded', () => {
+    const steps = render({ paymentStatus: 'refunded', paymentMethod: 'cash_on_delivery' });
+    expect(steps.find((s) => s.label === 'Paid')).toMatchObject({ state: 'done', detail: 'Refunded' });
+    expect(labels(steps).at(-1)).toBe('Delivered');
   });
 
   it('should end a cancelled order on a stopped cancelled step with nothing current', () => {
