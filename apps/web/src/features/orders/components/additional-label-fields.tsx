@@ -30,9 +30,12 @@ export interface AdditionalLabelCarrierOption {
 interface AdditionalLabelFieldsProps {
   value: AdditionalLabelChoice;
   onChange: (next: AdditionalLabelChoice) => void;
-  /** Live labels of the order a second parcel goes next to. Never empty. */
+  /** Live labels of the order a second parcel goes next to. Empty only when a replacement awaits a retry. */
   labels: readonly Shipment[];
-  /** The subset a replacement may take over from (not yet delivered). */
+  /**
+   * The labels a replacement may take over from: live and not yet delivered,
+   * or cancelled by a replacement whose new label was not bought (a retry).
+   */
   replaceable: readonly Shipment[];
   carriers: readonly AdditionalLabelCarrierOption[];
   /** The parcel goes to a pickup point, so `carriers` is limited to one network. */
@@ -77,7 +80,11 @@ export function AdditionalLabelFields({
             })
           }
           options={[
-            { value: 'second-parcel', label: copy.reasons['second-parcel'] },
+            {
+              value: 'second-parcel',
+              label: copy.reasons['second-parcel'],
+              disabled: labels.length === 0,
+            },
             {
               value: 'replacement',
               label: copy.reasons.replacement,
@@ -86,9 +93,11 @@ export function AdditionalLabelFields({
           ]}
         />
         <p className="form-field__description">
-          {replace
-            ? copy.replacementNote
-            : interpolate(copy.secondParcelNote, {
+          {replace && target?.status === 'cancelled'
+            ? interpolate(copy.retryReplacementNote, { number: shortNumber(target) })
+            : replace
+              ? copy.replacementNote
+              : interpolate(copy.secondParcelNote, {
                 number: firstLabel ? shortNumber(firstLabel) : '',
               })}
         </p>

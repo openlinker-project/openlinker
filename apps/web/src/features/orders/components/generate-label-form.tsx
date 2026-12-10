@@ -98,6 +98,7 @@ import {
   type AdditionalLabelChoice,
   type AdditionalLabelCarrierOption,
 } from './additional-label-fields';
+import { replacementsAwaitingRetry } from '../lib/replacement-retry';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type GenerateLabelCopy = ResolvedCopy<Messages['orders']>['generateLabelForm'];
@@ -210,18 +211,36 @@ export function GenerateLabelForm({
       ),
     [additional],
   );
+  // A replacement whose old label was cancelled but whose new one failed can be
+  // retried: the server skips the cancel and buys onto the failed attempt.
+  const awaitingRetry = useMemo(
+    () => replacementsAwaitingRetry(additional?.shipments ?? []),
+    [additional],
+  );
   const replaceableLabels = useMemo(
-    () => liveLabels.filter((s) => s.status === 'generated' || s.status === 'dispatched'),
-    [liveLabels],
+    () => [
+      ...liveLabels.filter((s) => s.status === 'generated' || s.status === 'dispatched'),
+      ...awaitingRetry,
+    ],
+    [liveLabels, awaitingRetry],
   );
   // Set by "Buy anyway" after the carrier did not cancel the old label; read at
   // submit time, so a ref rather than state.
   const proceedIfNotCancelled = useRef(false);
-  const [additionalChoice, setAdditionalChoice] = useState<AdditionalLabelChoice>(() => ({
-    reason: 'second-parcel',
-    replacesShipmentId: null,
-    connectionId: liveLabels[0]?.connectionId ?? '',
-  }));
+  const [additionalChoice, setAdditionalChoice] = useState<AdditionalLabelChoice>(() =>
+    // With no live label left, the only thing to add is the pending replacement.
+    liveLabels.length === 0 && awaitingRetry[0]
+      ? {
+          reason: 'replacement',
+          replacesShipmentId: awaitingRetry[0].id,
+          connectionId: awaitingRetry[0].connectionId,
+        }
+      : {
+          reason: 'second-parcel',
+          replacesShipmentId: null,
+          connectionId: liveLabels[0]?.connectionId ?? '',
+        },
+  );
 
   // The carrier refused the buyer's point inside this form (#4517): the point is
 
@@ -250,7 +269,8 @@ export function GenerateLabelForm({
   // next to (or replaces): a point code belongs to one carrier's network.
   const additionalBase =
     additionalChoice.reason === 'replacement'
-      ? (liveLabels.find((s) => s.id === additionalChoice.replacesShipmentId) ?? liveLabels[0])
+      ? (replaceableLabels.find((s) => s.id === additionalChoice.replacesShipmentId) ??
+        liveLabels[0])
       : liveLabels[0];
   // A point code from the order or from the label being added to: either way
   // it belongs to one network.
@@ -643,12 +663,18 @@ export function GenerateLabelForm({
     (mutation.error.code === 'REPLACEMENT_CANCEL_FAILED' ||
       (mutation.error.code === 'ADDITIONAL_LABEL_REFUSED' &&
         mutation.error.params.refusal === 'replacement-not-supported'));
+  // A retried replacement cancels nothing: its old label already is cancelled.
+  const retryingReplacement =
+    additionalChoice.reason === 'replacement' &&
+    awaitingRetry.some((s) => s.id === additionalChoice.replacesShipmentId);
   const submitLabel =
     additional === undefined
       ? copy.submit
-      : additionalChoice.reason === 'replacement'
-        ? additionalCopy.submitReplace
-        : additionalCopy.submitSecond;
+      : retryingReplacement
+        ? additionalCopy.submitRetryReplace
+        : additionalChoice.reason === 'replacement'
+          ? additionalCopy.submitReplace
+          : additionalCopy.submitSecond;
   const carrierDetail = carrierRejectionDetail(mutation.error);
 
   return (
@@ -766,7 +792,7 @@ export function GenerateLabelForm({
           ) : null}
 
           <fieldset disabled={mutation.isPending} className="generate-label-form__fieldset">
-            {additional !== undefined && liveLabels.length > 0 ? (
+            {additional !== undefined && (liveLabels.length > 0 || awaitingRetry.length > 0) ? (
               <AdditionalLabelFields
                 value={additionalChoice}
                 onChange={(next) => {

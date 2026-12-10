@@ -713,7 +713,7 @@
       "carrierPointHint": "Paczka idzie do punktu odbioru, więc pokazujemy tylko połączenia tej samej sieci.",
       "carrierSame": "{name} (jak etykieta {number})",
       "heading": "Dodaj kolejną etykietę",
-      "oldCancelled": "Stara etykieta {number} jest już anulowana. Zamówienie nie ma teraz ważnej etykiety. Spróbuj ponownie.",
+      "oldCancelled": "Stara etykieta {number} jest już anulowana, a jej zamiennika nie kupiono. Spróbuj ponownie: starej etykiety nie anulujemy drugi raz.",
       "reasonLabel": "Po co ta etykieta",
       "reasons": {
         "replacement": "Zamiennik",
@@ -728,8 +728,10 @@
       "replaceTargetLabel": "Którą etykietę zastąpić",
       "replaceTargetOption": "{number} ({status})",
       "replacementNote": "Najpierw spróbujemy anulować starą etykietę u przewoźnika, potem wygenerujemy nową. Gdy przewoźnik odmówi, zapytamy, czy kupić nową mimo to.",
+      "retryReplacementNote": "Etykieta {number} jest już anulowana u przewoźnika, ale jej zamiennika nie kupiono. Teraz wygenerujemy tylko nową etykietę.",
       "secondParcelNote": "Nowa paczka wyjdzie obok pierwszej. Etykieta {number} zostaje bez zmian, a kanał sprzedaży dalej widzi jej numer.",
       "submitReplace": "Anuluj starą i wygeneruj nową",
+      "submitRetryReplace": "Wygeneruj zamiennik",
       "submitSecond": "Wygeneruj etykietę"
     },
     "cancel": "Anuluj",

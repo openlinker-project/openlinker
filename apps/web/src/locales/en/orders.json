@@ -661,7 +661,7 @@
       "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
       "carrierSame": "{name} (same as label {number})",
       "heading": "Add another label",
-      "oldCancelled": "The old label {number} is already cancelled. The order has no valid label now. Try again.",
+      "oldCancelled": "The old label {number} is already cancelled and its replacement was not bought. Try again: the old label is not cancelled twice.",
       "reasonLabel": "What this label is for",
       "reasons": {
         "replacement": "Replacement",
@@ -676,8 +676,10 @@
       "replaceTargetLabel": "Label to replace",
       "replaceTargetOption": "{number} ({status})",
       "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses, you are asked whether to buy the new one anyway.",
+      "retryReplacementNote": "Label {number} is already cancelled at the carrier, but its replacement was not bought. Only the new label is generated now.",
       "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
       "submitReplace": "Cancel old and generate new",
+      "submitRetryReplace": "Generate replacement",
       "submitSecond": "Generate label"
     },
     "cancel": "Cancel",
