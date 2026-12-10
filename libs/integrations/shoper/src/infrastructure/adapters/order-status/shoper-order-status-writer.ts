@@ -16,7 +16,8 @@
  *   once if the shop has none), so the panel and the buyer still see the carrier.
  *   Only when no twin can be used does it fall back to `defaults.parcelShippingId`,
  *   else the shop's first plain method. The refusal is remembered so it costs one
- *   rejected call per method, not one per dispatch.
+ *   rejected call per method, not one per dispatch. With `defaults.dispatchedStatusId`
+ *   set, the order then moves to that status, forward only (#4465).
  * - `cancelled` -> the order moves to a cancelled-type status (`PUT /orders/:id`).
  * - `in-progress` -> the order moves to an in-progress-type status.
  * - `delivered` -> unsupported: Shoper has no delivered status.
@@ -63,6 +64,7 @@ import {
 } from '../../mappers/shoper-parcel.mapper';
 import {
   pickShoperWritebackStatus,
+  planShoperDispatchedStatus,
   planShoperStatusWriteback,
 } from '../../mappers/shoper-status-writeback.mapper';
 import type { ShoperOrderReferenceProvider } from '../../shop-context/shoper-order-reference.provider';
@@ -72,6 +74,8 @@ const ORDER_ID = /^\d+$/;
 
 /** Config key named in every "no usable method" refusal, so the operator knows what to set. */
 const PARCEL_SHIPPING_KEY = 'defaults.parcelShippingId';
+
+const DISPATCHED_STATUS_KEY = 'defaults.dispatchedStatusId';
 
 const STATUS_KEY: Readonly<Record<ShoperStatusWritebackTarget, string>> = {
   cancelled: 'defaults.cancelledStatusId',
@@ -153,6 +157,81 @@ export class ShoperOrderStatusWriter implements OrderStatusWriteback {
   // ─── dispatched ────────────────────────────────────────────────────────────
 
   private async writeDispatched(
+    externalOrderId: string,
+    trackingNumber: string | undefined,
+  ): Promise<OrderWritebackResult> {
+    const result = await this.writeParcel(externalOrderId, trackingNumber);
+    return result.outcome === 'applied' ? this.applyDispatchedStatus(externalOrderId, result) : result;
+  }
+
+  /**
+   * Move the order to `defaults.dispatchedStatusId` once its parcel exists. Unset
+   * leaves the status to Shoper, which sets its own on a sent parcel. Runs after
+   * the parcel on purpose: that is when Shoper may already have moved the order,
+   * and the forward-only plan must see the status it moved it to.
+   *
+   * Never turns the dispatch into a rejection: the parcel is already in the shop,
+   * so a rejection would keep the shipment unrelayed and re-post the dispatch on
+   * every retry. A failure is reported as an `applied` write with a warning.
+   */
+  private async applyDispatchedStatus(
+    externalOrderId: string,
+    result: OrderWritebackResult,
+  ): Promise<OrderWritebackResult> {
+    const targetId = readDefaults(this.connection).dispatchedStatusId;
+    if (targetId === undefined) {
+      return result;
+    }
+    const notChanged = (reason: string): OrderWritebackResult => {
+      this.logger.warn(
+        `Shoper order ${externalOrderId} has its parcel but was not moved to status ${targetId}: ${reason} ` +
+          `(connection: ${this.connection.id})`,
+      );
+      return {
+        ...result,
+        warning: 'status-not-changed',
+        detail: `The parcel was posted, but the order was not moved to status ${targetId}: ${reason}`,
+      };
+    };
+
+    try {
+      const targetInfo = await this.reference.getStatus(String(targetId));
+      if (targetInfo === null) {
+        return notChanged(
+          'the shop does not list that status; ' +
+            `set connection config "${DISPATCHED_STATUS_KEY}" to an existing one`,
+        );
+      }
+      const order = await this.readOrder(externalOrderId);
+      if (order === null) {
+        return notChanged('the order was not found');
+      }
+      const currentId = toPositiveInt(order.status_id);
+      const currentInfo = currentId === null ? null : await this.reference.getStatus(String(currentId));
+      const plan = planShoperDispatchedStatus(
+        currentId === null || currentInfo === null ? null : { ...currentInfo, statusId: String(currentId) },
+        { ...targetInfo, statusId: String(targetId) },
+      );
+      if (plan.kind !== 'write') {
+        this.logger.debug(
+          `Shoper order ${externalOrderId} stays in status ${String(currentId)} rather than ${targetId}` +
+            `${plan.kind === 'refused' ? `: ${plan.reason}` : ''} (connection: ${this.connection.id})`,
+        );
+        return result;
+      }
+      const body: ShoperOrderStatusUpdate = { status_id: targetId };
+      await this.client.put(`/orders/${externalOrderId}`, body);
+      this.logger.log(
+        `Moved Shoper order ${externalOrderId} to status ${targetId} (dispatched) ` +
+          `(connection: ${this.connection.id})`,
+      );
+      return result;
+    } catch (error) {
+      return notChanged(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  private async writeParcel(
     externalOrderId: string,
     trackingNumber: string | undefined,
   ): Promise<OrderWritebackResult> {

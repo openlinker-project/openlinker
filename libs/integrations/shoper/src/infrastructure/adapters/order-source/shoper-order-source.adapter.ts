@@ -40,6 +40,7 @@
  * @implements {OrderSourcePort}
  * @implements {OrderStatusWriteback}
  * @implements {SourceOptionsReader}
+ * @implements {NativeOrderStatusReader} (#4465) the shop's own status ids, for a source-only connection
  * @implements {OrderFulfillmentReadback}
  * @implements {OrderFeedBootstrap} (#4265) where the feed starts for "only new orders"
  * @implements {OrderFeedDateBootstrap} (#4265) where the feed starts for "from a date"
@@ -48,6 +49,7 @@
 import type {
   IncomingOrder,
   MappingOption,
+  NativeOrderStatusReader,
   OrderFeedBootstrap,
   OrderFeedDateBootstrap,
   OrderFeedEventType,
@@ -131,6 +133,7 @@ export class ShoperOrderSourceAdapter
     OrderSourcePort,
     OrderStatusWriteback,
     SourceOptionsReader,
+    NativeOrderStatusReader,
     OrderFulfillmentReadback,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
@@ -765,6 +768,17 @@ export class ShoperOrderSourceAdapter
       value: neutral,
       label: `${NEUTRAL_STATUS_LABEL[neutral] ?? neutral} (Shoper: ${names.join(', ')})`,
     }));
+  }
+
+  // ─── NativeOrderStatusReader (#4465) ───────────────────────────────────────
+
+  /**
+   * The shop's own statuses keyed by `status_id`, the same list the order
+   * processor offers, so a connection that only sources orders can still pick
+   * the status a dispatch writeback moves the order to.
+   */
+  listNativeOrderStatuses(): Promise<MappingOption[]> {
+    return listShoperMappingOptions(this.client, 'statuses');
   }
 
   private async statusOf(row: ShoperOrderRow): Promise<ShoperOrderStatusInfo | null> {

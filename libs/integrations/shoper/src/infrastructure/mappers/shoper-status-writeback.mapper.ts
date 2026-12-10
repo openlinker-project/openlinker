@@ -70,6 +70,32 @@ export function planShoperStatusWriteback(
   return { kind: 'write' };
 }
 
+/**
+ * Whether a `dispatched` writeback moves the order to the operator's configured
+ * status (`defaults.dispatchedStatusId`, #4465). Forward only, by status `type`:
+ * an order already further along (a later type, or a type-4 closed one) is left
+ * where it is, because a parcel arriving late must not reopen or rewind it.
+ * A current status the shop does not list is written over, as above.
+ */
+export function planShoperDispatchedStatus(
+  current: ShoperOrderStatusEntry | null,
+  target: ShoperOrderStatusEntry,
+): ShoperStatusWritebackPlan {
+  if (current === null) {
+    return { kind: 'write' };
+  }
+  if (current.statusId === target.statusId) {
+    return { kind: 'already-applied' };
+  }
+  if (current.type === SHOPER_STATUS_TYPE.NotCompleted) {
+    return { kind: 'refused', reason: 'the order is already closed in the shop' };
+  }
+  if (current.type > target.type) {
+    return { kind: 'refused', reason: 'the order is already further along in the shop' };
+  }
+  return { kind: 'write' };
+}
+
 function isTargetStatus(status: ShoperOrderStatusInfo, target: ShoperStatusWritebackTarget): boolean {
   if (target === 'in-progress') {
     return status.type === SHOPER_STATUS_TYPE.InProgress;

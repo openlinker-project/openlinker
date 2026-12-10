@@ -57,8 +57,10 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import {
   isDestinationOptionsReader,
+  isNativeOrderStatusReader,
   isSourceOptionsReader,
   type DestinationOptionsReader,
+  type MappingOption,
   type OrderProcessorManagerPort,
   type OrderSourcePort,
   type SourceOptionsReader,
@@ -293,7 +295,16 @@ export class MappingOptionsController {
     connectionId: string,
     method: K
   ): Promise<MappingOptionResponseDto[]> {
-    const partnerConnectionId = await this.resolvePartnerConnectionId(connectionId, 'destination');
+    // ConnectionPort.get throws ConnectionNotFoundException for unknown ids;
+    // that propagates through Nest as a 404 - existing behaviour.
+    const url = await this.connectionPort.get(connectionId);
+    if (method === 'listOrderStatuses') {
+      const native = await this.readNativeOrderStatuses(url);
+      if (native !== null) {
+        return native;
+      }
+    }
+    const partnerConnectionId = await this.resolvePartnerConnectionId(url, 'destination');
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderProcessorManagerPort>(
       partnerConnectionId,
       'OrderProcessorManager'
@@ -317,7 +328,8 @@ export class MappingOptionsController {
     connectionId: string,
     method: K
   ): Promise<MappingOptionResponseDto[]> {
-    const partnerConnectionId = await this.resolvePartnerConnectionId(connectionId, 'source');
+    const url = await this.connectionPort.get(connectionId);
+    const partnerConnectionId = await this.resolvePartnerConnectionId(url, 'source');
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
       partnerConnectionId,
       'OrderSource'
@@ -346,20 +358,15 @@ export class MappingOptionsController {
    * |---------------------------|-------------|-----------------------------------------------------|
    * | has pairing key (source)  | source      | URL connection (must advertise OrderSource)         |
    * | has pairing key (source)  | destination | the paired master from the pairing key              |
-   * | no pairing key (master)   | source      | the single active OrderSource paired at the URL id  |
+   * | no pairing key (master)   | source      | the single active OrderSource paired at the URL id, |
+   * |                           |             | else the URL connection when it has OrderSource on  |
    * | no pairing key (master)   | destination | URL connection (must advertise OrderProcessorManager) |
    *
    * Throws `BadRequestException` (NOT 501/404) for "no partner configured",
    * "ambiguous partner", and "capability missing" — operator-input issues, not
    * server faults; the FE alert should point at the connection-edit page.
    */
-  private async resolvePartnerConnectionId(
-    urlConnectionId: string,
-    side: ResolvedSide
-  ): Promise<string> {
-    // ConnectionPort.get throws ConnectionNotFoundException for unknown ids;
-    // that propagates through Nest as a 404 — existing behaviour.
-    const url = await this.connectionPort.get(urlConnectionId);
+  private async resolvePartnerConnectionId(url: Connection, side: ResolvedSide): Promise<string> {
     const pairedMasterId = readMasterCatalogConnectionId(url);
 
     if (side === 'source') {
@@ -384,6 +391,11 @@ export class MappingOptionsController {
         }
       }
       if (paired.length === 0) {
+        // A shop that only sources its own orders (a Shoper connection with no
+        // master, #4465) has no partner to point at: it is its own source.
+        if (url.enabledCapabilities.includes(SOURCE_CAPABILITY)) {
+          return url.id;
+        }
         throw codedHttpError(
           HttpStatus.BAD_REQUEST,
           'MAPPING_SOURCE_NOT_PAIRED',
@@ -413,6 +425,30 @@ export class MappingOptionsController {
     // No pairing key — the URL connection must itself be the destination.
     await this.assertAdvertisesCapability(url, DESTINATION_CAPABILITY);
     return url.id;
+  }
+
+  /**
+   * The shop's own order statuses for a connection that only SOURCES orders
+   * (#4465): with no pairing key and OrderProcessorManager not enabled there is
+   * no destination adapter to ask, yet the operator still picks a native status
+   * for the source-side writeback (Shoper's `defaults.dispatchedStatusId`).
+   * `NativeOrderStatusReader` is guard-only, so it is reached by narrowing the
+   * dispatched OrderSource adapter. Null means "take the ordinary route", which
+   * keeps every other connection's behaviour, errors included, unchanged.
+   */
+  private async readNativeOrderStatuses(url: Connection): Promise<MappingOption[] | null> {
+    if (
+      readMasterCatalogConnectionId(url) ||
+      url.enabledCapabilities.includes(DESTINATION_CAPABILITY) ||
+      !url.enabledCapabilities.includes(SOURCE_CAPABILITY)
+    ) {
+      return null;
+    }
+    const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
+      url.id,
+      SOURCE_CAPABILITY
+    );
+    return isNativeOrderStatusReader(adapter) ? adapter.listNativeOrderStatuses() : null;
   }
 
   /**

@@ -423,6 +423,94 @@ describe('ShoperOrderStatusWriter', () => {
       ).resolves.toEqual({ outcome: 'rejected', detail: 'Shoper order 10 not found' });
       expect(h.post).not.toHaveBeenCalled();
     });
+
+    describe('defaults.dispatchedStatusId', () => {
+      const dispatch = { type: 'dispatched', externalOrderId: '10', trackingNumber: 'T1' } as const;
+      const statusPuts = (put: jest.Mock): unknown[] =>
+        (put.mock.calls as Array<[string, unknown]>)
+          .filter(([path]) => path === '/orders/10')
+          .map(([, body]) => body);
+
+      it('should leave the order status alone when no dispatched status is configured', async () => {
+        const h = setup();
+
+        await expect(h.writer.write(dispatch)).resolves.toEqual({ outcome: 'applied' });
+
+        expect(statusPuts(h.put)).toEqual([]);
+      });
+
+      it('should move the order to the configured status after posting the parcel', async () => {
+        const h = setup({ config: { defaults: { dispatchedStatusId: '7' } } });
+
+        await expect(h.writer.write(dispatch)).resolves.toEqual({ outcome: 'applied' });
+
+        expect(h.post).toHaveBeenCalledWith('/parcels', expect.anything());
+        expect(statusPuts(h.put)).toEqual([{ status_id: 7 }]);
+      });
+
+      it('should move the order also when its parcel was already in the shop', async () => {
+        const h = setup({
+          parcels: [{ parcel_id: '5', order_id: '10', shipping_code: 'T1' }],
+          config: { defaults: { dispatchedStatusId: 7 } },
+        });
+
+        await expect(h.writer.write(dispatch)).resolves.toEqual({ outcome: 'applied' });
+
+        expect(h.post).not.toHaveBeenCalled();
+        expect(statusPuts(h.put)).toEqual([{ status_id: 7 }]);
+      });
+
+      it.each([
+        ['a closed order', '10', '7'],
+        ['an order further along than the target', '7', '4'],
+        ['an order already in the target status', '7', '7'],
+      ])('should not move %s', async (_label, current, target) => {
+        const h = setup({
+          order: { order_id: '10', shipping_id: '1', status_id: current },
+          config: { defaults: { dispatchedStatusId: target } },
+        });
+
+        await expect(h.writer.write(dispatch)).resolves.toEqual({ outcome: 'applied' });
+
+        expect(statusPuts(h.put)).toEqual([]);
+      });
+
+      it('should answer applied with a warning when the shop does not list the configured status', async () => {
+        const h = setup({ config: { defaults: { dispatchedStatusId: 99 } } });
+
+        const result = await h.writer.write(dispatch);
+
+        expect(result).toEqual({
+          outcome: 'applied',
+          warning: 'status-not-changed',
+          detail: expect.stringContaining('defaults.dispatchedStatusId'),
+        });
+        expect(h.post).toHaveBeenCalledTimes(1);
+        expect(statusPuts(h.put)).toEqual([]);
+      });
+
+      it('should answer applied with a warning, not rejected, when the status write fails', async () => {
+        const h = setup({ config: { defaults: { dispatchedStatusId: 7 } } });
+        h.put.mockRejectedValueOnce(new ShoperApiError(400, 'invalid_request', 'Nie znaleziono wartości'));
+
+        await expect(h.writer.write(dispatch)).resolves.toEqual({
+          outcome: 'applied',
+          warning: 'status-not-changed',
+          detail: expect.stringContaining('Nie znaleziono wartości'),
+        });
+      });
+
+      it('should not touch the status when the parcel write is rejected', async () => {
+        const h = setup({
+          parcels: [{ parcel_id: '5', order_id: '10', shipping_code: 'OTHER' }],
+          config: { defaults: { dispatchedStatusId: 7 } },
+        });
+
+        await expect(h.writer.write(dispatch)).resolves.toMatchObject({ outcome: 'rejected' });
+
+        expect(statusPuts(h.put)).toEqual([]);
+      });
+    });
   });
 
   describe('cancelled', () => {
