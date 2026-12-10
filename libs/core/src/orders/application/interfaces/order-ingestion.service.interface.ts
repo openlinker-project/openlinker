@@ -80,8 +80,12 @@ export interface SendOrderToPackingOptions {
    * The operator confirms they will not pack this order in the shop that
    * already has it (#4463). Lifts ONLY the `mirrored-before-routing` skip, the
    * guard against a second shipment: every other skip and refusal still applies.
+   * A taken-over order publishes no hold and enqueues no sale decrement: the
+   * shop's own order flow already lowered its stock.
    */
   readonly takeOverFromShop?: boolean;
+  /** Who asked; logged when the take-over lifts the guard. */
+  readonly actorUserId?: string;
 }
 
 export interface IOrderIngestionService {

@@ -5681,6 +5681,46 @@ describe('OrderIngestionService', () => {
       expect(routingCommit.route).toHaveBeenCalledTimes(1);
     });
 
+    it('should not lower the shop\'s stock again when the operator takes the order over', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue(
+        readyRecord({
+          syncStatus: [{ connectionId: 'dest-1', status: 'synced', externalOrderId: '9' }],
+        }) as never
+      );
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await service.sendOrderToPacking('ol_order_74', {
+        takeOverFromShop: true,
+        actorUserId: 'user-7',
+      });
+
+      // The shop's own order flow already lowered its stock for this order.
+      const enqueuedTypes = jobQueue.enqueue.mock.calls.map(([r]) => r.type);
+      expect(enqueuedTypes).not.toContain('inventory.saleDecrement');
+      expect(enqueuedTypes).toContain('fulfillment.work.dispatch');
+      expect(promote()).not.toHaveBeenCalled();
+      expect(reservationService.reserveForOrder).not.toHaveBeenCalled();
+    });
+
+    it('should lower the product master\'s stock for an order no shop has yet', async () => {
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await service.sendOrderToPacking('ol_order_74', { takeOverFromShop: true });
+
+      // Nothing to take over: the flag is a no-op and the decrement still runs.
+      expect(jobQueue.enqueue.mock.calls.map(([r]) => r.type)).toContain(
+        'inventory.saleDecrement'
+      );
+    });
+
     it('should report already-routed and create nothing when the order already has work', async () => {
       routingCommit.route.mockResolvedValue({ status: 'skipped', reason: 'already-routed' });
 

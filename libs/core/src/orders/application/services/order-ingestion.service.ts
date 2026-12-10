@@ -1725,12 +1725,14 @@ export class OrderIngestionService implements IOrderIngestionService {
     // record instead of the incoming order: `syncStatus` says whether a product
     // master already has the order, which is what keeps this from shipping it twice.
     const fulfillmentRouting = this.memoizeFulfillmentRouting(order, connectionId);
+    const mirroredBeforeRouting = isOrderMirroredBeforeRouting(record.syncStatus);
+    // The operator's explicit take-over lifts this one guard and no other.
+    const takenOverFromShop = mirroredBeforeRouting && options.takeOverFromShop === true;
     const target = await this.resolveRoutingTarget(
       order.id,
       connectionId,
       fulfillmentRouting,
-      // The operator's explicit take-over lifts this one guard and no other.
-      isOrderMirroredBeforeRouting(record.syncStatus) && options.takeOverFromShop !== true,
+      mirroredBeforeRouting && !takenOverFromShop,
       isOrderFulfilledBySource(order)
     );
 
@@ -1756,6 +1758,14 @@ export class OrderIngestionService implements IOrderIngestionService {
       }
     }
 
+    if (takenOverFromShop) {
+      // A deliberate override of the guard against shipping twice: keep who did it.
+      this.logger.warn(
+        `Order ${order.id} taken over from the shop it was mirrored to, by user ` +
+          `${options.actorUserId ?? 'unknown'}: OpenLinker packs it, the shop must not.`
+      );
+    }
+
     // OpenLinker now executes this order, so its holds must promise its units -
     // BEFORE the intercept, for ingestion's reason: the intercept enqueues the
     // sale decrement, and a hold created after it could outlive its own consume.
@@ -1763,28 +1773,33 @@ export class OrderIngestionService implements IOrderIngestionService {
     // that hold NOTHING get a new `published` hold: the reserve keys on the
     // position, so a line held on a position that has since gone stale would
     // otherwise be held twice. Both best-effort, as on ingestion.
-    let heldLineIds: ReadonlySet<string> | null = null;
-    try {
-      const promotion = await this.reservationService.promoteToPublishedForOrder(order.id);
-      heldLineIds = new Set(promotion.heldOrderLineIds);
-    } catch (error) {
-      this.logger.warn(
-        `Could not count the holds of order ${order.id} as promised after sending it to ` +
-          `packing: ${error instanceof Error ? error.name : 'UnknownError'}`
-      );
-    }
-    // Unknown which lines already hold: reserve nothing rather than risk a double hold.
-    if (heldLineIds !== null) {
-      const known = heldLineIds;
-      await this.reserveOrderInventory(
-        order,
-        record.physicalItems.filter((item) => !known.has(item.id)),
-        connectionId,
-        fulfillmentRouting,
-        false,
-        true,
-        false
-      );
+    // A taken-over order is already in the shop, whose own order flow lowered its
+    // stock: a published hold would subtract those units from what we promise a
+    // second time, so its holds stay as ingestion recorded them.
+    if (!takenOverFromShop) {
+      let heldLineIds: ReadonlySet<string> | null = null;
+      try {
+        const promotion = await this.reservationService.promoteToPublishedForOrder(order.id);
+        heldLineIds = new Set(promotion.heldOrderLineIds);
+      } catch (error) {
+        this.logger.warn(
+          `Could not count the holds of order ${order.id} as promised after sending it to ` +
+            `packing: ${error instanceof Error ? error.name : 'UnknownError'}`
+        );
+      }
+      // Unknown which lines already hold: reserve nothing rather than risk a double hold.
+      if (heldLineIds !== null) {
+        const known = heldLineIds;
+        await this.reserveOrderInventory(
+          order,
+          record.physicalItems.filter((item) => !known.has(item.id)),
+          connectionId,
+          fulfillmentRouting,
+          false,
+          true,
+          false
+        );
+      }
     }
 
     const routing = await this.interceptFulfillmentRouting(
@@ -1792,7 +1807,9 @@ export class OrderIngestionService implements IOrderIngestionService {
       connectionId,
       record.shippingAddressHash ?? null,
       target,
-      record.physicalItems
+      record.physicalItems,
+      // Same reason as the holds: the shop already lowered its stock for this order.
+      !takenOverFromShop
     );
     await this.persistFulfillmentOutcome(order.id, routing);
 
@@ -1990,7 +2007,8 @@ export class OrderIngestionService implements IOrderIngestionService {
     connectionId: string,
     shippingAddressHash: string | null,
     target: RoutingTarget,
-    physicalItems: readonly Order['items'][number][]
+    physicalItems: readonly Order['items'][number][],
+    lowerMasterStock = true
   ): Promise<FulfillmentInterceptOutcome> {
     try {
       switch (target.kind) {
@@ -2073,7 +2091,9 @@ export class OrderIngestionService implements IOrderIngestionService {
       await this.enqueueRoutedDispatchJobs(order.id, outcome);
       // #3453 — a routed order is never created in the product master, so its
       // stock must be lowered there by OpenLinker. Same never-throws contract.
-      await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
+      if (lowerMasterStock) {
+        await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
+      }
 
       return {
         ...this.toInterceptOutcome(order.id, outcome),
