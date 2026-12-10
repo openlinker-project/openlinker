@@ -781,7 +781,8 @@
 .channel-shipping .routing-split,
 .channel-shipping .mapping-pair { margin-bottom: 0; }
 .channel-shipping__foot { display: flex; justify-content: flex-end; }
-.source-shipping > p:last-child { font-size: 0.875rem; color: var(--text-secondary); }
+/* Plain, not muted: methods left to the shop are work still to do. */
+.source-shipping__rest { font-size: 0.875rem; color: var(--text-primary); }
 .ships-for { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
 .ships-for__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
 .ships-for__row + .ships-for__row { border-top: 1px solid var(--border-subtle); }
