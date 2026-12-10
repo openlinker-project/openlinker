@@ -65,7 +65,9 @@ export function OrderProgressLine({ input }: { input: OrderProgressInput }): Rea
   const delivered = parcels.length > 0 && deliveredCount === parcels.length;
   const labelOnly = !shipped && parcels.includes('generated');
   const labelFailed = parcels.length === 0 && input.shipmentStatuses.includes('failed');
-  const cod = input.paymentStatus === 'cod' || input.paymentMethod === 'cash_on_delivery';
+  // A refund outranks the COD join: the Paid step must stay to say "Refunded".
+  const cod = input.paymentStatus !== 'refunded'
+    && (input.paymentStatus === 'cod' || input.paymentMethod === 'cash_on_delivery');
 
   const steps: Step[] = [
     { key: 'placed', label: copy.placed, done: input.placedAt !== null, detail: input.placedAt ? dateOf(input.placedAt) : null },
