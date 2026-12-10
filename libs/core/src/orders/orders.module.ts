@@ -26,6 +26,7 @@ import { OrderFxStampService } from './application/services/order-fx-stamp.servi
 import { OrderFxRestatementService } from './application/services/order-fx-restatement.service';
 import { OrderFxReadService } from './application/services/order-fx-read.service';
 import { OrderDestinationRetryService } from './application/services/order-destination-retry.service';
+import { SourceOrderFetchService } from './application/services/source-order-fetch.service';
 import { OrderProvisioningResumeService } from './application/services/order-provisioning-resume.service';
 import { OrderRoutingRetryService } from './application/services/order-routing-retry.service';
 import { InvoiceMarketplaceUploadService } from './application/services/invoice-marketplace-upload.service';
@@ -87,6 +88,7 @@ import {
   ORDER_FX_RESTATEMENT_SERVICE_TOKEN,
   ORDER_FX_STAMP_SERVICE_TOKEN,
   ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
+  SOURCE_ORDER_FETCH_SERVICE_TOKEN,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   ORDER_ROUTING_RETRY_SERVICE_TOKEN,
   INVOICE_MARKETPLACE_UPLOAD_REPOSITORY_TOKEN,
@@ -246,6 +248,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderFxStampService,
     OrderFxRestatementService,
     OrderDestinationRetryService,
+    SourceOrderFetchService,
     OrderProvisioningResumeService,
     OrderLifecycleRelayService,
     PaymentWritebackService,
@@ -309,6 +312,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
       useExisting: OrderDestinationRetryService,
+    },
+    {
+      provide: SOURCE_ORDER_FETCH_SERVICE_TOKEN,
+      useExisting: SourceOrderFetchService,
     },
     {
       // #2341 — beside the retry service because it takes the same seams
@@ -528,6 +535,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     ORDER_FX_STAMP_SERVICE_TOKEN,
     ORDER_FX_RESTATEMENT_SERVICE_TOKEN,
     ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
+    SOURCE_ORDER_FETCH_SERVICE_TOKEN,
     ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
     // Exported for the worker's inventory propagation handler (#3558).
     ORDER_ROUTING_RETRY_SERVICE_TOKEN,

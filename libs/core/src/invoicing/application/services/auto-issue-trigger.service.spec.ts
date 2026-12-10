@@ -161,6 +161,7 @@ describe('AutoIssueTriggerService', () => {
       requeueStuckJobs: jest.fn().mockResolvedValue(0),
       pruneTerminalJobs: jest.fn().mockResolvedValue(0),
       findLastSucceededJob: jest.fn().mockResolvedValue(null),
+      findActiveJobByPayloadValue: jest.fn().mockResolvedValue(null),
       findEnabledPollTask: jest.fn().mockReturnValue(null),
       findEnabledTaskByJobType: jest.fn().mockReturnValue(null),
     };

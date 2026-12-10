@@ -844,6 +844,16 @@ export interface BuildContribution {
  * Sibling to `BuildContribution` on the same plugin object — a plugin
  * representing a platform sets both.
  */
+/** How a platform names the order id an operator pastes (#4458). */
+export interface OrderReferenceCopy {
+  /** Field label, e.g. "Order ID in Allegro". */
+  label: string;
+  /** A short example of the id, shown as the placeholder. */
+  example: string;
+  /** Where the id is found, or which other number is accepted too. */
+  hint: string;
+}
+
 export interface PlatformContribution {
   /** Human-readable display name (dropdown labels, etc.). */
   displayName: string;
@@ -889,6 +899,12 @@ export interface PlatformContribution {
    * `setupCard.description`). Omitted, the generic "Update credentials" is used.
    */
   reauthActionLabel?: string;
+  /**
+   * Sync dialog, "One order": how this platform names the id to paste, an
+   * example, and where to find it (#4458). Resolved in the operator's language
+   * (getters, like `reauthActionLabel`). Omitted, a generic label is used.
+   */
+  orderReference?: OrderReferenceCopy;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
   /**

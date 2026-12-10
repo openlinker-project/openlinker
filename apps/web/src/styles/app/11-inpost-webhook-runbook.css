@@ -77,6 +77,133 @@
   color: var(--text-secondary);
 }
 
+/* ── Sync dialog, "One order" (#4458) ──
+   One reserved slot under the order-id field. Its minimum height fits the
+   tallest compact result (the in-progress alert plus a short preview), so
+   pasting a number never makes the dialog jump. */
+.single-order__slot {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-height: 196px;
+}
+
+.single-order__hint {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-surface);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.single-order__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.single-order__spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  animation: button-spinner-rotate 0.8s linear infinite;
+}
+
+.source-order-preview {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+
+.source-order-preview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+}
+
+.source-order-preview__meta,
+.source-order-preview__outcome {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.source-order-preview__outcome {
+  color: var(--text-primary);
+}
+
+.source-order-preview__lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+
+.source-order-preview__lines li {
+  display: grid;
+  grid-template-columns: auto 36px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.source-order-preview__qty,
+.source-order-preview__lines .source-order-preview__more {
+  color: var(--text-secondary);
+}
+
+.source-order-preview__lines .source-order-preview__more {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.source-order-preview__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-order-preview__num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.source-order-preview__total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.source-order-preview__total > span:first-child {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .single-order__spin {
+    animation: none;
+  }
+}
+
 /* ── Connection sync-status panel (#2615) ── */
 .connection-sync-status__headline {
   margin: var(--space-2) 0 0;

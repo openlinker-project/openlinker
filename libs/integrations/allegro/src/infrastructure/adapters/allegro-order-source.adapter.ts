@@ -12,6 +12,7 @@
 
 import type {
   OrderFeedBootstrap,
+  OrderReferenceResolver,
   OrderWindowReader,
   OrderWindowInput,
   OrderWindowPage,
@@ -148,6 +149,9 @@ const DETERMINISTIC_DECLINE_REFUSAL_STATUSES: readonly number[] = [400, 404, 409
  * `OrderIngestionService` against the `IncomingOrder` payload, so the adapter
  * does not need the identifier-mapping port itself.
  */
+/** Allegro checkout-form and payment ids are both RFC 4122 UUIDs. */
+const ALLEGRO_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class AllegroOrderSourceAdapter
   implements
     OrderSourcePort,
@@ -160,7 +164,8 @@ export class AllegroOrderSourceAdapter
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
     OrderFeedBootstrap,
-    OrderWindowReader
+    OrderWindowReader,
+    OrderReferenceResolver
 {
   private readonly logger = new Logger(AllegroOrderSourceAdapter.name);
 
@@ -552,6 +557,45 @@ export class AllegroOrderSourceAdapter
    * source reachable here, so none is enforced; an Allegro rejection surfaces
    * as the thrown API error.
    */
+  /**
+   * Resolve what an operator pasted to a checkout-form id (#4458). The number a
+   * buyer sees on Allegro's "Dziękujemy" page is the PAYMENT id, while every
+   * order read is addressed by the checkout-form id; both are UUIDs, so the
+   * value is tried as an order first and then looked up by `payment.id`.
+   *
+   * Returns null only on Allegro's own "no such order" (404/400 on the direct
+   * read, an empty list on the payment lookup). Anything else propagates, so
+   * core reports "could not check" rather than "not found". One payment that
+   * covers several checkout forms is also null: the reference does not name
+   * one order, and guessing would fetch the wrong one.
+   *
+   * The direct read is repeated by `getOrder` right after; one extra GET on an
+   * operator click is cheaper than a second, cache-shaped seam.
+   */
+  async resolveExternalOrderId(reference: string): Promise<string | null> {
+    const id = reference.trim();
+    if (!ALLEGRO_UUID_PATTERN.test(id)) {
+      return null;
+    }
+    try {
+      await this.httpClient.get(`/order/checkout-forms/${id}`);
+      return id;
+    } catch (error) {
+      const notAnOrder =
+        error instanceof AllegroApiException &&
+        (error.statusCode === 404 || error.statusCode === 400);
+      if (!notAnOrder) {
+        throw error;
+      }
+    }
+    const response = await this.httpClient.get<AllegroCheckoutFormsResponse>(
+      '/order/checkout-forms',
+      { queryParams: { 'payment.id': id, limit: 2 } }
+    );
+    const forms = response.data.checkoutForms ?? [];
+    return forms.length === 1 ? forms[0].id : null;
+  }
+
   async listOrdersInWindow(input: OrderWindowInput): Promise<OrderWindowPage> {
     const limit = Math.min(Math.max(1, input.limit), ALLEGRO_CHECKOUT_FORMS_MAX_LIMIT);
     const { offset, upperBound } = parseWindowCursor(input.cursor);
