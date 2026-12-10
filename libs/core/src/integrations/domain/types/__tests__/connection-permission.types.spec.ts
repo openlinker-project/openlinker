@@ -46,6 +46,14 @@ describe('buildPermissionReport', () => {
     expect(asked).toEqual(['products', 'config']);
   });
 
+  it('should report capability-scoped permissions as optional when the connection records no capabilities', () => {
+    for (const enabled of [undefined, []]) {
+      const report = buildPermissionReport(REQUIRED, enabled, () => false);
+      expect(report.missing.map((m) => m.code)).toEqual(['config']);
+      expect(report.optional.map((m) => m.code)).toEqual(['orders', 'payments', 'products', 'all_orders']);
+    }
+  });
+
   it('should carry the unchecked list through when the platform cannot check something', () => {
     const report = buildPermissionReport(REQUIRED, ['OrderSource'], () => true, [{ kind: 'write-access' }]);
     expect(report.unchecked).toEqual([{ kind: 'write-access' }]);

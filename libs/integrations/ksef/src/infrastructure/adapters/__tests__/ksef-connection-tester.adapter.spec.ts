@@ -199,7 +199,7 @@ describe('KsefConnectionTesterAdapter', () => {
       it('should fail with missing-permissions naming each one when the token lacks both', async () => {
         const get = jest.fn().mockResolvedValue({ data: { requestedPermissions: [perm('CredentialsRead')] } });
 
-        const result = await withClient({ get }).test(connection(), tokenCreds);
+        const result = await withClient({ get }).test(connection({ enabledCapabilities: ['Invoicing'] }), tokenCreds);
 
         expect(result.success).toBe(false);
         expect(result.outcome).toBe('missing-permissions');
@@ -213,7 +213,7 @@ describe('KsefConnectionTesterAdapter', () => {
       it('should fail when only InvoiceRead is missing', async () => {
         const get = jest.fn().mockResolvedValue({ data: { requestedPermissions: [perm('InvoiceWrite')] } });
 
-        const result = await withClient({ get }).test(connection(), tokenCreds);
+        const result = await withClient({ get }).test(connection({ enabledCapabilities: ['Invoicing'] }), tokenCreds);
 
         expect(result.outcome).toBe('missing-permissions');
         expect(result.permissions?.missing.map((m) => m.code)).toEqual(['InvoiceRead']);

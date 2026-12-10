@@ -182,7 +182,10 @@ describe('WooCommerceConnectionTesterAdapter', () => {
           },
         },
       });
-      const result = await adapter.test(makeConnection(), makeCredentialsResolver());
+      const result = await adapter.test(
+        makeConnection(SITE_URL, ['OrderProcessorManager']),
+        makeCredentialsResolver(),
+      );
       expect(result.success).toBe(false);
       expect(result.outcome).toBe('missing-permissions');
       expect(result.permissions?.missing.map((m) => m.code).sort()).toEqual(['customers', 'orders']);

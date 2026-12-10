@@ -101,7 +101,10 @@ export function selectRequiredPermissions(
 /**
  * Splits the applicable requirements by what the platform reported granted.
  * `isGranted` answers for one permission; it is never called for a
- * requirement that does not apply.
+ * requirement that does not apply. With no capabilities recorded, a
+ * capability-scoped permission is only `optional`: the connection may not use
+ * that capability, so a legacy order-only connection must not fail on offer
+ * scopes it never touches. An always-needed one still fails.
  */
 export function buildPermissionReport(
   required: readonly RequiredPermission[],
@@ -111,10 +114,12 @@ export function buildPermissionReport(
 ): ConnectionPermissionReport {
   const missing: PermissionFinding[] = [];
   const optional: PermissionFinding[] = [];
+  const capabilitiesUnknown = enabledCapabilities === undefined || enabledCapabilities.length === 0;
   for (const p of selectRequiredPermissions(required, enabledCapabilities)) {
     if (isGranted(p)) continue;
     const finding = toFinding(p, enabledCapabilities);
-    (p.optional === true ? optional : missing).push(finding);
+    const isOptional = p.optional === true || (capabilitiesUnknown && p.capabilities.length > 0);
+    (isOptional ? optional : missing).push(finding);
   }
   return { missing, optional, unchecked: [...unchecked] };
 }

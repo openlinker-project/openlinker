@@ -138,7 +138,7 @@ describe('AmazonConnectionTesterAdapter', () => {
       '/fba/': denied,
     });
     const result = await new AmazonConnectionTesterAdapter(http).test(
-      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }, ['OfferManager', 'FulfillmentExecutor']),
       resolver(uniqueCredentials()),
     );
 
