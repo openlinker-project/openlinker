@@ -72,7 +72,7 @@ describe('BulkSendToPackingDialog (#4463)', () => {
     );
     await user.click(screen.getByTestId('orders-bulk-packing-submit'));
 
-    await waitFor(() => { expect(call).toHaveBeenCalledWith(['a', 'b', 'c']); });
+    await waitFor(() => { expect(call).toHaveBeenCalledWith(['a', 'b', 'c'], {}); });
     const results = await screen.findByTestId('orders-bulk-packing-results');
     expect(screen.getAllByTestId('orders-bulk-result-row')).toHaveLength(4);
     expect(results).toHaveTextContent('Sent');
@@ -81,6 +81,22 @@ describe('BulkSendToPackingDialog (#4463)', () => {
     expect(results).toHaveTextContent('Waiting for stock');
     expect(results).toHaveTextContent('Already shipped');
     expect(screen.getByText('Sent 1 of 4 orders')).toBeInTheDocument();
+  });
+
+  it('should take over the orders their shop already has only when ticked', async () => {
+    const call = renderDialog(
+      [order('a')],
+      vi.fn().mockResolvedValue({
+        total: 1, routed: 1, alreadyRouted: 0, held: 0, skipped: 0, refused: 0, notFound: 0, failed: 0,
+        results: [{ orderId: 'a', outcome: 'routed', workIds: ['w1'] }],
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('orders-bulk-packing-takeover'));
+    await user.click(screen.getByTestId('orders-bulk-packing-submit'));
+
+    await waitFor(() => { expect(call).toHaveBeenCalledWith(['a'], { takeOverFromShop: true }); });
   });
 
   it('should disable the action when every selected order already shipped', () => {

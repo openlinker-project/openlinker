@@ -9,6 +9,7 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsOptional } from 'class-validator';
+import { BulkOrderIdsRequestDto } from './bulk-order-actions.dto';
 import type { SendOrderToPackingOutcome as SendOrderToPackingServiceOutcome } from '../../application/interfaces/send-order-to-packing.service.interface';
 
 export const SendOrderToPackingOutcomeValues = [
@@ -67,6 +68,17 @@ export class SendOrderToPackingResultDto {
     description: 'Names of the locations the work went to, for `routed`; empty when none could be read.',
   })
   locationNames?: string[];
+}
+
+export class BulkSendOrdersToPackingRequestDto extends BulkOrderIdsRequestDto {
+  @ApiPropertyOptional({
+    description:
+      'Take over every selected order its shop already has: lifts only the ' +
+      '`mirrored-before-routing` skip, for the whole batch.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  takeOverFromShop?: boolean;
 }
 
 export class BulkSendOrdersToPackingResponseDto {

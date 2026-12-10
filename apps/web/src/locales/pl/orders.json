@@ -276,6 +276,8 @@
         "other": "Przekaż {n} zamówienia"
       },
       "submitting": "Przekazywanie…",
+      "takeOverHelp": "Zaznacz tylko, jeśli nie spakujesz ich w sklepie. Inaczej paczka wyjdzie dwa razy.",
+      "takeOverLabel": "Przejmij też zamówienia, które są już w sklepie",
       "title": {
         "few": "Przekazać {n} zamówienia do pakowania?",
         "many": "Przekazać {n} zamówień do pakowania?",

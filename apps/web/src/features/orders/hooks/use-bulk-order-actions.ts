@@ -53,12 +53,13 @@ export function useBulkMarkBuyerNoteReadMutation(): UseMutationResult<
 export function useBulkSendToPackingMutation(): UseMutationResult<
   BulkSendOrdersToPackingResult,
   Error,
-  string[]
+  { orderIds: string[]; takeOverFromShop: boolean }
 > {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (orderIds) => apiClient.orders.bulkSendToPacking(orderIds),
+    mutationFn: ({ orderIds, takeOverFromShop }) =>
+      apiClient.orders.bulkSendToPacking(orderIds, takeOverFromShop ? { takeOverFromShop } : {}),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
     },

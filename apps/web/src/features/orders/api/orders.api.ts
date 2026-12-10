@@ -104,7 +104,10 @@ export interface OrdersApi {
     options?: { takeOverFromShop?: boolean },
   ) => Promise<SendOrderToPackingResult>;
   /** The same, for many orders; per-row outcomes, never all-or-nothing (#4463). */
-  bulkSendToPacking: (orderIds: string[]) => Promise<BulkSendOrdersToPackingResult>;
+  bulkSendToPacking: (
+    orderIds: string[],
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<BulkSendOrdersToPackingResult>;
   /** Queue the payment writes again for these orders (#3963). */
   retryPaymentWriteback: (internalOrderIds: string[]) => Promise<PaymentWritebackRetryResult>;
   /** The operator updated the payment in the shop by hand (#3963). */
@@ -452,10 +455,10 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         { method: 'POST', body: JSON.stringify(options) },
       );
     },
-    bulkSendToPacking(orderIds): Promise<BulkSendOrdersToPackingResult> {
+    bulkSendToPacking(orderIds, options = {}): Promise<BulkSendOrdersToPackingResult> {
       return request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
         method: 'POST',
-        body: JSON.stringify({ orderIds }),
+        body: JSON.stringify({ orderIds, ...options }),
       });
     },
     markPacked(internalOrderId): Promise<OrderRecord> {

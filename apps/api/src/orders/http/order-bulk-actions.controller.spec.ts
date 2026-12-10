@@ -280,6 +280,16 @@ describe('OrderBulkActionsController (#3545)', () => {
         failed: 1,
       });
       expect(ingestion.send).toHaveBeenCalledTimes(7);
+      expect(ingestion.send).toHaveBeenCalledWith('a', { takeOverFromShop: false });
+    });
+
+    it('should pass a batch take-over to every order', async () => {
+      ingestion.send.mockResolvedValue({ status: 'already-routed' });
+
+      await controller.bulkSendToPacking({ orderIds: ['a', 'b'], takeOverFromShop: true });
+
+      expect(ingestion.send).toHaveBeenNthCalledWith(1, 'a', { takeOverFromShop: true });
+      expect(ingestion.send).toHaveBeenNthCalledWith(2, 'b', { takeOverFromShop: true });
     });
   });
 

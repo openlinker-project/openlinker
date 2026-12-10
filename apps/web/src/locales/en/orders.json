@@ -244,6 +244,8 @@
         "other": "Send {n} orders"
       },
       "submitting": "Sending…",
+      "takeOverHelp": "Tick only if you will not pack them in the shop. Otherwise the parcel goes out twice.",
+      "takeOverLabel": "Also take over orders your shop already has",
       "title": {
         "one": "Send {n} order to packing?",
         "other": "Send {n} orders to packing?"

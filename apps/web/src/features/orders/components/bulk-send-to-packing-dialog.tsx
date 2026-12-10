@@ -52,6 +52,7 @@ export function BulkSendToPackingDialog({
   const [result, setResult] = useState<BulkSendOrdersToPackingResult | null>(null);
   // Captured at submit: `onComplete` clears the list selection, which empties `orders`.
   const [shippedIds, setShippedIds] = useState<string[]>([]);
+  const [takeOverFromShop, setTakeOverFromShop] = useState(false);
   const { reset: resetMutation } = mutation;
   const shipped = useMemo(() => orders.filter(isShipped), [orders]);
   const candidates = useMemo(() => orders.filter((o) => !isShipped(o)), [orders]);
@@ -61,6 +62,7 @@ export function BulkSendToPackingDialog({
       resetMutation();
       setResult(null);
       setShippedIds([]);
+      setTakeOverFromShop(false);
     }
   }, [open, resetMutation]);
 
@@ -153,6 +155,22 @@ export function BulkSendToPackingDialog({
             {interpolate(COPY.shippedSkipped, { n: shipped.length })}
           </p>
         ) : null}
+        {candidates.length > 0 ? (
+          <>
+            <label className="order-cancel-check">
+              <input
+                type="checkbox"
+                data-testid="orders-bulk-packing-takeover"
+                checked={takeOverFromShop}
+                onChange={(event) => {
+                  setTakeOverFromShop(event.target.checked);
+                }}
+              />
+              <span>{COPY.takeOverLabel}</span>
+            </label>
+            <p className="muted-text">{COPY.takeOverHelp}</p>
+          </>
+        ) : null}
         <DialogFooter>
           <Button
             type="button"
@@ -169,7 +187,7 @@ export function BulkSendToPackingDialog({
             data-testid="orders-bulk-packing-submit"
             onClick={() => {
               mutation.mutate(
-                candidates.map((o) => o.internalOrderId),
+                { orderIds: candidates.map((o) => o.internalOrderId), takeOverFromShop },
                 {
                   onSuccess: (data) => {
                     setShippedIds(shipped.map((o) => o.internalOrderId));
