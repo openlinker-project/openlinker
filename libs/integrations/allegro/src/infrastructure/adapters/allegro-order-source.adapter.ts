@@ -139,16 +139,6 @@ type OrderFeedItem = OrderFeedOutput['items'][number];
  */
 const DETERMINISTIC_DECLINE_REFUSAL_STATUSES: readonly number[] = [400, 404, 409];
 
-/**
- * Allegro Order Source Adapter
- *
- * Shares the Allegro HTTP client with its sibling `AllegroOfferManagerAdapter`
- * through the per-connection factory (`AllegroAdapterFactory.createAdapters`) —
- * each connection gets one HTTP client instance that both adapters hold by
- * reference. Identifier mapping for ingested orders happens downstream in
- * `OrderIngestionService` against the `IncomingOrder` payload, so the adapter
- * does not need the identifier-mapping port itself.
- */
 /** Allegro's answer for a value that names no order: absent (404) or not a valid id (400/422). */
 function isAllegroRejectedReference(error: unknown): boolean {
   return (
@@ -160,6 +150,16 @@ function isAllegroRejectedReference(error: unknown): boolean {
 /** Allegro checkout-form and payment ids are both RFC 4122 UUIDs. */
 const ALLEGRO_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Allegro Order Source Adapter
+ *
+ * Shares the Allegro HTTP client with its sibling `AllegroOfferManagerAdapter`
+ * through the per-connection factory (`AllegroAdapterFactory.createAdapters`) —
+ * each connection gets one HTTP client instance that both adapters hold by
+ * reference. Identifier mapping for ingested orders happens downstream in
+ * `OrderIngestionService` against the `IncomingOrder` payload, so the adapter
+ * does not need the identifier-mapping port itself.
+ */
 export class AllegroOrderSourceAdapter
   implements
     OrderSourcePort,
@@ -540,32 +540,6 @@ export class AllegroOrderSourceAdapter
   }
 
   /**
-   * Window read (#4228): the orders PLACED inside a date range, in a chosen
-   * direction, without touching the live feed.
-   *
-   * The live feed is the `/order/events` journal, which only moves forward and
-   * has no date lookup, so a window is read from the checkout-forms list
-   * (`lineItems.boughtAt` filter and sort) instead.
-   *
-   * That endpoint pages by offset only. To keep pages from overlapping or
-   * skipping while orders keep arriving, the window's upper end is ALWAYS
-   * pinned: when the caller gave no `to`, the instant of the walk's first page
-   * is used and carried in the cursor (`offset:<n>@<iso>`), so a newly placed
-   * order can never shift the offsets of an in-flight walk. The tradeoff is
-   * that orders placed after the walk started are not part of it - they reach
-   * OpenLinker through the live feed.
-   *
-   * The `eventKey` cannot match the journal's (that one is the event id, which
-   * a checkout form does not carry), so it is a deterministic
-   * `window:<checkoutFormId>`; window and live reads still converge because
-   * ingestion dedupes on the order id, not the key.
-   *
-   * Throws on any failure: a swallowed error would look like an empty window.
-   * The maximum offset Allegro accepts on this endpoint is not documented in a
-   * source reachable here, so none is enforced; an Allegro rejection surfaces
-   * as the thrown API error.
-   */
-  /**
    * Resolve what an operator pasted to a checkout-form id (#4458). The number a
    * buyer sees on Allegro's "Dziękujemy" page is the PAYMENT id, while every
    * order read is addressed by the checkout-form id; both are UUIDs, so the
@@ -609,6 +583,32 @@ export class AllegroOrderSourceAdapter
     }
   }
 
+  /**
+   * Window read (#4228): the orders PLACED inside a date range, in a chosen
+   * direction, without touching the live feed.
+   *
+   * The live feed is the `/order/events` journal, which only moves forward and
+   * has no date lookup, so a window is read from the checkout-forms list
+   * (`lineItems.boughtAt` filter and sort) instead.
+   *
+   * That endpoint pages by offset only. To keep pages from overlapping or
+   * skipping while orders keep arriving, the window's upper end is ALWAYS
+   * pinned: when the caller gave no `to`, the instant of the walk's first page
+   * is used and carried in the cursor (`offset:<n>@<iso>`), so a newly placed
+   * order can never shift the offsets of an in-flight walk. The tradeoff is
+   * that orders placed after the walk started are not part of it - they reach
+   * OpenLinker through the live feed.
+   *
+   * The `eventKey` cannot match the journal's (that one is the event id, which
+   * a checkout form does not carry), so it is a deterministic
+   * `window:<checkoutFormId>`; window and live reads still converge because
+   * ingestion dedupes on the order id, not the key.
+   *
+   * Throws on any failure: a swallowed error would look like an empty window.
+   * The maximum offset Allegro accepts on this endpoint is not documented in a
+   * source reachable here, so none is enforced; an Allegro rejection surfaces
+   * as the thrown API error.
+   */
   async listOrdersInWindow(input: OrderWindowInput): Promise<OrderWindowPage> {
     const limit = Math.min(Math.max(1, input.limit), ALLEGRO_CHECKOUT_FORMS_MAX_LIMIT);
     const { offset, upperBound } = parseWindowCursor(input.cursor);
