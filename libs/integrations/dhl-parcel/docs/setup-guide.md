@@ -18,7 +18,7 @@ Create a connection with platform **DHL Parcel Polska** and fill in:
 | Label type | `BLP` (PDF, default), `LBLP` (A4 PDF), `LP`, `ZBLP` / `ZBLP300` (ZPL for thermal printers) |
 | Credentials | API key name + password |
 
-Run **Test connection**. It calls `getVersion` (is DHL reachable) and then an authenticated read; "DHL rejected the credentials" means the key name or password is wrong.
+Run **Test connection**. It calls `getVersion` (is DHL reachable), then an authenticated read, then a read-only price quote (`getPrice`) billed to your customer number. "DHL rejected the credentials" means the key name or password is wrong. A missing "Numer klienta" permission (DHL fault 128) means the customer number is not assigned to this API key: check the number, or ask DHL to attach it to the key. The test cannot see which services (cash on delivery, Saturday delivery...) your contract includes; those show up only when a label is created.
 
 ## 3. Ship
 

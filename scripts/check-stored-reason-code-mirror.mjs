@@ -51,6 +51,20 @@ const MIRRORS = [
     copyFile: 'apps/web/src/locales/en/connections.json',
     copyPath: ['testOutcome'],
   },
+  {
+    name: 'UncheckedPermissionKindValues',
+    backend: 'libs/core/src/integrations/domain/types/connection-permission.types.ts',
+    frontend: 'apps/web/src/features/connections/api/connections.types.ts',
+    copyFile: 'apps/web/src/locales/en/connections.json',
+    copyPath: ['connectionTestResult', 'unchecked'],
+  },
+  {
+    name: 'PermissionAccessValues',
+    backend: 'libs/core/src/integrations/domain/types/connection-permission.types.ts',
+    frontend: 'apps/web/src/features/connections/api/connections.types.ts',
+    copyFile: 'apps/web/src/locales/en/connections.json',
+    copyPath: ['connectionTestResult', 'access'],
+  },
 ];
 
 /** String literals of `export const <name> = [...]`, comments blanked first. */

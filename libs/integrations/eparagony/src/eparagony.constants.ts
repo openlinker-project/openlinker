@@ -49,11 +49,16 @@ export const EPARAGONY_USER_AGENT =
  * `FiscalizationPort`.
  *
  * `document_create` covers `POST /documents` and (together with `ecommerce`) the
- * document status read; `printer_get` covers the connection-test diagnostic.
+ * document status read. `printer_get` is NOT here (#4459): no adapter reads a
+ * printer, and a client refused it would otherwise have every document call fail
+ * at token issuance. Only the connection tester asks for it, and only when the
+ * connection names a fiscal device ({@link EPARAGONY_PRINTER_SCOPE}).
  */
-export const EPARAGONY_SCOPES = ['document_create', 'printer_get', 'ecommerce'] as const;
+export const EPARAGONY_SCOPES = ['document_create', 'ecommerce'] as const;
 
-/** Space-separated scope string for the `client_credentials` form body. */
+/** Scope for `GET /printers/{nr}/status`, the connection tester's device read. */
+export const EPARAGONY_PRINTER_SCOPE = 'printer_get';
+
 export const EPARAGONY_SCOPE_PARAM = EPARAGONY_SCOPES.join(' ');
 
 /**

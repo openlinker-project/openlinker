@@ -190,10 +190,7 @@
     },
     "test": {
       "action": "Test",
-      "failed": "Connection test failed",
-      "failedWithStatus": "{message} (HTTP {status})",
-      "help": "Sends the platform one request with the saved credentials and confirms that its address responds.",
-      "ok": "Connection OK ({ms}ms)",
+      "help": "Checks the credentials and every permission the enabled roles need.",
       "testing": "Testing...",
       "title": "Test the connection"
     },
@@ -316,6 +313,12 @@
       "message": "Fetching the latest connection summary and diagnostics.",
       "title": "Loading connection"
     },
+    "missingPermissionBanner": {
+      "badge": "Missing permissions",
+      "body": "{platform} refused access to \"{label}\". Other permissions may be missing too: checking the connection lists them all at once.",
+      "check": "Check all permissions",
+      "title": "Some data from this connection is not being fetched"
+    },
     "notFound": {
       "message": "No connection data was returned for this route. Retry from the integrations list or verify the selected identifier.",
       "title": "Connection not found"
@@ -402,6 +405,8 @@
     "lastSucceeded": "Last succeeded",
     "loadingMessage": "Fetching recent job history.",
     "loadingTitle": "Loading diagnostics",
+    "missingPermission": "The platform has not granted this integration the \"{label}\" permission. Grant it in the platform's panel, check the connection on the Actions tab, then retry the affected jobs.",
+    "missingPermissionTitle": "Missing permission: {label}",
     "never": "Never",
     "noJobs": "No recent jobs for this connection.",
     "queue": "Queue",
@@ -641,6 +646,81 @@
       "hours": "{n} h",
       "minutes": "{n} min"
     }
+  },
+  "connectionTestResult": {
+    "access": {
+      "read": "read",
+      "write": "write"
+    },
+    "checking": "Checking the credentials and permissions…",
+    "failedTitle": "Connection test failed",
+    "latency": "{ms} ms",
+    "missingConsequence": "Will not fully work: {capabilities}.",
+    "missingSummary": "The credentials work, but {platform} has not granted these permissions. Grant them all at once and check again.",
+    "missingTitle": {
+      "one": "{n} permission missing",
+      "other": "{n} permissions missing"
+    },
+    "neededBy": "needed for: {capability}",
+    "okAll": "The connection works. Every permission it needs is granted.",
+    "okKeyOnly": "The credentials work. {platform} does not let us check permissions up front.",
+    "okPlain": "The connection works ({ms} ms).",
+    "optionalLabel": {
+      "one": "{n} optional permission",
+      "other": "{n} optional permissions"
+    },
+    "optionalSummary": "The connection works without them, with a limitation.",
+    "optionalTitle": "Optional permissions",
+    "recheck": "Check again",
+    "unchecked": {
+      "account-balance": {
+        "hint": "With a zero balance no parcel is created. Check the balance in the {platform} panel.",
+        "name": "Account balance"
+      },
+      "buyer-data-role": {
+        "hint": "{platform} does not report this access as missing, it leaves the data out. Checked at the first order.",
+        "name": "Buyer data"
+      },
+      "contract-services": {
+        "hint": "Services such as cash on delivery are checked at the first label. Your {platform} account manager has the list.",
+        "name": "Services in the contract"
+      },
+      "document-lane": {
+        "hint": "Checked at the first document. Make sure sending is enabled in the {platform} panel.",
+        "name": "Document sending"
+      },
+      "key-permissions": {
+        "hint": "{platform} does not expose key permissions. If something fails, we show the reason the platform gave.",
+        "name": "Key permissions"
+      },
+      "module-secret": {
+        "hint": "The API key cannot see the module. Its secret is checked at the first order.",
+        "name": "OpenLinker module"
+      },
+      "operator-rights": {
+        "hint": "The operator the connection acts as must be allowed to issue documents. Checked at the first document.",
+        "name": "Operator rights"
+      },
+      "payer-id": {
+        "hint": "{platform} does not let us check it without sending a parcel. Compare the number with your contract.",
+        "name": "Payer number"
+      },
+      "terms-acceptance": {
+        "hint": "Accept the terms in the {platform} panel. Checked at the first courier order.",
+        "name": "Terms"
+      },
+      "write-access": {
+        "hint": "{platform} does not let us check write access without changing data. Check in its panel that the integration may add and edit data.",
+        "name": "Write access"
+      }
+    },
+    "uncheckedFooter": "If something fails, Health shows the reason the platform gave.",
+    "uncheckedLabel": {
+      "one": "{n} thing to check at first use",
+      "other": "{n} things to check at first use"
+    },
+    "uncheckedSummary": "{platform} does not show these before first use. Worth checking yourself:",
+    "uncheckedTitle": "Not checkable up front"
   },
   "connectionsListPage": {
     "caption": "Configured connections",
@@ -2016,6 +2096,7 @@
   "testOutcome": {
     "failed": "The test failed.",
     "misconfigured": "Some settings or credentials are missing or invalid.",
+    "missing-permissions": "The credentials work, but the platform withholds permissions the connection needs.",
     "not-found": "Nothing was found at this address. Check the shop or API address.",
     "ok": "The connection works.",
     "timeout": "The platform did not answer in time.",

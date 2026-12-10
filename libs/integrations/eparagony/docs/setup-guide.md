@@ -76,7 +76,10 @@ conversation with the vendor and are not part of this guide.
 4. Click **Connect eparagony.pl**.
 5. Click **Test connection**. A pass confirms your credentials and granted scopes are
    correct — it does **not** confirm the fiscal device is reachable end to end (see the
-   prerequisites above).
+   prerequisites above). A failed test names every OAuth scope your client is refused:
+   `document_create` and `ecommerce` for documents, and `printer_get` when the connection
+   names a fiscal device. Ask eparagony.pl to grant them. Whether invoices are sent on to
+   KSeF shows only on the first real invoice, so the test lists it as not checked.
 
 > **Developer aside**: this is `POST /connections` with `platformType: "eparagony"`,
 > `adapterKey: "eparagony.documents.v3"`, credentials `{ clientId, clientSecret,

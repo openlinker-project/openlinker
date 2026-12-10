@@ -92,8 +92,10 @@ describe('EparagonyHttpClient', () => {
 
       const body = String((fetchImpl.mock.calls[0] as [string, RequestInit])[1].body);
       expect(body).toContain('document_create');
-      expect(body).toContain('printer_get');
       expect(body).toContain('ecommerce');
+      // No adapter reads a printer; a client refused printer_get must still
+      // issue documents (#4459).
+      expect(body).not.toContain('printer_get');
       // Requesting a refused scope fails the WHOLE token request, so these must
       // never be asked for.
       expect(body).not.toContain('document_get_jws');

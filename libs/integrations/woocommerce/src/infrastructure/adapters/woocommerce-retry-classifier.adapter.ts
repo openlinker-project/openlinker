@@ -19,6 +19,10 @@
  *     internally; classifying it here too is what stops `SyncJobRunner` from
  *     re-running the whole job and re-sending the same POST.
  *
+ *   - `WooCommerceMissingPermissionException` (#4459): the key works but its
+ *     permission level, or the WordPress user behind it, refuses the endpoint.
+ *     Every retry hits the same refusal until the operator grants it.
+ *
  * Kept deliberately narrow: the registry ORs every registered classifier's
  * answer, so a broad `instanceof WooCommerceHttpResponseException` rule here
  * would make every transient WooCommerce failure terminal, not just these two
@@ -30,12 +34,14 @@
 import type { RetryClassifierPort } from '@openlinker/core/sync';
 import { WooCommerceOrderCreateAmbiguousException } from '../../domain/exceptions/woocommerce-order-create-ambiguous.exception';
 import { WooCommerceAmbiguousWriteException } from '../../domain/exceptions/woocommerce-ambiguous-write.exception';
+import { WooCommerceMissingPermissionException } from '../../domain/exceptions/woocommerce-missing-permission.exception';
 
 export class WooCommerceRetryClassifierAdapter implements RetryClassifierPort {
   isNonRetryable(cause: unknown): boolean {
     return (
       cause instanceof WooCommerceOrderCreateAmbiguousException ||
-      cause instanceof WooCommerceAmbiguousWriteException
+      cause instanceof WooCommerceAmbiguousWriteException ||
+      cause instanceof WooCommerceMissingPermissionException
     );
   }
 }

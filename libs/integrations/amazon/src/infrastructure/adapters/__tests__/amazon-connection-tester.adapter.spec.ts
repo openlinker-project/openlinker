@@ -2,7 +2,8 @@
  * AmazonConnectionTesterAdapter tests (#3741 foundation)
  *
  * Drives the real factory, token provider and client over a stubbed
- * transport: one LWA call, then the participations probe.
+ * transport: one LWA call, then the participations probe and one probe per
+ * role an enabled capability needs (#4459), answered by path.
  *
  * @module libs/integrations/amazon/src/infrastructure/adapters/__tests__
  */
@@ -14,7 +15,7 @@ import { AmazonConnectionTesterAdapter } from '../amazon-connection-tester.adapt
 
 const CREDENTIALS = { clientId: 'cid', clientSecret: 'cs', refreshToken: 'Atzr|t' };
 
-function connection(config: Record<string, unknown>): Connection {
+function connection(config: Record<string, unknown>, enabledCapabilities: string[] = []): Connection {
   return {
     id: 'conn-amz-1',
     platformType: 'amazon',
@@ -22,7 +23,7 @@ function connection(config: Record<string, unknown>): Connection {
     status: 'active',
     config,
     credentialsRef: 'db:ref-1',
-    enabledCapabilities: [],
+    enabledCapabilities,
     adapterKey: 'amazon.spapi.v1',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -49,6 +50,40 @@ const participations = (...ids: string[]): Record<string, unknown> => ({
   payload: ids.map((id) => ({ marketplace: { id }, participation: { isParticipating: true } })),
 });
 
+const DENIED = { errors: [{ code: 'Unauthorized', message: 'Access to requested resource is denied.' }] };
+
+/**
+ * A transport answering by path: LWA always mints a token, the participations
+ * probe answers `participationsBody`, and every other SP-API path 200 unless
+ * listed in `overrides` (path prefix -> response factory).
+ */
+function router(
+  participationsBody: unknown,
+  overrides: Record<string, () => Response> = {},
+): { http: HttpTransportFactoryPort; fetchImpl: jest.Mock } {
+  const fetchImpl = jest.fn((url: string) => {
+    const path = new URL(url).pathname;
+    if (path === '/auth/o2/token') {
+      return Promise.resolve(json(200, { access_token: 'Atza|r', expires_in: 3600 }));
+    }
+    const override = Object.entries(overrides).find(([prefix]) => path.startsWith(prefix));
+    if (override !== undefined) {
+      return Promise.resolve(override[1]());
+    }
+    if (path === '/sellers/v1/marketplaceParticipations') {
+      return Promise.resolve(json(200, participationsBody));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+  return { http: { forConnection: jest.fn().mockReturnValue(fetchImpl), evict: jest.fn() } as unknown as HttpTransportFactoryPort, fetchImpl };
+}
+
+const denied = (): Response => json(403, DENIED);
+
+function calledPaths(fetchImpl: jest.Mock): string[] {
+  return fetchImpl.mock.calls.map((call) => new URL((call as [string])[0]).pathname);
+}
+
 /** URL of the n-th transport call. */
 function calledUrl(fetchImpl: jest.Mock, index: number): string {
   return (fetchImpl.mock.calls[index] as [string, RequestInit])[0];
@@ -59,26 +94,139 @@ const uniqueCredentials = (): typeof CREDENTIALS => ({ ...CREDENTIALS, refreshTo
 
 describe('AmazonConnectionTesterAdapter', () => {
   it('should pass when the seller sells in every configured marketplace', async () => {
-    const { http, fetchImpl } = transport(
-      json(200, { access_token: 'Atza|1', expires_in: 3600 }),
-      json(200, participations('A1PA6795UKMFR9', 'A13V1IB3VIYZZH')),
-    );
+    const { http, fetchImpl } = router(participations('A1PA6795UKMFR9', 'A13V1IB3VIYZZH'));
     const result = await new AmazonConnectionTesterAdapter(http).test(
       connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
       resolver(uniqueCredentials()),
     );
 
     expect(result).toMatchObject({ success: true, status: 200 });
-    expect(calledUrl(fetchImpl, 1)).toBe(
+    expect(result.permissions?.missing).toEqual([]);
+    expect(fetchImpl.mock.calls.map((call) => (call as [string])[0])).toContain(
       'https://sellingpartnerapi-eu.amazon.com/sellers/v1/marketplaceParticipations',
     );
   });
 
-  it('should fail and name a configured marketplace the seller does not sell in', async () => {
-    const { http } = transport(
-      json(200, { access_token: 'Atza|1' }),
-      json(200, participations('A1PA6795UKMFR9')),
+  it('should probe one read-only GET per role when every role is granted', async () => {
+    const { http, fetchImpl } = router(participations('A1PA6795UKMFR9'));
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
+      resolver(uniqueCredentials()),
     );
+
+    expect(result).toMatchObject({ success: true });
+    expect(new Set(calledPaths(fetchImpl))).toEqual(
+      new Set([
+        '/auth/o2/token',
+        '/sellers/v1/marketplaceParticipations',
+        '/orders/2026-01-01/orders',
+        '/definitions/2020-09-01/productTypes',
+        '/fba/inventory/v1/summaries',
+      ]),
+    );
+    for (const call of fetchImpl.mock.calls) {
+      const init = (call as [string, RequestInit | undefined])[1];
+      if (!(call as [string])[0].includes('/auth/o2/token')) {
+        expect(init?.method ?? 'GET').toBe('GET');
+      }
+    }
+  });
+
+  it('should report missing-permissions naming each role when some probes are refused', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'), {
+      '/definitions/': denied,
+      '/fba/': denied,
+    });
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+    expect(result.permissions?.missing.map((m) => m.code)).toEqual(['product-listing', 'amazon-fulfillment']);
+    expect(result.permissions?.missing.map((m) => m.label)).toEqual(['Product Listing', 'Amazon Fulfillment']);
+    expect(result.message).toContain('authorize the app again');
+  });
+
+  it('should report Selling Partner Insights missing when only the participations probe is refused', async () => {
+    const { http } = router(participations(), { '/sellers/': denied });
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }, ['OrderSource']),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+    expect(result.permissions?.missing).toEqual([
+      { code: 'selling-partner-insights', label: 'Selling Partner Insights', access: 'read' },
+    ]);
+  });
+
+  it('should not require a role when the capabilities using it are disabled', async () => {
+    const { http, fetchImpl } = router(participations('A1PA6795UKMFR9'), { '/fba/': denied });
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }, ['OrderSource']),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result.success).toBe(true);
+    expect(calledPaths(fetchImpl)).not.toContain('/fba/inventory/v1/summaries');
+    expect(calledPaths(fetchImpl)).not.toContain('/definitions/2020-09-01/productTypes');
+  });
+
+  it('should require Amazon Fulfillment for InventoryMaster when the connection reads FBA stock', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'), { '/fba/': denied });
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection(
+        { marketplaceIds: ['A1PA6795UKMFR9'], fbaLocationId: 'ol_location_fba', stockLocationOverride: 'ol_location_main' },
+        ['InventoryMaster'],
+      ),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+    expect(result.permissions?.missing.map((m) => m.code)).toEqual(['amazon-fulfillment']);
+  });
+
+  it('should list buyer data and refund roles as unchecked when orders and refunds are enabled', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'));
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'], refundsEnabled: true }, ['OrderSource']),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.permissions?.unchecked).toEqual([
+      { kind: 'buyer-data-role', label: 'Direct-to-Consumer Shipping' },
+      { kind: 'key-permissions', label: 'Payment Initiation' },
+    ]);
+  });
+
+  it('should leave the buyer data role out when orders are disabled', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'));
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }, ['OfferManager']),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result.permissions?.unchecked).toEqual([]);
+  });
+
+  it('should fail with the probe error, not a missing role, when a probe answers 5xx', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'), {
+      '/definitions/': () => json(503, { errors: [{ code: 'ServiceUnavailable', message: 'down' }] }),
+    });
+    const result = await new AmazonConnectionTesterAdapter(http).test(
+      connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
+      resolver(uniqueCredentials()),
+    );
+
+    expect(result).toMatchObject({ success: false, status: 503 });
+    expect(result.outcome).not.toBe('missing-permissions');
+    expect(result.permissions).toBeUndefined();
+  });
+
+  it('should fail and name a configured marketplace the seller does not sell in', async () => {
+    const { http } = router(participations('A1PA6795UKMFR9'));
     const result = await new AmazonConnectionTesterAdapter(http).test(
       connection({ marketplaceIds: ['A1PA6795UKMFR9', 'A1C3SOZRARQ6R3'] }),
       resolver(uniqueCredentials()),
@@ -114,16 +262,16 @@ describe('AmazonConnectionTesterAdapter', () => {
     expect(result.message).not.toContain(credentials.refreshToken);
   });
 
-  it('should report a missing role as misconfigured, not as bad credentials', async () => {
-    // The client renews the token once on a 403 Unauthorized, so the role error
-    // is answered twice, with a fresh token in between.
-    const denied = { errors: [{ code: 'Unauthorized', message: 'Access to requested resource is denied.' }] };
-    const { http } = transport(
-      json(200, { access_token: 'Atza|1' }),
-      json(403, denied),
-      json(200, { access_token: 'Atza|2' }),
-      json(403, denied),
-    );
+  it('should report misconfigured, not bad credentials, when every probe is refused', async () => {
+    // The client renews the token once on a 403 Unauthorized, so each refused
+    // probe is answered twice, with a fresh token in between. With no probe
+    // passing, a missing role cannot be told from a bad grant.
+    const { http } = router(participations(), {
+      '/sellers/': denied,
+      '/orders/': denied,
+      '/definitions/': denied,
+      '/fba/': denied,
+    });
     const result = await new AmazonConnectionTesterAdapter(http).test(
       connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
       resolver(uniqueCredentials()),
@@ -134,10 +282,10 @@ describe('AmazonConnectionTesterAdapter', () => {
   });
 
   it('should explain a throttled test instead of passing the Amazon message through', async () => {
-    const { http } = transport(
-      json(200, { access_token: 'Atza|1' }),
-      json(429, { errors: [{ code: 'QuotaExceeded', message: 'You exceeded your quota for the requested resource.' }] }),
-    );
+    const { http } = router(participations(), {
+      '/sellers/': () =>
+        json(429, { errors: [{ code: 'QuotaExceeded', message: 'You exceeded your quota for the requested resource.' }] }),
+    });
     const result = await new AmazonConnectionTesterAdapter(http).test(
       connection({ marketplaceIds: ['A1PA6795UKMFR9'] }),
       resolver(uniqueCredentials()),

@@ -84,7 +84,8 @@ Full detail lives in the bridge repo's `docs/DEPLOYMENT.md`. The essentials:
 > A healthy bridge prints `Now listening on: https://…:5005` and a Sfera login line
 > (`Sfera: zalogowano`) on start, and `/health` returns
 > `{"status":"ok","bridge":"up","sferaSession":"valid","subiekt":"reachable"}`. OpenLinker's
-> **Test connection** (Part B) exercises this same `/health` probe end-to-end.
+> **Test connection** (Part B) first calls `GET /api/bank-accounts` (bridge reachable, token
+> accepted), then reads this same `/health` to check the Sfera session.
 
 ---
 
@@ -111,8 +112,10 @@ Fill the wizard:
 
 ![Subiekt guided wizard - filled form](./assets/09-ol-wizard-filled.png)
 
-Click **Connect Subiekt**. After it's created, click **Test connection** — this probes the
-bridge `/health`.
+Click **Connect Subiekt**. After it's created, click **Test connection** - this calls the
+bridge's `GET /api/bank-accounts` (token check), then `/health` (Sfera session check). An
+invalid Sfera session (expired licence or failed operator login) fails the test as a
+missing permission.
 
 ![Connection created — Test connection](./assets/12-ol-subiekt-created.png)
 

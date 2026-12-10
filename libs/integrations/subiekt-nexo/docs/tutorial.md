@@ -143,8 +143,12 @@ Click **Connect Subiekt**. OpenLinker creates the connection record:
 
 ![Connection created — success state with Test connection button](./assets/12-ol-subiekt-created.png)
 
-Click **Test connection** — OpenLinker calls `GET /health` on the bridge and
-shows the result inline.
+Click **Test connection** - OpenLinker runs two checks and shows the result inline:
+first `GET /api/bank-accounts`, which proves the bridge is reachable and accepts the
+token, then the anonymous `GET /health`, which shows whether the Sfera session is logged
+in. An invalid session (expired Sfera licence or failed operator login; the bridge does
+not say which) is reported as a missing permission. The operator's rights per document
+type cannot be read and are listed as unchecked.
 
 ![Test connection result — bridge healthy, sferaSession valid](./assets/13-ol-test-ok.png)
 

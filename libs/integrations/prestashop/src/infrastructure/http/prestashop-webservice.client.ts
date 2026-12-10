@@ -34,12 +34,18 @@ import {
   PrestashopResourceNotFoundException,
   PrestashopApiException,
   PrestashopAmbiguousWriteException,
+  PrestashopPermissionDeniedException,
 } from '@openlinker/integrations-prestashop';
+import type {
+  PrestashopResourcePermissions,
+  PrestashopWebserviceMethod,
+} from '../../domain/types/prestashop-webservice-permissions.types';
+import { PrestashopWebserviceMethodValues } from '../../domain/types/prestashop-webservice-permissions.types';
 import { PrestashopQueryBuilder } from './prestashop-query.builder';
 import { PrestashopResponseParser } from './prestashop-response.parser';
 import { parseRetryAfterSeconds } from './prestashop-retry-after.types';
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
-import { XMLBuilder } from 'fast-xml-parser';
+import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import {
   clearRequestNotSent,
   isProvablyUnsentTransportError,
@@ -67,6 +73,15 @@ const IRREGULAR_RESOURCE_SINGULARS: Readonly<Record<string, string>> = {
  */
 function singularizeResource(resource: string): string {
   return IRREGULAR_RESOURCE_SINGULARS[resource] ?? resource.slice(0, -1);
+}
+
+/**
+ * The numeric code PrestaShop puts in an error body, in either output format
+ * (`{"errors":[{"code":26,...}]}` or `<code><![CDATA[26]]></code>`).
+ */
+function readPrestashopErrorCode(body: string): number | undefined {
+  const match = /"code"\s*:\s*"?(\d+)/.exec(body) ?? /<code>\s*(?:<!\[CDATA\[)?\s*(\d+)/.exec(body);
+  return match === null ? undefined : Number(match[1]);
 }
 
 /**
@@ -209,6 +224,43 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
   }
 
   /**
+   * What the key may use, from the webservice root `GET /api` (#4459): every
+   * resource the key is granted, with its method flags. Read as XML because
+   * PrestaShop 9.0.2 answers this route with a 500 in JSON.
+   */
+  async listPermittedResources(): Promise<PrestashopResourcePermissions> {
+    const response = await this.requestWithRetry(
+      `${this.baseUrl}/api/?output_format=XML`,
+      { method: 'GET', headers: { 'Output-Format': 'XML' } },
+      true
+    );
+    const parsed: unknown = new XMLParser({
+      ignoreAttributes: false,
+      attributeNamePrefix: '@_',
+      parseAttributeValue: false,
+    }).parse(response.body);
+    const api = (parsed as { prestashop?: { api?: Record<string, unknown> } }).prestashop?.api;
+    // An empty `<api>` parses to '' and is a key granted nothing; no `<api>` at
+    // all means the address did not answer as a PrestaShop webservice.
+    if (api === undefined || api === null) {
+      throw new PrestashopApiException(
+        `Unexpected response from the webservice root: ${this.baseUrl}/api/`
+      );
+    }
+    const permissions: PrestashopResourcePermissions = {};
+    if (typeof api !== 'object') return permissions;
+    for (const [resource, entry] of Object.entries(api)) {
+      if (resource.startsWith('@_') || entry === null || typeof entry !== 'object') continue;
+      const flags: Partial<Record<PrestashopWebserviceMethod, boolean>> = {};
+      for (const method of PrestashopWebserviceMethodValues) {
+        flags[method] = (entry as Record<string, unknown>)[`@_${method}`] === 'true';
+      }
+      permissions[resource] = flags;
+    }
+    return permissions;
+  }
+
+  /**
    * The page size collection reads use when the caller passes no explicit limit.
    */
   getPageSize(): number {
@@ -323,7 +375,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
           response.status,
           body,
           url,
-          parseRetryAfterSeconds(response.headers.get('retry-after'))
+          parseRetryAfterSeconds(response.headers.get('retry-after')),
+          'POST'
         );
       }
 
@@ -676,7 +729,10 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     // - GET requests: prefer JSON (faster parsing)
     // - POST requests: use XML (required by PrestaShop for creating resources)
     const isPostRequest = options.method === 'POST';
-    headers.set('Output-Format', isPostRequest ? 'XML' : 'JSON');
+    // A caller that set the format itself keeps it (the `GET /api` root needs XML).
+    if (!headers.has('Output-Format')) {
+      headers.set('Output-Format', isPostRequest ? 'XML' : 'JSON');
+    }
 
     // Log full request details
     this.logger.debug(`=== HTTP Request ===`);
@@ -730,7 +786,8 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
           response.status,
           body,
           url,
-          parseRetryAfterSeconds(response.headers.get('retry-after'))
+          parseRetryAfterSeconds(response.headers.get('retry-after')),
+          options.method
         );
       }
 
@@ -775,8 +832,26 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     statusCode: number,
     body: string,
     url: string,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    method?: string
   ): never {
+    const errorCode = readPrestashopErrorCode(body);
+    // 26: the key may not use this resource; 25: nor this method on it. The key
+    // itself is fine, so this must not read as "invalid API key" (#4459).
+    if (
+      (statusCode === 401 || statusCode === 403 || statusCode === 405) &&
+      (errorCode === 26 || errorCode === 25)
+    ) {
+      const resource = /\/api\/([^/?]+)/.exec(url)?.[1] ?? '';
+      throw new PrestashopPermissionDeniedException(
+        `PrestaShop webservice key may not use resource "${resource}" (error ${errorCode}): ${url}`,
+        resource,
+        method ?? 'GET',
+        statusCode,
+        body
+      );
+    }
+
     if (statusCode === 401) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- prestashop webservice response is dynamically shaped; narrowed by the surrounding mapper / parser
       const authError = new PrestashopAuthenticationException(

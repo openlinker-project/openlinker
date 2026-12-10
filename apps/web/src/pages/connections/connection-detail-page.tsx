@@ -15,6 +15,10 @@ import { CatalogTrustPanel } from '../../features/connections/components/catalog
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
+import {
+  MissingPermissionBanner,
+  useRecentMissingPermission,
+} from '../../features/connections/components/missing-permission-banner';
 import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
@@ -490,7 +494,10 @@ export function ConnectionDetailPage(): ReactElement {
   const connection = connectionQuery.data;
   // Same query the health panel and the summary read, so the dot costs no request.
   const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
-  const healthAttention = (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true;
+  // A job refused for a named permission also flags the connection (#4459).
+  const missingPermission = useRecentMissingPermission(connectionId);
+  const healthAttention =
+    (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
@@ -523,6 +530,11 @@ export function ConnectionDetailPage(): ReactElement {
           <span className="connection-title">
             <span>{connection.name}</span>
             <ConnectionStatusBadge connection={connection} />
+            {missingPermission ? (
+              <StatusBadge tone="warning" withDot>
+                {copy.missingPermissionBanner.badge}
+              </StatusBadge>
+            ) : null}
           </span>
         ) : (
           interpolate(copy.fallbackTitle, { id: connectionId })
@@ -638,6 +650,13 @@ export function ConnectionDetailPage(): ReactElement {
       {connection ? <ArchivedBanner connection={connection} /> : null}
       {connection && isCarrier && !isOms && justCreated ? (
         <CarrierCreatedNotice connection={connection} />
+      ) : null}
+      {connection && !isOms ? (
+        <MissingPermissionBanner
+          connectionId={connection.id}
+          platformName={resolvePlatformLabel(platforms, connection)}
+          onCheck={() => handleTabChange('actions')}
+        />
       ) : null}
       {connection && !isOms ? (
         <ConnectionSyncSummary connection={connection} onOpenActions={() => handleTabChange('actions')} />

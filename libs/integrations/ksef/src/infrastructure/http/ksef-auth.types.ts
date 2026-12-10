@@ -115,8 +115,8 @@ export const KSEF_AUTH_STATUS_IN_PROGRESS = 100;
 export const KSEF_AUTH_STATUS_SUCCESS = 200;
 
 /**
- * Poll response (`GET /auth/{referenceNumber}`,
- * `AuthenticationOperationStatusResponse`). `status.code === 200` signals the
+ * Poll response (`GET /auth/rev2/{referenceNumber}`,
+ * `AuthenticationOperationStatusResponseRev2`). `status.code === 200` signals the
  * session is issued and ready to redeem; `100` is still-in-progress; any other
  * code is a terminal failure. `isTokenRedeemed` / `refreshTokenValidUntil` are
  * returned post-redeem.

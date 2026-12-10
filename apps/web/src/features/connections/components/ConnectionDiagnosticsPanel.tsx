@@ -26,7 +26,7 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/
 import { useState, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
-import { errorRemedyOf } from '../lib/error-remedy';
+import { errorRemedyOf, missingPermissionOf } from '../lib/error-remedy';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import {
   Alert,
@@ -235,15 +235,29 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
 function ErrorGroup({ message, count }: { message: string; count: number }): ReactElement {
   const copy = useMessages('connections').connectionDiagnosticsPanel;
   const [raw, setRaw] = useState(false);
-  const remedy = errorRemedyOf(message);
+  const missing = missingPermissionOf(message);
+  // A named permission is a permission problem whatever else the text says (#4459).
+  const remedy = missing ? 'permission' : errorRemedyOf(message);
   return (
     <li className="connection-error">
       <span className="connection-error__ico">
         <WarningIcon size={18} />
       </span>
       <div>
-        <b>{remedy ? copy.remedyTitle[remedy] : copy.unknownErrorTitle}</b>
-        <p>{remedy ? copy.remedy[remedy] : message}</p>
+        <b>
+          {missing
+            ? interpolate(copy.missingPermissionTitle, { label: missing.label })
+            : remedy
+              ? copy.remedyTitle[remedy]
+              : copy.unknownErrorTitle}
+        </b>
+        <p>
+          {missing
+            ? interpolate(copy.missingPermission, { label: missing.label })
+            : remedy
+              ? copy.remedy[remedy]
+              : message}
+        </p>
         {count > 1 ? <small>{interpolate(copy.repeated, { count })}</small> : null}
         {remedy ? (
           <>

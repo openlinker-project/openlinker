@@ -549,14 +549,21 @@ OpenLinker's KSeF support targets outbound issuance + clearance of FA(3)
   default. Combined with the enforced short validity window and TLS transport, this
   is an accepted MVP posture; a follow-up will add a networked OCSP/CRL checker.
 - **Token least-privilege (operator responsibility).** Generate the ksef-token
-  with **only** the "wystawianie faktur" (invoice-issuance, `InvoiceWrite`)
-  permission (see the tutorial). **Test connection** asks KSeF which grants the
-  token holds (`POST /permissions/query/personal/grants`) and tells you whether
-  `InvoiceWrite` is among them. The answer is advice, not a gate: a token is never
-  refused by the test, and when KSeF does not answer the query the result says the
-  permission was not verified. If issuance is then refused, the failure is a
-  distinct permission-denied error (`KsefPermissionDeniedException`, KSeF 403)
-  telling you to replace the token, not a timeout.
+  with **only** the "wystawianie faktur" (`InvoiceWrite`, opening and sending
+  online sessions) and "przeglądanie faktur" (`InvoiceRead`, the
+  `POST /invoices/query/metadata` read that crash recovery and the offline sweep
+  use) permissions (see the tutorial). **Test connection** reads the token's own
+  permission list (`GET /tokens/rev2/{referenceNumber}`, the reference being the
+  token's first `|` segment) and fails with `missing-permissions`, naming each
+  one, when either is absent. KSeF fixes a token's permissions at generation, so
+  the remedy is a new token. When the secret carries no reference, or KSeF
+  refuses the status read, the test falls back to the personal grants query
+  (`POST /permissions/query/personal/grants`), which does not list a token's own
+  scope: what it does not confirm is reported as not checked rather than missing.
+  A runtime refusal is a distinct permission-denied error
+  (`KsefPermissionDeniedException`, KSeF 403 carrying the problem-details
+  `reasonCode`), never a credential failure, so it does not flag the connection
+  for re-authentication.
 
 ---
 

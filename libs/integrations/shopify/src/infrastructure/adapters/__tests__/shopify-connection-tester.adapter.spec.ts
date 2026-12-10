@@ -47,6 +47,33 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
+const ONE_ORDER = { data: { orders: { nodes: [{ id: 'gid://shopify/Order/1', email: 'a@b.pl', phone: null }] } } };
+
+/**
+ * Answers each GraphQL operation by its name, since the shop context and the
+ * order probe run concurrently. A missing answer fails the call loudly.
+ */
+function shopify(answers: { scopes: unknown; shop?: unknown; orders?: unknown }): jest.Mock {
+  return jest.fn((_url: string, init: { body: string }) => {
+    const { query } = JSON.parse(init.body) as { query: string };
+    const body = query.includes('OlConnectionTestScopes')
+      ? answers.scopes
+      : query.includes('OlConnectionTestProtectedData')
+        ? answers.orders
+        : query.includes('OlShopContext')
+          ? (answers.shop ?? SHOP_CONTEXT)
+          : undefined;
+    if (body === undefined) {
+      return Promise.reject(new Error(`unexpected query: ${query.slice(0, 60)}`));
+    }
+    return Promise.resolve(body instanceof Response ? body : json(body));
+  });
+}
+
+function sentQueries(fetchImpl: jest.Mock): string[] {
+  return fetchImpl.mock.calls.map(([, init]: [string, { body: string }]) => (JSON.parse(init.body) as { query: string }).query);
+}
+
 function setup(
   fetchImpl: jest.Mock,
   credentials: unknown = { accessToken: 'shpat_x' },
@@ -59,10 +86,7 @@ function setup(
 
 describe('ShopifyConnectionTesterAdapter', () => {
   it('should report shop name, currency, tax mode and location through the store bucket', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(SHOP_CONTEXT))
-      .mockResolvedValueOnce(json(scopes(ALL_SCOPES)));
+    const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES) });
     const { tester, resolver, http } = setup(fetchImpl);
     const conn = connection();
 
@@ -71,18 +95,138 @@ describe('ShopifyConnectionTesterAdapter', () => {
     expect(result).toMatchObject({
       success: true,
       message: 'OK - Dev Shop (PLN, prices include tax, location Main)',
+      permissions: { missing: [], optional: [], unchecked: [] },
     });
     expect(http.forConnection).toHaveBeenCalledWith(conn, RATE_LIMIT, {
       bucketKey: 'shopify:store:my-shop.myshopify.com',
     });
   });
 
+  describe('permissions (#4459)', () => {
+    const ALL_CAPABILITIES = ['ProductMaster', 'InventoryMaster', 'OrderSource', 'OrderProcessorManager', 'ProductPublisher'];
+
+    it('should pass with nothing missing when every scope is granted and the order read is approved', async () => {
+      const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES), orders: ONE_ORDER });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ALL_CAPABILITIES), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({ missing: [], optional: [], unchecked: [] });
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    });
+
+    it('should fail naming every missing scope at once when several are not granted', async () => {
+      const granted = ALL_SCOPES.filter((s) => !['read_customers', 'write_order_edits', 'write_returns'].includes(s));
+      const fetchImpl = shopify({ scopes: scopes(granted) });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ALL_CAPABILITIES), resolver);
+
+      expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+      expect(result.permissions?.missing).toEqual([
+        { code: 'read_customers', label: 'read_customers', access: 'read', capability: 'OrderSource' },
+        { code: 'write_order_edits', label: 'write_order_edits', access: 'write', capability: 'OrderProcessorManager' },
+        { code: 'write_returns', label: 'write_returns', access: 'write', capability: 'OrderSource' },
+      ]);
+      // Without the order scopes the one-order read cannot tell; it is not sent.
+      expect(sentQueries(fetchImpl).some((q) => q.includes('OlConnectionTestProtectedData'))).toBe(false);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'buyer-data-role', label: 'Protected customer data' }]);
+    });
+
+    it('should count a granted write scope as its read scope too', async () => {
+      const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES.filter((s) => s !== 'read_products')) });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['ProductMaster']), resolver);
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should not require order or return scopes when the connection only reads the catalogue', async () => {
+      const fetchImpl = shopify({ scopes: scopes(['read_products', 'read_locations']) });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['ProductMaster']), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+      expect(result.permissions?.optional.map((p) => p.code)).toEqual(['write_draft_orders']);
+      expect(sentQueries(fetchImpl).some((q) => q.includes('OlConnectionTestProtectedData'))).toBe(false);
+    });
+
+    it('should report protected customer data missing when Shopify refuses the order fields as not approved', async () => {
+      const fetchImpl = shopify({
+        scopes: scopes(ALL_SCOPES),
+        orders: {
+          data: { orders: { nodes: [{ id: 'gid://shopify/Order/1', email: null, phone: null }] } },
+          errors: [{ message: 'This app is not approved to use the email field.', path: ['orders', 'nodes', 0, 'email'] }],
+        },
+      });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['OrderSource']), resolver);
+
+      expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+      expect(result.permissions?.missing).toEqual([
+        { code: 'protected_customer_data', label: 'Protected customer data', access: 'read', capability: 'OrderSource' },
+      ]);
+    });
+
+    it('should list protected customer data as unchecked when the store has no orders', async () => {
+      const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES), orders: { data: { orders: { nodes: [] } } } });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['OrderSource']), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'buyer-data-role', label: 'Protected customer data' }]);
+    });
+
+    it('should fail as before, not as a missing permission, when the order read fails for another reason', async () => {
+      const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES), orders: json({ errors: 'boom' }, 500) });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['OrderSource']), resolver);
+
+      expect(result).toMatchObject({ success: false, status: 500 });
+      expect(result.outcome).toBeUndefined();
+    });
+
+    it('should name read_locations among the missing scopes without reading the shop', async () => {
+      const fetchImpl = shopify({ scopes: scopes(['read_products', 'write_inventory']) });
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection({}, ['InventoryMaster']), resolver);
+
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing.map((p) => p.code)).toEqual(['read_locations']);
+      expect(sentQueries(fetchImpl).some((q) => q.includes('OlShopContext'))).toBe(false);
+    });
+
+    it('should keep the previous outcome when Shopify rejects the access token', async () => {
+      const fetchImpl = jest.fn().mockResolvedValue(json({ errors: '[API] Invalid API key or access token' }, 401));
+      const { tester, resolver } = setup(fetchImpl);
+
+      const result = await tester.test(connection(), resolver);
+
+      expect(result).toMatchObject({ success: false, status: 401 });
+      expect(result.outcome).toBeUndefined();
+      expect(result.permissions).toBeUndefined();
+    });
+
+    it('should send queries only', async () => {
+      const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES), orders: ONE_ORDER });
+      const { tester, resolver } = setup(fetchImpl);
+
+      await tester.test(connection({}, ALL_CAPABILITIES), resolver);
+
+      expect(sentQueries(fetchImpl).every((q) => q.trimStart().startsWith('query '))).toBe(true);
+    });
+  });
+
   describe('stale webhook secret (#3981)', () => {
-    const allScopes = (): jest.Mock =>
-      jest
-        .fn()
-        .mockResolvedValueOnce(json(SHOP_CONTEXT))
-        .mockResolvedValueOnce(json(scopes(ALL_SCOPES)));
+    const allScopes = (): jest.Mock => shopify({ scopes: scopes(ALL_SCOPES) });
 
     function withSecret(stored: string | null, clientSecret = 'current-secret'): {
       tester: ShopifyConnectionTesterAdapter;
@@ -125,35 +269,30 @@ describe('ShopifyConnectionTesterAdapter', () => {
   });
 
   it('should pass but name a missing optional scope and what it switches off', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(SHOP_CONTEXT))
-      .mockResolvedValueOnce(json(scopes(SHOPIFY_REQUIRED_SCOPES)));
+    const fetchImpl = shopify({ scopes: scopes(SHOPIFY_REQUIRED_SCOPES), orders: ONE_ORDER });
     const { tester, resolver } = setup(fetchImpl);
 
-    const result = await tester.test(connection(), resolver);
+    const result = await tester.test(connection({}, ['ProductMaster', 'OrderSource']), resolver);
 
     expect(result.success).toBe(true);
     expect(result.message).toContain(
       'write_draft_orders (product tax rates are not read, and a store whose prices exclude tax reports no prices)',
     );
     expect(result.message).toContain('read_shipping (delivery methods are offered only as seen on recent orders)');
+    expect(result.permissions?.optional.map((p) => p.code)).toEqual(['write_draft_orders', 'read_shipping', 'read_all_orders']);
   });
 
   describe('publisher scopes (#3979)', () => {
     const withoutPublications = (): jest.Mock =>
-      jest
-        .fn()
-        .mockResolvedValueOnce(json(SHOP_CONTEXT))
-        .mockResolvedValueOnce(json(scopes([...SHOPIFY_REQUIRED_SCOPES, ...SHOPIFY_OPTIONAL_SCOPES])));
+      shopify({ scopes: scopes([...SHOPIFY_REQUIRED_SCOPES, ...SHOPIFY_OPTIONAL_SCOPES]), orders: ONE_ORDER });
 
-    it('should pass a connection that does not publish and only warn about the publisher scopes', async () => {
+    it('should pass a connection that does not publish without asking for the publisher scopes', async () => {
       const { tester, resolver } = setup(withoutPublications());
 
       const result = await tester.test(connection({}, ['ProductMaster', 'InventoryMaster', 'OrderSource']), resolver);
 
       expect(result.success).toBe(true);
-      expect(result.message).toContain('read_publications (products published to the store would stay off the Online Store)');
+      expect(result.permissions).toEqual({ missing: [], optional: [], unchecked: [] });
     });
 
     it('should fail a connection with Product publisher that lacks the publisher scopes', async () => {
@@ -161,16 +300,13 @@ describe('ShopifyConnectionTesterAdapter', () => {
 
       const result = await tester.test(connection({}, ['ProductPublisher']), resolver);
 
-      expect(result.success).toBe(false);
-      expect(result.message).toContain('read_publications, write_publications');
+      expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+      expect(result.permissions?.missing.map((p) => p.code)).toEqual(['read_publications', 'write_publications']);
     });
   });
 
   it('should report the configured location when one is set', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(SHOP_CONTEXT))
-      .mockResolvedValueOnce(json(scopes(SHOPIFY_REQUIRED_SCOPES)));
+    const fetchImpl = shopify({ scopes: scopes(SHOPIFY_REQUIRED_SCOPES) });
     const { tester, resolver } = setup(fetchImpl);
 
     const result = await tester.test(connection({ locationId: '2' }), resolver);
@@ -179,26 +315,13 @@ describe('ShopifyConnectionTesterAdapter', () => {
   });
 
   it('should fail naming locationId when the shop does not list the configured location (K06)', async () => {
-    const fetchImpl = jest.fn().mockResolvedValueOnce(json(SHOP_CONTEXT));
+    const fetchImpl = shopify({ scopes: scopes(ALL_SCOPES) });
     const { tester, resolver } = setup(fetchImpl);
 
     const result = await tester.test(connection({ locationId: '999999999999' }), resolver);
 
     expect(result.success).toBe(false);
     expect(result.message).toContain('locationId');
-  });
-
-  it('should fail naming the scopes the app lacks', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(SHOP_CONTEXT))
-      .mockResolvedValueOnce(json(scopes(['read_products'])));
-    const { tester, resolver } = setup(fetchImpl);
-
-    const result = await tester.test(connection(), resolver);
-
-    expect(result.success).toBe(false);
-    expect(result.message).toContain('read_inventory');
   });
 
   it.each([

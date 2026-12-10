@@ -61,8 +61,18 @@ export class ShopifyGraphqlError extends Error {
     return this.codes.includes('SHOP_INACTIVE');
   }
 
+  /**
+   * A permission the app was not granted: a missing scope (`ACCESS_DENIED`),
+   * or protected customer data the app is not approved for, which Shopify
+   * reports by message alone (`This app is not approved to use the email field`).
+   */
   isAccessDenied(): boolean {
-    return this.codes.includes('ACCESS_DENIED');
+    return this.codes.includes('ACCESS_DENIED') || this.isProtectedDataNotApproved();
+  }
+
+  /** The app is not approved for protected customer data (Dev Dashboard, app settings). */
+  isProtectedDataNotApproved(): boolean {
+    return this.messages.some((m) => /not approved to (use|access)/i.test(m));
   }
 
   /** Shopify answers a bad token with a 200 + this message on some paths, 401 on others. */

@@ -233,6 +233,29 @@ describe('KsefHttpClient', () => {
       expect(lifecycle.refresh).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it('should carry the problem-details reasonCode and required permissions when a 403 is a missing permission', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(403, {
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Brak wymaganych uprawnień do wykonania operacji w bieżącym kontekście.',
+          reasonCode: 'missing-permissions',
+          security: { requiredAnyOfPermissions: ['InvoiceRead'], presentPermissions: ['InvoiceWrite'] },
+        }),
+      );
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
+
+      const error = (await client.get('/sessions/online').catch((e: unknown) => e)) as KsefPermissionDeniedException;
+
+      expect(error).toBeInstanceOf(KsefPermissionDeniedException);
+      expect(error).not.toBeInstanceOf(KsefAuthenticationException);
+      expect(error.reasonCode).toBe('missing-permissions');
+      expect(error.requiredAnyOfPermissions).toEqual(['InvoiceRead']);
+      expect(error.message).toContain('InvoiceRead');
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      expect((init.headers as Record<string, string>)['X-Error-Format']).toBe('problem-details');
+    });
   });
 
   describe('rate limiting + transport', () => {

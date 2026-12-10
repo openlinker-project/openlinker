@@ -492,6 +492,8 @@ export interface EparagonyErrorBody {
   message?: unknown;
   errorCode?: unknown;
   errorDescription?: unknown;
+  /** OAuth `invalid_scope` body: the FIRST refused scope, in request order. */
+  scope?: unknown;
 }
 
 /**

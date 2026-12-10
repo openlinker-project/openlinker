@@ -251,6 +251,7 @@ export const ConnectionTestOutcomeValues = [
   'timeout',
   'not-found',
   'misconfigured',
+  'missing-permissions',
   'unexpected-status',
   'unsupported',
   'failed',
@@ -266,6 +267,48 @@ export interface ConnectionTestResult {
   latencyMs: number;
   /** What the test found (#3866). Optional for an API that predates it. */
   outcome?: ConnectionTestOutcome;
+  /** What the platform granted (#4459). Absent when the tester does not check permissions. */
+  permissions?: ConnectionPermissionReport;
+}
+
+/** Mirror of core's `PermissionAccessValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const PermissionAccessValues = ['read', 'write'] as const;
+export type PermissionAccess = (typeof PermissionAccessValues)[number];
+
+/** Mirror of core's `UncheckedPermissionKindValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const UncheckedPermissionKindValues = [
+  'write-access',
+  'account-balance',
+  'contract-services',
+  'operator-rights',
+  'payer-id',
+  'terms-acceptance',
+  'document-lane',
+  'module-secret',
+  'buyer-data-role',
+  'key-permissions',
+] as const;
+export type UncheckedPermissionKind = (typeof UncheckedPermissionKindValues)[number];
+
+export interface PermissionFinding {
+  /** The platform's identifier for the permission. */
+  code: string;
+  /** The platform's own name for it, as its panel shows it. */
+  label: string;
+  access: PermissionAccess;
+  /** The OpenLinker capability that needs it. */
+  capability?: string;
+}
+
+export interface UncheckedPermission {
+  kind: UncheckedPermissionKind;
+  label?: string;
+}
+
+export interface ConnectionPermissionReport {
+  missing: PermissionFinding[];
+  optional: PermissionFinding[];
+  unchecked: UncheckedPermission[];
 }
 
 /**

@@ -38,10 +38,11 @@ track; 1000 when absent, the WooCommerce convention),
 `salesCountryIso2` (optional, the country the catalogue's tax rate is computed for; the shop's own billing country
 when absent).
 
-App scopes: `SHOPIFY_REQUIRED_SCOPES` (the connection test fails when one is missing), `SHOPIFY_PUBLISHER_SCOPES`
-(`read_publications`, `write_publications`: required by the test only when Product publisher is enabled, a warning
-otherwise) and `SHOPIFY_OPTIONAL_SCOPES`
-(asked for at install; the connection test passes and names each missing one with what it switches off):
+App scopes: `SHOPIFY_REQUIRED_SCOPES`, `SHOPIFY_PUBLISHER_SCOPES` (`read_publications`, `write_publications`) and
+`SHOPIFY_OPTIONAL_SCOPES`, all asked for at install. The connection test checks them against
+`SHOPIFY_REQUIRED_PERMISSIONS` (next to the tester), which scopes each one by the capabilities whose adapters use it:
+a catalogue-only connection does not need order or return scopes, and the publisher scopes count only with Product
+publisher. The optional ones (the test passes and names each missing one with what it switches off) are
 `write_draft_orders` for the tax rate read (`draftOrderCalculate` computes a rate without creating anything, but Shopify
 gates it behind that scope; without it every product's rate stays "not checked"), and `read_shipping` for the
 delivery-profile method names in the mapping UI (without it only methods seen on recent orders are offered).
@@ -59,7 +60,10 @@ Shopify's `hmac` and the `shop` of the redirect before it exchanges the code.
 
 - **Connection test** reports shop name, currency, whether prices include tax, and the location. A refused token
   request names its cause: app not installed (K02), store in another organization so OAuth is needed (K03), wrong
-  client id / secret (G03). Missing scopes are listed.
+  client id / secret (G03). Every missing scope the enabled capabilities need is named in one run (#4459). With
+  Order source enabled it also reads one order: Shopify answers protected fields (email, phone, address) the app is
+  not approved for with a "not approved" error, reported as missing protected customer data. A store with no
+  orders cannot tell, so the approval is listed as unchecked. Only queries are sent.
 - **Pacing.** Every call goes through the connection-bound transport, with ONE bucket per store
   (`shopify:store:{domain}`), because Shopify's budget is per app and store. Query cost is paced from the
   `throttleStatus` Shopify returns (never a hard-coded budget, L-C2).

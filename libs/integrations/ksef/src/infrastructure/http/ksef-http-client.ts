@@ -325,6 +325,9 @@ export class KsefHttpClient implements IKsefHttpClient {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      // Problem Details errors carry a 403's `reasonCode`, which tells a missing
+      // permission apart from a refused IP or auth method (#4459).
+      'X-Error-Format': 'problem-details',
     };
     if (options?.headers) {
       for (const [key, value] of Object.entries(options.headers)) {
@@ -525,12 +528,22 @@ export class KsefHttpClient implements IKsefHttpClient {
       // the "wystawianie faktur" (invoice-issuance) grant. Surface it DISTINCTLY
       // from other 4xx so the operator gets a least-privilege hint. Non-retryable
       // (a KsefApiException subclass, so the retry loop still fails fast).
-      this.logger.error(`[${traceId}] KSeF authorization denied (403) ${url}`);
+      // Never a credential failure: nothing here may flag the connection for re-auth.
+      const problem = parseForbiddenProblem(body);
+      this.logger.error(
+        `[${traceId}] KSeF authorization denied (403${problem.reasonCode ? `, ${problem.reasonCode}` : ''}) ${url}`,
+      );
+      const needed = problem.requiredAnyOfPermissions?.length
+        ? `one of: ${problem.requiredAnyOfPermissions.join(', ')}`
+        : 'e.g. "wystawianie faktur" / invoice issuance';
       throw new KsefPermissionDeniedException(
-        `KSeF authorization denied (403) for ${url} - the token may lack the required ` +
-          `permission (e.g. "wystawianie faktur" / invoice issuance)`,
+        problem.reasonCode !== undefined && problem.reasonCode !== 'missing-permissions'
+          ? `KSeF authorization denied (403, ${problem.reasonCode}) for ${url}`
+          : `KSeF authorization denied (403) for ${url} - the token may lack the required permission (${needed})`,
         body,
         url,
+        problem.reasonCode,
+        problem.requiredAnyOfPermissions,
       );
     }
 
@@ -623,5 +636,24 @@ export class KsefHttpClient implements IKsefHttpClient {
 
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+}
+
+/** The fields of KSeF's `ForbiddenProblemDetails` a 403 is told apart by. */
+function parseForbiddenProblem(body: string): { reasonCode?: string; requiredAnyOfPermissions?: string[] } {
+  try {
+    const parsed = JSON.parse(body) as {
+      reasonCode?: unknown;
+      security?: { requiredAnyOfPermissions?: unknown } | null;
+    };
+    const required = parsed.security?.requiredAnyOfPermissions;
+    return {
+      ...(typeof parsed.reasonCode === 'string' ? { reasonCode: parsed.reasonCode } : {}),
+      ...(Array.isArray(required)
+        ? { requiredAnyOfPermissions: required.filter((p): p is string => typeof p === 'string') }
+        : {}),
+    };
+  } catch {
+    return {};
   }
 }

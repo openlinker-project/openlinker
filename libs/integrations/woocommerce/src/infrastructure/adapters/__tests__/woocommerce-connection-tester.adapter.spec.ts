@@ -20,13 +20,31 @@ const SITE_URL = 'https://myshop.com';
 const CONSUMER_KEY = 'ck_abc123';
 const CONSUMER_SECRET = 'cs_xyz789';
 
-function makeConnection(siteUrl: string = SITE_URL): Connection {
+function makeConnection(siteUrl: string = SITE_URL, enabledCapabilities?: string[]): Connection {
   return {
     id: 'conn-1',
     credentialsRef: 'ref-1',
     config: { siteUrl },
+    enabledCapabilities,
   } as unknown as Connection;
 }
+
+/** Answers each endpoint group from `refusals` (path -> status + body), 200 otherwise. */
+function stubFetchByPath(refusals: Record<string, { status: number; body: unknown }>): jest.SpyInstance {
+  return jest.spyOn(global, 'fetch').mockImplementation((input) => {
+    const url = String(input);
+    const path = url.slice(url.indexOf('/wc/v3/') + '/wc/v3/'.length).split('?')[0];
+    const refusal = refusals[path];
+    const status = refusal?.status ?? 200;
+    return Promise.resolve({
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => Promise.resolve(refusal?.body ?? []),
+    } as Response);
+  });
+}
+
+const CANNOT_VIEW = { status: 403, body: { code: 'woocommerce_rest_cannot_view', message: 'Sorry, you cannot list resources.' } };
 
 function makeCredentialsResolver(): jest.Mocked<CredentialsResolverPort> {
   return {
@@ -136,6 +154,84 @@ describe('WooCommerceConnectionTesterAdapter', () => {
     const result = await adapter.test(connection, makeCredentialsResolver());
     expect(result.success).toBe(false);
     expect(result.message).toContain('siteUrl');
+  });
+
+  describe('permissions (#4459)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('should succeed and probe every endpoint group when all are granted', async () => {
+      const spy = stubFetchByPath({});
+      const result = await adapter.test(makeConnection(), makeCredentialsResolver());
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'write-access', label: 'Odczyt/Zapis' }]);
+      expect(spy).toHaveBeenCalledTimes(10);
+      for (const [, init] of spy.mock.calls as [string, RequestInit][]) {
+        expect(init.method).toBe('GET');
+      }
+    });
+
+    it('should fail with missing-permissions naming each refused group when some are refused', async () => {
+      stubFetchByPath({
+        orders: CANNOT_VIEW,
+        customers: {
+          status: 401,
+          body: {
+            code: 'woocommerce_rest_authentication_error',
+            message: 'The API key provided does not have read permissions.',
+          },
+        },
+      });
+      const result = await adapter.test(makeConnection(), makeCredentialsResolver());
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing.map((m) => m.code).sort()).toEqual(['customers', 'orders']);
+      expect(result.permissions?.missing.find((m) => m.code === 'orders')?.label).toBe('Orders');
+    });
+
+    it('should not require a group when no enabled capability uses it', async () => {
+      const spy = stubFetchByPath({ products: CANNOT_VIEW, customers: CANNOT_VIEW });
+      const result = await adapter.test(
+        makeConnection(SITE_URL, ['OrderSource']),
+        makeCredentialsResolver(),
+      );
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+      // products (credentials probe) + orders + webhooks
+      expect(spy).toHaveBeenCalledTimes(3);
+    });
+
+    it('should leave write access out of unchecked when no enabled capability writes', async () => {
+      stubFetchByPath({});
+      const result = await adapter.test(
+        makeConnection(SITE_URL, ['ShopCategoryBrowser']),
+        makeCredentialsResolver(),
+      );
+      expect(result.success).toBe(true);
+      expect(result.permissions?.unchecked).toEqual([]);
+    });
+
+    it('should keep the authentication failure when the consumer secret is invalid', async () => {
+      stubFetchByPath({
+        products: {
+          status: 401,
+          body: { code: 'woocommerce_rest_authentication_error', message: 'Consumer secret is invalid.' },
+        },
+      });
+      const result = await adapter.test(makeConnection(), makeCredentialsResolver());
+      expect(result.success).toBe(false);
+      expect(result.status).toBe(401);
+      expect(result.outcome).toBeUndefined();
+      expect(result.message).toContain('authentication failed');
+    });
+
+    it('should fail with the HTTP status, not a missing permission, when a probe answers 500', async () => {
+      stubFetchByPath({ taxes: { status: 500, body: {} } });
+      const result = await adapter.test(makeConnection(), makeCredentialsResolver());
+      expect(result.success).toBe(false);
+      expect(result.status).toBe(500);
+      expect(result.permissions).toBeUndefined();
+    });
   });
 
   it('should include latencyMs in result', async () => {

@@ -12,6 +12,7 @@ import { WooCommerceUnauthorizedException } from '../../../domain/exceptions/woo
 import { WooCommerceNetworkException } from '../../../domain/exceptions/woocommerce-network.exception';
 import { WooCommerceHttpResponseException } from '../woocommerce-http-response.exception';
 import { WooCommerceAmbiguousWriteException } from '../../../domain/exceptions/woocommerce-ambiguous-write.exception';
+import { WooCommerceMissingPermissionException } from '../../../domain/exceptions/woocommerce-missing-permission.exception';
 import { isRequestNotSentError } from '@openlinker/shared/http';
 
 // Mock fetch globally
@@ -154,6 +155,51 @@ describe('WooCommerceHttpClient', () => {
         maxRetries: 0,
       });
       await expect(client.get('/test')).rejects.toBeInstanceOf(WooCommerceUnauthorizedException);
+    });
+
+    it('should throw WooCommerceMissingPermissionException naming the endpoint when the user lacks a capability (403 cannot_view)', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(403, { code: 'woocommerce_rest_cannot_view', message: 'Sorry, you cannot list resources.' }),
+      );
+      const error = await makeClient().get('/wp-json/wc/v3/orders/12').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WooCommerceMissingPermissionException);
+      expect(error).not.toBeInstanceOf(WooCommerceUnauthorizedException);
+      const typed = error as WooCommerceMissingPermissionException;
+      expect(typed.message.startsWith('Missing permission: Orders (orders)')).toBe(true);
+      expect(typed.permissionCode).toBe('orders');
+      expect(typed.access).toBe('read');
+      expect(typed.statusCode).toBe(403);
+    });
+
+    it('should throw WooCommerceMissingPermissionException when the key permission level refuses a write (401)', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, {
+          code: 'woocommerce_rest_authentication_error',
+          message: 'The API key provided does not have write permissions.',
+        }),
+      );
+      const error = await makeClient().put('/wp-json/wc/v3/products/5', {}).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WooCommerceMissingPermissionException);
+      expect((error as WooCommerceMissingPermissionException).access).toBe('write');
+      expect((error as WooCommerceMissingPermissionException).permissionCode).toBe('products');
+    });
+
+    it('should throw WooCommerceUnauthorizedException when the consumer secret is invalid', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, { code: 'woocommerce_rest_authentication_error', message: 'Consumer secret is invalid.' }),
+      );
+      await expect(makeClient().get('/wp-json/wc/v3/orders')).rejects.toBeInstanceOf(
+        WooCommerceUnauthorizedException,
+      );
+    });
+
+    it('should throw WooCommerceUnauthorizedException when an unknown key gets 401 cannot_view', async () => {
+      jest.spyOn(global, 'fetch').mockImplementation(
+        makeFetchStub(401, { code: 'woocommerce_rest_cannot_view', message: 'Sorry, you cannot list resources.' }),
+      );
+      await expect(makeClient().get('/wp-json/wc/v3/orders')).rejects.toBeInstanceOf(
+        WooCommerceUnauthorizedException,
+      );
     });
 
     it('should throw WooCommerceHttpResponseException with statusCode 404 on 404', async () => {

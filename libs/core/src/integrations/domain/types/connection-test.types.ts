@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/integrations/domain/types
  */
+import type { ConnectionPermissionReport } from './connection-permission.types';
 
 /**
  * What a connection test found, as a code the frontend phrases in the
@@ -25,6 +26,11 @@ export const ConnectionTestOutcomeValues = [
   'not-found',
   /** Required configuration or credentials are missing or invalid. */
   'misconfigured',
+  /**
+   * The credentials work, but the platform withholds something an enabled
+   * capability needs (#4459). `permissions.missing` names each one.
+   */
+  'missing-permissions',
   /** The platform answered with a status the tester did not expect. */
   'unexpected-status',
   /** This kind of connection cannot be tested yet. */
@@ -49,6 +55,31 @@ export interface ConnectionTestResult {
    * {@link resolveConnectionTestOutcome} derives one when it is absent.
    */
   outcome?: ConnectionTestOutcome;
+  /**
+   * What the platform granted, when the tester can tell (#4459). Absent from a
+   * tester that does not check permissions; never an empty stand-in for one.
+   */
+  permissions?: ConnectionPermissionReport;
+}
+
+/**
+ * The result for credentials that work, given what the permission check
+ * found: a failure naming every missing permission, or a pass that still
+ * carries the optional and unchecked findings.
+ */
+export function withPermissionReport(
+  passed: ConnectionTestResult,
+  report: ConnectionPermissionReport
+): ConnectionTestResult {
+  if (report.missing.length === 0) return { ...passed, permissions: report };
+  const names = report.missing.map((m) => `${m.code} (${m.access})`).join(', ');
+  return {
+    ...passed,
+    success: false,
+    outcome: 'missing-permissions',
+    message: `Credentials work, but the platform withholds: ${names}`,
+    permissions: report,
+  };
 }
 
 /**

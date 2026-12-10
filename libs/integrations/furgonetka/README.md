@@ -18,6 +18,19 @@ prepaid balance.
 5. Accept the carrier regulations and top up the balance in the Furgonetka panel. Without accepted
    regulations every order fails with 409, and without balance every order is refused.
 
+## Test connection
+
+*Test connection* reads `GET /account/services`, then `GET /account/balance?items=1` (read-only).
+OAuth has a single scope (`api`), so there are no scopes to compare. Instead:
+
+- each default carrier service in the config (`defaultServices.kurier`, `defaultServices.pickup`) must
+  be a carrier service on the account; one that is not fails the test as a missing permission named by
+  its code. Nothing is required when no default is set.
+- a balance of zero or less with no credit left is listed as unchecked (orders would be refused until
+  you top up); it does not fail the test.
+- acceptance of the carrier regulations is always listed as unchecked: Furgonetka shows it only as a
+  409 when the first order is placed.
+
 ## Tokens
 
 - The access token lives 30 days. The refresh token is **single-use and rotates**.

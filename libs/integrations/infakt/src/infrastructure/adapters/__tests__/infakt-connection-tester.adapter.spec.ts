@@ -88,6 +88,67 @@ describe('InfaktConnectionTesterAdapter', () => {
 
     expect(result.success).toBe(false);
     expect(result.status).toBe(401);
+    expect(result.outcome).toBe('unauthorized');
+    expect(result.permissions).toBeUndefined();
+  });
+
+  describe('permission report (#4459)', () => {
+    it('should pass with key permissions and the KSeF lane unchecked when all granted and Invoicing is enabled', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(true, 200));
+
+      const result = await tester.test(connection({ enabledCapabilities: ['Invoicing'] }), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({
+        missing: [],
+        optional: [],
+        unchecked: [{ kind: 'key-permissions' }, { kind: 'document-lane', label: 'KSeF' }],
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should leave the KSeF lane out of unchecked when Invoicing is not enabled', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(true, 200));
+
+      const result = await tester.test(connection({ enabledCapabilities: ['SomethingElse'] }), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'key-permissions' }]);
+    });
+
+    it('should report missing-permissions naming clients when the key may not read clients', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(false, 403));
+
+      const result = await tester.test(connection({ enabledCapabilities: ['Invoicing'] }), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.status).toBe(403);
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing).toEqual([
+        { code: 'clients', label: 'Kontrahenci', access: 'read' },
+      ]);
+    });
+
+    it('should report misconfigured naming the plan when inFakt answers 402', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(false, 402));
+
+      const result = await tester.test(connection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('misconfigured');
+      expect(result.message).toContain('plan');
+      expect(result.permissions).toBeUndefined();
+    });
+
+    it('should fail without a permission report when the probe answers 5xx', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(false, 503));
+
+      const result = await tester.test(connection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.status).toBe(503);
+      expect(result.permissions).toBeUndefined();
+    });
   });
 
   it('should return a failure (not throw) on a transport error, collapsing the raw cause', async () => {

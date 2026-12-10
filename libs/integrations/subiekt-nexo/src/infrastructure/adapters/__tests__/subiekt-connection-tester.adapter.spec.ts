@@ -16,7 +16,11 @@ import { SubiektConnectionTesterAdapter } from '../subiekt-connection-tester.ada
 import { subiektAdapterManifest } from '../../../subiekt-plugin';
 
 function makeConnection(
-  overrides: Partial<{ config: Record<string, unknown>; credentialsRef: string }> = {},
+  overrides: Partial<{
+    config: Record<string, unknown>;
+    credentialsRef: string;
+    enabledCapabilities: string[];
+  }> = {},
 ): Connection {
   return new Connection(
     'conn-1',
@@ -28,7 +32,7 @@ function makeConnection(
     new Date(),
     new Date(),
     'subiekt.nexo.v1',
-    ['Invoicing'],
+    overrides.enabledCapabilities ?? ['Invoicing'],
   );
 }
 
@@ -85,7 +89,7 @@ describe('SubiektConnectionTesterAdapter', () => {
     expect(firstCall[1].headers.authorization).toBe('Bearer secret-token');
   });
 
-  it('probes an AUTHORIZED route, never /health', async () => {
+  it('probes an AUTHORIZED route first, not /health', async () => {
     // The bridge exempts /health from its auth middleware, so probing it proves
     // reachability and NOTHING about the credential. Asserted on the URL rather
     // than on a client method name so that swapping the probe back to /health
@@ -271,5 +275,118 @@ describe('SubiektConnectionTesterAdapter', () => {
 
     expect(result.success).toBe(false);
     expect(result.message).not.toContain('HTTP 401');
+  });
+
+  // --- #4459: the Sfera session behind the token ------------------------------
+
+  describe('permission report (#4459)', () => {
+    const okEnvelope = { success: true, data: [], error: null };
+
+    /** Answers by URL: the bank-accounts probe, then `/health`. */
+    function routeBy(health: Response): void {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url.endsWith('/health') ? health : jsonResponse(200, okEnvelope)),
+      );
+    }
+
+    const resolver = { get: jest.fn() } as unknown as CredentialsResolverPort;
+
+    it('should pass with operator rights unchecked when the Sfera session is valid', async () => {
+      routeBy(jsonResponse(200, { status: 'ok', sferaSession: 'valid', subiekt: 'reachable' }));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({
+        missing: [],
+        optional: [],
+        unchecked: [{ kind: 'operator-rights' }],
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('should fail with missing-permissions naming the Sfera session when it is invalid', async () => {
+      routeBy(jsonResponse(200, { status: 'sfera_session_invalid', sferaSession: 'invalid', subiekt: 'reachable' }));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing).toEqual([
+        {
+          code: 'sfera-session',
+          label: 'Sesja Sfery (licencja lub logowanie operatora)',
+          access: 'write',
+          capability: 'Invoicing',
+        },
+      ]);
+      // The bridge cannot tell the two causes apart, so the message names both.
+      expect(result.message).toContain('licence');
+      expect(result.message).toContain('password');
+    });
+
+    it('should keep the previous auth failure and skip /health when the token is rejected', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(401, { success: false, data: null, error: { code: 'unauthorized', reason: 'bad token' } }),
+      );
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBeUndefined();
+      expect(result.permissions).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not require the Sfera session when Invoicing is not enabled', async () => {
+      routeBy(jsonResponse(200, { sferaSession: 'invalid', subiekt: 'reachable' }));
+
+      const result = await tester.test(makeConnection({ enabledCapabilities: ['ProductMaster'] }), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+    });
+
+    it('should report only operator rights as unchecked when an older bridge omits the session state', async () => {
+      routeBy(jsonResponse(200, { success: true, data: { ok: true }, error: null }));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({
+        missing: [],
+        optional: [],
+        unchecked: [{ kind: 'operator-rights' }],
+      });
+    });
+
+    it('should pass with operator rights unchecked when the bridge has no /health route', async () => {
+      routeBy(jsonResponse(404, {}));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'operator-rights' }]);
+    });
+
+    it('should report the bridge unreachable, not a missing permission, when Subiekt is down', async () => {
+      routeBy(jsonResponse(200, { sferaSession: 'invalid', subiekt: 'down' }));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('unreachable');
+      expect(result.permissions).toBeUndefined();
+    });
+
+    it('should fail the test, not report a permission, when /health answers 5xx', async () => {
+      routeBy(jsonResponse(503, {}));
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).not.toBe('missing-permissions');
+      expect(result.permissions).toBeUndefined();
+    });
   });
 });

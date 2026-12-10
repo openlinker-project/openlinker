@@ -10,6 +10,7 @@
  *
  * @module libs/integrations/shoper/src/domain/exceptions
  */
+import { missingPermissionErrorText } from '@openlinker/core/integrations';
 
 /** Upper bound on the shop-supplied description echoed into a message. */
 const MAX_DESCRIPTION_LENGTH = 200;
@@ -28,8 +29,18 @@ export class ShoperApiError extends Error {
     readonly errorCode?: string,
     /** The shop's own `error_description`, untruncated; the message carries a bounded copy. */
     readonly errorDescription?: string,
+    /**
+     * The panel area a `403 insufficient_scope` was refused for (#4459), when
+     * the path maps to one. The message then leads with core's
+     * "Missing permission" form, which the Health tab reads back.
+     */
+    readonly missingArea?: { label: string; code: string },
   ) {
-    super(buildMessage(statusCode, errorCode, errorDescription));
+    super(
+      missingArea === undefined
+        ? buildMessage(statusCode, errorCode, errorDescription)
+        : missingPermissionErrorText(missingArea, buildMessage(statusCode, errorCode, errorDescription)),
+    );
     this.name = 'ShoperApiError';
     Error.captureStackTrace(this, this.constructor);
   }
