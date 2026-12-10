@@ -873,6 +873,39 @@ describe('EditConnectionForm', () => {
       expect('storefrontBaseUrl' in payload.config).toBe(false);
     });
 
+    it('keeps a key a sibling panel saved while this form was being edited (#4462)', async () => {
+      const connectionWithStorefront: Connection = {
+        ...sampleConnection,
+        config: { baseUrl: 'https://api.example.com', storefrontBaseUrl: 'https://tunnel.example.app' },
+      };
+      // A sibling panel saves mid-edit: the query refreshes the prop with a new key.
+      const afterSiblingSave: Connection = {
+        ...connectionWithStorefront,
+        updatedAt: '2026-02-02T00:00:00.000Z',
+        config: { ...connectionWithStorefront.config, siblingSetting: 'on' },
+      };
+      const updateFn = vi.fn().mockResolvedValue(afterSiblingSave);
+      const getByIdFn = vi.fn().mockResolvedValue(afterSiblingSave);
+      const apiClient = createMockApiClient({ connections: { update: updateFn, getById: getByIdFn } });
+      const { rerender } = renderAsAdmin(
+        <EditConnectionForm connection={connectionWithStorefront} />,
+        { apiClient },
+      );
+
+      fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+        target: { value: '' },
+      });
+      rerender(<EditConnectionForm connection={afterSiblingSave} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => {
+        expect(updateFn).toHaveBeenCalled();
+      });
+      const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+      expect(payload.config.siblingSetting).toBe('on');
+      expect('storefrontBaseUrl' in payload.config).toBe(false);
+    });
+
     it('syncs structured Shop URL edits into the underlying Config JSON payload', async () => {
       const updateFn = vi.fn().mockResolvedValue(sampleConnection);
       const apiClient = createMockApiClient({ connections: { update: updateFn } });

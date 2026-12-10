@@ -440,6 +440,19 @@ function readSellerDefaults(
   };
 }
 
+// The config a form was reset from; it was serialised by this component, so a
+// parse failure means "nothing loaded" rather than a user error.
+function readLoadedConfig(configText: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(configText ?? '{}');
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function isParseableJson(text: string): boolean {
   try {
     JSON.parse(text);
@@ -902,8 +915,12 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       // #4462 - a key the operator cleared (present at load, absent from this
       // form's config) must stay cleared; the spread above would otherwise put
       // the stored value back, e.g. a broken storefront URL that cannot be removed.
+      // "Present at load" is the config this form was last reset from, not the
+      // live `connection` prop: a sibling panel's save refreshes that prop while
+      // the form is dirty, and its new keys must survive the spread.
       if (input.config) {
-        for (const key of Object.keys(connection.config ?? {})) {
+        const loadedConfig = readLoadedConfig(form.formState.defaultValues?.configText);
+        for (const key of Object.keys(loadedConfig)) {
           if (!(key in input.config)) delete mergedConfig[key];
         }
       }
