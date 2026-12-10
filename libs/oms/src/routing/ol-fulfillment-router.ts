@@ -294,6 +294,11 @@ export class OlFulfillmentRouter implements FulfillmentRouterPort, DraftRuleEval
  * every candidate location holds exactly the quantity the order demands.
  * Without this the line reads as zero everywhere and the order is held as
  * `routing-refused` forever, since nothing will ever restock it.
+ *
+ * shortcut: every active location gets the full quantity, so with several
+ * locations the line goes wherever the priority rules point, possibly a
+ * warehouse that never holds marketplace-only goods. Fine for the MVP; limit it
+ * to the operator's own location once multi-location no-catalogue installs exist.
  */
 export function assumeUnmatchedLinesInStock(
   input: RoutingInput,
