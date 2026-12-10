@@ -468,6 +468,9 @@ export {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingRefusal,
+  SendOrderToPackingResult,
+  SendOrderToPackingRefusalValues,
 } from './application/interfaces/order-ingestion.service.interface';
 
 // #2408: the fulfilment-router resolution seam moved OUT of this context and

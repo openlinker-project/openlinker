@@ -9,7 +9,9 @@
 
 import type { OrderFeedEventType } from '@openlinker/core/orders';
 import type { MarketplaceOrdersImportPayloadV1 } from '@openlinker/core/sync';
+import type { FulfillmentBlock } from '@openlinker/core/fulfillment';
 import type { OrderSyncRequest, OrderSyncResult } from './order-sync.service.interface';
+import type { FulfillmentRoutingSkipReason } from '../../domain/types/fulfillment-routing-eligibility.types';
 
 export interface OrderIngestionOptions {
   cursorKey: string;
@@ -34,7 +36,56 @@ export interface OrderImportPageResult {
   skippedDueToLock: boolean;
 }
 
+/**
+ * Why an operator's "send to packing" (#4463) did not route the order. Nothing
+ * was written for any of these except a skip reason, which is persisted because
+ * it is the current, true answer to "why is this order not on the pack bench?".
+ */
+export const SendOrderToPackingRefusalValues = [
+  /** The order is cancelled. */
+  'order-cancelled',
+  /** The order already shipped, so there is nothing left to pack. */
+  'order-shipped',
+  /** The order still waits for product mapping; its snapshot cannot be routed. */
+  'order-not-ready',
+  /**
+   * Nobody routes orders: no connection claims the sourcing authority, the
+   * claim is ambiguous, or the claimant has no router wired.
+   */
+  'no-router',
+  /** The routing rules could not be read, so whether another system ships it is unknown. */
+  'routing-unknown',
+] as const;
+
+export type SendOrderToPackingRefusal = (typeof SendOrderToPackingRefusalValues)[number];
+
+/**
+ * The outcome of re-running the ingestion routing path for an order that was
+ * already ingested (#4463). Never silent: every arm says what happened.
+ */
+export type SendOrderToPackingResult =
+  /** Work was created; each id is a `FulfillmentWork` now offered to its holder. */
+  | { readonly status: 'routed'; readonly workIds: readonly string[] }
+  /** The order already has non-cancelled work. Nothing was created. */
+  | { readonly status: 'already-routed' }
+  /** Routing ran and held the order; the block is persisted and says why. */
+  | { readonly status: 'held'; readonly block: FulfillmentBlock }
+  /** OpenLinker deliberately leaves this order on today's path (#3455). */
+  | { readonly status: 'skipped'; readonly reason: FulfillmentRoutingSkipReason }
+  | { readonly status: 'refused'; readonly reason: SendOrderToPackingRefusal }
+  | { readonly status: 'order-not-found' };
+
 export interface IOrderIngestionService {
+  /**
+   * Re-run the SAME routing path ingestion runs, for an order that was already
+   * ingested (#4463): the skip rules, router selection, `route()`, the dispatch
+   * and sale-decrement enqueues and the persisted block / skip outcome. Never
+   * mirrors the order to destinations; an order routing does not take stays
+   * where it is. Never throws for a modelled outcome.
+   */
+  sendOrderToPacking(internalOrderId: string): Promise<SendOrderToPackingResult>;
+
+
   /**
    * Read ONE page of an order import over a date window (newest-first history,
    * or a range the operator asked for), enqueue the orders it holds, and - when

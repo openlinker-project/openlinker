@@ -182,10 +182,44 @@
     "noOrder": "Brak zamówienia, dla którego można wyszukać zadania realizacji.",
     "ownShop": {
       "empty": "Brak zadań realizacji: to zamówienie pakujesz w panelu {connection}.",
-      "emptyUnnamed": "Brak zadań realizacji: to zamówienie pakujesz w panelu sklepu.",
-      "noLongerMarked": "Zamówienia z tego sklepu pakujesz teraz w OpenLinker. Kolejne trafią na stanowisko pakowania; to zostaje bez zmian."
+      "emptyUnnamed": "Brak zadań realizacji: to zamówienie pakujesz w panelu sklepu."
     },
     "retry": "Ponów",
+    "sendToPacking": {
+      "action": "Przekaż do pakowania",
+      "alreadyRouted": "To zamówienie już czekało na pakowanie. Nic nie zmieniono.",
+      "arrivedBeforePacking": "Przyszło, zanim włączyłeś pakowanie.",
+      "arrivedWhileShopPacked": "Przyszło, gdy zamówienia z {connection} pakowałeś w panelu sklepu.",
+      "arrivedWhileShopPackedUnnamed": "Przyszło, gdy zamówienia z tego sklepu pakowałeś w panelu sklepu.",
+      "changeSetting": "Zmień w ustawieniach połączenia",
+      "choosing": "Wybieranie magazynu…",
+      "failed": "Nie udało się przekazać. Spróbuj jeszcze raz.",
+      "held": "Nie przekazano teraz. Zamówienie czeka w OpenLinkerze na wybór magazynu.",
+      "hint": "Magazyn zostanie wybrany tak jak dla nowych zamówień.",
+      "notOnBench": "Tego zamówienia nie ma na stanowisku pakowania.",
+      "openBench": "Otwórz stanowisko pakowania",
+      "pending": "Przekazywanie…",
+      "readOnly": "Przekazać je do pakowania może osoba z prawem edycji zamówień.",
+      "refused": {
+        "no-router": "Pakowanie w OpenLinkerze nie jest teraz włączone.",
+        "order-cancelled": "Zamówienie jest anulowane. Nie ma czego pakować.",
+        "order-not-ready": "Zamówienie czeka na powiązanie produktów. Przekażesz je, gdy wszystkie pozycje będą powiązane.",
+        "order-shipped": "Zamówienie jest już wysłane. Nie ma czego pakować.",
+        "routing-unknown": "Nie udało się odczytać reguł wysyłki. Spróbuj jeszcze raz."
+      },
+      "routed": "Przekazano do pakowania w {location}.",
+      "routedUnnamed": "Przekazano do pakowania.",
+      "shipped": "Zamówienie jest już wysłane. Nie ma czego pakować.",
+      "skip": {
+        "mirrored-before-routing": "Nie przekazano: to zamówienie jest już w Twoim sklepie, więc tam zostanie spakowane.",
+        "own-shop-order": "Nie przekazano: to zamówienie pakujesz w panelu sklepu.",
+        "shipped-by-other-system": "Tego zamówienia nie pakujesz tutaj: wysyła je inny system.",
+        "source-fulfilled": "Tego zamówienia nie pakujesz tutaj: wysyła je kanał sprzedaży."
+      },
+      "waitingForRouting": "Zamówienie czeka w OpenLinkerze na wybór magazynu, więc go tu jeszcze nie ma.",
+      "waitingForStock": "W magazynie brakuje towaru do tego zamówienia. Gdy towar dojdzie, zamówienie samo trafi do pakowania.",
+      "waitingForStockTitle": "Czeka na towar"
+    },
     "showing": "Wyświetlono {shown} z {total} zadań realizacji tego zamówienia.",
     "title": "Zadania realizacji"
   },

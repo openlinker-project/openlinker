@@ -7,7 +7,7 @@ import 'reflect-metadata';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { BadRequestException } from '@nestjs/common';
-import type { IOrderRecordService } from '@openlinker/core/orders';
+import type { IOrderIngestionService, IOrderRecordService } from '@openlinker/core/orders';
 import {
   OrderCancellationNotFoundError,
   OrderCancellationRefusedError,
@@ -36,14 +36,17 @@ const cancelled = (overrides: Partial<CancelOrderResult> = {}): CancelOrderResul
 describe('OrderBulkActionsController (#3545)', () => {
   let cancellation: { cancelOrder: jest.Mock };
   let records: { getOrderRecord: jest.Mock; markBuyerNoteRead: jest.Mock };
+  let ingestion: { sendOrderToPacking: jest.Mock };
   let controller: OrderBulkActionsController;
 
   beforeEach(() => {
     cancellation = { cancelOrder: jest.fn() };
     records = { getOrderRecord: jest.fn(), markBuyerNoteRead: jest.fn() };
+    ingestion = { sendOrderToPacking: jest.fn() };
     controller = new OrderBulkActionsController(
       cancellation as unknown as IOrderCancellationService,
-      records as unknown as IOrderRecordService
+      records as unknown as IOrderRecordService,
+      ingestion as unknown as IOrderIngestionService
     );
   });
 
@@ -233,6 +236,52 @@ describe('OrderBulkActionsController (#3545)', () => {
     });
   });
 
+  describe('bulkSendToPacking (#4463)', () => {
+    it('should report each order\'s outcome and keep going after a throwing row', async () => {
+      ingestion.sendOrderToPacking
+        .mockResolvedValueOnce({ status: 'routed', workIds: ['w1'] })
+        .mockResolvedValueOnce({ status: 'already-routed' })
+        .mockResolvedValueOnce({
+          status: 'held',
+          block: { reason: 'routing-refused', detail: 'plan-carries-unfulfillable: no stock' },
+        })
+        .mockResolvedValueOnce({ status: 'skipped', reason: 'mirrored-before-routing' })
+        .mockResolvedValueOnce({ status: 'refused', reason: 'order-shipped' })
+        .mockResolvedValueOnce({ status: 'order-not-found' })
+        .mockRejectedValueOnce(new Error('db down'));
+
+      const res = await controller.bulkSendToPacking({
+        orderIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'a'],
+      });
+
+      expect(res.results).toEqual([
+        { orderId: 'a', outcome: 'routed', workIds: ['w1'] },
+        { orderId: 'b', outcome: 'already-routed' },
+        {
+          orderId: 'c',
+          outcome: 'held',
+          reason: 'routing-refused',
+          detail: 'plan-carries-unfulfillable: no stock',
+        },
+        { orderId: 'd', outcome: 'skipped', reason: 'mirrored-before-routing' },
+        { orderId: 'e', outcome: 'refused', reason: 'order-shipped' },
+        { orderId: 'f', outcome: 'not-found' },
+        { orderId: 'g', outcome: 'failed', reason: expect.stringContaining('correlationId') },
+      ]);
+      expect(res).toMatchObject({
+        total: 7,
+        routed: 1,
+        alreadyRouted: 1,
+        held: 1,
+        skipped: 1,
+        refused: 1,
+        notFound: 1,
+        failed: 1,
+      });
+      expect(ingestion.sendOrderToPacking).toHaveBeenCalledTimes(7);
+    });
+  });
+
   describe('request DTOs', () => {
     it('should reject an empty list and a list over 100', async () => {
       const empty = plainToInstance(BulkOrderIdsRequestDto, { orderIds: [] });
@@ -252,6 +301,7 @@ describe('OrderBulkActionsController (#3545)', () => {
         Reflect.getMetadata('roles', OrderBulkActionsController.prototype[name]);
       expect(roles('bulkCancel')).toEqual(['admin']);
       expect(roles('bulkMarkBuyerNoteRead')).toEqual(['admin', 'operator']);
+      expect(roles('bulkSendToPacking')).toEqual(['admin', 'operator']);
     });
   });
 });

@@ -16,6 +16,7 @@ import type {
   BulkBuyerNoteReadResult,
   BulkCancelOrdersRequest,
   BulkCancelOrdersResult,
+  BulkSendOrdersToPackingResult,
 } from '../api/order-bulk-actions.types';
 
 export function useBulkCancelOrdersMutation(): UseMutationResult<
@@ -42,6 +43,22 @@ export function useBulkMarkBuyerNoteReadMutation(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (orderIds) => apiClient.orders.bulkMarkBuyerNoteRead(orderIds),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
+    },
+  });
+}
+
+/** Send many orders to packing (#4463). Invalidates the orders it may have routed. */
+export function useBulkSendToPackingMutation(): UseMutationResult<
+  BulkSendOrdersToPackingResult,
+  Error,
+  string[]
+> {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderIds) => apiClient.orders.bulkSendToPacking(orderIds),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
     },

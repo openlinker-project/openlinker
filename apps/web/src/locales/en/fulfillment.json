@@ -178,10 +178,44 @@
     "noOrder": "No order to look fulfilment tasks up for.",
     "ownShop": {
       "empty": "No fulfilment tasks: you pack this order in the {connection} panel.",
-      "emptyUnnamed": "No fulfilment tasks: you pack this order in the shop's panel.",
-      "noLongerMarked": "You now pack this shop's orders in OpenLinker. Later orders reach the pack bench; this one stays as it is."
+      "emptyUnnamed": "No fulfilment tasks: you pack this order in the shop's panel."
     },
     "retry": "Retry",
+    "sendToPacking": {
+      "action": "Send to packing",
+      "alreadyRouted": "This order was already waiting for packing. Nothing changed.",
+      "arrivedBeforePacking": "It arrived before you turned packing on.",
+      "arrivedWhileShopPacked": "It arrived while you packed {connection} orders in the shop's own panel.",
+      "arrivedWhileShopPackedUnnamed": "It arrived while you packed this shop's orders in the shop's own panel.",
+      "changeSetting": "Change it in the connection settings",
+      "choosing": "Choosing a warehouse…",
+      "failed": "Could not send it. Try again.",
+      "held": "Not sent yet. The order is waiting in OpenLinker for a warehouse.",
+      "hint": "The warehouse is chosen the same way as for new orders.",
+      "notOnBench": "This order is not on the pack bench.",
+      "openBench": "Open the pack bench",
+      "pending": "Sending…",
+      "readOnly": "Someone who can edit orders can send it to packing.",
+      "refused": {
+        "no-router": "Packing in OpenLinker is not turned on right now.",
+        "order-cancelled": "This order is cancelled. There is nothing to pack.",
+        "order-not-ready": "This order is waiting for its products to be matched. You can send it once every line is matched.",
+        "order-shipped": "This order has already shipped. There is nothing to pack.",
+        "routing-unknown": "Could not read the shipping rules. Try again."
+      },
+      "routed": "Sent to packing at {location}.",
+      "routedUnnamed": "Sent to packing.",
+      "shipped": "This order has already shipped. There is nothing to pack.",
+      "skip": {
+        "mirrored-before-routing": "Not sent: this order is already in your shop, so it is packed there.",
+        "own-shop-order": "Not sent: you pack this order in the shop's own panel.",
+        "shipped-by-other-system": "You do not pack this order here: another system ships it.",
+        "source-fulfilled": "You do not pack this order here: the sales channel ships it."
+      },
+      "waitingForRouting": "This order is waiting in OpenLinker for a warehouse, so it is not here yet.",
+      "waitingForStock": "The warehouse is missing stock for this order. It goes to packing on its own once the stock arrives.",
+      "waitingForStockTitle": "Waiting for stock"
+    },
     "showing": "Showing {shown} of {total} fulfilment tasks for this order.",
     "title": "Fulfilment tasks"
   },

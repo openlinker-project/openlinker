@@ -70,6 +70,7 @@ import type {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingResult,
 } from '../interfaces/order-ingestion.service.interface';
 import {
   ORDER_SYNC_SERVICE_TOKEN,
@@ -157,6 +158,7 @@ import {
   type FulfillmentRoutingSkipReason,
 } from '../../domain/types/fulfillment-routing-eligibility.types';
 import type { OrderRecord } from '../../domain/entities/order-record.entity';
+import { orderFromReadySnapshot } from '../../domain/order-from-ready-snapshot';
 import { splitBundleLineTotal } from '@openlinker/core/sales-documents';
 import type { SalesDocumentBlockOutcome } from '@openlinker/core/sales-documents';
 import type { OrderRecordStatus } from '../../domain/types/order-record.types';
@@ -200,6 +202,13 @@ interface FulfillmentInterceptOutcome {
    * routes nothing pays no extra statement.
    */
   readonly lineAttention: AuthorityAttentionOutcome<'routing'>;
+  /**
+   * What `route()` answered, when it was called. Ingestion reads only the
+   * derived fields above; the operator "send to packing" action (#4463) reads
+   * this to tell `already-routed` apart from `routed`, which are both held with
+   * no block.
+   */
+  readonly commit?: RoutingCommitOutcome;
 }
 
 const LINE_ATTENTION_UNTOUCHED: AuthorityAttentionOutcome<'routing'> = { kind: 'indeterminate' };
@@ -1696,6 +1705,72 @@ export class OrderIngestionService implements IOrderIngestionService {
    * answers `indeterminate`, which follows today's path, stamps the hold the way
    * it was stamped before #3480, and leaves a persisted skip reason untouched.
    */
+  async sendOrderToPacking(internalOrderId: string): Promise<SendOrderToPackingResult> {
+    const record = await this.orderRecordService.getOrderRecord(internalOrderId);
+    if (record === null) return { status: 'order-not-found' };
+    if (record.isCancelled) return { status: 'refused', reason: 'order-cancelled' };
+    if (record.fulfillmentState === 'dispatched' || record.fulfillmentState === 'delivered') {
+      return { status: 'refused', reason: 'order-shipped' };
+    }
+    if (record.recordStatus !== 'ready') return { status: 'refused', reason: 'order-not-ready' };
+
+    // Routing never needs the buyer, and a PII-redacted snapshot must still route.
+    const order = orderFromReadySnapshot(record, { requireBuyer: false });
+    const connectionId = record.sourceConnectionId;
+    // The same inputs ingestion resolves the target from, read from the stored
+    // record instead of the incoming order: `syncStatus` says whether a product
+    // master already has the order, which is what keeps this from shipping it twice.
+    const target = await this.resolveRoutingTarget(
+      order.id,
+      connectionId,
+      this.memoizeFulfillmentRouting(order, connectionId),
+      isOrderMirroredBeforeRouting(record.syncStatus),
+      isOrderFulfilledBySource(order)
+    );
+
+    switch (target.kind) {
+      case 'pass':
+        return { status: 'refused', reason: 'no-router' };
+      case 'indeterminate':
+        return { status: 'refused', reason: 'routing-unknown' };
+      case 'skip':
+        // Persisted: it is the current answer to "why is this not on the bench?".
+        await this.persistFulfillmentOutcome(order.id, {
+          held: false,
+          block: null,
+          skip: { kind: 'skipped', reason: target.reason },
+          lineAttention: LINE_ATTENTION_UNTOUCHED,
+        });
+        return { status: 'skipped', reason: target.reason };
+      case 'route':
+        break;
+      default: {
+        const unreachable: never = target;
+        throw new Error(`Unrecognised routing target: ${JSON.stringify(unreachable)}`);
+      }
+    }
+
+    const routing = await this.interceptFulfillmentRouting(
+      order,
+      connectionId,
+      record.shippingAddressHash ?? null,
+      target,
+      record.physicalItems
+    );
+    await this.persistFulfillmentOutcome(order.id, routing);
+
+    if (routing.commit?.status === 'routed') {
+      return { status: 'routed', workIds: routing.commit.works.map((work) => work.workId) };
+    }
+    if (routing.commit?.status === 'skipped' && routing.commit.reason === 'already-routed') {
+      return { status: 'already-routed' };
+    }
+    if (routing.block !== null) return { status: 'held', block: routing.block };
+    // `route()` refusing on a cancellation it saw inside its lock: the record
+    // changed between the read above and the commit.
+    return { status: 'refused', reason: 'order-cancelled' };
+  }
+
   private async resolveRoutingTarget(
     orderId: string,
     orderSourceConnectionId: string,
@@ -1963,7 +2038,11 @@ export class OrderIngestionService implements IOrderIngestionService {
       // stock must be lowered there by OpenLinker. Same never-throws contract.
       await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
 
-      return { ...this.toInterceptOutcome(order.id, outcome), skip: ROUTING_NOT_SKIPPED };
+      return {
+        ...this.toInterceptOutcome(order.id, outcome),
+        skip: ROUTING_NOT_SKIPPED,
+        commit: outcome,
+      };
     } catch (error) {
       const errorName = error instanceof Error ? error.name : 'UnknownError';
 

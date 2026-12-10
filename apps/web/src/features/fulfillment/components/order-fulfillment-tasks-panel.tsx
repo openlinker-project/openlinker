@@ -32,7 +32,8 @@
  *
  * @module apps/web/src/features/fulfillment/components
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Alert, Button } from '@openlinker/ui';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -40,6 +41,8 @@ import { interpolate, useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';
 import { useFulfillmentTaskActionRunner } from '../hooks/use-fulfillment-task-action-runner';
 import { useOrderFulfillmentTasksQuery } from '../hooks/use-order-fulfillment-tasks-query';
+import { useSendToPackingMutation } from '../hooks/use-send-to-packing-mutation';
+import type { SendOrderToPackingResult } from '../../orders';
 import { FulfillmentTaskActions } from './fulfillment-task-actions';
 import { FulfillmentTaskActionDialog } from './fulfillment-task-action-dialog';
 import { FulfillmentTaskCard } from './fulfillment-task-card';
@@ -63,6 +66,11 @@ export interface OrderFulfillmentTasksPanelProps {
    * One quiet line: the Packing panel above carries the answer and its link.
    */
   ownShopSkip?: OwnShopSkipNotice | null;
+  /**
+   * What the order record says about its routing (#4463). Decides whether an
+   * order with no tasks may be sent to packing from here, and why not.
+   */
+  routing?: OrderRoutingFacts;
 }
 
 /** What the own-shop notice names (#4452). */
@@ -71,14 +79,42 @@ export interface OwnShopSkipNotice {
   connectionName: string | null;
   /** Whether that connection is still marked as packed in the shop. */
   stillMarked: boolean;
+  /** Where the "packed in the shop" setting is changed. */
+  changeHref?: string;
+}
+
+/** The order-record facts the send-to-packing action reads (#4463). */
+export interface OrderRoutingFacts {
+  /** The order already left the warehouse: there is nothing to pack. */
+  shipped: boolean;
+  /** A persisted fulfilment block: routing holds the order and explains it elsewhere. */
+  blockReason: string | null;
+  /** A persisted skip reason other than `own-shop-order` (that one has `ownShopSkip`). */
+  skipReason: string | null;
+}
+
+const NO_ROUTING_FACTS: OrderRoutingFacts = { shipped: false, blockReason: null, skipReason: null };
+
+/** `routing-refused` carrying unfulfillable lines: the order waits for stock. */
+function isWaitingForStock(result: SendOrderToPackingResult): boolean {
+  return (
+    result.outcome === 'held' &&
+    result.reason === 'routing-refused' &&
+    (result.detail ?? '').startsWith('plan-carries-unfulfillable')
+  );
 }
 
 export function OrderFulfillmentTasksPanel({
   internalOrderId,
   hideWhenEmpty = false,
   ownShopSkip = null,
+  routing = NO_ROUTING_FACTS,
 }: OrderFulfillmentTasksPanelProps): ReactElement | null {
   const copy = useMessages('fulfillment').orderFulfillmentTasksPanel;
+  const send = copy.sendToPacking;
+  const sendToPacking = useSendToPackingMutation();
+  // The last answer for THIS order; the panel is keyed per order by its caller.
+  const [sent, setSent] = useState<SendOrderToPackingResult | null>(null);
   const query = useOrderFulfillmentTasksQuery(internalOrderId);
   // The 409 contract, the busy/pending state and the dialog submit all live in
   // the runner (#3257) — this panel was one of the two copies it replaced.
@@ -94,6 +130,122 @@ export function OrderFulfillmentTasksPanel({
   // admin-only and these are not, so ANDing it in would silently hide every
   // fulfilment action from the operators the route exists to serve.
   const write = useWriteAccess('orders:write', demoMode);
+
+  /** No tasks: say why, and offer the action when routing could take the order now. */
+  function renderNotOnBench(): ReactElement {
+    if (routing.shipped) return <p className="text-muted">{send.shipped}</p>;
+
+    // Routed, and the task read has not caught up yet: say so rather than
+    // offering the button again for an order that is already on its way.
+    if (sent?.outcome === 'routed' || sent?.outcome === 'already-routed') {
+      return (
+        <p className="send-to-packing__done" role="status">
+          {sent.outcome === 'routed' ? send.routedUnnamed : send.alreadyRouted}{' '}
+          <Link className="link" to="/bench">
+            {send.openBench}
+          </Link>
+        </p>
+      );
+    }
+
+    if (ownShopSkip?.stillMarked) {
+      const own = copy.ownShop;
+      return (
+        <div className="own-shop-skip" data-testid="own-shop-skip-notice">
+          <p className="text-muted">
+            {ownShopSkip.connectionName
+              ? interpolate(own.empty, { connection: ownShopSkip.connectionName })
+              : own.emptyUnnamed}
+          </p>
+          {ownShopSkip.changeHref ? (
+            <Link className="link" to={ownShopSkip.changeHref}>
+              {send.changeSetting}
+            </Link>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (routing.blockReason !== null && sent === null) {
+      return <p className="text-muted">{send.waitingForRouting}</p>;
+    }
+    if (routing.skipReason !== null && sent === null) {
+      const skipCopy = send.skip as Record<string, string | undefined>;
+      return <p className="text-muted">{skipCopy[routing.skipReason] ?? copy.empty}</p>;
+    }
+
+    const reason = ownShopSkip
+      ? ownShopSkip.connectionName
+        ? interpolate(send.arrivedWhileShopPacked, { connection: ownShopSkip.connectionName })
+        : send.arrivedWhileShopPackedUnnamed
+      : send.arrivedBeforePacking;
+
+    return (
+      <div className="send-to-packing">
+        <p>{send.notOnBench}</p>
+        <p className="text-muted">{reason}</p>
+        {sent !== null ? (
+          renderSentOutcome(sent)
+        ) : write.visible ? (
+          <div className="send-to-packing__action">
+            <Button
+              tone="secondary"
+              disabled={write.demoReadOnly || sendToPacking.isPending}
+              aria-busy={sendToPacking.isPending || undefined}
+              onClick={() => {
+                sendToPacking.mutate(internalOrderId, { onSuccess: setSent });
+              }}
+            >
+              {sendToPacking.isPending ? send.pending : send.action}
+            </Button>
+            {/* One line for the hint, the wait and the error, so the card never jumps. */}
+            <p
+              className={
+                sendToPacking.isError
+                  ? 'send-to-packing__msg send-to-packing__msg--error'
+                  : 'send-to-packing__msg text-muted'
+              }
+              role={sendToPacking.isError ? 'alert' : 'status'}
+            >
+              {sendToPacking.isPending
+                ? send.choosing
+                : sendToPacking.isError
+                  ? send.failed
+                  : send.hint}
+            </p>
+          </div>
+        ) : (
+          <p className="text-muted">{send.readOnly}</p>
+        )}
+      </div>
+    );
+  }
+
+  /** An answer that created no task: held, skipped or refused, said in place. */
+  function renderSentOutcome(result: SendOrderToPackingResult): ReactElement {
+    if (isWaitingForStock(result)) {
+      return (
+        <Alert tone="warning" title={send.waitingForStockTitle}>
+          {send.waitingForStock}
+        </Alert>
+      );
+    }
+    const byReason = (table: Record<string, string | undefined>): string =>
+      (result.reason ? table[result.reason] : undefined) ?? send.failed;
+    const text =
+      result.outcome === 'held'
+        ? send.held
+        : result.outcome === 'skipped'
+          ? byReason(send.skip as Record<string, string | undefined>)
+          : result.outcome === 'refused'
+            ? byReason(send.refused as Record<string, string | undefined>)
+            : send.failed;
+    return (
+      <p className="text-muted" role="status">
+        {text}
+      </p>
+    );
+  }
 
   const body = ((): ReactElement => {
     if (!internalOrderId) {
@@ -130,29 +282,25 @@ export function OrderFulfillmentTasksPanel({
     }
 
     const tasks = query.data?.works ?? [];
-    if (tasks.length === 0 && ownShopSkip) {
-      const own = copy.ownShop;
-      return (
-        <div className="own-shop-skip" data-testid="own-shop-skip-notice">
-          <p className="text-muted">
-            {ownShopSkip.connectionName
-              ? interpolate(own.empty, { connection: ownShopSkip.connectionName })
-              : own.emptyUnnamed}
-          </p>
-          {ownShopSkip.stillMarked ? null : <p className="text-muted">{own.noLongerMarked}</p>}
-        </div>
-      );
-    }
     if (tasks.length === 0) {
-      // Only reachable with routing on (or its state unknown): with routing off
-      // the caller passes `hideWhenEmpty` and this section is not rendered.
-      return (
-        <p className="text-muted">{copy.empty}</p>
-      );
+      return renderNotOnBench();
     }
 
+    const location = tasks[0]?.locationName ?? null;
     return (
       <>
+        {sent?.outcome === 'routed' || sent?.outcome === 'already-routed' ? (
+          <p className="send-to-packing__done" role="status">
+            {sent.outcome === 'already-routed'
+              ? send.alreadyRouted
+              : location
+                ? interpolate(send.routed, { location })
+                : send.routedUnnamed}{' '}
+            <Link className="link" to="/bench">
+              {send.openBench}
+            </Link>
+          </p>
+        ) : null}
         <ul className="fulfilment-task-list">
           {tasks.map((task) => (
             <FulfillmentTaskCard

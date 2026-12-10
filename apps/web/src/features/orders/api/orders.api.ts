@@ -51,6 +51,8 @@ import type {
   BulkCancelOrdersRequest,
   BulkCancelOrdersResult,
   BulkRemoveOrderTagResult,
+  BulkSendOrdersToPackingResult,
+  SendOrderToPackingResult,
 } from './order-bulk-actions.types';
 import type { OrderRefundRecord, RecordOrderRefundRequest } from './order-refund.types';
 import type {
@@ -93,6 +95,13 @@ export interface OrdersApi {
    * outcome shows on the order itself. 409 carries a `code` naming why not.
    */
   retryRouting: (internalOrderId: string) => Promise<RetryOrderRoutingResult>;
+  /**
+   * Route an order that never reached the pack bench, through the same path
+   * ingestion uses (#4463). Every outcome is a 200 body naming what happened.
+   */
+  sendToPacking: (internalOrderId: string) => Promise<SendOrderToPackingResult>;
+  /** The same, for many orders; per-row outcomes, never all-or-nothing (#4463). */
+  bulkSendToPacking: (orderIds: string[]) => Promise<BulkSendOrdersToPackingResult>;
   /** Queue the payment writes again for these orders (#3963). */
   retryPaymentWriteback: (internalOrderIds: string[]) => Promise<PaymentWritebackRetryResult>;
   /** The operator updated the payment in the shop by hand (#3963). */
@@ -433,6 +442,18 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         `/orders/${encodeURIComponent(internalOrderId)}/retry-routing`,
         { method: 'POST' },
       );
+    },
+    sendToPacking(internalOrderId): Promise<SendOrderToPackingResult> {
+      return request<SendOrderToPackingResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/send-to-packing`,
+        { method: 'POST' },
+      );
+    },
+    bulkSendToPacking(orderIds): Promise<BulkSendOrdersToPackingResult> {
+      return request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
+        method: 'POST',
+        body: JSON.stringify({ orderIds }),
+      });
     },
     markPacked(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(`/orders/${encodeURIComponent(internalOrderId)}/packed`, {

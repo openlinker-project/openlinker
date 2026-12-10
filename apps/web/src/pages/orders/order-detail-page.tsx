@@ -787,9 +787,20 @@ export function OrderDetailPage(): ReactElement {
                 connectionName: ownShopSource?.name ?? null,
                 // Unknown connections read as still marked: the note asserts a change.
                 stillMarked: ownShopSource ? readOwnShopOrdersBypassRouting(ownShopSource.config) : true,
+                changeHref: `/connections/${order.sourceConnectionId}#${OWN_SHOP_PACKING_ANCHOR}`,
               }
             : null
         }
+        routing={{
+          shipped:
+            order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
+          blockReason: order.fulfillmentBlockReason ?? null,
+          skipReason:
+            order.fulfillmentRoutingSkipReason &&
+            order.fulfillmentRoutingSkipReason !== 'own-shop-order'
+              ? order.fulfillmentRoutingSkipReason
+              : null,
+        }}
       />
       </OrderDetailCard>
 

@@ -35,6 +35,7 @@ import {
   ORDER_HOLD_SERVICE_TOKEN,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   ORDER_ROUTING_RETRY_SERVICE_TOKEN,
+  ORDER_INGESTION_SERVICE_TOKEN,
   OrderAlreadyOnHoldError,
   HoldAlreadyReleasedError,
   HoldReleaseNoteRequiredError,
@@ -109,6 +110,7 @@ describe('OrdersController', () => {
   let holdService: jest.Mocked<IOrderHoldService>;
   let provisioningResume: jest.Mocked<IOrderProvisioningResumeService>;
   let routingRetry: { retryRouting: jest.Mock; rerouteHeldOrdersForVariant: jest.Mock };
+  const mockOrderIngestion = { sendOrderToPacking: jest.fn() };
   let salesDocumentView: jest.Mocked<ISalesDocumentViewService>;
   let testFixtureService: jest.Mocked<IOrderTestFixtureService>;
   let fulfillmentWork: jest.Mocked<IFulfillmentWorkQueryService>;
@@ -370,6 +372,10 @@ describe('OrdersController', () => {
         {
           provide: ORDER_ROUTING_RETRY_SERVICE_TOKEN,
           useValue: mockRoutingRetry,
+        },
+        {
+          provide: ORDER_INGESTION_SERVICE_TOKEN,
+          useValue: mockOrderIngestion,
         },
         {
           provide: DELIVERY_RIDER_SERVICE_TOKEN,
@@ -3235,6 +3241,40 @@ describe('OrdersController', () => {
       routingRetry.retryRouting.mockResolvedValue({ status: 'enqueue-failed' });
 
       await expect(controller.retryRouting('ol_order_001')).rejects.toMatchObject({ status: 503 });
+    });
+  });
+
+  describe('sendToPacking (#4463)', () => {
+    it('should return the outcome as a 200 body', async () => {
+      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({ status: 'routed', workIds: ['w1'] });
+
+      await expect(controller.sendToPacking('ol_order_001')).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'routed',
+        workIds: ['w1'],
+      });
+      expect(mockOrderIngestion.sendOrderToPacking).toHaveBeenCalledWith('ol_order_001');
+    });
+
+    it('should answer a refusal with its reason, not an error', async () => {
+      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({
+        status: 'refused',
+        reason: 'order-shipped',
+      });
+
+      await expect(controller.sendToPacking('ol_order_001')).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'refused',
+        reason: 'order-shipped',
+      });
+    });
+
+    it('should answer 404 for an unknown order', async () => {
+      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({ status: 'order-not-found' });
+
+      await expect(controller.sendToPacking('ol_order_001')).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
   });
 

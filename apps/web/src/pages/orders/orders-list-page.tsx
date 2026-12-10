@@ -94,6 +94,8 @@ import { BulkDispatchDialog } from '../../features/orders/components/bulk-dispat
 import { BulkTagPopover } from '../../features/orders/components/bulk-tag-popover';
 import { BulkCancelDialog } from '../../features/orders/components/bulk-cancel-dialog';
 import { BulkBuyerNoteReadDialog } from '../../features/orders/components/bulk-buyer-note-read-dialog';
+import { BulkSendToPackingDialog } from '../../features/orders/components/bulk-send-to-packing-dialog';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import {
   BULK_ORDER_ACTION_MAX,
   bulkSelectionBlockReason,
@@ -459,6 +461,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkCancelOpen, setBulkCancelOpen] = useState(false);
   const [bulkReadOpen, setBulkReadOpen] = useState(false);
+  // #4463 - "send to packing" only means something while routing is on.
+  const [bulkPackingOpen, setBulkPackingOpen] = useState(false);
+  const omsRouting = useOmsRoutingState();
   const isAdmin = useIsAdmin();
   const [exportOpen, setExportOpen] = useState(false);
   // D35: admin and operator only — a viewer never sees the Export button.
@@ -2124,6 +2129,21 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                         </Button>
                       </ReadOnlyLock>
                     ) : null}
+                    {bulkVisible && omsRouting === 'on' ? (
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
+                        <Button
+                          tone="secondary"
+                          data-testid="orders-bulk-packing"
+                          disabled={bulkLocked || selectionBlockReason !== null}
+                          title={selectionBlockReason ?? undefined}
+                          onClick={() => { setBulkPackingOpen(true); }}
+                        >
+                          {interpolate(bulkCopy.sendToPacking.trigger, {
+                            count: format.number(selectedOrders.length),
+                          })}
+                        </Button>
+                      </ReadOnlyLock>
+                    ) : null}
                     {bulkVisible && (isAdmin || bulkLocked) ? (
                       <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
                         <Button
@@ -2546,6 +2566,13 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       <BulkBuyerNoteReadDialog
         open={bulkReadOpen}
         onOpenChange={setBulkReadOpen}
+        orders={selectedOrders}
+        onComplete={clearSelection}
+      />
+
+      <BulkSendToPackingDialog
+        open={bulkPackingOpen}
+        onOpenChange={setBulkPackingOpen}
         orders={selectedOrders}
         onComplete={clearSelection}
       />
