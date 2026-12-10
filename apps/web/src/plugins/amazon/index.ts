@@ -28,6 +28,10 @@ export const amazonPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Amazon',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getAmazonMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Amazon',
       // Getters, not values: the card is read at render, so the copy follows

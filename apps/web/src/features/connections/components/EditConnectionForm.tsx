@@ -41,9 +41,10 @@ import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
 import { PaymentWritebackSection } from './payment-writeback-section';
 import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
-import { LabelPurchaseNotificationSection } from './label-purchase-notification-section';
+import { ShippingNoticeTimingSection } from './shipping-notice-timing-section';
+import { CarrierNoticeSection } from './carrier-notice-section';
 import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
-import { readNotifyOnLabelPurchase } from '../lib/label-purchase-notification';
+import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
 import { SalesDocumentStatusSection } from './sales-document-status-section';
@@ -565,8 +566,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
       // "When the buyer pays later" (#3963) — platform-neutral.
       paymentWriteback: readPaymentWritebackForm(connection.config),
-      // "Tell the shop when a label is bought" (#4097) — carrier connections.
-      notifyOnLabelPurchase: readNotifyOnLabelPurchase(connection.config),
+      // When a sales channel gets the tracking number (#4465).
+      trackingNoticeMoment: readTrackingNoticeMoment(connection.config),
       // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
       buyerDataRetention: readBuyerDataSettings(connection.config),
       // Plugin-owned structured fields (#1330) — the platform's contribution
@@ -817,14 +818,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
 
-  // #4097 — re-serialize `config.shipping.notifyMarketplaceOnLabelPurchase` into
+  // #4465 — re-serialize `config.shipping.trackingNoticeMoment` into
   // configText. Same shape as `syncFulfilmentOwnershipToJson`: the section sets
   // the value FIRST; the merge keeps the namespace's other keys.
-  function syncLabelPurchaseNotificationToJson(): void {
+  function syncTrackingNoticeMomentToJson(): void {
     if (!configIsParseable) return;
     const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
     const merged = mergeStructuredIntoConfig(parsed, {
-      notifyOnLabelPurchase: form.getValues('notifyOnLabelPurchase'),
+      trackingNoticeMoment: form.getValues('trackingNoticeMoment'),
     });
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
@@ -1172,22 +1173,26 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
     });
   }
 
-  // #4097 - read only by the label-purchase dispatch path: a carrier connection. InPost renders its own
-  // wording of the same key in its platform section, so a second checkbox would be two controls for one value.
-  if (
-    connection.enabledCapabilities.includes('ShippingProviderManager') &&
-    connection.platformType !== 'inpost'
-  ) {
+  // #4465 - one "shipping notice" section, capability-driven. A sales channel chooses WHEN it gets the
+  // tracking number; a carrier only points to the shops, since the moment is each shop's choice. A
+  // connection that is both (Allegro) shows the channel section plus one line about its labels.
+  const isNoticeChannel = isShippingNoticeChannel(connection);
+  const isNoticeCarrier = connection.enabledCapabilities.includes('ShippingProviderManager');
+  if (isNoticeChannel || isNoticeCarrier) {
     sections.push({
-      id: 'label-purchase',
-      label: copy.sections.labelPurchase,
-      children: (
-        <LabelPurchaseNotificationSection
+      id: 'shipping-notice',
+      label: copy.sections.shippingNotice,
+      children: isNoticeChannel ? (
+        <ShippingNoticeTimingSection
+          connection={connection}
           form={form}
           configIsParseable={configIsParseable}
-          canWrite={write.canWrite}
-          syncLabelPurchaseNotificationToJson={syncLabelPurchaseNotificationToJson}
+          alsoCarrier={isNoticeCarrier}
+          syncTrackingNoticeMomentToJson={syncTrackingNoticeMomentToJson}
+          syncStructuredToJson={(field, value) => syncStructuredToJson(field as SyncableField, value)}
         />
+      ) : (
+        <CarrierNoticeSection connection={connection} allConnections={connectionsQuery.data ?? []} />
       ),
     });
   }

@@ -89,6 +89,7 @@
     "setupCard": {
       "badge": "API key",
       "description": "Connect your Erli seller account with your Shop API key."
-    }
+    },
+    "shippingNoticeEffect": "Status \"sent\" and the tracking number"
   }
 }

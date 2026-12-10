@@ -76,31 +76,9 @@ describe('InpostStructuredSection', () => {
     expect(syncStructuredToJson).toHaveBeenCalledWith('inpostEnvironment', 'production');
   });
 
-  it('writes the notify-on-label checkbox as a tri-state string and names the account', () => {
-    const syncStructuredToJson = vi.fn();
-    renderWithProviders(<Harness syncStructuredToJson={syncStructuredToJson} />);
-
-    const checkbox = screen.getByRole('checkbox');
-    expect((checkbox as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(checkbox);
-
-    expect(syncStructuredToJson).toHaveBeenCalledWith('inpostNotifyOnLabelPurchase', 'true');
-    expect(screen.getByText(/InPost ShipX/, { selector: 'p' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /how marketplace notification works/i })).toBeTruthy();
-  });
-
-  it('writes an explicit false when the checkbox is turned off', () => {
-    const syncStructuredToJson = vi.fn();
-    renderWithProviders(
-      <Harness
-        syncStructuredToJson={syncStructuredToJson}
-        defaultValues={{ inpostNotifyOnLabelPurchase: 'true' }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('checkbox'));
-
-    expect(syncStructuredToJson).toHaveBeenCalledWith('inpostNotifyOnLabelPurchase', 'false');
+  it('carries no shipping-notice control, the moment is set in each shop (#4465)', () => {
+    renderWithProviders(<Harness syncStructuredToJson={vi.fn()} />);
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('routes organization id changes to the inpostOrganizationId field', () => {

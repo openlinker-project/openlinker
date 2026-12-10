@@ -77,23 +77,6 @@ export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
     },
   },
   {
-    id: 'inpost-notify-buyer',
-    viewable: false,
-    scope: 'connection',
-    introducedIn: '0.21.0',
-    importance: () => 'optional',
-    requires: 'connections:write',
-    routePattern: 'connections/:connectionId/edit',
-    routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
-    target: 'notify-setting',
-    appliesWhen: (ctx) => ctx.connection?.platformType === 'inpost',
-    completeOn: {
-      mutationKey: CONNECTION_UPDATE_KEY,
-      when: (variables, before) =>
-        changedConfigKey(variables, before, 'shipping.notifyMarketplaceOnLabelPurchase'),
-    },
-  },
-  {
     // #4452: the own-shop routing rule stopped inferring "my own shop" from the
     // catalogue role, so an install that relied on it now routes those orders
     // until the operator answers. Required while OpenLinker routes orders: an

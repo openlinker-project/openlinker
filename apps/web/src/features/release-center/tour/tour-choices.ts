@@ -29,13 +29,6 @@ export const TOUR_CHOICES: Readonly<Record<string, TourChoiceSpec>> = {
       { id: 'externalPacking', value: true },
     ],
   },
-  'inpost-notify-buyer': {
-    path: ['shipping', 'notifyMarketplaceOnLabelPurchase'],
-    choices: [
-      { id: 'notifyNow', value: true },
-      { id: 'notifyLater', value: false },
-    ],
-  },
 };
 
 type Config = Readonly<Record<string, unknown>>;

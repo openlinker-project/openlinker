@@ -1765,7 +1765,7 @@ export interface OrderShippingNoticeEntry {
   warning?: ShippingNoticeWarning;
 }
 
-export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded', 'status-not-changed'] as const;
 export type ShippingNoticeWarning = (typeof ShippingNoticeWarningValues)[number];
 
 export interface OrderPaymentWritebackEntry {

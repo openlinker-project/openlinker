@@ -3222,24 +3222,30 @@
     "trackOn": "Track shipment on {carrier} (opens in new tab)"
   },
   "shippingNotice": {
+    "fineAwaitingHandover": "The courier already has the parcel and the carrier has not reported it? Click \"Mark dispatched\".",
     "fineMirrorRejected": "The shop did not accept the shipping notice. The parcel is packed. Change the status in the shop by hand.",
     "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
     "leadAfter": "The shipping notice is being sent. No action needed.",
+    "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
     "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
+    "pickOtherStatus": "Choose another status",
     "roleMirror": "status \"Shipped\" on the order copy in the shop",
     "roleSource": "status \"Shipped\", with the tracking number if there is a label",
     "states": {
+      "awaiting-handover": "waiting for the parcel to be posted",
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",
       "retry": "could not reach it · retries automatically",
       "stale": "no answer recorded · status unknown",
+      "statusNotChanged": "number in, status unchanged",
       "unsupported": "does not accept shipping notices"
     },
     "title": "Shipping notice",
     "warnings": {
       "carrier-not-mapped": "The tracking number is on the order, but with no carrier and no tracking link, because this delivery method has no carrier mapped. Map it in the connection's mappings.",
+      "status-not-changed": "The channel got the tracking number but did not change the status. The chosen status may have been deleted in the shop.",
       "tracking-not-recorded": "The status changed, but the order has nowhere to keep the tracking number. Enter it in the shop by hand."
     }
   },

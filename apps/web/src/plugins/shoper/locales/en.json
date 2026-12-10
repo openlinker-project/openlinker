@@ -32,6 +32,7 @@
   "shoperConnectionConfig": {
     "positiveInteger": {
       "shoperCancelledStatusId": "The cancelled status id must be a positive whole number.",
+      "shoperDispatchedStatusId": "The dispatched status id must be a positive whole number.",
       "shoperInProgressStatusId": "The in-progress status id must be a positive whole number.",
       "shoperParcelShippingId": "The parcel delivery method id must be a positive whole number.",
       "shoperPaymentId": "The payment method id must be a positive whole number.",
@@ -133,6 +134,15 @@
   },
   "shoperSetupRoute": {
     "crumb": "Connect Shoper"
+  },
+  "shoperShippingNoticeEffect": {
+    "change": "Change",
+    "defaultStatus": "parcel sent (set by Shoper)",
+    "failed": "Could not load the shop's statuses.",
+    "forwardOnly": "Orders already further along in the shop (for example \"completed\") stay as they are.",
+    "pickLabel": "Which status the order moves to in Shoper",
+    "status": "status \"{status}\"",
+    "storedId": "status no. {id}"
   },
   "shoperStructuredSection": {
     "callbackUrl": {

@@ -57,6 +57,7 @@
   "plugin": {
     "setupCard": {
       "description": "Połącz konto sprzedawcy Allegro. Autoryzacja odbywa się przez OAuth 2.0 - bez ręcznego wklejania tokenu."
-    }
+    },
+    "shippingNoticeEffect": "Status „Wysłane” i numer przesyłki"
   }
 }

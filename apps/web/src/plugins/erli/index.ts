@@ -48,6 +48,10 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Erli',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getErliMessages().plugin.shippingNoticeEffect;
+    },
     // Erli takes Allegro category IDs (borrowed taxonomy, #1045).
     categoryIdSource: 'Allegro',
     setupCard: {

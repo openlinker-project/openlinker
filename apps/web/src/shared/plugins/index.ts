@@ -18,6 +18,7 @@ export type {
   ConnectionConfigContribution,
   PluginEditConnectionFields,
   StructuredConfigSectionProps,
+  ShippingNoticeEffectProps,
   ExtraConfigSectionProps,
   NavContribution,
   ShopProductPublishWizardContribution,

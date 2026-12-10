@@ -6,9 +6,15 @@
  * closed-box screen. The error text is rendered only when a row carries it; the
  * server sends it to admins only, so this component never decides who may see it.
  *
+ * #4465: each channel gets the number at its own moment, so a row can wait for
+ * the parcel to be posted, and a channel can take the number while refusing the
+ * status (`status-not-changed`). That refusal is named per channel with a link
+ * to the channel's settings, separately from the tracking number.
+ *
  * @module features/orders/components
  */
 import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { OrderConnectionChip } from './order-connection-chip';
 import type { ShippingNoticeRow } from './shipping-notice-list.types';
@@ -17,6 +23,7 @@ type Tone = 'ok' | 'wait' | 'warn' | 'err' | 'off';
 
 const STATE_TONE = {
   pending: 'wait',
+  'awaiting-handover': 'wait',
   ok: 'ok',
   rejected: 'err',
   retry: 'warn',
@@ -40,12 +47,15 @@ export function ShippingNoticeList({
 
   const stored = entries.some((row) => row.state !== null);
   const source = entries.find((row) => row.role === 'source');
+  const waiting = entries.some((row) => row.state === 'awaiting-handover');
   const lead =
     source?.state === 'unsupported'
       ? copy.leadUnsupported
-      : stored
-        ? copy.leadAfter
-        : copy.leadBefore;
+      : waiting
+        ? copy.leadAwaitingHandover
+        : stored
+          ? copy.leadAfter
+          : copy.leadBefore;
   const sourceRejected = entries.find((row) => row.role === 'source' && row.state === 'rejected');
   const mirrorRejected = entries.find((row) => row.role === 'mirror' && row.state === 'rejected');
 
@@ -53,12 +63,22 @@ export function ShippingNoticeList({
     if (row.state === null) return null;
     const text =
       row.state === 'ok'
-        ? interpolate(copy.states.ok, { time: row.at ? format.time(row.at) : '' })
+        ? row.warning === 'status-not-changed'
+          ? copy.states.statusNotChanged
+          : interpolate(copy.states.ok, { time: row.at ? format.time(row.at) : '' })
         : copy.states[row.state];
     return { tone: row.state === 'ok' && row.warning ? 'warn' : STATE_TONE[row.state], text };
   };
   // One line per kind of gap, not per row: two channels missing a mapping need one fix.
-  const warnings = [...new Set(entries.flatMap((row) => (row.state === 'ok' && row.warning ? [row.warning] : [])))];
+  // `status-not-changed` is named per channel below: its fix is in that channel's own settings.
+  const warnings = [
+    ...new Set(
+      entries.flatMap((row) =>
+        row.state === 'ok' && row.warning && row.warning !== 'status-not-changed' ? [row.warning] : []
+      )
+    ),
+  ];
+  const statusRefused = entries.filter((row) => row.state === 'ok' && row.warning === 'status-not-changed');
 
   return (
     <div className="shipping-notice">
@@ -89,6 +109,13 @@ export function ShippingNoticeList({
           {showErrorDetail && sourceRejected.errorDetail ? <code> {sourceRejected.errorDetail}</code> : null}
         </p>
       ) : null}
+      {waiting ? <p className="shipping-notice__fine">{copy.fineAwaitingHandover}</p> : null}
+      {statusRefused.map((row) => (
+        <p key={row.connectionId} className="shipping-notice__fine" data-testid="shipping-notice-status-refused">
+          {copy.warnings['status-not-changed']}{' '}
+          <Link to={`/connections/${row.connectionId}/edit`}>{copy.pickOtherStatus}</Link>
+        </p>
+      ))}
       {warnings.map((warning) => (
         <p key={warning} className="shipping-notice__fine" data-testid="shipping-notice-warning">
           {copy.warnings[warning]}

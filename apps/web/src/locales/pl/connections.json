@@ -958,12 +958,12 @@
       "buyerData": "Dane kupujących",
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
-      "labelPurchase": "Powiadomienie o wysyłce",
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
+      "shippingNotice": "Informacja o wysyłce",
       "stockPricing": "Stan i cena"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
@@ -1229,12 +1229,6 @@
       "batched": "Zbiorczo",
       "manual": "Ręcznie"
     }
-  },
-  "labelPurchaseNotificationSection": {
-    "heading": "Po zakupie etykiety",
-    "help": "Sklep lub marketplace dostaje numer przesyłki i oznacza zamówienie jako wysłane od razu po zakupie etykiety nadawczej. Kupujący może wtedy dostać informację o wysyłce w chwili zakupu etykiety, a nie wtedy, gdy paczka faktycznie wyjedzie. Włącz tylko, jeśli kupujesz etykiety i oddajesz paczki przewoźnikowi w tym samym czasie.",
-    "manualDispatch": "„Oznacz jako nadane” działa niezależnie od tego ustawienia: gdy jest wyłączone, użyj go po oddaniu paczki przewoźnikowi.",
-    "toggle": "Powiadom sklep lub marketplace po zakupie etykiety"
   },
   "newConnectionPage": {
     "backLabel": "Połączenia",
@@ -1848,6 +1842,47 @@
     "body": "Dopóki nie przypiszesz przewoźnika, twój sklep wysyła każde zamówienie z tego kanału, tak jak przed OpenLinker. Aby OpenLinker kupował etykiety, wybierz przewoźnika dla każdej metody dostawy w Mapowaniach.",
     "link": "Przypisz, kto wysyła",
     "title": "Co dalej: kto wysyła z tego kanału"
+  },
+  "shippingNoticeSection": {
+    "allCarriers": "Dotyczy etykiet od wszystkich przewoźników.",
+    "alsoCarrier": "To konto kupuje też etykiety. Numery z nich trafiają do każdego sklepu w momencie wybranym w jego ustawieniach.",
+    "carrier": {
+      "body": "Ustawiasz to osobno w każdym sklepie. Etykiety kupione na koncie „{connection}” stosują się do tych ustawień.",
+      "moments": {
+        "on-handover": "gdy paczka zostanie nadana",
+        "on-label": "gdy kupisz etykietę"
+      },
+      "reportsPickup": "{carrier} sam zgłasza, gdy kurier odbierze paczkę.",
+      "showShops": "Pokaż ustawienia sklepów ({count})",
+      "title": "Kiedy sklep dostaje numer przesyłki"
+    },
+    "defaultTag": "domyślnie",
+    "effectDefault": "Zamówienie oznaczone jako wysłane",
+    "effectLead": "Co się zmieni w {channel}:",
+    "example": "Przykład: {example}",
+    "legend": "Kiedy sklep dostaje numer przesyłki",
+    "moments": {
+      "on-handover": {
+        "example": "Etykieta o 9:00, kurier o 14:00. Numer pójdzie o 14:00.",
+        "hint": "Gdy kurier ją odbierze (jeśli przewoźnik to zgłasza, np. InPost) albo gdy klikniesz „Oznacz jako nadaną”.",
+        "title": "Gdy paczka zostanie nadana"
+      },
+      "on-label": {
+        "example": "Etykieta o 9:00, kurier o 14:00. Numer pójdzie o 9:00.",
+        "hint": "Najszybciej. Status w sklepie może się zmienić, zanim paczka wyjedzie.",
+        "title": "Gdy kupisz etykietę"
+      }
+    },
+    "pin": "Tu {channel} dostaje numer: etap „{stage}”",
+    "stages": {
+      "created": "Utworzona",
+      "delivered": "Doręczona",
+      "handover": "Nadana",
+      "label": "Z etykietą",
+      "transit": "W drodze"
+    },
+    "stagesAria": "Etapy paczki",
+    "title": "Kiedy {channel} dostaje numer przesyłki"
   },
   "shippingSummary": {
     "configure": "Skonfiguruj w Mapowaniach",
