@@ -36,14 +36,15 @@ export type { ShipmentCancellationResult } from './domain/types/shipment-cancell
 export { ShipmentDirectionValues } from './domain/types/shipment-direction.types';
 export type { ShipmentDirection } from './domain/types/shipment-direction.types';
 
-// #3365 review - the per-connection opt-in for notifying the marketplace when a
-// label is bought. Exported so the API's connection-config validator and the FE
-// form can both name the key rather than spelling the string twice.
+// #4465 - the per-shop moment a sales channel is told the parcel shipped.
+// Exported so the API and other contexts name the key rather than spelling it.
 export {
-  NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY,
   SHIPPING_CONFIG_KEY,
-  readNotifyOnLabelPurchase,
+  TRACKING_NOTICE_MOMENT_CONFIG_KEY,
+  TrackingNoticeMomentValues,
+  readTrackingNoticeMoment,
 } from './domain/types/dispatch-notification.types';
+export type { TrackingNoticeMoment } from './domain/types/dispatch-notification.types';
 // #2073 — the waybill-relay failure vocabulary and its two pure rules. The
 // threshold constants are deliberately NOT exported: only
 // `resolveWaybillRelayAlertThreshold` may produce the number a caller compares

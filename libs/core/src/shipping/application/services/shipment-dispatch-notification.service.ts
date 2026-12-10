@@ -41,12 +41,25 @@
  * - The gate is not atomic — the live call-site (#769/#771) must serialise per
  *   order (same caveat as `ShipmentDispatchService`).
  *
+ * **The moment (#4465).** Each sales channel picks when it is told:
+ * `on-label` or `on-handover`. A label-time call (`moment: 'on-label'`) tells
+ * only the `on-label` participants and leaves the shipment `generated` while any
+ * participant still waits for the handover, so the gate stays open for the
+ * carrier-reported pickup or the operator's click. A handover call tells
+ * everyone; a participant already told at label time is told again, which the
+ * writers tolerate (Allegro treats a repeat mark-sent as success, PrestaShop
+ * skips an already-applied state).
+ *
  * @module libs/core/src/shipping/application/services
  * @implements {IShipmentDispatchNotificationService}
  * @see {@link IOrderLifecycleRelayService} for the cross-system writeback path
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
+import {
+  IDENTIFIER_MAPPING_SERVICE_TOKEN,
+  type IIdentifierMappingService,
+} from '@openlinker/core/identifier-mapping';
 import {
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
@@ -72,6 +85,7 @@ import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.p
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 import { resolveCarrierHint } from './resolve-carrier-hint';
+import { resolveParticipantNoticeMoments } from './tracking-notice-moments';
 
 @Injectable()
 export class ShipmentDispatchNotificationService
@@ -91,6 +105,9 @@ export class ShipmentDispatchNotificationService
     // destination `updateFulfillment`). Identifier mapping is the relay's job now.
     @Inject(ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN)
     private readonly orderLifecycleRelay: IOrderLifecycleRelayService,
+    // #4465: a label-time call reads each participant's own moment.
+    @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
+    private readonly identifierMapping: IIdentifierMappingService,
   ) {}
 
   async notifyDispatched(
@@ -115,6 +132,30 @@ export class ShipmentDispatchNotificationService
     // Status-gate: at-most-once notify (and at-most-once source waybill-attach).
     if (shipment.status !== SHIPMENT_STATUS.Generated) {
       return { shipmentId: shipment.id, outcome: 'skipped-not-generated', source: 'absent', destinations: [] };
+    }
+
+    // Label time tells only the channels that chose it; the rest wait for the
+    // handover, so the shipment must not leave `generated` on their behalf.
+    let onlyConnectionIds: string[] | undefined;
+    let othersAwaitHandover = false;
+    if (input.moment === 'on-label') {
+      const moments = await resolveParticipantNoticeMoments(
+        this.identifierMapping,
+        this.integrations,
+        shipment.orderId,
+        shipment.connectionId,
+        this.logger,
+      );
+      if (moments.onLabel.length === 0) {
+        return {
+          shipmentId: shipment.id,
+          outcome: 'skipped-awaiting-handover',
+          source: 'absent',
+          destinations: [],
+        };
+      }
+      onlyConnectionIds = moments.onLabel;
+      othersAwaitHandover = moments.onHandover.length > 0;
     }
 
     const record = await this.orderRecords.getOrderRecord(shipment.orderId);
@@ -143,10 +184,12 @@ export class ShipmentDispatchNotificationService
     // issued the waybill itself and already holds it. For the own-contract branch
     // (#1947's flow) the carrier is a separate connection, so the source is
     // reached. A first-class operator-origin sentinel is a follow-up.
-    const relayOutcome = await this.relayDispatched(shipment.orderId, shipment.connectionId, {
-      trackingNumber: shipment.trackingNumber ?? undefined,
-      carrier,
-    });
+    const relayOutcome = await this.relayDispatched(
+      shipment.orderId,
+      shipment.connectionId,
+      { trackingNumber: shipment.trackingNumber ?? undefined, carrier },
+      onlyConnectionIds,
+    );
 
     // Re-label the relay's role-agnostic per-target outcomes back into the
     // service's {source, destinations} contract, by connection id. A catastrophic
@@ -161,7 +204,8 @@ export class ShipmentDispatchNotificationService
     // Advance to dispatched when the source was applied or there was nothing to
     // notify (no marketplace source). A source `failed`/`rejected` leaves
     // `generated` → retriable. Destinations stay best-effort and never block it.
-    if (source === 'ok' || source === 'absent') {
+    // A participant still waiting for the handover keeps it `generated` too.
+    if ((source === 'ok' || source === 'absent') && !othersAwaitHandover) {
       await this.shipments.update(shipment.id, {
         status: SHIPMENT_STATUS.Dispatched,
         dispatchedAt: new Date(),
@@ -195,6 +239,7 @@ export class ShipmentDispatchNotificationService
     internalOrderId: string,
     originConnectionId: string,
     payload: { trackingNumber?: string; carrier?: DispatchCarrierHint },
+    onlyConnectionIds?: readonly string[],
   ): Promise<{ result: OrderLifecycleRelayResult; threw: boolean }> {
     try {
       const result = await this.orderLifecycleRelay.relay({
@@ -202,6 +247,7 @@ export class ShipmentDispatchNotificationService
         originConnectionId,
         event: { type: 'dispatched', trackingNumber: payload.trackingNumber, carrier: payload.carrier },
         recordShippingNotice: true,
+        ...(onlyConnectionIds ? { onlyConnectionIds } : {}),
       });
       return { result, threw: false };
     } catch (error) {

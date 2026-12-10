@@ -9,6 +9,7 @@
  */
 
 import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import {
   FULFILLMENT_PROCESSOR_KIND,
   type FulfillmentProcessorKind,
@@ -143,12 +144,22 @@ function connectionWithConfig(
 }
 
 /**
- * A connection that HAS opted into notifying the marketplace when a label is
- * bought (#3365 review). The default mock deliberately does not, because that is
- * what every existing install looks like.
+ * A sales channel that wants the tracking number when the label is bought
+ * (#4465). The default mock deliberately does not, because `on-handover` is the
+ * default every channel reads as.
  */
 function optedInConnection(): Awaited<ReturnType<IIntegrationsService['getAdapter']>> {
-  return connectionWithConfig({ shipping: { notifyMarketplaceOnLabelPurchase: true } });
+  return connectionWithConfig({ shipping: { trackingNoticeMoment: 'on-label' } });
+}
+
+/** The order's participants as identifier mappings, by connection id. */
+function participants(...connectionIds: string[]): never {
+  return connectionIds.map((connectionId) => ({
+    externalId: `ext-${connectionId}`,
+    platformType: 'x',
+    connectionId,
+    entityType: 'Order',
+  })) as never;
 }
 
 describe('ShipmentDispatchService', () => {
@@ -167,6 +178,7 @@ describe('ShipmentDispatchService', () => {
     listBuyerNoteAcknowledgements: jest.Mock;
   };
   let jobQueue: { enqueue: jest.Mock; enqueueBulk: jest.Mock; enqueueDetailed: jest.Mock };
+  let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let service: ShipmentDispatchService;
 
   beforeEach(() => {
@@ -207,9 +219,8 @@ describe('ShipmentDispatchService', () => {
       getSupportedMethods: jest.fn().mockReturnValue(['paczkomat', 'kurier']),
     };
     integrations = {
-      // #3365 review: the notification is opt-in, so the DEFAULT connection here
-      // carries no `config.shipping.notifyMarketplaceOnLabelPurchase` - which is
-      // what every existing install looks like.
+      // #4465: the label-time notice is opt-in per channel, so the DEFAULT
+      // connection here carries no `config.shipping.trackingNoticeMoment`.
       getAdapter: jest.fn().mockResolvedValue(connectionWithConfig({})),
       getCapabilityAdapter: jest.fn().mockResolvedValue(adapter),
       resolveAdapterMetadata: jest.fn(),
@@ -295,6 +306,10 @@ describe('ShipmentDispatchService', () => {
       enqueueBulk: jest.fn().mockResolvedValue([]),
       enqueueDetailed: jest.fn(),
     };
+    // One sales channel on the order, plus the carrier the gate must ignore.
+    identifierMapping = {
+      getExternalIds: jest.fn().mockResolvedValue(participants('conn-shop', INPOST)),
+    } as unknown as jest.Mocked<IIdentifierMappingService>;
     service = new ShipmentDispatchService(
       repository,
       routing,
@@ -305,6 +320,7 @@ describe('ShipmentDispatchService', () => {
       orderHolds,
       fulfillmentWorks,
       jobQueue,
+      identifierMapping,
     );
   });
 
@@ -496,6 +512,7 @@ describe('ShipmentDispatchService', () => {
     // operator's manual action is the remaining route, and the warn names it.
     it('still reports the dispatch when the enqueue fails', async () => {
       arrangeOlManagedCarrierHappyPath();
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
       jobQueue.enqueue.mockRejectedValue(new Error('redis down'));
 
       const result = await service.dispatch(makeInput());
@@ -581,6 +598,47 @@ describe('ShipmentDispatchService', () => {
 
       await expect(service.dispatch(makeInput())).resolves.toBeDefined();
 
+      expect(jobQueue.enqueue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('enqueues nothing when the only on-label connection is the carrier itself (#4465)', async () => {
+      // The carrier is the relay's origin, never told, so its own config must
+      // not open the gate.
+      arrangeOlManagedCarrierHappyPath();
+      identifierMapping.getExternalIds.mockResolvedValue(participants(INPOST));
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+      await service.dispatch(makeInput());
+
+      expect(jobQueue.enqueue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('enqueues when one channel of several chose on-label (#4465)', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      identifierMapping.getExternalIds.mockResolvedValue(participants('conn-shop', 'conn-ps', INPOST));
+      integrations.getAdapter.mockImplementation((connectionId: string) =>
+        Promise.resolve(connectionId === 'conn-ps' ? optedInConnection() : connectionWithConfig({})),
+      );
+
+      await service.dispatch(makeInput());
+
+      expect(jobQueue.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('enqueues nothing and still reports the dispatch when the participants cannot be listed', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
+      identifierMapping.getExternalIds.mockRejectedValue(new Error('db down'));
+
+      const result = await service.dispatch(makeInput());
+
+      expect(result.kind).toBe('dispatched');
       expect(jobQueue.enqueue).not.toHaveBeenCalledWith(
         expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
       );

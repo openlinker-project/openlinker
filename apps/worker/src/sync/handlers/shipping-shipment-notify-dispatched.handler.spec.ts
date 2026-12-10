@@ -77,7 +77,28 @@ describe('ShippingShipmentNotifyDispatchedHandler (#3365)', () => {
     await expect(handler.execute(makeJob())).resolves.toEqual({ outcome: 'ok' });
   });
 
-  it.each(['skipped-not-generated', 'shipment-not-found', 'skipped-inbound'] as const)(
+  it('should call the notification as the label-time moment (#4465)', async () => {
+    notification.notifyDispatched.mockResolvedValue({
+      shipmentId: 'ol_shipment_1',
+      outcome: 'notified',
+      source: 'ok',
+      destinations: [],
+    });
+
+    await handler.execute(makeJob());
+
+    expect(notification.notifyDispatched).toHaveBeenCalledWith({
+      shipmentId: 'ol_shipment_1',
+      moment: 'on-label',
+    });
+  });
+
+  it.each([
+    'skipped-not-generated',
+    'shipment-not-found',
+    'skipped-inbound',
+    'skipped-awaiting-handover',
+  ] as const)(
     'treats %s as a clean end — no retry can change any of them',
     async (outcome) => {
       notification.notifyDispatched.mockResolvedValue({
