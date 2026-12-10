@@ -170,11 +170,14 @@ export const SettingsPageTemplate = forwardRef<HTMLDivElement, SettingsPageTempl
       window.addEventListener('resize', update);
       const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
       ro?.observe(list);
+      // On mobile the list is a fixed-width scroller, so a link changing width
+      // (font swap, language switch) never resizes the list itself.
+      list.querySelectorAll('.settings-page__toc-link').forEach((link) => ro?.observe(link));
       return () => {
         window.removeEventListener('resize', update);
         ro?.disconnect();
       };
-    }, [visible]);
+    }, [visible, sectionKey]);
 
     const goTo = (id: string): void => {
       document.getElementById(anchor(id))?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
