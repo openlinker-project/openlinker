@@ -163,6 +163,30 @@ describe('WaybillRelayRetryService', () => {
     expect(result.retried).toEqual([]);
   });
 
+  it('should not report a shipment as retried when a poll tick holds the claim', async () => {
+    shipments.findByOrderId.mockResolvedValue([makeShipment()]);
+    shipments.claimWaybillRelay.mockResolvedValue(false);
+
+    const result = await service.retryForOrder('ol_order_1');
+
+    expect(relay.relay).not.toHaveBeenCalled();
+    expect(result.retried).toEqual([]);
+  });
+
+  it('should keep retrying the other shipments when one of them throws', async () => {
+    shipments.findByOrderId.mockResolvedValue([
+      makeShipment({ id: 'carrier-down', trackingNumber: null }),
+      makeShipment({ id: 'ol_shipment_2' }),
+    ]);
+    statusSync.syncOneByProviderShipmentId.mockRejectedValue(new Error('carrier HTTP 503'));
+
+    const result = await service.retryForOrder('ol_order_1');
+
+    expect(statusSync.syncOneByProviderShipmentId).toHaveBeenCalledTimes(1);
+    expect(relay.relay).toHaveBeenCalledTimes(1);
+    expect(result.retried).toEqual([{ shipmentId: 'ol_shipment_2', path: 'waybill' }]);
+  });
+
   it('should read the carrier again when the poll held the number back', async () => {
     shipments.findByOrderId.mockResolvedValue([makeShipment({ trackingNumber: null })]);
 

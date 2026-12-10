@@ -12,9 +12,11 @@
  * - number held back by the poll after a failure -> a fresh carrier read
  *   (`syncOneByProviderShipmentId`), which relays under the waybill claim;
  * - number stored with a failed relay -> `relayWaybillUnderClaim`. A claim the
- *   relay KEPT after giving up (#3506) is reopened first, and only a given-up
- *   one: a claim held by a successful relay carries no failures and is never
- *   reopened, so a number that landed is never sent twice.
+ *   relay KEPT after giving up (#3506) is reopened first, and only one whose
+ *   failure count reached the give-up bound, so a relay in flight after
+ *   earlier failures is never released under it. The relay is all-or-nothing per
+ *   shipment (#861), so a reopened relay re-notifies every participant, and
+ *   each click repeats that: the shipment's relay is retried once per click.
  *
  * A shipment still `generated` is skipped on purpose: that state also means
  * "not dispatched yet", and a retry must never dispatch a parcel. Its own
@@ -74,9 +76,19 @@ export class WaybillRelayRetryService implements IWaybillRelayRetryService {
     const retried: Array<{ shipmentId: string; path: WaybillRelayRetryPath }> = [];
     // Sequential: each path fans out to every participant of the same order.
     for (const shipment of shipments) {
-      const path = await this.retryOne(shipment);
-      if (path !== null) {
-        retried.push({ shipmentId: shipment.id, path });
+      try {
+        const path = await this.retryOne(shipment);
+        if (path !== null) {
+          retried.push({ shipmentId: shipment.id, path });
+        }
+      } catch (error) {
+        // One shipment's carrier read failing must not cost the others their
+        // retry; whatever was recorded still reaches the shipping notice.
+        this.logger.error(
+          `Operator retry of the waybill relay failed for shipment ${shipment.id} ` +
+            `(order ${orderId}): ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : undefined
+        );
       }
     }
     return { retried };
@@ -134,6 +146,7 @@ export class WaybillRelayRetryService implements IWaybillRelayRetryService {
     this.logger.log(
       `Operator retry of the waybill relay for shipment ${shipment.id} (order ${shipment.orderId}): ${outcome}`
     );
-    return 'waybill';
+    // A poll tick holds the claim and is relaying right now: nothing was sent here.
+    return outcome === 'skipped' ? null : 'waybill';
   }
 }
