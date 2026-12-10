@@ -32,8 +32,8 @@ const LABEL_ORDER_ID = process.env.E2E_RE_LABEL_ORDER_ID?.trim();
 const BAD_LOCKER = process.env.E2E_RE_BAD_LOCKER?.trim() || 'OPO05A';
 const RECEIPT_ORDER_ID = process.env.E2E_RE_RECEIPT_ORDER_ID?.trim();
 const PRESTASHOP_CONNECTION_ID = process.env.E2E_RE_PRESTASHOP_CONNECTION_ID?.trim();
-/** A storefront address nothing answers at, shaped like the tunnel from the demo. */
-const DEAD_STOREFRONT = 'https://3f9a-83-24-117-5.ngrok-free.app';
+/** A storefront nothing answers at: `.invalid` is reserved (RFC 2606) and never resolves. */
+const DEAD_STOREFRONT = 'https://dead-storefront.invalid';
 
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const file = testInfo.outputPath(`${BASELINE ? 'before' : 'after'}-${name}.png`);
@@ -105,7 +105,7 @@ test.describe('demo-prep rough edges (#4462)', () => {
     });
   }
 
-  test('an unconfirmed receipt says OpenLinker re-checks it', async ({ page }, testInfo) => {
+  test('an unconfirmed receipt says OpenLinker may re-check it', async ({ page }, testInfo) => {
     test.skip(
       !RECEIPT_ORDER_ID,
       'set E2E_RE_RECEIPT_ORDER_ID to an order with an in-doubt fiscal receipt'
@@ -116,7 +116,9 @@ test.describe('demo-prep rough edges (#4462)', () => {
     await expect(check).toBeVisible();
     await check.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     if (!BASELINE) {
-      await expect(page.getByText(/sam sprawdza go u dostawcy co 15 minut/)).toBeVisible();
+      await expect(
+        page.getByText(/może też przez pewien czas sam sprawdzać go u dostawcy/)
+      ).toBeVisible();
     }
     await capture(page, testInfo, 'receipt');
   });
