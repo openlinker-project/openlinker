@@ -96,11 +96,10 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     method: PaymentMethod | null
   ): Promise<PaymentMethodMapEntryResult> {
     const key = normalizeSourcePaymentMethodKey(sourcePaymentMethod);
-    // Read-modify-write of this ONE key: the window between the read and the
-    // save is one request, not the lifetime of an open settings form.
+    // Read-modify-write of this ONE key, sent as a configPatch so the server
+    // merges it against the config it reads itself: no other key can be lost.
     const connection = await this.connections.get(connectionId);
-    const config = connection.config ?? {};
-    const current = config[PAYMENT_METHOD_MAP_CONFIG_KEY];
+    const current = connection.config?.[PAYMENT_METHOD_MAP_CONFIG_KEY];
     const entries: [string, string][] =
       typeof current === 'object' && current !== null && !Array.isArray(current)
         ? Object.entries(current).filter(
@@ -111,7 +110,7 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
       entries.push([key, method]);
     }
     await this.connections.update(connectionId, {
-      config: { ...config, [PAYMENT_METHOD_MAP_CONFIG_KEY]: Object.fromEntries(entries) },
+      configPatch: { [PAYMENT_METHOD_MAP_CONFIG_KEY]: Object.fromEntries(entries) },
     });
 
     const filledOrders =

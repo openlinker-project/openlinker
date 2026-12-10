@@ -206,7 +206,7 @@ describe('ConnectionPaymentMethodsService', () => {
     const result = await service.setMapEntry('c1', ' payu ', 'online');
 
     expect(connections.update).toHaveBeenCalledWith('c1', {
-      config: { other: 1, paymentMethodMap: { przelewy24: 'online', payu: 'online' } },
+      configPatch: { paymentMethodMap: { przelewy24: 'online', payu: 'online' } },
     });
     expect(orderRecords.fillUnknownPaymentMethodForKey).toHaveBeenCalledWith('c1', 'payu', 'online');
     expect(result).toEqual({ sourcePaymentMethod: 'payu', method: 'online', filledOrders: 4 });
@@ -220,7 +220,7 @@ describe('ConnectionPaymentMethodsService', () => {
 
     const result = await service.setMapEntry('c1', 'payu', null);
 
-    expect(connections.update).toHaveBeenCalledWith('c1', { config: { paymentMethodMap: {} } });
+    expect(connections.update).toHaveBeenCalledWith('c1', { configPatch: { paymentMethodMap: {} } });
     expect(orderRecords.fillUnknownPaymentMethodForKey).not.toHaveBeenCalled();
     expect(result.filledOrders).toBe(0);
   });

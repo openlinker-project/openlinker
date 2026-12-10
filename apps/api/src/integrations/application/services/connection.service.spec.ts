@@ -1766,10 +1766,82 @@ describe('ConnectionService', () => {
 
         await expect(
           service.update('connection-123', {
-            config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'card' } },
+            configPatch: { paymentMethodMap: { payu: 'card' } },
           })
         ).rejects.toThrow(BadRequestException);
         expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('payment-method map ownership on a whole-config update (#3775)', () => {
+      const withStoredMap = (paymentMethodMap?: Record<string, string>): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          'active',
+          paymentMethodMap === undefined
+            ? { baseUrl: 'https://example.com' }
+            : { baseUrl: 'https://example.com', paymentMethodMap },
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          ['OrderSource']
+        );
+
+      it('should keep the stored map when a stale settings form sends its old map', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online', cheque: 'bank_transfer' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: {
+            baseUrl: 'https://shop.example.com',
+            paymentMethodMap: { payu: 'online', cheque: 'bank_transfer' },
+          },
+        });
+      });
+
+      it('should keep the stored map when the whole config leaves the key out', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { config: { baseUrl: 'https://shop.example.com' } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+      });
+
+      it('should not let a whole config add a map when none is stored', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap());
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          config: { baseUrl: 'https://shop.example.com', paymentMethodMap: { payu: 'online' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: { baseUrl: 'https://shop.example.com' },
+        });
+      });
+
+      it('should still write the map through configPatch, the map endpoint path', async () => {
+        connectionPort.get.mockResolvedValue(withStoredMap({ payu: 'online' }));
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', {
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { paymentMethodMap: { payu: 'online', cod: 'cash_on_delivery' } },
+        });
       });
     });
 
