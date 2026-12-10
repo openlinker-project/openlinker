@@ -7,9 +7,11 @@
  *
  * - `OverflowChips`: inline, first `limit` items, then a `+N more` trigger that
  *   opens the full list in a popover (portal, so a table cell cannot clip it).
- * - `CollapsibleList`: an `Accordion` (native `<details>`, animated open and
- *   close) with a count in the summary, for sections that have room but should
- *   not start expanded.
+ * - `CollapsibleList`: an `Accordion` (a button with `aria-expanded` over an
+ *   `inert` body, animated open and close) with a count in the header, for
+ *   sections that have room but should not start expanded. Unlike the native
+ *   `<details>` it replaced, browser find-in-page does not reach a closed
+ *   section; the search box below covers long lists.
  *
  * Both show a search box once the list passes `CLIENT_SEARCH_THRESHOLD` items, so a
  * tenant with 80 connections can still find one.
