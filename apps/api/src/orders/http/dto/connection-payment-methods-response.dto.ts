@@ -8,9 +8,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PaymentMethodResolutionValues, PaymentMethodValues } from '@openlinker/core/orders';
 import type { PaymentMethod, PaymentMethodResolution } from '@openlinker/core/orders';
+import { IsIn, IsNotEmpty, IsString, MaxLength, ValidateIf } from 'class-validator';
 import {
   PaymentMethodMapSupportValues,
+  type AllPaymentMethodsView,
   type ConnectionPaymentMethodsView,
+  type PaymentMethodMapEntryResult,
   type PaymentMethodMapSupport,
 } from '../../application/types/connection-payment-methods.types';
 
@@ -23,6 +26,18 @@ export class ObservedPaymentMethodItemDto {
 
   @ApiProperty({ type: String, format: 'date-time', description: 'Newest order carrying it.' })
   lastSeenAt!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The name the source shows for it (from the orders, else the connection payment list). ' +
+      'Null when there is none; display only, never a key.',
+  })
+  label!: string | null;
+
+  @ApiProperty({ description: 'Orders still `unknown` that mapping it would fill now.' })
+  waitingCount!: number;
 
   @ApiProperty({
     enum: PaymentMethodValues,
@@ -80,4 +95,75 @@ export function toConnectionPaymentMethodsDto(
       lastSeenAt: item.lastSeenAt.toISOString(),
     })),
   };
+}
+
+export class ConnectionPaymentMethodsGroupDto extends ConnectionPaymentMethodsResponseDto {
+  @ApiProperty()
+  connectionId!: string;
+
+  @ApiProperty()
+  connectionName!: string;
+
+  @ApiProperty()
+  platformType!: string;
+}
+
+export class AllPaymentMethodsResponseDto {
+  @ApiProperty({ description: 'Look-back window the observed identifiers cover, in days.' })
+  windowDays!: number;
+
+  @ApiProperty({ type: [ConnectionPaymentMethodsGroupDto] })
+  connections!: ConnectionPaymentMethodsGroupDto[];
+}
+
+export function toAllPaymentMethodsDto(view: AllPaymentMethodsView): AllPaymentMethodsResponseDto {
+  return {
+    windowDays: view.windowDays,
+    connections: view.connections.map((group) => ({
+      ...toConnectionPaymentMethodsDto(group),
+      connectionId: group.connectionId,
+      connectionName: group.connectionName,
+      platformType: group.platformType,
+    })),
+  };
+}
+
+const MAPPABLE_PAYMENT_METHODS = PaymentMethodValues.filter((method) => method !== 'unknown');
+
+export class SetPaymentMethodMapEntryDto {
+  @ApiProperty({ description: 'The native payment identifier, as the discovery read reports it.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  sourcePaymentMethod!: string;
+
+  @ApiProperty({
+    enum: MAPPABLE_PAYMENT_METHODS,
+    nullable: true,
+    description: 'What it means. `null` removes the entry, so the platform answer stands again.',
+  })
+  @ValidateIf((_dto, value) => value !== null)
+  @IsIn(MAPPABLE_PAYMENT_METHODS)
+  method!: PaymentMethod | null;
+}
+
+export class PaymentMethodMapEntryResponseDto {
+  @ApiProperty({ description: 'Normalised identifier the entry is stored under.' })
+  sourcePaymentMethod!: string;
+
+  @ApiProperty({ enum: MAPPABLE_PAYMENT_METHODS, nullable: true })
+  method!: PaymentMethod | null;
+
+  @ApiProperty({
+    description:
+      'Orders already waiting on this identifier that the entry filled now. Only orders with ' +
+      'no courier label and no sales document; the rest keep their method.',
+  })
+  filledOrders!: number;
+}
+
+export function toPaymentMethodMapEntryDto(
+  result: PaymentMethodMapEntryResult
+): PaymentMethodMapEntryResponseDto {
+  return { ...result };
 }

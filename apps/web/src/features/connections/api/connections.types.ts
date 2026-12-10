@@ -1,3 +1,4 @@
+import type { PaymentMethod } from '../../../shared/types/payment-method.types';
 /**
  * Well-known platform types shipped in-tree. Mirrors `CORE_CAPABILITY_VALUES`
  * below — open at the boundary: plugin authors can register additional
@@ -416,6 +417,65 @@ export interface CatalogTrust {
   lastReconcileCompletedAt: string | null;
   /** A cycle started and has not completed — not "actively running". */
   reconcileCycleOpen: boolean;
+}
+
+/**
+ * Observed payment methods (#3775) - the gateway ids a connection's recent
+ * orders carried, mirroring `GET /connections/:id/payment-methods/observed`.
+ *
+ * `mapSupport` is three states on purpose: `unsupported` (the integration
+ * ignores the map) and `unknown` (the connection could not be asked) call for
+ * different UI. The platform / operator / resolved fields are null unless
+ * `mapSupport` is `supported`.
+ */
+export type PaymentMethodMapSupport = 'supported' | 'unsupported' | 'unknown';
+export type PaymentMethodResolvedBy = 'platform' | 'operator' | 'none';
+
+export interface ObservedPaymentMethod {
+  /** Trimmed, lower-cased native gateway id. */
+  sourcePaymentMethod: string;
+  orderCount: number;
+  lastSeenAt: string;
+  /** The source's own name for it (#3775); null when it has none, then the id is the name. */
+  label: string | null;
+  /** Orders still `unknown` that mapping it would fill now (#3775). */
+  waitingCount: number;
+  platformMethod: PaymentMethod | null;
+  operatorMethod: PaymentMethod | null;
+  resolvedMethod: PaymentMethod | null;
+  resolvedBy: PaymentMethodResolvedBy | null;
+}
+
+export interface ObservedPaymentMethods {
+  mapSupport: PaymentMethodMapSupport;
+  /** Look-back window in days; present in every state. */
+  windowDays: number;
+  items: ObservedPaymentMethod[];
+}
+
+/** One connection's block of `GET /payment-methods/observed` (#3775). */
+export interface ConnectionObservedPaymentMethods extends ObservedPaymentMethods {
+  connectionId: string;
+  connectionName: string;
+  platformType: string;
+}
+
+export interface AllObservedPaymentMethods {
+  windowDays: number;
+  connections: ConnectionObservedPaymentMethods[];
+}
+
+/** `PUT /connections/:id/payment-methods/map` (#3775); `method: null` removes the entry. */
+export interface SetPaymentMethodMapEntryInput {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+}
+
+export interface PaymentMethodMapEntryResult {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+  /** Waiting orders the entry filled now. */
+  filledOrders: number;
 }
 
 /**

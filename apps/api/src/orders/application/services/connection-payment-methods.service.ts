@@ -17,20 +17,31 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
+  PAYMENT_METHOD_MAP_CONFIG_KEY,
   isPlatformPaymentMethodClassifier,
+  isSourceOptionsReader,
   normalizeSourcePaymentMethodKey,
   readPaymentMethodMap,
   resolveSourcePaymentMethod,
   type OrderSourcePort,
+  type PaymentMethod,
   type PlatformPaymentMethodClassifier,
 } from '@openlinker/core/orders';
 import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { Logger } from '@openlinker/shared/logging';
+import {
+  CONNECTION_SERVICE_TOKEN,
+  type IConnectionService,
+} from '../../../integrations/application/interfaces/connection.service.interface';
+import { PaymentMethodMapUnsupportedError } from '../errors/payment-method-map.errors';
 import type { IConnectionPaymentMethodsService } from '../interfaces/connection-payment-methods.service.interface';
 import type {
+  AllPaymentMethodsView,
+  ConnectionPaymentMethodsGroup,
   ConnectionPaymentMethodsView,
+  PaymentMethodMapEntryResult,
   PaymentMethodMapSupport,
 } from '../types/connection-payment-methods.types';
 
@@ -46,8 +57,79 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orderRecords: IOrderRecordService,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrations: IIntegrationsService
+    private readonly integrations: IIntegrationsService,
+    @Inject(CONNECTION_SERVICE_TOKEN)
+    private readonly connections: IConnectionService
   ) {}
+
+  async listObservedAll(): Promise<AllPaymentMethodsView> {
+    const sources = await this.integrations.listCapabilityAdapters<OrderSourcePort>({
+      capability: 'OrderSource',
+      lazy: true,
+    });
+    const connections = await Promise.all(
+      sources.map(async ({ connection }): Promise<ConnectionPaymentMethodsGroup> => {
+        const base = {
+          connectionId: connection.id,
+          connectionName: connection.name,
+          platformType: connection.platformType,
+        };
+        try {
+          return { ...base, ...(await this.listObserved(connection.id)) };
+        } catch (error) {
+          // One unreadable connection must not blank the whole page; it is
+          // reported as "could not be asked", never as "no payments".
+          this.logger.warn(
+            `payment_methods_all_connection_failed: ${connection.id}: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+          return { ...base, mapSupport: 'unknown', windowDays: WINDOW_DAYS, items: [] };
+        }
+      })
+    );
+    return { windowDays: WINDOW_DAYS, connections };
+  }
+
+  async setMapEntry(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod | null
+  ): Promise<PaymentMethodMapEntryResult> {
+    const key = normalizeSourcePaymentMethodKey(sourcePaymentMethod);
+    // Read-modify-write of this ONE key, sent as a configPatch so the server
+    // merges it against the config it reads itself: no other key can be lost.
+    const connection = await this.connections.get(connectionId);
+    // A source that sets the kind itself never reads the map: an entry would
+    // fill the waiting orders and the next sync would write `unknown` back.
+    // Removing an entry stays allowed, and an unresolvable adapter ('unknown')
+    // is not refused, since the entry applies once the adapter answers.
+    if (method !== null) {
+      const { mapSupport } = await this.resolveClassifier(connectionId, connection);
+      if (mapSupport === 'unsupported') {
+        throw new PaymentMethodMapUnsupportedError(connectionId);
+      }
+    }
+    const current = connection.config?.[PAYMENT_METHOD_MAP_CONFIG_KEY];
+    const entries: [string, string][] =
+      typeof current === 'object' && current !== null && !Array.isArray(current)
+        ? Object.entries(current).filter(
+            ([existing]) => normalizeSourcePaymentMethodKey(existing) !== key
+          )
+        : [];
+    if (method !== null) {
+      entries.push([key, method]);
+    }
+    await this.connections.update(connectionId, {
+      configPatch: { [PAYMENT_METHOD_MAP_CONFIG_KEY]: Object.fromEntries(entries) },
+    });
+
+    const filledOrders =
+      method === null
+        ? 0
+        : await this.orderRecords.fillUnknownPaymentMethodForKey(connectionId, key, method);
+    return { sourcePaymentMethod: key, method, filledOrders };
+  }
 
   async listObserved(connectionId: string): Promise<ConnectionPaymentMethodsView> {
     let connection: Connection | null = null;
@@ -71,10 +153,20 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
       MAX_ITEMS
     );
 
-    const { mapSupport, classifier } = await this.resolveClassifier(connectionId, connection);
+    const { mapSupport, classifier, adapter } = await this.resolveClassifier(
+      connectionId,
+      connection
+    );
     const map = readPaymentMethodMap(connection?.config);
+    const fallbackLabels = observed.some((row) => row.label === null)
+      ? await this.readSourceLabels(connectionId, adapter)
+      : new Map<string, string>();
 
-    const items = observed.map((row) => {
+    const items = observed.map((rawRow) => {
+      const row = {
+        ...rawRow,
+        label: rawRow.label ?? fallbackLabels.get(rawRow.sourcePaymentMethod) ?? null,
+      };
       if (classifier === null) {
         return {
           ...row,
@@ -102,15 +194,45 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     return { mapSupport, windowDays: WINDOW_DAYS, items };
   }
 
+  /**
+   * Names from the connection's own payment list (#3775), for sources whose
+   * orders carry only an id (Shoper's numeric payment id). Best-effort: a
+   * failed list leaves the id as the only name, never fails the read.
+   */
+  private async readSourceLabels(
+    connectionId: string,
+    adapter: OrderSourcePort | null
+  ): Promise<Map<string, string>> {
+    if (adapter === null || !isSourceOptionsReader(adapter)) {
+      return new Map();
+    }
+    try {
+      const options = await adapter.listPaymentMethods();
+      return new Map(
+        options
+          .filter((option) => option.label.trim() !== '' && option.label !== option.value)
+          .map((option) => [normalizeSourcePaymentMethodKey(option.value), option.label.trim()])
+      );
+    } catch (error) {
+      this.logger.warn(
+        `payment_methods_labels_unavailable: ${connectionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return new Map();
+    }
+  }
+
   private async resolveClassifier(
     connectionId: string,
     connection: Connection | null
   ): Promise<{
     mapSupport: PaymentMethodMapSupport;
     classifier: PlatformPaymentMethodClassifier | null;
+    adapter: OrderSourcePort | null;
   }> {
     if (connection === null) {
-      return { mapSupport: 'unknown', classifier: null };
+      return { mapSupport: 'unknown', classifier: null, adapter: null };
     }
     try {
       const adapter = await this.integrations.getCapabilityAdapter<OrderSourcePort>(
@@ -118,16 +240,16 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
         'OrderSource'
       );
       if (!isPlatformPaymentMethodClassifier(adapter)) {
-        return { mapSupport: 'unsupported', classifier: null };
+        return { mapSupport: 'unsupported', classifier: null, adapter };
       }
-      return { mapSupport: 'supported', classifier: adapter };
+      return { mapSupport: 'supported', classifier: adapter, adapter };
     } catch (error) {
       this.logger.warn(
         `payment_methods_adapter_unresolved: ${connectionId}: ${
           error instanceof Error ? error.message : String(error)
         }`
       );
-      return { mapSupport: 'unknown', classifier: null };
+      return { mapSupport: 'unknown', classifier: null, adapter: null };
     }
   }
 }

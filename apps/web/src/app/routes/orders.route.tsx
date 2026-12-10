@@ -10,6 +10,9 @@ const failedOrdersCrumb: RouteCrumbHandle = {
 const dispatchRiskCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'dispatchRisk' },
 };
+const paymentKindsCrumb: RouteCrumbHandle = {
+  crumb: { group: 'operations', page: 'paymentKinds' },
+};
 const orderDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'order' },
 };
@@ -41,6 +44,15 @@ export const ordersRoute: RouteObject = {
       lazy: async () => {
         const { DispatchRiskPage } = await import('../../pages/orders/dispatch-risk-page');
         return { Component: DispatchRiskPage };
+      },
+    },
+    {
+      // #3775 - static path, so it must stay AHEAD of `:internalOrderId` too.
+      path: 'payments',
+      handle: paymentKindsCrumb,
+      lazy: async () => {
+        const { PaymentKindsPage } = await import('../../pages/orders/payment-kinds-page');
+        return { Component: PaymentKindsPage };
       },
     },
     {

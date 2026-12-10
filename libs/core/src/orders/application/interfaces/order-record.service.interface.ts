@@ -11,6 +11,7 @@ import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
+import type { PaymentMethod } from '../../domain/types/payment-method.types';
 import type { Order } from '../../domain/types/order.types';
 import type { OrderRecord, OrderSyncStatus } from '../../domain/entities/order-record.entity';
 import type { IncomingOrder } from '../../domain/types/incoming-order.types';
@@ -188,6 +189,20 @@ export interface IOrderRecordService {
     since: Date,
     limit: number
   ): Promise<ObservedSourcePaymentMethod[]>;
+
+  /**
+   * Apply a new payment-map entry to the orders already waiting on it (#3775):
+   * every order of the connection carrying `sourcePaymentMethod` (compared
+   * normalised) that still reads `unknown` and has no courier label and no
+   * sales document gets `method`, plus the COD facts ingestion would have
+   * written. Returns how many orders were filled. Never touches an order the
+   * platform classified, and never re-fills an order already filled.
+   */
+  fillUnknownPaymentMethodForKey(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod
+  ): Promise<number>;
 
   /**
    * How many orders carry at least one COUNTED OMS inert state (#2352/#2353)?

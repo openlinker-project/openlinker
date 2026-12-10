@@ -45,6 +45,7 @@ import { LabelPurchaseNotificationSection } from './label-purchase-notification-
 import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
 import { readNotifyOnLabelPurchase } from '../lib/label-purchase-notification';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
+import { PaymentMethodsLinkSection } from './payment-methods-link-section';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
 import { SalesDocumentStatusSection } from './sales-document-status-section';
 import { Alert, Button, FormErrorSummary, FormField, Input, Select, SettingsPageFrame, Textarea } from '@openlinker/ui';
@@ -1189,6 +1190,18 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
           syncLabelPurchaseNotificationToJson={syncLabelPurchaseNotificationToJson}
         />
       ),
+    });
+  }
+
+  // #3775 - what a connection's payments mean is set on Orders > Payment kinds,
+  // for every channel at once; the section only points there. The map is not a
+  // form field here, so saving this form never rewrites it.
+  if (connection.enabledCapabilities.includes('OrderSource')) {
+    sections.push({
+      id: 'payment-methods',
+      label: copy.sections.paymentMethods,
+      title: copy.sections.paymentMethods,
+      children: <PaymentMethodsLinkSection connectionId={connection.id} />,
     });
   }
 

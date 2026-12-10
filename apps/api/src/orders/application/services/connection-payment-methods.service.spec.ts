@@ -6,15 +6,34 @@
 import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping';
 import type { IOrderRecordService } from '@openlinker/core/orders';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
+import { PaymentMethodMapUnsupportedError } from '../errors/payment-method-map.errors';
 import { ConnectionPaymentMethodsService } from './connection-payment-methods.service';
 
 describe('ConnectionPaymentMethodsService', () => {
   const observed = [
-    { sourcePaymentMethod: 'payu', orderCount: 3, lastSeenAt: new Date('2026-07-01T00:00:00Z') },
-    { sourcePaymentMethod: 'cod', orderCount: 1, lastSeenAt: new Date('2026-07-02T00:00:00Z') },
+    {
+      sourcePaymentMethod: 'payu',
+      orderCount: 3,
+      lastSeenAt: new Date('2026-07-01T00:00:00Z'),
+      label: 'PayU',
+      waitingCount: 2,
+    },
+    {
+      sourcePaymentMethod: 'cod',
+      orderCount: 1,
+      lastSeenAt: new Date('2026-07-02T00:00:00Z'),
+      label: 'Cash on delivery',
+      waitingCount: 0,
+    },
   ];
-  let orderRecords: jest.Mocked<Pick<IOrderRecordService, 'listObservedSourcePaymentMethods'>>;
-  let integrations: jest.Mocked<Pick<IIntegrationsService, 'getAdapter' | 'getCapabilityAdapter'>>;
+  let orderRecords: jest.Mocked<
+    Pick<IOrderRecordService, 'listObservedSourcePaymentMethods' | 'fillUnknownPaymentMethodForKey'>
+  >;
+  let integrations: jest.Mocked<
+    Pick<IIntegrationsService, 'getAdapter' | 'getCapabilityAdapter' | 'listCapabilityAdapters'>
+  >;
+  let connections: jest.Mocked<Pick<IConnectionService, 'get' | 'update'>>;
   let service: ConnectionPaymentMethodsService;
 
   const connection = (config: Record<string, unknown> = {}): { connection: unknown } => ({
@@ -22,11 +41,20 @@ describe('ConnectionPaymentMethodsService', () => {
   });
 
   beforeEach(() => {
-    orderRecords = { listObservedSourcePaymentMethods: jest.fn().mockResolvedValue(observed) };
-    integrations = { getAdapter: jest.fn(), getCapabilityAdapter: jest.fn() };
+    orderRecords = {
+      listObservedSourcePaymentMethods: jest.fn().mockResolvedValue(observed),
+      fillUnknownPaymentMethodForKey: jest.fn().mockResolvedValue(0),
+    };
+    integrations = {
+      getAdapter: jest.fn(),
+      getCapabilityAdapter: jest.fn(),
+      listCapabilityAdapters: jest.fn(),
+    };
+    connections = { get: jest.fn(), update: jest.fn() };
     service = new ConnectionPaymentMethodsService(
       orderRecords as unknown as IOrderRecordService,
-      integrations as unknown as IIntegrationsService
+      integrations as unknown as IIntegrationsService,
+      connections as unknown as IConnectionService
     );
   });
 
@@ -59,7 +87,13 @@ describe('ConnectionPaymentMethodsService', () => {
 
   it('should look the operator method up with the same normaliser the resolver uses', async () => {
     orderRecords.listObservedSourcePaymentMethods.mockResolvedValue([
-      { sourcePaymentMethod: ' PayU\t', orderCount: 1, lastSeenAt: new Date('2026-07-01T00:00:00Z') },
+      {
+        sourcePaymentMethod: ' PayU\t',
+        orderCount: 1,
+        lastSeenAt: new Date('2026-07-01T00:00:00Z'),
+        label: null,
+        waitingCount: 1,
+      },
     ]);
     integrations.getAdapter.mockResolvedValue(
       connection({ paymentMethodMap: { payu: 'online' } }) as never
@@ -123,5 +157,98 @@ describe('ConnectionPaymentMethodsService', () => {
     orderRecords.listObservedSourcePaymentMethods.mockRejectedValue(new Error('db'));
 
     await expect(service.listObserved('c1')).rejects.toThrow('db');
+  });
+
+  it('should name an id from the connection payment list when the orders carry no name', async () => {
+    orderRecords.listObservedSourcePaymentMethods.mockResolvedValue([
+      { ...observed[0], sourcePaymentMethod: '7', label: null },
+    ]);
+    integrations.getAdapter.mockResolvedValue(connection() as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({
+      classifyPlatformPaymentMethod: () => 'unknown',
+      listOrderStatuses: jest.fn(),
+      listDeliveryMethods: jest.fn(),
+      listPaymentMethods: jest.fn().mockResolvedValue([{ value: '7', label: 'Przelew na konto' }]),
+    } as never);
+
+    const view = await service.listObserved('c1');
+
+    expect(view.items[0]).toMatchObject({ sourcePaymentMethod: '7', label: 'Przelew na konto' });
+  });
+
+  it('should report a failing connection as unknown in the all-connections read', async () => {
+    integrations.listCapabilityAdapters.mockResolvedValue([
+      { connection: { id: 'c1', name: 'Shop', platformType: 'shoper' } },
+    ] as never);
+    integrations.getAdapter.mockResolvedValue(connection() as never);
+    orderRecords.listObservedSourcePaymentMethods.mockRejectedValue(new Error('db'));
+
+    const view = await service.listObservedAll();
+
+    expect(view.connections).toEqual([
+      {
+        connectionId: 'c1',
+        connectionName: 'Shop',
+        platformType: 'shoper',
+        mapSupport: 'unknown',
+        windowDays: 90,
+        items: [],
+      },
+    ]);
+  });
+
+  it('should replace a key that normalises the same, save one entry and fill the waiting orders', async () => {
+    connections.get.mockResolvedValue({
+      id: 'c1',
+      config: { other: 1, paymentMethodMap: { PayU: 'bank_transfer', przelewy24: 'online' } },
+    } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({
+      classifyPlatformPaymentMethod: () => 'unknown',
+    } as never);
+    orderRecords.fillUnknownPaymentMethodForKey.mockResolvedValue(4);
+
+    const result = await service.setMapEntry('c1', ' payu ', 'online');
+
+    expect(connections.update).toHaveBeenCalledWith('c1', {
+      configPatch: { paymentMethodMap: { przelewy24: 'online', payu: 'online' } },
+    });
+    expect(orderRecords.fillUnknownPaymentMethodForKey).toHaveBeenCalledWith('c1', 'payu', 'online');
+    expect(result).toEqual({ sourcePaymentMethod: 'payu', method: 'online', filledOrders: 4 });
+  });
+
+  it('should remove the entry and fill nothing for null', async () => {
+    connections.get.mockResolvedValue({
+      id: 'c1',
+      config: { paymentMethodMap: { payu: 'online' } },
+    } as never);
+
+    const result = await service.setMapEntry('c1', 'payu', null);
+
+    expect(connections.update).toHaveBeenCalledWith('c1', { configPatch: { paymentMethodMap: {} } });
+    expect(orderRecords.fillUnknownPaymentMethodForKey).not.toHaveBeenCalled();
+    expect(result.filledOrders).toBe(0);
+  });
+
+  it('should refuse an entry, writing and filling nothing, when the source ignores the map', async () => {
+    connections.get.mockResolvedValue({ id: 'c1', config: {} } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({} as never);
+
+    await expect(service.setMapEntry('c1', 'blik', 'online')).rejects.toBeInstanceOf(
+      PaymentMethodMapUnsupportedError
+    );
+    expect(connections.update).not.toHaveBeenCalled();
+    expect(orderRecords.fillUnknownPaymentMethodForKey).not.toHaveBeenCalled();
+  });
+
+  it('should still let an entry be removed where the source ignores the map', async () => {
+    connections.get.mockResolvedValue({
+      id: 'c1',
+      config: { paymentMethodMap: { blik: 'online' } },
+    } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({} as never);
+
+    await service.setMapEntry('c1', 'blik', null);
+
+    expect(connections.update).toHaveBeenCalledWith('c1', { configPatch: { paymentMethodMap: {} } });
   });
 });

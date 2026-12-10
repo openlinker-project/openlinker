@@ -62,11 +62,18 @@ import type {
   OrderWindowPage,
   OrderWindowReader,
   OrderWritebackResult,
+  PaymentMethod,
+  PlatformPaymentMethodClassifier,
   SourceFulfillmentReadback,
   SourceFulfillmentWaybill,
   SourceOptionsReader,
 } from '@openlinker/core/orders';
-import { OrderSyncStartUnavailableError, unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
+import {
+  OrderSyncStartUnavailableError,
+  PAYMENT_METHOD,
+  readPaymentMethodMap,
+  unavailableSourceFulfillmentReadback,
+} from '@openlinker/core/orders';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 
@@ -134,7 +141,8 @@ export class ShoperOrderSourceAdapter
     OrderFulfillmentReadback,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
-    OrderWindowReader
+    OrderWindowReader,
+    PlatformPaymentMethodClassifier
 {
   private readonly logger = new Logger(ShoperOrderSourceAdapter.name);
   private readonly statusWriter: ShoperOrderStatusWriter;
@@ -589,7 +597,20 @@ export class ShoperOrderSourceAdapter
       currencyCode,
       shippingName,
       timezone: shop.timezone ?? null,
+      paymentMethodMap: readPaymentMethodMap(this.connection.config),
     });
+  }
+
+  // ─── PlatformPaymentMethodClassifier (#3774) ───────────────────────────────
+
+  /**
+   * A Shoper payment id is a row the shop owner created, so Shoper fixes the
+   * meaning of none of them: every id is the operator's to map. Cash on delivery
+   * is still recognised, but per ORDER (`is_cash_on_delivery`, read in `getOrder`),
+   * and that answer is never overridden by the map.
+   */
+  classifyPlatformPaymentMethod(_sourcePaymentMethod: string): PaymentMethod {
+    return PAYMENT_METHOD.Unknown;
   }
 
   // ─── OrderStatusWriteback ──────────────────────────────────────────────────

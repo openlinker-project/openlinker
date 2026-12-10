@@ -35,6 +35,9 @@
 import type { ConnectionConfig } from '@openlinker/core/identifier-mapping';
 import { PAYMENT_METHOD, isPaymentMethod } from './payment-method.types';
 import type { PaymentMethod } from './payment-method.types';
+import { PAYMENT_STATUS } from './payment-status.types';
+import { toCodToCollect } from './cod-to-collect.types';
+import type { PaymentMethodFillCandidate } from './observed-source-payment-method.types';
 
 /** Config key holding the per-connection map on `Connection.config`. */
 export const PAYMENT_METHOD_MAP_CONFIG_KEY = 'paymentMethodMap';
@@ -129,4 +132,33 @@ export function resolveSourcePaymentMethod(input: {
     }
   }
   return { method: PAYMENT_METHOD.Unknown, resolvedBy: 'none' };
+}
+
+/**
+ * The snapshot fields a new map entry writes onto a waiting order (#3775), the
+ * same facts ingestion would have written had the entry existed then:
+ *
+ * - `paymentMethod` always;
+ * - for cash on delivery, `paymentStatus: 'cod'` only where the source said
+ *   nothing about payment (an `awaiting` or `paid` it reported stays - the
+ *   PrestaShop `withCashOnDeliveryPaymentStatus` rule), and then the order
+ *   total as the amount the courier collects, unless one is already there.
+ */
+export function buildPaymentMethodFillPatch(
+  candidate: PaymentMethodFillCandidate,
+  method: PaymentMethod
+): Record<string, unknown> {
+  if (method !== PAYMENT_METHOD.CashOnDelivery) {
+    return { paymentMethod: method };
+  }
+  const paymentStatus = candidate.paymentStatus ?? PAYMENT_STATUS.Cod;
+  const codToCollect =
+    paymentStatus === PAYMENT_STATUS.Cod && !candidate.hasCodToCollect
+      ? toCodToCollect(candidate.total, candidate.currency)
+      : undefined;
+  return {
+    paymentMethod: method,
+    paymentStatus,
+    ...(codToCollect !== undefined && { codToCollect }),
+  };
 }

@@ -111,7 +111,7 @@ export interface ErliOrderDelivery {
 /**
  * Erli order resource — the shape `getOrder` (#993) reads, and the inbox
  * `payload` carries (#992). Only the fields the #994 mapper consumes are
- * modelled; the resource carries more (rebate, payment, returns,
+ * modelled; the resource carries more (rebate, returns,
  * deliveryTracking, calculatedParcelsCount, cursor).
  */
 export interface ErliOrder {
@@ -133,4 +133,9 @@ export interface ErliOrder {
   updated?: string;
   /** When the buyer placed the order on Erli; omitted when absent. */
   purchasedAt?: string;
+  /**
+   * The order's payment (#3774): only its id is read, to fetch the payment
+   * record that says how the buyer paid. Absent on a cash-on-delivery order.
+   */
+  payment?: { id?: number; status?: string };
 }

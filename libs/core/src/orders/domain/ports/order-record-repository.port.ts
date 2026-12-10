@@ -30,7 +30,10 @@ import type {
   FailedSyncValueSummary,
   SalesDocumentMatchedRuleWrite,
 } from '../types/order-record.types';
-import type { ObservedSourcePaymentMethod } from '../types/observed-source-payment-method.types';
+import type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from '../types/observed-source-payment-method.types';
 import type { OrderSlaSummary } from '../types/order-sla.types';
 import type { FulfillmentRollupState } from '../types/order-fulfillment.types';
 import type { SyncAttempt } from '../types/order-sync.types';
@@ -167,6 +170,30 @@ export interface OrderRecordRepositoryPort {
     since: Date,
     limit: number
   ): Promise<ObservedSourcePaymentMethod[]>;
+
+  /**
+   * The orders of one connection whose normalised `sourcePaymentMethod` is
+   * `key` and that a new payment-map entry may fill now (#3775): ready, still
+   * `unknown`, not cancelled, no live courier label, no sales document. Oldest
+   * first, capped at `limit`. The same predicate counts `waitingCount` above.
+   */
+  listPaymentMethodFillCandidates(
+    connectionId: string,
+    key: string,
+    limit: number
+  ): Promise<PaymentMethodFillCandidate[]>;
+
+  /**
+   * Fill one order's payment method (#3775): writes the column and merges
+   * `snapshotPatch` into the snapshot, only while the order still reads
+   * `unknown` (a concurrent re-ingestion that settled it wins). `true` when
+   * the row was written.
+   */
+  fillUnknownPaymentMethod(
+    internalOrderId: string,
+    method: string,
+    snapshotPatch: Record<string, unknown>
+  ): Promise<boolean>;
 
   /**
    * Orders per routing country since `since`, most orders first (#2518,

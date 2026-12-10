@@ -11,6 +11,10 @@
  * @module apps/web/src/features/orders/api
  */
 import { z } from 'zod/v4';
+import { PaymentMethodValues, type PaymentMethod } from '../../../shared/types/payment-method.types';
+
+// Re-exported so existing readers keep importing it from the snapshot schema.
+export { PaymentMethodValues, type PaymentMethod };
 
 // Optional string fields use `.nullish()` (string | null | undefined), not
 // `.optional()` (string | undefined): the persisted snapshot serialises absent
@@ -242,20 +246,6 @@ export interface ParseWarning {
 export const PaymentStatusValues = ['paid', 'cod', 'awaiting', 'refunded'] as const;
 export type PaymentStatus = (typeof PaymentStatusValues)[number];
 
-/**
- * Payment method (#3294) - hand-mirrored from the backend `PaymentMethod` union
- * (`libs/core/src/orders/domain/types/payment-method.types.ts`); the web app
- * cannot import `@openlinker/core` (#591). How the buyer pays, independent of
- * the payment status above. `unknown` is a first-class value, not an absence.
- */
-export const PaymentMethodValues = [
-  'online',
-  'bank_transfer',
-  'cash_on_delivery',
-  'unknown',
-] as const;
-export type PaymentMethod = (typeof PaymentMethodValues)[number];
-
 export interface ParsedOrderSnapshot {
   id?: string;
   orderNumber?: string;
@@ -305,6 +295,10 @@ export interface ParsedOrderSnapshot {
    * explicit `'unknown'` must be rendered identically.
    */
   paymentMethod?: PaymentMethod;
+  /** The source's own payment id (#3774), the key an operator maps; absent when not reported. */
+  sourcePaymentMethod?: string;
+  /** The source's name for that id (#3775); display only. */
+  sourcePaymentMethodLabel?: string;
   /** Invoice projection (#1713); absent when the order has no invoice record. */
   invoice?: ParsedOrderInvoice;
   /**
@@ -359,6 +353,13 @@ function readPaymentMethod(value: unknown, warnings: ParseWarning[]): PaymentMet
     message: `unrecognised payment method: ${String(value)}`,
   });
   return undefined;
+}
+
+/** A trimmed string, or `undefined` for anything else or a blank one. */
+function readNonBlankString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
 }
 
 function firstZodMessage(error: z.ZodError): string {
@@ -530,6 +531,8 @@ export function parseOrderSnapshot(snapshot: Record<string, unknown>): ParsedOrd
     pickupPoint,
     paymentStatus: readPaymentStatus(snapshot.paymentStatus, warnings),
     paymentMethod: readPaymentMethod(snapshot.paymentMethod, warnings),
+    sourcePaymentMethod: readNonBlankString(snapshot.sourcePaymentMethod),
+    sourcePaymentMethodLabel: readNonBlankString(snapshot.sourcePaymentMethodLabel),
     invoice,
     codToCollect,
     parseWarnings: warnings,

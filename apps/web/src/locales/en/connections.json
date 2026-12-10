@@ -931,6 +931,7 @@
       "fulfilment": "Packing",
       "general": "General",
       "labelPurchase": "Shipping notification",
+      "paymentMethods": "Payment kinds",
       "paymentWriteback": "Payments",
       "platform": "Platform settings",
       "rateLimit": "Request limit",
@@ -1456,6 +1457,66 @@
     "saving": "Saving…",
     "title": "Where do you pack orders from this shop?",
     "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
+  },
+  "paymentKinds": {
+    "allChannels": "All channels",
+    "allClassifiedBody": "A new payment shows up here when the first order that uses it arrives.",
+    "allClassifiedTitle": "Everything is recognised",
+    "channelFilter": "Channel",
+    "classified": "Recognised",
+    "code": "Code in {channel}: {code}",
+    "decidedBy": "Set by {channel}",
+    "decidedByTitle": "{channel} reports how the buyer paid itself. There is nothing to set here.",
+    "emptyGroup": "None in this channel.",
+    "kinds": {
+      "bank_transfer": {
+        "effect": "The invoice says bank transfer."
+      },
+      "cash_on_delivery": {
+        "effect": "The courier collects the order total."
+      },
+      "online": {
+        "effect": "Paid before shipping."
+      }
+    },
+    "linkAction": "Open payment kinds",
+    "linkBody": "What this connection's payments mean is set in one place for every channel: Orders, Payment kinds.",
+    "loading": "Reading the payments your recent orders used...",
+    "noOrdersBody": "No order with payment details arrived in the last {days} days. Payments appear here as orders come in.",
+    "noOrdersTitle": "No orders with a payment yet",
+    "orderClassify": "Set the payment kind",
+    "orderNote": {
+      "one": "We will remember this for every order from {channel} with this payment. {n} is waiting now.",
+      "other": "We will remember this for every order from {channel} with this payment. {n} are waiting now."
+    },
+    "orderUnknown": "Not recognised",
+    "orderUnknownWhy": "OpenLinker does not know how the buyer paid. The courier will not collect the amount and the invoice gets no payment form.",
+    "ordersListLink": "Payment kinds",
+    "pageLead": "Tell OpenLinker what each payment from your channels means. It decides cash on delivery on the label and the payment form on the invoice.",
+    "pageTitle": "Payment kinds",
+    "platformWins": "When a channel reports the payment kind itself, its answer wins. You only set what the channel does not say.",
+    "popoverTitle": "What does \"{name}\" from {channel} mean?",
+    "readFailed": "We cannot see the payments right now. Your settings are saved and still apply.",
+    "readFailedTitle": "Payments could not be read",
+    "readOnly": "Only an admin sets payment kinds. You see what is set.",
+    "remove": "Remove setting",
+    "removed": "Removed the setting for \"{name}\" from {channel}.",
+    "retry": "Try again",
+    "saveFailedTitle": "Not saved",
+    "saved": "\"{name}\" from {channel} is now: {kind}.",
+    "savedFilled": {
+      "one": "\"{name}\" from {channel} is now: {kind}. {n} waiting order was updated.",
+      "other": "\"{name}\" from {channel} is now: {kind}. {n} waiting orders were updated."
+    },
+    "savedTitle": "Saved",
+    "toClassify": "To recognise",
+    "undo": "Undo",
+    "unreachable": "We could not ask {channel} just now. Its payments show up once the connection answers.",
+    "waiting": {
+      "one": "{n} order waiting",
+      "other": "{n} orders waiting"
+    },
+    "yourSetting": "Your setting"
   },
   "paymentWriteback": {
     "description": "Controls whether OpenLinker marks an order as paid in this shop after the buyer pays. It does not change packing or shipping.",

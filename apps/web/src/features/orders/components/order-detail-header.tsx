@@ -13,7 +13,13 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { ConnectionEntityLabel } from '../../connections';
+import {
+  ClassifyPaymentPopover,
+  ConnectionEntityLabel,
+  useObservedPaymentMethodsQuery,
+} from '../../connections';
+import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { useDemoMode } from '../../system';
 import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
@@ -90,6 +96,21 @@ export function OrderDetailHeader({
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
+  const paymentKindsCopy = useMessages('connections').paymentKinds;
+  const paymentWrite = useWriteAccess('connections:write', useDemoMode());
+  // #3775 - a payment the source named but OpenLinker could not read: say so,
+  // and let the operator answer it once for every order that carries it.
+  const unknownPayment =
+    (snapshot.paymentMethod === undefined || snapshot.paymentMethod === 'unknown') &&
+    snapshot.sourcePaymentMethod !== undefined
+      ? snapshot.sourcePaymentMethod
+      : null;
+  // Only a source that classifies through the map (not Allegro, for one) can
+  // use an answer; elsewhere the next sync would write `unknown` back over it.
+  const paymentMapSupport = useObservedPaymentMethodsQuery(order.sourceConnectionId, {
+    enabled: unknownPayment !== null,
+  }).data?.mapSupport;
+  const canClassifyPayment = paymentWrite.canWrite && paymentMapSupport === 'supported';
 
   // The source's number leads (#4340); the internal id stands in only when the source gave none.
   const sourceNumber = snapshot.orderNumber?.trim() || null;
@@ -190,6 +211,26 @@ export function OrderDetailHeader({
         ) : null}
         {/* #4526 - the phase badge already names the state; the raw channel status lives in Technical data. */}
         {methodLabel ? <span className="order-header__phase-note text-muted">{methodLabel}</span> : null}
+        {unknownPayment !== null ? (
+          <ClassifyPaymentPopover
+            connectionId={order.sourceConnectionId}
+            connectionName={channelName ?? ''}
+            sourcePaymentMethod={unknownPayment}
+            name={snapshot.sourcePaymentMethodLabel ?? unknownPayment}
+            current={null}
+            disabled={!canClassifyPayment}
+            trigger={
+              <button
+                type="button"
+                className="order-header__payment-unknown"
+                title={paymentKindsCopy.orderUnknownWhy}
+              >
+                {paymentKindsCopy.orderUnknown}
+                {canClassifyPayment ? <span>{paymentKindsCopy.orderClassify}</span> : null}
+              </button>
+            }
+          />
+        ) : null}
         <OrderEditedBadge
           edited={order.editedInOpenLinker}
           needsAttention={order.editsNeedAttention}

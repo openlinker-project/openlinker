@@ -69,6 +69,21 @@ export function readPrestashopPaymentModule(
 }
 
 /**
+ * The display name PrestaShop stored for the order's payment (#3775): the
+ * order row's `payment` field ("Przelewy24", "Bank wire"). Display only - the
+ * map is keyed on the module name, never on this.
+ */
+export function readPrestashopPaymentLabel(
+  order: Readonly<Record<string, unknown>>
+): string | undefined {
+  if (typeof order.payment !== 'string') {
+    return undefined;
+  }
+  const trimmed = order.payment.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+/**
  * The payment status once the payment MODULE is taken into account (#3294).
  *
  * The state row can say an order is paid (`derivePaymentStatusFromState`) and

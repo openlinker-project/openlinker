@@ -148,6 +148,12 @@ export interface IncomingOrder {
    * Absent when the source did not report one.
    */
   sourcePaymentMethod?: string;
+  /**
+   * The name the source shows for `sourcePaymentMethod` (#3775), e.g. a
+   * PrestaShop module's display name or Erli's PayU `methodName`. Display only,
+   * never a key; absent when the order carries no name for its payment.
+   */
+  sourcePaymentMethodLabel?: string;
 
   /**
    * Marketplace-sourced cash-on-delivery collect amount (#1435). Set by the

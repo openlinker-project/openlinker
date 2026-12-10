@@ -8,6 +8,7 @@
  * @module apps/api/src/orders/http
  */
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,6 +16,7 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -24,8 +26,13 @@ import {
 } from '../application/interfaces/connection-payment-methods.service.interface';
 import {
   ConnectionPaymentMethodsResponseDto,
+  PaymentMethodMapEntryResponseDto,
+  SetPaymentMethodMapEntryDto,
   toConnectionPaymentMethodsDto,
+  toPaymentMethodMapEntryDto,
 } from './dto/connection-payment-methods-response.dto';
+import { PaymentMethodMapUnsupportedError } from '../application/errors/payment-method-map.errors';
+import { paymentMethodMapUnsupported } from './orders-errors';
 
 @ApiBearerAuth()
 @ApiTags('orders')
@@ -50,4 +57,37 @@ export class ConnectionPaymentMethodsController {
   ): Promise<ConnectionPaymentMethodsResponseDto> {
     return toConnectionPaymentMethodsDto(await this.service.listObserved(connectionId));
   }
+
+  // Same audience as PATCH /connections/:id: the map lives in Connection.config.
+  @Roles('admin')
+  @Put('map')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Say what one payment identifier means (or remove it with null), then fill the orders ' +
+      'already waiting on it that have no courier label and no sales document yet.',
+  })
+  @ApiResponse({ status: 200, type: PaymentMethodMapEntryResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid identifier or method.' })
+  @ApiResponse({ status: 404, description: 'Unknown connection.' })
+  @ApiResponse({
+    status: 409,
+    description: "The connection's source sets the payment kind itself and ignores the map.",
+  })
+  async setMapEntry(
+    @Param('connectionId', ParseUUIDPipe) connectionId: string,
+    @Body() body: SetPaymentMethodMapEntryDto
+  ): Promise<PaymentMethodMapEntryResponseDto> {
+    try {
+      return toPaymentMethodMapEntryDto(
+        await this.service.setMapEntry(connectionId, body.sourcePaymentMethod, body.method)
+      );
+    } catch (error) {
+      if (error instanceof PaymentMethodMapUnsupportedError) {
+        throw paymentMethodMapUnsupported(error);
+      }
+      throw error;
+    }
+  }
 }
+

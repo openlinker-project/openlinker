@@ -14,6 +14,7 @@
  */
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
+import { readPaymentMethodMap } from '@openlinker/core/orders';
 import type { CachePort } from '@openlinker/shared';
 import type { FetchLike } from '@openlinker/shared/http';
 
@@ -75,7 +76,7 @@ export class AmazonAdapterFactory implements IAmazonAdapterFactory {
     const { awsAccessKeyId, awsSecretAccessKey } = credentials.credentials;
     return {
       connection,
-      config: config.config,
+      config: { ...config.config, paymentMethodMap: readPaymentMethodMap(connection.config) },
       credentialSource: credentials.source,
       fetchImpl,
       ...(cache ? { cache } : {}),

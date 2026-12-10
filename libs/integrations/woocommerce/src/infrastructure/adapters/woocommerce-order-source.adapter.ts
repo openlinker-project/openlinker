@@ -332,6 +332,11 @@ export class WooCommerceOrderSourceAdapter
       })(),
       paymentMethod,
       ...(gatewayId !== undefined && { sourcePaymentMethod: gatewayId }),
+      ...(gatewayId !== undefined &&
+        order.payment_method_title !== undefined &&
+        order.payment_method_title.trim() !== '' && {
+          sourcePaymentMethodLabel: order.payment_method_title.trim(),
+        }),
       // Checkout note (#3538): core reports `''` for none (asserted none), and
       // a payload without the key is unknown, never "no note".
       ...(order.customer_note === undefined

@@ -437,6 +437,55 @@ describe('ErliOrderSourceAdapter', () => {
       expect(JSON.stringify(incoming)).not.toMatch(/ol_[a-z]+_/);
     });
 
+    it("should read the order's payment record and report PayU's methodCode (#3774)", async () => {
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 77, status: 'COMPLETED' } }))
+        .mockResolvedValueOnce(ok({ id: 77, methodCode: 'PAYU.blik', methodName: 'BLIK' }));
+
+      const incoming = await adapter.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(client.get).toHaveBeenNthCalledWith(2, '/payments/operations/77', { queryParams: { type: 'payment' } });
+      expect(incoming.paymentMethod).toBe('online');
+      expect(incoming.sourcePaymentMethod).toBe('PAYU.blik');
+    });
+
+    it('should fill a method Erli leaves unknown from the operator map (#3774)', async () => {
+      const mapped = new ErliOrderSourceAdapter(
+        CONNECTION_ID,
+        client,
+        undefined,
+        undefined,
+        undefined,
+        new Map([['payu.dp', 'online' as const]]),
+      );
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 78 } }))
+        .mockResolvedValueOnce(ok({ id: 78, methodCode: 'PAYU.dp' }));
+
+      const incoming = await mapped.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(incoming.paymentMethod).toBe('online');
+      expect(incoming.sourcePaymentMethod).toBe('PAYU.dp');
+    });
+
+    it('should keep the order and leave the method unknown when the payment record cannot be read (#3774)', async () => {
+      client.get
+        .mockResolvedValueOnce(ok({ ...buildErliOrder(), delivery: { cod: false, price: 1000 }, payment: { id: 79 } }))
+        .mockRejectedValueOnce(new Error('503'));
+
+      const incoming = await adapter.getOrder({ externalOrderId: 'erli-order-1' });
+
+      expect(incoming.paymentMethod).toBe('unknown');
+      expect(incoming).not.toHaveProperty('sourcePaymentMethod');
+    });
+
+    it('should classify only the codes whose meaning Erli states (#3774)', () => {
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.c')).toBe('online');
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.b')).toBe('bank_transfer');
+      expect(adapter.classifyPlatformPaymentMethod('PAYU.ai')).toBe('unknown');
+      expect(adapter.classifyPlatformPaymentMethod('other')).toBe('unknown');
+    });
+
     it('should reject a malformed wire order (missing items) with a field-level ErliApiException and no PII body', async () => {
       const malformed = buildErliOrder();
       delete (malformed as { items?: unknown }).items;

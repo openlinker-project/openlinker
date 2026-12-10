@@ -16,6 +16,7 @@ import {
 } from '@openlinker/core/sales-documents';
 import {
   PAYMENT_METHOD,
+  PAYMENT_METHOD_MAP_CONFIG_KEY,
   findPaymentMethodMapKeyCollisions,
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
@@ -2019,6 +2020,15 @@ export class ConnectionService implements IConnectionService {
       // check below sees the same shape a full replacement would give it.
       if (configPatch !== undefined) {
         patch.config = { ...existing.config, ...configPatch };
+      } else if (patch.config !== undefined) {
+        // #3775 - the payment map is owned by PUT .../payment-methods/map (a
+        // configPatch). A whole config is a settings form that may have been
+        // loaded before an answer there, so it keeps the stored map, never its own.
+        const config = { ...patch.config };
+        delete config[PAYMENT_METHOD_MAP_CONFIG_KEY];
+        const storedMap = existing.config?.[PAYMENT_METHOD_MAP_CONFIG_KEY];
+        patch.config =
+          storedMap === undefined ? config : { ...config, [PAYMENT_METHOD_MAP_CONFIG_KEY]: storedMap };
       }
 
       // #3657 — `archived` is reachable only through archive(), which also

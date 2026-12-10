@@ -152,6 +152,7 @@ describe('ShipmentDispatchNotificationService', () => {
       countOpenOrdersByBundleVersion: jest.fn(),
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      fillUnknownPaymentMethodForKey: jest.fn(),
     };
 
     integrations = {

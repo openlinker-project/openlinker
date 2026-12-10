@@ -165,6 +165,8 @@ describe('OrdersController', () => {
       countSalesDocumentOrderCheck: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      listPaymentMethodFillCandidates: jest.fn(),
+      fillUnknownPaymentMethod: jest.fn(),
       upsert: jest.fn(),
       upsertWithLineItems: jest.fn(),
       updateSyncStatus: jest.fn(),

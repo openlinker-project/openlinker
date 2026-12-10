@@ -43,6 +43,7 @@ import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
   readSourceBuyerTaxId,
+  resolveSourcePaymentMethod,
   toCodToCollect,
 } from '@openlinker/core/orders';
 
@@ -111,9 +112,52 @@ export function mapShopifyOrderStatus(order: ShopifyOrder): string {
 }
 
 /** Gateway names compare trimmed and case-insensitively, so "cash on delivery" matches the built-in. */
+function matchesGatewayName(name: string, builtIn: string, extra: readonly string[] | undefined): boolean {
+  const wanted = new Set([builtIn, ...(extra ?? [])].map((n) => n.trim().toLowerCase()));
+  return wanted.has(name.trim().toLowerCase());
+}
+
 function matchesGateway(order: ShopifyOrder, builtIn: string, extra: readonly string[] | undefined): boolean {
-  const wanted = new Set([builtIn, ...(extra ?? [])].map((name) => name.trim().toLowerCase()));
-  return order.paymentGatewayNames.some((name) => wanted.has(name.trim().toLowerCase()));
+  return order.paymentGatewayNames.some((name) => matchesGatewayName(name, builtIn, extra));
+}
+
+/**
+ * What one gateway name means (#3774): Shopify's built-in manual methods plus
+ * the names the connection's `codGatewayNames` / `bankDepositGatewayNames` add,
+ * `unknown` for every other name.
+ */
+export function classifyShopifyGatewayName(
+  name: string,
+  gateways?: ShopifyPaymentGatewayNames,
+): PaymentMethod {
+  if (matchesGatewayName(name, SHOPIFY_COD_GATEWAY, gateways?.cod)) {
+    return PAYMENT_METHOD.CashOnDelivery;
+  }
+  if (matchesGatewayName(name, SHOPIFY_BANK_DEPOSIT_GATEWAY, gateways?.bankDeposit)) {
+    return PAYMENT_METHOD.BankTransfer;
+  }
+  return PAYMENT_METHOD.Unknown;
+}
+
+/**
+ * The connection's gateway names with the operator's payment map (#3774) folded
+ * in: a gateway mapped to cash on delivery or bank transfer is then read exactly
+ * like one listed in `codGatewayNames` / `bankDepositGatewayNames`, so its payment
+ * status and COD amount follow the same rules.
+ */
+function withPaymentMethodMap(
+  gateways: ShopifyPaymentGatewayNames | undefined,
+  map: ReadonlyMap<string, PaymentMethod> | undefined,
+): ShopifyPaymentGatewayNames | undefined {
+  if (map === undefined || map.size === 0) {
+    return gateways;
+  }
+  const mapped = (method: PaymentMethod): string[] =>
+    [...map.entries()].filter(([, m]) => m === method).map(([key]) => key);
+  return {
+    cod: [...(gateways?.cod ?? []), ...mapped(PAYMENT_METHOD.CashOnDelivery)],
+    bankDeposit: [...(gateways?.bankDeposit ?? []), ...mapped(PAYMENT_METHOD.BankTransfer)],
+  };
 }
 
 function isCod(order: ShopifyOrder, gateways: ShopifyPaymentGatewayNames | undefined): boolean {
@@ -256,6 +300,8 @@ export interface ShopifyIncomingOrderContext {
   readonly adminOrderUrl: string;
   /** Payment method names the connection adds to the built-in ones. */
   readonly paymentGateways?: ShopifyPaymentGatewayNames;
+  /** The operator's payment map (#3774), keyed by normalised gateway name. */
+  readonly paymentMethodMap?: ReadonlyMap<string, PaymentMethod>;
 }
 
 export function mapShopifyOrderToIncoming(
@@ -265,7 +311,8 @@ export function mapShopifyOrderToIncoming(
   const currency = order.currentTotalPriceSet.shopMoney.currencyCode ?? order.currencyCode;
   const total = amount(order.currentTotalPriceSet.shopMoney.amount);
   const shipping = amount(order.currentShippingPriceSet.shopMoney.amount);
-  const paymentStatus = mapShopifyPaymentStatus(order, ctx.paymentGateways);
+  const gateways = withPaymentMethodMap(ctx.paymentGateways, ctx.paymentMethodMap);
+  const paymentStatus = mapShopifyPaymentStatus(order, gateways);
   const taxId = buyerTaxId(order);
   // The tax id belongs to the invoicing party; with no billing address it rides
   // on the shipping one so the fact is not lost.
@@ -274,9 +321,17 @@ export function mapShopifyOrderToIncoming(
   const shippingLine = order.shippingLines.nodes[0];
   const shippingTaxRate = shippingRateAcross(order.shippingLines.nodes);
   const email = nonEmpty(order.email);
-  const codToCollect = isCod(order, ctx.paymentGateways) ? toCodToCollect(total, currency) : undefined;
+  const codToCollect = isCod(order, gateways) ? toCodToCollect(total, currency) : undefined;
   const gateway = nonEmpty(order.paymentGatewayNames[0]);
-  const unrecognisedGateway = unrecognisedUnpaidGateway(order, ctx.paymentGateways);
+  // A gateway the operator mapped to `online` is resolved here; COD and transfer
+  // were already folded into `gateways` above.
+  const { method: paymentMethod } = resolveSourcePaymentMethod({
+    platformMethod: mapShopifyPaymentMethod(order, gateways),
+    sourcePaymentMethod: gateway,
+    map: ctx.paymentMethodMap ?? new Map<string, PaymentMethod>(),
+  });
+  const unrecognisedGateway =
+    paymentMethod === PAYMENT_METHOD.Unknown ? unrecognisedUnpaidGateway(order, gateways) : undefined;
   const placedAt = order.processedAt ?? order.createdAt;
 
   return {
@@ -288,7 +343,7 @@ export function mapShopifyOrderToIncoming(
       : {}),
     status: mapShopifyOrderStatus(order),
     ...(paymentStatus === undefined ? {} : { paymentStatus }),
-    paymentMethod: mapShopifyPaymentMethod(order, ctx.paymentGateways),
+    paymentMethod,
     ...(gateway === undefined ? {} : { sourcePaymentMethod: gateway }),
     ...(order.customer === null ? {} : { customerExternalId: fromShopifyGid(order.customer.id) }),
     ...(email === undefined ? {} : { customerEmail: email }),
