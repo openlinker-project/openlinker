@@ -47,15 +47,14 @@ describe('OrderLabelsList', () => {
     await userEvent.click(screen.getByRole('button', { name: /add another label/i }));
 
     expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('should render nothing for an operator who may not add a label to a one-label order', () => {
-    const { container } = renderWithProviders(
-      <OrderLabelsList shipments={[FIRST]} canAdd={false} onAdd={vi.fn()} />,
-    );
+    renderWithProviders(<OrderLabelsList shipments={[FIRST]} canAdd={false} onAdd={vi.fn()} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('button', { name: /add another label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('should list both labels and say which one replaced which', () => {

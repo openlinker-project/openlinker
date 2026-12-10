@@ -1900,12 +1900,13 @@ describe('ShipmentDispatchService', () => {
       const canceller = { ...adapter, cancelShipment: jest.fn() };
       integrations.getCapabilityAdapter.mockResolvedValue(canceller);
       const order: string[] = [];
-      cancellation.cancel.mockImplementation(async () => {
+      cancellation.cancel.mockImplementation(() => {
         order.push('cancel');
+        return Promise.resolve();
       });
-      canceller.generateLabel.mockImplementation(async () => {
+      canceller.generateLabel.mockImplementation(() => {
         order.push('generate');
-        return { providerShipmentId: 'shipx-2', trackingNumber: null, labelPdfRef: 'x' };
+        return Promise.resolve({ providerShipmentId: 'shipx-2', trackingNumber: null, labelPdfRef: 'x' });
       });
 
       await service.dispatch(

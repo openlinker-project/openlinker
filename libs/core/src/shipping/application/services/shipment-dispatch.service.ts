@@ -68,7 +68,7 @@ import { AdditionalLabelRefusedException } from '../../domain/exceptions/additio
 import { ReplacementCancelFailedException } from '../../domain/exceptions/replacement-cancel-failed.exception';
 import { ShipmentCancellationNotSupportedException } from '../../domain/exceptions/shipment-cancellation-not-supported.exception';
 import { isShipmentCanceller } from '../../domain/ports/capabilities/shipment-canceller.capability';
-import type { IShipmentCancellationService } from '../interfaces/shipment-cancellation.service.interface';
+import { IShipmentCancellationService } from '../interfaces/shipment-cancellation.service.interface';
 import type { ShipmentStatus } from '../../domain/types/shipment-status.types';
 import {
   relaysToParticipants,
