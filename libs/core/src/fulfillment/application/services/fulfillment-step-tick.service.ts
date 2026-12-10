@@ -9,10 +9,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  FulfillmentStepTickRepositoryPort} from '../../domain/ports/fulfillment-step-tick-repository.port';
-import type {
-  FulfillmentStepTick
+  FulfillmentStepTickRepositoryPort,
 } from '../../domain/ports/fulfillment-step-tick-repository.port';
+import type { FulfillmentStepTick } from '../../domain/ports/fulfillment-step-tick-repository.port';
 import { FULFILLMENT_STEP_TICK_REPOSITORY_TOKEN } from '../../fulfillment.tokens';
 import type { IFulfillmentStepTickService } from './fulfillment-step-tick.service.interface';
 
