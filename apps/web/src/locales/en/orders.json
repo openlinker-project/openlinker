@@ -3327,7 +3327,10 @@
       "description": "{channel}, offer {offer}",
       "descriptionNoOffer": "Pick a catalogue product for this line.",
       "done": "Checking the order. The page refreshes by itself.",
-      "doneOthers": "Checking this order and {count} others from this offer. The page refreshes by itself.",
+      "doneOthers": {
+        "one": "Checking this order and {n} other from this offer. The page refreshes by itself.",
+        "other": "Checking this order and {n} others from this offer. The page refreshes by itself."
+      },
       "doneTitle": "Product matched",
       "note": "OpenLinker remembers this for the offer: later orders from it go straight to this product. Orders waiting on this offer are checked right after you save.",
       "searchLabel": "Search the catalogue",

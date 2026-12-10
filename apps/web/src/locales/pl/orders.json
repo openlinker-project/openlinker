@@ -3491,7 +3491,12 @@
       "description": "{channel}, oferta {offer}",
       "descriptionNoOffer": "Wybierz produkt z katalogu dla tej pozycji.",
       "done": "Sprawdzam zamówienie. Strona odświeży się sama.",
-      "doneOthers": "Sprawdzam to zamówienie i {count} innych z tą ofertą. Strona odświeży się sama.",
+      "doneOthers": {
+        "few": "Sprawdzam to zamówienie i {n} inne z tą ofertą. Strona odświeży się sama.",
+        "many": "Sprawdzam to zamówienie i {n} innych z tą ofertą. Strona odświeży się sama.",
+        "one": "Sprawdzam to zamówienie i {n} inne z tą ofertą. Strona odświeży się sama.",
+        "other": "Sprawdzam to zamówienie i {n} innych z tą ofertą. Strona odświeży się sama."
+      },
       "doneTitle": "Produkt dopasowany",
       "note": "OpenLinker zapamięta to dla oferty: następne zamówienia z niej trafią od razu do tego produktu. Czekające zamówienia z tą ofertą sprawdzimy zaraz po zapisaniu.",
       "searchLabel": "Szukaj w katalogu",

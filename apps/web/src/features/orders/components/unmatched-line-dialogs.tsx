@@ -21,7 +21,7 @@ import {
   FormField,
   Select,
 } from '@openlinker/ui';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { BundleVariantPicker, type BundleProductChoice } from '../../bundles';
@@ -56,6 +56,7 @@ export function MatchProductDialog({
 }: MatchProductDialogProps): ReactElement {
   const copy = useMessages('orders').unmatched;
   const { showToast } = useToast();
+  const plural = usePlural();
   const mutation = useMatchUnmatchedOfferMutation();
   const [choice, setChoice] = useState<BundleProductChoice | null>(null);
 
@@ -80,7 +81,7 @@ export function MatchProductDialog({
         title: copy.match.doneTitle,
         description:
           (result.otherOrdersEnqueued ?? 0) > 0
-            ? interpolate(copy.match.doneOthers, { count: String(result.otherOrdersEnqueued) })
+            ? plural(result.otherOrdersEnqueued ?? 0, copy.match.doneOthers)
             : copy.match.done,
       });
       close(false);
