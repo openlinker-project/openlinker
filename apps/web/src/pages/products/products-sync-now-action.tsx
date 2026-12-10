@@ -36,7 +36,9 @@ const initialJobFor = (c: Connection): string =>
 export function syncableConnections(connections: readonly Connection[]): Connection[] {
   return connections.filter(
     // `?? []`: a header action must never take the whole page down on a partial connection payload.
-    (c) => c.status === 'active' && SYNC_CAPABILITIES.some((cap) => (c.enabledCapabilities ?? []).includes(cap)),
+    (c) =>
+      c.status === 'active' &&
+      SYNC_CAPABILITIES.some((cap) => (c.enabledCapabilities ?? []).includes(cap))
   );
 }
 
