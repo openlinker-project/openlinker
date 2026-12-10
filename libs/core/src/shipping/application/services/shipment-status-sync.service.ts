@@ -62,6 +62,7 @@ import {
   type IOrderLifecycleRelayService,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
 } from '@openlinker/core/orders';
+import { type ISyncCursorsService, SYNC_CURSORS_SERVICE_TOKEN } from '@openlinker/core/sync';
 
 import type { IShipmentStatusSyncService } from '../interfaces/shipment-status-sync.service.interface';
 import { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
@@ -99,6 +100,16 @@ import {
 } from '../../shipping.tokens';
 
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
+
+/**
+ * Per-carrier cursor holding the instant the carrier-pickup notice was switched
+ * on (#4465), written by migration 1966800000000. A `generated` shipment created
+ * before it is never told on a pickup: on the first poll after the deploy, every
+ * in-flight parcel the staff had marked shipped in the shop itself would
+ * otherwise send its buyer a fresh "shipped" notice. No cursor (a carrier added
+ * later) means no cutoff. The migration copies this string; keep them equal.
+ */
+export const CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY = 'shipping.carrierHandoverNotice.since';
 
 /**
  * Statuses the scan visits — non-terminal, in the order the lifecycle
@@ -152,6 +163,9 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     // #4465: a carrier-reported pickup is the handover moment.
     @Inject(SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN)
     private readonly dispatchNotification: IShipmentDispatchNotificationService,
+    // #4465: the deploy-time cutoff for the carrier-pickup notice.
+    @Inject(SYNC_CURSORS_SERVICE_TOKEN)
+    private readonly cursors: ISyncCursorsService,
   ) {}
 
   async sync(
@@ -345,6 +359,10 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
    * Never throws: the sync has already persisted carrier reality, and a channel
    * that could not be told must not fail that work.
    *
+   * Skips a shipment created before the carrier's
+   * {@link CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY} cutoff: those predate the
+   * pickup notice, and the operator's "Mark dispatched" still tells them.
+   *
    * shortcut: a notice that leaves the row `generated` (a channel rejected it) is
    * retried once per poll or webhook with no bound or backoff. Upgrade to a
    * failure counter like the delivered relay's if a channel rejects for good.
@@ -363,6 +381,13 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
       return false;
     }
     try {
+      const since = await this.cursors.getCursor(
+        shipment.connectionId,
+        CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY,
+      );
+      if (since !== null && shipment.createdAt.getTime() < new Date(since).getTime()) {
+        return false;
+      }
       const result = await this.dispatchNotification.notifyDispatched({
         shipmentId: shipment.id,
         moment: 'on-handover',
