@@ -90,10 +90,10 @@ import { useTrackMargin } from '../../features/analytics';
 import { ProductPeek, type ProductPeekView } from './product-peek';
 import { formatPrice, useProductCells } from './use-product-cells';
 import { ProductsFilterBar } from './products-filter-bar';
-import { ProductsSyncNowAction } from './products-sync-now-action';
 import { useSaleHoldAttentionCountQuery } from '../../features/listings';
 import { OfferProductPickerModal } from '../../features/listings/components/offer-product-picker-modal';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
+import { SyncNowAction } from '../../features/sync-jobs';
 import {
   ATTENTION_REASON_COPY,
   attentionTitle,
@@ -851,6 +851,8 @@ function ProductsListPageBody(): ReactElement {
       title={copy.title}
       description={interpolate(copy.description, { max: format.number(BULK_SELECTION_CAP) })}
       actions={
+        <>
+        {/* `page-header__actions` stacks its children: sync sits under the button row. */}
         <span className="page-header__actions--row">
           <GuideButton label={bundleCopy.guide.trigger} />
           {bundleWrite.canWrite ? (
@@ -880,8 +882,14 @@ function ProductsListPageBody(): ReactElement {
           >
             {copy.costPrices}
           </Link>
-          <ProductsSyncNowAction connections={connectionsQuery.data ?? []} />
         </span>
+        <SyncNowAction
+          connections={connectionsQuery.data ?? []}
+          kind="products"
+          copy={copy.syncNow}
+          testId="products-sync-now"
+        />
+        </>
       }
     >
       {!bundleWrite.canWrite ? (

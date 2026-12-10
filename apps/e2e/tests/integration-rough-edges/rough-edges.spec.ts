@@ -81,18 +81,29 @@ test.describe('demo-prep rough edges (#4462)', () => {
     await capture(page, testInfo, 'label');
   });
 
-  test('the Products page offers "Synchronizuj teraz"', async ({ page }, testInfo) => {
-    await page.goto('/products');
-    await expect(page.getByRole('heading', { name: 'Produkty', exact: true })).toBeVisible();
-    if (!BASELINE) {
-      await page.getByRole('button', { name: 'Synchronizuj teraz' }).click();
-      // One shop opens the dialog straight away, several open a menu first.
+  for (const { path, heading, name } of [
+    { path: '/products', heading: 'Produkty', name: 'products' },
+    { path: '/orders', heading: 'Zamówienia', name: 'orders' },
+  ]) {
+    test(`the ${name} list offers "Synchronizuj teraz" under the header buttons`, async ({
+      page,
+    }, testInfo) => {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      // Let the page's entrance animation settle, or the shot comes out faded.
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(1500);
+      await capture(page, testInfo, `${name}-header`);
+      if (BASELINE) return;
+      await page.getByTestId(`${name}-sync-now`).click();
+      // One source opens the dialog straight away, several open a menu first.
       const menuItem = page.getByRole('menuitem').first();
       if (await menuItem.isVisible().catch(() => false)) await menuItem.click();
       await expect(page.getByRole('dialog')).toBeVisible();
-    }
-    await capture(page, testInfo, 'products-sync');
-  });
+      await page.waitForTimeout(800);
+      await capture(page, testInfo, `${name}-sync`);
+    });
+  }
 
   test('an unconfirmed receipt says OpenLinker re-checks it', async ({ page }, testInfo) => {
     test.skip(

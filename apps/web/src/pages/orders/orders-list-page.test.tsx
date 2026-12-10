@@ -2715,4 +2715,24 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
     });
   });
 
+  // #4462 - pull new orders in from the list, without opening the connection page.
+  it('should open the order fetch for an active order source when Sync now is clicked', async () => {
+    const user = userEvent.setup();
+    const orderSource: Connection = {
+      ...sampleConnection,
+      enabledCapabilities: ['OrderSource'],
+      supportedCapabilities: ['OrderSource'],
+    };
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
+      connections: { list: vi.fn().mockResolvedValue([orderSource]) },
+    });
+    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+
+    await user.click(await screen.findByTestId('orders-sync-now'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Allegro Store');
+    expect(within(dialog).getByRole('combobox')).toHaveValue('marketplace.orders.poll');
+  });
 });

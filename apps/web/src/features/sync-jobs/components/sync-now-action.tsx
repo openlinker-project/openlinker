@@ -1,12 +1,12 @@
 /**
- * Products "Sync now" header action (#4462)
+ * "Sync now" list-page action (#4462)
  *
- * Lets an operator who just added products in the shop pull them in from the
- * Products page, instead of going to Connections > connection > Actions. It reuses
- * the connection page's `TriggerSyncDialog`, preset to the full product sync, and the
- * same `sync:write` gate as `ConnectionActionsPanel`.
+ * Lets an operator pull new products (Products page) or new orders (Orders page)
+ * without going to Connections > connection > Actions. It reuses the connection
+ * page's `TriggerSyncDialog`, preset to the matching job, and the same `sync:write`
+ * gate as `ConnectionActionsPanel`.
  *
- * @module apps/web/src/pages/products
+ * @module apps/web/src/features/sync-jobs/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import {
@@ -18,53 +18,76 @@ import {
   DropdownMenuTrigger,
   SyncIcon,
 } from '@openlinker/ui';
-import type { Connection } from '../../features/connections';
-import { TriggerSyncDialog } from '../../features/sync-jobs';
-import { useWriteAccess } from '../../shared/auth/use-permission';
-import { useDemoMode } from '../../features/system';
-import { useMessages } from '../../shared/i18n';
+import type { Connection } from '../../connections';
+import { TriggerSyncDialog } from './TriggerSyncDialog';
+import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { useDemoMode } from '../../system';
 
-const SYNC_CAPABILITIES = ['ProductMaster', 'InventoryMaster'];
-const PRODUCT_SYNC_JOB = 'master.product.syncAll';
-const STOCK_SYNC_JOB = 'master.inventory.syncAll';
+export type SyncNowKind = 'products' | 'orders';
 
-// A stock-only source has no product sync to offer, so its dialog opens on the stock sweep.
-const initialJobFor = (c: Connection): string =>
-  (c.enabledCapabilities ?? []).includes('ProductMaster') ? PRODUCT_SYNC_JOB : STOCK_SYNC_JOB;
+const has = (c: Connection, cap: string): boolean => (c.enabledCapabilities ?? []).includes(cap);
 
-/** Active connections OpenLinker reads products or stock from. */
-export function syncableConnections(connections: readonly Connection[]): Connection[] {
+const KINDS: Record<
+  SyncNowKind,
+  { capabilities: readonly string[]; initialJobFor: (c: Connection) => string }
+> = {
+  // A stock-only source has no product sync to offer, so its dialog opens on the stock sweep.
+  products: {
+    capabilities: ['ProductMaster', 'InventoryMaster'],
+    initialJobFor: (c) =>
+      has(c, 'ProductMaster') ? 'master.product.syncAll' : 'master.inventory.syncAll',
+  },
+  orders: { capabilities: ['OrderSource'], initialJobFor: () => 'marketplace.orders.poll' },
+};
+
+/** Active connections the given kind of sync can be run on. */
+export function syncableConnections(
+  connections: readonly Connection[],
+  kind: SyncNowKind = 'products'
+): Connection[] {
   return connections.filter(
-    // `?? []`: a header action must never take the whole page down on a partial connection payload.
-    (c) =>
-      c.status === 'active' &&
-      SYNC_CAPABILITIES.some((cap) => (c.enabledCapabilities ?? []).includes(cap))
+    // `?? []` in `has`: a header action must never take the whole page down on a partial connection payload.
+    (c) => c.status === 'active' && KINDS[kind].capabilities.some((cap) => has(c, cap))
   );
 }
 
-export function ProductsSyncNowAction({
+export interface SyncNowActionCopy {
+  action: string;
+  menuLabel: string;
+  noPermission: string;
+}
+
+export function SyncNowAction({
   connections,
+  kind,
+  copy,
+  testId,
+  className,
 }: {
   connections: readonly Connection[];
+  kind: SyncNowKind;
+  copy: SyncNowActionCopy;
+  testId: string;
+  /** Size modifier matching the buttons beside it, e.g. `button--sm`. */
+  className?: string;
 }): ReactElement | null {
-  const copy = useMessages('products').productsListPage.syncNow;
   const sync = useWriteAccess('sync:write', useDemoMode());
-  const eligible = useMemo(() => syncableConnections(connections), [connections]);
+  const eligible = useMemo(() => syncableConnections(connections, kind), [connections, kind]);
   const [target, setTarget] = useState<Connection | null>(null);
   const [open, setOpen] = useState(false);
 
   if (eligible.length === 0) return null;
 
   if (!sync.visible) {
-    // Same read-only treatment as the "New bundle" button beside it: shown, not pressable.
+    // Read-only treatment: shown, not pressable.
     return (
       <span
-        className="button button--secondary"
+        className={`button button--secondary ${className ?? ''}`.trim()}
         role="button"
         aria-disabled="true"
         tabIndex={0}
         title={copy.noPermission}
-        data-testid="products-sync-now"
+        data-testid={testId}
       >
         <SyncIcon size={15} />
         {copy.action}
@@ -87,13 +110,18 @@ export function ProductsSyncNowAction({
   return (
     <>
       {eligible.length === 1 ? (
-        <Button tone="secondary" data-testid="products-sync-now" onClick={() => pick(eligible[0])}>
+        <Button
+          tone="secondary"
+          className={className}
+          data-testid={testId}
+          onClick={() => pick(eligible[0])}
+        >
           {label}
         </Button>
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button tone="secondary" data-testid="products-sync-now">
+            <Button tone="secondary" className={className} data-testid={testId}>
               {label}
             </Button>
           </DropdownMenuTrigger>
@@ -113,7 +141,7 @@ export function ProductsSyncNowAction({
           open={open}
           onOpenChange={setOpen}
           submitDisabled={sync.demoReadOnly}
-          initialJobType={initialJobFor(target)}
+          initialJobType={KINDS[kind].initialJobFor(target)}
         />
       ) : null}
     </>

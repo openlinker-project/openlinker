@@ -156,6 +156,7 @@ import {
   type ConnectionEnvironment,
 } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { SyncNowAction } from '../../features/sync-jobs';
 import { usePlatforms } from '../../shared/plugins';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
@@ -1815,6 +1816,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       eyebrow={freshness ?? copy.eyebrow}
       title={copy.title}
       actions={
+        <>
         <div className="button-group">
           <GiftsGuide variant="list" />
           {exportAccess.canWrite || exportAccess.demoReadOnly ? (
@@ -1847,6 +1849,15 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             <span className="button__shortcut">R</span>
           </Button>
         </div>
+        {/* `page-header__actions` stacks its children: sync sits under the button row. */}
+        <SyncNowAction
+          connections={connectionsQuery.data ?? []}
+          kind="orders"
+          copy={copy.syncNow}
+          testId="orders-sync-now"
+          className="button--sm"
+        />
+        </>
       }
     >
       {/* Status bar (#4026): the health partition as tabs, and "Needs a look"

@@ -1324,6 +1324,11 @@
       "unsorted": "{label}, sort"
     },
     "sourceFallback": "Source",
+    "syncNow": {
+      "action": "Sync now",
+      "menuLabel": "Fetch orders from",
+      "noPermission": "You do not have permission to start a sync."
+    },
     "tableCaption": "Orders",
     "title": "Orders"
   },
