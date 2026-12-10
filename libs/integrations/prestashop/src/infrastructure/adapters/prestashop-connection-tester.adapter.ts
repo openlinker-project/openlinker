@@ -177,10 +177,9 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
       const granted = await client.listPermittedResources();
       const enabled = connection.enabledCapabilities;
       // The OL module's order import is signed with a shared secret the key cannot see.
+      // No label: the web names the module in the operator's language.
       const unchecked: UncheckedPermission[] =
-        enabled.length === 0 || enabled.includes(OPM)
-          ? [{ kind: 'module-secret', label: 'OpenLinker module' }]
-          : [];
+        enabled.length === 0 || enabled.includes(OPM) ? [{ kind: 'module-secret' }] : [];
       const report = buildPermissionReport(
         PRESTASHOP_REQUIRED_PERMISSIONS,
         enabled,

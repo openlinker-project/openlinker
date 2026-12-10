@@ -153,9 +153,7 @@ describe('PrestashopConnectionTesterAdapter', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.permissions?.unchecked).toEqual([
-        { kind: 'module-secret', label: 'OpenLinker module' },
-      ]);
+      expect(result.permissions?.unchecked).toEqual([{ kind: 'module-secret' }]);
     });
 
     it('should keep the previous unauthorized result when the key is rejected', async () => {
