@@ -8,6 +8,7 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import {
   SourceOrderReferenceKindValues,
@@ -22,6 +23,9 @@ export class SourceOrderReferenceDto {
       "What the operator pasted: the source's order id, or (where the source supports it) a payment reference such as Allegro's transaction number.",
     example: '3e895572-9297-4d80-b151-353deb95bff6',
   })
+  // Trimmed before validation, so whitespace alone is refused here rather than
+  // reaching a source as an empty order id.
+  @Transform(({ value }): unknown => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
