@@ -31,7 +31,11 @@ import type { ShipmentLabelReason } from '../../domain/types/shipment-label-reas
  */
 export interface AdditionalLabelRequest {
   readonly reason: ShipmentLabelReason;
-  /** Required for `replacement`: the live label to cancel at the carrier first. */
+  /**
+   * Required for `replacement`: the live label to cancel at the carrier first.
+   * May also name a label an earlier replacement already cancelled whose new
+   * label was not bought: the retry then skips the cancel (#4467 review).
+   */
   readonly replacesShipmentId?: string;
   /**
    * The carrier connection to buy the label from. Omitted = the connection of
