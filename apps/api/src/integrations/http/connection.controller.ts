@@ -249,9 +249,14 @@ export class ConnectionController {
         enabledCapabilities: dto.enabledCapabilities,
       }),
     };
-    const connection = await this.connectionService.update(id, patch);
+    const { connection, removedQueuedJobs } = await this.connectionService.updateWithEffects(
+      id,
+      patch
+    );
     const warnings = await this.connectionService.findSharedRateLimitBucketWarnings(connection);
-    return this.toResponse(connection, user, warnings);
+    const response = await this.toResponse(connection, user, warnings);
+    response.removedQueuedJobs = removedQueuedJobs;
+    return response;
   }
 
   @Roles('admin', 'operator', 'viewer')

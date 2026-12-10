@@ -79,6 +79,10 @@ export class SyncJobsService implements ISyncJobsService {
     return this.syncJobRepository.pruneTerminalJobs(status, olderThan, batchSize);
   }
 
+  async discardQueuedJobs(connectionId: string, jobTypes: readonly JobType[]): Promise<number> {
+    return this.syncJobRepository.deleteQueuedByConnectionAndJobTypes(connectionId, jobTypes);
+  }
+
   async findLastSucceededJob(connectionId: string, jobType: JobType): Promise<SyncJob | null> {
     return this.syncJobRepository.findLastSucceededByConnectionAndJobType(connectionId, jobType);
   }

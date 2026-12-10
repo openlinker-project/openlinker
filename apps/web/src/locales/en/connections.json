@@ -215,15 +215,41 @@
       "body": "This connection is inactive for every capability. No sync jobs will use it.",
       "title": "No capabilities enabled"
     },
-    "orderOff": {
-      "body": "New orders from this connection will no longer be imported until you turn this on again. Orders already imported stay.",
-      "cancel": "Cancel",
-      "confirm": "Turn off",
-      "title": "Stop reading orders?"
-    },
     "orderStart": {
       "cancel": "Cancel",
       "confirm": "Enable order reading"
+    },
+    "roleOff": {
+      "cancel": "Keep it on",
+      "confirm": "Turn off",
+      "disabledToastWithJobs": "{capability} disabled. Queued jobs removed: {count}.",
+      "roles": {
+        "InventoryMaster": {
+          "body": "OpenLinker stops reading stock levels from this connection and removes stock jobs waiting in the queue. Stock already in OpenLinker stays, but no longer updates from here.",
+          "offHelp": "Off. OpenLinker does not read stock from this connection.",
+          "title": "Stop reading stock from {connection}?"
+        },
+        "OfferManager": {
+          "body": "OpenLinker stops sending stock to offers on this account and removes offer jobs waiting in the queue. Offers already on the marketplace stay active.",
+          "offHelp": "Off. OpenLinker plans no offer jobs for this connection.",
+          "title": "Turn off offers on {connection}?"
+        },
+        "OrderSource": {
+          "body": "New orders from this connection will no longer be imported until you turn this on again, and order reads waiting in the queue are removed. Orders already imported stay.",
+          "offHelp": "Off. OpenLinker does not read orders from this connection.",
+          "title": "Stop reading orders from {connection}?"
+        },
+        "ProductMaster": {
+          "body": "OpenLinker stops reading products from this connection and removes catalog jobs waiting in the queue. Products already in OpenLinker stay.",
+          "offHelp": "Off. OpenLinker does not read products from this connection.",
+          "title": "Stop reading the catalog from {connection}?"
+        },
+        "ProductPublisher": {
+          "body": "OpenLinker stops publishing products to this shop and removes listing jobs waiting in the queue. Products already in the shop stay.",
+          "offHelp": "Off. OpenLinker does not publish products to this shop.",
+          "title": "Turn off shop listings on {connection}?"
+        }
+      }
     },
     "routingNote": {
       "body": {

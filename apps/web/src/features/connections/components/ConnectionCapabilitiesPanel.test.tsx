@@ -524,24 +524,25 @@ describe('ConnectionCapabilitiesPanel', () => {
     });
   });
 
-  describe('switching order reading off', () => {
+  describe('switching a role off (#4460)', () => {
     const live: Connection = {
       ...sampleConnection,
-      supportedCapabilities: ['ProductMaster', 'OrderSource'],
-      enabledCapabilities: ['ProductMaster', 'OrderSource'],
+      supportedCapabilities: ['ProductMaster', 'OrderSource', 'OfferManager', 'Invoicing'],
+      enabledCapabilities: ['ProductMaster', 'OrderSource', 'OfferManager', 'Invoicing'],
     };
 
-    it('should ask first and send nothing when the operator cancels', async () => {
+    it('should ask in a dialog and send nothing when the operator keeps it on', async () => {
       const update = vi.fn().mockResolvedValue({ ...sampleConnection });
       renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {
         apiClient: createMockApiClient({ connections: { update } }),
       });
 
       fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
-      expect(await screen.findByText('Stop reading orders?')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(/Stop reading orders from/)).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it on' }));
 
-      expect(screen.queryByText('Stop reading orders?')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(screen.getByRole('switch', { name: /^Order source$/ })).toBeChecked();
       expect(update).not.toHaveBeenCalled();
     });
@@ -553,28 +554,71 @@ describe('ConnectionCapabilitiesPanel', () => {
       });
 
       fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
-      await screen.findByText('Stop reading orders?');
+      const dialog = await screen.findByRole('dialog');
       expect(update).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
 
       await waitFor(() =>
         expect(update).toHaveBeenCalledWith(
           live.id,
-          expect.objectContaining({ enabledCapabilities: ['ProductMaster'] })
+          expect.objectContaining({
+            enabledCapabilities: ['ProductMaster', 'OfferManager', 'Invoicing'],
+          })
         )
       );
     });
 
-    it('should not ask when another capability is switched off', async () => {
+    it('should ask before turning offers off and report the removed queued jobs', async () => {
+      const update = vi.fn().mockResolvedValue({ ...sampleConnection, removedQueuedJobs: 170 });
+      renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {
+        apiClient: createMockApiClient({ connections: { update } }),
+      });
+
+      fireEvent.click(screen.getByRole('switch', { name: /^Marketplace offers$/ }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(/Turn off offers on/)).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+      expect(await screen.findByText(/Queued jobs removed: 170/)).toBeInTheDocument();
+    });
+
+    it('should keep the dialog open with the error when the save fails', async () => {
+      const update = vi.fn().mockRejectedValue(new Error('boom'));
+      renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {
+        apiClient: createMockApiClient({ connections: { update } }),
+      });
+
+      fireEvent.click(screen.getByRole('switch', { name: /^Marketplace offers$/ }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+      expect(await within(dialog).findByText('Unable to update capabilities')).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('should not ask when a role with no scheduled work is switched off', async () => {
       const update = vi.fn().mockResolvedValue({ ...sampleConnection });
       renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {
         apiClient: createMockApiClient({ connections: { update } }),
       });
 
-      fireEvent.click(screen.getByRole('switch', { name: /^Product catalog$/ }));
+      fireEvent.click(screen.getByRole('switch', { name: /^Invoice issuing$/ }));
 
       await waitFor(() => expect(update).toHaveBeenCalled());
-      expect(screen.queryByText('Stop reading orders?')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('should say an off role has nothing planned', () => {
+      renderWithProviders(
+        <ConnectionCapabilitiesPanel
+          connection={{ ...live, enabledCapabilities: ['ProductMaster', 'OrderSource'] }}
+        />,
+        { apiClient: createMockApiClient({ connections: { update: vi.fn() } }) }
+      );
+
+      expect(
+        screen.getByText('Off. OpenLinker plans no offer jobs for this connection.')
+      ).toBeInTheDocument();
     });
   });
 });

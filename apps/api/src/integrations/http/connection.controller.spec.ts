@@ -76,6 +76,7 @@ describe('ConnectionController', () => {
       list: jest.fn(),
       get: jest.fn(),
       update: jest.fn(),
+      updateWithEffects: jest.fn(),
       updateCredentials: jest.fn(),
       testConnection: jest.fn(),
       installWebhooks: jest.fn().mockResolvedValue({
@@ -380,6 +381,21 @@ describe('ConnectionController', () => {
   });
 
   describe('update', () => {
+    it('should report how many queued jobs the update discarded (#4460)', async () => {
+      service.updateWithEffects.mockResolvedValue({
+        connection: mockConnection,
+        removedQueuedJobs: 170,
+      });
+
+      const result = await controller.update(
+        'connection-123',
+        { enabledCapabilities: ['OrderSource'] },
+        mockAdminUser
+      );
+
+      expect(result.removedQueuedJobs).toBe(170);
+    });
+
     it('should update connection and return DTO', async () => {
       const updatedConnection = new Connection(
         'connection-123',
@@ -395,25 +411,25 @@ describe('ConnectionController', () => {
         ['ProductMaster', 'InventoryMaster', 'OrderSource', 'OrderProcessorManager', 'OfferManager']
       );
 
-      service.update.mockResolvedValue(updatedConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: updatedConnection, removedQueuedJobs: 0 });
 
       const dto = { name: 'Updated Name' };
       const result = await controller.update('connection-123', dto, mockAdminUser);
 
       expect(result).toBeInstanceOf(ConnectionResponseDto);
       expect(result.name).toBe('Updated Name');
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         name: 'Updated Name',
       });
     });
 
     it('should handle partial updates', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { status: 'disabled' as const };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         status: 'disabled',
       });
     });
@@ -427,40 +443,40 @@ describe('ConnectionController', () => {
     // controller forwards each of them to the service untouched, with no
     // schema stripping any of the three keys.
     it('should forward config.salesDocument.documentKind unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { salesDocument: { documentKind: 'invoice' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { salesDocument: { documentKind: 'invoice' } },
       });
     });
 
     it('should forward config.invoicing.isPrimary unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { invoicing: { isPrimary: true } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { invoicing: { isPrimary: true } },
       });
     });
 
     it('should forward config.invoicing.triggerModel unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { invoicing: { triggerModel: 'on-paid' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { invoicing: { triggerModel: 'on-paid' } },
       });
     });
 
     it('should forward all three routing fields together in one write (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = {
         config: {
@@ -470,16 +486,16 @@ describe('ConnectionController', () => {
       };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', { config: dto.config });
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', { config: dto.config });
     });
 
     it('should clear the document kind by writing an empty string, matching the FE "Nothing" option (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { salesDocument: { documentKind: '' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { salesDocument: { documentKind: '' } },
       });
     });
@@ -683,7 +699,7 @@ describe('ConnectionController', () => {
     });
 
     it('should pass an order sync start from the update body to the service', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       await controller.update(
         'connection-123',
@@ -691,7 +707,7 @@ describe('ConnectionController', () => {
         mockAdminUser
       );
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         enabledCapabilities: ['OrderSource'],
         orderSyncStart: { mode: 'all' },
       });

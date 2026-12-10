@@ -55,7 +55,7 @@ import {
 } from '@openlinker/core/integrations';
 import type { ConnectionCredentialsRewriterPort } from '@openlinker/core/integrations';
 import { HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
-import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
+import { SYNC_CURSORS_SERVICE_TOKEN, SYNC_JOBS_SERVICE_TOKEN, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { AllegroConnectionConfigShapeValidatorAdapter } from '@openlinker/integrations-allegro';
 import {
@@ -77,6 +77,7 @@ describe('ConnectionService', () => {
   let destinationTaxonomy: jest.Mocked<IDestinationTaxonomyService>;
   let locations: jest.Mocked<ILocationService>;
   let lock: { acquire: jest.Mock; release: jest.Mock };
+  let syncJobs: { discardQueuedJobs: jest.Mock };
   let syncCursors: {
     getCursor: jest.Mock;
     advanceCursor: jest.Mock;
@@ -259,6 +260,10 @@ describe('ConnectionService', () => {
         ConnectionService,
         { provide: SYNC_CURSORS_SERVICE_TOKEN, useValue: mockSyncCursors },
         { provide: SYNC_LOCK_TOKEN, useValue: mockLock },
+        {
+          provide: SYNC_JOBS_SERVICE_TOKEN,
+          useValue: { discardQueuedJobs: jest.fn().mockResolvedValue(0) },
+        },
         { provide: CONNECTION_PORT_TOKEN, useValue: mockConnectionPort },
         { provide: INTEGRATIONS_SERVICE_TOKEN, useValue: mockIntegrationsService },
         { provide: JOB_ENQUEUE_TOKEN, useValue: mockJobEnqueue },
@@ -294,6 +299,7 @@ describe('ConnectionService', () => {
     locations = module.get(LOCATION_SERVICE_TOKEN);
     syncCursors = module.get(SYNC_CURSORS_SERVICE_TOKEN);
     lock = module.get(SYNC_LOCK_TOKEN);
+    syncJobs = module.get(SYNC_JOBS_SERVICE_TOKEN);
   });
 
   describe('create', () => {
@@ -2309,6 +2315,77 @@ describe('ConnectionService', () => {
         await expect(
           service.update('connection-123', { status: 'active' } as ConnectionUpdate)
         ).resolves.toEqual(enabled);
+      });
+    });
+
+    describe('queued jobs of a capability switched off (#4460)', () => {
+      const withCaps = (enabledCapabilities: string[]): Connection =>
+        new Connection(
+          'connection-123',
+          'allegro',
+          'Test Connection',
+          'active',
+          {},
+          'cred_123',
+          new Date(),
+          new Date(),
+          undefined,
+          enabledCapabilities
+        );
+
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource', 'OfferManager'],
+        } as unknown as Awaited<ReturnType<IIntegrationsService['resolveAdapterMetadata']>>);
+      });
+
+      it('should discard the offer jobs and report the count when OfferManager is switched off', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource']));
+        syncJobs.discardQueuedJobs.mockResolvedValue(170);
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource'],
+        } as ConnectionUpdate);
+
+        expect(result.removedQueuedJobs).toBe(170);
+        const [connectionId, jobTypes] = syncJobs.discardQueuedJobs.mock.calls[0];
+        expect(connectionId).toBe('connection-123');
+        expect(jobTypes).toEqual(
+          expect.arrayContaining([
+            'marketplace.offers.sync',
+            'marketplace.offer.statusSync',
+            'marketplace.offerQuantity.reconcile',
+          ])
+        );
+        expect(jobTypes).not.toContain('marketplace.orders.poll');
+      });
+
+      it('should discard nothing when no capability was switched off', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource', 'OfferManager'],
+        } as ConnectionUpdate);
+
+        expect(result.removedQueuedJobs).toBe(0);
+        expect(syncJobs.discardQueuedJobs).not.toHaveBeenCalled();
+      });
+
+      it('should keep the save and report null when the discard fails', async () => {
+        connectionPort.get.mockResolvedValue(withCaps(['OrderSource', 'OfferManager']));
+        connectionPort.update.mockResolvedValue(withCaps(['OrderSource']));
+        syncJobs.discardQueuedJobs.mockRejectedValue(new Error('db down'));
+
+        const result = await service.updateWithEffects('connection-123', {
+          enabledCapabilities: ['OrderSource'],
+        } as ConnectionUpdate);
+
+        expect(result.connection.enabledCapabilities).toEqual(['OrderSource']);
+        expect(result.removedQueuedJobs).toBeNull();
       });
     });
 
