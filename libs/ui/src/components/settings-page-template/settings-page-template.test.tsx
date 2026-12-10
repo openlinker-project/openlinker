@@ -95,6 +95,39 @@ describe('SettingsPageTemplate', () => {
     expect(b).not.toHaveAttribute('aria-current');
   });
 
+  it('should span the contents marker over the entries marked as on screen', () => {
+    // Alpha sits at 8..28px and Beta at 32..52px in the list, so the marker
+    // starts at 8px and is scaled to the 44px span.
+    const box: Record<string, { top: number; height: number }> = {
+      Alpha: { top: 8, height: 20 },
+      Beta: { top: 32, height: 20 },
+    };
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return box[this.textContent ?? '']?.top ?? 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return box[this.textContent ?? '']?.height ?? 0;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 5000, bottom: 5200, height: 200 } as DOMRect);
+    const { container } = renderTemplate();
+    const alpha = screen.getByRole('heading', { name: /Alpha title/ }).closest('section') as HTMLElement;
+    const beta = screen.getByRole('heading', { name: /Beta title/ }).closest('section') as HTMLElement;
+    vi.spyOn(alpha, 'getBoundingClientRect').mockReturnValue({ top: 200, bottom: 400, height: 200 } as DOMRect);
+    vi.spyOn(beta, 'getBoundingClientRect').mockReturnValue({ top: 400, bottom: 600, height: 200 } as DOMRect);
+    act(() => {
+      fireEvent.scroll(window);
+    });
+    const mark = container.querySelector('.settings-page__toc-mark') as HTMLElement;
+    expect(mark.style.transform).toMatch(/translate3d\(0,\s*8px,\s*0\)\s*scaleY\(44\)/);
+    expect(mark.style.opacity).toBe('1');
+  });
+
+  it('should hide the contents marker when no entry is on screen', () => {
+    const { container } = renderTemplate({ sections: [] });
+    const mark = container.querySelector('.settings-page__toc-mark') as HTMLElement;
+    expect(mark.style.opacity).toBe('0');
+  });
+
   it('should show the condensed title once the heading leaves the viewport', () => {
     const { container } = renderTemplate();
     const pane = container.querySelector('.settings-page__toc-page') as HTMLElement;
