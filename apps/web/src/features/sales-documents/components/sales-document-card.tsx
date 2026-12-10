@@ -452,7 +452,9 @@ function PanelCard(
       case 'doubt':
         return {
           title: interpolate(p.callout.doubtTitle, { provider }),
-          body: receipt ? p.callout.doubtReceipt : p.callout.doubtInvoice,
+          body: receipt
+            ? `${p.callout.doubtReceipt} ${p.callout.doubtReceiptAutoCheck}`
+            : p.callout.doubtInvoice,
         };
       case 'blocked':
         return {
