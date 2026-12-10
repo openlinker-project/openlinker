@@ -122,6 +122,7 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -591,6 +592,7 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -693,6 +695,7 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -792,6 +795,7 @@ describe('SchedulerService', () => {
         // aborts start() for EVERY task - so a new scheduled task
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
@@ -1004,6 +1008,7 @@ describe('SchedulerService', () => {
       // Same alphabetical list + fallthrough contract as the sibling blocks.
       const cronKeys = [
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
+        'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_INVENTORY_SYNC_CRON',
