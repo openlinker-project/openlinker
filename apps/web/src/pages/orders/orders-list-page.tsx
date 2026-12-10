@@ -151,7 +151,6 @@ import {
 import {
   ConnectionChip,
   readConnectionEnvironment,
-  useAllObservedPaymentMethodsQuery,
   useConnectionsQuery,
   type ConnectionChipChannel,
   type ConnectionEnvironment,
@@ -287,11 +286,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const bulkCopy = orders.bulkActions;
   const paymentKindsCopy = useMessages('connections').paymentKinds;
   const { showToast } = useToast();
-  // #3775 - payments OpenLinker could not recognise, counted for the header link.
-  const observedPayments = useAllObservedPaymentMethodsQuery();
-  const paymentsToClassify = (observedPayments.data?.connections ?? [])
-    .filter((group) => group.mapSupport === 'supported')
-    .reduce((sum, group) => sum + group.items.filter((item) => item.resolvedMethod === 'unknown').length, 0);
 
   // Every URL filter read/write lives in the hook (#3507); the page is layout.
   const filtersApi = useOrderListFilters();
@@ -1823,9 +1817,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       title={copy.title}
       actions={
         <div className="button-group">
+          {/* #3775 - a plain link, no count: counting only what the map can answer
+              needs each source's adapter, too much work for the busiest page. */}
           <Link className="button button--ghost button--sm" to="/orders/payments">
             {paymentKindsCopy.ordersListLink}
-            {paymentsToClassify > 0 ? <span className="chip__count">{paymentsToClassify}</span> : null}
           </Link>
           <GiftsGuide variant="list" />
           {exportAccess.canWrite || exportAccess.demoReadOnly ? (

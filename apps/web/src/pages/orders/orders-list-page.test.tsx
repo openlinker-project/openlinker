@@ -193,6 +193,21 @@ describe('OrdersListPage', () => {
     expect(captureDemoEvent).toHaveBeenCalledTimes(1);
   });
 
+  it('should link to Payment kinds without reading every source\'s payments (#3775)', async () => {
+    const getAllObservedPaymentMethods = vi.fn();
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
+      connections: { getAllObservedPaymentMethods },
+    });
+
+    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+
+    await screen.findByText('ALG-882414');
+
+    expect(screen.getByRole('link', { name: 'Payment kinds' })).toHaveAttribute('href', '/orders/payments');
+    expect(getAllObservedPaymentMethods).not.toHaveBeenCalled();
+  });
+
   it('captures demo_order_opened when a row link is clicked (#1788)', async () => {
     const mockApi = createMockApiClient({
       orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
