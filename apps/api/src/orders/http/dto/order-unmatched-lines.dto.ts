@@ -11,6 +11,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsNotEmpty,
   IsOptional,
@@ -84,6 +85,8 @@ export class AcceptUnmatchedLinesRequestDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(200)
+  // A repeated line id would put two rows with one key in a single upsert, which Postgres refuses.
+  @ArrayUnique((line: AcceptUnmatchedLineRequestDto) => line.lineId)
   @ValidateNested({ each: true })
   @Type(() => AcceptUnmatchedLineRequestDto)
   lines!: AcceptUnmatchedLineRequestDto[];

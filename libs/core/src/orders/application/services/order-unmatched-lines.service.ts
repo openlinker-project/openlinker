@@ -144,7 +144,10 @@ export class OrderUnmatchedLinesService implements IOrderUnmatchedLinesService {
     const order = await this.requireAwaitingOrder(input.internalOrderId);
     const unmatched = new Map((await this.unmatchedLinesOf(order)).map((l) => [l.lineId, l]));
     const acceptedAt = new Date();
-    const rows: UnmatchedLineAcceptance[] = input.lines.map((requested) => {
+    // One row per line: a repeated id in one upsert makes Postgres refuse the whole
+    // statement ("cannot affect row a second time"). The last entry wins.
+    const requestedLines = [...new Map(input.lines.map((l) => [l.lineId, l])).values()];
+    const rows: UnmatchedLineAcceptance[] = requestedLines.map((requested) => {
       const line = unmatched.get(requested.lineId);
       if (!line) {
         throw new UnmatchedLineWriteRefusedError(

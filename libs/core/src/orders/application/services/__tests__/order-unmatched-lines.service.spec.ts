@@ -197,6 +197,29 @@ describe('OrderUnmatchedLinesService (#4461)', () => {
       ]);
     });
 
+    it('should write one row per line when the request repeats a line id, keeping the last entry', async () => {
+      orderRecords.findById.mockResolvedValue(
+        order({
+          channelSnapshot: {
+            items: [{ id: 'line-1', quantity: 1, productRef: { type: 'offer', externalId: 'off-1' } }],
+          },
+        })
+      );
+
+      await service.acceptLines({
+        internalOrderId: ORDER_ID,
+        lines: [
+          { lineId: 'line-1', taxRate: '8' },
+          { lineId: 'line-1', taxRate: '23' },
+        ],
+        actorUserId: null,
+      });
+
+      expect(acceptances.upsertMany).toHaveBeenCalledWith([
+        expect.objectContaining({ lineId: 'line-1', taxRate: '23' }),
+      ]);
+    });
+
     it('should refuse an invalid rate code', async () => {
       await expect(
         refusal(
