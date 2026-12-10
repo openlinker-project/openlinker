@@ -1470,16 +1470,13 @@
     "emptyGroup": "None in this channel.",
     "kinds": {
       "bank_transfer": {
-        "effect": "The invoice says bank transfer.",
-        "label": "Bank transfer"
+        "effect": "The invoice says bank transfer."
       },
       "cash_on_delivery": {
-        "effect": "The courier collects the order total.",
-        "label": "Cash on delivery"
+        "effect": "The courier collects the order total."
       },
       "online": {
-        "effect": "Paid before shipping.",
-        "label": "Online"
+        "effect": "Paid before shipping."
       }
     },
     "linkAction": "Open payment kinds",

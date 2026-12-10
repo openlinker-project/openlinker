@@ -57,6 +57,7 @@ export { ClassifyPaymentPopover } from './components/classify-payment-popover';
 export { PaymentKindChoices } from './components/payment-kind-choices';
 export {
   MAPPABLE_PAYMENT_METHODS,
+  PAYMENT_METHOD_LABEL_KEY,
   type MappablePaymentMethod,
 } from './lib/payment-method-map';
 export { useConnectionsQuery } from './hooks/use-connections-query';

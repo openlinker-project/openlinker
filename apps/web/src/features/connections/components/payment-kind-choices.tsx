@@ -10,7 +10,11 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { MAPPABLE_PAYMENT_METHODS, type MappablePaymentMethod } from '../lib/payment-method-map';
+import {
+  MAPPABLE_PAYMENT_METHODS,
+  PAYMENT_METHOD_LABEL_KEY,
+  type MappablePaymentMethod,
+} from '../lib/payment-method-map';
 
 export interface PaymentKindChoicesProps {
   value?: MappablePaymentMethod | null;
@@ -27,6 +31,7 @@ export function PaymentKindChoices({
   compact = false,
 }: PaymentKindChoicesProps): ReactElement {
   const copy = useMessages('connections').paymentKinds;
+  const labels = useMessages('orders').paymentMethod;
   return (
     <div
       className={['payment-kind-choices', compact ? 'payment-kind-choices--compact' : ''].filter(Boolean).join(' ')}
@@ -44,7 +49,7 @@ export function PaymentKindChoices({
             onPick(method);
           }}
         >
-          <span className="payment-kind-choice__label">{copy.kinds[method].label}</span>
+          <span className="payment-kind-choice__label">{labels[PAYMENT_METHOD_LABEL_KEY[method]]}</span>
           <span className="payment-kind-choice__effect">{copy.kinds[method].effect}</span>
         </button>
       ))}

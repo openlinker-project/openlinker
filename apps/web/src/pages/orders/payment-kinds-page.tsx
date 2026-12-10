@@ -31,6 +31,7 @@ import { useDemoMode } from '../../features/system';
 import {
   ClassifyPaymentPopover,
   MAPPABLE_PAYMENT_METHODS,
+  PAYMENT_METHOD_LABEL_KEY,
   PaymentKindChoices,
   useAllObservedPaymentMethodsQuery,
   useClassifyPayment,
@@ -53,6 +54,7 @@ function isMappable(method: unknown): method is MappablePaymentMethod {
 
 export function PaymentKindsPage(): ReactElement {
   const copy = useMessages('connections').paymentKinds;
+  const kindLabels = useMessages('orders').paymentMethod;
   const plural = usePlural();
   const write = useWriteAccess('connections:write', useDemoMode());
   const query = useAllObservedPaymentMethodsQuery();
@@ -188,9 +190,9 @@ export function PaymentKindsPage(): ReactElement {
                   {MAPPABLE_PAYMENT_METHODS.map((kind) => {
                     const group = rows.filter((row) => row.item.resolvedMethod === kind);
                     return (
-                      <section key={kind} className="payment-kinds__group" aria-label={copy.kinds[kind].label}>
+                      <section key={kind} className="payment-kinds__group" aria-label={kindLabels[PAYMENT_METHOD_LABEL_KEY[kind]]}>
                         <h3 className="payment-kinds__group-title">
-                          {copy.kinds[kind].label}
+                          {kindLabels[PAYMENT_METHOD_LABEL_KEY[kind]]}
                           <span className="payment-kinds__group-count">{group.length}</span>
                         </h3>
                         {group.length === 0 ? (

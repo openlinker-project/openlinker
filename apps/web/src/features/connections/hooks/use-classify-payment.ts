@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useToast } from '../../../shared/ui/toast-provider';
-import type { MappablePaymentMethod } from '../lib/payment-method-map';
+import { PAYMENT_METHOD_LABEL_KEY, type MappablePaymentMethod } from '../lib/payment-method-map';
 import { useSetPaymentMethodMapEntryMutation } from './use-set-payment-method-map-entry-mutation';
 
 export interface ClassifyPaymentInput {
@@ -31,6 +31,7 @@ export function useClassifyPayment(): {
   const { showToast } = useToast();
   const plural = usePlural();
   const copy = useMessages('connections').paymentKinds;
+  const labels = useMessages('orders').paymentMethod;
   const { mutate } = mutation;
 
   const classify = useCallback(
@@ -43,7 +44,7 @@ export function useClassifyPayment(): {
         },
         {
           onSuccess: (result) => {
-            const kind = input.method === null ? '' : copy.kinds[input.method].label;
+            const kind = input.method === null ? '' : labels[PAYMENT_METHOD_LABEL_KEY[input.method]];
             const description =
               input.method === null
                 ? interpolate(copy.removed, vars)
@@ -82,7 +83,7 @@ export function useClassifyPayment(): {
         },
       );
     },
-    [copy, mutate, plural, showToast],
+    [copy, labels, mutate, plural, showToast],
   );
 
   return { classify, isPending: mutation.isPending };

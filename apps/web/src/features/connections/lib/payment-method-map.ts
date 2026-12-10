@@ -18,3 +18,13 @@ export type MappablePaymentMethod = Exclude<PaymentMethod, 'unknown'>;
 export const MAPPABLE_PAYMENT_METHODS = PaymentMethodValues.filter(
   (value): value is MappablePaymentMethod => value !== 'unknown',
 );
+
+/**
+ * The `orders:paymentMethod` key naming each choice, so a payment kind reads
+ * the same here as on the order it was set for: one label per method.
+ */
+export const PAYMENT_METHOD_LABEL_KEY = {
+  online: 'online',
+  bank_transfer: 'bankTransfer',
+  cash_on_delivery: 'cashOnDelivery',
+} as const satisfies Record<MappablePaymentMethod, string>;

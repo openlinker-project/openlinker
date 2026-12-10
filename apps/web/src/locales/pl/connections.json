@@ -1502,16 +1502,13 @@
     "emptyGroup": "Brak w tym kanale.",
     "kinds": {
       "bank_transfer": {
-        "effect": "Faktura z formą płatności „przelew”.",
-        "label": "Przelew"
+        "effect": "Faktura z formą płatności „przelew”."
       },
       "cash_on_delivery": {
-        "effect": "Kurier pobierze kwotę zamówienia.",
-        "label": "Za pobraniem"
+        "effect": "Kurier pobierze kwotę zamówienia."
       },
       "online": {
-        "effect": "Opłacone przed wysyłką.",
-        "label": "Online"
+        "effect": "Opłacone przed wysyłką."
       }
     },
     "linkAction": "Otwórz rodzaje płatności",
