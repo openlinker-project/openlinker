@@ -66,10 +66,12 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
 }
 
 function makeRecord(partial: Partial<OrderRecord> = {}): OrderRecord {
-  // The service only reads `sourceConnectionId` to re-label relay targets.
+  // The service reads `sourceConnectionId` to re-label relay targets and
+  // `shippingNotice` to skip a channel already told at label time (#4465).
   return {
     sourceConnectionId: SOURCE,
     syncStatus: [{ destinationConnectionId: PS, status: 'synced', externalOrderId: 'ps-100' }],
+    shippingNotice: {},
     ...partial,
   } as OrderRecord;
 }
@@ -501,7 +503,70 @@ describe('ShipmentDispatchNotificationService', () => {
       await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
 
       expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
-      expect(identifierMapping.getExternalIds).not.toHaveBeenCalled();
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
+
+    it('should not tell an on-label channel again at handover once its notice was ok', async () => {
+      // Amazon-shaped source: it refuses a second confirmShipment, so a repeat
+      // would keep the row generated and re-send to everyone on every poll.
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't' } } }),
+      );
+      relay.relay.mockResolvedValue(relayResult({ connectionId: PS, outcome: 'applied' }));
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay).toHaveBeenCalledWith(expect.objectContaining({ onlyConnectionIds: [PS] }));
+      expect(result).toMatchObject({ outcome: 'notified', source: 'absent' });
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
+
+    it('should tell an on-label channel again at handover when its notice had no tracking number and one exists now', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment({ trackingNumber: '6800000001' }));
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't', withoutTracking: true } } }),
+      );
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+    });
+
+    it('should tell an on-label channel again at handover when its label-time notice was rejected', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'rejected', at: 't' } } }),
+      );
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+    });
+
+    it('should advance without telling anyone when every channel was already told at label time', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-label' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({
+          shippingNotice: { [SOURCE]: { state: 'ok', at: 't' }, [PS]: { state: 'ok', at: 't' } },
+        }),
+      );
+      relay.relay.mockResolvedValue(relayResult());
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay).toHaveBeenCalledWith(expect.objectContaining({ onlyConnectionIds: [] }));
+      expect(result).toMatchObject({ outcome: 'notified', source: 'absent' });
       expect(shipments.update).toHaveBeenCalledWith(
         'ol_shipment_1',
         expect.objectContaining({ status: 'dispatched' }),

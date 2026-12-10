@@ -39,6 +39,17 @@ describe('readShippingNotice warning (#4448)', () => {
   });
 });
 
+describe('readShippingNotice withoutTracking (#4465)', () => {
+  it('should keep only a literal true flag', () => {
+    expect(
+      readShippingNotice({
+        a: { state: 'ok', at: 't', withoutTracking: true },
+        b: { state: 'ok', at: 't', withoutTracking: 'yes' },
+      })
+    ).toEqual({ a: { state: 'ok', at: 't', withoutTracking: true }, b: { state: 'ok', at: 't' } });
+  });
+});
+
 describe('truncateShippingNoticeDetail', () => {
   it('should cut a detail longer than the cap', () => {
     expect(truncateShippingNoticeDetail('x'.repeat(500))).toHaveLength(SHIPPING_NOTICE_DETAIL_MAX_LENGTH);

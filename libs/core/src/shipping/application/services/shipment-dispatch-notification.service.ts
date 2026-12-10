@@ -45,10 +45,14 @@
  * `on-label` or `on-handover`. A label-time call (`moment: 'on-label'`) tells
  * only the `on-label` participants and leaves the shipment `generated` while any
  * participant still waits for the handover, so the gate stays open for the
- * carrier-reported pickup or the operator's click. A handover call tells
- * everyone; a participant already told at label time is told again, which the
- * writers tolerate (Allegro treats a repeat mark-sent as success, PrestaShop
- * skips an already-applied state).
+ * carrier-reported pickup or the operator's click. A handover call skips an
+ * `on-label` participant the order's shipping notice already shows as told
+ * (`ok`), so each channel is told once: not every writer takes a repeat (Amazon
+ * refuses a second `confirmShipment`), and a refused repeat would keep the row
+ * `generated` and re-send to everyone on every poll. Two exceptions are told
+ * again: an `on-label` channel whose notice carried no tracking number while the
+ * shipment now has one (the label-time shortcut in `ShipmentDispatchService`),
+ * and any channel whose label-time notice was not `ok`.
  *
  * @module libs/core/src/shipping/application/services
  * @implements {IShipmentDispatchNotificationService}
@@ -134,18 +138,20 @@ export class ShipmentDispatchNotificationService
       return { shipmentId: shipment.id, outcome: 'skipped-not-generated', source: 'absent', destinations: [] };
     }
 
+    const record = await this.orderRecords.getOrderRecord(shipment.orderId);
+    const moments = await resolveParticipantNoticeMoments(
+      this.identifierMapping,
+      this.integrations,
+      shipment.orderId,
+      shipment.connectionId,
+      this.logger,
+    );
+
     // Label time tells only the channels that chose it; the rest wait for the
     // handover, so the shipment must not leave `generated` on their behalf.
     let onlyConnectionIds: string[] | undefined;
     let othersAwaitHandover = false;
     if (input.moment === 'on-label') {
-      const moments = await resolveParticipantNoticeMoments(
-        this.identifierMapping,
-        this.integrations,
-        shipment.orderId,
-        shipment.connectionId,
-        this.logger,
-      );
       if (moments.onLabel.length === 0) {
         return {
           shipmentId: shipment.id,
@@ -156,9 +162,21 @@ export class ShipmentDispatchNotificationService
       }
       onlyConnectionIds = moments.onLabel;
       othersAwaitHandover = moments.onHandover.length > 0;
+    } else {
+      const told = new Set(
+        moments.onLabel.filter((connectionId) => {
+          const entry = record?.shippingNotice[connectionId];
+          return (
+            entry?.state === 'ok' && !(entry.withoutTracking && shipment.trackingNumber !== null)
+          );
+        }),
+      );
+      if (told.size > 0) {
+        onlyConnectionIds = [...moments.onLabel, ...moments.onHandover].filter(
+          (connectionId) => !told.has(connectionId),
+        );
+      }
     }
-
-    const record = await this.orderRecords.getOrderRecord(shipment.orderId);
     const carrier = await this.resolveCarrierHint(shipment.connectionId, shipment.carrier);
 
     if (shipment.trackingNumber === null) {
