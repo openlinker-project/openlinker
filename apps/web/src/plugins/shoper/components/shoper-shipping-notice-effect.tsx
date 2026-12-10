@@ -6,10 +6,10 @@
  * applied forward only by the writer. The picker hides behind "Change" because
  * most shops keep Shoper's own status.
  *
- * The list is the shop's own status ids, read through `destination/order-statuses`
- * for every Shoper connection: the backend falls back to the source adapter for a
- * connection that only sources orders, while `source/order-statuses` would answer
- * neutral keys rather than Shoper ids.
+ * The list is the shop's own status ids, read through `source/native-order-statuses`.
+ * Not `destination/order-statuses`: on a Shoper paired with a master catalogue that
+ * answers the MASTER's statuses, whose ids often exist in Shoper with another
+ * meaning. Not `source/order-statuses` either: that answers neutral keys.
  *
  * @module plugins/shoper/components
  */
@@ -20,8 +20,7 @@ import { interpolate } from '../../../shared/i18n';
 import type { ShippingNoticeEffectProps } from '../../../shared/plugins';
 import { useShoperMessages } from '../messages';
 
-/** The bundle key's name is historic; the endpoint is the neutral `destination/order-statuses`. */
-const STATUS_KEYS = new Set(['prestashopOrderStatuses'] as const);
+const STATUS_KEYS = new Set(['nativeOrderStatuses'] as const);
 const FIELD = 'shoperDispatchedStatusId';
 
 export function ShoperShippingNoticeEffect({
@@ -34,7 +33,7 @@ export function ShoperShippingNoticeEffect({
   const copy = useShoperMessages().shoperShippingNoticeEffect;
   const [editing, setEditing] = useState(false);
   const { options, isLoading, errors } = useMappingOptions(connection.id, STATUS_KEYS);
-  const statuses = options.prestashopOrderStatuses;
+  const statuses = options.nativeOrderStatuses;
   const value = form.watch(FIELD) ?? '';
   const stored = value !== '' && !statuses.some((s) => s.value === value);
   const label =
@@ -76,7 +75,7 @@ export function ShoperShippingNoticeEffect({
           </option>
         ))}
       </Select>
-      {errors.prestashopOrderStatuses ? <span className="payment-writeback-section__hint">{copy.failed}</span> : null}
+      {errors.nativeOrderStatuses ? <span className="payment-writeback-section__hint">{copy.failed}</span> : null}
       <span className="payment-writeback-section__hint">{copy.forwardOnly}</span>
     </>
   );

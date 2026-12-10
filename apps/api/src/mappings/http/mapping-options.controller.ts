@@ -160,6 +160,20 @@ export class MappingOptionsController {
     return this.resolveSourceOptions(connectionId, 'listOrderStatuses');
   }
 
+  @Get('source/native-order-statuses')
+  @ApiOperation({
+    summary: "List the connection's own order statuses by native id (never the paired master's)",
+  })
+  @ApiParam({ name: 'connectionId', type: String })
+  @ApiResponse({ status: 200, type: [MappingOptionResponseDto] })
+  @ApiResponse({ status: 400, description: 'The connection does not have OrderSource enabled' })
+  @ApiResponse({ status: 501, description: 'Adapter does not implement NativeOrderStatusReader' })
+  async getSourceNativeOrderStatuses(
+    @Param('connectionId') connectionId: string
+  ): Promise<MappingOptionResponseDto[]> {
+    return this.readNativeOrderStatuses(await this.connectionPort.get(connectionId));
+  }
+
   @Get('source/delivery-methods')
   @ApiOperation({ summary: 'List source-platform delivery methods (carriers, with human labels)' })
   @ApiParam({ name: 'connectionId', type: String })
@@ -298,12 +312,6 @@ export class MappingOptionsController {
     // ConnectionPort.get throws ConnectionNotFoundException for unknown ids;
     // that propagates through Nest as a 404 - existing behaviour.
     const url = await this.connectionPort.get(connectionId);
-    if (method === 'listOrderStatuses') {
-      const native = await this.readNativeOrderStatuses(url);
-      if (native !== null) {
-        return native;
-      }
-    }
     const partnerConnectionId = await this.resolvePartnerConnectionId(url, 'destination');
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderProcessorManagerPort>(
       partnerConnectionId,
@@ -428,27 +436,35 @@ export class MappingOptionsController {
   }
 
   /**
-   * The shop's own order statuses for a connection that only SOURCES orders
-   * (#4465): with no pairing key and OrderProcessorManager not enabled there is
-   * no destination adapter to ask, yet the operator still picks a native status
-   * for the source-side writeback (Shoper's `defaults.dispatchedStatusId`).
-   * `NativeOrderStatusReader` is guard-only, so it is reached by narrowing the
-   * dispatched OrderSource adapter. Null means "take the ordinary route", which
-   * keeps every other connection's behaviour, errors included, unchanged.
+   * The URL connection's OWN order statuses, keyed by its platform-native id
+   * (#4465): what a source-side writeback writes (Shoper's
+   * `defaults.dispatchedStatusId`). Deliberately ignores the pairing key: a
+   * paired shop's `destination/order-statuses` answers the MASTER's list, whose
+   * ids often exist in the shop with another meaning.
    */
-  private async readNativeOrderStatuses(url: Connection): Promise<MappingOption[] | null> {
-    if (
-      readMasterCatalogConnectionId(url) ||
-      url.enabledCapabilities.includes(DESTINATION_CAPABILITY) ||
-      !url.enabledCapabilities.includes(SOURCE_CAPABILITY)
-    ) {
-      return null;
+  private async readNativeOrderStatuses(url: Connection): Promise<MappingOption[]> {
+    if (!url.enabledCapabilities.includes(SOURCE_CAPABILITY)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'MAPPING_SIDE_CAPABILITY_UNSUPPORTED',
+        `Connection "${url.name}" (${shortId(url.id)}) does not have ${SOURCE_CAPABILITY} enabled, ` +
+          `so it has no order statuses of its own to list.`,
+        { connectionId: url.id, connectionName: url.name, capability: SOURCE_CAPABILITY }
+      );
     }
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
       url.id,
       SOURCE_CAPABILITY
     );
-    return isNativeOrderStatusReader(adapter) ? adapter.listNativeOrderStatuses() : null;
+    if (!isNativeOrderStatusReader(adapter)) {
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${url.id} does not implement NativeOrderStatusReader`,
+        { capability: 'NativeOrderStatusReader', connectionId: url.id }
+      );
+    }
+    return adapter.listNativeOrderStatuses();
   }
 
   /**

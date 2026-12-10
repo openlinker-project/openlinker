@@ -417,7 +417,7 @@ describe('MappingOptionsController', () => {
     });
   });
 
-  describe('destination order statuses on a source-only connection (#4465)', () => {
+  describe('source/native-order-statuses (#4465)', () => {
     const SHOPER_ID = 'conn-shoper-src';
     const nativeStatuses = [{ value: '7', label: 'przesyłka wysłana' }];
     let nativeSourceAdapter: typeof fullSourceAdapter & { listNativeOrderStatuses: jest.Mock };
@@ -429,57 +429,64 @@ describe('MappingOptionsController', () => {
       };
     });
 
-    function shoper(enabledCapabilities: string[]): Connection {
+    function shoper(enabledCapabilities: string[], config: Record<string, unknown> = {}): Connection {
       capabilitiesById[SHOPER_ID] = ['OrderSource', 'OrderProcessorManager'];
-      return makeConnection({ id: SHOPER_ID, platformType: 'shoper', enabledCapabilities });
+      return makeConnection({ id: SHOPER_ID, platformType: 'shoper', enabledCapabilities, config });
     }
 
-    it("should list the source adapter's native statuses when OrderProcessorManager is not enabled", async () => {
+    it("should list the shop's own statuses on an unpaired source-only connection", async () => {
       connectionPort.get.mockResolvedValueOnce(shoper(['OrderSource']));
       integrationsService.getCapabilityAdapter.mockResolvedValueOnce(nativeSourceAdapter);
 
-      await expect(controller.getDestinationOrderStatuses(SHOPER_ID)).resolves.toEqual(nativeStatuses);
+      await expect(controller.getSourceNativeOrderStatuses(SHOPER_ID)).resolves.toEqual(
+        nativeStatuses
+      );
+      expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledWith(SHOPER_ID, 'OrderSource');
+    });
 
+    it('should list the Shoper statuses, never the master ones, when the Shoper source is paired with a PrestaShop master', async () => {
+      connectionPort.get.mockResolvedValueOnce(
+        shoper(['OrderSource', 'OrderProcessorManager', 'ProductPublisher'], {
+          masterCatalogConnectionId: PRESTASHOP_CONNECTION_ID,
+        })
+      );
+      integrationsService.getCapabilityAdapter.mockResolvedValueOnce(nativeSourceAdapter);
+
+      await expect(controller.getSourceNativeOrderStatuses(SHOPER_ID)).resolves.toEqual(
+        nativeStatuses
+      );
       expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledTimes(1);
       expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledWith(SHOPER_ID, 'OrderSource');
     });
 
-    it('should keep the destination adapter when OrderProcessorManager is enabled', async () => {
-      connectionPort.get.mockResolvedValueOnce(shoper(['OrderSource', 'OrderProcessorManager']));
+    it('should answer 501 when the source adapter has no native reader', async () => {
+      connectionPort.get.mockResolvedValueOnce(shoper(['OrderSource']));
+      integrationsService.getCapabilityAdapter.mockResolvedValueOnce(fullSourceAdapter);
+
+      await expect(controller.getSourceNativeOrderStatuses(SHOPER_ID)).rejects.toBeInstanceOf(
+        NotImplementedException
+      );
+    });
+
+    it('should answer 400 without building an adapter when OrderSource is not enabled', async () => {
+      connectionPort.get.mockResolvedValueOnce(shoper(['OrderProcessorManager']));
+
+      await expect(controller.getSourceNativeOrderStatuses(SHOPER_ID)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should leave destination/order-statuses on the paired master route', async () => {
+      connectionPort.get.mockResolvedValueOnce(
+        shoper(['OrderSource'], { masterCatalogConnectionId: PRESTASHOP_CONNECTION_ID })
+      );
       integrationsService.getCapabilityAdapter.mockResolvedValueOnce(fullDestinationAdapter);
 
       await controller.getDestinationOrderStatuses(SHOPER_ID);
 
-      expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledTimes(1);
       expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledWith(
-        SHOPER_ID,
-        'OrderProcessorManager'
-      );
-    });
-
-    it('should fall through to the ordinary destination route when the source adapter has no native reader', async () => {
-      connectionPort.get.mockResolvedValueOnce(shoper(['OrderSource']));
-      integrationsService.getCapabilityAdapter
-        .mockResolvedValueOnce(fullSourceAdapter)
-        .mockResolvedValueOnce(baseDestinationAdapter);
-
-      await expect(controller.getDestinationOrderStatuses(SHOPER_ID)).rejects.toBeInstanceOf(
-        NotImplementedException
-      );
-      expect(integrationsService.getCapabilityAdapter).toHaveBeenLastCalledWith(
-        SHOPER_ID,
-        'OrderProcessorManager'
-      );
-    });
-
-    it('should not use the native fallback for carriers', async () => {
-      connectionPort.get.mockResolvedValueOnce(shoper(['OrderSource']));
-      integrationsService.getCapabilityAdapter.mockResolvedValueOnce(fullDestinationAdapter);
-
-      await controller.getDestinationCarriers(SHOPER_ID);
-
-      expect(integrationsService.getCapabilityAdapter).toHaveBeenCalledWith(
-        SHOPER_ID,
+        PRESTASHOP_CONNECTION_ID,
         'OrderProcessorManager'
       );
       expect(nativeSourceAdapter.listNativeOrderStatuses).not.toHaveBeenCalled();
