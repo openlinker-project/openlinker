@@ -39,7 +39,7 @@
  *
  * @module apps/worker/src/sync/handlers
  */
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 67 interchangeable dummy handlers */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 75 interchangeable dummy handlers */
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { JobTypeValues, SyncJobLaneValues } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../sync-job-handler.registry';
@@ -50,13 +50,13 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
 
   beforeEach(() => {
     registry = new SyncJobHandlerRegistry();
-    // The constructor takes the registry followed by 67 handler instances.
+    // The constructor takes the registry followed by 75 handler instances.
     // The dummies are DISTINCT objects so that "these two job types share one
     // handler instance" (#2594) is a real assertion rather than a tautology;
     // the partition under test keys on jobType, so they are otherwise
     // interchangeable.
     const handlers = Array.from(
-      { length: 67 },
+      { length: 75 },
       () => ({ execute: jest.fn() }) as unknown as SyncJobHandler
     );
     const service = new (HandlerRegistrationService as any)(registry, ...handlers);
@@ -68,7 +68,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(() => registry.assertFullLaneCoverage()).not.toThrow();
   });
 
-  it('should partition the 72 job types 20/40/5/7 per ADR-050 decision 1', () => {
+  it('should partition the 76 job types 20/43/5/8 per ADR-050 decision 1', () => {
     // 17: four of the SIX fulfilment job types are `realtime` by
     // cost-of-starvation. The other two, #2712's
     // `fulfillment.work.timeoutSweep` and #2728's
@@ -169,7 +169,9 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // polling holder's accepted work.
     // #4488's `invoicing.salesDocumentRules.reevaluate` is the forty-second:
     // a re-decision of orders already waiting, whose documents are `fiscal` jobs.
-    expect(registry.getJobTypesByLane('bulk')).toHaveLength(42);
+    // `fiscalization.registration.reconcile` is the forty-third: a cron-paced
+    // re-check of in-doubt receipts that nobody is waiting on.
+    expect(registry.getJobTypesByLane('bulk')).toHaveLength(43);
     expect(registry.getJobTypesByLane('fiscal')).toHaveLength(5);
     // #4179's `marketplace.notifications.drain` is the eighth: like the orders
     // poll it shortens, one cron-paced read that enqueues `realtime` children.
@@ -250,6 +252,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(registry.getLane('analytics.currency.recalculate')).toBe('bulk');
     // Post-ADR registration joins fiscal (#2156).
     expect(registry.getLane('fiscalization.register')).toBe('fiscal');
+    expect(registry.getLane('fiscalization.registration.reconcile')).toBe('bulk');
     // The buyer-facing path stays realtime.
     expect(registry.getLane('marketplace.order.sync')).toBe('realtime');
     expect(registry.getLane('marketplace.offerQuantity.update')).toBe('realtime');

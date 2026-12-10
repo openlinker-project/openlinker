@@ -338,7 +338,7 @@
         "blockedBodyNamed": "“{product}” has no VAT rate in the shop catalogue, so the document is waiting. Add the rate in the shop.",
         "blockedTitle": "No VAT rate",
         "doubtInvoice": "The invoice may exist. Check with the provider before issuing another, to avoid a duplicate.",
-        "doubtReceipt": "The receipt may exist. Check with the provider before registering another, to avoid a duplicate.",
+        "doubtReceipt": "The receipt may exist. Check with the provider before registering another, to avoid a duplicate. OpenLinker checks it with the provider every 15 minutes, for up to 2 hours.",
         "doubtTitle": "{provider} did not answer in time",
         "hidden": "The details are on the order in the OpenLinker app.",
         "issuingInvoice": "The invoice is being issued in {provider}. The page refreshes by itself.",

@@ -904,6 +904,7 @@
     },
     "goToConnection": "Go to connection",
     "meta": "Update settings",
+    "moduleUnreachable": "The OpenLinker module does not answer at {url}. Orders will not reach the shop. Check the storefront URL.",
     "needsAttention": {
       "one": "{n} field needs attention. See the list at the top of the form.",
       "other": "{n} fields need attention. See the list at the top of the form."
@@ -1522,7 +1523,7 @@
     },
     "fields": {
       "baseUrl": {
-        "description": "The public URL of the {platform} storefront (no trailing path).",
+        "description": "The address the {platform} webservice answers at (OpenLinker adds /api). Usually the shop address, with no trailing path.",
         "label": "Shop URL"
       },
       "currency": {
@@ -1540,7 +1541,7 @@
         "label": "Shop ID (optional)"
       },
       "storefrontBaseUrl": {
-        "description": "Override only if your public storefront URL is different from the webservice URL. Leave blank if they're the same - defaults to Shop URL.",
+        "description": "The public shop address. Image links point here, and OpenLinker sends orders to the OpenLinker module at this address. Leave blank if it is the same as the shop URL.",
         "label": "Storefront URL (optional)"
       },
       "webserviceKey": {
@@ -2016,6 +2017,7 @@
   "testOutcome": {
     "failed": "The test failed.",
     "misconfigured": "Some settings or credentials are missing or invalid.",
+    "module-unreachable": "The OpenLinker module does not answer at the shop address. Orders will not reach the shop.",
     "not-found": "Nothing was found at this address. Check the shop or API address.",
     "ok": "The connection works.",
     "timeout": "The platform did not answer in time.",

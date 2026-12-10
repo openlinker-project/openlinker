@@ -90,6 +90,7 @@ import { useTrackMargin } from '../../features/analytics';
 import { ProductPeek, type ProductPeekView } from './product-peek';
 import { formatPrice, useProductCells } from './use-product-cells';
 import { ProductsFilterBar } from './products-filter-bar';
+import { ProductsSyncNowAction } from './products-sync-now-action';
 import { useSaleHoldAttentionCountQuery } from '../../features/listings';
 import { OfferProductPickerModal } from '../../features/listings/components/offer-product-picker-modal';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
@@ -879,6 +880,7 @@ function ProductsListPageBody(): ReactElement {
           >
             {copy.costPrices}
           </Link>
+          <ProductsSyncNowAction connections={connectionsQuery.data ?? []} />
         </span>
       }
     >

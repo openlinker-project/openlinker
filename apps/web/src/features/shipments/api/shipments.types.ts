@@ -134,6 +134,13 @@ export interface Shipment {
    */
   providerCode: string | null;
   /**
+   * The carrier's per-field rejection reasons (#4462) that came with
+   * `errorMessage`, e.g. `{ 'custom_attributes.target_point': ['does_not_exist'] }`.
+   * `null` for a viewer (redacted like `errorMessage`) or when none were
+   * reported; absent on an older API.
+   */
+  providerFieldErrors?: Record<string, string[]> | null;
+  /**
    * Actual carrier-of-record (#769) — distinct from the dispatcher
    * (`connectionId.platformType`). Lowercase-kebab canonical form (see
    * `KNOWN_CARRIER_VALUES`). Drives the public-tracker URL composition in

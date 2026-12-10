@@ -108,6 +108,85 @@ describe('PrestashopConnectionTesterAdapter', () => {
     expect(result.message).toMatch(/baseUrl/);
   });
 
+  // A wrong storefront URL breaks order creation while the webservice stays
+  // green, so a connection that creates orders also checks the module answers.
+  describe('OpenLinker module reachability', () => {
+    const ordersConnection = (config: Record<string, unknown>): Connection =>
+      new Connection(
+        'c4',
+        'prestashop',
+        'X',
+        'active',
+        { baseUrl: 'https://shop.example', ...config },
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductMaster', 'OrderProcessorManager'],
+      );
+
+    const answer = (status: number, body: string): jest.Mock =>
+      jest.fn().mockResolvedValue(new Response(body, { status }));
+
+    beforeEach(() => {
+      jest
+        .spyOn(client.PrestashopWebserviceClient.prototype, 'listResources')
+        .mockResolvedValue([]);
+    });
+
+    it('should pass when the module answers its method-not-allowed envelope at the storefront URL', async () => {
+      const fetchImpl = answer(405, '{"ok":false,"error":"method-not-allowed","features":["line_prices"]}');
+      http.forConnection.mockReturnValueOnce(fetchImpl);
+
+      const result = await tester.test(
+        ordersConnection({ storefrontBaseUrl: 'https://front.example/' }),
+        resolver
+      );
+
+      expect(result.success).toBe(true);
+      expect(fetchImpl).toHaveBeenCalledWith(
+        'https://front.example/index.php?fc=module&module=openlinker&controller=importorder',
+        expect.objectContaining({ method: 'GET' })
+      );
+    });
+
+    it('should report module-unreachable when the storefront URL answers something else', async () => {
+      http.forConnection.mockReturnValueOnce(answer(404, '<html>ngrok: endpoint offline</html>'));
+
+      const result = await tester.test(
+        ordersConnection({ storefrontBaseUrl: 'https://old-tunnel.example' }),
+        resolver
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('module-unreachable');
+      expect(result.status).toBe(404);
+      expect(result.message).toContain('https://old-tunnel.example/index.php');
+      expect(result.message).toContain('Orders will not reach PrestaShop');
+    });
+
+    it('should report module-unreachable on a network failure, probing the webservice URL when no storefront URL is set', async () => {
+      const fetchImpl = jest.fn().mockRejectedValue(new Error('getaddrinfo ENOTFOUND'));
+      http.forConnection.mockReturnValueOnce(fetchImpl);
+
+      const result = await tester.test(ordersConnection({}), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('module-unreachable');
+      expect(result.message).toContain('https://shop.example/index.php');
+      expect(result.message).toContain('ENOTFOUND');
+    });
+
+    it('should not probe the module when the connection does not create orders', async () => {
+      const fetchImpl = jest.fn();
+      http.forConnection.mockReturnValueOnce(fetchImpl);
+
+      await tester.test(connection, resolver);
+
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+  });
+
   // ADR-077: the test result names the country catalogue prices are read for,
   // because a wrong one makes taxed products report no price at all.
   describe('sales-country note (ADR-077)', () => {

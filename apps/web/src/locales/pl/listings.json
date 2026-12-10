@@ -370,6 +370,7 @@
       "bundleCardNoCategory": "Karta bez kategorii",
       "cardCategoryDiffers": "katalog ≠ mapowanie",
       "cardCategoryMismatch": "Karta w innej kategorii",
+      "catalogueUnavailable": "Katalog nie odpowiedział",
       "categoryNotSet": "Brak kategorii",
       "currencyMismatch": "Niezgodna waluta",
       "invalidBarcode": "Błędny kod kreskowy",
@@ -410,6 +411,10 @@
       "cardCategoryMismatch": {
         "detail": "Wybierz ponownie tę kategorię albo wyczyść kod kreskowy, aby wystawić ten wariant bez produktu z katalogu.",
         "title": "Kod kreskowy {ean} to produkt z katalogu {destination} w innej kategorii niż ta, której użyje ta oferta."
+      },
+      "catalogueUnavailable": {
+        "detail": "Nie wiemy jeszcze, czy ten produkt jest w katalogu. Ustaw kategorię ręcznie albo sprawdź ponownie: wróć do ustawień i przejdź dalej.",
+        "title": "Brak odpowiedzi z {destination} dla kodu kreskowego {ean}."
       },
       "currencyMismatch": {
         "detail": "Ustaw jawną cenę w {currency} dla tego wariantu lub zmień walutę partii.",

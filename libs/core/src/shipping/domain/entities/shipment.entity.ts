@@ -208,5 +208,11 @@ export class Shipment {
     // Cash on delivery the label was bought with (#4337); `null` = none. The
     // amount is a decimal string, like the command it came from.
     public readonly cod: ShipmentCod | null = null,
+    // The carrier's per-field rejection reasons (#4462) from the same
+    // `ShippingProviderRejectionException` that produced `errorMessage`, e.g.
+    // `{ 'custom_attributes.target_point': ['does_not_exist'] }`. Persisted so a
+    // reload, or a label dispatched from outside the order form, still says
+    // which field to fix. `null` = none reported.
+    public readonly providerFieldErrors: Record<string, string[]> | null = null,
   ) {}
 }

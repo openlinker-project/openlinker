@@ -337,6 +337,8 @@ describe('SchedulerService', () => {
         // Capability-scoped like the rest — it drains OfferManager /
         // ProductPublisher connections and names no platform (#1979).
         'destination-taxonomy-sync',
+        // Capability-scoped to Fiscalization: re-checks in-doubt receipts.
+        'fiscal-registration-reconcile',
         // #2712 — global scope and platform-free like the reservation sweeps
         // below: `IDX_fulfillment_works_request_status` carries no connection
         // axis, and a dispatch nobody answered is stalled whoever holds it.

@@ -24,6 +24,7 @@ export const EanMatchResultKindValues = [
   'multi-match',
   'no-ean',
   'no-match',
+  'unavailable',
 ] as const;
 
 export type EanMatchResultKind = (typeof EanMatchResultKindValues)[number];
@@ -62,9 +63,14 @@ export type EanMatchMethod = (typeof EanMatchMethodValues)[number];
  *   ranking — top candidate first.
  * - `no-ean`: the variant has no EAN — caller must fall back to manual
  *   category pick.
- * - `no-match`: Allegro returned zero exact matches for this EAN (or the
- *   resolver-side HTTP call failed and collapsed to no-match per the
- *   no-throw contract).
+ * - `no-match`: the marketplace answered and its catalogue holds zero exact
+ *   matches for this EAN.
+ * - `unavailable` (#4462): the marketplace could not be asked - the lookup
+ *   failed, timed out or was rejected. It says nothing about the catalogue, so
+ *   it must never be reported as `no-match`: that sentence ("this barcode is
+ *   not in the catalogue") would be false. Never cached, so a later attempt
+ *   asks again. Additive - an adapter that cannot tell the two apart may keep
+ *   reporting `no-match`.
  */
 export type EanMatchResult =
   | {
@@ -89,7 +95,8 @@ export type EanMatchResult =
     }
   | { kind: 'multi-match'; candidates: EanMatchCandidate[] }
   | { kind: 'no-ean' }
-  | { kind: 'no-match' };
+  | { kind: 'no-match' }
+  | { kind: 'unavailable' };
 
 /** A catalogue card the resolver found but did not use (#3994). */
 export interface EanMatchCardRef {

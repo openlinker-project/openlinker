@@ -99,6 +99,14 @@ export const NEUTRAL_BLOCKER_CHIPS: Record<string, ChipDescriptor> = {
     field: 'category',
   }),
   'multi-match': chip('multiMatch', { tone: 'warning', fixable: true, field: 'category' }),
+  // #4462 - the destination never answered for this barcode (error / timeout).
+  // Gating like `no-match`, since no category is known, but its own id: the
+  // `no-match` sentence ("not in the catalogue") would be false here.
+  'catalogue-unavailable': chip('catalogueUnavailable', {
+    tone: 'error',
+    fixable: true,
+    field: 'category',
+  }),
   'unknown-category-result': chip('unknownCategoryResult', {
     tone: 'error',
     fixable: true,
@@ -281,6 +289,11 @@ export function describeBlocker(blocker: string, ctx: BlockerCopyContext): Block
         title: interpolate(copy.multiMatch.title, params),
         detail: copy.multiMatch.detail,
       };
+    case 'catalogue-unavailable':
+      return {
+        title: interpolate(copy.catalogueUnavailable.title, params),
+        detail: copy.catalogueUnavailable.detail,
+      };
     case 'bundle-card-no-category':
       return {
         title: copy.bundleCardNoCategory.title,
@@ -409,6 +422,7 @@ export function isCategoryBlocker(blocker: string): boolean {
     blocker === 'no-ean' ||
     blocker === 'invalid-barcode' ||
     blocker === 'unknown-category-result' ||
+    blocker === 'catalogue-unavailable' ||
     blocker === 'bundle-card-no-category'
   );
 }
@@ -440,14 +454,20 @@ export function categoryNotSetApplies(
  * category cause rather than joining it: one cause chip per row keeps the Review
  * table readable, and `no catalog match` beside it would restate what the
  * operator's own typo already explains. `no-match` and `no-ean` are the two
- * outcomes a bad barcode produces upstream, and they are the two this drops.
+ * outcomes a bad barcode produces upstream, and they are the two this drops -
+ * plus `catalogue-unavailable` (#4462), a lookup on a barcode that was wrong anyway.
  *
  * Lives here rather than at either call site because BOTH the Resolve step and
  * `recomputeVariantBlockers` apply it - the same policy expression written twice
  * is what `productCategoryIdOf` was extracted to stop one screen earlier.
  */
 export function collapseToInvalidBarcode(blockers: readonly string[]): BulkRowBlocker[] {
-  return [...blockers.filter((b) => b !== 'no-match' && b !== 'no-ean'), 'invalid-barcode'];
+  return [
+    ...blockers.filter(
+      (b) => b !== 'no-match' && b !== 'no-ean' && b !== 'catalogue-unavailable',
+    ),
+    'invalid-barcode',
+  ];
 }
 
 /**

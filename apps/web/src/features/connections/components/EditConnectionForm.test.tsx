@@ -340,6 +340,58 @@ describe('EditConnectionForm', () => {
     expect(mockNavigate).toHaveBeenCalledWith(`/connections/${sampleConnection.id}`);
   });
 
+  it('warns under the storefront field and stays on the form when the module does not answer at the new storefront URL', async () => {
+    const testFn = vi.fn().mockResolvedValue({
+      success: false,
+      status: 404,
+      outcome: 'module-unreachable',
+      message: 'module not reachable',
+      latencyMs: 12,
+    });
+    const updateFn = vi.fn().mockResolvedValue(sampleConnection);
+    const apiClient = createMockApiClient({
+      connections: {
+        update: updateFn,
+        getById: vi.fn().mockResolvedValue(sampleConnection),
+        test: testFn,
+      },
+    });
+
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+      target: { value: 'https://old-tunnel.example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByTestId('storefront-module-warning')).toHaveTextContent(
+      'The OpenLinker module does not answer at https://old-tunnel.example. Orders will not reach the shop.',
+    );
+    // Warn, never block: the save went through.
+    expect(updateFn).toHaveBeenCalled();
+    expect(testFn).toHaveBeenCalledWith(sampleConnection.id);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not re-test the connection when the storefront URL did not change', async () => {
+    const testFn = vi.fn();
+    const apiClient = createMockApiClient({
+      connections: {
+        update: vi.fn().mockResolvedValue(sampleConnection),
+        getById: vi.fn().mockResolvedValue(sampleConnection),
+        test: testFn,
+      },
+    });
+
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(`/connections/${sampleConnection.id}`),
+    );
+    expect(testFn).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('storefront-module-warning')).not.toBeInTheDocument();
+  });
+
   it('shows the stockLocationOverride API error only as a field-level error, not also as the generic banner (#3207 review)', async () => {
     // The override group is part of the OMS routing UI (#3634).
     vi.stubEnv('VITE_OL_OMS_ROUTING_UI_ENABLED', 'true');
@@ -796,6 +848,28 @@ describe('EditConnectionForm', () => {
         baseUrl: 'https://api.example.com',
         openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
       });
+      expect('storefrontBaseUrl' in payload.config).toBe(false);
+    });
+
+    it('keeps storefrontBaseUrl cleared when the refetched connection still holds it (#4462)', async () => {
+      const connectionWithStorefront: Connection = {
+        ...sampleConnection,
+        config: { baseUrl: 'https://api.example.com', storefrontBaseUrl: 'https://tunnel.example.app' },
+      };
+      const updateFn = vi.fn().mockResolvedValue(connectionWithStorefront);
+      const getByIdFn = vi.fn().mockResolvedValue(connectionWithStorefront);
+      const apiClient = createMockApiClient({ connections: { update: updateFn, getById: getByIdFn } });
+      renderAsAdmin(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
+
+      fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+        target: { value: '' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => {
+        expect(updateFn).toHaveBeenCalled();
+      });
+      const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
       expect('storefrontBaseUrl' in payload.config).toBe(false);
     });
 
