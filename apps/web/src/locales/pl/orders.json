@@ -250,7 +250,8 @@
         "own-shop-order": "Pakujesz je w panelu sklepu",
         "routing-unknown": "Nie udało się odczytać reguł wysyłki",
         "shipped-by-other-system": "Wysyła je inny system",
-        "source-fulfilled": "Wysyła je kanał sprzedaży"
+        "source-fulfilled": "Wysyła je kanał sprzedaży",
+        "unknownReason": "Nie wysłano do pakowania"
       },
       "nothingToDo": "Wszystkie zaznaczone zamówienia są już wysłane. Nie ma czego pakować.",
       "requestError": "Nie udało się przekazać zamówień. Spróbuj ponownie.",

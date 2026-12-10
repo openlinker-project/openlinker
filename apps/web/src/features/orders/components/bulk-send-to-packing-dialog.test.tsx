@@ -99,6 +99,23 @@ describe('BulkSendToPackingDialog (#4463)', () => {
     await waitFor(() => { expect(call).toHaveBeenCalledWith(['a'], { takeOverFromShop: true }); });
   });
 
+  it('should show a plain sentence, not the machine code, for a reason it has no copy for', async () => {
+    renderDialog(
+      [order('a')],
+      vi.fn().mockResolvedValue({
+        total: 1, routed: 0, alreadyRouted: 0, held: 0, skipped: 1, refused: 0, notFound: 0, failed: 0,
+        results: [{ orderId: 'a', outcome: 'skipped', reason: 'some-future-reason' }],
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('orders-bulk-packing-submit'));
+
+    const results = await screen.findByTestId('orders-bulk-packing-results');
+    expect(results).toHaveTextContent('Not sent to packing');
+    expect(results).not.toHaveTextContent('some-future-reason');
+  });
+
   it('should disable the action when every selected order already shipped', () => {
     renderDialog([order('x', { fulfillmentState: 'delivered' })]);
 

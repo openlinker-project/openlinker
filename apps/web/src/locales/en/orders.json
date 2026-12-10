@@ -222,7 +222,8 @@
         "own-shop-order": "You pack it in the shop's own panel",
         "routing-unknown": "Could not read the shipping rules",
         "shipped-by-other-system": "Another system ships it",
-        "source-fulfilled": "The sales channel ships it"
+        "source-fulfilled": "The sales channel ships it",
+        "unknownReason": "Not sent to packing"
       },
       "nothingToDo": "Every selected order has already shipped. There is nothing to pack.",
       "requestError": "Could not send the orders. Try again.",

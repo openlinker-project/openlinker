@@ -68,7 +68,8 @@ export function BulkSendToPackingDialog({
 
   function toRow(row: SendOrderToPackingResult): BulkResultRow {
     const details = COPY.details as Record<string, string | undefined>;
-    const reasonText = row.reason ? (details[row.reason] ?? row.reason) : null;
+    // A reason this build has no copy for is a machine code, never operator text.
+    const reasonText = row.reason ? (details[row.reason] ?? COPY.details.unknownReason) : null;
     switch (row.outcome) {
       case 'routed':
         return {
