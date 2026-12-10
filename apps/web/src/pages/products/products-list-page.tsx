@@ -852,43 +852,43 @@ function ProductsListPageBody(): ReactElement {
       description={interpolate(copy.description, { max: format.number(BULK_SELECTION_CAP) })}
       actions={
         <>
-        {/* `page-header__actions` stacks its children: sync sits under the button row. */}
-        <span className="page-header__actions--row">
-          <GuideButton label={bundleCopy.guide.trigger} />
-          {bundleWrite.canWrite ? (
+          {/* `page-header__actions` stacks its children: sync sits under the button row. */}
+          <span className="page-header__actions--row">
+            <GuideButton label={bundleCopy.guide.trigger} />
+            {bundleWrite.canWrite ? (
+              <Link
+                className="button button--primary"
+                to="/products/bundles/new"
+                data-testid="bundle-list-new-bundle"
+              >
+                {bundleCopy.list.newBundle}
+              </Link>
+            ) : (
+              <span
+                className="button button--primary"
+                role="button"
+                aria-disabled="true"
+                tabIndex={0}
+                title={bundleCopy.form.viewOnlyReason}
+                data-testid="bundle-list-new-bundle"
+              >
+                {bundleCopy.list.newBundle}
+              </span>
+            )}
             <Link
-              className="button button--primary"
-              to="/products/bundles/new"
-              data-testid="bundle-list-new-bundle"
+              className="button button--secondary"
+              to="/products/cost-prices"
+              data-testid="products-open-cost-prices"
             >
-              {bundleCopy.list.newBundle}
+              {copy.costPrices}
             </Link>
-          ) : (
-            <span
-              className="button button--primary"
-              role="button"
-              aria-disabled="true"
-              tabIndex={0}
-              title={bundleCopy.form.viewOnlyReason}
-              data-testid="bundle-list-new-bundle"
-            >
-              {bundleCopy.list.newBundle}
-            </span>
-          )}
-          <Link
-            className="button button--secondary"
-            to="/products/cost-prices"
-            data-testid="products-open-cost-prices"
-          >
-            {copy.costPrices}
-          </Link>
-        </span>
-        <SyncNowAction
-          connections={connectionsQuery.data ?? []}
-          kind="products"
-          copy={copy.syncNow}
-          testId="products-sync-now"
-        />
+          </span>
+          <SyncNowAction
+            connections={connectionsQuery.data ?? []}
+            kind="products"
+            copy={copy.syncNow}
+            testId="products-sync-now"
+          />
         </>
       }
     >
