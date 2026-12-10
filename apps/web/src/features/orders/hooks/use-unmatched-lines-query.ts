@@ -15,11 +15,13 @@ import type { UnmatchedLinesResult } from '../api/orders.types';
 export function useUnmatchedLinesQuery(
   internalOrderId: string | undefined,
   enabled: boolean,
+  pollMs: number | false = false,
 ): UseQueryResult<UnmatchedLinesResult> {
   const apiClient = useApiClient();
   return useQuery({
     queryKey: ordersQueryKeys.unmatchedLines(internalOrderId ?? ''),
     queryFn: () => apiClient.orders.getUnmatchedLines(internalOrderId as string),
     enabled: Boolean(internalOrderId) && enabled,
+    refetchInterval: pollMs,
   });
 }

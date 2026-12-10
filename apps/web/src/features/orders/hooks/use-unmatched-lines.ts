@@ -16,9 +16,8 @@
  * @module apps/web/src/features/orders/hooks
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ordersQueryKeys } from '../api/orders.query-keys';
 import type { OrderRecord, UnmatchedLineAcceptance, UnmatchedOrderLine } from '../api/orders.types';
+import { useOrderQuery } from './use-order-query';
 import { useUnmatchedLinesQuery } from './use-unmatched-lines-query';
 import { useUndoUnmatchedAcceptanceMutation } from './use-undo-unmatched-acceptance-mutation';
 
@@ -63,15 +62,23 @@ export function useUnmatchedLines(
     | Pick<OrderRecord, 'internalOrderId' | 'recordStatus' | 'multipackHolds' | 'orderSnapshot'>
     | undefined,
 ): UnmatchedLinesController {
-  const queryClient = useQueryClient();
   const awaitingRecord =
     order?.recordStatus === 'awaiting_mapping' && (order.multipackHolds?.length ?? 0) === 0;
+  const undoMutation = useUndoUnmatchedAcceptanceMutation();
+  const [dialog, setDialog] = useState<UnmatchedDialog>(null);
+  // After an undo the order goes back to waiting only once its re-read lands.
+  const [undoRecheck, setUndoRecheck] = useState(false);
+  const [budgetSpent, setBudgetSpent] = useState(false);
+  // State, not derived: the lines read below needs it before `checking` can be known. One render of lag.
+  const [pollMs, setPollMs] = useState<number | false>(false);
+
   const query = useUnmatchedLinesQuery(
     order?.internalOrderId,
     awaitingRecord || hasUnmatchedItem(order?.orderSnapshot),
+    pollMs,
   );
-  const undoMutation = useUndoUnmatchedAcceptanceMutation();
-  const [dialog, setDialog] = useState<UnmatchedDialog>(null);
+  // A second observer of the order-detail read: only it polls, and TanStack stops it on unmount.
+  useOrderQuery(pollMs === false ? '' : (order?.internalOrderId ?? ''), pollMs);
 
   const acceptances = query.data?.acceptances ?? [];
   const accepted = new Set(acceptances.map((row) => row.lineId));
@@ -85,19 +92,23 @@ export function useUnmatchedLines(
       ? 'accepted'
       : null;
 
-  // The re-read runs as a job: poll the order until it lands, within a budget.
+  // The re-read runs as a job: poll this order's two reads until it lands, within a budget.
+  const checking = cardState === 'checking' || undoRecheck;
   useEffect(() => {
-    if (cardState !== 'checking') return undefined;
-    const started = Date.now();
-    const timer = window.setInterval(() => {
-      if (Date.now() - started > CHECK_BUDGET_MS) {
-        window.clearInterval(timer);
-        return;
-      }
-      void queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
-    }, CHECK_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [cardState, queryClient]);
+    if (!checking) return undefined;
+    setBudgetSpent(false);
+    const timer = window.setTimeout(() => {
+      setBudgetSpent(true);
+      setUndoRecheck(false);
+    }, CHECK_BUDGET_MS);
+    return () => window.clearTimeout(timer);
+  }, [checking]);
+  useEffect(() => {
+    setPollMs(checking && !budgetSpent ? CHECK_INTERVAL_MS : false);
+  }, [checking, budgetSpent]);
+  useEffect(() => {
+    if (undoRecheck && cardState === 'awaiting') setUndoRecheck(false);
+  }, [undoRecheck, cardState]);
 
   const openMatch = useCallback(
     (lineId?: string) => {
@@ -118,12 +129,7 @@ export function useUnmatchedLines(
     undo: async () => {
       if (order === undefined) return;
       await undoMutation.mutateAsync(order.internalOrderId);
-      // The order goes back to waiting once its re-read lands; look again shortly.
-      for (const delay of [CHECK_INTERVAL_MS, CHECK_INTERVAL_MS * 3]) {
-        window.setTimeout(() => {
-          void queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
-        }, delay);
-      }
+      setUndoRecheck(true);
     },
     undoPending: undoMutation.isPending,
     undoError: undoMutation.error,
