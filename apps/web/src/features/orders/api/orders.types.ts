@@ -1787,3 +1787,34 @@ export interface PaymentWritebackHandledResult {
   updated: number;
 }
 
+
+/** A line with no catalogue product (#4461). */
+export interface UnmatchedOrderLine {
+  lineId: string;
+  name: string | null;
+  sku: string | null;
+  quantity: number;
+  externalOfferId: string | null;
+  /** The rate the channel reported; `null` when it reported none. */
+  channelTaxRate: string | null;
+}
+
+/** An operator's decision to process a line without a product (#4461). */
+export interface UnmatchedLineAcceptance {
+  lineId: string;
+  /** The operator's rate; `null` = the channel's rate is used. */
+  taxRate: string | null;
+  acceptedByUserId: string | null;
+  acceptedAt: string;
+}
+
+export interface UnmatchedLinesResult {
+  lines: UnmatchedOrderLine[];
+  acceptances: UnmatchedLineAcceptance[];
+}
+
+export interface UnmatchedLinesWriteResult {
+  /** The re-sync of the order from its source; the decision is saved either way. */
+  resume: 'enqueued' | 'skipped' | 'failed';
+  otherOrdersEnqueued?: number;
+}

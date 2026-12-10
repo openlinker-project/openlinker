@@ -281,7 +281,10 @@ function readAddedLine(key: string, raw: unknown): OrderAddedLineEdit | null {
     gift,
     ...(typeof raw.taxRate === 'string' && raw.taxRate !== '' && { taxRate: raw.taxRate }),
     ...(typeof raw.taxRateCountry === 'string' && { taxRateCountry: raw.taxRateCountry }),
-    ...(raw.taxSource === 'shop' || raw.taxSource === 'channel' || raw.taxSource === 'backfill'
+    ...(raw.taxSource === 'shop' ||
+    raw.taxSource === 'channel' ||
+    raw.taxSource === 'backfill' ||
+    raw.taxSource === 'operator'
       ? { taxSource: raw.taxSource }
       : {}),
     ...(typeof raw.taxRateReadAt === 'string' && { taxRateReadAt: raw.taxRateReadAt }),

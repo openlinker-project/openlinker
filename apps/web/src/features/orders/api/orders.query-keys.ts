@@ -33,6 +33,8 @@ export const ordersQueryKeys = {
   refunds: (internalOrderId: string) => ['orders', 'refunds', internalOrderId] as const,
   /** Cost at order time per line (#3588). */
   lineCosts: (internalOrderId: string) => ['orders', 'line-costs', internalOrderId] as const,
+  unmatchedLines: (internalOrderId: string) =>
+    ['orders', 'unmatched-lines', internalOrderId] as const,
   /** Document-email attempts for the Activity timeline (#3551). */
   documentEmails: (internalOrderId: string) =>
     ['orders', 'document-emails', internalOrderId] as const,

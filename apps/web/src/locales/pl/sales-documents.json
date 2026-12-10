@@ -268,15 +268,18 @@
       "issueElsewhere": "Wystaw w innym połączeniu",
       "issueNow": "Wystaw teraz",
       "issueNowInvoice": "Wystaw fakturę teraz",
+      "matchProduct": "Dopasuj produkt",
       "more": "Więcej akcji",
       "openConnection": "Otwórz ustawienia połączenia",
       "openOnline": "Otwórz online",
       "openProduct": "Otwórz produkt",
       "openReceipt": "Otwórz paragon",
       "print": "Drukuj",
+      "processWithoutProduct": "Przetwórz bez produktu",
       "resendKsef": "Wyślij ponownie do {registry}",
       "retry": "Spróbuj ponownie",
       "setUpChoice": "Ustaw dokumenty sprzedaży",
+      "undoWithoutProduct": "Cofnij i dopasuj produkt",
       "view": "Pobierz PDF",
       "viewReceipt": "Otwórz podgląd"
     },
@@ -335,6 +338,7 @@
       "badge": {
         "batch": "Czeka na partię",
         "blocked": "Wstrzymano",
+        "checking": "Sprawdzam",
         "doubt": "Bez potwierdzenia",
         "issued": "Wystawiono",
         "issuedKsef": "Przyjęto w {registry}",
@@ -348,6 +352,7 @@
         "rejected": "Odrzucono",
         "request": "Na żądanie",
         "unknown": "Nieznany dokument",
+        "unmatched": "Czeka",
         "waiting": "Czeka na przyjęcie"
       },
       "callout": {
@@ -373,6 +378,10 @@
         "rejectedTitleReceipt": "{provider} nie wystawił paragonu",
         "request": "Faktura powstaje tylko na prośbę kupującego. Gdy poprosi, wystaw ją ręcznie.",
         "unknown": "Dokument istnieje, ale nie można go tu wyświetlić.",
+        "unmatched": "Pozycja z zamówienia nie jest połączona z produktem w katalogu. Po dopasowaniu zamówienie sprawdzi się samo. Jeśli produktu nie ma już w katalogu, przetwórz zamówienie bez niego.",
+        "unmatchedChecking": "Sprawdzam zamówienie po zmianie, zwykle kilka sekund. Strona odświeży się sama.",
+        "unmatchedNamed": "„{product}” nie jest połączony z produktem w katalogu. Po dopasowaniu zamówienie sprawdzi się samo. Jeśli produktu nie ma już w katalogu, przetwórz zamówienie bez niego.",
+        "unmatchedTitle": "Dokument poczeka, aż dopasujesz produkt",
         "waitingKsef": "{provider} czeka na przyjęcie w {registry}, zwykle kilka minut. Wysyłka e-mailem do kupującego będzie możliwa po przyjęciu."
       },
       "facts": {
@@ -390,10 +399,12 @@
         "number": "Numer",
         "registered": "Zarejestrowany",
         "toBuyer": "Do kupującego",
+        "unmatched": "produkt nie jest dopasowany",
         "viaKsef": "{provider} wysyła do {registry}",
         "warehouse": "Wydanie z magazynu",
         "warehouseNot": "Nie wydano z magazynu",
-        "why": "Dlaczego ten dokument"
+        "why": "Dlaczego ten dokument",
+        "whyNone": "Dlaczego bez dokumentu"
       },
       "rail": {
         "accepted": "Przyjęta",

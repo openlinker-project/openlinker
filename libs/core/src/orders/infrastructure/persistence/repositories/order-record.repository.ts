@@ -423,9 +423,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     }
     const qb = this.repository
       .createQueryBuilder('rec')
-      .where('rec.recordStatus = :held', { held: 'awaiting_mapping' })
+      .where('rec.recordStatus = :held', { held: 'awaiting_mapping' });
+    if (filter.reasonCode !== undefined) {
       // `[code]` is a literal marker, so the pattern's wildcards are only ours.
-      .andWhere('rec."mappingFailureReason" LIKE :marker', { marker: `%[${filter.reasonCode}]%` });
+      qb.andWhere('rec."mappingFailureReason" LIKE :marker', { marker: `%[${filter.reasonCode}]%` });
+    }
     if (page.afterId !== null) {
       qb.andWhere('rec.internalOrderId > :afterId', { afterId: page.afterId });
     }

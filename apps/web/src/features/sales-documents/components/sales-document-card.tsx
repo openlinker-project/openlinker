@@ -71,6 +71,8 @@ export interface SalesDocumentCardProps {
   warehouseNode?: ReactNode;
   /** Panel: the product that has no VAT rate, named in the on-hold callout. */
   blockedItemName?: string | null;
+  /** Panel: the line with no catalogue product, named in the unmatched callout (#4461). */
+  unmatchedItemName?: string | null;
   /** Panel: replaces the callout body when the host knows more (provider text). */
   calloutBody?: ReactNode;
   /** Panel: the action row. */
@@ -353,7 +355,9 @@ function PanelCard(
   }
   // No rule is on record for a document issued by hand or before rules existed: the row is left
   // out rather than answered with a dash; "Dlaczego ten dokument" below explains the current rules.
-  if (f.why === 'no-rule' || props.whyText) {
+  if (f.why === 'unmatched') {
+    rows.push({ key: 'why', label: p.facts.whyNone, value: p.facts.unmatched, muted: true });
+  } else if (f.why === 'no-rule' || props.whyText) {
     rows.push({
       key: 'why',
       label: p.facts.why,
@@ -473,6 +477,16 @@ function PanelCard(
         return { body: p.callout.request };
       case 'unknown':
         return { body: p.callout.unknown };
+      case 'checking':
+        return { body: p.callout.unmatchedChecking };
+      case 'unmatched':
+        return {
+          title: p.callout.unmatchedTitle,
+          body:
+            props.unmatchedItemName != null && props.unmatchedItemName !== ''
+              ? interpolate(p.callout.unmatchedNamed, { product: props.unmatchedItemName })
+              : p.callout.unmatched,
+        };
       case 'link':
       case 'notPrintable':
         return {};

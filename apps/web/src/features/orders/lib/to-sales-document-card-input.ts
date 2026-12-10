@@ -97,12 +97,19 @@ export interface OrderSalesDocumentCardInputArgs {
   readonly receiptInFlight?: boolean;
   /** The kind routing decided on, for a document that is held, queued or on request: the card is still "the receipt" / "the invoice". */
   readonly routedKind?: string | null;
+  /** #4461: a line with no catalogue product, see `SalesDocumentCardInput.unmatched`. */
+  readonly unmatched?: 'awaiting' | 'checking' | 'accepted' | null;
 }
 
 export function toOrderSalesDocumentCardInput(
   args: OrderSalesDocumentCardInputArgs,
 ): SalesDocumentCardInput {
-  const common = { surface: 'order', gift: false, role: args.role } as const;
+  const common = {
+    surface: 'order',
+    gift: false,
+    role: args.role,
+    unmatched: args.unmatched ?? null,
+  } as const;
   const picked = pickRecord(args.invoice, args.fiscalRegistrations);
 
   if (args.receiptInFlight === true && args.invoice === null) {

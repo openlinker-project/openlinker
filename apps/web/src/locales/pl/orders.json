@@ -1695,6 +1695,7 @@
       "label": "Następny krok",
       "onHold": "Wstrzymane: {reason}",
       "open": "Otwórz: {tab}",
+      "productsUnmatched": "Produkt z zamówienia nie jest dopasowany",
       "readyToShip": "Gotowe do wysyłki",
       "shipByOverdue": "Minął termin wysyłki",
       "shipmentFailed": "Przesyłka się nie udała",
@@ -1702,6 +1703,7 @@
         "document-blocked": "Dokument wymaga uwagi",
         "failed-destinations": "Miejsce docelowe nie przyjęło",
         "on-hold": "Wstrzymane",
+        "products-unmatched": "Produkt niedopasowany",
         "ready-to-ship": "Gotowe do wysyłki",
         "ship-by-overdue": "Minął termin wysyłki",
         "shipment-failed": "Przesyłka nieudana"
@@ -2428,6 +2430,7 @@
       "conflictDetail": "sklep {shopRate}, kanał {channelRate}",
       "fromBackfill": "oszacowana na podstawie katalogu",
       "fromChannel": "z kanału",
+      "fromOperator": "wybrana przez operatora",
       "fromShop": "ze sklepu",
       "missing": "Brak stawki VAT",
       "missingHint": "ustaw ją w sklepie",
@@ -3476,5 +3479,49 @@
       "one": "Brak towaru dla {n} pozycji",
       "other": "Brak towaru dla {n} pozycji"
     }
+  },
+  "unmatched": {
+    "cancel": "Anuluj",
+    "channelFallback": "kanał sprzedaży",
+    "lineBadge": "Nie dopasowano",
+    "lineBadgeAccepted": "Bez produktu z katalogu",
+    "lineMatch": "Dopasuj produkt",
+    "match": {
+      "chosen": "Wybrano:",
+      "description": "{channel}, oferta {offer}",
+      "descriptionNoOffer": "Wybierz produkt z katalogu dla tej pozycji.",
+      "done": "Sprawdzam zamówienie. Strona odświeży się sama.",
+      "doneOthers": "Sprawdzam to zamówienie i {count} innych z tą ofertą. Strona odświeży się sama.",
+      "doneTitle": "Produkt dopasowany",
+      "note": "OpenLinker zapamięta to dla oferty: następne zamówienia z niej trafią od razu do tego produktu. Czekające zamówienia z tą ofertą sprawdzimy zaraz po zapisaniu.",
+      "searchLabel": "Szukaj w katalogu",
+      "searchPlaceholder": "Nazwa, SKU lub EAN",
+      "submit": "Dopasuj i sprawdź",
+      "submitting": "Zapisywanie…",
+      "title": "Dopasuj ofertę do produktu"
+    },
+    "process": {
+      "description": "Pozycja zostanie taka, jak przysłał ją kanał {channel}. Dopasowanie nie będzie potrzebne.",
+      "done": "Sprawdzam zamówienie. Strona odświeży się sama.",
+      "doneTitle": "Zamówienie przetworzone bez produktu",
+      "effectDocument": "Dokument sprzedaży powstanie z nazwą, ceną i stawką VAT z tego okna.",
+      "effectShop": "Zamówienie nie trafi do sklepu, w którym nie ma tego produktu.",
+      "effectShopMixed": "Sklep docelowy zgłosi błąd: nie przyjmuje zamówienia bez jednej z pozycji.",
+      "effectStock": "Stan magazynu się nie zmieni.",
+      "effectUndo": "Dopóki dokument nie powstanie, możesz to cofnąć.",
+      "lineMeta": "Oferta {offer} · {quantity} szt.",
+      "lineMetaNoOffer": "{quantity} szt.",
+      "rateExempt": "zwolniona (zw)",
+      "rateFromChannel": "Z zamówienia w {channel}.",
+      "rateLabel": "Stawka VAT",
+      "rateMissing": "{channel} nie podał stawki dla tej pozycji. Wybierz tę, po której sprzedajesz ten produkt.",
+      "ratePlaceholder": "Wybierz stawkę",
+      "submit": "Przetwórz zamówienie",
+      "submitting": "Zapisywanie…",
+      "title": "Przetworzyć bez produktu z katalogu?"
+    },
+    "processWithout": "Przetwórz bez produktu",
+    "undoDone": "Zamówienie znów czeka na dopasowanie produktu. Strona odświeży się sama.",
+    "undoDoneTitle": "Decyzja cofnięta"
   }
 }

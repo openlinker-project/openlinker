@@ -113,6 +113,19 @@ export interface IOrderProvisioningResumeService {
   }): Promise<MultipackReleaseResult>;
 
   /**
+   * Re-drive every `awaiting_mapping` order with a line referencing this offer
+   * on its source connection (#4461: the offer was just matched to a product).
+   * Same budget, keyset paging and never-throws contract as
+   * {@link resumeMultipackHeldOrders}.
+   */
+  resumeOrdersAwaitingOffer(scope: {
+    connectionId: string;
+    externalOfferId: string;
+    /** An order already re-driven by the caller. */
+    excludeOrderId?: string;
+  }): Promise<MultipackReleaseResult>;
+
+  /**
    * Re-enqueue the source-side `marketplace.order.sync` for one order, so a
    * provisioning run suppressed by a hold happens now that the hold is gone.
    *

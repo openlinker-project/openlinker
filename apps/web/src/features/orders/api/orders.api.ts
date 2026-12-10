@@ -17,6 +17,8 @@ import type {
   SourceChangeResult,
   RetryOrderDestinationResult,
   RetryOrderRoutingResult,
+  UnmatchedLinesResult,
+  UnmatchedLinesWriteResult,
   PaymentWritebackRetryResult,
   PaymentWritebackHandledResult,
   OrderHealthSummary,
@@ -93,6 +95,20 @@ export interface OrdersApi {
    * outcome shows on the order itself. 409 carries a `code` naming why not.
    */
   retryRouting: (internalOrderId: string) => Promise<RetryOrderRoutingResult>;
+  /** Lines with no catalogue product, and the lines processed without one (#4461). */
+  getUnmatchedLines: (internalOrderId: string) => Promise<UnmatchedLinesResult>;
+  /** Match an unmatched line's offer to a catalogue product (#4461). */
+  matchUnmatchedOffer: (
+    internalOrderId: string,
+    input: { lineId: string; variantId: string },
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Process unmatched lines without a catalogue product (#4461). */
+  acceptUnmatchedLines: (
+    internalOrderId: string,
+    lines: { lineId: string; taxRate: string | null }[],
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Undo processing without a product, while no sales document exists (#4461). */
+  undoUnmatchedAcceptance: (internalOrderId: string) => Promise<UnmatchedLinesWriteResult>;
   /** Queue the payment writes again for these orders (#3963). */
   retryPaymentWriteback: (internalOrderIds: string[]) => Promise<PaymentWritebackRetryResult>;
   /** The operator updated the payment in the shop by hand (#3963). */
@@ -427,6 +443,29 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         method: 'POST',
         body: JSON.stringify({ internalOrderIds }),
       });
+    },
+    getUnmatchedLines(internalOrderId): Promise<UnmatchedLinesResult> {
+      return request<UnmatchedLinesResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines`,
+      );
+    },
+    matchUnmatchedOffer(internalOrderId, input): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/match`,
+        { method: 'POST', body: JSON.stringify(input) },
+      );
+    },
+    acceptUnmatchedLines(internalOrderId, lines): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'POST', body: JSON.stringify({ lines }) },
+      );
+    },
+    undoUnmatchedAcceptance(internalOrderId): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'DELETE' },
+      );
     },
     retryRouting(internalOrderId): Promise<RetryOrderRoutingResult> {
       return request<RetryOrderRoutingResult>(

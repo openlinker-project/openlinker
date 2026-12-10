@@ -77,6 +77,7 @@ import {
   ORDER_BUNDLE_DOCUMENT_SERVICE_TOKEN,
   ORDER_GIFT_SERVICE_TOKEN,
   ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN,
+  UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
   ORDER_CHANGE_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
@@ -92,6 +93,8 @@ import { IOrderChangeService } from './order-change.service.interface';
 import type { OrderChange } from '../../domain/entities/order-change.entity';
 import { IOrderRecordService } from '../interfaces/order-record.service.interface';
 import { IOrderItemRefResolverService } from '../interfaces/order-item-ref-resolver.service.interface';
+import { UnmatchedLineAcceptanceRepositoryPort } from '../../domain/ports/unmatched-line-acceptance-repository.port';
+import type { UnmatchedLineAcceptance } from '../../domain/types/unmatched-line-acceptance.types';
 import { resolveLineExpansionDefinitions } from './order-line-expansion';
 import { IOrderLifecycleRelayService } from '../interfaces/order-lifecycle-relay.service.interface';
 import type { IncomingOrder, IncomingOrderItem } from '../../domain/types/incoming-order.types';
@@ -344,7 +347,11 @@ export class OrderIngestionService implements IOrderIngestionService {
     private readonly paymentWriteback: IPaymentWritebackService,
     // #3938: the gift rules applied at ingestion. Same module, no cycle.
     @Inject(ORDER_GIFT_SERVICE_TOKEN)
-    private readonly orderGifts: IOrderGiftService
+    private readonly orderGifts: IOrderGiftService,
+    // #4461: operator decisions to process a line without a product. Same
+    // module, no cycle. Appended last.
+    @Inject(UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN)
+    private readonly lineAcceptances: UnmatchedLineAcceptanceRepositoryPort
   ) {}
 
   /**
@@ -1001,6 +1008,13 @@ export class OrderIngestionService implements IOrderIngestionService {
     let unmatchedAccepted: boolean | undefined;
     const acceptsUnmatchedItems = async (): Promise<boolean> =>
       (unmatchedAccepted ??= await this.readAcceptsUnmatchedItems(connectionId));
+    // #4461: an operator may accept ONE order's line without a product. Read
+    // lazily for the same reason, and only for an order that already exists.
+    let lineAcceptances: Map<string, UnmatchedLineAcceptance> | undefined;
+    const acceptanceFor = async (lineId: string): Promise<UnmatchedLineAcceptance | undefined> => {
+      lineAcceptances ??= await this.readLineAcceptances(existing ? internalOrderId : null);
+      return lineAcceptances.get(lineId);
+    };
 
     for (const item of incoming.items) {
       const result = await this.orderItemRefResolver.tryResolve(connectionId, item.productRef);
@@ -1069,7 +1083,7 @@ export class OrderIngestionService implements IOrderIngestionService {
         });
       } else if (
         result.kind === 'missing_mapping' &&
-        (await acceptsUnmatchedItems())
+        ((await acceptsUnmatchedItems()) || (await acceptanceFor(item.id)) !== undefined)
       ) {
         // #4280: this source has no catalogue to map against (`catalogueMode:
         // 'none'`), so a mapping gap is not a transient state waiting for a
@@ -1077,7 +1091,10 @@ export class OrderIngestionService implements IOrderIngestionService {
         // unmatched one so the order can reach `ready`. Only `missing_mapping`:
         // a `source_deleted` ref names a variant that EXISTS and was removed at
         // its master, which is a different fact and stays a hold.
-        resolvedItems.push(this.buildUnmatchedItem(connectionId, item));
+        // #4461: the same acceptance, decided by an operator for this order only.
+        resolvedItems.push(
+          this.buildUnmatchedItem(connectionId, item, (await acceptanceFor(item.id))?.taxRate ?? null)
+        );
       } else {
         unresolvedRefs.push({ itemId: item.id, reason: result.reason, kind: result.kind });
       }
@@ -3042,6 +3059,26 @@ export class OrderIngestionService implements IOrderIngestionService {
   }
 
   /**
+   * The operator's accept decisions for one order, keyed by line id (#4461).
+   * Fails SAFE like {@link readAcceptsUnmatchedItems}: a read failure answers
+   * "nothing accepted", i.e. the order stays `awaiting_mapping`.
+   */
+  private async readLineAcceptances(
+    internalOrderId: string | null
+  ): Promise<Map<string, UnmatchedLineAcceptance>> {
+    if (internalOrderId === null) return new Map();
+    try {
+      const rows = await this.lineAcceptances.findByOrderId(internalOrderId);
+      return new Map(rows.map((row) => [row.lineId, row]));
+    } catch (error) {
+      this.logger.warn(
+        `Could not read line acceptances for order ${internalOrderId}; treating unmapped lines as awaiting_mapping: ${(error as Error).message}`
+      );
+      return new Map();
+    }
+  }
+
+  /**
    * Build an order line that carries no catalogue match (#4280).
    *
    * `productId` is the deterministic synthetic id (`unmatched:<connection>:<offer>`),
@@ -3052,9 +3089,16 @@ export class OrderIngestionService implements IOrderIngestionService {
    */
   private buildUnmatchedItem(
     connectionId: string,
-    item: IncomingOrderItem
+    item: IncomingOrderItem,
+    operatorTaxRate: string | null = null
   ): Order['items'][number] {
     const channelCode = item.taxRate?.trim();
+    // #4461: an operator's rate only fills a gap the channel left.
+    const rate: { code: string; source: 'channel' | 'operator' } | null = channelCode
+      ? { code: channelCode, source: 'channel' }
+      : operatorTaxRate
+        ? { code: operatorTaxRate, source: 'operator' }
+        : null;
     return {
       id: item.id,
       // An adapter may report a blank external id (Erli's wire type only demands a
@@ -3072,11 +3116,13 @@ export class OrderIngestionService implements IOrderIngestionService {
       ...(item.unitPriceGross !== undefined && Number.isFinite(item.unitPriceGross)
         ? { unitPriceGross: item.unitPriceGross }
         : {}),
-      ...(channelCode
+      ...(rate
         ? {
-            taxRate: channelCode,
-            ...(item.taxRateCountry ? { taxRateCountry: item.taxRateCountry } : {}),
-            taxSource: 'channel' as const,
+            taxRate: rate.code,
+            ...(rate.source === 'channel' && item.taxRateCountry
+              ? { taxRateCountry: item.taxRateCountry }
+              : {}),
+            taxSource: rate.source,
             taxRateReadAt: new Date().toISOString(),
           }
         : {}),

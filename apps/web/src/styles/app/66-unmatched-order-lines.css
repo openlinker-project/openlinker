@@ -1,0 +1,72 @@
+/* Unmatched order lines (#4461): the badge under an order line that matches no
+   catalogue product, and the match / process-without-product dialogs. */
+
+.unmatched-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.unmatched-line__action {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 24px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.unmatched-line__action:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+
+.unmatched-dialog {
+  width: min(560px, calc(100vw - 24px));
+  display: grid;
+  gap: var(--space-4);
+}
+
+.unmatched-dialog__item {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+
+.unmatched-dialog__line {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.unmatched-dialog__meta,
+.unmatched-dialog__note,
+.unmatched-dialog__choice {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.unmatched-dialog__effects {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.unmatched-dialog__warn {
+  color: var(--text-primary);
+  font-weight: 600;
+}

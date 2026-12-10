@@ -187,6 +187,17 @@ interface SalesDocumentPanelProps {
    * mount point has to decide where the list goes.
    */
   technicalSlot: HTMLElement | null;
+  /**
+   * #4461: a line with no catalogue product. The card states it and offers the
+   * two ways out (the page owns the dialogs), and the undo while no document exists.
+   */
+  unmatched?: {
+    state: 'awaiting' | 'checking' | 'accepted' | null;
+    itemName: string | null;
+    onMatch: () => void;
+    onProcess: () => void;
+    onUndo: () => void;
+  };
 }
 
 type PanelCopy = ResolvedCopy<Messages['orders']>['salesDocumentPanel'];
@@ -339,7 +350,11 @@ const CARD_WORDED_BLOCKS: ReadonlySet<string> = new Set(['missing-tax-rate', 'tr
 /** Reasons whose primary action already issues the document, so the manual-override disclosure would only repeat it. */
 const ISSUE_NOW_BLOCKS: ReadonlySet<string> = new Set(['trigger-model-manual', 'trigger-model-batched']);
 
-export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelProps): ReactElement | null {
+export function SalesDocumentPanel({
+  order,
+  technicalSlot,
+  unmatched,
+}: SalesDocumentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
   const cardActionCopy = useDocumentCardCopy().actions;
@@ -1054,6 +1069,11 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
     if (isAdmin) {
       emptyHandlers.setUpChoice = (): void => void navigate('/settings/sales-documents');
     }
+    if (unmatched) {
+      emptyHandlers.matchProduct = unmatched.onMatch;
+      emptyHandlers.processWithoutProduct = unmatched.onProcess;
+      emptyHandlers.undoWithoutProduct = unmatched.onUndo;
+    }
   }
 
   // A receipt being registered with no record yet (queued, running, or held by a
@@ -1078,6 +1098,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
     showActions: boolean;
     numberNode?: ReactNode;
     blockedItemName?: string | null;
+    unmatchedItemName?: string | null;
     warehouseNode?: ReactNode;
     issuedAtText?: string | null;
     calloutBody?: ReactNode;
@@ -1106,6 +1127,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       numberNode={args.numberNode}
       warehouseNode={args.warehouseNode}
       blockedItemName={args.blockedItemName}
+      unmatchedItemName={args.unmatchedItemName}
       issuedAtText={args.issuedAtText ?? null}
       // The receipt says only the time ("link do e-paragonu w e-mailu, 14:42"); an invoice names the day too.
       mailedAtText={
@@ -1606,6 +1628,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
               fiscalRegistrations: [],
               role: cardRole,
               routedKind: order.salesDocument?.documentKind ?? null,
+              unmatched: unmatched?.state ?? null,
             }),
             // A document that is on hold still has a decided route: the card names the connection it will be issued by.
             connection: matchedRuleConnection
@@ -1617,6 +1640,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
             platformType: null,
             showActions: true,
             blockedItemName: rateLessLines[0]?.name ?? null,
+            unmatchedItemName: unmatched?.itemName ?? null,
             // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
             // ...except a delivery-charge rate block: the card's own sentence says a LINE has no rate, which is false there.
             calloutBody: blockCopy &&

@@ -29,6 +29,14 @@ describe('deriveOrderNextStep', () => {
     expect(deriveOrderNextStep({ ...quiet, shipByOverdue: true, fulfillment: 'not-shipped' })).toMatchObject({ kind: 'ship-by-overdue', tone: 'error' });
     expect(deriveOrderNextStep({ ...quiet, shipByOverdue: true, fulfillment: 'dispatched' })).toBeNull();
   });
+  it('should lead with an unmatched product, before failed destinations (#4461)', () => {
+    const issues = deriveOrderIssues({ ...quiet, productsUnmatched: true, failedDestinationCount: 1 });
+    expect(issues.map((i) => i.kind)).toEqual(['products-unmatched', 'failed-destinations']);
+    expect(issues[0]).toMatchObject({ tone: 'warning', tab: 'overview' });
+  });
+  it('should not flag an unmatched product on a cancelled order (#4461)', () => {
+    expect(deriveOrderNextStep({ ...quiet, productsUnmatched: true, cancelled: true })).toBeNull();
+  });
   it('should not prompt to ship a cancelled order', () => {
     expect(deriveOrderNextStep({ ...quiet, cancelled: true, fulfillment: 'not-shipped' })).toBeNull();
   });

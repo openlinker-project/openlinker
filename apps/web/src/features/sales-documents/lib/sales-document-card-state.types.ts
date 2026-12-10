@@ -23,6 +23,8 @@ export const SalesDocumentCardStageValues = [
   'batch',
   'request',
   'unknown',
+  'unmatched',
+  'checking',
 ] as const;
 export type SalesDocumentCardStage = (typeof SalesDocumentCardStageValues)[number];
 
@@ -79,6 +81,14 @@ export interface SalesDocumentCardInput {
   readonly warehouseRelease: WarehouseReleaseReading | null;
   /** A gift order: the invoice does not go in the box. Owned by the bench epic. */
   readonly gift: boolean;
+  /**
+   * #4461: `awaiting` - a line matches no catalogue product, so no document yet;
+   * `checking` - the line was matched or accepted and the order is being read
+   * again; `accepted` - an operator processed such a line without a product,
+   * which can be undone until a document exists. Absent on surfaces that do not
+   * read it.
+   */
+  readonly unmatched?: 'awaiting' | 'checking' | 'accepted' | null;
   readonly role: CardRole;
 }
 
@@ -98,7 +108,7 @@ export type ReceiptHandoverState = 'print' | 'link' | 'linkWait' | 'linkFail' | 
 
 export interface SalesDocumentCardFacts {
   readonly issuedBy: boolean;
-  readonly why: 'rule' | 'no-rule';
+  readonly why: 'rule' | 'no-rule' | 'unmatched';
   readonly number: 'value' | 'none' | null;
   readonly ksefNumber: 'value' | 'awaiting' | 'none' | null;
   readonly issuedAt: boolean;
@@ -133,6 +143,9 @@ export const SalesDocumentCardActionIdValues = [
   'issueNow',
   'issueByHand',
   'setUpChoice',
+  'matchProduct',
+  'processWithoutProduct',
+  'undoWithoutProduct',
 ] as const;
 export type SalesDocumentCardActionId = (typeof SalesDocumentCardActionIdValues)[number];
 

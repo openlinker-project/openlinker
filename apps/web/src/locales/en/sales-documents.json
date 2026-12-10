@@ -250,15 +250,18 @@
       "issueElsewhere": "Issue in another connection",
       "issueNow": "Issue now",
       "issueNowInvoice": "Issue the invoice now",
+      "matchProduct": "Match product",
       "more": "More actions",
       "openConnection": "Open connection settings",
       "openOnline": "Open online",
       "openProduct": "Open the product",
       "openReceipt": "Open the receipt",
       "print": "Print",
+      "processWithoutProduct": "Process without product",
       "resendKsef": "Resend to {registry}",
       "retry": "Try again",
       "setUpChoice": "Set up sales documents",
+      "undoWithoutProduct": "Undo and match product",
       "view": "Download PDF",
       "viewReceipt": "Open preview"
     },
@@ -317,6 +320,7 @@
       "badge": {
         "batch": "Waiting for the batch",
         "blocked": "On hold",
+        "checking": "Checking",
         "doubt": "Not confirmed",
         "issued": "Issued",
         "issuedKsef": "Accepted in {registry}",
@@ -330,6 +334,7 @@
         "rejected": "Rejected",
         "request": "On request",
         "unknown": "Unknown document",
+        "unmatched": "Waiting",
         "waiting": "Awaiting acceptance"
       },
       "callout": {
@@ -355,6 +360,10 @@
         "rejectedTitleReceipt": "{provider} did not issue the receipt",
         "request": "The invoice is issued only when the buyer asks. When they do, issue it by hand.",
         "unknown": "A document exists but cannot be shown here.",
+        "unmatched": "A line in this order is not linked to a catalogue product. Once you match it, the order is checked again by itself. If the product is no longer in the catalogue, process the order without it.",
+        "unmatchedChecking": "Checking the order after the change, usually a few seconds. The page refreshes by itself.",
+        "unmatchedNamed": "\"{product}\" is not linked to a catalogue product. Once you match it, the order is checked again by itself. If the product is no longer in the catalogue, process the order without it.",
+        "unmatchedTitle": "The document waits until you match the product",
         "waitingKsef": "{provider} is waiting for {registry}, usually a few minutes. You can email it to the buyer once it is accepted."
       },
       "facts": {
@@ -372,10 +381,12 @@
         "number": "Number",
         "registered": "Registered",
         "toBuyer": "To the buyer",
+        "unmatched": "the product is not matched",
         "viaKsef": "{provider} sends to {registry}",
         "warehouse": "Warehouse release",
         "warehouseNot": "Not released",
-        "why": "Why this document"
+        "why": "Why this document",
+        "whyNone": "Why no document"
       },
       "rail": {
         "accepted": "Accepted",
