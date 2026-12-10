@@ -39,7 +39,13 @@ export const PICKED_CATEGORY_NAME = 'Doniczki i skrzynki balkonowe';
  * `lookup-failed` outcome - which is what the exhaustive branch in
  * `computeBlockers` exists to survive.
  */
-export type StubOutcome = 'matched' | 'no-match' | 'multi-match' | 'no-barcode' | 'unknown' | 'unavailable';
+export type StubOutcome =
+  | 'matched'
+  | 'no-match'
+  | 'multi-match'
+  | 'no-barcode'
+  | 'unknown'
+  | 'unavailable';
 
 /** One sibling of the product under test. */
 export interface StubVariant {

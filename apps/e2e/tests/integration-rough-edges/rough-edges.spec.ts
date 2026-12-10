@@ -46,7 +46,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('demo-prep rough edges (#4462)', () => {
-  test('a carrier-refused label keeps the refused fields after a reload', async ({ page, api }, testInfo) => {
+  test('a carrier-refused label keeps the refused fields after a reload', async ({
+    page,
+    api,
+  }, testInfo) => {
     test.skip(!LABEL_ORDER_ID, 'set E2E_RE_LABEL_ORDER_ID to an order routed to InPost');
     const order = await api.orders.getById(LABEL_ORDER_ID!);
     const previous = (await api.shipments.listForOrder(LABEL_ORDER_ID!))[0];
@@ -92,7 +95,10 @@ test.describe('demo-prep rough edges (#4462)', () => {
   });
 
   test('an unconfirmed receipt says OpenLinker re-checks it', async ({ page }, testInfo) => {
-    test.skip(!RECEIPT_ORDER_ID, 'set E2E_RE_RECEIPT_ORDER_ID to an order with an in-doubt fiscal receipt');
+    test.skip(
+      !RECEIPT_ORDER_ID,
+      'set E2E_RE_RECEIPT_ORDER_ID to an order with an in-doubt fiscal receipt'
+    );
     await page.goto(`/orders/${RECEIPT_ORDER_ID}`);
     await page.getByRole('tab', { name: /Wysyłka i dokumenty/ }).click();
     const check = page.getByRole('button', { name: 'Sprawdź u dostawcy' });
@@ -108,7 +114,10 @@ test.describe('demo-prep rough edges (#4462)', () => {
     page,
     api,
   }, testInfo) => {
-    test.skip(!PRESTASHOP_CONNECTION_ID, 'set E2E_RE_PRESTASHOP_CONNECTION_ID to a PrestaShop connection');
+    test.skip(
+      !PRESTASHOP_CONNECTION_ID,
+      'set E2E_RE_PRESTASHOP_CONNECTION_ID to a PrestaShop connection'
+    );
     const original = await api.connections.getById(PRESTASHOP_CONNECTION_ID!);
     try {
       await page.goto(`/connections/${PRESTASHOP_CONNECTION_ID}/edit`);
@@ -125,7 +134,9 @@ test.describe('demo-prep rough edges (#4462)', () => {
       }
       await capture(page, testInfo, 'storefront');
     } finally {
-      await api.connections.update(PRESTASHOP_CONNECTION_ID!, { config: original.config ?? undefined });
+      await api.connections.update(PRESTASHOP_CONNECTION_ID!, {
+        config: original.config ?? undefined,
+      });
     }
   });
 });
