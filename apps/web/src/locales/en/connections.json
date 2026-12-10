@@ -1496,7 +1496,7 @@
     "pageTitle": "Payment kinds",
     "platformWins": "When a channel reports the payment kind itself, its answer wins. You only set what the channel does not say.",
     "popoverTitle": "What does \"{name}\" from {channel} mean?",
-    "readFailed": "The list is not empty, we just cannot see it right now. Your settings are saved and still apply.",
+    "readFailed": "We cannot see the payments right now. Your settings are saved and still apply.",
     "readFailedTitle": "Payments could not be read",
     "readOnly": "Only an admin sets payment kinds. You see what is set.",
     "remove": "Remove setting",

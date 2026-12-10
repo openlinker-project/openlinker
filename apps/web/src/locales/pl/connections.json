@@ -1530,7 +1530,7 @@
     "pageTitle": "Rodzaje płatności",
     "platformWins": "Gdy kanał sam podaje rodzaj płatności, jego odpowiedź wygrywa. Ustawiasz tylko to, czego kanał nie mówi.",
     "popoverTitle": "Co znaczy „{name}” z {channel}?",
-    "readFailed": "Lista nie jest pusta, po prostu jej teraz nie widzimy. Twoje ustawienia są zapisane i dalej działają.",
+    "readFailed": "Nie widzimy teraz płatności. Twoje ustawienia są zapisane i dalej działają.",
     "readFailedTitle": "Nie udało się odczytać płatności",
     "readOnly": "Rodzaj płatności ustawia tylko administrator. Widzisz to, co jest ustawione.",
     "remove": "Usuń ustawienie",
