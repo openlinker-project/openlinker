@@ -596,6 +596,22 @@ describe('ConnectionCapabilitiesPanel', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    it('should clear the failed save when the operator then keeps it on', async () => {
+      const update = vi.fn().mockRejectedValue(new Error('boom'));
+      renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {
+        apiClient: createMockApiClient({ connections: { update } }),
+      });
+
+      fireEvent.click(screen.getByRole('switch', { name: /^Marketplace offers$/ }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+      expect(await within(dialog).findByText('Unable to update capabilities')).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it on' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Unable to update capabilities')).not.toBeInTheDocument();
+    });
+
     it('should not ask when a role with no scheduled work is switched off', async () => {
       const update = vi.fn().mockResolvedValue({ ...sampleConnection });
       renderWithProviders(<ConnectionCapabilitiesPanel connection={live} />, {

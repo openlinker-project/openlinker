@@ -389,7 +389,10 @@ export function ConnectionCapabilitiesPanel({
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={(open) => {
-          if (!open && !updateMutation.isPending) setConfirmOpen(false);
+          if (open || updateMutation.isPending) return;
+          // A failed save the operator chose not to retry must not resurface in the panel.
+          updateMutation.reset();
+          setConfirmOpen(false);
         }}
         title={
           confirmRole
