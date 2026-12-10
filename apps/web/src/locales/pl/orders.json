@@ -1740,7 +1740,7 @@
       "cashOnDeliveryAmount": "Pobranie {amount}",
       "delivered": "Dostarczone",
       "deliveredAndPaid": "Dostarczone i opłacone",
-      "deliveredCount": "{done} z {total} doręczono",
+      "deliveredCount": "{done} z {total} dostarczono",
       "label": "Postęp zamówienia",
       "labelFailed": "Etykieta nieudana",
       "labelReady": "Etykieta gotowa",
