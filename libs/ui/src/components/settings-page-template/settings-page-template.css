@@ -53,6 +53,13 @@
   align-items: start;
 }
 .settings-page__toc {
+  /* Motion shared by the marker and the condensed title. No overshoot: opening
+     the title pushes the list down, and a spring made it bounce. Opening is
+     slower than closing. */
+  --toc-page-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --toc-move: 220ms;
+  --toc-fade-out: 140ms;
+  --toc-open: 420ms;
   position: sticky;
   top: calc(var(--shell-topbar-height) + var(--space-5));
   align-self: start;
@@ -83,7 +90,7 @@
   background: var(--accent-primary);
   transform-origin: 0 0;
   opacity: 0;
-  transition: transform 220ms var(--ease-out), opacity 140ms var(--ease-out);
+  transition: transform var(--toc-move) var(--ease-out), opacity var(--toc-fade-out) var(--ease-out);
   will-change: transform;
 }
 .settings-page__toc-link {
@@ -114,16 +121,14 @@
   font-weight: 600;
 }
 .settings-page__toc-page {
-  /* No overshoot: opening pushes the list down, and a spring made it bounce. */
-  --toc-page-ease: cubic-bezier(0.32, 0.72, 0, 1);
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transform: translateY(calc(var(--space-1) * -1));
   transition:
-    grid-template-rows 220ms var(--toc-page-ease),
-    opacity 140ms var(--ease-out),
-    transform 220ms var(--toc-page-ease);
+    grid-template-rows var(--toc-move) var(--toc-page-ease),
+    opacity var(--toc-fade-out) var(--ease-out),
+    transform var(--toc-move) var(--toc-page-ease);
 }
 /* Opening is slower than closing, and the title fades in once its space has opened. */
 .settings-page__toc-page[data-on='true'] {
@@ -131,9 +136,9 @@
   opacity: 1;
   transform: none;
   transition:
-    grid-template-rows 420ms var(--toc-page-ease),
-    opacity 280ms var(--ease-out) 120ms,
-    transform 420ms var(--toc-page-ease);
+    grid-template-rows var(--toc-open) var(--toc-page-ease),
+    opacity var(--duration-slow) var(--ease-out) var(--duration-fast),
+    transform var(--toc-open) var(--toc-page-ease);
 }
 .settings-page__toc-page > div { overflow: hidden; min-height: 0; }
 .settings-page__toc .settings-page__toc-page-btn {
