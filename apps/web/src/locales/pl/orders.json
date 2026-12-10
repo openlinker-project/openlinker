@@ -806,7 +806,31 @@
       "width": "Szerokość musi być dodatnią liczbą całkowitą"
     },
     "weight": "Waga (g)",
-    "weightFromRule": "Waga z reguły dostawy - sprawdź przed zakupem etykiety."
+    "weightFromRule": "Waga z reguły dostawy - sprawdź przed zakupem etykiety.",
+    "additional": {
+      "heading": "Dodaj kolejną etykietę",
+      "reasonLabel": "Po co ta etykieta",
+      "reasons": {
+        "second-parcel": "Druga paczka",
+        "replacement": "Zamiennik"
+      },
+      "secondParcelNote": "Nowa paczka wyjdzie obok pierwszej. Etykieta {number} zostaje bez zmian, a kanał sprzedaży dalej widzi jej numer.",
+      "replacementNote": "Najpierw anulujemy starą etykietę u przewoźnika, potem wygenerujemy nową. Gdy przewoźnik odmówi anulowania, nic nie kupimy.",
+      "replaceTargetLabel": "Którą etykietę zastąpić",
+      "replaceTargetOption": "{number} ({status})",
+      "carrierLabel": "Przewoźnik",
+      "carrierSame": "{name} (jak etykieta {number})",
+      "carrierPointHint": "Paczka idzie do punktu odbioru, więc pokazujemy tylko połączenia tej samej sieci.",
+      "submitSecond": "Wygeneruj etykietę",
+      "submitReplace": "Anuluj starą i wygeneruj nową",
+      "oldCancelled": "Stara etykieta {number} jest już anulowana. Zamówienie nie ma teraz ważnej etykiety. Spróbuj ponownie.",
+      "refused": {
+        "no-existing-label": "Zamówienie nie ma jeszcze etykiety. Użyj „Wygeneruj etykietę”.",
+        "replaced-label-not-found": "Tej etykiety nie da się już zastąpić: jest anulowana albo doręczona.",
+        "replacement-not-supported": "Ten przewoźnik nie pozwala anulować etykiet z OpenLinker. Wybierz „Druga paczka” albo anuluj etykietę w panelu przewoźnika.",
+        "connection-not-a-carrier": "Wybrane połączenie nie wystawia etykiet."
+      }
+    }
   },
   "handledInOpenLinker": {
     "assignedUnknown": "Przypisane",
@@ -2627,7 +2651,19 @@
       "title": "OpenLinker może to wysłać",
       "unmapped": "Ta metoda dostawy nie jest jeszcze zmapowana na przewoźnika. Zmapuj ją na {carrier}, a OpenLinker wygeneruje etykietę dla tego i kolejnych zamówień z tą metodą."
     },
-    "title": "Przesyłka"
+    "title": "Przesyłka",
+    "labels": {
+      "addPrompt": "Druga paczka albo zamiennik?",
+      "addButton": "Dodaj kolejną etykietę",
+      "listTitle": "Etykiety tego zamówienia",
+      "first": "Pierwsza paczka",
+      "secondParcel": "Druga paczka · numer tylko w OpenLinker",
+      "replacement": "Zamiennik za {number}",
+      "replacedBy": "Zastąpiona przez {number}",
+      "download": "PDF",
+      "downloadAria": "Pobierz etykietę {number}",
+      "downloadFailed": "Nie udało się pobrać pliku etykiety"
+    }
   },
   "orderShippingDocuments": {
     "document": "Dokument sprzedaży",

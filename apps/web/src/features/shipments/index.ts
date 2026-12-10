@@ -15,6 +15,7 @@ export type {
   PaginatedShipments,
   DispatchResult,
   GenerateLabelInput,
+  ShipmentLabelReason,
   NotifyDispatchedResult,
   KnownCarrier,
   BulkDispatchItem,

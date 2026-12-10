@@ -296,6 +296,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_NOT_CANCELLABLE',
   /** Another dispatch for the order is in progress; nothing was bought, retry. params: `orderId`. */
   'SHIPMENT_DISPATCH_CONTENDED',
+  'ADDITIONAL_LABEL_REFUSED',
+  'REPLACEMENT_CANCEL_FAILED',
   /** The handover protocol batch is refused (empty, no labels, or mixed carriers). */
   'HANDOVER_PROTOCOL_BATCH_INVALID',
   /** The carrier connection cannot cancel shipments. params: `shipmentId`, `connectionId`. */
