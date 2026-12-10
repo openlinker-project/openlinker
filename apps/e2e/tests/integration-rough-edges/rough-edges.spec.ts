@@ -72,14 +72,15 @@ test.describe('demo-prep rough edges (#4462)', () => {
     await expect(refused).toBeVisible();
     await refused.scrollIntoViewIfNeeded();
     if (!BASELINE) {
-      await expect(page.getByText(/target_point/)).toBeVisible();
+      // The carrier's own field list, under the translated sentence.
+      await expect(page.getByRole('button', { name: /target_point/ })).toBeVisible();
     }
     await capture(page, testInfo, 'label');
   });
 
   test('the Products page offers "Synchronizuj teraz"', async ({ page }, testInfo) => {
     await page.goto('/products');
-    await expect(page.getByRole('heading', { name: 'Produkty', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Produkty', exact: true })).toBeVisible();
     if (!BASELINE) {
       await page.getByRole('button', { name: 'Synchronizuj teraz' }).click();
       // One shop opens the dialog straight away, several open a menu first.
@@ -94,7 +95,9 @@ test.describe('demo-prep rough edges (#4462)', () => {
     test.skip(!RECEIPT_ORDER_ID, 'set E2E_RE_RECEIPT_ORDER_ID to an order with an in-doubt fiscal receipt');
     await page.goto(`/orders/${RECEIPT_ORDER_ID}`);
     await page.getByRole('tab', { name: /Wysyłka i dokumenty/ }).click();
-    await expect(page.getByRole('button', { name: 'Sprawdź u dostawcy' })).toBeVisible();
+    const check = page.getByRole('button', { name: 'Sprawdź u dostawcy' });
+    await expect(check).toBeVisible();
+    await check.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     if (!BASELINE) {
       await expect(page.getByText(/sam sprawdza go u dostawcy co 15 minut/)).toBeVisible();
     }
@@ -113,16 +116,16 @@ test.describe('demo-prep rough edges (#4462)', () => {
       await field.fill(DEAD_STOREFRONT);
       await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
       if (!BASELINE) {
-        await expect(page.getByText(/Moduł OpenLinker nie odpowiada pod adresem/)).toBeVisible({
-          timeout: 20_000,
-        });
+        const warning = page.getByText(/Moduł OpenLinker nie odpowiada pod adresem/);
+        await expect(warning).toBeVisible({ timeout: 20_000 });
+        await warning.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       } else {
+        // `main` leaves the form after saving; the connection page is the "before".
         await page.waitForTimeout(3000);
       }
-      if (await field.isVisible().catch(() => false)) await field.scrollIntoViewIfNeeded();
       await capture(page, testInfo, 'storefront');
     } finally {
-      await api.connections.update(PRESTASHOP_CONNECTION_ID!, { config: original.config });
+      await api.connections.update(PRESTASHOP_CONNECTION_ID!, { config: original.config ?? undefined });
     }
   });
 });
