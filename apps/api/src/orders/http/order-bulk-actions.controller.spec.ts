@@ -251,9 +251,10 @@ describe('OrderBulkActionsController (#3545)', () => {
         .mockResolvedValueOnce({ status: 'order-not-found' })
         .mockRejectedValueOnce(new Error('db down'));
 
-      const res = await controller.bulkSendToPacking({
-        orderIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'a'],
-      });
+      const res = await controller.bulkSendToPacking(
+        { orderIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'a'] },
+        user
+      );
 
       expect(res.results).toEqual([
         { orderId: 'a', outcome: 'routed', workIds: ['w1'], locationNames: ['Main warehouse'] },
@@ -280,16 +281,26 @@ describe('OrderBulkActionsController (#3545)', () => {
         failed: 1,
       });
       expect(ingestion.send).toHaveBeenCalledTimes(7);
-      expect(ingestion.send).toHaveBeenCalledWith('a', { takeOverFromShop: false });
+      expect(ingestion.send).toHaveBeenCalledWith('a', {
+        takeOverFromShop: false,
+        actorUserId: 'user-1',
+      });
     });
 
     it('should pass a batch take-over to every order', async () => {
       ingestion.send.mockResolvedValue({ status: 'already-routed' });
 
-      await controller.bulkSendToPacking({ orderIds: ['a', 'b'], takeOverFromShop: true });
+      await controller.bulkSendToPacking({ orderIds: ['a', 'b'], takeOverFromShop: true }, user);
 
-      expect(ingestion.send).toHaveBeenNthCalledWith(1, 'a', { takeOverFromShop: true });
-      expect(ingestion.send).toHaveBeenNthCalledWith(2, 'b', { takeOverFromShop: true });
+      // Every row records who took it over.
+      expect(ingestion.send).toHaveBeenNthCalledWith(1, 'a', {
+        takeOverFromShop: true,
+        actorUserId: 'user-1',
+      });
+      expect(ingestion.send).toHaveBeenNthCalledWith(2, 'b', {
+        takeOverFromShop: true,
+        actorUserId: 'user-1',
+      });
     });
   });
 

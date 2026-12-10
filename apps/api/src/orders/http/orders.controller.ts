@@ -1313,10 +1313,12 @@ export class OrdersController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async sendToPacking(
     @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() body: SendOrderToPackingRequestDto = {}
   ): Promise<SendOrderToPackingResultDto> {
     const result = await this.sendToPackingService.send(internalOrderId, {
       takeOverFromShop: body?.takeOverFromShop === true,
+      actorUserId: user.id,
     });
     if (result.status === 'order-not-found') throw orderNotFound(internalOrderId);
     return toSendOrderToPackingResultDto(internalOrderId, result);

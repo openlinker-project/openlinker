@@ -114,12 +114,13 @@ export class OrderBulkActionsController {
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async bulkSendToPacking(
-    @Body() dto: BulkSendOrdersToPackingRequestDto
+    @Body() dto: BulkSendOrdersToPackingRequestDto,
+    @CurrentUser() user: AuthenticatedUser
   ): Promise<BulkSendOrdersToPackingResponseDto> {
     const takeOverFromShop = dto.takeOverFromShop === true;
     const results: SendOrderToPackingResultDto[] = [];
     for (const orderId of dedupeOrderIds(dto.orderIds)) {
-      results.push(await this.sendOneToPacking(orderId, takeOverFromShop));
+      results.push(await this.sendOneToPacking(orderId, takeOverFromShop, user.id));
     }
     const count = (outcome: SendOrderToPackingResultDto['outcome']): number =>
       results.filter((r) => r.outcome === outcome).length;
@@ -138,12 +139,13 @@ export class OrderBulkActionsController {
 
   private async sendOneToPacking(
     orderId: string,
-    takeOverFromShop: boolean
+    takeOverFromShop: boolean,
+    actorUserId: string
   ): Promise<SendOrderToPackingResultDto> {
     try {
       return toSendOrderToPackingResultDto(
         orderId,
-        await this.sendToPacking.send(orderId, { takeOverFromShop })
+        await this.sendToPacking.send(orderId, { takeOverFromShop, actorUserId })
       );
     } catch (error) {
       return {

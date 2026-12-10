@@ -3245,6 +3245,8 @@ describe('OrdersController', () => {
   });
 
   describe('sendToPacking (#4463)', () => {
+    const USER = { id: 'user-1', username: 'op', role: 'operator' } as never;
+
     it('should return the outcome as a 200 body', async () => {
       mockSendToPacking.send.mockResolvedValue({
         status: 'routed',
@@ -3252,7 +3254,7 @@ describe('OrdersController', () => {
         locationNames: ['Main warehouse'],
       });
 
-      await expect(controller.sendToPacking('ol_order_001')).resolves.toEqual({
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
         orderId: 'ol_order_001',
         outcome: 'routed',
         workIds: ['w1'],
@@ -3260,16 +3262,19 @@ describe('OrdersController', () => {
       });
       expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
         takeOverFromShop: false,
+        actorUserId: 'user-1',
       });
     });
 
     it('should pass the operator\'s take-over of a shop order through', async () => {
       mockSendToPacking.send.mockResolvedValue({ status: 'already-routed' });
 
-      await controller.sendToPacking('ol_order_001', { takeOverFromShop: true });
+      await controller.sendToPacking('ol_order_001', USER, { takeOverFromShop: true });
 
+      // Who took it over is recorded with the override.
       expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
         takeOverFromShop: true,
+        actorUserId: 'user-1',
       });
     });
 
@@ -3279,7 +3284,7 @@ describe('OrdersController', () => {
         reason: 'order-shipped',
       });
 
-      await expect(controller.sendToPacking('ol_order_001')).resolves.toEqual({
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
         orderId: 'ol_order_001',
         outcome: 'refused',
         reason: 'order-shipped',
@@ -3289,7 +3294,7 @@ describe('OrdersController', () => {
     it('should answer 404 for an unknown order', async () => {
       mockSendToPacking.send.mockResolvedValue({ status: 'order-not-found' });
 
-      await expect(controller.sendToPacking('ol_order_001')).rejects.toBeInstanceOf(
+      await expect(controller.sendToPacking('ol_order_001', USER)).rejects.toBeInstanceOf(
         NotFoundException
       );
     });
