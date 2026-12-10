@@ -8,8 +8,15 @@
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
-import { BulkOrderIdsRequestDto } from './bulk-order-actions.dto';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import type { SendOrderToPackingOutcome as SendOrderToPackingServiceOutcome } from '../../application/interfaces/send-order-to-packing.service.interface';
 
 export const SendOrderToPackingOutcomeValues = [
@@ -70,7 +77,27 @@ export class SendOrderToPackingResultDto {
   locationNames?: string[];
 }
 
-export class BulkSendOrdersToPackingRequestDto extends BulkOrderIdsRequestDto {
+/**
+ * Max order ids per bulk send-to-packing request. Lower than the other bulk
+ * actions' 100: each order takes a lock, a router call and several writes, all
+ * inside the request, so a large batch could outlive a proxy timeout while the
+ * server keeps routing. The client splits a larger selection into batches.
+ */
+export const SEND_TO_PACKING_BULK_MAX = 25;
+
+export class BulkSendOrdersToPackingRequestDto {
+  @ApiProperty({
+    description: 'Internal order ids. Repeated ids are collapsed to one outcome.',
+    type: [String],
+    maxItems: SEND_TO_PACKING_BULK_MAX,
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(SEND_TO_PACKING_BULK_MAX)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  orderIds!: string[];
+
   @ApiPropertyOptional({
     description:
       'Take over every selected order its shop already has: lifts only the ' +

@@ -9,6 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createOrdersApi } from './orders.api';
+import { SEND_TO_PACKING_BULK_MAX } from './order-bulk-actions.types';
 
 function recordingApi(): { api: ReturnType<typeof createOrdersApi>; paths: string[] } {
   const paths: string[] = [];
@@ -263,5 +264,40 @@ describe('orders api - post-import edits (#3544)', () => {
 
     expect(calls[0].init).toEqual({ method: 'POST' });
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({ acknowledgeAboveCeiling: true });
+  });
+});
+
+describe('orders api — bulk send to packing (#4463)', () => {
+  it('splits a large selection into batches the backend accepts and merges the answers', async () => {
+    const bodies: { orderIds: string[]; takeOverFromShop?: boolean }[] = [];
+    const request = vi.fn(async (_path: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { orderIds: string[] };
+      bodies.push(body);
+      return {
+        total: body.orderIds.length,
+        routed: body.orderIds.length,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: body.orderIds.map((orderId) => ({ orderId, outcome: 'routed' })),
+      } as never;
+    });
+    const api = createOrdersApi(request, vi.fn(async () => new Blob()));
+    const ids = Array.from({ length: SEND_TO_PACKING_BULK_MAX * 2 + 1 }, (_, i) => `o${String(i)}`);
+
+    const result = await api.bulkSendToPacking(ids, { takeOverFromShop: true });
+
+    expect(bodies.map((b) => b.orderIds.length)).toEqual([
+      SEND_TO_PACKING_BULK_MAX,
+      SEND_TO_PACKING_BULK_MAX,
+      1,
+    ]);
+    expect(bodies.every((b) => b.takeOverFromShop === true)).toBe(true);
+    expect(result.total).toBe(ids.length);
+    expect(result.routed).toBe(ids.length);
+    expect(result.results.map((r) => r.orderId)).toEqual(ids);
   });
 });

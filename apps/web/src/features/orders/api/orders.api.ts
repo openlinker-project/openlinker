@@ -46,13 +46,14 @@ import type {
   ConfirmOrderChangeResult,
   OrderChangeView,
 } from './order-cancel.types';
-import type {
-  BulkBuyerNoteReadResult,
-  BulkCancelOrdersRequest,
-  BulkCancelOrdersResult,
-  BulkRemoveOrderTagResult,
-  BulkSendOrdersToPackingResult,
-  SendOrderToPackingResult,
+import {
+  SEND_TO_PACKING_BULK_MAX,
+  type BulkBuyerNoteReadResult,
+  type BulkCancelOrdersRequest,
+  type BulkCancelOrdersResult,
+  type BulkRemoveOrderTagResult,
+  type BulkSendOrdersToPackingResult,
+  type SendOrderToPackingResult,
 } from './order-bulk-actions.types';
 import type { OrderRefundRecord, RecordOrderRefundRequest } from './order-refund.types';
 import type {
@@ -455,11 +456,40 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         { method: 'POST', body: JSON.stringify(options) },
       );
     },
-    bulkSendToPacking(orderIds, options = {}): Promise<BulkSendOrdersToPackingResult> {
-      return request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
-        method: 'POST',
-        body: JSON.stringify({ orderIds, ...options }),
-      });
+    async bulkSendToPacking(orderIds, options = {}): Promise<BulkSendOrdersToPackingResult> {
+      // The backend routes every order inside the request, so it takes small
+      // batches; send them one after another and answer with one merged result.
+      const ids = [...new Set(orderIds)];
+      const merged: BulkSendOrdersToPackingResult = {
+        total: 0,
+        routed: 0,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: [],
+      };
+      for (let start = 0; start < ids.length; start += SEND_TO_PACKING_BULK_MAX) {
+        const part = await request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
+          method: 'POST',
+          body: JSON.stringify({
+            orderIds: ids.slice(start, start + SEND_TO_PACKING_BULK_MAX),
+            ...options,
+          }),
+        });
+        merged.total += part.total;
+        merged.routed += part.routed;
+        merged.alreadyRouted += part.alreadyRouted;
+        merged.held += part.held;
+        merged.skipped += part.skipped;
+        merged.refused += part.refused;
+        merged.notFound += part.notFound;
+        merged.failed += part.failed;
+        merged.results.push(...part.results);
+      }
+      return merged;
     },
     markPacked(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(`/orders/${encodeURIComponent(internalOrderId)}/packed`, {

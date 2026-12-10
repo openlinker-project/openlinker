@@ -13,6 +13,12 @@ import type { OrderCancelReason } from './order-cancel.types';
 /** The backend's per-request cap on every bulk order action. */
 export const BULK_ORDER_ACTION_MAX = 100;
 
+/**
+ * The backend's lower cap for bulk send-to-packing, which routes every order
+ * inside the request. The API client splits a larger selection into batches.
+ */
+export const SEND_TO_PACKING_BULK_MAX = 25;
+
 export interface BulkCancelOrdersRequest {
   orderIds: string[];
   reason: OrderCancelReason;

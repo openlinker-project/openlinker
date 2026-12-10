@@ -16,6 +16,10 @@ import {
 import type { IOrderCancellationService } from '../application/interfaces/order-cancellation.service.interface';
 import type { CancelOrderResult } from '../application/types/order-cancellation.types';
 import { BulkCancelOrdersRequestDto, BulkOrderIdsRequestDto } from './dto/bulk-order-actions.dto';
+import {
+  BulkSendOrdersToPackingRequestDto,
+  SEND_TO_PACKING_BULK_MAX,
+} from './dto/send-order-to-packing.dto';
 import { OrderBulkActionsController } from './order-bulk-actions.controller';
 
 const user = { id: 'user-1', role: 'admin' } as never;
@@ -314,6 +318,18 @@ describe('OrderBulkActionsController (#3545)', () => {
       });
       expect((await validate(empty)).length).toBeGreaterThan(0);
       expect((await validate(big)).length).toBeGreaterThan(0);
+    });
+
+    it('should cap a send-to-packing batch lower, since every order routes inside the request', async () => {
+      const ids = (n: number): string[] => Array.from({ length: n }, (_, i) => `o${i}`);
+      const atCap = plainToInstance(BulkSendOrdersToPackingRequestDto, {
+        orderIds: ids(SEND_TO_PACKING_BULK_MAX),
+      });
+      const overCap = plainToInstance(BulkSendOrdersToPackingRequestDto, {
+        orderIds: ids(SEND_TO_PACKING_BULK_MAX + 1),
+      });
+      expect(await validate(atCap)).toEqual([]);
+      expect((await validate(overCap)).length).toBeGreaterThan(0);
     });
   });
 

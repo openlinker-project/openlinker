@@ -108,7 +108,7 @@ export class OrderBulkActionsController {
     description:
       'Runs the single-order action (`POST /orders/:id/send-to-packing`) once per order, ' +
       'sequentially. Never all-or-nothing: each row reports its own outcome and reason. ' +
-      'At most 100 order ids.',
+      'At most 25 order ids: each one is routed inside the request.',
   })
   @ApiResponse({ status: 200, type: BulkSendOrdersToPackingResponseDto })
   @ApiResponse({ status: 400, description: 'Validation error' })
