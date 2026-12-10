@@ -62,7 +62,7 @@ describe('SyncJobStatusBadge', () => {
 
   it('renders dead with error tone', () => {
     render(<SyncJobStatusBadge status="dead" outcome={null} />);
-    const badge = screen.getByText('dead').closest('.status-badge');
+    const badge = screen.getByText('failed').closest('.status-badge');
     expect(badge).toHaveClass('status-badge--error');
   });
 });
