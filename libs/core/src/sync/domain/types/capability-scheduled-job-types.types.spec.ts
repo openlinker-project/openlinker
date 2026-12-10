@@ -30,6 +30,14 @@ describe('jobTypesToDiscardOnCapabilityOff (#4460)', () => {
     expect(jobTypesToDiscardOnCapabilityOff(['NotACapability'], [])).toEqual([]);
   });
 
+  it('should not list a job no capability gates', () => {
+    // The Subiekt sweep resolves its adapter with getAdapter and its task has no
+    // requiredCapability, so it runs with every role off and must not be dropped.
+    expect(Object.values(SCHEDULED_JOB_TYPES_BY_CAPABILITY).flat()).not.toContain(
+      'subiekt.bridge.reachabilitySweep'
+    );
+  });
+
   it('should only list real job types', () => {
     for (const jobTypes of Object.values(SCHEDULED_JOB_TYPES_BY_CAPABILITY)) {
       for (const jobType of jobTypes) {

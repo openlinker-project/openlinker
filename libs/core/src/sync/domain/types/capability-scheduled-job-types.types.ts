@@ -26,7 +26,6 @@ export const SCHEDULED_JOB_TYPES_BY_CAPABILITY: Readonly<Record<string, readonly
     'marketplace.returns.statusSync',
     'marketplace.sourceFulfillment.statusSync',
     'marketplace.notifications.drain',
-    'subiekt.bridge.reachabilitySweep',
     'automation.trigger.deadlineSweep',
     'returns.orphan.reconcile',
     'marketplace.order.fxStampSweep',
