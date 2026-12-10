@@ -112,7 +112,8 @@
     "OrderSource": "Źródło zamówień",
     "ProductMaster": "Katalog produktów",
     "ProductPublisher": "Oferty sklepowe",
-    "ReturnsAuthority": "Decyzje o zwrotach"
+    "ReturnsAuthority": "Decyzje o zwrotach",
+    "ShippingProviderManager": "Przewoźnik"
   },
   "capabilityMetadata": {
     "conflict": "Niedostępne, gdy wybrano {capability} - główne źródło stanów nie może być jednocześnie celem zapisu stanów.",

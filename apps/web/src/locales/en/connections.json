@@ -112,7 +112,8 @@
     "OrderSource": "Order source",
     "ProductMaster": "Product catalog",
     "ProductPublisher": "Shop listings",
-    "ReturnsAuthority": "Returns decisions"
+    "ReturnsAuthority": "Returns decisions",
+    "ShippingProviderManager": "Carrier"
   },
   "capabilityMetadata": {
     "conflict": "Unavailable while {capability} is selected - the inventory source of truth cannot also be a stock write-back target.",
