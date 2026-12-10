@@ -3284,9 +3284,12 @@ describe('OrderIngestionService', () => {
 
       beforeEach(() => {
         connections.get.mockResolvedValue({ id: connectionId, config: {} } as never);
+        // Same source connection, or the destination-echo guard skips the order.
         orderRecordService.getOrderRecord.mockResolvedValue({
           internalOrderId: 'ol_order_item_test',
+          sourceConnectionId: connectionId,
           recordStatus: 'awaiting_mapping',
+          syncStatus: [],
         } as never);
       });
 
@@ -3346,6 +3349,11 @@ describe('OrderIngestionService', () => {
 
         await service.syncOrderFromSource(connectionId, externalOrderId);
 
+        expect(lineAcceptances.findByOrderId).toHaveBeenCalledWith('ol_order_item_test');
+        expect(orderRecordService.markItemResolutionFailure).toHaveBeenCalledWith(
+          'ol_order_item_test',
+          { status: 'awaiting_mapping', reason: 'no mapping offer-a' }
+        );
         expect(orderRecordService.persistOrder).not.toHaveBeenCalled();
       });
     });
