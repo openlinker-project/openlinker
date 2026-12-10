@@ -7,6 +7,7 @@ import { ConnectionNotFoundException } from '@openlinker/core/identifier-mapping
 import type { IOrderRecordService } from '@openlinker/core/orders';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
+import { PaymentMethodMapUnsupportedError } from '../errors/payment-method-map.errors';
 import { ConnectionPaymentMethodsService } from './connection-payment-methods.service';
 
 describe('ConnectionPaymentMethodsService', () => {
@@ -201,6 +202,9 @@ describe('ConnectionPaymentMethodsService', () => {
       id: 'c1',
       config: { other: 1, paymentMethodMap: { PayU: 'bank_transfer', przelewy24: 'online' } },
     } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({
+      classifyPlatformPaymentMethod: () => 'unknown',
+    } as never);
     orderRecords.fillUnknownPaymentMethodForKey.mockResolvedValue(4);
 
     const result = await service.setMapEntry('c1', ' payu ', 'online');
@@ -223,5 +227,28 @@ describe('ConnectionPaymentMethodsService', () => {
     expect(connections.update).toHaveBeenCalledWith('c1', { configPatch: { paymentMethodMap: {} } });
     expect(orderRecords.fillUnknownPaymentMethodForKey).not.toHaveBeenCalled();
     expect(result.filledOrders).toBe(0);
+  });
+
+  it('should refuse an entry, writing and filling nothing, when the source ignores the map', async () => {
+    connections.get.mockResolvedValue({ id: 'c1', config: {} } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({} as never);
+
+    await expect(service.setMapEntry('c1', 'blik', 'online')).rejects.toBeInstanceOf(
+      PaymentMethodMapUnsupportedError
+    );
+    expect(connections.update).not.toHaveBeenCalled();
+    expect(orderRecords.fillUnknownPaymentMethodForKey).not.toHaveBeenCalled();
+  });
+
+  it('should still let an entry be removed where the source ignores the map', async () => {
+    connections.get.mockResolvedValue({
+      id: 'c1',
+      config: { paymentMethodMap: { blik: 'online' } },
+    } as never);
+    integrations.getCapabilityAdapter.mockResolvedValue({} as never);
+
+    await service.setMapEntry('c1', 'blik', null);
+
+    expect(connections.update).toHaveBeenCalledWith('c1', { configPatch: { paymentMethodMap: {} } });
   });
 });

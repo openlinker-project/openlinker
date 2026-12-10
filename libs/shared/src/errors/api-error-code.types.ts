@@ -224,6 +224,8 @@ export const ApiErrorCodeValues = [
   'ORDER_TAG_NOT_FOUND',
   /** The workspace already has the most tags it may hold. params: `limit`. */
   'ORDER_TAG_LIMIT_REACHED',
+  /** The connection's order source sets the payment kind itself and ignores the map. params: `connectionId`. */
+  'PAYMENT_METHOD_MAP_UNSUPPORTED',
   /** A refund with this idempotency key already exists for the order. params: `orderId`. */
   'REFUND_RECORD_DUPLICATE',
   /** The refund's currency differs from the order's earlier refunds. params: `orderId`. */

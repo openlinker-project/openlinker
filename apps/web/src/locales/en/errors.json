@@ -264,6 +264,7 @@
     "PASSWORD_RESET_TOKEN_INVALID": "This password reset link is invalid or expired.",
     "PASSWORD_TOO_WEAK": "The password is too weak. Choose a stronger one.",
     "PASSWORD_UNCHANGED": "The new password must be different from the current one.",
+    "PAYMENT_METHOD_MAP_UNSUPPORTED": "This channel says the payment kind itself, so OpenLinker does not use a setting here.",
     "PICKUP_POINT_LOOKUP_UNSUPPORTED": "This connection cannot search for pickup points.",
     "PICKUP_POINT_NOT_CACHED": "This pickup point is not known yet. Search for it again.",
     "PICKUP_POINT_SEARCH_FAILED": "The carrier could not search for pickup points. Try again later.",

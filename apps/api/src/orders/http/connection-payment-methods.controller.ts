@@ -31,6 +31,8 @@ import {
   toConnectionPaymentMethodsDto,
   toPaymentMethodMapEntryDto,
 } from './dto/connection-payment-methods-response.dto';
+import { PaymentMethodMapUnsupportedError } from '../application/errors/payment-method-map.errors';
+import { paymentMethodMapUnsupported } from './orders-errors';
 
 @ApiBearerAuth()
 @ApiTags('orders')
@@ -68,13 +70,24 @@ export class ConnectionPaymentMethodsController {
   @ApiResponse({ status: 200, type: PaymentMethodMapEntryResponseDto })
   @ApiResponse({ status: 400, description: 'Invalid identifier or method.' })
   @ApiResponse({ status: 404, description: 'Unknown connection.' })
+  @ApiResponse({
+    status: 409,
+    description: "The connection's source sets the payment kind itself and ignores the map.",
+  })
   async setMapEntry(
     @Param('connectionId', ParseUUIDPipe) connectionId: string,
     @Body() body: SetPaymentMethodMapEntryDto
   ): Promise<PaymentMethodMapEntryResponseDto> {
-    return toPaymentMethodMapEntryDto(
-      await this.service.setMapEntry(connectionId, body.sourcePaymentMethod, body.method)
-    );
+    try {
+      return toPaymentMethodMapEntryDto(
+        await this.service.setMapEntry(connectionId, body.sourcePaymentMethod, body.method)
+      );
+    } catch (error) {
+      if (error instanceof PaymentMethodMapUnsupportedError) {
+        throw paymentMethodMapUnsupported(error);
+      }
+      throw error;
+    }
   }
 }
 

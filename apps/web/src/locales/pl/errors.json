@@ -264,6 +264,7 @@
     "PASSWORD_RESET_TOKEN_INVALID": "Ten link do resetowania hasła jest nieprawidłowy lub wygasł.",
     "PASSWORD_TOO_WEAK": "Hasło jest zbyt słabe. Wybierz silniejsze.",
     "PASSWORD_UNCHANGED": "Nowe hasło musi różnić się od obecnego.",
+    "PAYMENT_METHOD_MAP_UNSUPPORTED": "Ten kanał sam podaje rodzaj płatności, więc OpenLinker nie używa tu ustawienia.",
     "PICKUP_POINT_LOOKUP_UNSUPPORTED": "To połączenie nie pozwala wyszukiwać punktów odbioru.",
     "PICKUP_POINT_NOT_CACHED": "Ten punkt odbioru nie jest jeszcze znany. Wyszukaj go ponownie.",
     "PICKUP_POINT_SEARCH_FAILED": "Przewoźnik nie mógł wyszukać punktów odbioru. Spróbuj ponownie później.",

@@ -31,8 +31,10 @@ export interface IConnectionPaymentMethodsService {
   /**
    * Set (or, with `null`, remove) ONE entry of the connection's map (#3775),
    * replacing any key that normalises to the same identifier, then fill the
-   * orders already waiting on it. Throws `ConnectionNotFoundException` (404);
-   * the map's own save validation (#3774) still applies.
+   * orders already waiting on it. Throws `ConnectionNotFoundException` (404),
+   * and `PaymentMethodMapUnsupportedError` (409) when setting an entry on a
+   * connection whose source sets the kind itself; the map's own save
+   * validation (#3774) still applies.
    */
   setMapEntry(
     connectionId: string,

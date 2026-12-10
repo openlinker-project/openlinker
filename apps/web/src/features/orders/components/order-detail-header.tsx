@@ -13,7 +13,11 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { ClassifyPaymentPopover, ConnectionEntityLabel } from '../../connections';
+import {
+  ClassifyPaymentPopover,
+  ConnectionEntityLabel,
+  useObservedPaymentMethodsQuery,
+} from '../../connections';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useDemoMode } from '../../system';
 import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
@@ -101,6 +105,12 @@ export function OrderDetailHeader({
     snapshot.sourcePaymentMethod !== undefined
       ? snapshot.sourcePaymentMethod
       : null;
+  // Only a source that classifies through the map (not Allegro, for one) can
+  // use an answer; elsewhere the next sync would write `unknown` back over it.
+  const paymentMapSupport = useObservedPaymentMethodsQuery(order.sourceConnectionId, {
+    enabled: unknownPayment !== null,
+  }).data?.mapSupport;
+  const canClassifyPayment = paymentWrite.canWrite && paymentMapSupport === 'supported';
 
   // The source's number leads (#4340); the internal id stands in only when the source gave none.
   const sourceNumber = snapshot.orderNumber?.trim() || null;
@@ -208,7 +218,7 @@ export function OrderDetailHeader({
             sourcePaymentMethod={unknownPayment}
             name={snapshot.sourcePaymentMethodLabel ?? unknownPayment}
             current={null}
-            disabled={!paymentWrite.canWrite}
+            disabled={!canClassifyPayment}
             trigger={
               <button
                 type="button"
@@ -216,7 +226,7 @@ export function OrderDetailHeader({
                 title={paymentKindsCopy.orderUnknownWhy}
               >
                 {paymentKindsCopy.orderUnknown}
-                {paymentWrite.canWrite ? <span>{paymentKindsCopy.orderClassify}</span> : null}
+                {canClassifyPayment ? <span>{paymentKindsCopy.orderClassify}</span> : null}
               </button>
             }
           />

@@ -35,6 +35,7 @@ import {
   CONNECTION_SERVICE_TOKEN,
   type IConnectionService,
 } from '../../../integrations/application/interfaces/connection.service.interface';
+import { PaymentMethodMapUnsupportedError } from '../errors/payment-method-map.errors';
 import type { IConnectionPaymentMethodsService } from '../interfaces/connection-payment-methods.service.interface';
 import type {
   AllPaymentMethodsView,
@@ -99,6 +100,16 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
     // Read-modify-write of this ONE key, sent as a configPatch so the server
     // merges it against the config it reads itself: no other key can be lost.
     const connection = await this.connections.get(connectionId);
+    // A source that sets the kind itself never reads the map: an entry would
+    // fill the waiting orders and the next sync would write `unknown` back.
+    // Removing an entry stays allowed, and an unresolvable adapter ('unknown')
+    // is not refused, since the entry applies once the adapter answers.
+    if (method !== null) {
+      const { mapSupport } = await this.resolveClassifier(connectionId, connection);
+      if (mapSupport === 'unsupported') {
+        throw new PaymentMethodMapUnsupportedError(connectionId);
+      }
+    }
     const current = connection.config?.[PAYMENT_METHOD_MAP_CONFIG_KEY];
     const entries: [string, string][] =
       typeof current === 'object' && current !== null && !Array.isArray(current)
