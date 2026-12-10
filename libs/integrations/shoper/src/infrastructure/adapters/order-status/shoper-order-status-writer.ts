@@ -172,7 +172,9 @@ export class ShoperOrderStatusWriter implements OrderStatusWriteback {
    *
    * Never turns the dispatch into a rejection: the parcel is already in the shop,
    * so a rejection would keep the shipment unrelayed and re-post the dispatch on
-   * every retry. A failure is reported as an `applied` write with a warning.
+   * every retry. A failure is reported as an `applied` write with a warning,
+   * and is deliberately NOT retried (unlike the parcel write): the order page
+   * shows `status-not-changed` and the operator sets the status in the shop.
    */
   private async applyDispatchedStatus(
     externalOrderId: string,
