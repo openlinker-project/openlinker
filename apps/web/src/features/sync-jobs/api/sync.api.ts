@@ -110,7 +110,7 @@ export interface SyncJobsApi {
   retry: (id: string) => Promise<SyncJob>;
   /** Ask the source about one order (#4458). 404 = no such order, 502 = source unreachable. */
   previewSourceOrder: (connectionId: string, reference: string) => Promise<SourceOrderPreview>;
-  /** Queue a fetch of one order under a fresh key (#4458). 409 while one is queued. */
+  /** Queue a fetch of one order (#4458); a repeat within a minute dedupes. 409 while one is queued. */
   fetchSourceOrder: (connectionId: string, reference: string) => Promise<SourceOrderSyncResult>;
   /**
    * List sync jobs aggregated by (connectionId, jobType). Server caps the
