@@ -702,6 +702,7 @@ button.followers-count:focus-visible {
 .order-progress__dot { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; background: var(--bg-surface); border: 2px solid var(--border-default); color: var(--text-muted); }
 .order-progress__step--done .order-progress__dot { background: var(--status-success); border-color: var(--status-success); color: #fff; }
 .order-progress__step--current .order-progress__dot { border-color: var(--accent-primary); background: var(--accent-primary); }
+.order-progress__step--stopped .order-progress__dot { border-color: var(--text-secondary); color: var(--text-secondary); }
 .order-progress__label { font-weight: 600; }
 .order-progress__step--todo .order-progress__label { font-weight: 500; color: var(--text-muted); }
 .order-progress__detail { font-size: 0.75rem; color: var(--text-muted); }

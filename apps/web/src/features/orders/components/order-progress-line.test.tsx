@@ -17,8 +17,11 @@ const base: OrderProgressInput = {
   syncedCount: 1,
   syncTotal: 1,
   packedAt: null,
+  codToCollect: null,
   shipmentStatuses: [],
   toPickupPoint: false,
+  cancelled: false,
+  held: false,
 };
 
 interface RenderedStep { label: string; state: string; detail: string | null; current: boolean }
@@ -63,15 +66,46 @@ describe('OrderProgressLine', () => {
     expect(steps[1].detail).toBe('Awaiting payment');
   });
 
-  it('should move paid to the end and never mark it current when the order is cash on delivery', () => {
-    const steps = render({ paymentStatus: 'cod', paymentMethod: 'cash_on_delivery', shipmentStatuses: ['delivered'] });
-    expect(labels(steps).at(-1)).toBe('Paid on delivery');
+  it('should join payment to the last step when the order is cash on delivery', () => {
+    const steps = render({ paymentStatus: 'cod', paymentMethod: 'cash_on_delivery', codToCollect: { amount: '724.95', currency: 'PLN' } });
     expect(labels(steps)).not.toContain('Paid');
+    expect(labels(steps).at(-1)).toBe('Delivered and paid');
+    expect(steps.at(-1)?.detail).toMatch(/^Cash on delivery .*724\.95/);
+  });
+
+  it('should complete the cash-on-delivery step when the parcel is delivered to a pickup point', () => {
+    const steps = render({ paymentStatus: 'cod', shipmentStatuses: ['delivered'], toPickupPoint: true });
+    expect(steps.at(-1)).toMatchObject({ label: 'Picked up and paid', state: 'done' });
     expect(steps.some((s) => s.current)).toBe(false);
   });
 
   it('should treat a cash-on-delivery payment method as cash on delivery even without a status', () => {
-    expect(labels(render({ paymentStatus: undefined, paymentMethod: 'cash_on_delivery' })).at(-1)).toBe('Paid on delivery');
+    expect(labels(render({ paymentStatus: undefined, paymentMethod: 'cash_on_delivery' })).at(-1)).toBe('Delivered and paid');
+  });
+
+  it('should keep paid done and say refunded after a refund', () => {
+    const paid = render({ paymentStatus: 'refunded' }).find((s) => s.label === 'Paid');
+    expect(paid).toMatchObject({ state: 'done', detail: 'Refunded' });
+  });
+
+  it('should end a cancelled order on a stopped cancelled step with nothing current', () => {
+    const steps = render({ cancelled: true, syncedCount: 0, syncTotal: 0 });
+    expect(labels(steps)).toEqual(['Placed', 'Paid', 'Cancelled']);
+    expect(steps.at(-1)?.state).toBe('stopped');
+    expect(steps.some((s) => s.current)).toBe(false);
+  });
+
+  it('should say on hold on the step the order waits at', () => {
+    const steps = render({ held: true, syncedCount: 0, syncTotal: 0 });
+    expect(steps.find((s) => s.current)).toMatchObject({ label: 'Packed', detail: 'On hold' });
+  });
+
+  it('should report a failed label on the shipped step', () => {
+    expect(render({ shipmentStatuses: ['failed'] }).find((s) => s.label === 'Shipped')?.detail).toBe('Label failed');
+  });
+
+  it('should ignore a cancelled label next to a parcel on its way', () => {
+    expect(render({ shipmentStatuses: ['cancelled', 'in-transit'] }).find((s) => s.label === 'Shipped')?.state).toBe('done');
   });
 
   it('should not count a label alone as shipped', () => {
@@ -89,8 +123,8 @@ describe('OrderProgressLine', () => {
   });
 
   it('should not count delivered while another parcel is still on its way', () => {
-    const steps = render({ shipmentStatuses: ['delivered', 'in-transit'] });
-    expect(steps.find((s) => s.label === 'Delivered')?.state).toBe('current');
+    const delivered = render({ shipmentStatuses: ['delivered', 'in-transit'] }).find((s) => s.label === 'Delivered');
+    expect(delivered).toMatchObject({ state: 'current', detail: '1 of 2 delivered' });
   });
 
   it('should name the last step picked up for a pickup point', () => {

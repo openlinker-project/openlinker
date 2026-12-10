@@ -1168,6 +1168,7 @@ export function OrderDetailPage(): ReactElement {
             placedAt: snapshot.placedAt ?? null,
             paymentStatus: snapshot.paymentStatus,
             paymentMethod: order.paymentMethod,
+            codToCollect: snapshot.codToCollect ?? null,
             syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
             // #4455 — a destination the order does not apply to is not owed a copy.
             syncTotal: order.syncStatus.length - notApplicableDestinations.length,
@@ -1177,6 +1178,8 @@ export function OrderDetailPage(): ReactElement {
               .filter((s) => s.direction !== 'return')
               .map((s) => s.status),
             toPickupPoint: snapshot.pickupPoint !== undefined,
+            cancelled: isCancelledOrder,
+            held: order.lifecyclePhase === 'held',
           }}
         />
         </section>
