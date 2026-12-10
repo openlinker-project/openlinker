@@ -63,11 +63,10 @@ function toJobStatusTone(status: string): StatusBadgeTone {
   }
 }
 
-/** Each distinct message once, in first-seen order, with how often it occurred. */
 /**
  * One group per distinct failure. Errors naming the same missing permission
  * are one group whatever else they say (#4459): each names a different
- * product, but the fix is the same grant.
+ * product, but the fix is the same grant. Groups keep first-seen order.
  */
 function groupErrors(errors: string[]): { message: string; count: number }[] {
   const groups = new Map<string, { message: string; count: number }>();
