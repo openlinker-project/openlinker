@@ -569,7 +569,10 @@ export function OrderShipmentPanel({
       {formOpen ? (
         <GenerateLabelForm
           order={order}
-          initialPaczkomatId={retryPointPrefill}
+          initialPaczkomatId={
+            // #4467: one more label goes to the point the order's label already uses.
+            additionalForm ? (activeShipment?.paczkomatId ?? retryPointPrefill) : retryPointPrefill
+          }
           pickupPointEditable={pickupEditable}
           additional={
             additionalForm && shipmentsQuery.data ? { shipments: shipmentsQuery.data.items } : undefined

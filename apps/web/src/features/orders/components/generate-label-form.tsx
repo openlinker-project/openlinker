@@ -252,7 +252,10 @@ export function GenerateLabelForm({
     additionalChoice.reason === 'replacement'
       ? (liveLabels.find((s) => s.id === additionalChoice.replacesShipmentId) ?? liveLabels[0])
       : liveLabels[0];
-  const additionalPickupRestricted = additional !== undefined && hasPickupPoint;
+  // A point code from the order or from the label being added to: either way
+  // it belongs to one network.
+  const additionalPickupRestricted =
+    additional !== undefined && (hasPickupPoint || Boolean(additionalBase?.paczkomatId));
   const additionalCarriers: AdditionalLabelCarrierOption[] = useMemo(() => {
     if (additional === undefined) return [];
     const all = connectionsQuery.data ?? [];
@@ -271,7 +274,10 @@ export function GenerateLabelForm({
           c.id === additionalBase?.connectionId && additionalBase
             ? interpolate(additionalCopy.carrierSame, {
                 name: c.name,
-                number: additionalBase.trackingNumber ?? additionalBase.id,
+                number:
+                  additionalBase.trackingNumber ??
+                  additionalBase.providerShipmentId ??
+                  additionalBase.id,
               })
             : c.name,
       }));
