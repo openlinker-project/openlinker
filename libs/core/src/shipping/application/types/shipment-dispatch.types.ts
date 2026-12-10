@@ -21,6 +21,24 @@ import type { Shipment } from '../../domain/entities/shipment.entity';
 import type { GenerateLabelCommand } from '../../domain/types/generate-label.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
+import type { ShipmentLabelReason } from '../../domain/types/shipment-label-reason.types';
+
+/**
+ * One more label for an order that already has one (#4467).
+ *
+ * Present = the per-order "this order is already shipping" short-circuit is
+ * deliberately bypassed: the caller asked for a SECOND carrier shipment.
+ */
+export interface AdditionalLabelRequest {
+  readonly reason: ShipmentLabelReason;
+  /** Required for `replacement`: the live label to cancel at the carrier first. */
+  readonly replacesShipmentId?: string;
+  /**
+   * The carrier connection to buy the label from. Omitted = the connection of
+   * the label being replaced, or for a second parcel the routed one.
+   */
+  readonly connectionId?: string;
+}
 
 export type ShipmentDispatchInput = {
   /** Order source connection (the routing rule's scope). */
@@ -55,6 +73,8 @@ export type ShipmentDispatchInput = {
    * See `FulfillmentWorkDispatchConflictException`.
    */
   fulfillmentWorkId?: string;
+  /** Add one more label instead of returning the order's existing one (#4467). */
+  additionalLabel?: AdditionalLabelRequest;
   // `deliveryMethodId` is omitted: the seam resolves the provider delivery
   // method from `sourceDeliveryMethodId` (#833 ADR-012), never the caller.
   // `shippingMethod` is omitted from the command pick and re-declared optional

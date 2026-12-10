@@ -297,6 +297,16 @@ export class ShipmentOrmEntity {
   @Column({ type: 'timestamp', nullable: true })
   deliveredRelayLastFailureAt!: Date | null;
 
+  // Why this label was added after the order's first one (#4467); NULL for an
+  // ordinary label. Plain varchar, not a PG enum: the harness builds schema by
+  // `synchronize`, and `toDomain` narrows an unknown value to NULL.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  labelReason!: string | null;
+
+  // The shipment a replacement took over from (#4467). By value, no FK.
+  @Column({ type: 'text', nullable: true })
+  replacesShipmentId!: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

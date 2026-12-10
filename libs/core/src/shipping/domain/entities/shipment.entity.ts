@@ -32,6 +32,7 @@ import type { ShipmentDirection } from '../types/shipment-direction.types';
 import type { ShipmentStatus } from '../types/shipment-status.types';
 import type { ShippingMethod } from '../types/shipping-method.types';
 import type { DeliveryIntent } from '../types/delivery-intent.types';
+import type { ShipmentLabelReason } from '../types/shipment-label-reason.types';
 
 export class Shipment {
   constructor(
@@ -208,5 +209,11 @@ export class Shipment {
     // Cash on delivery the label was bought with (#4337); `null` = none. The
     // amount is a decimal string, like the command it came from.
     public readonly cod: ShipmentCod | null = null,
+    // Why this label was added after the order's first one (#4467); `null` for
+    // an ordinary first label. Decides whether its events reach the channel.
+    public readonly labelReason: ShipmentLabelReason | null = null,
+    // The shipment this one replaced (#4467), set only for a `replacement`.
+    // Reference by value, like `fulfillmentWorkId`: the cancelled row stays.
+    public readonly replacesShipmentId: string | null = null,
   ) {}
 }

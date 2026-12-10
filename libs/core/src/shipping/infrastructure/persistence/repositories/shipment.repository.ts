@@ -47,6 +47,7 @@ import type {
   ShipmentPagination,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
+import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
 import type {
   DeliveredRelayState,
   FindDeliveredRelayPendingOptions,
@@ -412,6 +413,10 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // `save` would simply write NULL on every row, silently. That is why the
     // spec asserts the PERSISTED value rather than the call argument.
     entity.fulfillmentWorkId = input.fulfillmentWorkId ?? null;
+    // #4467: assigned explicitly for the same reason as `fulfillmentWorkId` -
+    // a fully-populated `save` would otherwise write NULL with no complaint.
+    entity.labelReason = input.labelReason ?? null;
+    entity.replacesShipmentId = input.replacesShipmentId ?? null;
     // No relay failures at birth (#2073). The count is assigned EXPLICITLY
     // rather than left to the column default: `save` on a fully-populated
     // entity would otherwise emit `DEFAULT` for it, making the insert depend on
@@ -500,6 +505,10 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.labelReason !== undefined) payload.labelReason = patch.labelReason;
+    if (patch.replacesShipmentId !== undefined) {
+      payload.replacesShipmentId = patch.replacesShipmentId;
+    }
     return payload;
   }
 
@@ -535,6 +544,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toParcelRecord(entity),
       entity.serviceCode ?? null,
       this.toCod(entity),
+      isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
+      entity.replacesShipmentId ?? null,
     );
   }
 

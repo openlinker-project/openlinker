@@ -68,6 +68,9 @@ describe('ShipmentRepository', () => {
     deliveredRelayedAt: null,
     deliveredRelayFailureCount: 0,
     deliveredRelayLastFailureAt: null,
+    // #4467 - an ordinary label.
+    labelReason: null,
+    replacesShipmentId: null,
     ...overrides,
   });
 
@@ -737,6 +740,8 @@ describe('ShipmentRepository', () => {
         parcel: null,
         serviceCode: null,
         cod: null,
+        labelReason: null,
+        replacesShipmentId: null,
         // The five columns collapse into ONE value object; `null` is the single
         // representation of healthy, so a caller tests one thing.
         waybillRelayFailure: {

@@ -21,13 +21,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
+  ShipmentLabelReasonValues,
   ShipmentStatusValues,
   ShippingMethodValues,
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
  ShipmentDirection } from '@openlinker/core/shipping';
-import type { Shipment, DeliveryIntent } from '@openlinker/core/shipping';
+import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
 import type { OrderSummary } from '@openlinker/core/orders';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
@@ -164,6 +165,21 @@ export class ShipmentResponseDto {
   })
   cashOnDelivery!: ShipmentCashOnDeliveryResponseDto | null;
 
+  @ApiProperty({
+    nullable: true,
+    enum: ShipmentLabelReasonValues,
+    description:
+      'Why this label was added after the order\'s first one (#4467). Null for an ordinary label.',
+  })
+  labelReason!: ShipmentLabelReason | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The shipment this replacement took over from (#4467). Null otherwise.',
+  })
+  replacesShipmentId!: string | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
@@ -248,6 +264,8 @@ export class ShipmentResponseDto {
       shipment.cod === null
         ? null
         : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
+    dto.labelReason = shipment.labelReason;
+    dto.replacesShipmentId = shipment.replacesShipmentId;
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
