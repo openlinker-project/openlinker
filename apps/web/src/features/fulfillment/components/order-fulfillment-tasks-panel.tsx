@@ -35,7 +35,15 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Alert, Button } from '@openlinker/ui';
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@openlinker/ui';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';
@@ -95,6 +103,9 @@ export interface OrderRoutingFacts {
 
 const NO_ROUTING_FACTS: OrderRoutingFacts = { shipped: false, blockReason: null, skipReason: null };
 
+/** The shop already has the order: sending it needs the operator's explicit take-over. */
+const MIRRORED_SKIP = 'mirrored-before-routing';
+
 /** `routing-refused` carrying unfulfillable lines: the order waits for stock. */
 function isWaitingForStock(result: SendOrderToPackingResult): boolean {
   return (
@@ -115,6 +126,7 @@ export function OrderFulfillmentTasksPanel({
   const sendToPacking = useSendToPackingMutation();
   // The last answer for THIS order; the panel is keyed per order by its caller.
   const [sent, setSent] = useState<SendOrderToPackingResult | null>(null);
+  const [takeOverOpen, setTakeOverOpen] = useState(false);
   const query = useOrderFulfillmentTasksQuery(internalOrderId);
   // The 409 contract, the busy/pending state and the dialog submit all live in
   // the runner (#3257) — this panel was one of the two copies it replaced.
@@ -171,7 +183,15 @@ export function OrderFulfillmentTasksPanel({
     }
     if (routing.skipReason !== null && sent === null) {
       const skipCopy = send.skip as Record<string, string | undefined>;
-      return <p className="text-muted">{skipCopy[routing.skipReason] ?? copy.empty}</p>;
+      const text = <p className="text-muted">{skipCopy[routing.skipReason] ?? copy.empty}</p>;
+      return routing.skipReason === MIRRORED_SKIP ? (
+        <div className="send-to-packing">
+          {text}
+          {renderTakeOver()}
+        </div>
+      ) : (
+        text
+      );
     }
 
     const reason = ownShopSkip
@@ -193,7 +213,7 @@ export function OrderFulfillmentTasksPanel({
               disabled={write.demoReadOnly || sendToPacking.isPending}
               aria-busy={sendToPacking.isPending || undefined}
               onClick={() => {
-                sendToPacking.mutate(internalOrderId, { onSuccess: setSent });
+                sendToPacking.mutate({ internalOrderId }, { onSuccess: setSent });
               }}
             >
               {sendToPacking.isPending ? send.pending : send.action}
@@ -241,9 +261,75 @@ export function OrderFulfillmentTasksPanel({
             ? byReason(send.refused as Record<string, string | undefined>)
             : send.failed;
     return (
-      <p className="text-muted" role="status">
-        {text}
-      </p>
+      <>
+        <p className="text-muted" role="status">
+          {text}
+        </p>
+        {result.outcome === 'skipped' && result.reason === MIRRORED_SKIP ? renderTakeOver() : null}
+      </>
+    );
+  }
+
+  /**
+   * The shop already has this order. Sending it anyway is the operator's call,
+   * made in a confirm that says what they take on: not packing it in the shop.
+   */
+  function renderTakeOver(): ReactElement | null {
+    if (!write.visible) return null;
+    return (
+      <>
+        <div className="send-to-packing__action">
+          <Button
+            tone="secondary"
+            disabled={write.demoReadOnly || sendToPacking.isPending}
+            onClick={() => {
+              setTakeOverOpen(true);
+            }}
+          >
+            {send.takeOver}
+          </Button>
+        </div>
+        <Dialog open={takeOverOpen} onOpenChange={setTakeOverOpen}>
+          <DialogContent className="order-hold-dialog">
+            <DialogTitle>{send.takeOverTitle}</DialogTitle>
+            <DialogDescription>{send.takeOverBody}</DialogDescription>
+            {sendToPacking.isError ? (
+              <p className="send-to-packing__msg send-to-packing__msg--error" role="alert">
+                {send.failed}
+              </p>
+            ) : null}
+            <DialogFooter>
+              <Button
+                type="button"
+                tone="secondary"
+                onClick={() => {
+                  setTakeOverOpen(false);
+                }}
+              >
+                {send.takeOverCancel}
+              </Button>
+              <Button
+                tone="primary"
+                disabled={sendToPacking.isPending}
+                aria-busy={sendToPacking.isPending || undefined}
+                onClick={() => {
+                  sendToPacking.mutate(
+                    { internalOrderId, takeOverFromShop: true },
+                    {
+                      onSuccess: (result) => {
+                        setSent(result);
+                        setTakeOverOpen(false);
+                      },
+                    }
+                  );
+                }}
+              >
+                {sendToPacking.isPending ? send.pending : send.takeOverConfirm}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 
@@ -286,7 +372,9 @@ export function OrderFulfillmentTasksPanel({
       return renderNotOnBench();
     }
 
-    const location = tasks[0]?.locationName ?? null;
+    const location =
+      (sent?.outcome === 'routed' ? sent.locationNames?.join(', ') : undefined) ||
+      (tasks[0]?.locationName ?? null);
     return (
       <>
         {sent?.outcome === 'routed' || sent?.outcome === 'already-routed' ? (

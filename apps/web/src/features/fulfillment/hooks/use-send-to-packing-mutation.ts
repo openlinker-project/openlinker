@@ -12,16 +12,23 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { ordersQueryKeys, type SendOrderToPackingResult } from '../../orders';
 import { fulfillmentQueryKeys } from '../api/fulfillment.query-keys';
 
+export interface SendToPackingVariables {
+  internalOrderId: string;
+  /** The operator takes over an order the shop already has. */
+  takeOverFromShop?: boolean;
+}
+
 export function useSendToPackingMutation(): UseMutationResult<
   SendOrderToPackingResult,
   Error,
-  string
+  SendToPackingVariables
 > {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (internalOrderId: string) => apiClient.orders.sendToPacking(internalOrderId),
+    mutationFn: ({ internalOrderId, takeOverFromShop }) =>
+      apiClient.orders.sendToPacking(internalOrderId, takeOverFromShop ? { takeOverFromShop } : {}),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all }),

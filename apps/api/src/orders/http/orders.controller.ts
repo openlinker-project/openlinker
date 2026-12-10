@@ -88,8 +88,6 @@ import {
   ORDER_HOLD_SERVICE_TOKEN,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   ORDER_ROUTING_RETRY_SERVICE_TOKEN,
-  ORDER_INGESTION_SERVICE_TOKEN,
-  type IOrderIngestionService,
   OrderAlreadyOnHoldError,
   OrderHoldContendedError,
   OrderHoldNotFoundError,
@@ -257,9 +255,14 @@ import { PaginatedOrdersResponseDto } from './dto/paginated-orders-response.dto'
 import { RetryOrderDestinationResponseDto } from './dto/retry-order-destination-response.dto';
 import { RetryOrderRoutingResponseDto } from './dto/retry-order-routing-response.dto';
 import {
+  SendOrderToPackingRequestDto,
   SendOrderToPackingResultDto,
   toSendOrderToPackingResultDto,
 } from './dto/send-order-to-packing.dto';
+import {
+  SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+  type ISendOrderToPackingService,
+} from '../application/interfaces/send-order-to-packing.service.interface';
 import { PlaceOrderHoldRequestDto } from './dto/place-order-hold-request.dto';
 import { MarkPreRolloutEraResponseDto } from './dto/mark-pre-rollout-era-response.dto';
 import { ReleaseOrderHoldRequestDto } from './dto/release-order-hold-request.dto';
@@ -503,8 +506,8 @@ export class OrdersController {
     private readonly provisioningResume: IOrderProvisioningResumeService,
     @Inject(ORDER_ROUTING_RETRY_SERVICE_TOKEN)
     private readonly routingRetry: IOrderRoutingRetryService,
-    @Inject(ORDER_INGESTION_SERVICE_TOKEN)
-    private readonly orderIngestion: IOrderIngestionService,
+    @Inject(SEND_ORDER_TO_PACKING_SERVICE_TOKEN)
+    private readonly sendToPackingService: ISendOrderToPackingService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
     private readonly salesDocumentView: ISalesDocumentViewService,
     // #2855 — test-fixture-only writes, never called against real order data.
@@ -1309,9 +1312,12 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async sendToPacking(
-    @Param('internalOrderId') internalOrderId: string
+    @Param('internalOrderId') internalOrderId: string,
+    @Body() body: SendOrderToPackingRequestDto = {}
   ): Promise<SendOrderToPackingResultDto> {
-    const result = await this.orderIngestion.sendOrderToPacking(internalOrderId);
+    const result = await this.sendToPackingService.send(internalOrderId, {
+      takeOverFromShop: body?.takeOverFromShop === true,
+    });
     if (result.status === 'order-not-found') throw orderNotFound(internalOrderId);
     return toSendOrderToPackingResultDto(internalOrderId, result);
   }

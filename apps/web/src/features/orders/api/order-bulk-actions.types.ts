@@ -121,6 +121,8 @@ export interface SendOrderToPackingResult {
   reason?: string;
   detail?: string | null;
   workIds?: string[];
+  /** Where a `routed` order's work went; empty when no location could be read. */
+  locationNames?: string[];
 }
 
 export interface BulkSendOrdersToPackingResult {

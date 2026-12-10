@@ -5580,7 +5580,15 @@ describe('OrderIngestionService', () => {
       connections.list.mockResolvedValue([routerConnection] as never);
       resolveRouterMock.mockResolvedValue(router as never);
       orderRecordService.getOrderRecord.mockResolvedValue(readyRecord() as never);
+      (reservationService as unknown as { promoteToPublishedForOrder: jest.Mock })
+        .promoteToPublishedForOrder = jest
+        .fn()
+        .mockResolvedValue({ promoted: 0, heldOrderLineIds: [] });
     });
+
+    const promote = (): jest.Mock =>
+      (reservationService as unknown as { promoteToPublishedForOrder: jest.Mock })
+        .promoteToPublishedForOrder;
 
     it('should route an order that was never routed through the same commit ingestion uses', async () => {
       routingCommit.route.mockResolvedValue({
@@ -5607,6 +5615,70 @@ describe('OrderIngestionService', () => {
       );
       // Never mirrored: a send-to-packing is not an ingestion.
       expect(orderSyncService.syncOrder).not.toHaveBeenCalled();
+    });
+
+    it('should hold the order\'s stock as promised before routing it', async () => {
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await service.sendOrderToPacking('ol_order_74');
+
+      expect(reservationService.reserveForOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ atpEffect: 'published' })
+      );
+      expect(promote()).toHaveBeenCalledWith('ol_order_74');
+      expect(reservationService.reserveForOrder.mock.invocationCallOrder[0]).toBeLessThan(
+        routingCommit.route.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('should not hold a line twice when it already holds, even on another position', async () => {
+      promote().mockResolvedValue({ promoted: 1, heldOrderLineIds: ['line-1'] });
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await service.sendOrderToPacking('ol_order_74');
+
+      expect(reservationService.reserveForOrder).not.toHaveBeenCalled();
+    });
+
+    it('should still route, and reserve nothing, when promoting the holds fails', async () => {
+      promote().mockRejectedValue(new Error('db down'));
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await expect(service.sendOrderToPacking('ol_order_74')).resolves.toEqual({
+        status: 'routed',
+        workIds: ['w-1'],
+      });
+      expect(reservationService.reserveForOrder).not.toHaveBeenCalled();
+    });
+
+    it('should route an order the shop already has only when the operator takes it over', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue(
+        readyRecord({
+          syncStatus: [{ connectionId: 'dest-1', status: 'synced', externalOrderId: '9' }],
+        }) as never
+      );
+      routingCommit.route.mockResolvedValue({
+        status: 'routed',
+        decisionId: 'dec-1',
+        works: [{ workId: 'w-1', assignedConnectionId: 'conn-oms' }],
+      });
+
+      await expect(
+        service.sendOrderToPacking('ol_order_74', { takeOverFromShop: true })
+      ).resolves.toEqual({ status: 'routed', workIds: ['w-1'] });
+      expect(routingCommit.route).toHaveBeenCalledTimes(1);
     });
 
     it('should report already-routed and create nothing when the order already has work', async () => {
@@ -5650,6 +5722,7 @@ describe('OrderIngestionService', () => {
         reason: 'mirrored-before-routing',
       });
       expect(routingCommit.route).not.toHaveBeenCalled();
+      expect(promote()).not.toHaveBeenCalled();
       expect(orderRecordService.markFulfillmentRoutingSkip).toHaveBeenCalledWith(
         'ol_order_74',
         'mirrored-before-routing'

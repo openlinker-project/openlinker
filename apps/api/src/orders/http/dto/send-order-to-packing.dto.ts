@@ -8,7 +8,8 @@
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { SendOrderToPackingResult } from '@openlinker/core/orders';
+import { IsBoolean, IsOptional } from 'class-validator';
+import type { SendOrderToPackingOutcome as SendOrderToPackingServiceOutcome } from '../../application/interfaces/send-order-to-packing.service.interface';
 
 export const SendOrderToPackingOutcomeValues = [
   'routed',
@@ -21,6 +22,17 @@ export const SendOrderToPackingOutcomeValues = [
 ] as const;
 
 export type SendOrderToPackingOutcome = (typeof SendOrderToPackingOutcomeValues)[number];
+
+export class SendOrderToPackingRequestDto {
+  @ApiPropertyOptional({
+    description:
+      'The operator will not pack this order in the shop that already has it. Lifts only the ' +
+      '`mirrored-before-routing` skip; every other skip and refusal still applies.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  takeOverFromShop?: boolean;
+}
 
 export class SendOrderToPackingResultDto {
   @ApiProperty() orderId!: string;
@@ -49,6 +61,12 @@ export class SendOrderToPackingResultDto {
 
   @ApiPropertyOptional({ type: [String], description: 'Created fulfilment work ids, for `routed`.' })
   workIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Names of the locations the work went to, for `routed`; empty when none could be read.',
+  })
+  locationNames?: string[];
 }
 
 export class BulkSendOrdersToPackingResponseDto {
@@ -65,11 +83,16 @@ export class BulkSendOrdersToPackingResponseDto {
 
 export function toSendOrderToPackingResultDto(
   orderId: string,
-  result: SendOrderToPackingResult
+  result: SendOrderToPackingServiceOutcome
 ): SendOrderToPackingResultDto {
   switch (result.status) {
     case 'routed':
-      return { orderId, outcome: 'routed', workIds: [...result.workIds] };
+      return {
+        orderId,
+        outcome: 'routed',
+        workIds: [...result.workIds],
+        locationNames: [...result.locationNames],
+      };
     case 'already-routed':
       return { orderId, outcome: 'already-routed' };
     case 'held':

@@ -20,6 +20,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
+import { SEND_ORDER_TO_PACKING_SERVICE_TOKEN } from '../application/interfaces/send-order-to-packing.service.interface';
 import {
   ORDER_RECORD_REPOSITORY_TOKEN,
   ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
@@ -35,7 +36,6 @@ import {
   ORDER_HOLD_SERVICE_TOKEN,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   ORDER_ROUTING_RETRY_SERVICE_TOKEN,
-  ORDER_INGESTION_SERVICE_TOKEN,
   OrderAlreadyOnHoldError,
   HoldAlreadyReleasedError,
   HoldReleaseNoteRequiredError,
@@ -110,7 +110,7 @@ describe('OrdersController', () => {
   let holdService: jest.Mocked<IOrderHoldService>;
   let provisioningResume: jest.Mocked<IOrderProvisioningResumeService>;
   let routingRetry: { retryRouting: jest.Mock; rerouteHeldOrdersForVariant: jest.Mock };
-  const mockOrderIngestion = { sendOrderToPacking: jest.fn() };
+  const mockSendToPacking = { send: jest.fn() };
   let salesDocumentView: jest.Mocked<ISalesDocumentViewService>;
   let testFixtureService: jest.Mocked<IOrderTestFixtureService>;
   let fulfillmentWork: jest.Mocked<IFulfillmentWorkQueryService>;
@@ -374,8 +374,8 @@ describe('OrdersController', () => {
           useValue: mockRoutingRetry,
         },
         {
-          provide: ORDER_INGESTION_SERVICE_TOKEN,
-          useValue: mockOrderIngestion,
+          provide: SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+          useValue: mockSendToPacking,
         },
         {
           provide: DELIVERY_RIDER_SERVICE_TOKEN,
@@ -3246,18 +3246,35 @@ describe('OrdersController', () => {
 
   describe('sendToPacking (#4463)', () => {
     it('should return the outcome as a 200 body', async () => {
-      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({ status: 'routed', workIds: ['w1'] });
+      mockSendToPacking.send.mockResolvedValue({
+        status: 'routed',
+        workIds: ['w1'],
+        locationNames: ['Main warehouse'],
+      });
 
       await expect(controller.sendToPacking('ol_order_001')).resolves.toEqual({
         orderId: 'ol_order_001',
         outcome: 'routed',
         workIds: ['w1'],
+        locationNames: ['Main warehouse'],
       });
-      expect(mockOrderIngestion.sendOrderToPacking).toHaveBeenCalledWith('ol_order_001');
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: false,
+      });
+    });
+
+    it('should pass the operator\'s take-over of a shop order through', async () => {
+      mockSendToPacking.send.mockResolvedValue({ status: 'already-routed' });
+
+      await controller.sendToPacking('ol_order_001', { takeOverFromShop: true });
+
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: true,
+      });
     });
 
     it('should answer a refusal with its reason, not an error', async () => {
-      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({
+      mockSendToPacking.send.mockResolvedValue({
         status: 'refused',
         reason: 'order-shipped',
       });
@@ -3270,7 +3287,7 @@ describe('OrdersController', () => {
     });
 
     it('should answer 404 for an unknown order', async () => {
-      mockOrderIngestion.sendOrderToPacking.mockResolvedValue({ status: 'order-not-found' });
+      mockSendToPacking.send.mockResolvedValue({ status: 'order-not-found' });
 
       await expect(controller.sendToPacking('ol_order_001')).rejects.toBeInstanceOf(
         NotFoundException

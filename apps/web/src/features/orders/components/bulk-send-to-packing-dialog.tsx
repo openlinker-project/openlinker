@@ -69,7 +69,12 @@ export function BulkSendToPackingDialog({
     const reasonText = row.reason ? (details[row.reason] ?? row.reason) : null;
     switch (row.outcome) {
       case 'routed':
-        return { orderId: row.orderId, tone: 'success', label: COPY.rows.routed };
+        return {
+          orderId: row.orderId,
+          tone: 'success',
+          label: COPY.rows.routed,
+          detail: row.locationNames && row.locationNames.length > 0 ? row.locationNames.join(', ') : null,
+        };
       case 'already-routed':
         return {
           orderId: row.orderId,

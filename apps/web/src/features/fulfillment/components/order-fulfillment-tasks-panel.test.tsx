@@ -721,7 +721,7 @@ describe('OrderFulfillmentTasksPanel - send to packing (#4463)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Send to packing' }));
 
-    expect(sendToPacking).toHaveBeenCalledWith(ORDER_ID);
+    expect(sendToPacking).toHaveBeenCalledWith(ORDER_ID, {});
     expect(await screen.findByText(/Sent to packing at Main warehouse\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the pack bench' })).toHaveAttribute('href', '/bench');
   });
@@ -764,6 +764,43 @@ describe('OrderFulfillmentTasksPanel - send to packing (#4463)', () => {
     expect(
       await screen.findByText('You do not pack this order here: another system ships it.')
     ).toBeInTheDocument();
+  });
+
+  it('should let the operator take over an order the shop already has, after a confirm', async () => {
+    const sendToPacking = vi
+      .fn()
+      .mockResolvedValueOnce({
+        orderId: ORDER_ID,
+        outcome: 'skipped',
+        reason: 'mirrored-before-routing',
+      })
+      .mockResolvedValueOnce({ orderId: ORDER_ID, outcome: 'routed', workIds: ['w1'] });
+    renderPanel([], { sendToPacking });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Send to packing' }));
+    expect(
+      await screen.findByText('Not sent: this order is already in your shop, so it is packed there.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Send it anyway' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('do not pack it in the shop');
+    await user.click(within(dialog).getByRole('button', { name: 'Send to packing' }));
+
+    await waitFor(() => {
+      expect(sendToPacking).toHaveBeenLastCalledWith(ORDER_ID, { takeOverFromShop: true });
+    });
+    expect(await screen.findByText(/Sent to packing/)).toBeInTheDocument();
+  });
+
+  it('should offer the take-over for a skip recorded at ingestion', async () => {
+    renderPanel([], {
+      routing: { shipped: false, blockReason: null, skipReason: 'mirrored-before-routing' },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Send it anyway' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
   });
 
   it('should offer no button for an order that already shipped', async () => {

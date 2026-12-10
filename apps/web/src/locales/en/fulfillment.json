@@ -212,6 +212,11 @@
         "shipped-by-other-system": "You do not pack this order here: another system ships it.",
         "source-fulfilled": "You do not pack this order here: the sales channel ships it."
       },
+      "takeOver": "Send it anyway",
+      "takeOverBody": "Your shop already has this order. If you send it to packing in OpenLinker, do not pack it in the shop, or the parcel goes out twice.",
+      "takeOverCancel": "Back",
+      "takeOverConfirm": "Send to packing",
+      "takeOverTitle": "Send an order your shop already has to packing?",
       "waitingForRouting": "This order is waiting in OpenLinker for a warehouse, so it is not here yet.",
       "waitingForStock": "The warehouse is missing stock for this order. It goes to packing on its own once the stock arrives.",
       "waitingForStockTitle": "Waiting for stock"

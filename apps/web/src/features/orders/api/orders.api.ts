@@ -99,7 +99,10 @@ export interface OrdersApi {
    * Route an order that never reached the pack bench, through the same path
    * ingestion uses (#4463). Every outcome is a 200 body naming what happened.
    */
-  sendToPacking: (internalOrderId: string) => Promise<SendOrderToPackingResult>;
+  sendToPacking: (
+    internalOrderId: string,
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<SendOrderToPackingResult>;
   /** The same, for many orders; per-row outcomes, never all-or-nothing (#4463). */
   bulkSendToPacking: (orderIds: string[]) => Promise<BulkSendOrdersToPackingResult>;
   /** Queue the payment writes again for these orders (#3963). */
@@ -443,10 +446,10 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         { method: 'POST' },
       );
     },
-    sendToPacking(internalOrderId): Promise<SendOrderToPackingResult> {
+    sendToPacking(internalOrderId, options = {}): Promise<SendOrderToPackingResult> {
       return request<SendOrderToPackingResult>(
         `/orders/${encodeURIComponent(internalOrderId)}/send-to-packing`,
-        { method: 'POST' },
+        { method: 'POST', body: JSON.stringify(options) },
       );
     },
     bulkSendToPacking(orderIds): Promise<BulkSendOrdersToPackingResult> {

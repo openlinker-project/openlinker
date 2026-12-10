@@ -470,6 +470,7 @@ export {
   OrderImportPageResult,
   SendOrderToPackingRefusal,
   SendOrderToPackingResult,
+  SendOrderToPackingOptions,
   SendOrderToPackingRefusalValues,
 } from './application/interfaces/order-ingestion.service.interface';
 

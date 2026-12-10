@@ -53,7 +53,7 @@ describe('BulkSendToPackingDialog (#4463)', () => {
         notFound: 0,
         failed: 0,
         results: [
-          { orderId: 'a', outcome: 'routed', workIds: ['w1'] },
+          { orderId: 'a', outcome: 'routed', workIds: ['w1'], locationNames: ['Main warehouse'] },
           { orderId: 'b', outcome: 'already-routed' },
           {
             orderId: 'c',
@@ -76,6 +76,7 @@ describe('BulkSendToPackingDialog (#4463)', () => {
     const results = await screen.findByTestId('orders-bulk-packing-results');
     expect(screen.getAllByTestId('orders-bulk-result-row')).toHaveLength(4);
     expect(results).toHaveTextContent('Sent');
+    expect(results).toHaveTextContent('Main warehouse');
     expect(results).toHaveTextContent('Already waiting');
     expect(results).toHaveTextContent('Waiting for stock');
     expect(results).toHaveTextContent('Already shipped');

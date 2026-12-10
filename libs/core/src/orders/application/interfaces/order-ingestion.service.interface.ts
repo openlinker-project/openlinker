@@ -75,6 +75,15 @@ export type SendOrderToPackingResult =
   | { readonly status: 'refused'; readonly reason: SendOrderToPackingRefusal }
   | { readonly status: 'order-not-found' };
 
+export interface SendOrderToPackingOptions {
+  /**
+   * The operator confirms they will not pack this order in the shop that
+   * already has it (#4463). Lifts ONLY the `mirrored-before-routing` skip, the
+   * guard against a second shipment: every other skip and refusal still applies.
+   */
+  readonly takeOverFromShop?: boolean;
+}
+
 export interface IOrderIngestionService {
   /**
    * Re-run the SAME routing path ingestion runs, for an order that was already
@@ -83,7 +92,10 @@ export interface IOrderIngestionService {
    * mirrors the order to destinations; an order routing does not take stays
    * where it is. Never throws for a modelled outcome.
    */
-  sendOrderToPacking(internalOrderId: string): Promise<SendOrderToPackingResult>;
+  sendOrderToPacking(
+    internalOrderId: string,
+    options?: SendOrderToPackingOptions
+  ): Promise<SendOrderToPackingResult>;
 
 
   /**

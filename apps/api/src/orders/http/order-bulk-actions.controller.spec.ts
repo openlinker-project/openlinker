@@ -7,7 +7,8 @@ import 'reflect-metadata';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { BadRequestException } from '@nestjs/common';
-import type { IOrderIngestionService, IOrderRecordService } from '@openlinker/core/orders';
+import type { IOrderRecordService } from '@openlinker/core/orders';
+import type { ISendOrderToPackingService } from '../application/interfaces/send-order-to-packing.service.interface';
 import {
   OrderCancellationNotFoundError,
   OrderCancellationRefusedError,
@@ -36,17 +37,17 @@ const cancelled = (overrides: Partial<CancelOrderResult> = {}): CancelOrderResul
 describe('OrderBulkActionsController (#3545)', () => {
   let cancellation: { cancelOrder: jest.Mock };
   let records: { getOrderRecord: jest.Mock; markBuyerNoteRead: jest.Mock };
-  let ingestion: { sendOrderToPacking: jest.Mock };
+  let ingestion: { send: jest.Mock };
   let controller: OrderBulkActionsController;
 
   beforeEach(() => {
     cancellation = { cancelOrder: jest.fn() };
     records = { getOrderRecord: jest.fn(), markBuyerNoteRead: jest.fn() };
-    ingestion = { sendOrderToPacking: jest.fn() };
+    ingestion = { send: jest.fn() };
     controller = new OrderBulkActionsController(
       cancellation as unknown as IOrderCancellationService,
       records as unknown as IOrderRecordService,
-      ingestion as unknown as IOrderIngestionService
+      ingestion as unknown as ISendOrderToPackingService
     );
   });
 
@@ -238,8 +239,8 @@ describe('OrderBulkActionsController (#3545)', () => {
 
   describe('bulkSendToPacking (#4463)', () => {
     it('should report each order\'s outcome and keep going after a throwing row', async () => {
-      ingestion.sendOrderToPacking
-        .mockResolvedValueOnce({ status: 'routed', workIds: ['w1'] })
+      ingestion.send
+        .mockResolvedValueOnce({ status: 'routed', workIds: ['w1'], locationNames: ['Main warehouse'] })
         .mockResolvedValueOnce({ status: 'already-routed' })
         .mockResolvedValueOnce({
           status: 'held',
@@ -255,7 +256,7 @@ describe('OrderBulkActionsController (#3545)', () => {
       });
 
       expect(res.results).toEqual([
-        { orderId: 'a', outcome: 'routed', workIds: ['w1'] },
+        { orderId: 'a', outcome: 'routed', workIds: ['w1'], locationNames: ['Main warehouse'] },
         { orderId: 'b', outcome: 'already-routed' },
         {
           orderId: 'c',
@@ -278,7 +279,7 @@ describe('OrderBulkActionsController (#3545)', () => {
         notFound: 1,
         failed: 1,
       });
-      expect(ingestion.sendOrderToPacking).toHaveBeenCalledTimes(7);
+      expect(ingestion.send).toHaveBeenCalledTimes(7);
     });
   });
 

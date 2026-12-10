@@ -216,6 +216,11 @@
         "shipped-by-other-system": "Tego zamówienia nie pakujesz tutaj: wysyła je inny system.",
         "source-fulfilled": "Tego zamówienia nie pakujesz tutaj: wysyła je kanał sprzedaży."
       },
+      "takeOver": "Przekaż mimo to",
+      "takeOverBody": "Twój sklep ma już to zamówienie. Jeśli przekażesz je do pakowania w OpenLinkerze, nie pakuj go w sklepie, bo paczka wyjdzie dwa razy.",
+      "takeOverCancel": "Wróć",
+      "takeOverConfirm": "Przekaż do pakowania",
+      "takeOverTitle": "Przekazać do pakowania zamówienie, które jest już w sklepie?",
       "waitingForRouting": "Zamówienie czeka w OpenLinkerze na wybór magazynu, więc go tu jeszcze nie ma.",
       "waitingForStock": "W magazynie brakuje towaru do tego zamówienia. Gdy towar dojdzie, zamówienie samo trafi do pakowania.",
       "waitingForStockTitle": "Czeka na towar"

@@ -15,12 +15,11 @@
 import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Logger } from '@openlinker/shared/logging';
+import { ORDER_RECORD_SERVICE_TOKEN, type IOrderRecordService } from '@openlinker/core/orders';
 import {
-  ORDER_INGESTION_SERVICE_TOKEN,
-  ORDER_RECORD_SERVICE_TOKEN,
-  type IOrderIngestionService,
-  type IOrderRecordService,
-} from '@openlinker/core/orders';
+  SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+  type ISendOrderToPackingService,
+} from '../application/interfaces/send-order-to-packing.service.interface';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
@@ -96,8 +95,8 @@ export class OrderBulkActionsController {
     private readonly orderCancellation: IOrderCancellationService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orderRecordService: IOrderRecordService,
-    @Inject(ORDER_INGESTION_SERVICE_TOKEN)
-    private readonly orderIngestion: IOrderIngestionService
+    @Inject(SEND_ORDER_TO_PACKING_SERVICE_TOKEN)
+    private readonly sendToPacking: ISendOrderToPackingService
   ) {}
 
   @Roles('admin', 'operator')
@@ -139,7 +138,7 @@ export class OrderBulkActionsController {
     try {
       return toSendOrderToPackingResultDto(
         orderId,
-        await this.orderIngestion.sendOrderToPacking(orderId)
+        await this.sendToPacking.send(orderId)
       );
     } catch (error) {
       return {

@@ -70,6 +70,7 @@ import type {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingOptions,
   SendOrderToPackingResult,
 } from '../interfaces/order-ingestion.service.interface';
 import {
@@ -1705,7 +1706,10 @@ export class OrderIngestionService implements IOrderIngestionService {
    * answers `indeterminate`, which follows today's path, stamps the hold the way
    * it was stamped before #3480, and leaves a persisted skip reason untouched.
    */
-  async sendOrderToPacking(internalOrderId: string): Promise<SendOrderToPackingResult> {
+  async sendOrderToPacking(
+    internalOrderId: string,
+    options: SendOrderToPackingOptions = {}
+  ): Promise<SendOrderToPackingResult> {
     const record = await this.orderRecordService.getOrderRecord(internalOrderId);
     if (record === null) return { status: 'order-not-found' };
     if (record.isCancelled) return { status: 'refused', reason: 'order-cancelled' };
@@ -1720,11 +1724,13 @@ export class OrderIngestionService implements IOrderIngestionService {
     // The same inputs ingestion resolves the target from, read from the stored
     // record instead of the incoming order: `syncStatus` says whether a product
     // master already has the order, which is what keeps this from shipping it twice.
+    const fulfillmentRouting = this.memoizeFulfillmentRouting(order, connectionId);
     const target = await this.resolveRoutingTarget(
       order.id,
       connectionId,
-      this.memoizeFulfillmentRouting(order, connectionId),
-      isOrderMirroredBeforeRouting(record.syncStatus),
+      fulfillmentRouting,
+      // The operator's explicit take-over lifts this one guard and no other.
+      isOrderMirroredBeforeRouting(record.syncStatus) && options.takeOverFromShop !== true,
       isOrderFulfilledBySource(order)
     );
 
@@ -1748,6 +1754,37 @@ export class OrderIngestionService implements IOrderIngestionService {
         const unreachable: never = target;
         throw new Error(`Unrecognised routing target: ${JSON.stringify(unreachable)}`);
       }
+    }
+
+    // OpenLinker now executes this order, so its holds must promise its units -
+    // BEFORE the intercept, for ingestion's reason: the intercept enqueues the
+    // sale decrement, and a hold created after it could outlive its own consume.
+    // Holds recorded at ingestion as `diagnostic` are promoted, and only lines
+    // that hold NOTHING get a new `published` hold: the reserve keys on the
+    // position, so a line held on a position that has since gone stale would
+    // otherwise be held twice. Both best-effort, as on ingestion.
+    let heldLineIds: ReadonlySet<string> | null = null;
+    try {
+      const promotion = await this.reservationService.promoteToPublishedForOrder(order.id);
+      heldLineIds = new Set(promotion.heldOrderLineIds);
+    } catch (error) {
+      this.logger.warn(
+        `Could not count the holds of order ${order.id} as promised after sending it to ` +
+          `packing: ${error instanceof Error ? error.name : 'UnknownError'}`
+      );
+    }
+    // Unknown which lines already hold: reserve nothing rather than risk a double hold.
+    if (heldLineIds !== null) {
+      const known = heldLineIds;
+      await this.reserveOrderInventory(
+        order,
+        record.physicalItems.filter((item) => !known.has(item.id)),
+        connectionId,
+        fulfillmentRouting,
+        false,
+        true,
+        false
+      );
     }
 
     const routing = await this.interceptFulfillmentRouting(
