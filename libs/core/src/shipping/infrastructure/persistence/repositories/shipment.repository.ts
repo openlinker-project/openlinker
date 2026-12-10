@@ -28,6 +28,7 @@ import {
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../application/types/shipment-status-sync.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
 import {
   toShipmentParcelRecord,
@@ -294,10 +295,16 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
   }
 
   async reopenGivenUpWaybillRelay(id: string): Promise<boolean> {
-    // A successful relay clears the failure count, so "claimed AND failures"
-    // is exactly the given-up row; a landed number is never reopened.
+    // The give-up bound, not `> 0`: the claim does not reset the count, so a
+    // relay IN FLIGHT after earlier failures, or a success whose best-effort
+    // reset did not land, is also "claimed with failures". Reopening either
+    // would release the claim and send the number twice (#1947).
     const result = await this.repository.update(
-      { id, waybillRelayedAt: Not(IsNull()), waybillRelayFailureCount: MoreThan(0) },
+      {
+        id,
+        waybillRelayedAt: Not(IsNull()),
+        waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
+      },
       { waybillRelayedAt: null },
     );
     return (result.affected ?? 0) > 0;
