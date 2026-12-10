@@ -3,8 +3,8 @@
  *
  * The Health tab's collapsible 7-day job history (#4530): what ran on this
  * connection and when, filtered by result (all, without an error, with one)
- * and by job type, ten rows at a time. Only the two first pages behind the
- * header counts load before it is opened.
+ * and by job type, ten rows at a time. Nothing loads until it is opened; the
+ * first page then brings the counts and the job-type list in one request.
  *
  * "With error" includes jobs a later run fixed - they show as done with their
  * error still behind the icon - because the point is to see when things went
@@ -28,19 +28,20 @@ export function ConnectionJobHistory({ connectionId }: { connectionId: string })
   const [result, setResult] = useState<ConnectionJobHistoryResult>('all');
   const [jobType, setJobType] = useState('');
   const query = useConnectionJobHistoryQuery(connectionId, result, jobType, opened);
-  // The header count and the "with error" hint show while closed, so these two first
-  // pages load with the panel; the filtered read shares the 'all' page's cache.
-  const totals = useConnectionJobHistoryQuery(connectionId, 'all', '', true);
-  const errorTotals = useConnectionJobHistoryQuery(connectionId, 'error', '', true);
 
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const total = query.data?.pages[0]?.total ?? 0;
+  // Offset paging over a live list can repeat a row when new jobs arrive
+  // between pages; one row per id keeps the table's keys unique.
+  const rows = [
+    ...new Map((query.data?.pages.flatMap((page) => page.items) ?? []).map((job) => [job.id, job])).values(),
+  ];
+  const first = query.data?.pages[0];
+  const total = first?.total ?? 0;
   // Listed by the name the operator reads, not by the code.
-  const jobTypes = [...(totals.data?.pages[0]?.jobTypes ?? [])].sort((a, b) =>
+  const jobTypes = [...(first?.jobTypes ?? [])].sort((a, b) =>
     jobTypeLabel(a).localeCompare(jobTypeLabel(b)),
   );
-  const allCount = totals.data?.pages[0]?.total;
-  const errorCount = errorTotals.data?.pages[0]?.total;
+  const allCount = first?.windowTotal ?? undefined;
+  const errorCount = first?.errorTotal ?? undefined;
 
   return (
     <Accordion
@@ -105,7 +106,7 @@ export function ConnectionJobHistory({ connectionId }: { connectionId: string })
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >
-            {interpolate(copy.history.more, { n: total - rows.length })}
+            {interpolate(copy.history.more, { n: Math.max(0, total - rows.length) })}
           </button>
         ) : null}
       </div>

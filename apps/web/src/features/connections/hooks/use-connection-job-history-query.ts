@@ -36,9 +36,10 @@ export function useConnectionJobHistoryQuery(
         offset: pageParam,
       }),
     initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
+    // Only the first page carries the total; later pages report null.
+    getNextPageParam: (_last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.items.length, 0);
-      return loaded < last.total ? loaded : undefined;
+      return loaded < (pages[0]?.total ?? 0) ? loaded : undefined;
     },
     // A filter change keeps the old rows on screen until the new ones arrive,
     // so the accordion does not collapse to a loader and jump.

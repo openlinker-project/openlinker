@@ -256,12 +256,21 @@ export interface ConnectionJobHistoryParams {
   offset: number;
 }
 
-/** One page of a connection's last-7-days job history (#4530). */
+/**
+ * One page of a connection's last-7-days job history (#4530). The counts and
+ * the type list are read once, for the first page; later pages carry null, so
+ * read them from `pages[0]`.
+ */
 export interface ConnectionJobHistory {
   items: RecentJobSummary[];
-  total: number;
+  /** Jobs matching the filter. */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
   /** Every job type the connection ran in the window. */
-  jobTypes: string[];
+  jobTypes: string[] | null;
   since: string;
 }
 

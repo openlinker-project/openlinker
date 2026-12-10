@@ -257,12 +257,14 @@ describe('ConnectionDiagnosticsPanel', () => {
       expect(screen.getByText('master.product.syncAll', { selector: 'code' })).toBeInTheDocument();
     });
 
-    it('should list the job history with its count and filter it by result', async () => {
+    it('should load nothing until opened, then list the job history with its count and filter it by result', async () => {
       const user = userEvent.setup();
       const getJobHistory = vi.fn().mockImplementation((_id: string, params: { result: string }) =>
         Promise.resolve({
           items: params.result === 'error' ? [job({ id: 'e', status: 'dead', lastError: AUTH })] : [job({ id: 'a' })],
           total: params.result === 'error' ? 1 : 12,
+          windowTotal: 12,
+          errorTotal: 1,
           jobTypes: ['master.product.syncAll'],
           since: '2026-12-02T12:00:00.000Z',
         }),
@@ -276,9 +278,11 @@ describe('ConnectionDiagnosticsPanel', () => {
       renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
 
       const summary = (await screen.findByText('Job history from the last 7 days')).closest('button')!;
-      expect(await within(summary).findByText('12')).toBeInTheDocument();
+      // A closed section costs no request.
+      expect(getJobHistory).not.toHaveBeenCalled();
 
       await user.click(summary);
+      expect(await within(summary).findByText('12')).toBeInTheDocument();
       expect(await screen.findByRole('button', { name: 'Show older (11)' })).toBeInTheDocument();
       await user.click(screen.getByRole('radio', { name: /With error/ }));
       expect(getJobHistory).toHaveBeenCalledWith('conn_1', expect.objectContaining({ result: 'error', offset: 0 }));
