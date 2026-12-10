@@ -1166,13 +1166,17 @@ export function OrderDetailPage(): ReactElement {
         <OrderProgressLine
           input={{
             placedAt: snapshot.placedAt ?? null,
-            paid: snapshot.paymentStatus === 'paid',
+            paymentStatus: snapshot.paymentStatus,
+            paymentMethod: order.paymentMethod,
             syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
             // #4455 — a destination the order does not apply to is not owed a copy.
             syncTotal: order.syncStatus.length - notApplicableDestinations.length,
             packedAt: order.packedAt ?? null,
-            dispatched: fulfillment === 'dispatched' || fulfillment === 'delivered',
-            delivered: fulfillment === 'delivered',
+            // #4542 - a return parcel must not move the order's own progress.
+            shipmentStatuses: (shipmentsQuery.data?.items ?? [])
+              .filter((s) => s.direction !== 'return')
+              .map((s) => s.status),
+            toPickupPoint: snapshot.pickupPoint !== undefined,
           }}
         />
         </section>
