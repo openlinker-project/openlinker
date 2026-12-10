@@ -332,4 +332,55 @@ describe('OrderProvisioningResumeService (#2341)', () => {
       });
     });
   });
+
+  describe('resumeOrdersAwaitingOffer (#4461)', () => {
+    const waiting = (id: string): OrderRecord =>
+      ({
+        internalOrderId: id,
+        sourceConnectionId: SOURCE_CONNECTION,
+        sourceEventId: `evt-${id}`,
+        mappingFailureReason: 'no mapping off-1',
+        syncStatus: [],
+      }) as unknown as OrderRecord;
+
+    const SCOPE = { connectionId: SOURCE_CONNECTION, externalOfferId: 'off-1' };
+    const repoWith = (find: jest.Mock): void => {
+      (orderRecordRepository as unknown as { findHeldByReasonCode: jest.Mock }).findHeldByReasonCode = find;
+    };
+
+    it('should read every waiting order on the offer, with no reason code in the filter', async () => {
+      const find = jest.fn().mockResolvedValue([waiting('ol_order_b')]);
+      repoWith(find);
+
+      const result = await service.resumeOrdersAwaitingOffer(SCOPE);
+
+      expect(find).toHaveBeenCalledWith(
+        { offerRefs: [{ connectionId: SOURCE_CONNECTION, externalId: 'off-1' }] },
+        { afterId: null, limit: 100 }
+      );
+      const filter = find.mock.calls[0][0] as Record<string, unknown>;
+      expect(filter).not.toHaveProperty('reasonCode');
+      // The offer is named directly; no variant-to-offer lookup as in the multipack release.
+      expect(identifierMapping.getExternalIds).not.toHaveBeenCalledWith('Offer', expect.anything());
+      expect(result).toEqual({ held: 1, enqueued: 1, notResumed: 0, truncated: false, scanFailed: false });
+    });
+
+    it('should skip the order the caller already re-drove', async () => {
+      repoWith(jest.fn().mockResolvedValue([waiting('ol_order_a'), waiting('ol_order_b')]));
+      const findById = orderRecordRepository.findById;
+
+      const result = await service.resumeOrdersAwaitingOffer({ ...SCOPE, excludeOrderId: 'ol_order_a' });
+
+      expect(result.held).toBe(1);
+      expect(findById).toHaveBeenCalledTimes(1);
+      expect(findById).toHaveBeenCalledWith('ol_order_b');
+    });
+
+    it('should report a scan failure as a result and never throw', async () => {
+      repoWith(jest.fn().mockRejectedValue(new Error('db down')));
+      await expect(service.resumeOrdersAwaitingOffer(SCOPE)).resolves.toEqual(
+        expect.objectContaining({ held: 0, scanFailed: true })
+      );
+    });
+  });
 });
