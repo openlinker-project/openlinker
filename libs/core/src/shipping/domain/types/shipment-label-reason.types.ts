@@ -27,8 +27,20 @@ export function isShipmentLabelReason(value: unknown): value is ShipmentLabelRea
  * Whether this shipment's dispatch/waybill/delivered events go to the order's
  * participants. A second parcel does not: the channel keeps the first number,
  * and a second "dispatched" would either overwrite it or repeat a status the
- * channel already has.
+ * channel already has. A superseded label does not either: its replacement's
+ * number is the one the channel should have.
  */
-export function relaysToParticipants(shipment: Pick<Shipment, 'labelReason'>): boolean {
-  return shipment.labelReason !== 'second-parcel';
+export function relaysToParticipants(
+  shipment: Pick<Shipment, 'labelReason' | 'supersededAt'>,
+): boolean {
+  return shipment.labelReason !== 'second-parcel' && !shipment.supersededAt;
+}
+
+/**
+ * Whether this shipment still counts for its order (#4467). A label a
+ * replacement took over from stays at the carrier but must not keep the order
+ * "in progress" or be offered as the order's active label.
+ */
+export function countsForOrder(shipment: Pick<Shipment, 'supersededAt'>): boolean {
+  return !shipment.supersededAt;
 }

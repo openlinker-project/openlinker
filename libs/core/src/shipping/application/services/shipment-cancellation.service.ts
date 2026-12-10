@@ -51,6 +51,7 @@ import type { IShipmentCancellationService } from '../interfaces/shipment-cancel
 import { IOrderFulfillmentProjectionService } from '../interfaces/order-fulfillment-projection.service.interface';
 import type { ShipmentCancellationResult } from '../../domain/types/shipment-cancellation.types';
 import { ShipmentCancellationNotSupportedException } from '../../domain/exceptions/shipment-cancellation-not-supported.exception';
+import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { ShipmentNotCancellableException } from '../../domain/exceptions/shipment-not-cancellable.exception';
 import { ShipmentNotFoundException } from '../../domain/exceptions/shipment-not-found.exception';
 import { isShipmentCanceller } from '../../domain/ports/capabilities/shipment-canceller.capability';
@@ -143,7 +144,14 @@ export class ShipmentCancellationService implements IShipmentCancellationService
         // carrier may or may not have voided it, so that doubt is recorded: a
         // reload must not present this label as a good one (#4334). Best effort,
         // because the original error is the answer the caller needs.
-        await this.markVoidInDoubt(shipmentId);
+        //
+        // #4467: a carrier that clearly said NO (a 4xx-class rejection - InPost
+        // refuses every cancel once a label exists) left the label exactly as it
+        // was, so nothing is in doubt; marking it would tell the operator not to
+        // trust a perfectly good label.
+        if (!isDefinitiveCarrierRefusal(error)) {
+          await this.markVoidInDoubt(shipmentId);
+        }
         throw error;
       }
     }
@@ -180,4 +188,15 @@ export class ShipmentCancellationService implements IShipmentCancellationService
       );
     }
   }
+}
+
+/**
+ * Whether a failed cancel is the carrier's clear "no" rather than an unknown
+ * outcome (#4467). Adapters raise a rejection for a 4xx-class answer and encode
+ * a 5xx or unknown status as `api.http-5NN` / `api.http-unknown`; timeouts and
+ * network failures are other exception types and stay in doubt.
+ */
+function isDefinitiveCarrierRefusal(error: unknown): boolean {
+  if (!(error instanceof ShippingProviderRejectionException)) return false;
+  return !/^api\.http-(5\d\d|unknown)$/.test(error.providerCode ?? '');
 }

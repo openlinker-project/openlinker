@@ -417,6 +417,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // a fully-populated `save` would otherwise write NULL with no complaint.
     entity.labelReason = input.labelReason ?? null;
     entity.replacesShipmentId = input.replacesShipmentId ?? null;
+    entity.supersededAt = null;
     // No relay failures at birth (#2073). The count is assigned EXPLICITLY
     // rather than left to the column default: `save` on a fully-populated
     // entity would otherwise emit `DEFAULT` for it, making the insert depend on
@@ -509,6 +510,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.replacesShipmentId !== undefined) {
       payload.replacesShipmentId = patch.replacesShipmentId;
     }
+    if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
     return payload;
   }
 
@@ -546,6 +548,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toCod(entity),
       isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
       entity.replacesShipmentId ?? null,
+      entity.supersededAt ?? null,
     );
   }
 

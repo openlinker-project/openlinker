@@ -39,6 +39,7 @@ export {
   ShipmentLabelReasonValues,
   isShipmentLabelReason,
   relaysToParticipants,
+  countsForOrder,
 } from './domain/types/shipment-label-reason.types';
 export type { ShipmentLabelReason } from './domain/types/shipment-label-reason.types';
 

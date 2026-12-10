@@ -205,6 +205,7 @@ export function GenerateLabelForm({
       (additional?.shipments ?? []).filter(
         (s) =>
           s.providerShipmentId !== null &&
+          !s.supersededAt &&
           (s.status === 'generated' || s.status === 'dispatched' || s.status === 'delivered'),
       ),
     [additional],
@@ -213,6 +214,9 @@ export function GenerateLabelForm({
     () => liveLabels.filter((s) => s.status === 'generated' || s.status === 'dispatched'),
     [liveLabels],
   );
+  // Set by "Buy anyway" after the carrier did not cancel the old label; read at
+  // submit time, so a ref rather than state.
+  const proceedIfNotCancelled = useRef(false);
   const [additionalChoice, setAdditionalChoice] = useState<AdditionalLabelChoice>(() => ({
     reason: 'second-parcel',
     replacesShipmentId: null,
@@ -550,6 +554,7 @@ export function GenerateLabelForm({
                   ? (additionalChoice.replacesShipmentId ?? undefined)
                   : undefined,
               connectionId: additionalChoice.connectionId || undefined,
+              ...(proceedIfNotCancelled.current ? { proceedIfNotCancelled: true } : {}),
             },
           }
         : {}),
@@ -624,6 +629,14 @@ export function GenerateLabelForm({
       : undefined;
   const oldLabelCancelled =
     mutation.error !== null && replacedNow !== undefined && replacedNow.status === 'cancelled';
+  // The carrier did not (or cannot) cancel the old label: offer to buy anyway.
+  const offerBuyAnyway =
+    additional !== undefined &&
+    additionalChoice.reason === 'replacement' &&
+    mutation.error instanceof ApiError &&
+    (mutation.error.code === 'REPLACEMENT_CANCEL_FAILED' ||
+      (mutation.error.code === 'ADDITIONAL_LABEL_REFUSED' &&
+        mutation.error.params.refusal === 'replacement-not-supported'));
   const submitLabel =
     additional === undefined
       ? copy.submit
@@ -719,6 +732,23 @@ export function GenerateLabelForm({
                   })}
                 </p>
               ) : null}
+              {offerBuyAnyway ? (
+                <div className="generate-label-form__buy-anyway">
+                  <p>{additionalCopy.buyAnywayBody}</p>
+                  <Button
+                    type="button"
+                    tone="secondary"
+                    className="button--sm"
+                    disabled={mutation.isPending}
+                    onClick={() => {
+                      proceedIfNotCancelled.current = true;
+                      void form.handleSubmit(onSubmit)();
+                    }}
+                  >
+                    {additionalCopy.buyAnyway}
+                  </Button>
+                </div>
+              ) : null}
               <StructuredErrorList errors={extractShippingFieldErrors(mutation.error)} />
               <ShippingTraceReference traceId={extractShippingTraceId(mutation.error)} />
             </Alert>
@@ -733,7 +763,10 @@ export function GenerateLabelForm({
             {additional !== undefined && liveLabels.length > 0 ? (
               <AdditionalLabelFields
                 value={additionalChoice}
-                onChange={setAdditionalChoice}
+                onChange={(next) => {
+                  proceedIfNotCancelled.current = false;
+                  setAdditionalChoice(next);
+                }}
                 labels={liveLabels}
                 replaceable={replaceableLabels}
                 carriers={additionalCarriers}

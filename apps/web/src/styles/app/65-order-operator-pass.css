@@ -617,3 +617,10 @@
   .order-labels__main { grid-row: span 2; }
   .order-labels__row .button { min-height: 44px; }
 }
+.generate-label-form__buy-anyway {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+.generate-label-form__buy-anyway p { margin: 0; }

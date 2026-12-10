@@ -12,6 +12,7 @@
  */
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDefined,
   IsEmail,
   IsEnum,
@@ -61,6 +62,14 @@ class AdditionalLabelDto {
   @IsOptional()
   @IsUUID()
   connectionId?: string;
+  @ApiPropertyOptional({
+    description:
+      'Replacement only: buy the new label even if the carrier does not cancel the old one. ' +
+      'The old label is then marked superseded and stays at the carrier.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  proceedIfNotCancelled?: boolean;
 }
 
 class ShipmentAddressDto {

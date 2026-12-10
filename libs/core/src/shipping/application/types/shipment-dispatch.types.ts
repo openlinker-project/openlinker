@@ -38,6 +38,13 @@ export interface AdditionalLabelRequest {
    * the label being replaced, or for a second parcel the routed one.
    */
   readonly connectionId?: string;
+  /**
+   * For a replacement: buy the new label even when the carrier does not cancel
+   * the old one (InPost refuses once a label exists; DPD cannot cancel at all).
+   * The old label is then marked superseded and stays at the carrier. Without
+   * it a refused cancel buys nothing and the caller is asked first.
+   */
+  readonly proceedIfNotCancelled?: boolean;
 }
 
 export type ShipmentDispatchInput = {

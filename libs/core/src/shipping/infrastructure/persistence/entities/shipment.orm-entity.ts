@@ -307,6 +307,11 @@ export class ShipmentOrmEntity {
   @Column({ type: 'text', nullable: true })
   replacesShipmentId!: string | null;
 
+  // When a replacement took over from this label while the carrier refused to
+  // cancel it (#4467). Plain `timestamp`, like every timestamp on this table.
+  @Column({ type: 'timestamp', nullable: true })
+  supersededAt!: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

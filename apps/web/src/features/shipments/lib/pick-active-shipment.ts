@@ -20,8 +20,14 @@ import type { Shipment } from '../api/shipments.types';
  */
 export function pickActiveShipment(items: readonly Shipment[] | null): Shipment | null {
   if (!items || items.length === 0) return null;
+  // #4467: a label a replacement took over from stays at the carrier but is not
+  // the order's active label any more.
   const nonTerminal = items.find(
-    (s) => s.status !== 'delivered' && s.status !== 'failed' && s.status !== 'cancelled',
+    (s) =>
+      !s.supersededAt &&
+      s.status !== 'delivered' &&
+      s.status !== 'failed' &&
+      s.status !== 'cancelled',
   );
   return nonTerminal ?? items[0];
 }

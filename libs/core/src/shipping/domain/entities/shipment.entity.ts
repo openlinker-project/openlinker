@@ -215,5 +215,9 @@ export class Shipment {
     // The shipment this one replaced (#4467), set only for a `replacement`.
     // Reference by value, like `fulfillmentWorkId`: the cancelled row stays.
     public readonly replacesShipmentId: string | null = null,
+    // When a replacement took over from this label although the carrier did not
+    // cancel it (#4467). The label still exists at the carrier, but it no
+    // longer counts for the order: not active, not relayed, not in the rollup.
+    public readonly supersededAt: Date | null = null,
   ) {}
 }

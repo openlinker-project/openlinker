@@ -148,4 +148,7 @@ export interface UpdateShipmentInput {
    * which must then carry THIS attempt's reason and link. `null` clears. */
   labelReason?: ShipmentLabelReason | null;
   replacesShipmentId?: string | null;
+  /** #4467: a replacement took over from this label without the carrier
+   * cancelling it. */
+  supersededAt?: Date | null;
 }

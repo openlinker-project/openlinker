@@ -7,7 +7,8 @@
  * parcel typically refuses; a network failure may be worth a retry.
  *
  * The old row may be flagged `voidInDoubtAt` by the cancellation service when
- * the carrier's answer is unknown.
+ * the carrier's answer is unknown. The caller may repeat the request with
+ * `proceedIfNotCancelled` to buy the new label anyway.
  *
  * @module libs/core/src/shipping/domain/exceptions
  */

@@ -65,7 +65,11 @@ export function OrderLabelsList({ shipments, canAdd, onAdd }: OrderLabelsListPro
 
   const meta = (shipment: Shipment): string => {
     const replacedBy = shipments.find((s) => s.replacesShipmentId === shipment.id);
-    if (replacedBy) return interpolate(copy.replacedBy, { number: short(numberOf(replacedBy)) });
+    if (replacedBy) {
+      return interpolate(shipment.supersededAt ? copy.replacedByNotCancelled : copy.replacedBy, {
+        number: short(numberOf(replacedBy)),
+      });
+    }
     if (shipment.labelReason === 'second-parcel') return copy.secondParcel;
     if (shipment.labelReason === 'replacement') {
       const replaced = shipment.replacesShipmentId ? byId.get(shipment.replacesShipmentId) : undefined;

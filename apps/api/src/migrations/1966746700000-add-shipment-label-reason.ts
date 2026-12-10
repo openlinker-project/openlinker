@@ -1,11 +1,15 @@
 /**
  * Additional labels for one order (#4467): `shipments.labelReason`,
- * `replacesShipmentId`.
+ * `replacesShipmentId`, `supersededAt`.
  *
  * `labelReason` says why a label was added after the order's first one
  * (`second-parcel` or `replacement`); `replacesShipmentId` points at the label a
  * replacement took over from. Both nullable and NOT backfilled: every existing
  * shipment is an order's ordinary label, which is what `NULL` means.
+ *
+ * `supersededAt` marks an OLD label that a replacement took over from while the
+ * carrier refused to cancel it (InPost refuses once a label exists): it stays
+ * at the carrier, but it no longer counts for the order.
  *
  * No foreign key on `replacesShipmentId`: a reference by value, like
  * `fulfillmentWorkId` - the cancelled row it names stays in the table.
@@ -25,13 +29,15 @@ export class AddShipmentLabelReason1966746700000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "shipments" ` +
         `ADD COLUMN "labelReason" character varying(32), ` +
-        `ADD COLUMN "replacesShipmentId" text`
+        `ADD COLUMN "replacesShipmentId" text, ` +
+        `ADD COLUMN "supersededAt" TIMESTAMP`
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `ALTER TABLE "shipments" DROP COLUMN "replacesShipmentId", DROP COLUMN "labelReason"`
+      `ALTER TABLE "shipments" ` +
+        `DROP COLUMN "supersededAt", DROP COLUMN "replacesShipmentId", DROP COLUMN "labelReason"`
     );
   }
 }

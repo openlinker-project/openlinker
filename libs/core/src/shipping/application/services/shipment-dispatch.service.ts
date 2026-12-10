@@ -71,6 +71,7 @@ import { isShipmentCanceller } from '../../domain/ports/capabilities/shipment-ca
 import { IShipmentCancellationService } from '../interfaces/shipment-cancellation.service.interface';
 import type { ShipmentStatus } from '../../domain/types/shipment-status.types';
 import {
+  countsForOrder,
   relaysToParticipants,
   type ShipmentLabelReason,
 } from '../../domain/types/shipment-label-reason.types';
@@ -120,6 +121,10 @@ interface AdditionalLabelPlan {
   readonly reason: ShipmentLabelReason;
   /** The label to cancel at the carrier before the new one is bought. */
   readonly replaced: Shipment | null;
+  /** The carrier of `replaced` can cancel labels at all. */
+  readonly replacedCancellable: boolean;
+  /** Buy the new label even when the old one is not cancelled. */
+  readonly proceedIfNotCancelled: boolean;
 }
 
 @Injectable()
@@ -363,7 +368,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     order: OrderRecord | null,
   ): Promise<ShipmentDispatchResult> {
     const labels = (await this.shipments.findByOrderId(input.orderId, 'outbound')).filter(
-      (s) => s.providerShipmentId !== null && LIVE_LABEL_STATUSES.has(s.status),
+      (s) =>
+        s.providerShipmentId !== null && LIVE_LABEL_STATUSES.has(s.status) && countsForOrder(s),
     );
     if (labels.length === 0) {
       throw new AdditionalLabelRefusedException(
@@ -374,6 +380,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     }
 
     let replaced: Shipment | null = null;
+    let replacedCancellable = false;
+    const proceedIfNotCancelled = request.proceedIfNotCancelled === true;
     if (request.reason === 'replacement') {
       replaced =
         labels.find(
@@ -388,13 +396,15 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         );
       }
       // Asked before anything is bought: the old label is cancelled FIRST, so a
-      // carrier that cannot cancel at all (DPD today) must refuse up front.
+      // carrier that cannot cancel at all (DPD today) refuses up front unless
+      // the caller already agreed to keep the old label at the carrier.
       const replacedAdapter =
         await this.integrations.getCapabilityAdapter<ShippingProviderManagerPort>(
           replaced.connectionId,
           SHIPPING_PROVIDER_MANAGER_CAPABILITY,
         );
-      if (!isShipmentCanceller(replacedAdapter)) {
+      replacedCancellable = isShipmentCanceller(replacedAdapter);
+      if (!replacedCancellable && !proceedIfNotCancelled) {
         throw new AdditionalLabelRefusedException(
           input.orderId,
           'replacement-not-supported',
@@ -417,19 +427,39 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       cod,
       providerServiceId,
       toOrderValue(order),
-      { reason: request.reason, replaced },
+      { reason: request.reason, replaced, replacedCancellable, proceedIfNotCancelled },
     );
     return { kind: 'dispatched', shipment };
   }
 
   /**
-   * Cancel the label a replacement takes over from (#4467). Anything but a
-   * confirmed cancellation stops the replacement before a new label is bought.
+   * Cancel the label a replacement takes over from (#4467). Answers whether the
+   * carrier cancelled it. A failed cancel stops the replacement before anything
+   * is bought, unless the caller agreed to keep the old label at the carrier -
+   * InPost refuses every cancel once a label exists, so that is the ordinary
+   * path there, not an edge.
    */
-  private async cancelReplacedLabel(orderId: string, replaced: Shipment): Promise<void> {
+  private async cancelReplacedLabel(
+    orderId: string,
+    plan: AdditionalLabelPlan & { readonly replaced: Shipment },
+  ): Promise<boolean> {
+    const { replaced } = plan;
+    if (!plan.replacedCancellable) {
+      // Only reachable with `proceedIfNotCancelled`: the refusal ran up front.
+      return false;
+    }
     try {
       await this.cancellation.cancel(replaced.id);
+      return true;
     } catch (error) {
+      if (plan.proceedIfNotCancelled) {
+        this.logger.warn(
+          `Replacement for order ${orderId}: label ${replaced.id} was not cancelled ` +
+            `(${error instanceof Error ? error.message : String(error)}); buying the new one ` +
+            'as the operator asked, the old one stays at the carrier',
+        );
+        return false;
+      }
       if (error instanceof ShipmentCancellationNotSupportedException) {
         throw new AdditionalLabelRefusedException(
           orderId,
@@ -443,6 +473,19 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       );
       throw new ReplacementCancelFailedException(orderId, replaced.id, message);
     }
+  }
+
+  /**
+   * The new label exists; if the carrier did not cancel the one it replaces,
+   * take that one out of the order (#4467). Only after the purchase: a failed
+   * new label must leave the old one counting.
+   */
+  private async markReplacedSuperseded(
+    additional: AdditionalLabelPlan | undefined,
+    replacedCancelled: boolean,
+  ): Promise<void> {
+    if (!additional?.replaced || replacedCancelled) return;
+    await this.shipments.update(additional.replaced.id, { supersededAt: new Date() });
   }
 
   /**
@@ -587,9 +630,9 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // #4467: everything that can refuse has refused by now, so cancelling the
     // old label is the first irreversible step - and a failed cancel stops here,
     // before anything is bought.
-    if (additional?.replaced) {
-      await this.cancelReplacedLabel(input.orderId, additional.replaced);
-    }
+    const replacedCancelled = additional?.replaced
+      ? await this.cancelReplacedLabel(input.orderId, { ...additional, replaced: additional.replaced })
+      : true;
 
     if (input.shippingMethod !== undefined && input.shippingMethod !== shippingMethod) {
       this.logger.log(
@@ -730,6 +773,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           //
           // The job is idempotent at its own dedupe key, so enqueuing here
           // cannot double-notify a shipment that already was.
+          await this.markReplacedSuperseded(additional, replacedCancelled);
           await this.enqueueDispatchNotification(adopted, processorConnectionId);
           return adopted;
         }
@@ -778,6 +822,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // poll backfill: a carrier already on the row is never overwritten.
         ...(shipment.carrier === null && result.carrier ? { carrier: result.carrier } : {}),
       });
+      await this.markReplacedSuperseded(additional, replacedCancelled);
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);
       await this.enqueueDispatchNotification(generated, processorConnectionId);

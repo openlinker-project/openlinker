@@ -654,6 +654,32 @@
     "title": "Awaiting mapping"
   },
   "generateLabelForm": {
+    "additional": {
+      "buyAnyway": "Buy the new one anyway",
+      "buyAnywayBody": "You can buy the new label anyway. The old one stays with the carrier and is marked replaced; cancel it in the carrier's panel if needed.",
+      "carrierLabel": "Carrier",
+      "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
+      "carrierSame": "{name} (same as label {number})",
+      "heading": "Add another label",
+      "oldCancelled": "The old label {number} is already cancelled. The order has no valid label now. Try again.",
+      "reasonLabel": "What this label is for",
+      "reasons": {
+        "replacement": "Replacement",
+        "second-parcel": "Second parcel"
+      },
+      "refused": {
+        "connection-not-a-carrier": "The selected connection does not issue labels.",
+        "no-existing-label": "The order has no label yet. Use “Generate label”.",
+        "replaced-label-not-found": "This label can no longer be replaced: it is cancelled or delivered.",
+        "replacement-not-supported": "This carrier does not let OpenLinker cancel labels."
+      },
+      "replaceTargetLabel": "Label to replace",
+      "replaceTargetOption": "{number} ({status})",
+      "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses, you are asked whether to buy the new one anyway.",
+      "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
+      "submitReplace": "Cancel old and generate new",
+      "submitSecond": "Generate label"
+    },
     "cancel": "Cancel",
     "cod": {
       "amountAria": "COD amount to collect",
@@ -752,31 +778,7 @@
       "width": "Width must be a positive integer"
     },
     "weight": "Weight (g)",
-    "weightFromRule": "Weight comes from the delivery rule - check it before buying the label.",
-    "additional": {
-      "heading": "Add another label",
-      "reasonLabel": "What this label is for",
-      "reasons": {
-        "second-parcel": "Second parcel",
-        "replacement": "Replacement"
-      },
-      "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
-      "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses to cancel, nothing is bought.",
-      "replaceTargetLabel": "Label to replace",
-      "replaceTargetOption": "{number} ({status})",
-      "carrierLabel": "Carrier",
-      "carrierSame": "{name} (same as label {number})",
-      "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
-      "submitSecond": "Generate label",
-      "submitReplace": "Cancel old and generate new",
-      "oldCancelled": "The old label {number} is already cancelled. The order has no valid label now. Try again.",
-      "refused": {
-        "no-existing-label": "The order has no label yet. Use “Generate label”.",
-        "replaced-label-not-found": "This label can no longer be replaced: it is cancelled or delivered.",
-        "replacement-not-supported": "This carrier does not let OpenLinker cancel labels. Choose “Second parcel” or cancel the label in the carrier's panel.",
-        "connection-not-a-carrier": "The selected connection does not issue labels."
-      }
-    }
+    "weightFromRule": "Weight comes from the delivery rule - check it before buying the label."
   },
   "handledInOpenLinker": {
     "assignedUnknown": "Assigned",
@@ -2490,6 +2492,19 @@
       "pickupPoint": "Pickup point",
       "tracking": "Tracking"
     },
+    "labels": {
+      "addButton": "Add another label",
+      "addPrompt": "Second parcel or a replacement?",
+      "download": "PDF",
+      "downloadAria": "Download label {number}",
+      "downloadFailed": "Could not download the label file",
+      "first": "First parcel",
+      "listTitle": "Labels of this order",
+      "replacedBy": "Replaced by {number}",
+      "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
+      "replacement": "Replacement for {number}",
+      "secondParcel": "Second parcel · number kept in OpenLinker only"
+    },
     "loadError": {
       "retry": "Retry",
       "title": "Could not load shipment"
@@ -2521,19 +2536,7 @@
       "title": "OpenLinker can ship this",
       "unmapped": "This delivery method isn't mapped to a carrier yet. Map it to {carrier} and OpenLinker will generate the label for this and future orders on this method."
     },
-    "title": "Shipment",
-    "labels": {
-      "addPrompt": "Second parcel or a replacement?",
-      "addButton": "Add another label",
-      "listTitle": "Labels of this order",
-      "first": "First parcel",
-      "secondParcel": "Second parcel · number kept in OpenLinker only",
-      "replacement": "Replacement for {number}",
-      "replacedBy": "Replaced by {number}",
-      "download": "PDF",
-      "downloadAria": "Download label {number}",
-      "downloadFailed": "Could not download the label file"
-    }
+    "title": "Shipment"
   },
   "orderShippingDocuments": {
     "document": "Sales document",

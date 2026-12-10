@@ -120,6 +120,7 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     // #4467 additional-label provenance - an ordinary label by default.
     overrides.labelReason ?? null,
     overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
   );
 }
 
@@ -1932,6 +1933,80 @@ describe('ShipmentDispatchService', () => {
       ).rejects.toBeInstanceOf(ReplacementCancelFailedException);
       expect(adapter.generateLabel).not.toHaveBeenCalled();
       expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('should buy the replacement anyway and supersede the old label when asked to', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockRejectedValue(new Error('shipment_status_incorrect'));
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(adapter.generateLabel).toHaveBeenCalledTimes(1);
+      expect(repository.update).toHaveBeenCalledWith(FIRST.id, { supersededAt: expect.any(Date) });
+    });
+
+    it('should not supersede the old label when the carrier did cancel it', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockResolvedValue(undefined);
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(repository.update).not.toHaveBeenCalledWith(FIRST.id, expect.anything());
+    });
+
+    it('should leave the old label counting when the new one fails after a refused cancel', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockRejectedValue(new Error('shipment_status_incorrect'));
+      adapter.generateLabel.mockRejectedValue(new Error('carrier down'));
+
+      await expect(
+        service.dispatch(
+          makeInput({
+            additionalLabel: {
+              reason: 'replacement',
+              replacesShipmentId: FIRST.id,
+              proceedIfNotCancelled: true,
+            },
+          }),
+        ),
+      ).rejects.toThrow('carrier down');
+      expect(repository.update).not.toHaveBeenCalledWith(FIRST.id, expect.anything());
+    });
+
+    it('should replace a label of a carrier that cannot cancel without trying to cancel', async () => {
+      arrangeAdditional();
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+      expect(repository.update).toHaveBeenCalledWith(FIRST.id, { supersededAt: expect.any(Date) });
     });
 
     it('should refuse a replacement up front when the carrier cannot cancel labels', async () => {

@@ -80,6 +80,25 @@ describe('OrderLabelsList', () => {
     expect(rows[1]).toHaveTextContent(/replaced by …0276/i);
   });
 
+  it('should say when the replaced label was not cancelled at the carrier', () => {
+    const replacement = shipment({
+      id: 'ol_shipment_2',
+      status: 'generated',
+      providerShipmentId: 'shipx-2',
+      trackingNumber: '602222856631154013310276',
+      labelReason: 'replacement',
+      replacesShipmentId: FIRST.id,
+      createdAt: '2026-12-09T11:04:00.000Z',
+    });
+    const superseded = shipment({ supersededAt: '2026-12-09T11:04:01.000Z' });
+
+    renderWithProviders(
+      <OrderLabelsList shipments={[superseded, replacement]} canAdd onAdd={vi.fn()} />,
+    );
+
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/not cancelled at the carrier/i);
+  });
+
   it('should leave out labels that were never bought', () => {
     const failed = shipment({ id: 'ol_shipment_f', status: 'failed', providerShipmentId: null });
     const draft = shipment({ id: 'ol_shipment_d', status: 'draft', providerShipmentId: null });

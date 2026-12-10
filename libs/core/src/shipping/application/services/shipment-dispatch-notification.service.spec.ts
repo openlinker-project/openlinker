@@ -67,6 +67,7 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     null,
     overrides.labelReason ?? null,
     overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
   );
 }
 

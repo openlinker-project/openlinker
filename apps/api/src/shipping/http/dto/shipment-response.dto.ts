@@ -180,6 +180,16 @@ export class ShipmentResponseDto {
   })
   replacesShipmentId!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When a replacement took over from this label although the carrier did not cancel it (#4467). ' +
+      'The label still exists at the carrier but no longer counts for the order.',
+  })
+  supersededAt!: string | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
@@ -266,6 +276,7 @@ export class ShipmentResponseDto {
         : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
     dto.labelReason = shipment.labelReason;
     dto.replacesShipmentId = shipment.replacesShipmentId;
+    dto.supersededAt = shipment.supersededAt?.toISOString() ?? null;
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
