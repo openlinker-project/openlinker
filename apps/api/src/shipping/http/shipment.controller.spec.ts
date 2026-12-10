@@ -112,6 +112,7 @@ describe('ShipmentController', () => {
   let notification: jest.Mocked<IShipmentDispatchNotificationService>;
   let labelService: jest.Mocked<IShipmentLabelService>;
   let orders: jest.Mocked<IOrderRecordService>;
+  let waybillRetry: { retryForOrder: jest.Mock };
   let controller: ShipmentController;
 
   beforeEach(() => {
@@ -177,6 +178,7 @@ describe('ShipmentController', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
     };
+    waybillRetry = { retryForOrder: jest.fn() };
     controller = new ShipmentController(
       query,
       dispatch,
@@ -185,7 +187,21 @@ describe('ShipmentController', () => {
       notification,
       labelService,
       orders,
+      waybillRetry,
     );
+  });
+
+  describe('retryTracking (#4464)', () => {
+    it('should return the shipments the retry sent again', async () => {
+      waybillRetry.retryForOrder.mockResolvedValue({
+        retried: [{ shipmentId: 'ol_shipment_1', path: 'waybill' }],
+      });
+
+      const result = await controller.retryTracking('ol_order_1');
+
+      expect(waybillRetry.retryForOrder).toHaveBeenCalledWith('ol_order_1');
+      expect(result.retried).toEqual([{ shipmentId: 'ol_shipment_1', path: 'waybill' }]);
+    });
   });
 
   describe('summary (#4043)', () => {

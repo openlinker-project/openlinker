@@ -274,6 +274,19 @@ export interface ShipmentRepositoryPort {
   giveUpWaybillRelay(id: string, failure: RecordWaybillRelayFailureInput): Promise<void>;
 
   /**
+   * Release a claim that {@link giveUpWaybillRelay} kept, for an operator who
+   * asked to send the number again (#4464). Only a GIVEN-UP claim qualifies -
+   * one still carrying failures - never a claim a successful relay holds, so a
+   * retry can never re-send a number that already landed.
+   *
+   * The failure count is left as it is, so the retry is ONE attempt: a further
+   * failure reaches the give-up bound again and keeps the claim again.
+   *
+   * @returns `true` when the claim was released.
+   */
+  reopenGivenUpWaybillRelay(id: string): Promise<boolean>;
+
+  /**
    * Clear the failure history after a SUCCESSFUL relay (#2073) - the reset that
    * keeps the escalation from becoming an alarm that never goes off.
    *

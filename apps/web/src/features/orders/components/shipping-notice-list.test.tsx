@@ -66,6 +66,12 @@ describe('ShippingNoticeList', () => {
     expect(screen.queryByTestId('shipping-notice-warning')).toBeNull();
   });
 
+  it('should never say nothing needs doing above a refusal (#4464)', () => {
+    show([source('ok'), mirror('rejected')]);
+    expect(screen.getByText(noticeCopy.leadMirrorRejected)).toBeInTheDocument();
+    expect(screen.queryByText(noticeCopy.leadAfter)).toBeNull();
+  });
+
   it('should switch the lead after close and for an unsupported source', () => {
     show([source('ok'), mirror('ok')]);
     expect(screen.getByText(noticeCopy.leadAfter)).toBeInTheDocument();
@@ -76,8 +82,9 @@ describe('ShippingNoticeList', () => {
 
   it('should explain a rejected source and a rejected shop copy, with the error text only when allowed', () => {
     show([source('rejected', { errorDetail: 'Allegro 422: lineItems' }), mirror('rejected')]);
-    expect(screen.getByText(/The sales channel did not accept/)).toBeInTheDocument();
-    expect(screen.getByText(/The shop did not accept/)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadSourceRejected)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.fineSourceRejected)).toBeInTheDocument();
+    expect(screen.getByText(/The shop did not accept the shipping notice\. The parcel is packed/)).toBeInTheDocument();
     expect(screen.getByText('Allegro 422: lineItems')).toBeInTheDocument();
     cleanup();
     show([source('rejected', { errorDetail: 'Allegro 422: lineItems' })], false);

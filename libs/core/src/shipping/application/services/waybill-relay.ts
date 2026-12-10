@@ -90,6 +90,10 @@ export async function relayWaybillUnderClaim(
       internalOrderId: shipment.orderId,
       originConnectionId: shipment.connectionId,
       event: { type: 'dispatched', trackingNumber, carrier },
+      // #4464: without this a tracking number the shop refused never reached
+      // the order's "Informacja o wysyłce" section, which kept showing the
+      // earlier, number-less dispatch as accepted.
+      recordShippingNotice: true,
     });
   } catch (error) {
     // The relay reports per-target outcomes rather than throwing, but it CAN

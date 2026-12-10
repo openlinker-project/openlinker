@@ -293,6 +293,16 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     );
   }
 
+  async reopenGivenUpWaybillRelay(id: string): Promise<boolean> {
+    // A successful relay clears the failure count, so "claimed AND failures"
+    // is exactly the given-up row; a landed number is never reopened.
+    const result = await this.repository.update(
+      { id, waybillRelayedAt: Not(IsNull()), waybillRelayFailureCount: MoreThan(0) },
+      { waybillRelayedAt: null },
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
   async clearWaybillRelayFailures(id: string): Promise<void> {
     // Guarded on `> 0` so the healthy case - every relay that has never failed
     // - matches zero rows and writes nothing. Idempotent either way.

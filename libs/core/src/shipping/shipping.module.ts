@@ -47,6 +47,7 @@ import { PickupPointLookupService } from './application/services/pickup-point-lo
 import { PickupPointRefreshService } from './application/services/pickup-point-refresh.service';
 import { ShipmentDispatchNotificationService } from './application/services/shipment-dispatch-notification.service';
 import { ShipmentStatusSyncService } from './application/services/shipment-status-sync.service';
+import { WaybillRelayRetryService } from './application/services/waybill-relay-retry.service';
 import { FulfillmentStatusSyncService } from './application/services/fulfillment-status-sync.service';
 import { SourceFulfillmentStatusSyncService } from './application/services/source-fulfillment-status-sync.service';
 import { ShipmentLabelService } from './application/services/shipment-label.service';
@@ -67,6 +68,7 @@ import {
   PICKUP_POINT_REFRESH_SERVICE_TOKEN,
   SHIPMENT_CANCELLATION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
+  WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
   SHIPMENT_LINE_REPOSITORY_TOKEN,
@@ -188,6 +190,12 @@ import {
       provide: SHIPMENT_STATUS_SYNC_SERVICE_TOKEN,
       useExisting: ShipmentStatusSyncService,
     },
+    // #4464: the operator's "send the tracking number again" on the order page.
+    WaybillRelayRetryService,
+    {
+      provide: WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
+      useExisting: WaybillRelayRetryService,
+    },
     // #834 branch-1 (OMP-fulfilled) shipment status read-back. Sole creator
     // + updater of branch-1 Shipment rows (projection-only semantics).
     FulfillmentStatusSyncService,
@@ -262,6 +270,7 @@ import {
     PICKUP_POINT_REFRESH_SERVICE_TOKEN,
     SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
     SHIPMENT_STATUS_SYNC_SERVICE_TOKEN,
+    WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
     FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
     SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
     SHIPMENT_LABEL_SERVICE_TOKEN,

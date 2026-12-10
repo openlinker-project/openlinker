@@ -184,6 +184,7 @@ describe('ShipmentDispatchService', () => {
       claimWaybillRelay: jest.fn(),
       releaseWaybillRelay: jest.fn(),
       giveUpWaybillRelay: jest.fn(),
+      reopenGivenUpWaybillRelay: jest.fn().mockResolvedValue(false),
       clearWaybillRelayFailures: jest.fn(),
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
