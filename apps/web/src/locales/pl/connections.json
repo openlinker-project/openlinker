@@ -1535,7 +1535,7 @@
     "popoverTitle": "Co znaczy „{name}” z {channel}?",
     "readFailed": "Lista nie jest pusta, po prostu jej teraz nie widzimy. Twoje ustawienia są zapisane i dalej działają.",
     "readFailedTitle": "Nie udało się odczytać płatności",
-    "readOnly": "Rodzaj płatności ustawia administrator albo operator. Widzisz to, co jest ustawione.",
+    "readOnly": "Rodzaj płatności ustawia tylko administrator. Widzisz to, co jest ustawione.",
     "remove": "Usuń ustawienie",
     "removed": "Usunięto ustawienie dla „{name}” z {channel}.",
     "retry": "Spróbuj ponownie",

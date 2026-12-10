@@ -1501,7 +1501,7 @@
     "popoverTitle": "What does \"{name}\" from {channel} mean?",
     "readFailed": "The list is not empty, we just cannot see it right now. Your settings are saved and still apply.",
     "readFailedTitle": "Payments could not be read",
-    "readOnly": "An admin or operator sets payment kinds. You see what is set.",
+    "readOnly": "Only an admin sets payment kinds. You see what is set.",
     "remove": "Remove setting",
     "removed": "Removed the setting for \"{name}\" from {channel}.",
     "retry": "Try again",

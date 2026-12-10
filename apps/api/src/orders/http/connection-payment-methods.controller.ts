@@ -56,7 +56,8 @@ export class ConnectionPaymentMethodsController {
     return toConnectionPaymentMethodsDto(await this.service.listObserved(connectionId));
   }
 
-  @Roles('admin', 'operator')
+  // Same audience as PATCH /connections/:id: the map lives in Connection.config.
+  @Roles('admin')
   @Put('map')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
