@@ -79,6 +79,8 @@ describe('OrderDetailHeader stock source (#4531)', () => {
 
     expect(await screen.findByText('Stock from offer')).toBeInTheDocument();
     expect(screen.queryByText('In OpenLinker')).toBeNull();
+    // Written out, not only in a title, so a screen reader reaches it.
+    expect(screen.getByText(/This connection has no catalogue\./)).toHaveClass('sr-only');
   });
 
   it('should keep the OpenLinker label when the source is linked to a catalogue', async () => {

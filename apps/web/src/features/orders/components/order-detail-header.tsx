@@ -188,6 +188,8 @@ export function OrderDetailHeader({
             <StatusBadge tone={HEALTH_TONE[healthLevel]} withDot pulse={healthLevel === 'pending'}>
               {offerStock ? handledCopy.offerStockLabel : healthLabel(healthLevel, order.handledInOpenLinker)}
             </StatusBadge>
+            {/* The title alone reaches no keyboard, touch or screen-reader user. */}
+            {offerStock ? <span className="sr-only">{` - ${handledCopy.offerStockHint}`}</span> : null}
           </span>
         )}
         {/* #2310 — beside the health badge, never instead of it (ADR-059). */}
