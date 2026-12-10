@@ -43,6 +43,7 @@ import {
   LoadingState,
   MoreIcon,
   PageLayout,
+  PlatformChip,
   StatusBadge,
   Tabs,
   TabsContent,
@@ -58,14 +59,13 @@ import {
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
 import { shopUrlOf } from '../../features/connections/lib/connection-shop-url';
-import { ConnectionChip } from '../../features/connections/components/ConnectionChip';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
@@ -440,6 +440,7 @@ export function ConnectionDetailPage(): ReactElement {
   } = useProductMasterConnections();
   const [searchParams, setSearchParams] = useSearchParams();
   const copy = useMessages('connections').connectionDetailPage;
+  const chipCopy = useMessages('connections').connectionChip;
   const common = useMessages('ui').common;
 
   const tabParam = searchParams.get('tab');
@@ -533,17 +534,14 @@ export function ConnectionDetailPage(): ReactElement {
       description={
         connection ? (
           <span className="connection-meta">
-            {/* The page is about this connection, so its pill sits open and goes nowhere. */}
-            <ConnectionChip
-              connectionId={connection.id}
-              name={connection.name}
-              expanded
-              channel={{
-                platformType: connection.platformType,
-                label: resolvePlatformLabel(platforms, connection),
-                shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-                environment: readConnectionEnvironment(connection.config),
-              }}
+            {/* The title above already names the connection, so the pill carries only what it runs on. */}
+            <PlatformChip
+              platform={connection.platformType}
+              name={
+                readConnectionEnvironment(connection.config) === 'sandbox'
+                  ? interpolate(chipCopy.sandboxLabel, { platform: resolvePlatformLabel(platforms, connection) })
+                  : resolvePlatformLabel(platforms, connection)
+              }
             />
             <span>
               {renderRich(copy.created, {
