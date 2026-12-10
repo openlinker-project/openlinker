@@ -287,7 +287,9 @@ a.kpi-card:hover .kpi-card__icon {
   background:
     linear-gradient(90deg, transparent 40%, color-mix(in oklab, var(--accent-primary) 38%, transparent) 50%, transparent 60%) 30% 0 / 200% 100% no-repeat,
     linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent-primary) 22%, transparent), transparent);
-  animation: kpi-card-glint 8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  /* One sweep there and back after the card appears, then still: an endless loop would repaint
+     every KPI on every dashboard for as long as the page stays open. */
+  animation: kpi-card-glint 8s cubic-bezier(0.45, 0, 0.55, 1) 2 alternate both;
   pointer-events: none;
 }
 /* Neighbouring cards start at different points so they never move in lockstep. */
