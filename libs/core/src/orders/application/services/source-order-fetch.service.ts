@@ -17,7 +17,6 @@
  * @module libs/core/src/orders/application/services
  * @implements {ISourceOrderFetchService}
  */
-import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -46,6 +45,7 @@ import type {
 } from '../interfaces/source-order-fetch.service.interface';
 
 const ORDER_SYNC_JOB_TYPE = 'marketplace.order.sync';
+const MANUAL_FETCH_DEDUPE_WINDOW_MS = 60_000;
 
 interface ResolvedReference {
   adapter: OrderSourcePort;
@@ -114,10 +114,12 @@ export class SourceOrderFetchService implements ISourceOrderFetchService {
       throw new SourceOrderSyncInProgressException(connectionId, resolved.externalOrderId, activeJobId);
     }
 
-    // A fresh key per operator request: the window import and the feed key a
-    // job by the order (or its event) with no TTL, so reusing their shape would
-    // be swallowed by a job that ran long ago.
-    const idempotencyKey = `manual:${connectionId}:order:${resolved.externalOrderId}:${randomUUID()}`;
+    // The window import and the feed key a job by the order (or its event) with
+    // no TTL, so this key carries its own minute bucket: a double submit or a
+    // client retry after a lost response dedupes, while a fetch a minute later
+    // is not swallowed by a job that ran long ago.
+    const bucket = Math.floor(Date.now() / MANUAL_FETCH_DEDUPE_WINDOW_MS);
+    const idempotencyKey = `manual:${connectionId}:order:${resolved.externalOrderId}:${bucket}`;
     const { jobId } = await this.jobEnqueue.enqueueJob({
       jobType: ORDER_SYNC_JOB_TYPE,
       connectionId,

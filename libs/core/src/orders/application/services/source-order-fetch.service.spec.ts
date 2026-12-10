@@ -144,21 +144,44 @@ describe('SourceOrderFetchService', () => {
   });
 
   describe('requestSync', () => {
-    it('should enqueue an order sync under a fresh manual key each time', async () => {
-      const { service, jobEnqueue } = setup();
+    describe('idempotency key', () => {
+      let now: jest.SpyInstance<number, []>;
 
-      const first = await service.requestSync(CONNECTION, ORDER_ID);
-      const second = await service.requestSync(CONNECTION, ORDER_ID);
-
-      expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith({
-        jobType: 'marketplace.order.sync',
-        connectionId: CONNECTION,
-        payload: { schemaVersion: 1, externalOrderId: ORDER_ID },
-        idempotencyKey: first.idempotencyKey,
+      beforeEach(() => {
+        now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T13:32:10.000Z'));
       });
-      expect(first.idempotencyKey).toMatch(new RegExp(`^manual:${CONNECTION}:order:${ORDER_ID}:`));
-      expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
-      expect(first).toMatchObject({ jobId: 'stream-1', externalOrderId: ORDER_ID, internalOrderId: null });
+
+      afterEach(() => {
+        now.mockRestore();
+      });
+
+      it('should reuse one manual key when the same order is fetched twice within a minute', async () => {
+        const { service, jobEnqueue } = setup();
+
+        const first = await service.requestSync(CONNECTION, ORDER_ID);
+        now.mockReturnValue(Date.parse('2026-12-08T13:32:50.000Z'));
+        const second = await service.requestSync(CONNECTION, ` ${ORDER_ID} `);
+
+        expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith({
+          jobType: 'marketplace.order.sync',
+          connectionId: CONNECTION,
+          payload: { schemaVersion: 1, externalOrderId: ORDER_ID },
+          idempotencyKey: first.idempotencyKey,
+        });
+        expect(first.idempotencyKey).toMatch(new RegExp(`^manual:${CONNECTION}:order:${ORDER_ID}:\\d+$`));
+        expect(second.idempotencyKey).toBe(first.idempotencyKey);
+        expect(first).toMatchObject({ jobId: 'stream-1', externalOrderId: ORDER_ID, internalOrderId: null });
+      });
+
+      it('should use a new manual key once the minute has passed, so a later fetch is not swallowed', async () => {
+        const { service } = setup();
+
+        const first = await service.requestSync(CONNECTION, ORDER_ID);
+        now.mockReturnValue(Date.parse('2026-12-08T13:33:10.000Z'));
+        const second = await service.requestSync(CONNECTION, ORDER_ID);
+
+        expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+      });
     });
 
     it('should report the existing internal order so the caller can say it will be updated', async () => {
