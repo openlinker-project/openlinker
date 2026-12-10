@@ -2738,6 +2738,7 @@ describe('Sync now (#4462)', () => {
 
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('Allegro Store');
-      expect(within(dialog).getByRole('combobox')).toHaveValue('marketplace.orders.poll');
+      // The order fetch adds a second select (read position), so pick the job one by its label.
+    expect(within(dialog).getByLabelText('Job type')).toHaveValue('marketplace.orders.poll');
     });
 });
