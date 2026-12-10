@@ -31,7 +31,12 @@
  * @implements {IConnectionDiagnosticsService}
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { SYNC_JOB_REPOSITORY_TOKEN, type SyncJobRepositoryPort } from '@openlinker/core/sync';
+import {
+  SYNC_JOB_REPOSITORY_TOKEN,
+  isConnectionWideJobType,
+  type SyncJobEntity as SyncJob,
+  type SyncJobRepositoryPort,
+} from '@openlinker/core/sync';
 import {
   FISCAL_REGISTRATION_SERVICE_TOKEN,
   type IFiscalRegistrationService,
@@ -80,10 +85,9 @@ export class ConnectionDiagnosticsService implements IConnectionDiagnosticsServi
     const [jobsResult, fiscalResult, invoicesResult] = await Promise.allSettled([
       // One leg: a recent-jobs list without the success map would report every
       // fixed failure as open, so the two are read and degrade together.
-      Promise.all([
-        this.syncJobRepository.findRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT),
-        this.syncJobRepository.findLatestSuccessAtByJobType(connectionId),
-      ]),
+      this.syncJobRepository
+        .findRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT)
+        .then(async (jobs) => [jobs, await this.latestSuccessFor(connectionId, jobs)] as const),
       this.fiscalRegistrations.listRecentByConnectionId(connectionId, RECENT_ACTIVITY_LIMIT),
       // Bounded recency read, NOT the paginated `listInvoices`: that one ends
       // in `getManyAndCount()`, whose COUNT always runs in `typeorm@0.3.17`,
@@ -115,11 +119,34 @@ export class ConnectionDiagnosticsService implements IConnectionDiagnosticsServi
     // A connection that does not exist is a 404, not an empty history.
     await this.connectionService.get(connectionId);
     const since = new Date(Date.now() - CONNECTION_JOB_HISTORY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    const [page, latestSuccessByJobType] = await Promise.all([
-      this.syncJobRepository.findConnectionHistory(connectionId, { since, ...request }),
-      this.syncJobRepository.findLatestSuccessAtByJobType(connectionId),
-    ]);
+    const page = await this.syncJobRepository.findConnectionHistory(connectionId, {
+      since,
+      ...request,
+    });
+    const latestSuccessByJobType = await this.latestSuccessFor(connectionId, page.items);
     return { since, page, latestSuccessByJobType };
+  }
+
+  /**
+   * The newest success of each connection-wide job type that failed among
+   * `jobs`, looked up only from the oldest such failure on (#4530): an older
+   * success cannot fix any of them, and a per-entity type is never fixed by
+   * another entity's success, so neither is read.
+   */
+  private async latestSuccessFor(
+    connectionId: string,
+    jobs: readonly SyncJob[]
+  ): Promise<ReadonlyMap<string, Date>> {
+    const open = jobs.filter(
+      (j) =>
+        j.status !== 'succeeded' &&
+        (j.status === 'dead' || (j.lastError ?? null) !== null) &&
+        isConnectionWideJobType(j.jobType)
+    );
+    if (open.length === 0) return new Map();
+    const since = new Date(Math.min(...open.map((j) => new Date(j.updatedAt).getTime())));
+    const jobTypes = [...new Set(open.map((j) => j.jobType))];
+    return this.syncJobRepository.findLatestSuccessAtByJobType(connectionId, jobTypes, since);
   }
 
   /**

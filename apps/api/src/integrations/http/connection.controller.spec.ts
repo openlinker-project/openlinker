@@ -615,7 +615,7 @@ describe('ConnectionController', () => {
       const since = new Date('2026-12-02T12:00:00Z');
       connectionDiagnosticsService.getJobHistory.mockResolvedValue({
         since,
-        page: { items: [], total: 0, jobTypes: ['marketplace.orders.poll'] },
+        page: { items: [], total: 0, windowTotal: 0, errorTotal: 0, jobTypes: ['marketplace.orders.poll'] },
         latestSuccessByJobType: new Map(),
       });
 
@@ -627,7 +627,14 @@ describe('ConnectionController', () => {
         limit: 10,
         offset: 0,
       });
-      expect(result).toEqual({ items: [], total: 0, jobTypes: ['marketplace.orders.poll'], since: since.toISOString() });
+      expect(result).toEqual({
+        items: [],
+        total: 0,
+        windowTotal: 0,
+        errorTotal: 0,
+        jobTypes: ['marketplace.orders.poll'],
+        since: since.toISOString(),
+      });
     });
   });
 

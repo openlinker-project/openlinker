@@ -152,6 +152,26 @@ describe('Connection Diagnostics API Integration', () => {
     });
   });
 
+  describe('failures of per-entity jobs (#4530)', () => {
+    it('should keep a per-entity failure open when the same job type later succeeded for another entity', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+      const connection = await createTestConnection(harness.getDataSource());
+      const deadId = await seedJob(connection.id, 'marketplace.offer.create', 'dead', hoursAgo(48), AUTH);
+      await seedJob(connection.id, 'marketplace.offer.create', 'succeeded', hoursAgo(1));
+
+      const response = await http
+        .get(`/v1/connections/${connection.id}/diagnostics`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body.recentErrors).toEqual([AUTH]);
+      expect(response.body.lastSupersededFailureAt).toBeNull();
+      const open = response.body.recentJobs.find((j: { id: string }) => j.id === deadId);
+      expect(open.supersededAt).toBeNull();
+    });
+  });
+
   describe('GET /connections/:id/diagnostics/job-history (#4530)', () => {
     it('should page the last 7 days, filter by result and job type, and list the types run', async () => {
       const http = harness.getHttp();
@@ -169,6 +189,8 @@ describe('Connection Diagnostics API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect(all.body.total).toBe(4);
+      expect(all.body.windowTotal).toBe(4);
+      expect(all.body.errorTotal).toBe(2);
       expect(all.body.jobTypes).toEqual(['marketplace.orders.poll', 'master.inventory.syncBatch']);
       expect(all.body.items.map((j: { updatedAt: string }) => j.updatedAt)).toEqual(
         [...all.body.items.map((j: { updatedAt: string }) => j.updatedAt)].sort().reverse(),
@@ -178,6 +200,7 @@ describe('Connection Diagnostics API Integration', () => {
         .get(`/v1/connections/${connection.id}/diagnostics/job-history?result=error`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
+      expect(errors.body.total).toBe(2);
       // A retrying (queued) job with an error counts, not only dead ones.
       expect(errors.body.items.map((j: { status: string }) => j.status).sort()).toEqual(['dead', 'queued']);
       // Both were followed by a successful poll.
@@ -194,7 +217,9 @@ describe('Connection Diagnostics API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect(paged.body.items).toHaveLength(1);
-      expect(paged.body.total).toBe(4);
+      // Counts are read once, for the first page; the client keeps that page's numbers.
+      expect(paged.body.total).toBeNull();
+      expect(paged.body.jobTypes).toBeNull();
     });
 
     it('should return 404 for an unknown connection', async () => {
