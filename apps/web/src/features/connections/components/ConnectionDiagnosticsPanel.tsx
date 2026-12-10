@@ -64,10 +64,20 @@ function toJobStatusTone(status: string): StatusBadgeTone {
 }
 
 /** Each distinct message once, in first-seen order, with how often it occurred. */
+/**
+ * One group per distinct failure. Errors naming the same missing permission
+ * are one group whatever else they say (#4459): each names a different
+ * product, but the fix is the same grant.
+ */
 function groupErrors(errors: string[]): { message: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const error of errors) counts.set(error, (counts.get(error) ?? 0) + 1);
-  return [...counts].map(([message, count]) => ({ message, count }));
+  const groups = new Map<string, { message: string; count: number }>();
+  for (const error of errors) {
+    const key = missingPermissionOf(error)?.code ?? error;
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { message: error, count: 1 });
+  }
+  return [...groups.values()];
 }
 
 export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosticsPanelProps): ReactElement {
