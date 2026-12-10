@@ -69,7 +69,7 @@ export function ConnectionTestResultLine({
       <p className="conn-test-line is-bad" aria-live="polite" data-testid="connection-test-line">
         <span className="conn-test-line__mark" aria-hidden="true"><ErrorIcon size={15} /></span>
         <span className="conn-test-line__body">
-          <strong>{copy.failedTitle}.</strong> {state.message}
+          <strong>{interpolate(copy.lead, { title: copy.failedTitle })}</strong> {state.message}
         </span>
       </p>
     );
@@ -95,7 +95,7 @@ export function ConnectionTestResultLine({
       <p className="conn-test-line is-bad" aria-live="polite" data-testid="connection-test-line">
         <span className="conn-test-line__mark" aria-hidden="true"><ErrorIcon size={15} /></span>
         <span className="conn-test-line__body">
-          <strong className="conn-test-line__lead">{copy.failedTitle}.</strong>{' '}
+          <strong className="conn-test-line__lead">{interpolate(copy.lead, { title: copy.failedTitle })}</strong>{' '}
           {describeConnectionTestFailure(result)}
         </span>
       </p>
@@ -166,7 +166,7 @@ function MissingLine({
         )}
       </ErrorPopoverTooltip>
       <span className="conn-test-line__body">
-        <strong className="conn-test-line__lead">{title}.</strong>
+        <strong className="conn-test-line__lead">{interpolate(copy.lead, { title })}</strong>
         {capabilities ? <span> {interpolate(copy.missingConsequence, { capabilities })}</span> : null}
         <OptionalMark report={report} />
         <UncheckedMark report={report} platformName={platformName} />

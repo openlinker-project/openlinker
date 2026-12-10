@@ -656,6 +656,7 @@
     "checking": "Checking the credentials and permissions…",
     "failedTitle": "Connection test failed",
     "latency": "{ms} ms",
+    "lead": "{title}.",
     "missingConsequence": "Will not fully work: {capabilities}.",
     "missingSummary": "The credentials work, but {platform} has not granted these permissions. Grant them all at once and check again.",
     "missingTitle": {

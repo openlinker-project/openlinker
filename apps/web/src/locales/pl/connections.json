@@ -682,6 +682,7 @@
     "checking": "Sprawdzam dane logowania i uprawnienia…",
     "failedTitle": "Test połączenia nie powiódł się",
     "latency": "{ms} ms",
+    "lead": "{title}.",
     "missingConsequence": "Nie zadziała w pełni: {capabilities}.",
     "missingSummary": "Dane logowania działają, ale {platform} nie nadał tych uprawnień. Nadaj wszystkie naraz i sprawdź ponownie.",
     "missingTitle": {
