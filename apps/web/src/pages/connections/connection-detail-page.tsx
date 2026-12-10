@@ -15,10 +15,8 @@ import { CatalogTrustPanel } from '../../features/connections/components/catalog
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
-import {
-  MissingPermissionBanner,
-  useRecentMissingPermission,
-} from '../../features/connections/components/missing-permission-banner';
+import { MissingPermissionBanner } from '../../features/connections/components/missing-permission-banner';
+import { useRecentMissingPermission } from '../../features/connections/hooks/use-recent-missing-permission';
 import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
@@ -494,13 +492,15 @@ export function ConnectionDetailPage(): ReactElement {
   const connection = connectionQuery.data;
   // Same query the health panel and the summary read, so the dot costs no request.
   const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
-  // A job refused for a named permission also flags the connection (#4459).
-  const missingPermission = useRecentMissingPermission(connectionId);
-  const healthAttention =
-    (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
+  // A job refused for a named permission also flags the connection (#4459). The
+  // banner and badge sit above the tabs, so this one read serves every tab and
+  // shares its cache with the Health tab; it waits for the connection and skips OMS.
+  const missingPermission = useRecentMissingPermission(connection && !isOms ? connectionId : undefined);
+  const healthAttention =
+    (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
   const giftTabCopy = useMessages('gift-documents').settings;
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
@@ -653,7 +653,7 @@ export function ConnectionDetailPage(): ReactElement {
       ) : null}
       {connection && !isOms ? (
         <MissingPermissionBanner
-          connectionId={connection.id}
+          missing={missingPermission}
           platformName={resolvePlatformLabel(platforms, connection)}
           onCheck={() => handleTabChange('actions')}
         />

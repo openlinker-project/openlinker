@@ -11,32 +11,21 @@
 import type { ReactElement } from 'react';
 import { Alert, Button } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
-import { missingPermissionOf } from '../lib/error-remedy';
-
-/** The permission the most recent refused job named, or null. */
-export function useRecentMissingPermission(connectionId: string): { label: string; code: string } | null {
-  const diagnostics = useConnectionDiagnosticsQuery(connectionId);
-  for (const message of diagnostics.data?.recentErrors ?? []) {
-    const found = missingPermissionOf(message);
-    if (found) return found;
-  }
-  return null;
-}
+import type { RecentMissingPermission } from '../hooks/use-recent-missing-permission';
 
 export interface MissingPermissionBannerProps {
-  connectionId: string;
+  /** From `useRecentMissingPermission`, read once by the page for the badge too. */
+  missing: RecentMissingPermission | null;
   platformName: string;
   onCheck: () => void;
 }
 
 export function MissingPermissionBanner({
-  connectionId,
+  missing,
   platformName,
   onCheck,
 }: MissingPermissionBannerProps): ReactElement | null {
   const copy = useMessages('connections').connectionDetailPage.missingPermissionBanner;
-  const missing = useRecentMissingPermission(connectionId);
   if (missing === null) return null;
   return (
     <Alert
