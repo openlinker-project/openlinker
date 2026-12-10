@@ -225,27 +225,27 @@
       "disabledToastWithJobs": "Wyłączono {capability}. Usunięte zadania z kolejki: {count}.",
       "roles": {
         "InventoryMaster": {
-          "body": "OpenLinker przestanie pobierać stany magazynowe z tego połączenia i usunie zadania stanów, które czekają w kolejce. Stany już zapisane w OpenLinker zostają, ale nie będą się stąd aktualizować.",
+          "body": "OpenLinker przestanie pobierać stany magazynowe z tego połączenia i usunie zadania stanów czekające w kolejce, a stany już zapisane w OpenLinker zostaną, ale nie będą się stąd aktualizować.",
           "offHelp": "Wyłączone. OpenLinker nie pobiera stanów z tego połączenia.",
           "title": "Przestać pobierać stany z {connection}?"
         },
         "OfferManager": {
-          "body": "OpenLinker przestanie wysyłać stany do ofert na tym koncie i usunie zadania ofert, które czekają w kolejce. Oferty, które już są na marketplace, zostają aktywne.",
+          "body": "OpenLinker przestanie wysyłać stany do ofert na tym koncie i usunie zadania ofert czekające w kolejce, a oferty, które już są na marketplace, zostaną aktywne.",
           "offHelp": "Wyłączone. OpenLinker nie planuje zadań ofert dla tego połączenia.",
           "title": "Wyłączyć oferty na {connection}?"
         },
         "OrderSource": {
-          "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie, a pobrania zamówień czekające w kolejce zostaną usunięte. Zamówienia już zaimportowane zostają.",
+          "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie, a pobrania zamówień czekające w kolejce zostaną usunięte, przy czym zamówienia już zaimportowane zostają.",
           "offHelp": "Wyłączone. OpenLinker nie pobiera zamówień z tego połączenia.",
           "title": "Przestać pobierać zamówienia z {connection}?"
         },
         "ProductMaster": {
-          "body": "OpenLinker przestanie pobierać produkty z tego połączenia i usunie zadania katalogu, które czekają w kolejce. Produkty już zapisane w OpenLinker zostają.",
+          "body": "OpenLinker przestanie pobierać produkty z tego połączenia i usunie zadania katalogu czekające w kolejce, a produkty już zapisane w OpenLinker zostaną.",
           "offHelp": "Wyłączone. OpenLinker nie pobiera produktów z tego połączenia.",
           "title": "Przestać pobierać katalog z {connection}?"
         },
         "ProductPublisher": {
-          "body": "OpenLinker przestanie publikować produkty w tym sklepie i usunie zadania publikacji, które czekają w kolejce. Produkty, które już są w sklepie, zostają.",
+          "body": "OpenLinker przestanie publikować produkty w tym sklepie i usunie zadania publikacji czekające w kolejce, a produkty, które już są w sklepie, zostaną.",
           "offHelp": "Wyłączone. OpenLinker nie publikuje produktów w tym sklepie.",
           "title": "Wyłączyć oferty sklepowe na {connection}?"
         }
