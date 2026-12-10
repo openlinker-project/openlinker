@@ -11,7 +11,10 @@
 import { readLineExpansion, type LineExpansion } from '@openlinker/core/products';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { ObservedSourcePaymentMethod } from '../../../domain/types/observed-source-payment-method.types';
+import type {
+  ObservedSourcePaymentMethod,
+  PaymentMethodFillCandidate,
+} from '../../../domain/types/observed-source-payment-method.types';
 import type { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import {
   getMetadataArgsStorage,
@@ -460,12 +463,22 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   ): Promise<ObservedSourcePaymentMethod[]> {
     // Same normalisation as `normalizeSourcePaymentMethodKey` (trim + lower),
     // done in SQL so case variants group; NULLIF drops a blank id.
-    const keyExpr = `NULLIF(lower(btrim(rec."orderSnapshot"->>'sourcePaymentMethod')), '')`;
+    const keyExpr = OrderRecordRepository.PAYMENT_KEY_SQL;
+    const labelExpr = `NULLIF(btrim(rec."orderSnapshot"->>'sourcePaymentMethodLabel'), '')`;
     const rows = await this.repository
       .createQueryBuilder('rec')
       .select(keyExpr, 'source_payment_method')
       .addSelect('COUNT(*)', 'order_count')
       .addSelect(`MAX(COALESCE(rec."placedAt", rec."createdAt"))`, 'last_seen_at')
+      .addSelect(
+        `(array_agg(${labelExpr} ORDER BY COALESCE(rec."placedAt", rec."createdAt") DESC)
+          FILTER (WHERE ${labelExpr} IS NOT NULL))[1]`,
+        'label'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.PAYMENT_METHOD_FILLABLE_SQL})`,
+        'waiting_count'
+      )
       .where('rec.sourceConnectionId = :connectionId', { connectionId })
       .andWhere(`COALESCE(rec."placedAt", rec."createdAt") >= :since`, { since })
       .andWhere(`${keyExpr} IS NOT NULL`)
@@ -473,13 +486,73 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .orderBy('COUNT(*)', 'DESC')
       .addOrderBy(keyExpr, 'ASC')
       .limit(limit)
-      .getRawMany<{ source_payment_method: string; order_count: string; last_seen_at: Date }>();
+      .getRawMany<{
+        source_payment_method: string;
+        order_count: string;
+        last_seen_at: Date;
+        label: string | null;
+        waiting_count: string;
+      }>();
 
     return rows.map((row) => ({
       sourcePaymentMethod: row.source_payment_method,
       orderCount: Number(row.order_count),
       lastSeenAt: row.last_seen_at,
+      label: row.label,
+      waitingCount: Number(row.waiting_count),
     }));
+  }
+
+  async listPaymentMethodFillCandidates(
+    connectionId: string,
+    key: string,
+    limit: number
+  ): Promise<PaymentMethodFillCandidate[]> {
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internal_order_id')
+      .addSelect(`rec."orderSnapshot"#>>'{totals,total}'`, 'total')
+      .addSelect(`rec."orderSnapshot"#>>'{totals,currency}'`, 'currency')
+      .addSelect(`rec."orderSnapshot"->>'paymentStatus'`, 'payment_status')
+      .addSelect(`(rec."orderSnapshot"->'codToCollect' IS NOT NULL)`, 'has_cod_to_collect')
+      .where('rec.sourceConnectionId = :connectionId', { connectionId })
+      .andWhere(`${OrderRecordRepository.PAYMENT_KEY_SQL} = :key`, { key })
+      .andWhere(OrderRecordRepository.PAYMENT_METHOD_FILLABLE_SQL)
+      .orderBy('rec."createdAt"', 'ASC')
+      .limit(limit)
+      .getRawMany<{
+        internal_order_id: string;
+        total: string | null;
+        currency: string | null;
+        payment_status: string | null;
+        has_cod_to_collect: boolean;
+      }>();
+    return rows.map((row) => ({
+      internalOrderId: row.internal_order_id,
+      total: Number(row.total),
+      currency: row.currency ?? '',
+      paymentStatus: row.payment_status,
+      hasCodToCollect: row.has_cod_to_collect === true,
+    }));
+  }
+
+  async fillUnknownPaymentMethod(
+    internalOrderId: string,
+    method: string,
+    snapshotPatch: Record<string, unknown>
+  ): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(OrderRecordOrmEntity)
+      .set({
+        paymentMethod: method,
+        orderSnapshot: () => `"orderSnapshot" || CAST(:patch AS jsonb)`,
+      })
+      .where('"internalOrderId" = :internalOrderId', { internalOrderId })
+      .andWhere(`("paymentMethod" IS NULL OR "paymentMethod" = 'unknown')`)
+      .setParameter('patch', JSON.stringify(snapshotPatch))
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   async countOrdersByRoutingCountrySince(
@@ -2733,6 +2806,27 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * configured side, so the two stay comparable without touching stored data.
    */
   private static readonly ROUTING_COUNTRY_EXPR = SALES_DOCUMENT_ROUTING_COUNTRY_SQL;
+
+  /**
+   * An order's payment identifier as a map key (#3774): the same trim +
+   * lower-case `normalizeSourcePaymentMethodKey` applies, NULL when blank.
+   */
+  private static readonly PAYMENT_KEY_SQL = `NULLIF(lower(btrim(rec."orderSnapshot"->>'sourcePaymentMethod')), '')`;
+
+  /**
+   * An order a new payment-map entry may still fill (#3775), ONE predicate for
+   * the waiting count and the fill itself. Ready only (an `awaiting_mapping`
+   * row is re-read from the source, which applies the map then); never once a
+   * live courier label or a sales document exists, because changing the
+   * method under either would contradict a document already issued.
+   */
+  private static readonly PAYMENT_METHOD_FILLABLE_SQL = `(rec."recordStatus" = 'ready'
+    AND (rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')
+    AND rec."cancelledAt" IS NULL
+    AND COALESCE(rec."orderSnapshot"->>'status', '') NOT IN ('cancelled', 'refunded')
+    AND NOT EXISTS (SELECT 1 FROM "shipments" ps WHERE ps."orderId" = rec."internalOrderId"
+      AND ps."direction" = 'outbound' AND ps."status" NOT IN ('failed', 'cancelled'))
+    AND NOT ${HAS_SALES_DOCUMENT_SQL})`;
 
   /** The order-check instant and keyset column (#4489). */
   private static readonly ORDER_CHECK_AT_EXPR = SALES_DOCUMENT_PLACED_AT_SQL;

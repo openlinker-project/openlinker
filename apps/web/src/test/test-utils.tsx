@@ -467,6 +467,9 @@ export function createMockApiClient(
       ...overrides.auth,
     } as ApiClient['auth'],
     connections: {
+      // #3775 - the orders list counts payments to recognise on every render.
+      getAllObservedPaymentMethods: vi.fn().mockResolvedValue({ windowDays: 90, connections: [] }),
+      setPaymentMethodMapEntry: vi.fn(),
       create: vi.fn().mockResolvedValue(sampleConnection),
       disable: vi.fn().mockResolvedValue({ ...sampleConnection, status: 'disabled' }),
       archive: vi

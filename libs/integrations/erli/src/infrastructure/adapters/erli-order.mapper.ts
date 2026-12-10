@@ -166,7 +166,7 @@ function derivePaymentMethod(
   cod: boolean,
   payment: ErliPaymentRecord | undefined,
   map: ReadonlyMap<string, PaymentMethod>,
-): { paymentMethod: PaymentMethod; sourcePaymentMethod?: string } {
+): { paymentMethod: PaymentMethod; sourcePaymentMethod?: string; sourcePaymentMethodLabel?: string } {
   if (cod) {
     return { paymentMethod: PAYMENT_METHOD.CashOnDelivery };
   }
@@ -179,7 +179,12 @@ function derivePaymentMethod(
     sourcePaymentMethod: code,
     map,
   });
-  return { paymentMethod: method, sourcePaymentMethod: code };
+  const label = payment?.methodName?.trim();
+  return {
+    paymentMethod: method,
+    sourcePaymentMethod: code,
+    ...(label !== undefined && label !== '' && { sourcePaymentMethodLabel: label }),
+  };
 }
 
 /**

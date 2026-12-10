@@ -2,6 +2,9 @@ import type {
   BankAccount,
   CatalogTrust,
   ObservedPaymentMethods,
+  AllObservedPaymentMethods,
+  SetPaymentMethodMapEntryInput,
+  PaymentMethodMapEntryResult,
   ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
@@ -43,6 +46,11 @@ export interface ConnectionsApi {
   getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
   getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
   getObservedPaymentMethods: (connectionId: string) => Promise<ObservedPaymentMethods>;
+  getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
+  setPaymentMethodMapEntry: (
+    connectionId: string,
+    input: SetPaymentMethodMapEntryInput,
+  ) => Promise<PaymentMethodMapEntryResult>;
   getSyncStatus: (connectionId: string) => Promise<ConnectionSyncStatus>;
   list: (filters?: ConnectionFilters) => Promise<Connection[]>;
   setDefaultBankAccount: (connectionId: string, accountId: string) => Promise<void>;
@@ -157,6 +165,15 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     },
     getObservedPaymentMethods(connectionId): Promise<ObservedPaymentMethods> {
       return request<ObservedPaymentMethods>(`/connections/${connectionId}/payment-methods/observed`);
+    },
+    getAllObservedPaymentMethods(): Promise<AllObservedPaymentMethods> {
+      return request<AllObservedPaymentMethods>('/payment-methods/observed');
+    },
+    setPaymentMethodMapEntry(connectionId, input): Promise<PaymentMethodMapEntryResult> {
+      return request<PaymentMethodMapEntryResult>(`/connections/${connectionId}/payment-methods/map`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      });
     },
     getCatalogTrust(connectionId): Promise<CatalogTrust> {
       return request<CatalogTrust>(`/connections/${connectionId}/catalog-trust`);

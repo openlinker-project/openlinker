@@ -3,7 +3,12 @@
  *
  * @module apps/api/src/orders/application/interfaces
  */
-import type { ConnectionPaymentMethodsView } from '../types/connection-payment-methods.types';
+import type { PaymentMethod } from '@openlinker/core/orders';
+import type {
+  AllPaymentMethodsView,
+  ConnectionPaymentMethodsView,
+  PaymentMethodMapEntryResult,
+} from '../types/connection-payment-methods.types';
 
 export const CONNECTION_PAYMENT_METHODS_SERVICE_TOKEN = Symbol('IConnectionPaymentMethodsService');
 
@@ -15,4 +20,23 @@ export interface IConnectionPaymentMethodsService {
    * `mapSupport: 'unknown'`, with the observed identifiers still returned.
    */
   listObserved(connectionId: string): Promise<ConnectionPaymentMethodsView>;
+
+  /**
+   * {@link listObserved} for every active order-source connection, in one
+   * response (#3775). A connection whose read fails is reported with
+   * `mapSupport: 'unknown'` and no items rather than failing the whole page.
+   */
+  listObservedAll(): Promise<AllPaymentMethodsView>;
+
+  /**
+   * Set (or, with `null`, remove) ONE entry of the connection's map (#3775),
+   * replacing any key that normalises to the same identifier, then fill the
+   * orders already waiting on it. Throws `ConnectionNotFoundException` (404);
+   * the map's own save validation (#3774) still applies.
+   */
+  setMapEntry(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod | null
+  ): Promise<PaymentMethodMapEntryResult>;
 }

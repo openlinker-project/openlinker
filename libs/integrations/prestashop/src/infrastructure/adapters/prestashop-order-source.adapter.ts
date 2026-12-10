@@ -68,6 +68,7 @@ import type {
 } from '../mappers/prestashop.mapper.interface';
 import {
   classifyPrestashopPaymentModule,
+  readPrestashopPaymentLabel,
   readPrestashopPaymentModule,
   withCashOnDeliveryPaymentStatus,
 } from '../mappers/prestashop-payment-method';
@@ -802,6 +803,7 @@ export class PrestashopOrderSourceAdapter
     // PrestaShop defines is never overridden by it. The module name is also
     // reported verbatim as the identifier an operator maps.
     const sourcePaymentMethod = readPrestashopPaymentModule(prestashopOrder);
+    const sourcePaymentMethodLabel = readPrestashopPaymentLabel(prestashopOrder);
     const { method: paymentMethod } = resolveSourcePaymentMethod({
       platformMethod:
         sourcePaymentMethod === undefined
@@ -905,6 +907,7 @@ export class PrestashopOrderSourceAdapter
       // not be read (unknown), `null` = read and the buyer wrote nothing.
       ...(buyerNote !== undefined && { buyerNote }),
       ...(sourcePaymentMethod !== undefined && { sourcePaymentMethod }),
+      ...(sourcePaymentMethodLabel !== undefined && { sourcePaymentMethodLabel }),
       // The courier collects the whole order on delivery: nothing is paid in
       // advance on a COD order and PrestaShop states no separate amount, so it
       // is the order's gross total. Only while the order is reported `cod`.

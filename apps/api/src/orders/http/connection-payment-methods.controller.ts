@@ -8,6 +8,7 @@
  * @module apps/api/src/orders/http
  */
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,6 +16,7 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -24,7 +26,10 @@ import {
 } from '../application/interfaces/connection-payment-methods.service.interface';
 import {
   ConnectionPaymentMethodsResponseDto,
+  PaymentMethodMapEntryResponseDto,
+  SetPaymentMethodMapEntryDto,
   toConnectionPaymentMethodsDto,
+  toPaymentMethodMapEntryDto,
 } from './dto/connection-payment-methods-response.dto';
 
 @ApiBearerAuth()
@@ -50,4 +55,25 @@ export class ConnectionPaymentMethodsController {
   ): Promise<ConnectionPaymentMethodsResponseDto> {
     return toConnectionPaymentMethodsDto(await this.service.listObserved(connectionId));
   }
+
+  @Roles('admin', 'operator')
+  @Put('map')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Say what one payment identifier means (or remove it with null), then fill the orders ' +
+      'already waiting on it that have no courier label and no sales document yet.',
+  })
+  @ApiResponse({ status: 200, type: PaymentMethodMapEntryResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid identifier or method.' })
+  @ApiResponse({ status: 404, description: 'Unknown connection.' })
+  async setMapEntry(
+    @Param('connectionId', ParseUUIDPipe) connectionId: string,
+    @Body() body: SetPaymentMethodMapEntryDto
+  ): Promise<PaymentMethodMapEntryResponseDto> {
+    return toPaymentMethodMapEntryDto(
+      await this.service.setMapEntry(connectionId, body.sourcePaymentMethod, body.method)
+    );
+  }
 }
+

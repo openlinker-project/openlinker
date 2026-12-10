@@ -32,6 +32,8 @@ export interface WooCommerceOrder {
    * (see `deriveWooCommercePaymentMethod`). Absent on a payload that omits it.
    */
   payment_method?: string;
+  /** The gateway's display name the store stored on the order (#3775); display only. */
+  payment_method_title?: string;
   /**
    * The buyer's checkout note to the seller (#3538). WooCommerce core always
    * returns the field, as `''` when the buyer wrote nothing; absent only on a

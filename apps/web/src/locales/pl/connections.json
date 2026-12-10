@@ -959,7 +959,7 @@
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
       "labelPurchase": "Powiadomienie o wysyłce",
-      "paymentMethods": "Moduły płatności",
+      "paymentMethods": "Rodzaje płatności",
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
@@ -1490,27 +1490,74 @@
     "title": "Gdzie pakujesz zamówienia z tego sklepu?",
     "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
   },
-  "paymentMethods": {
-    "codNote": "Wybór „Za pobraniem” wpisuje też sumę zamówienia jako kwotę, którą pobiera kurier.",
-    "empty": "W ostatnich {days} dniach nie było jeszcze zamówień z modułem płatności. Moduły pojawią się tutaj, gdy przyjdą zamówienia.",
-    "intro": "Wskaż, co oznacza każdy z Twoich modułów płatności, żeby zamówienie opłacone przez niego nie zostało oznaczone jako „nieznane”. Zmiany dotyczą zamówień, które przyjdą po zapisaniu.",
-    "lastSeen": "ostatnio {date}",
-    "loading": "Odczytujemy moduły płatności z ostatnich zamówień...",
-    "notSeen": "Nie pojawił się w ostatnich {days} dniach",
-    "notSet": "Nie ustawiono",
-    "orderCount": {
-      "few": "{n} zamówienia",
-      "many": "{n} zamówień",
-      "one": "{n} zamówienie",
-      "other": "{n} zamówienia"
+  "paymentKinds": {
+    "allChannels": "Wszystkie kanały",
+    "allClassifiedBody": "Nowa płatność pojawi się tutaj, gdy przyjdzie pierwsze zamówienie, które z niej korzysta.",
+    "allClassifiedTitle": "Wszystko rozpoznane",
+    "channelFilter": "Kanał",
+    "classified": "Rozpoznane",
+    "code": "Kod w {channel}: {code}",
+    "decidedBy": "Podaje {channel}",
+    "decidedByTitle": "{channel} sam podaje, jak zapłacono. Tu nic nie trzeba ustawiać.",
+    "emptyGroup": "Brak w tym kanale.",
+    "kinds": {
+      "bank_transfer": {
+        "effect": "Faktura z formą płatności „przelew”.",
+        "label": "Przelew"
+      },
+      "cash_on_delivery": {
+        "effect": "Kurier pobierze kwotę zamówienia.",
+        "label": "Za pobraniem"
+      },
+      "online": {
+        "effect": "Opłacone przed wysyłką.",
+        "label": "Online"
+      }
     },
-    "platformDefined": "Określone przez sklep: {method}",
-    "readFailed": "Nie udało się odczytać ostatnich modułów płatności. Zapisane mapowanie się nie zmieniło. Spróbuj ponownie za chwilę.",
-    "readFailedTitle": "Moduły płatności niedostępne",
-    "selectLabel": "Co oznacza {module}",
-    "unreachable": "Nie udało się teraz skontaktować z tym połączeniem, więc nie da się oznaczyć modułów, które sklep już określa. Mapowanie nadal można edytować.",
-    "unreachableTitle": "Brak połączenia ze sklepem",
-    "unsupported": "Ta integracja nie korzysta z mapowania płatności, więc nie ma tu nic do ustawienia."
+    "linkAction": "Otwórz rodzaje płatności",
+    "linkBody": "Co oznaczają płatności z tego połączenia, ustawiasz w jednym miejscu dla wszystkich kanałów: Zamówienia, Rodzaje płatności.",
+    "loading": "Odczytujemy płatności z ostatnich zamówień...",
+    "noOrdersBody": "W ostatnich {days} dniach nie przyszło zamówienie z informacją o płatności. Płatności pojawią się tutaj razem z zamówieniami.",
+    "noOrdersTitle": "Brak zamówień z płatnością",
+    "orderClassify": "Ustal rodzaj płatności",
+    "orderNote": {
+      "few": "Zapamiętamy to dla wszystkich zamówień z {channel} z tą płatnością. Teraz czekają {n}.",
+      "many": "Zapamiętamy to dla wszystkich zamówień z {channel} z tą płatnością. Teraz czeka {n}.",
+      "one": "Zapamiętamy to dla wszystkich zamówień z {channel} z tą płatnością. Teraz czeka {n}.",
+      "other": "Zapamiętamy to dla wszystkich zamówień z {channel} z tą płatnością. Teraz czeka {n}."
+    },
+    "orderUnknown": "Nie rozpoznano",
+    "orderUnknownWhy": "OpenLinker nie wie, jak zapłacono. Kurier nie pobierze kwoty, a faktura nie dostanie formy płatności.",
+    "ordersListLink": "Rodzaje płatności",
+    "pageLead": "Powiedz, co znaczy każda płatność z Twoich kanałów. Od tego zależy pobranie u kuriera i forma płatności na fakturze.",
+    "pageTitle": "Rodzaje płatności",
+    "platformWins": "Gdy kanał sam podaje rodzaj płatności, jego odpowiedź wygrywa. Ustawiasz tylko to, czego kanał nie mówi.",
+    "popoverTitle": "Co znaczy „{name}” z {channel}?",
+    "readFailed": "Lista nie jest pusta, po prostu jej teraz nie widzimy. Twoje ustawienia są zapisane i dalej działają.",
+    "readFailedTitle": "Nie udało się odczytać płatności",
+    "readOnly": "Rodzaj płatności ustawia administrator albo operator. Widzisz to, co jest ustawione.",
+    "remove": "Usuń ustawienie",
+    "removed": "Usunięto ustawienie dla „{name}” z {channel}.",
+    "retry": "Spróbuj ponownie",
+    "saveFailedTitle": "Nie zapisano",
+    "saved": "„{name}” z {channel} to teraz: {kind}.",
+    "savedFilled": {
+      "few": "„{name}” z {channel} to teraz: {kind}. Uzupełniliśmy {n} czekające zamówienia.",
+      "many": "„{name}” z {channel} to teraz: {kind}. Uzupełniliśmy {n} czekających zamówień.",
+      "one": "„{name}” z {channel} to teraz: {kind}. Uzupełniliśmy {n} czekające zamówienie.",
+      "other": "„{name}” z {channel} to teraz: {kind}. Uzupełniliśmy {n} czekającego zamówienia."
+    },
+    "savedTitle": "Zapisano",
+    "toClassify": "Do rozpoznania",
+    "undo": "Cofnij",
+    "unreachable": "Nie udało się teraz zapytać połączenia {channel}. Jego płatności pokażemy, gdy połączenie odpowie.",
+    "waiting": {
+      "few": "{n} zamówienia czekają",
+      "many": "{n} zamówień czeka",
+      "one": "{n} zamówienie czeka",
+      "other": "{n} zamówienia czeka"
+    },
+    "yourSetting": "Twoje ustawienie"
   },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",

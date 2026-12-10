@@ -3356,6 +3356,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       ...(incoming.buyerWantsInvoice !== undefined && { buyerWantsInvoice: incoming.buyerWantsInvoice }),
       buyerNote: incoming.buyerNote,
       sourcePaymentMethod: incoming.sourcePaymentMethod,
+      sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
       codToCollect: incoming.codToCollect,
       dispatchTime: incoming.dispatchTime,
       placedAt: incoming.placedAt ? new Date(incoming.placedAt) : undefined,

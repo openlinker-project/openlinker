@@ -436,6 +436,10 @@ export interface ObservedPaymentMethod {
   sourcePaymentMethod: string;
   orderCount: number;
   lastSeenAt: string;
+  /** The source's own name for it (#3775); null when it has none, then the id is the name. */
+  label: string | null;
+  /** Orders still `unknown` that mapping it would fill now (#3775). */
+  waitingCount: number;
   platformMethod: PaymentMethod | null;
   operatorMethod: PaymentMethod | null;
   resolvedMethod: PaymentMethod | null;
@@ -447,6 +451,31 @@ export interface ObservedPaymentMethods {
   /** Look-back window in days; present in every state. */
   windowDays: number;
   items: ObservedPaymentMethod[];
+}
+
+/** One connection's block of `GET /payment-methods/observed` (#3775). */
+export interface ConnectionObservedPaymentMethods extends ObservedPaymentMethods {
+  connectionId: string;
+  connectionName: string;
+  platformType: string;
+}
+
+export interface AllObservedPaymentMethods {
+  windowDays: number;
+  connections: ConnectionObservedPaymentMethods[];
+}
+
+/** `PUT /connections/:id/payment-methods/map` (#3775); `method: null` removes the entry. */
+export interface SetPaymentMethodMapEntryInput {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+}
+
+export interface PaymentMethodMapEntryResult {
+  sourcePaymentMethod: string;
+  method: Exclude<PaymentMethod, 'unknown'> | null;
+  /** Waiting orders the entry filled now. */
+  filledOrders: number;
 }
 
 /**

@@ -11,6 +11,11 @@
 import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
 import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
+import {
+  buildPaymentMethodFillPatch,
+  normalizeSourcePaymentMethodKey,
+} from '../../domain/types/payment-method-map.types';
+import { PAYMENT_METHOD, type PaymentMethod } from '../../domain/types/payment-method.types';
 import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import { checkPaymentFactsConsistency } from '../../domain/types/payment-facts-consistency.types';
@@ -98,6 +103,8 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** Cap on remembered contradictory-payment-facts warnings per process (#3294). */
 const PAYMENT_FACTS_WARNED_ORDERS_MAX = 5000;
+/** Orders one map entry fills per save (#3775); the rest fill on their next sync. */
+const PAYMENT_METHOD_FILL_LIMIT = 1000;
 
 @Injectable()
 export class OrderRecordService implements IOrderRecordService {
@@ -292,6 +299,10 @@ export class OrderRecordService implements IOrderRecordService {
       // module/gateway name); the discovery read groups on it.
       ...(order.sourcePaymentMethod !== undefined && {
         sourcePaymentMethod: order.sourcePaymentMethod,
+      }),
+      // Its display name (#3775) - same present-only, non-PII treatment.
+      ...(order.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: order.sourcePaymentMethodLabel,
       }),
       // Whether the buyer asked for an invoice (#4437) - present-only, not PII.
       ...(order.buyerWantsInvoice !== undefined && { buyerWantsInvoice: order.buyerWantsInvoice }),
@@ -625,6 +636,9 @@ export class OrderRecordService implements IOrderRecordService {
       ...(incoming.sourcePaymentMethod !== undefined && {
         sourcePaymentMethod: incoming.sourcePaymentMethod,
       }),
+      ...(incoming.sourcePaymentMethodLabel !== undefined && {
+        sourcePaymentMethodLabel: incoming.sourcePaymentMethodLabel,
+      }),
       ...(incoming.buyerWantsInvoice !== undefined && {
         buyerWantsInvoice: incoming.buyerWantsInvoice,
       }),
@@ -946,6 +960,35 @@ export class OrderRecordService implements IOrderRecordService {
     limit: number
   ): Promise<ObservedSourcePaymentMethod[]> {
     return this.repository.listObservedSourcePaymentMethods(connectionId, since, limit);
+  }
+
+  async fillUnknownPaymentMethodForKey(
+    connectionId: string,
+    sourcePaymentMethod: string,
+    method: PaymentMethod
+  ): Promise<number> {
+    const key = normalizeSourcePaymentMethodKey(sourcePaymentMethod);
+    if (key === '' || method === PAYMENT_METHOD.Unknown) {
+      return 0;
+    }
+    const candidates = await this.repository.listPaymentMethodFillCandidates(
+      connectionId,
+      key,
+      PAYMENT_METHOD_FILL_LIMIT
+    );
+    let filled = 0;
+    for (const candidate of candidates) {
+      const patch = buildPaymentMethodFillPatch(candidate, method);
+      if (await this.repository.fillUnknownPaymentMethod(candidate.internalOrderId, method, patch)) {
+        filled += 1;
+      }
+    }
+    if (candidates.length === PAYMENT_METHOD_FILL_LIMIT) {
+      this.logger.warn(
+        `payment_method_fill_capped: ${connectionId}/${key}: filled ${filled} of the first ${PAYMENT_METHOD_FILL_LIMIT}; the rest fill on their next sync`
+      );
+    }
+    return filled;
   }
 
   async countOrdersWithOmsAttention(): Promise<number> {

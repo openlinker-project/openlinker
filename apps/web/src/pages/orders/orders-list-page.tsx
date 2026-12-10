@@ -151,6 +151,7 @@ import {
 import {
   ConnectionChip,
   readConnectionEnvironment,
+  useAllObservedPaymentMethodsQuery,
   useConnectionsQuery,
   type ConnectionChipChannel,
   type ConnectionEnvironment,
@@ -284,7 +285,13 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const copy = orders.listPage;
   const filterCopy = orders.listFilters;
   const bulkCopy = orders.bulkActions;
+  const paymentKindsCopy = useMessages('connections').paymentKinds;
   const { showToast } = useToast();
+  // #3775 - payments OpenLinker could not recognise, counted for the header link.
+  const observedPayments = useAllObservedPaymentMethodsQuery();
+  const paymentsToClassify = (observedPayments.data?.connections ?? [])
+    .filter((group) => group.mapSupport === 'supported')
+    .reduce((sum, group) => sum + group.items.filter((item) => item.resolvedMethod === 'unknown').length, 0);
 
   // Every URL filter read/write lives in the hook (#3507); the page is layout.
   const filtersApi = useOrderListFilters();
@@ -1816,6 +1823,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       title={copy.title}
       actions={
         <div className="button-group">
+          <Link className="button button--ghost button--sm" to="/orders/payments">
+            {paymentKindsCopy.ordersListLink}
+            {paymentsToClassify > 0 ? <span className="chip__count">{paymentsToClassify}</span> : null}
+          </Link>
           <GiftsGuide variant="list" />
           {exportAccess.canWrite || exportAccess.demoReadOnly ? (
             <ReadOnlyLock active={exportAccess.demoReadOnly} message={demoReadOnlyActionMessage()}>

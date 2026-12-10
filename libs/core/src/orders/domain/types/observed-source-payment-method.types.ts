@@ -14,4 +14,27 @@ export interface ObservedSourcePaymentMethod {
   readonly orderCount: number;
   /** Placement instant of the newest order carrying it. */
   readonly lastSeenAt: Date;
+  /**
+   * The source's display name for it, from the newest order that carried one
+   * (#3775); `null` when no order did. Display only, never a key.
+   */
+  readonly label: string | null;
+  /**
+   * Orders with this identifier still reading `unknown` that a new map entry
+   * would fill now (#3775): the {@link PaymentMethodFillCandidate} set.
+   */
+  readonly waitingCount: number;
+}
+
+/**
+ * One order a new payment-map entry may fill (#3775): a ready order still
+ * reading `unknown`, not cancelled, with no courier label and no sales
+ * document yet. Only the fields the fill needs.
+ */
+export interface PaymentMethodFillCandidate {
+  readonly internalOrderId: string;
+  readonly total: number;
+  readonly currency: string;
+  readonly paymentStatus: string | null;
+  readonly hasCodToCollect: boolean;
 }

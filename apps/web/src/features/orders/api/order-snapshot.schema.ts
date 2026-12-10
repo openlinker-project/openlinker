@@ -295,6 +295,10 @@ export interface ParsedOrderSnapshot {
    * explicit `'unknown'` must be rendered identically.
    */
   paymentMethod?: PaymentMethod;
+  /** The source's own payment id (#3774), the key an operator maps; absent when not reported. */
+  sourcePaymentMethod?: string;
+  /** The source's name for that id (#3775); display only. */
+  sourcePaymentMethodLabel?: string;
   /** Invoice projection (#1713); absent when the order has no invoice record. */
   invoice?: ParsedOrderInvoice;
   /**
@@ -349,6 +353,13 @@ function readPaymentMethod(value: unknown, warnings: ParseWarning[]): PaymentMet
     message: `unrecognised payment method: ${String(value)}`,
   });
   return undefined;
+}
+
+/** A trimmed string, or `undefined` for anything else or a blank one. */
+function readNonBlankString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
 }
 
 function firstZodMessage(error: z.ZodError): string {
@@ -520,6 +531,8 @@ export function parseOrderSnapshot(snapshot: Record<string, unknown>): ParsedOrd
     pickupPoint,
     paymentStatus: readPaymentStatus(snapshot.paymentStatus, warnings),
     paymentMethod: readPaymentMethod(snapshot.paymentMethod, warnings),
+    sourcePaymentMethod: readNonBlankString(snapshot.sourcePaymentMethod),
+    sourcePaymentMethodLabel: readNonBlankString(snapshot.sourcePaymentMethodLabel),
     invoice,
     codToCollect,
     parseWarnings: warnings,
