@@ -710,6 +710,33 @@ describe('FulfillmentWorkController', () => {
       });
     });
 
+    // #4531 - a no-catalogue line has only what the marketplace sent.
+    const orderWithLine = (name: string, sku: string): Record<string, unknown> => ({
+      internalOrderId: 'ol_order_1',
+      orderSnapshot: {},
+      physicalItems: [{ id: 'line-l-1', name, sku }],
+    });
+
+    it('should answer the order item name and SKU for an unmatched line', async () => {
+      worklist.get.mockResolvedValue(view({ lines: [line('l-1', 'unmatched:conn-1:offer-9')] }));
+      const { controller: c, orders } = build(worklist);
+      orders.findByIds.mockResolvedValue([orderWithLine('Marketplace mug', 'OFFER-SKU-9')]);
+
+      const dto = await c.get('work-1');
+
+      expect(dto.lines[0]).toMatchObject({ productName: 'Marketplace mug', sku: 'OFFER-SKU-9' });
+    });
+
+    it('should still answer null for a matched variant missing from the catalogue, even with an order item', async () => {
+      worklist.get.mockResolvedValue(view({ lines: [line('l-1', 'ol_variant_gone')] }));
+      const { controller: c, orders } = build(worklist);
+      orders.findByIds.mockResolvedValue([orderWithLine('Marketplace mug', 'OFFER-SKU-9')]);
+
+      const dto = await c.get('work-1');
+
+      expect(dto.lines[0]).toMatchObject({ productName: null, sku: null });
+    });
+
     it('should answer null attributes and image for a variant with none, never an empty object', async () => {
       worklist.get.mockResolvedValue(view({ lines: [line('l-1', 'ol_variant_1')] }));
       const { controller: c, products } = build(worklist);
