@@ -40,7 +40,7 @@ import {
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
 } from '@openlinker/core/orders';
 
-import type { IShipmentStatusSyncService } from '../interfaces/shipment-status-sync.service.interface';
+import { IShipmentStatusSyncService } from '../interfaces/shipment-status-sync.service.interface';
 import type { IWaybillRelayRetryService } from '../interfaces/waybill-relay-retry.service.interface';
 import type {
   WaybillRelayRetryPath,
