@@ -322,8 +322,8 @@ describe('ShipmentRepository', () => {
   });
 
   describe('findActiveByOrderId', () => {
-    it('should query with the terminal-status filter and most-recent ordering, then return the row', async () => {
-      ormRepository.findOne.mockResolvedValue(buildOrm({ status: 'generated' }));
+    it('should query with the terminal-status and superseded filters and most-recent ordering, then return the row', async () => {
+      ormRepository.find.mockResolvedValue([buildOrm({ status: 'generated' })]);
 
       const result = await repository.findActiveByOrderId(
         'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -332,21 +332,43 @@ describe('ShipmentRepository', () => {
 
       expect(result?.status).toBe('generated');
       // Pin the full query shape — both the WHERE clause (orderId + status
-      // filter that excludes every terminal value) and the ordering. A
-      // regression that drops the status filter would change the WHERE
+      // filter that excludes every terminal value + no superseded label) and
+      // the ordering. A regression that drops a filter would change the WHERE
       // shape and fail this assertion.
-      expect(ormRepository.findOne).toHaveBeenCalledWith({
+      expect(ormRepository.find).toHaveBeenCalledWith({
         where: {
           orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
           direction: 'outbound',
           status: Not(In([...TerminalShipmentStatusValues])),
+          supersededAt: IsNull(),
         },
         order: { createdAt: 'DESC' },
       });
     });
 
+    it('should prefer the label the channel knows over a newer second parcel (#4467)', async () => {
+      ormRepository.find.mockResolvedValue([
+        buildOrm({ id: 'ol_shipment_second', labelReason: 'second-parcel' }),
+        buildOrm({ id: 'ol_shipment_first' }),
+      ]);
+
+      const result = await repository.findActiveByOrderId('ol_order_1', 'outbound');
+
+      expect(result?.id).toBe('ol_shipment_first');
+    });
+
+    it('should fall back to a second parcel when it is the only live label (#4467)', async () => {
+      ormRepository.find.mockResolvedValue([
+        buildOrm({ id: 'ol_shipment_second', labelReason: 'second-parcel' }),
+      ]);
+
+      const result = await repository.findActiveByOrderId('ol_order_1', 'outbound');
+
+      expect(result?.id).toBe('ol_shipment_second');
+    });
+
     it('should return null when the query returns no rows (no shipments, or every shipment terminal)', async () => {
-      ormRepository.findOne.mockResolvedValue(null);
+      ormRepository.find.mockResolvedValue([]);
 
       const result = await repository.findActiveByOrderId('ol_order_none', 'outbound');
 

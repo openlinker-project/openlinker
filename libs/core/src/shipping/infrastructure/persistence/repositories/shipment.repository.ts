@@ -122,14 +122,19 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     orderId: string,
     direction: ShipmentDirection,
   ): Promise<Shipment | null> {
-    const entity = await this.repository.findOne({
+    // #4467: a superseded label no longer counts for the order, and a second
+    // parcel is never the order's label while a label the channel knows is live.
+    // An order has a handful of rows, so the preference is applied here.
+    const entities = await this.repository.find({
       where: {
         orderId,
         direction,
         status: Not(In([...TerminalShipmentStatusValues])),
+        supersededAt: IsNull(),
       },
       order: { createdAt: 'DESC' },
     });
+    const entity = entities.find((e) => e.labelReason !== 'second-parcel') ?? entities[0];
     return entity ? this.toDomain(entity) : null;
   }
 
