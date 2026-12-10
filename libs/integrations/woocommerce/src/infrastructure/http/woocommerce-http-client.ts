@@ -41,7 +41,7 @@ import { WooCommerceAmbiguousWriteException } from '../../domain/exceptions/wooc
 import { isUrlSsrfSafe } from './woocommerce-url-safety';
 import { missingPermissionErrorText } from '@openlinker/core/integrations';
 import { WooCommerceMissingPermissionException } from '../../domain/exceptions/woocommerce-missing-permission.exception';
-import { findWooCommercePermissionForPath } from '../adapters/woocommerce-required-permissions';
+import { findWooCommercePermissionForPath } from '../../domain/types/woocommerce-required-permissions.types';
 
 const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxRetries: 3,

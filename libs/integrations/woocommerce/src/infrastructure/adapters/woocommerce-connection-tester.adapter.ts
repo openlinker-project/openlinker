@@ -43,7 +43,7 @@ import { WooCommerceMissingPermissionException } from '../../domain/exceptions/w
 import {
   WOOCOMMERCE_REQUIRED_PERMISSIONS,
   WOOCOMMERCE_WRITING_CAPABILITIES,
-} from './woocommerce-required-permissions';
+} from '../../domain/types/woocommerce-required-permissions.types';
 import type { WooCommerceConnectionConfig } from '../../domain/types/woocommerce-config.types';
 import type { WooCommerceCredentials } from '../../domain/types/woocommerce-credentials.types';
 

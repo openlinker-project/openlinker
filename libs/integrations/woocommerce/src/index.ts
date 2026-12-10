@@ -24,7 +24,7 @@ export { WooCommerceConfigException } from './domain/exceptions/woocommerce-conf
 export { WooCommerceResourceNotFoundException } from './domain/exceptions/woocommerce-resource-not-found.exception';
 export { WooCommerceUnauthorizedException } from './domain/exceptions/woocommerce-unauthorized.exception';
 export { WooCommerceMissingPermissionException } from './domain/exceptions/woocommerce-missing-permission.exception';
-export { WOOCOMMERCE_REQUIRED_PERMISSIONS } from './infrastructure/adapters/woocommerce-required-permissions';
+export { WOOCOMMERCE_REQUIRED_PERMISSIONS } from './domain/types/woocommerce-required-permissions.types';
 export { WooCommerceNetworkException } from './domain/exceptions/woocommerce-network.exception';
 export { WooCommerceDuplicateSkuException } from './domain/exceptions/woocommerce-duplicate-sku.exception';
 export { WooCommerceAuthFailureException } from './domain/exceptions/woocommerce-auth-failure.exception';

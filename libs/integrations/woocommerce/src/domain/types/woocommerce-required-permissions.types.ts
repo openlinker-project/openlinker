@@ -11,7 +11,7 @@
  * per WordPress user capability, so a refusal on one group says nothing about
  * another: each group is probed on its own.
  *
- * @module libs/integrations/woocommerce/src/infrastructure/adapters
+ * @module libs/integrations/woocommerce/src/domain/types
  */
 import type { PermissionFinding, RequiredPermission } from '@openlinker/core/integrations';
 
