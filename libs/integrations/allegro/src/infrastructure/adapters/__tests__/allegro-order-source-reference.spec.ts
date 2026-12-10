@@ -68,6 +68,14 @@ describe('AllegroOrderSourceAdapter.resolveExternalOrderId', () => {
     await expect(adapter.resolveExternalOrderId(PAYMENT_ID)).resolves.toBeNull();
   });
 
+  it('should return null when Allegro refuses the value as an id (422 on a non time-based UUID)', async () => {
+    httpClient.get
+      .mockRejectedValueOnce(new AllegroApiException('not a time-based uuid', 422))
+      .mockRejectedValueOnce(new AllegroApiException('not a time-based uuid', 422));
+
+    await expect(adapter.resolveExternalOrderId(PAYMENT_ID)).resolves.toBeNull();
+  });
+
   it('should return null without calling Allegro when the value is not a UUID', async () => {
     await expect(adapter.resolveExternalOrderId('12345')).resolves.toBeNull();
     expect(httpClient.get).not.toHaveBeenCalled();

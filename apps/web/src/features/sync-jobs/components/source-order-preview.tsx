@@ -59,9 +59,7 @@ export function SourceOrderPreview({
 
   let paymentNote: ReactNode = null;
   if (preview.resolvedFrom === 'payment-reference') {
-    paymentNote = (
-      <>{interpolate(copy.paymentReference, { order: `${preview.externalOrderId.slice(0, 8)}…` })} </>
-    );
+    paymentNote = <>{interpolate(copy.paymentReference, { order: preview.externalOrderId })} </>;
   }
 
   return (

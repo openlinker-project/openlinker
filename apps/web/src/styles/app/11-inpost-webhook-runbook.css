@@ -78,6 +78,13 @@
 }
 
 /* ── Sync dialog, "One order" (#4458) ──
+   The preview makes this dialog taller than the shared 720px cap, which pushed
+   the footer out of view; it may use more of a tall viewport instead. */
+.dialog__content.trigger-sync-dialog:has(.single-order__slot) {
+  max-height: min(calc(94 * var(--ui-vh)), 880px);
+}
+
+
    One reserved slot under the order-id field. Its minimum height fits the
    tallest compact result (the in-progress alert plus a short preview), so
    pasting a number never makes the dialog jump. */

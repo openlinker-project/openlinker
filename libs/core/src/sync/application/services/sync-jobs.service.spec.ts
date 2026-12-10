@@ -45,7 +45,6 @@ describe('SyncJobsService', () => {
       createIfNotExistsByIdempotencyKey: jest.fn(),
       requeueDeadByIdempotencyKey: jest.fn(),
       findLastSucceededByConnectionAndJobType: jest.fn(),
-      findActiveByPayloadValue: jest.fn(),
     };
     schedulerTaskRegistry = { getAll: jest.fn().mockReturnValue([]) };
     service = new SyncJobsService(
