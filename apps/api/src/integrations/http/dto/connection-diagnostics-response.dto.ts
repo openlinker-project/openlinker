@@ -41,17 +41,20 @@
  * nothing to indicate it.
  *
  * **A failure a later run fixed is not a failure any more (#4530).** A job
- * failure counts toward `lastFailedAt` / `recentErrors` only while no newer
- * run of the same job type on this connection has succeeded; otherwise it is
- * reported through `lastSupersededFailureAt` and each row's `supersededAt`.
- * Invoice and fiscal failures have no "next run of the same job" and keep
- * counting as before.
+ * failure counts toward `lastFailedAt` / `recentErrors` until it is fixed:
+ * by its own run ending in success, or - only for a recurring,
+ * connection-wide job type (`isConnectionWideJobType`) - by a newer success
+ * of the same type on this connection. A fixed failure is reported through
+ * `lastSupersededFailureAt` and each row's `supersededAt`. A per-entity job
+ * (one order, offer, product) stays open, because a success for another
+ * entity says nothing about the one that failed. Invoice and fiscal failures
+ * have no "next run of the same job" and keep counting as before.
  *
  * @module apps/api/src/integrations/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
+import { isConnectionWideJobType, type SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
 import type { InvoiceRecord } from '@openlinker/core/invoicing';
 import {
@@ -83,9 +86,10 @@ export class RecentJobSummaryDto {
 
   @ApiProperty({
     description:
-      'When a newer run of the same job type on this connection succeeded (ISO 8601), making ' +
-      "this job's failure no longer current; null when this job did not fail, or nothing has " +
-      'succeeded after it (#4530). A succeeded job that recorded an error carries its own updatedAt.',
+      "When this job's failure stopped being current (ISO 8601); null while it is still open " +
+      '(#4530). A succeeded job that recorded an error carries its own updatedAt. A failed job of a ' +
+      'recurring, connection-wide type carries the time a newer run of the same type succeeded; a ' +
+      'failed per-entity job (one order, offer, product) stays null until its own run succeeds.',
     nullable: true,
   })
   supersededAt!: string | null;
@@ -109,15 +113,18 @@ export class RecentJobSummaryDto {
 }
 
 /**
- * When a job's failure stopped being current (#4530): its own success, or the
- * newest success of the same job type when that ended after this job did.
- * `null` for a job that never failed or whose failure is still open.
+ * When a job's failure stopped being current (#4530): its own success, or -
+ * for a recurring, connection-wide job type only - the newest success of the
+ * same type when that ended after this job did. `null` for a job that never
+ * failed or whose failure is still open.
  */
 export function supersededAt(job: JobFields, latestSuccessByJobType: ReadonlyMap<string, Date>): Date | null {
   const failed = job.status === 'dead' || (job.lastError ?? null) !== null;
   if (!failed) return null;
   const endedAt = new Date(job.updatedAt);
   if (job.status === 'succeeded') return endedAt;
+  // A per-entity job is fixed only by its own run: another order's success fixes nothing here.
+  if (!isConnectionWideJobType(job.jobType)) return null;
   const latest = latestSuccessByJobType.get(job.jobType);
   return latest && latest.getTime() > endedAt.getTime() ? latest : null;
 }
@@ -161,7 +168,7 @@ export class ConnectionDiagnosticsResponseDto {
 
   @ApiProperty({
     description:
-      'Timestamp of the newest failure that a later run of the same job type has since fixed ' +
+      'Timestamp of the newest failure that has since been fixed by a later run ' +
       '(ISO 8601), or null. Lets the client say "nothing open, last error was X" (#4530).',
     nullable: true,
   })
@@ -210,7 +217,7 @@ export class ConnectionDiagnosticsResponseDto {
       at: new Date(j.updatedAt),
       message: null,
     }));
-    // A failure a later run of the same job type fixed is history, not a fault (#4530):
+    // A fixed failure is history, not a fault (#4530):
     // it moves to `superseded` and stays out of lastFailedAt / recentErrors.
     const failed: Observation[] = [];
     const superseded: Observation[] = [];

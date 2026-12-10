@@ -418,6 +418,62 @@ export const JobTypeValues = [
 export type JobType = (typeof JobTypeValues)[number];
 
 /**
+ * Recurring, connection-wide job types (#4530): each run covers the whole
+ * connection (a poll, a full sweep, a status reconcile), so a newer success of
+ * the same type means the condition behind an older failure is gone.
+ *
+ * Deliberately an allow-list. Most job types act on ONE order, offer, product
+ * or document, and a success for another entity says nothing about the one
+ * that failed - showing that failure as fixed would hide work that never
+ * happened. A new job type therefore stays "open until its own run succeeds"
+ * unless someone opts it in here.
+ */
+export const ConnectionWideJobTypeValues = [
+  'marketplace.orders.poll',
+  'marketplace.notifications.drain',
+  'marketplace.order.fxStampSweep',
+  'marketplace.returns.poll',
+  'marketplace.returns.statusSync',
+  'returns.orphan.reconcile',
+  'automation.trigger.deadlineSweep',
+  'marketplace.offers.sync',
+  'marketplace.offerQuantity.reconcile',
+  'marketplace.offer.statusSync',
+  'marketplace.offer.pauseStaleSweep',
+  'marketplace.shipment.statusSync',
+  'marketplace.fulfillment.statusSync',
+  'marketplace.sourceFulfillment.statusSync',
+  'fulfillment.work.statusPoll',
+  'fulfillment.work.timeoutSweep',
+  'fulfillment.work.relaySweep',
+  'fulfillment.work.rerouteSweep',
+  'fulfillment.routing.reapSweep',
+  'master.product.syncAll',
+  'master.product.syncDelta',
+  'master.product.reconcile',
+  'master.inventory.syncAll',
+  'shop.product.statusSync',
+  'shipping.pickupPoint.refreshFrequent',
+  'invoicing.regulatoryStatus.reconcile',
+  'invoicing.offlineSubmission.resubmit',
+  'invoicing.pendingRecovery.sweep',
+  'destination.taxonomy.sync',
+  'inventory.provenance.backfill',
+  'inventory.reservations.expire',
+  'inventory.reservations.consume',
+  'inventory.reservations.shortfall',
+  'inventory.saleDecrement.reconcileSweep',
+  'orders.holds.reconcile',
+  'salesDocument.batch.tick',
+  'subiekt.bridge.reachabilitySweep',
+] as const satisfies readonly JobType[];
+
+/** Whether a newer success of this job type fixes an older failure of it (#4530). */
+export function isConnectionWideJobType(jobType: string): boolean {
+  return (ConnectionWideJobTypeValues as readonly string[]).includes(jobType);
+}
+
+/**
  * Job Status Values
  *
  * Runtime array of all valid job status values. Used for validation,
@@ -696,13 +752,22 @@ export interface ConnectionJobHistoryFilter {
   offset: number;
 }
 
-/** One page of a connection's job history, newest first. */
+/**
+ * One page of a connection's job history, newest first. The counts and the
+ * job-type list come from one aggregate over the window that runs only for
+ * the first page (`offset = 0`); later pages carry `null` and the client keeps
+ * the first page's values.
+ */
 export interface ConnectionJobHistoryPage {
   items: SyncJobEntity[];
   /** Jobs matching the filter, for "show older (N)". */
-  total: number;
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
   /** Every job type the connection ran since `since`, whatever the other filters. */
-  jobTypes: JobType[];
+  jobTypes: JobType[] | null;
 }
 
 /**

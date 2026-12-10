@@ -71,6 +71,8 @@ export {
   JobOutcomeReasonValues,
   BULK_RETRY_MAX_BATCH_SIZE,
   ConnectionJobHistoryResultValues,
+  ConnectionWideJobTypeValues,
+  isConnectionWideJobType,
 } from './domain/types/sync-job.types';
 export type {
   ConnectionBacklogStatus,

@@ -272,6 +272,27 @@ describe('ConnectionDiagnosticsResponseDto.fromDomain - failures a later run fix
     expect(dto.recentJobs[0]?.supersededAt).toBeNull();
   });
 
+  it('should keep a per-entity failure open when another entity of the same job type succeeded later', () => {
+    // A success creating offer B says nothing about the offer A that was never created.
+    const dead = job('a', 'marketplace.offer.create', 'dead', failedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [dead], [], [], [], new Map([['marketplace.offer.create', fixedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBe(failedAt.toISOString());
+    expect(dto.recentErrors).toEqual([AUTH]);
+    expect(dto.lastSupersededFailureAt).toBeNull();
+    expect(dto.recentJobs[0]?.supersededAt).toBeNull();
+  });
+
+  it('should treat a per-entity job that recovered on its own retry as fixed', () => {
+    const recovered = job('a', 'marketplace.order.sync', 'succeeded', fixedAt, AUTH);
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(CONNECTION, [recovered], [], [], [], new Map());
+
+    expect(dto.lastFailedAt).toBeNull();
+    expect(dto.recentJobs[0]?.supersededAt).toBe(fixedAt.toISOString());
+  });
+
   it('should keep a failure open when the last success of its type is older than the failure', () => {
     const dead = job('a', 'master.product.syncAll', 'dead', fixedAt, AUTH);
     const dto = ConnectionDiagnosticsResponseDto.fromDomain(
