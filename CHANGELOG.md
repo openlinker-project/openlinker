@@ -12,6 +12,20 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.24.0](https://github.com/openlinker-project/openlinker/compare/v0.23.0...v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **ui:** calm settings contents and connection pills on connection pages ([#4537](https://github.com/openlinker-project/openlinker/issues/4537)) ([b909147](https://github.com/openlinker-project/openlinker/commit/b909147a5861b7f7d2f4cef2f3d9e9fdf03bb3bc))
+
+
+### Bug Fixes
+
+* **oms:** stop holding no-catalogue orders for stock that nothing tracks ([#4533](https://github.com/openlinker-project/openlinker/issues/4533)) ([b9220db](https://github.com/openlinker-project/openlinker/commit/b9220db7ed1b1bd3236bcfb4d50749855c1fe307))
+* **scheduler:** stop planning jobs for a role that is switched off ([#4535](https://github.com/openlinker-project/openlinker/issues/4535)) ([812767e](https://github.com/openlinker-project/openlinker/commit/812767e62c8ae2867f9ed85196e9e0d5d4e860f7))
+* **web:** connection page contents marks every section on screen again ([#4529](https://github.com/openlinker-project/openlinker/issues/4529)) ([c2b6015](https://github.com/openlinker-project/openlinker/commit/c2b60150ce9c600a226e95445305e98a59dd8117))
+
 ## [0.23.0](https://github.com/openlinker-project/openlinker/compare/v0.22.0...v0.23.0) (2026-12-09)
 
 
