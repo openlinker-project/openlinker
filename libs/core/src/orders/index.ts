@@ -1097,6 +1097,15 @@ export type { IOrderHoldProjectionReconcileService } from './application/interfa
 export type { HoldProjectionReconcileResult } from './domain/types/order-hold-projection.types';
 export { OrderHoldsModule } from './order-holds.module';
 export * from './domain/types/order-discount-split.types';
+export * from './domain/types/unmatched-line-acceptance.types';
+export type {
+  IOrderUnmatchedLinesService,
+  AcceptUnmatchedLinesInput,
+  MatchUnmatchedOfferInput,
+  MatchUnmatchedOfferResult,
+  UnmatchedLinesResumeResult,
+} from './application/interfaces/order-unmatched-lines.service.interface';
+export * from './domain/exceptions/unmatched-line.exceptions';
 
 // Automatic buyer emails, opt-in per connection (#3554).
 export { BuyerEmailDelivery } from './domain/entities/buyer-email-delivery.entity';

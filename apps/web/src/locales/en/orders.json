@@ -1609,6 +1609,7 @@
       "label": "Next step",
       "onHold": "On hold: {reason}",
       "open": "Open {tab}",
+      "productsUnmatched": "A product in this order is not matched",
       "readyToShip": "Ready to ship",
       "shipByOverdue": "The ship-by date has passed",
       "shipmentFailed": "The shipment failed",
@@ -1616,6 +1617,7 @@
         "document-blocked": "Document needs attention",
         "failed-destinations": "Destination failed",
         "on-hold": "On hold",
+        "products-unmatched": "Product not matched",
         "ready-to-ship": "Ready to ship",
         "ship-by-overdue": "Past ship-by date",
         "shipment-failed": "Shipment failed"
@@ -2302,6 +2304,7 @@
       "conflictDetail": "shop {shopRate}, channel {channelRate}",
       "fromBackfill": "estimated from catalogue",
       "fromChannel": "from the channel",
+      "fromOperator": "picked by an operator",
       "fromShop": "from the shop",
       "missing": "No tax rate",
       "missingHint": "set it in the shop",
@@ -3312,5 +3315,52 @@
       "one": "Short stock on {n} item",
       "other": "Short stock on {n} items"
     }
+  },
+  "unmatched": {
+    "cancel": "Cancel",
+    "channelFallback": "the sales channel",
+    "lineBadge": "Not matched",
+    "lineBadgeAccepted": "No catalogue product",
+    "lineMatch": "Match product",
+    "match": {
+      "chosen": "Chosen:",
+      "description": "{channel}, offer {offer}",
+      "descriptionNoOffer": "Pick a catalogue product for this line.",
+      "done": "Checking the order. The page refreshes by itself.",
+      "doneOthers": {
+        "one": "Checking this order and {n} other from this offer. The page refreshes by itself.",
+        "other": "Checking this order and {n} others from this offer. The page refreshes by itself."
+      },
+      "doneTitle": "Product matched",
+      "note": "OpenLinker remembers this for the offer: later orders from it go straight to this product. Orders waiting on this offer are checked right after you save.",
+      "searchLabel": "Search the catalogue",
+      "searchPlaceholder": "Name, SKU or EAN",
+      "submit": "Match and check",
+      "submitting": "Saving…",
+      "title": "Match the offer to a product"
+    },
+    "process": {
+      "description": "The line stays as {channel} sent it. No match is needed.",
+      "done": "Checking the order. The page refreshes by itself.",
+      "doneTitle": "Order processed without a product",
+      "effectDocument": "The sales document uses the name, price and VAT rate shown here.",
+      "effectShop": "The order does not go to a shop that does not have this product.",
+      "effectShopMixed": "The destination shop reports an error: it does not take an order with a line missing.",
+      "effectStock": "Stock does not change.",
+      "effectUndo": "You can undo this until the document exists.",
+      "lineMeta": "Offer {offer} · {quantity} pcs",
+      "lineMetaNoOffer": "{quantity} pcs",
+      "rateExempt": "exempt (zw)",
+      "rateFromChannel": "From the {channel} order.",
+      "rateLabel": "VAT rate",
+      "rateMissing": "{channel} reported no rate for this line. Pick the one you sell this product at.",
+      "ratePlaceholder": "Pick a rate",
+      "submit": "Process order",
+      "submitting": "Saving…",
+      "title": "Process without a catalogue product?"
+    },
+    "processWithout": "Process without product",
+    "undoDone": "The order is waiting for a product match again. The page refreshes by itself.",
+    "undoDoneTitle": "Decision undone"
   }
 }

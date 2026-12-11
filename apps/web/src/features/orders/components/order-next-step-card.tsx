@@ -30,6 +30,8 @@ export function useOrderStepTitle(): (step: OrderNextStep) => string {
         return copy.shipmentFailed;
       case 'ready-to-ship':
         return copy.readyToShip;
+      case 'products-unmatched':
+        return copy.productsUnmatched;
     }
   };
 }

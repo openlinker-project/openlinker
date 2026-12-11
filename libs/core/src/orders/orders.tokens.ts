@@ -43,6 +43,11 @@ export const TAX_RATE_BACKFILL_SERVICE_TOKEN = Symbol('ITaxRateBackfillService')
 export const ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN = Symbol(
   'OrderCancellationSignalRepositoryPort'
 );
+// Operator decisions to process an order line without a catalogue product (#4461).
+export const UNMATCHED_LINE_ACCEPTANCE_REPOSITORY_TOKEN = Symbol(
+  'UnmatchedLineAcceptanceRepositoryPort'
+);
+export const ORDER_UNMATCHED_LINES_SERVICE_TOKEN = Symbol('IOrderUnmatchedLinesService');
 // Personal orders-list column presets + the D32 workspace default (#3530).
 export const ORDER_COLUMN_PRESET_REPOSITORY_TOKEN = Symbol('OrderColumnPresetRepositoryPort');
 export const ORDER_COLUMN_PRESET_SERVICE_TOKEN = Symbol('IOrderColumnPresetService');

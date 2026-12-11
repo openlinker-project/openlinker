@@ -50,6 +50,8 @@ interface OrderLineItemsPanelProps {
   items: ParsedOrderItem[];
   /** Opens a product's peek from its line (#4286). */
   onOpenProduct?: (productId: string) => void;
+  /** Extra content under a line's name, e.g. the unmatched-product badge (#4461). */
+  lineExtra?: (item: ParsedOrderItem) => ReactNode;
   /**
    * Only used for per-line price formatting. Totals are rendered separately
    * by `OrderTotalsPanel`.
@@ -94,6 +96,7 @@ export function OrderLineItemsPanel({
   bundleLines,
   documentConnectionId = null,
   onOpenProduct,
+  lineExtra,
   documentNumber = null,
 }: OrderLineItemsPanelProps): ReactElement {
   const bundleCopy = useMessages('bundles');
@@ -162,6 +165,7 @@ export function OrderLineItemsPanel({
           }
           extra={
             <>
+              {lineExtra?.(item)}
               {bundleByLine.has(item.id) ? (
                 <BundleLineNotes
                   bundle={bundleByLine.get(item.id) as OrderBundleLine}
@@ -538,7 +542,9 @@ function provenanceCaption(
         ? copy.fromChannel
         : item.taxSource === 'backfill'
           ? copy.fromBackfill
-          : null;
+          : item.taxSource === 'operator'
+            ? copy.fromOperator
+            : null;
   if (!from) return <AbsentValue label={copy.sourceNotRecorded} />;
   if (!item.taxRateReadAt) return from;
   const readAt = new Date(item.taxRateReadAt);

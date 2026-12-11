@@ -124,14 +124,15 @@ describe('isPersistableTaxRateRead', () => {
 });
 
 describe('isTaxRateSource', () => {
-  it('should accept all three recognised values, including the backfill provenance (#2440)', () => {
+  it('should accept all four recognised values, including the backfill (#2440) and operator (#4461) provenance', () => {
     expect(isTaxRateSource('shop')).toBe(true);
     expect(isTaxRateSource('channel')).toBe(true);
     expect(isTaxRateSource('backfill')).toBe(true);
+    expect(isTaxRateSource('operator')).toBe(true);
   });
 
   it('should reject an unrecognised or malformed value rather than trusting it', () => {
-    expect(isTaxRateSource('operator')).toBe(false);
+    expect(isTaxRateSource('manual')).toBe(false);
     expect(isTaxRateSource(null)).toBe(false);
     expect(isTaxRateSource(undefined)).toBe(false);
     expect(isTaxRateSource(42)).toBe(false);

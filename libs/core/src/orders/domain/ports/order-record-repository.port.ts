@@ -78,8 +78,11 @@ import type {
 
 /** Filter of {@link OrderRecordRepositoryPort.findHeldByReasonCode}. */
 export interface HeldOrdersFilter {
-  /** The bracketless reason code stored as `[code]` inside `mappingFailureReason`. */
-  reasonCode: string;
+  /**
+   * The bracketless reason code stored as `[code]` inside `mappingFailureReason`.
+   * Absent: every `awaiting_mapping` order, whatever the reason (#4461).
+   */
+  reasonCode?: string;
   /** Only orders with a raw line sold as exactly this many units. */
   packQuantity?: number;
   /** Only orders with a raw line referencing one of these offers on the order's source connection. */
