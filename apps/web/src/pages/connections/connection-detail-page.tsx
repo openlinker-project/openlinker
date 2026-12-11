@@ -43,6 +43,7 @@ import {
   LoadingState,
   MoreIcon,
   PageLayout,
+  PlatformChip,
   StatusBadge,
   Tabs,
   TabsContent,
@@ -56,7 +57,8 @@ import {
   DropdownMenuTrigger,
 } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
-import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
+import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
+import { shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
@@ -438,6 +440,7 @@ export function ConnectionDetailPage(): ReactElement {
   } = useProductMasterConnections();
   const [searchParams, setSearchParams] = useSearchParams();
   const copy = useMessages('connections').connectionDetailPage;
+  const chipCopy = useMessages('connections').connectionChip;
   const common = useMessages('ui').common;
 
   const tabParam = searchParams.get('tab');
@@ -531,14 +534,15 @@ export function ConnectionDetailPage(): ReactElement {
       description={
         connection ? (
           <span className="connection-meta">
-            {/* The tile names the platform; the line under the name is where the shop is and since when. */}
-            {shopUrlOf(connection) ? (
-              <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
-                {hostOf(shopUrlOf(connection) ?? '')}
-              </a>
-            ) : (
-              <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
-            )}
+            {/* The title above already names the connection, so the pill carries only what it runs on. */}
+            <PlatformChip
+              platform={connection.platformType}
+              name={
+                readConnectionEnvironment(connection.config) === 'sandbox'
+                  ? interpolate(chipCopy.sandboxLabel, { platform: resolvePlatformLabel(platforms, connection) })
+                  : resolvePlatformLabel(platforms, connection)
+              }
+            />
             <span>
               {renderRich(copy.created, {
                 date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
@@ -721,7 +725,7 @@ export function ConnectionDetailPage(): ReactElement {
                               label: copy.overview.shop,
                               value: (
                                 <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
-                                  {hostOf(shopUrlOf(connection) ?? '')}
+                                  {shopUrlOf(connection)?.replace(/\/+$/, '')}
                                 </a>
                               ),
                             },

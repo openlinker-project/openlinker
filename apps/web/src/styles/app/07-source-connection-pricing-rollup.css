@@ -273,7 +273,6 @@
 /* Buyer data draws its own panel elsewhere; here the section card already is that panel. */
 .edit-connection .buyer-data-summary__card { padding: 0; border: 0; background: none; }
 .edit-connection .settings-page__toc { top: calc(var(--shell-topbar-height) + 20px); font-size: 0.9375rem; }
-.edit-connection .settings-page__toc-page { display: none; }
 .edit-connection .settings-page__toc-title { font-size: 0.8125rem; font-weight: 400; padding: 0 12px 6px; }
 .edit-connection .settings-page__toc-list { gap: 2px; }
 /* The rail marker spans every section on screen, as on every other settings page. */
@@ -313,11 +312,15 @@
   margin-top: var(--space-4);
   padding: 12px var(--space-5);
   border: 1px solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  border-radius: var(--radius-panel);
   background: color-mix(in oklab, var(--bg-surface) 94%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: var(--shadow-md);
+}
+/* Stuck to the bottom of the window it rests on the edge; once the page end lifts it off, it is a whole card. */
+.edit-connection__savebar[data-stuck] {
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .edit-connection__dirty {
   display: inline-flex;
@@ -337,7 +340,8 @@
   background: var(--accent-primary);
 }
 @media (max-width: 1023px) {
-  .edit-connection__savebar {
+  .edit-connection__savebar,
+  .edit-connection__savebar[data-stuck] {
     margin-inline: calc(var(--space-4) * -1);
     padding: 12px var(--space-4);
     border-inline: 0;

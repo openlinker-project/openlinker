@@ -981,10 +981,6 @@
   "editConnectionPage": {
     "backLabel": "Back to the connection",
     "description": "Update the connection name, configuration, and adapter settings.",
-    "environment": {
-      "production": "Production",
-      "sandbox": "Sandbox"
-    },
     "error": {
       "title": "Unable to load connection"
     },
