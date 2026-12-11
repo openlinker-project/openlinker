@@ -6,7 +6,7 @@
  * for admins, and rendered as `restricted` (visible-but-locked) for everyone
  * in demo mode.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, afterEach, beforeEach, vi } from 'vitest';
 import {
   BASE_NAV_GROUPS,
   buildNavGroups,
@@ -22,6 +22,15 @@ import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { ANONYMOUS_SESSION } from '../shared/auth/session.types';
 import type { Session } from '../shared/auth/session.types';
 
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 const byLabel = (groups: NavGroup[], label: string): NavGroup | undefined =>
   groups.find((g) => g.label === label);
 
@@ -29,6 +38,18 @@ const itemLabels = (group: NavGroup | undefined): string[] =>
   group?.kind === 'live' ? (group as LiveNavGroup).items.map((i) => i.label) : [];
 
 describe('buildNavGroups', () => {
+  describe('AI UI flag (#4549)', () => {
+    it.each([
+      ['an admin', true, false],
+      ['a demo non-admin', false, true],
+    ])('drops the AI group for %s while the AI UI is withheld', (_who, isAdmin, demoMode) => {
+      vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+      const groups = buildNavGroups({ isAdmin, demoMode });
+      expect(byLabel(groups, 'AI')).toBeUndefined();
+      expect(byLabel(groups, 'Administration')).toBeDefined();
+    });
+  });
+
   describe('normal mode (demoMode: false)', () => {
     it('hides AI and Administration for non-admins', () => {
       const groups = buildNavGroups({ isAdmin: false, demoMode: false });

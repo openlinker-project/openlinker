@@ -93,6 +93,7 @@ import type { ComboboxValue } from '@openlinker/ui';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
+import { isAiUiEnabled } from '../../../../shared/config/ai-ui';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
 import { SuggestionDialog } from '../../../content';
 import {
@@ -2601,9 +2602,11 @@ function BaseDescriptionField({
           {bundleCopy.insertComponentList}
         </button>
       ) : null}
-      <div className="hint" style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-        {copy.description.baseHint}
-      </div>
+      {isAiUiEnabled() ? (
+        <div className="hint" style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+          {copy.description.baseHint}
+        </div>
+      ) : null}
     </div>
   );
 }

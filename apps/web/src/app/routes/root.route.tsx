@@ -12,6 +12,7 @@
 import type { RouteObject } from 'react-router-dom';
 
 import { plugins } from '../../plugins';
+import { isAiUiEnabled } from '../../shared/config/ai-ui';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { AuthenticatedAppLayout } from '../layouts/authenticated-app-layout';
 import { adaptersRoute } from './adapters.route';
@@ -75,7 +76,10 @@ import { webhookDeliveriesRoute } from './webhook-deliveries.route';
  * the full tree with the flag on; this is NOT a runtime API for other modules
  * to consume. The runtime composition is `coreChildren` below.
  */
-export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
+export function buildCoreChildren(
+  omsRoutingUiEnabled: boolean,
+  aiUiEnabled: boolean
+): RouteObject[] {
   return [
     analyticsIndexRoute,
     analyticsLegacyRedirectRoute,
@@ -124,11 +128,15 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     packingRulesRoute,
     whoDecidesRoute,
     whatsNewRoute,
-    promptTemplatesListRoute,
-    promptTemplateDetailRoute,
-    promptTemplatesLegacyListRedirectRoute,
-    promptTemplateLegacyDetailRedirectRoute,
-    aiProviderSettingsRoute,
+    ...(aiUiEnabled
+      ? [
+          promptTemplatesListRoute,
+          promptTemplateDetailRoute,
+          promptTemplatesLegacyListRedirectRoute,
+          promptTemplateLegacyDetailRedirectRoute,
+          aiProviderSettingsRoute,
+        ]
+      : []),
     mcpTokensRoute,
     usersRoute,
     devUiRoute,
@@ -136,7 +144,10 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
 }
 
 /** The route tree as registered for this build. */
-export const coreChildren: RouteObject[] = buildCoreChildren(isOmsRoutingUiEnabled());
+export const coreChildren: RouteObject[] = buildCoreChildren(
+  isOmsRoutingUiEnabled(),
+  isAiUiEnabled()
+);
 
 const pluginChildren: RouteObject[] = plugins.flatMap((plugin) => plugin.build?.routes ?? []);
 

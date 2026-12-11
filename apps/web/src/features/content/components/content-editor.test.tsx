@@ -7,7 +7,7 @@
  */
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { ContentEditor } from './content-editor';
 import {
   createAuthenticatedSessionAdapter,
@@ -76,6 +76,15 @@ const captureDemoEvent = vi.fn();
 vi.mock('../../demo', () => ({
   captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
 }));
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('ContentEditor', () => {
   afterEach(() => {

@@ -10,7 +10,7 @@
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { SuggestionDialog } from './suggestion-dialog';
 import {
   createAuthenticatedSessionAdapter,
@@ -27,6 +27,15 @@ const captureDemoEvent = vi.fn();
 vi.mock('../../demo', () => ({
   captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
 }));
+
+// These tests cover the AI surfaces as they render once the assistant launches;
+// the withheld default has its own cases (#4549).
+beforeEach(() => {
+  vi.stubEnv('VITE_OL_AI_UI_ENABLED', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -75,6 +84,19 @@ describe('SuggestionDialog', () => {
   afterEach(() => {
     cleanup();
     captureDemoEvent.mockClear();
+  });
+
+  it('renders nothing while the AI UI is withheld (#4549)', async () => {
+    vi.stubEnv('VITE_OL_AI_UI_ENABLED', '');
+    const { container } = renderWithProviders(
+      <SuggestionDialog productId="ol_product_1" channel={null} onApply={vi.fn()} />,
+      { apiClient: createMockApiClient(), sessionAdapter: createAuthenticatedSessionAdapter() },
+    );
+
+    // Give the session time to hydrate, so this is not the anonymous pre-render.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('button', { name: /Suggest with AI/ })).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('opens the dialog when the trigger is clicked', async () => {

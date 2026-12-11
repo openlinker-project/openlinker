@@ -18,6 +18,7 @@
  */
 import { mergePluginNavContributions } from '../plugins/merge-nav-contributions';
 import { plugins } from '../plugins';
+import { isAiUiEnabled } from '../shared/config/ai-ui';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { getMessages, type Messages, type ResolvedCopy } from '../shared/i18n';
 import type { Permission, Session } from '../shared/auth/session.types';
@@ -303,6 +304,16 @@ export function isOmsNavItemVisible(item: NavItemGates, omsRouting: OmsRoutingSt
 }
 
 /**
+ * The AI group is withheld whole until the assistant launches (#4549), for
+ * every role and in demo mode too: a locked "restricted" group would still
+ * advertise a feature that is not there yet. Shared by the sidebar and the
+ * command palette so the two cannot disagree.
+ */
+export function isNavGroupWithheld(group: BaseNavGroup): boolean {
+  return group.section === 'ai' && !isAiUiEnabled();
+}
+
+/**
  * Whether this session passes the permission and role gates of any
  * `requiresOms` item — i.e. whether the routing-state read is worth issuing at
  * all. A session that could not see those entries anyway (a viewer) skips the
@@ -347,6 +358,7 @@ export function buildNavGroups({
 }: BuildNavGroupsInput): NavGroup[] {
   const baseGroups: NavGroup[] = [];
   for (const group of BASE_NAV_GROUPS) {
+    if (isNavGroupWithheld(group)) continue;
     const label = copy.sections[group.section];
     if (group.requiresRole === 'admin' && !isAdmin) {
       // Non-admin: locked-but-visible in demo, hidden otherwise.

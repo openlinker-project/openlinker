@@ -39,6 +39,7 @@ import { captureDemoEvent } from '../features/demo';
 import { useOmsRoutingState } from '../features/fulfillment-authority';
 import {
   BASE_NAV_GROUPS,
+  isNavGroupWithheld,
   isNavItemVisible,
   isOmsNavItemVisible,
   navRoleOf,
@@ -198,6 +199,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
   const navItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
     for (const liveGroup of BASE_NAV_GROUPS) {
+      if (isNavGroupWithheld(liveGroup)) continue;
       // In demo mode the admin areas are locked in the sidebar for non-admins —
       // keep them out of the command palette too, so ⌘K can't bypass the lock.
       // Admins keep full access in every mode (#1379).
