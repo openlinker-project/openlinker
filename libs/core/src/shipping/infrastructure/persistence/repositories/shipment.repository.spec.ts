@@ -748,6 +748,7 @@ describe('ShipmentRepository', () => {
         failedAt: fullyPopulated.failedAt,
         errorMessage: fullyPopulated.errorMessage,
         providerCode: fullyPopulated.providerCode,
+        providerFieldErrors: null,
         waybillRelayedAt: fullyPopulated.waybillRelayedAt,
         direction: fullyPopulated.direction,
         reservationConsumedAt: fullyPopulated.reservationConsumedAt,
