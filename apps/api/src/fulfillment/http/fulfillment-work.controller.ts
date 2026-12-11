@@ -70,6 +70,7 @@ import {
 } from '@openlinker/core/fulfillment';
 import { LOCATION_SERVICE_TOKEN, type ILocationService } from '@openlinker/core/inventory';
 import { ORDER_RECORD_SERVICE_TOKEN, type IOrderRecordService, type OrderRecord } from '@openlinker/core/orders';
+import { isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import { Logger } from '@openlinker/shared/logging';
 import { SHIPMENT_QUERY_SERVICE_TOKEN, type IShipmentQueryService } from '@openlinker/core/shipping';
@@ -657,6 +658,11 @@ export class FulfillmentWorkController {
       channelNotifiedAt: view.channelNotifiedAt,
       lines: view.lines.map((line) => {
         const lineFacts = facts.lineFactsByVariantId.get(line.productVariantId);
+        // A line with no catalogue behind it (#4280) has only what the
+        // marketplace sent; its own name and SKU are real facts, not a label.
+        const unmatchedItem = isUnmatchedProductId(line.productVariantId)
+          ? order?.physicalItems.find((item) => item.id === line.orderLineId)
+          : undefined;
         return {
           id: line.id,
           orderLineId: line.orderLineId,
@@ -665,8 +671,8 @@ export class FulfillmentWorkController {
           // reads like a name: a variant absent from the catalogue is a fact an
           // operator can act on, and a fabricated label is not. The same rule
           // holds for the four #3096 facts beside it.
-          productName: lineFacts?.productName ?? null,
-          sku: lineFacts?.sku ?? null,
+          productName: lineFacts?.productName ?? unmatchedItem?.name ?? null,
+          sku: lineFacts?.sku ?? unmatchedItem?.sku ?? null,
           ean: lineFacts?.ean ?? null,
           imageUrl: lineFacts?.imageUrl ?? null,
           attributes: lineFacts?.attributes ?? null,

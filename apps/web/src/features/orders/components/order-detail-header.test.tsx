@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
@@ -57,5 +57,36 @@ describe('OrderDetailHeader order number (#4340)', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByRole('button', { name: /^Copy / })).toHaveLength(1);
+  });
+});
+
+describe('OrderDetailHeader stock source (#4531)', () => {
+  function handled(config: Record<string, unknown>): ReturnType<typeof vi.fn> {
+    const record = {
+      ...order({ items: [] }),
+      handledInOpenLinker: { stage: 'packed', workCount: 1 },
+    } as OrderRecord;
+    const list = vi.fn().mockResolvedValue([{ id: 'conn_allegro_1', name: 'Allegro', config }]);
+    renderWithProviders(
+      <OrderDetailHeader order={record} snapshot={parseOrderSnapshot(record.orderSnapshot)} channelName="Allegro" />,
+      { apiClient: createMockApiClient({ connections: { list } }) }
+    );
+    return list;
+  }
+
+  it('should say the stock comes from the offer when the source has no catalogue', async () => {
+    handled({ catalogueMode: 'none' });
+
+    expect(await screen.findByText('Stock from offer')).toBeInTheDocument();
+    expect(screen.queryByText('In OpenLinker')).toBeNull();
+    // Written out, not only in a title, so a screen reader reaches it.
+    expect(screen.getByText(/This connection has no catalogue\./)).toHaveClass('sr-only');
+  });
+
+  it('should keep the OpenLinker label when the source is linked to a catalogue', async () => {
+    const list = handled({});
+
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(await screen.findByText('In OpenLinker')).toBeInTheDocument();
   });
 });
