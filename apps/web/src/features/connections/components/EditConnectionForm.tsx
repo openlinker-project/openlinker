@@ -84,6 +84,8 @@ interface EditConnectionFormProps {
   mark?: ReactNode;
   /** Replaces the default one-line description (platform, environment, status). */
   subtitle?: ReactNode;
+  /** Line under the condensed title once the page scrolls (what this page is). */
+  eyebrow?: string;
   /** Page title; the connection's name when omitted. */
   title?: ReactNode;
 }
@@ -462,7 +464,23 @@ function isParseableJson(text: string): boolean {
   }
 }
 
-export function EditConnectionForm({ connection, backTo, mark, subtitle, title }: EditConnectionFormProps): ReactElement {
+
+/**
+ * Marks the save bar while it is stuck to the bottom of the window, so it drops
+ * its bottom corners only then. A stuck bar sits flush with the viewport edge,
+ * which a 1px inset root makes it overhang.
+ */
+function observeStuckToBottom(el: HTMLDivElement | null): (() => void) | undefined {
+  if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+  const io = new IntersectionObserver(
+    ([entry]) => el.toggleAttribute('data-stuck', entry.intersectionRatio < 1),
+    { rootMargin: '0px 0px -1px 0px', threshold: [1] }
+  );
+  io.observe(el);
+  return () => io.disconnect();
+}
+
+export function EditConnectionForm({ connection, backTo, mark, subtitle, title, eyebrow }: EditConnectionFormProps): ReactElement {
   const apiClient = useApiClient();
   const updateConnection = useUpdateConnectionMutation();
   const { showToast } = useToast();
@@ -1354,6 +1372,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
         mark={mark}
         title={title ?? connection.name}
         short={connection.name}
+        eyebrow={eyebrow}
         description={subtitle ?? copy.meta}
         sections={sections.filter((section) => !emptySlots.has(section.id))}
         readOnly={readOnly}
@@ -1361,7 +1380,11 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       />
       {/* Outside the template's card so the bar spans the contents and every section
           card; it disables Save itself, so it does not need the card's fieldset. */}
-      <div className="edit-connection__savebar" data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}>
+      <div
+        ref={observeStuckToBottom}
+        className="edit-connection__savebar"
+        data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}
+      >
         <span className="edit-connection__dirty" aria-live="polite">
           {unsavedCount > 0
             ? plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })

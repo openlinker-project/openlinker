@@ -168,6 +168,18 @@ describe('ConnectionChip', () => {
     expect(chip).toHaveAttribute('data-channel', 'erli');
   });
 
+  it('should show the name and the platform side by side with no link when expanded', () => {
+    renderWithProviders(
+      <ConnectionChip expanded connectionId={CONNECTION_ID} name="Erli Demo" channel={CHANNEL} />,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    const chip = screen.getByText('Erli Demo').closest('.connection-chip');
+    expect(chip).toHaveClass('connection-chip--expanded');
+    expect(chip).not.toHaveClass('connection-chip--link');
+    expect(chip?.querySelector('.connection-chip__reveal')).toHaveTextContent('Erli');
+  });
+
   it('should link to the given path with the given label and report the navigation', async () => {
     const onNavigate = vi.fn();
     renderWithProviders(

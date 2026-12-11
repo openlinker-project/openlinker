@@ -11,11 +11,11 @@
  *
  * @module apps/worker/src/scheduler/__tests__
  */
-import { SchedulerService } from '../scheduler.service';
+import { CORE_CAPABILITY_TASKS, SchedulerService } from '../scheduler.service';
 import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
 import { Connection } from '@openlinker/core/identifier-mapping';
 import type { JobEnqueuePort, SchedulerTaskConfig } from '@openlinker/core/sync';
-import { SchedulerTaskRegistryService } from '@openlinker/core/sync';
+import { SCHEDULED_JOB_TYPES_BY_CAPABILITY, SchedulerTaskRegistryService } from '@openlinker/core/sync';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { SchedulerRegistry } from '@nestjs/schedule';
 import type { ConfigService } from '@nestjs/config';
@@ -1125,4 +1125,15 @@ describe('SchedulerService', () => {
       expect(getRegisteredTask()!.jobType).toBe('inventory.provenance.backfill');
     });
   });
+});
+
+describe('CORE_CAPABILITY_TASKS vs SCHEDULED_JOB_TYPES_BY_CAPABILITY (#4460)', () => {
+  // Switching a capability off discards its queued scheduled jobs by this map;
+  // a core task missing from it would leave its jobs to retry into `dead` rows.
+  it.each(CORE_CAPABILITY_TASKS.map((t) => [t.taskId, t.capability, t.jobType] as const))(
+    '%s: %s schedules %s',
+    (_taskId, capability, jobType) => {
+      expect(SCHEDULED_JOB_TYPES_BY_CAPABILITY[capability]).toContain(jobType);
+    }
+  );
 });

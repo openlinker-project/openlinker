@@ -59,7 +59,10 @@ import {
 } from '../../features/orders/lib/handled-in-openlinker';
 import { usePackersQuery } from '../../features/users';
 import { OrderHoldBadge } from '../../features/orders/components/order-hold-badge';
-import { OrderDestinationRoutingBadge } from '../../features/orders/components/order-destination-routing-badge';
+import {
+  OrderDestinationRoutingBadge,
+  type OrderDestinationRoutingDisplay,
+} from '../../features/orders/components/order-destination-routing-badge';
 import { OrderEditedBadge } from '../../features/orders/components/order-edited-badge';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -224,7 +227,7 @@ function hasTaxRateConflict(parsed: ReturnType<typeof parseOrderSnapshot>): bool
  */
 function renderStatusBadges(
   order: OrderRecord,
-  options: { phase?: boolean; health?: boolean } = {},
+  options: { phase?: boolean; health?: boolean; routing?: OrderDestinationRoutingDisplay } = {},
 ): ReactElement {
   const h = deriveOrderHealth(order);
   return (
@@ -247,7 +250,12 @@ function renderStatusBadges(
       {/* #2342 — a hold is an exception (style guide § order-row signals). */}
       <OrderHoldBadge reason={order.activeHoldReason} compact />
       {/* #2703 / #2704 - why routing narrowed the destination fan-out. */}
-      <OrderDestinationRoutingBadge reason={order.destinationRoutingBlockReason} compact />
+      <OrderDestinationRoutingBadge
+        reason={order.destinationRoutingBlockReason}
+        sourceConnectionId={order.sourceConnectionId}
+        display={options.routing ?? 'full'}
+        compact
+      />
       {/* #3544 - edited here; the channel keeps the original. */}
       <OrderEditedBadge
         edited={order.editedInOpenLinker}
@@ -548,6 +556,15 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           tags={tags}
           hasGift={parsed.items.some((item) => item.gift != null)}
           hasBundle={order.hasBundle === true}
+          thumbnailSize="md"
+          // #4531 - a fault rides on the thumbnail's corner, not as another label.
+          thumbnailBadge={
+            <OrderDestinationRoutingBadge
+              reason={order.destinationRoutingBlockReason}
+              sourceConnectionId={order.sourceConnectionId}
+              display="mark"
+            />
+          }
         />
       );
     },
@@ -1048,7 +1065,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         // Over three badges show two + "+N more" (#4026); the peek lists all.
         cell: (order) => (
           <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-            {renderStatusBadges(order)}
+            {renderStatusBadges(order, { routing: 'neutral' })}
           </CappedBadges>
         ),
       },
@@ -1300,7 +1317,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           },
           status: (order) => (
             <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-              {renderStatusBadges(order)}
+              {renderStatusBadges(order, { routing: 'neutral' })}
             </CappedBadges>
           ),
           shipmentState: (order) => {
@@ -2458,6 +2475,8 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                     <OrderHoldBadge reason={order.activeHoldReason} compact />
                     <OrderDestinationRoutingBadge
                       reason={order.destinationRoutingBlockReason}
+                      sourceConnectionId={order.sourceConnectionId}
+                      display="neutral"
                       compact
                     />
                     <OrderEditedBadge

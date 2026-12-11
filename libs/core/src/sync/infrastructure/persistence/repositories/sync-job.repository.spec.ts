@@ -229,6 +229,61 @@ describe('SyncJobRepository', () => {
     });
   });
 
+  describe('deleteQueuedByConnectionAndJobTypes (#4460)', () => {
+    function mockDelete(affected: number | undefined): {
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      execute: jest.Mock;
+    } {
+      const where = jest.fn().mockReturnThis();
+      const andWhere = jest.fn().mockReturnThis();
+      const execute = jest.fn().mockResolvedValue({ affected });
+      const qb = {
+        delete: jest.fn().mockReturnThis(),
+        from: jest.fn().mockReturnThis(),
+        where,
+        andWhere,
+        execute,
+      };
+      ormRepo.createQueryBuilder.mockReturnValue(qb as never);
+      return { where, andWhere, execute };
+    }
+
+    it('should delete only queued rows of the given connection and job types', async () => {
+      const { where, andWhere } = mockDelete(3);
+
+      const deleted = await repo.deleteQueuedByConnectionAndJobTypes('conn-1', [
+        'marketplace.offers.sync',
+        'marketplace.offer.statusSync',
+      ]);
+
+      expect(deleted).toBe(3);
+      expect(where).toHaveBeenCalledWith('"connectionId" = :connectionId', {
+        connectionId: 'conn-1',
+      });
+      expect(andWhere).toHaveBeenCalledWith('status = :status', { status: 'queued' });
+      expect(andWhere).toHaveBeenCalledWith('"jobType" IN (:...jobTypes)', {
+        jobTypes: ['marketplace.offers.sync', 'marketplace.offer.statusSync'],
+      });
+    });
+
+    it('should report 0 when the driver gives no affected count', async () => {
+      mockDelete(undefined);
+
+      await expect(
+        repo.deleteQueuedByConnectionAndJobTypes('conn-1', ['marketplace.offers.sync'])
+      ).resolves.toBe(0);
+    });
+
+    it('should not query at all for an empty job type list', async () => {
+      // `IN ()` is a Postgres syntax error, so the empty list must short-circuit.
+      const deleted = await repo.deleteQueuedByConnectionAndJobTypes('conn-1', []);
+
+      expect(deleted).toBe(0);
+      expect(ormRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findLastSucceededByConnectionAndJobType (#1982)', () => {
     it('queries by connectionId + jobType + succeeded status, ordered by updatedAt DESC then id DESC', async () => {
       ormRepo.findOne.mockResolvedValue(

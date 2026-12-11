@@ -287,6 +287,7 @@
   white-space: nowrap;
   padding-left: 28px;
 }
+.order-detail__tab .order-pricing .order-line-item__name,
 .order-detail__tab .order-pricing .order-line-item__name--link {
   color: var(--text-primary);
   font-weight: 600;
@@ -545,3 +546,13 @@
 
 /* The customer card keeps a left rule of its own elsewhere; inside an order page card it is the card. */
 .order-detail__card > .order-customer-card { padding: 0; border-left: 0; }
+
+/* Line-item gift tag and the no-catalogue note under a product name (#4531). */
+.order-line-item__product-info .gift-tag {
+  margin-left: 0;
+}
+.order-line-item__catalogue-note {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}

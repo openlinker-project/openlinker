@@ -462,6 +462,24 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
     return result[1] ?? 0;
   }
 
+  async deleteQueuedByConnectionAndJobTypes(
+    connectionId: string,
+    jobTypes: readonly JobType[]
+  ): Promise<number> {
+    if (jobTypes.length === 0) {
+      return 0;
+    }
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(SyncJobOrmEntity)
+      .where('"connectionId" = :connectionId', { connectionId })
+      .andWhere('status = :status', { status: 'queued' })
+      .andWhere('"jobType" IN (:...jobTypes)', { jobTypes: [...jobTypes] })
+      .execute();
+    return result.affected ?? 0;
+  }
+
   async requeueDeadJob(id: string): Promise<SyncJob> {
     // Atomic conditional update — avoids TOCTOU race between status check and update
     const result = await this.repository

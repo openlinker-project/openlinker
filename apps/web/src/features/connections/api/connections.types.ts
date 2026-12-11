@@ -109,6 +109,12 @@ export interface ConnectionRateLimit {
 
 export interface Connection {
   id: string;
+  /**
+   * Update responses only (#4460): queued scheduled jobs discarded because the
+   * update switched their role off. `null` when the save succeeded but the
+   * discard failed; absent on every other read.
+   */
+  removedQueuedJobs?: number | null;
   name: string;
   platformType: PlatformType;
   status: ConnectionStatus;

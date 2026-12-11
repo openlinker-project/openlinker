@@ -218,6 +218,10 @@ export { SchedulerTaskRegistryService } from './infrastructure/adapters/schedule
 
 // Scheduler task contract (consumed by integration modules to contribute cron tasks)
 export type { SchedulerTaskConfig } from './domain/types/scheduler-task.types';
+export {
+  SCHEDULED_JOB_TYPES_BY_CAPABILITY,
+  jobTypesToDiscardOnCapabilityOff,
+} from './domain/types/capability-scheduled-job-types.types';
 
 // Master sweep cursor-key vocabulary (#2258) — value exports: the builders are
 // runtime functions called by the worker sweeps (writers) and catalog-trust

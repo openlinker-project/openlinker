@@ -124,7 +124,7 @@ const ORDERS_TAX_RATE_BACKFILL_DEFAULT_LIMIT = 100;
  * turns one descriptor into a `SchedulerTaskConfig` so the `connectionFilter`,
  * idempotency-key, and payload shapes are defined ONCE (#1206 cleanup).
  */
-interface CoreCapabilityTaskDescriptor {
+export interface CoreCapabilityTaskDescriptor {
   /** Stable task id / cron-registry key. */
   readonly taskId: string;
   /** Sync job type enqueued per matching connection. */
@@ -175,7 +175,7 @@ interface CoreCapabilityTaskDescriptor {
  * byte-for-byte the same as the former `register*Task` methods — same taskIds,
  * jobTypes, capabilities, env vars, default crons, key namespaces, and payloads.
  */
-const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
+export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
   {
     // Automation v1's only time-based mode (#2360). Spec §5.2: every 15 minutes.
     // The cron is the TICK, not the cycle — a connection with many candidates

@@ -34,6 +34,13 @@ const makeConnection = (): Connection =>
   );
 
 describe('buildPrestashopSchedulerTasks', () => {
+  it('should gate fulfillment-status-sync on OrderProcessorManager (#4460)', () => {
+    const task = buildPrestashopSchedulerTasks(makeConfig()).find(
+      (t) => t.taskId === 'prestashop-fulfillment-status-sync'
+    );
+    expect(task?.requiredCapability).toBe('OrderProcessorManager');
+  });
+
   describe('enable gates', () => {
     it('should return both tasks by default (env-vars unset)', () => {
       const tasks = buildPrestashopSchedulerTasks(makeConfig());

@@ -60,6 +60,7 @@ describe('SyncController', () => {
     markDead: jest.fn(),
     requeueStuckJobs: jest.fn(),
     pruneTerminalJobs: jest.fn(),
+    deleteQueuedByConnectionAndJobTypes: jest.fn(),
     requeueDeadJob: jest.fn(),
     requeueDeadByIdempotencyKey: jest.fn(),
     findRecentByConnectionId: jest.fn(),

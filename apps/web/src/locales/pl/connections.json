@@ -215,15 +215,41 @@
       "body": "To połączenie jest nieaktywne dla wszystkich możliwości. Żadne zadanie synchronizacji z niego nie skorzysta.",
       "title": "Brak włączonych możliwości"
     },
-    "orderOff": {
-      "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie. Zamówienia już zaimportowane zostają.",
-      "cancel": "Anuluj",
-      "confirm": "Wyłącz",
-      "title": "Przestać pobierać zamówienia?"
-    },
     "orderStart": {
       "cancel": "Anuluj",
       "confirm": "Włącz pobieranie zamówień"
+    },
+    "roleOff": {
+      "cancel": "Zostaw włączone",
+      "confirm": "Wyłącz",
+      "disabledToastWithJobs": "Wyłączono {capability}. Usunięte zadania z kolejki: {count}.",
+      "roles": {
+        "InventoryMaster": {
+          "body": "OpenLinker przestanie pobierać stany magazynowe z tego połączenia i usunie zadania stanów czekające w kolejce, a stany już zapisane w OpenLinker zostaną, ale nie będą się stąd aktualizować.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera stanów z tego połączenia.",
+          "title": "Przestać pobierać stany z {connection}?"
+        },
+        "OfferManager": {
+          "body": "OpenLinker przestanie wysyłać stany do ofert na tym koncie i usunie zadania ofert czekające w kolejce, a oferty, które już są na marketplace, zostaną aktywne.",
+          "offHelp": "Wyłączone. OpenLinker nie planuje zadań ofert dla tego połączenia.",
+          "title": "Wyłączyć oferty na {connection}?"
+        },
+        "OrderSource": {
+          "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie, a pobrania zamówień czekające w kolejce zostaną usunięte, przy czym zamówienia już zaimportowane zostają.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera zamówień z tego połączenia.",
+          "title": "Przestać pobierać zamówienia z {connection}?"
+        },
+        "ProductMaster": {
+          "body": "OpenLinker przestanie pobierać produkty z tego połączenia i usunie zadania katalogu czekające w kolejce, a produkty już zapisane w OpenLinker zostaną.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera produktów z tego połączenia.",
+          "title": "Przestać pobierać katalog z {connection}?"
+        },
+        "ProductPublisher": {
+          "body": "OpenLinker przestanie publikować produkty w tym sklepie i usunie zadania publikacji czekające w kolejce, a produkty, które już są w sklepie, zostaną.",
+          "offHelp": "Wyłączone. OpenLinker nie publikuje produktów w tym sklepie.",
+          "title": "Wyłączyć oferty sklepowe na {connection}?"
+        }
+      }
     },
     "routingNote": {
       "body": {
@@ -901,8 +927,9 @@
       "legend": "Katalog produktów",
       "linkedBody": "Dopasowuje zamówienia i oferty do produktów po kodzie kreskowym.",
       "linkedTitle": "Powiązany z katalogiem",
-      "noneBody": "Zamówienia przychodzą z własnymi pozycjami marketplace'u (oferta, SKU, nazwa, cena) i nie są dopasowywane do produktów. Stany magazynowe, oferty z katalogu i raporty per produkt nie dotyczą tych zamówień.",
+      "noneBody": "Pozycje zamówień zostają takie, jak przysłał je marketplace (oferta, SKU, nazwa, cena), bez dopasowania do produktów. Oferty z katalogu i raporty per produkt ich nie dotyczą.",
       "noneHint": "Tylko ten marketplace. Pozycje zamówień zostają takie, jak je przysłał marketplace.",
+      "noneStockBody": "Stan magazynowy nie jest śledzony, więc każde zamówienie trafia do pakowania tak, jakby towar był na stanie.",
       "noneTitle": "Bez katalogu"
     },
     "errorTitle": "Nie udało się zaktualizować połączenia",
@@ -985,10 +1012,6 @@
   "editConnectionPage": {
     "backLabel": "Wróć do połączenia",
     "description": "Zmień nazwę połączenia, konfigurację i ustawienia adaptera.",
-    "environment": {
-      "production": "Produkcja",
-      "sandbox": "Sandbox"
-    },
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },
