@@ -15,10 +15,8 @@
  * fails `pnpm lint`. Mirrors the `apps/api/src/plugins.ts` pattern from
  * #604/#605.
  *
- * Glob shape: `<absolute-dir>/**\/*{.ts,.js}` so the same declaration
- * serves dev (`.ts` from source) and prod (`.js` from compiled output) —
- * same convention as the core entity glob in
- * `apps/api/src/database/data-source.ts`.
+ * Each entry is a plugin's `src/migrations` directory; compiled code reads
+ * the matching `dist/migrations` instead (see `apiPluginMigrations`).
  *
  * @module apps/api/src
  */
@@ -36,24 +34,24 @@ const PLUGIN_MIGRATION_DIRS_FROM_REPO_ROOT = [
 ];
 
 /**
- * Resolve relative dirs against repo root. Anchored on `__dirname` —
- * this file lives at `apps/api/src/plugin-migrations.ts`, so
- * `../../..` = repo root in dev (ts-node CLI context). Matches the
- * existing core entity glob convention in
- * `apps/api/src/database/data-source.ts` which uses the same anchor.
- *
- * In compiled output (`apps/api/dist/apps/api/src/plugin-migrations.js`)
- * the same expression resolves to a different absolute path; production
- * deployments must ship source-tree-alongside-dist for either glob to
- * work — pre-existing characteristic, not introduced by #599.
+ * Under ts-node this file is `apps/api/src/plugin-migrations.ts`, so the repo
+ * root is `../../..` and the migrations are the `.ts` sources. Compiled, it is
+ * `apps/api/dist/apps/api/src/plugin-migrations.js`: the repo root is three
+ * levels further up and each plugin's migrations are the `.js` files in its own
+ * `dist/migrations`, because the production image ships no `src`.
+ * Each mode globs only its own extension, so a local `dist` never doubles a
+ * migration under ts-node.
  */
-const REPO_ROOT = resolve(__dirname, '../../..');
+const IS_COMPILED = __filename.endsWith('.js');
+const REPO_ROOT = resolve(__dirname, IS_COMPILED ? '../../../../../..' : '../../..');
 
 /**
  * Plugin migration globs the TypeORM CLI expands.
  */
-export const apiPluginMigrations: string[] = PLUGIN_MIGRATION_DIRS_FROM_REPO_ROOT.map(
-  (relDir) => join(resolve(REPO_ROOT, relDir), '**', '*{.ts,.js}'),
+export const apiPluginMigrations: string[] = PLUGIN_MIGRATION_DIRS_FROM_REPO_ROOT.map((relDir) =>
+  IS_COMPILED
+    ? join(resolve(REPO_ROOT, relDir.replace(/\/src\/migrations$/, '/dist/migrations')), '**', '*.js')
+    : join(resolve(REPO_ROOT, relDir), '**', '*.ts'),
 );
 
 /**

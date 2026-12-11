@@ -259,6 +259,21 @@ node node_modules/.bin/typeorm migration:run \
   -d apps/api/dist/apps/api/src/database/data-source.js
 ```
 
+### Inside the `production` Docker image
+
+The `production` image (the one the api runs from) carries everything the
+migrations need, so no separate migration image is required. Verified on an
+empty database: it applies the same migrations, core and plugin, as the
+ts-node path and yields an identical schema.
+
+```bash
+node apps/api/node_modules/typeorm/cli.js migration:run \
+  -d apps/api/dist/apps/api/src/database/data-source.js
+```
+
+Plugin-owned migrations are read from each plugin's `dist/migrations` in
+compiled mode (`apps/api/src/plugin-migrations.ts`); the image ships no `src`.
+
 ### Migration Execution Order
 
 Migrations run in chronological order based on timestamp prefix. TypeORM tracks executed migrations in the `migrations` table.

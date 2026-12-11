@@ -171,21 +171,24 @@ services:
     depends_on:
       - api
 
-  # One-shot schema bootstrap. Runs the exact same migration command as local
-  # development, from the `base` build stage (full source tree + dev deps).
-  # Deliberately NOT the `production` stage: the compiled data-source.js
-  # resolves its entity/migration globs against paths that assume the source
-  # tree ships alongside dist (documented pre-existing characteristic in
-  # apps/api/src/plugin-migrations.ts), so plugin-owned migrations (Allegro)
-  # would be silently skipped there. `migration:run` is idempotent — re-runs
-  # on an already-migrated volume are no-ops.
+  # One-shot schema bootstrap. Runs the compiled migrations from the same
+  # `production` stage the api uses, so it shares the api image's layers and
+  # costs no extra disk (the `base` stage carries every dev dependency and the
+  # whole source tree). Plugin-owned migrations are found in each plugin's
+  # `dist/migrations` (apps/api/src/plugin-migrations.ts). `migration:run` is
+  # idempotent - re-runs on an already-migrated volume are no-ops.
   migrate:
     build:
       context: .
       dockerfile: Dockerfile
-      target: base
+      target: production
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-migrate
-    command: ['pnpm', '--filter', '@openlinker/api', 'migration:run']
+    command:
+      - node
+      - apps/api/node_modules/typeorm/cli.js
+      - migration:run
+      - -d
+      - apps/api/dist/apps/api/src/database/data-source.js
     environment:
       NODE_ENV: production
       DB_HOST: postgres
