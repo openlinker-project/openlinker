@@ -15,6 +15,7 @@ import { Shipment } from '../../domain/entities/shipment.entity';
 import { ShipmentCancellationNotSupportedException } from '../../domain/exceptions/shipment-cancellation-not-supported.exception';
 import { ShipmentNotCancellableException } from '../../domain/exceptions/shipment-not-cancellable.exception';
 import { ShipmentNotFoundException } from '../../domain/exceptions/shipment-not-found.exception';
+import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import type { ShipmentCanceller } from '../../domain/ports/capabilities/shipment-canceller.capability';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
@@ -285,5 +286,39 @@ describe('ShipmentCancellationService', () => {
       'ol_shipment_1',
       expect.objectContaining({ status: 'cancelled', voidInDoubtAt: null }),
     );
+  });
+
+  describe('a clear carrier refusal is not a doubt (#4467)', () => {
+    it('should not record a doubt when the carrier answered with a 4xx-class rejection', async () => {
+      repository.findById.mockResolvedValue(
+        makeShipment({ status: 'generated', providerShipmentId: 'shipx-9' }),
+      );
+      cancellerAdapter.cancelShipment.mockRejectedValue(
+        new ShippingProviderRejectionException(
+          'inpost',
+          'shipx.shipment_status_incorrect',
+          'shipment_status_incorrect',
+        ),
+      );
+
+      await expect(service.cancel('ol_shipment_1')).rejects.toBeInstanceOf(
+        ShippingProviderRejectionException,
+      );
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('should still record a doubt when the carrier answered with a 5xx', async () => {
+      repository.findById.mockResolvedValue(
+        makeShipment({ status: 'generated', providerShipmentId: 'shipx-9' }),
+      );
+      cancellerAdapter.cancelShipment.mockRejectedValue(
+        new ShippingProviderRejectionException('allegro', 'api.http-503', 'unavailable'),
+      );
+
+      await expect(service.cancel('ol_shipment_1')).rejects.toThrow('unavailable');
+      expect(repository.update).toHaveBeenCalledWith('ol_shipment_1', {
+        voidInDoubtAt: expect.any(Date),
+      });
+    });
   });
 });

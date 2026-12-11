@@ -1,5 +1,6 @@
 {
   "codes": {
+    "ADDITIONAL_LABEL_REFUSED": "Nie można dodać tej etykiety. Niczego nie anulowano ani nie kupiono.",
     "ADDRESS_EDIT_NEEDS_PII_STORAGE": "Nie można edytować adresów, ponieważ ta instalacja nie przechowuje danych klientów.",
     "AI_COMPLETION_FAILED": "Dostawca AI nie zrealizował żądania.",
     "AI_PROVIDER_KEY_MISSING": "Przed aktywacją dostawcy {provider} dodaj klucz API.",
@@ -299,6 +300,7 @@
     "REGISTRATION_IDENTIFIER_TAKEN": "Nie można utworzyć konta z tymi danymi.",
     "REGISTRATION_RATE_LIMITED": "Zbyt wiele prób rejestracji. Spróbuj ponownie później.",
     "REMEDIATION_RUN_NOT_FOUND": "To uruchomienie naprawy już nie istnieje.",
+    "REPLACEMENT_CANCEL_FAILED": "Przewoźnik nie anulował starej etykiety, więc nowej nie kupiono. Stara etykieta jest nadal ważna.",
     "REPORTING_CURRENCY_INVALID": "{currency} nie jest prawidłowym kodem waluty.",
     "REPORTING_CURRENCY_UNSUPPORTED": "Waluty {currency} nie można użyć w raportach. Obsługiwane waluty: {supportedCurrencies}.",
     "RETURN_AUTHORIZE_REFUSED": "Tego zwrotu nie można zaakceptować.",

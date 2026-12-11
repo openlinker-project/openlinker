@@ -66,6 +66,7 @@ import {
   useLabelDownload,
   resolveLabelDownloadError,
   type GenerateLabelInput,
+  type Shipment,
   LOCKER_TEMPLATE_GABARYT,
   SHIPPING_METHOD_LABEL,
 } from '../../shipments';
@@ -92,6 +93,12 @@ import {
   resolveShippingMethod,
 } from '../lib/dispatch-input';
 import { ApiError } from '../../../shared/api/api-error';
+import {
+  AdditionalLabelFields,
+  type AdditionalLabelChoice,
+  type AdditionalLabelCarrierOption,
+} from './additional-label-fields';
+import { replacementsAwaitingRetry } from '../lib/replacement-retry';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type GenerateLabelCopy = ResolvedCopy<Messages['orders']>['generateLabelForm'];
@@ -114,6 +121,12 @@ interface GenerateLabelFormProps {
    * with the buyer's choice so the operator sees what was refused.
    */
   pickupPointEditable?: boolean;
+  /**
+   * One more label for an order that already has one (#4467): every outbound
+   * shipment of the order, as the panel already holds them. Present = the
+   * dialog asks why the label is added and which carrier buys it.
+   */
+  additional?: { readonly shipments: readonly Shipment[] };
   /** Called after a successful submission so the parent can collapse the
    * inline expansion. */
   onSuccess: () => void;
@@ -143,6 +156,7 @@ export function GenerateLabelForm({
   order,
   initialPaczkomatId,
   pickupPointEditable = false,
+  additional,
   onSuccess,
   onCancel,
 }: GenerateLabelFormProps): ReactElement {
@@ -184,6 +198,50 @@ export function GenerateLabelForm({
 
   const mutation = useGenerateLabelMutation();
 
+  // #4467 - one more label. Labels that exist at the carrier and still count;
+  // a replacement may take over only from one the carrier can still cancel.
+  const additionalCopy = copy.additional;
+  const liveLabels = useMemo(
+    () =>
+      (additional?.shipments ?? []).filter(
+        (s) =>
+          s.providerShipmentId !== null &&
+          !s.supersededAt &&
+          (s.status === 'generated' || s.status === 'dispatched' || s.status === 'delivered'),
+      ),
+    [additional],
+  );
+  // A replacement whose old label was cancelled but whose new one failed can be
+  // retried: the server skips the cancel and buys onto the failed attempt.
+  const awaitingRetry = useMemo(
+    () => replacementsAwaitingRetry(additional?.shipments ?? []),
+    [additional],
+  );
+  const replaceableLabels = useMemo(
+    () => [
+      ...liveLabels.filter((s) => s.status === 'generated' || s.status === 'dispatched'),
+      ...awaitingRetry,
+    ],
+    [liveLabels, awaitingRetry],
+  );
+  // Set by "Buy anyway" after the carrier did not cancel the old label; read at
+  // submit time, so a ref rather than state.
+  const proceedIfNotCancelled = useRef(false);
+  const [additionalChoice, setAdditionalChoice] = useState<AdditionalLabelChoice>(() =>
+    // With no live label left, the only thing to add is the pending replacement.
+    liveLabels.length === 0 && awaitingRetry[0]
+      ? {
+          reason: 'replacement',
+          replacesShipmentId: awaitingRetry[0].id,
+          connectionId: awaitingRetry[0].connectionId,
+        }
+      : {
+          reason: 'second-parcel',
+          replacesShipmentId: null,
+          connectionId: liveLabels[0]?.connectionId ?? '',
+        },
+  );
+
   // The carrier refused the buyer's point inside this form (#4517): the point is
 
   // what has to change, so it stays editable for the rest of the dialog's life.
@@ -206,6 +264,44 @@ export function GenerateLabelForm({
   // the pickup-point will never resolve.
   const connectionsQuery = useConnectionsQuery();
   const queryClient = useQueryClient();
+  // #4467: the carrier picker offers connections that can issue labels. A
+  // parcel bound for a pickup point stays in the network of the label it sits
+  // next to (or replaces): a point code belongs to one carrier's network.
+  const additionalBase =
+    additionalChoice.reason === 'replacement'
+      ? (replaceableLabels.find((s) => s.id === additionalChoice.replacesShipmentId) ??
+        liveLabels[0])
+      : liveLabels[0];
+  // A point code from the order or from the label being added to: either way
+  // it belongs to one network.
+  const additionalPickupRestricted =
+    additional !== undefined && (hasPickupPoint || Boolean(additionalBase?.paczkomatId));
+  const additionalCarriers: AdditionalLabelCarrierOption[] = useMemo(() => {
+    if (additional === undefined) return [];
+    const all = connectionsQuery.data ?? [];
+    const baseConnection = all.find((c) => c.id === additionalBase?.connectionId);
+    return all
+      .filter(
+        (c) =>
+          c.status === 'active' &&
+          c.supportedCapabilities.includes('ShippingProviderManager') &&
+          c.enabledCapabilities.includes('ShippingProviderManager') &&
+          (!additionalPickupRestricted || c.platformType === baseConnection?.platformType),
+      )
+      .map((c) => ({
+        id: c.id,
+        label:
+          c.id === additionalBase?.connectionId && additionalBase
+            ? interpolate(additionalCopy.carrierSame, {
+                name: c.name,
+                number:
+                  additionalBase.trackingNumber ??
+                  additionalBase.providerShipmentId ??
+                  additionalBase.id,
+              })
+            : c.name,
+      }));
+  }, [additional, connectionsQuery.data, additionalBase, additionalPickupRestricted, additionalCopy]);
   const sourceConnection = (connectionsQuery.data ?? []).find(
     (c) => c.id === order.sourceConnectionId,
   );
@@ -475,6 +571,19 @@ export function GenerateLabelForm({
         cod,
         insuredValue,
       }),
+      ...(additional !== undefined
+        ? {
+            additionalLabel: {
+              reason: additionalChoice.reason,
+              replacesShipmentId:
+                additionalChoice.reason === 'replacement'
+                  ? (additionalChoice.replacesShipmentId ?? undefined)
+                  : undefined,
+              connectionId: additionalChoice.connectionId || undefined,
+              ...(proceedIfNotCancelled.current ? { proceedIfNotCancelled: true } : {}),
+            },
+          }
+        : {}),
     };
     try {
       const result = await mutation.mutateAsync(input);
@@ -531,7 +640,41 @@ export function GenerateLabelForm({
   const paczkomatIsBuyerSelected =
     shippingMethod === 'paczkomat' && hasPickupPoint && !pointReplaceable;
 
-  const submitDisabled = mutation.isPending || missingFields.length > 0;
+  const submitDisabled =
+    mutation.isPending ||
+    missingFields.length > 0 ||
+    (additional !== undefined &&
+      (additionalChoice.connectionId === '' ||
+        (additionalChoice.reason === 'replacement' && additionalChoice.replacesShipmentId === null)));
+  const additionalRefusal = additionalRefusalMessage(mutation.error, additionalCopy.refused);
+  // The cancel went through and the new label did not: say so, from the
+  // refreshed list rather than from the error, which cannot tell the two apart.
+  const replacedNow =
+    additional !== undefined && additionalChoice.reason === 'replacement'
+      ? additional.shipments.find((s) => s.id === additionalChoice.replacesShipmentId)
+      : undefined;
+  const oldLabelCancelled =
+    mutation.error !== null && replacedNow !== undefined && replacedNow.status === 'cancelled';
+  // The carrier did not (or cannot) cancel the old label: offer to buy anyway.
+  const offerBuyAnyway =
+    additional !== undefined &&
+    additionalChoice.reason === 'replacement' &&
+    mutation.error instanceof ApiError &&
+    (mutation.error.code === 'REPLACEMENT_CANCEL_FAILED' ||
+      (mutation.error.code === 'ADDITIONAL_LABEL_REFUSED' &&
+        mutation.error.params.refusal === 'replacement-not-supported'));
+  // A retried replacement cancels nothing: its old label already is cancelled.
+  const retryingReplacement =
+    additionalChoice.reason === 'replacement' &&
+    awaitingRetry.some((s) => s.id === additionalChoice.replacesShipmentId);
+  const submitLabel =
+    additional === undefined
+      ? copy.submit
+      : retryingReplacement
+        ? additionalCopy.submitRetryReplace
+        : additionalChoice.reason === 'replacement'
+          ? additionalCopy.submitReplace
+          : additionalCopy.submitSecond;
   const carrierDetail = carrierRejectionDetail(mutation.error);
 
   return (
@@ -550,7 +693,7 @@ export function GenerateLabelForm({
           noValidate
           className="generate-label-form"
         >
-          <DialogTitle>{copy.heading}</DialogTitle>
+          <DialogTitle>{additional !== undefined ? additionalCopy.heading : copy.heading}</DialogTitle>
 
           {/* AC-3 retry hint (#839) — Allegro-source order whose pickup-point
               hasn't arrived yet. Non-blocking: operator can still proceed with
@@ -611,6 +754,33 @@ export function GenerateLabelForm({
               {carrierDetail ? (
                 <p className="generate-label-form__error-detail">{interpolate(technicalDetails, { details: carrierDetail })}</p>
               ) : null}
+              {additionalRefusal ? (
+                <p className="generate-label-form__error-detail">{additionalRefusal}</p>
+              ) : null}
+              {oldLabelCancelled && replacedNow ? (
+                <p className="generate-label-form__error-detail">
+                  {interpolate(additionalCopy.oldCancelled, {
+                    number: replacedNow.trackingNumber ?? replacedNow.id,
+                  })}
+                </p>
+              ) : null}
+              {offerBuyAnyway ? (
+                <div className="generate-label-form__buy-anyway">
+                  <p>{additionalCopy.buyAnywayBody}</p>
+                  <Button
+                    type="button"
+                    tone="secondary"
+                    className="button--sm"
+                    disabled={mutation.isPending}
+                    onClick={() => {
+                      proceedIfNotCancelled.current = true;
+                      void form.handleSubmit(onSubmit)();
+                    }}
+                  >
+                    {additionalCopy.buyAnyway}
+                  </Button>
+                </div>
+              ) : null}
               <StructuredErrorList errors={extractShippingFieldErrors(mutation.error)} />
               <ShippingTraceReference traceId={extractShippingTraceId(mutation.error)} />
             </Alert>
@@ -622,6 +792,19 @@ export function GenerateLabelForm({
           ) : null}
 
           <fieldset disabled={mutation.isPending} className="generate-label-form__fieldset">
+            {additional !== undefined && (liveLabels.length > 0 || awaitingRetry.length > 0) ? (
+              <AdditionalLabelFields
+                value={additionalChoice}
+                onChange={(next) => {
+                  proceedIfNotCancelled.current = false;
+                  setAdditionalChoice(next);
+                }}
+                labels={liveLabels}
+                replaceable={replaceableLabels}
+                carriers={additionalCarriers}
+                pickupRestricted={additionalPickupRestricted}
+              />
+            ) : null}
             {/* Recipient — reference display, never editable. */}
             {/* Collapsed by default (#4450): read-only reference, and the dialog should fit without scrolling. */}
             <ProviderDetails
@@ -933,7 +1116,7 @@ export function GenerateLabelForm({
               {copy.cancel}
             </Button>
             <Button type="submit" tone="primary" disabled={submitDisabled}>
-              {mutation.isPending ? copy.submitting : copy.submit}
+              {mutation.isPending ? copy.submitting : submitLabel}
             </Button>
           </div>
         </form>
@@ -955,6 +1138,16 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** The operator-facing reason an additional label (#4467) was refused, if this error is one. */
+function additionalRefusalMessage(
+  error: unknown,
+  refused: Readonly<Record<string, string>>,
+): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'ADDITIONAL_LABEL_REFUSED') return undefined;
+  const refusal = error.params.refusal;
+  return typeof refusal === 'string' ? refused[refusal] : undefined;
 }
 
 /** The carrier's own refusal code (`target_point`, ...) from a label purchase error, if any. */

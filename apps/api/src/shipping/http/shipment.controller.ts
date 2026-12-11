@@ -77,6 +77,8 @@ import {
   OrderNotDispatchablePaymentStatusException,
   OrderNotDispatchableHeldException,
   ShipmentDispatchContendedException,
+  AdditionalLabelRefusedException,
+  ReplacementCancelFailedException,
 } from '@openlinker/core/shipping';
 import {
   type IOrderRecordService,
@@ -327,6 +329,8 @@ export class ShipmentController {
       // Insurance pass-through (#1542) — caller-supplied; insurance-incapable
       // adapters ignore it, insurance-capable ones (InPost ShipX) translate it.
       insuredValue: dto.insuredValue,
+      // #4467: one more label for an order that already has one.
+      additionalLabel: dto.additionalLabel,
     };
     try {
       const result = await this.dispatch.dispatch(input);
@@ -610,6 +614,23 @@ export class ShipmentController {
       // left to guess whether a label was bought.
       return codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_DISPATCH_CONTENDED', error.message, {
         orderId: error.orderId,
+      });
+    }
+    // #4467: one more label was refused before anything was cancelled or
+    // bought. 422 - the request is well-formed, the order's labels refuse it.
+    if (error instanceof AdditionalLabelRefusedException) {
+      return codedHttpError(HttpStatus.UNPROCESSABLE_ENTITY, 'ADDITIONAL_LABEL_REFUSED', error.message, {
+        orderId: error.orderId,
+        refusal: error.refusal,
+      });
+    }
+    // #4467: the carrier did not cancel the label a replacement takes over
+    // from, so no new label was bought. 502 like any carrier refusal; the code
+    // tells the client the old label is still the live one.
+    if (error instanceof ReplacementCancelFailedException) {
+      return codedHttpError(HttpStatus.BAD_GATEWAY, 'REPLACEMENT_CANCEL_FAILED', error.message, {
+        orderId: error.orderId,
+        replacedShipmentId: error.replacedShipmentId,
       });
     }
     if (error instanceof InvalidProtocolBatchException) {

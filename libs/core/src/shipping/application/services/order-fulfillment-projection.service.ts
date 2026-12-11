@@ -34,6 +34,7 @@ import type { IOrderFulfillmentProjectionService } from '../interfaces/order-ful
 import { IShipmentLineService } from '../interfaces/shipment-line.service.interface';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import { deriveFulfillmentRollup } from '../../domain/fulfillment-rollup';
+import { countsForOrder } from '../../domain/types/shipment-label-reason.types';
 import { hasKnownTrackingNumber } from '../../domain/shipped-announcement';
 import { SHIPMENT_LINE_SERVICE_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 
@@ -55,7 +56,10 @@ export class OrderFulfillmentProjectionService implements IOrderFulfillmentProje
       // Outbound only (#2373): this projection is a statement about
       // fulfilling the buyer's order, so a return label is a different cohort
       // and must not contribute to its rollup.
-      const shipments = await this.shipments.findByOrderId(orderId, 'outbound');
+      // #4467: a label a replacement took over from no longer counts.
+      const shipments = (await this.shipments.findByOrderId(orderId, 'outbound')).filter(
+        countsForOrder,
+      );
       // #2727: bring the line-grain read model into step with these shipments,
       // then roll up. `reconcile` is handed the shipments ALREADY loaded above
       // rather than re-reading them — this method is called once per shipment

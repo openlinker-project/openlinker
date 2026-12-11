@@ -76,6 +76,10 @@ export interface ShipmentRepositoryPort {
    * `cancelled`) or none exists. This is the row the order-detail "Shipment"
    * panel renders, and the dispatch-claim read.
    *
+   * #4467: a superseded label is skipped (a replacement took over from it),
+   * and a label the sales channel knows wins over a newer second parcel, which
+   * is returned only when it is the order's only live label.
+   *
    * `direction` is REQUIRED for the reason given on `findByOrderId` above — an
    * outbound dispatch must not be blocked by an in-flight return label, nor
    * the reverse.

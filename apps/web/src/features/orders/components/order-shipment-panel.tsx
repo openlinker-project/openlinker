@@ -54,6 +54,7 @@ import { hasLiveOlCarrierRoute } from '../lib/delivery-outcome';
 import { LabelCardActions } from './label-card-actions';
 import { toOrderLabelCardInput } from '../lib/to-label-card-input';
 import { GenerateLabelForm } from './generate-label-form';
+import { OrderLabelsList } from './order-labels-list';
 import {
   PAYMENT_BLOCKS_DISPATCH,
   generateLabelBlockReason,
@@ -118,6 +119,8 @@ export function OrderShipmentPanel({
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [formOpen, setFormOpen] = useState(false);
   const [pickupEditable, setPickupEditable] = useState(false);
+  // #4467: the same dialog buys the order's first label or one more.
+  const [additionalForm, setAdditionalForm] = useState(false);
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
@@ -524,6 +527,18 @@ export function OrderShipmentPanel({
         />
       )}
 
+      {shipmentsQuery.data ? (
+        <OrderLabelsList
+          shipments={shipmentsQuery.data.items}
+          canAdd={canWrite && !paymentBlocksDispatch}
+          onAdd={() => {
+            setPickupEditable(false);
+            setAdditionalForm(true);
+            setFormOpen(true);
+          }}
+        />
+      ) : null}
+
       {renderChangeSize !== undefined && activeShipment !== null
         ? renderChangeSize({
             shipment: activeShipment,
@@ -554,15 +569,23 @@ export function OrderShipmentPanel({
       {formOpen ? (
         <GenerateLabelForm
           order={order}
-          initialPaczkomatId={retryPointPrefill}
+          initialPaczkomatId={
+            // #4467: one more label goes to the point the order's label already uses.
+            additionalForm ? (activeShipment?.paczkomatId ?? retryPointPrefill) : retryPointPrefill
+          }
           pickupPointEditable={pickupEditable}
+          additional={
+            additionalForm && shipmentsQuery.data ? { shipments: shipmentsQuery.data.items } : undefined
+          }
           onSuccess={() => {
             setFormOpen(false);
             setPickupEditable(false);
+            setAdditionalForm(false);
           }}
           onCancel={() => {
             setFormOpen(false);
             setPickupEditable(false);
+            setAdditionalForm(false);
           }}
         />
       ) : null}

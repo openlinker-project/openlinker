@@ -61,6 +61,13 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.waybillRelayFailure ?? null,
     // #3506 delivered-relay bookkeeping — nothing owed by default.
     overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
+    null,
+    null,
+    null,
+    null,
+    overrides.labelReason ?? null,
+    overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
   );
 }
 
@@ -393,5 +400,20 @@ describe('ShipmentDispatchNotificationService', () => {
     expect(result.source).toBe('failed');
     expect(result.destinations).toEqual([]);
     expect(shipments.update).not.toHaveBeenCalled();
+  });
+
+  it('should mark a second parcel dispatched without telling the order participants (#4467)', async () => {
+    shipments.findById.mockResolvedValue(
+      makeShipment({ status: 'generated', labelReason: 'second-parcel' }),
+    );
+
+    const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(relay.relay).not.toHaveBeenCalled();
+    expect(shipments.update).toHaveBeenCalledWith(
+      'ol_shipment_1',
+      expect.objectContaining({ status: 'dispatched' }),
+    );
+    expect(result).toMatchObject({ outcome: 'notified', source: 'absent', destinations: [] });
   });
 });

@@ -654,6 +654,34 @@
     "title": "Awaiting mapping"
   },
   "generateLabelForm": {
+    "additional": {
+      "buyAnyway": "Buy the new one anyway",
+      "buyAnywayBody": "You can buy the new label anyway. The old one stays with the carrier and is marked replaced; cancel it in the carrier's panel if needed.",
+      "carrierLabel": "Carrier",
+      "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
+      "carrierSame": "{name} (same as label {number})",
+      "heading": "Add another label",
+      "oldCancelled": "The old label {number} is already cancelled and its replacement was not bought. Try again: the old label is not cancelled twice.",
+      "reasonLabel": "What this label is for",
+      "reasons": {
+        "replacement": "Replacement",
+        "second-parcel": "Second parcel"
+      },
+      "refused": {
+        "connection-not-a-carrier": "The selected connection does not issue labels.",
+        "no-existing-label": "The order has no label yet. Use “Generate label”.",
+        "replaced-label-not-found": "This label can no longer be replaced: it is cancelled or delivered.",
+        "replacement-not-supported": "This carrier does not let OpenLinker cancel labels."
+      },
+      "replaceTargetLabel": "Label to replace",
+      "replaceTargetOption": "{number} ({status})",
+      "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses, you are asked whether to buy the new one anyway.",
+      "retryReplacementNote": "Label {number} is already cancelled at the carrier, but its replacement was not bought. Only the new label is generated now.",
+      "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
+      "submitReplace": "Cancel old and generate new",
+      "submitRetryReplace": "Generate replacement",
+      "submitSecond": "Generate label"
+    },
     "cancel": "Cancel",
     "cod": {
       "amountAria": "COD amount to collect",
@@ -2465,6 +2493,19 @@
       "payment": "Payment",
       "pickupPoint": "Pickup point",
       "tracking": "Tracking"
+    },
+    "labels": {
+      "addButton": "Add another label",
+      "addPrompt": "Second parcel or a replacement?",
+      "download": "PDF",
+      "downloadAria": "Download label {number}",
+      "downloadFailed": "Could not download the label file",
+      "first": "First parcel",
+      "listTitle": "Labels of this order",
+      "replacedBy": "Replaced by {number}",
+      "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
+      "replacement": "Replacement for {number}",
+      "secondParcel": "Second parcel · number kept in OpenLinker only"
     },
     "loadError": {
       "retry": "Retry",

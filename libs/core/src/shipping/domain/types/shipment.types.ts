@@ -26,6 +26,7 @@
 import type { ShipmentCod } from './shipment-cod.types';
 import type { ShipmentParcel } from './shipment-parcel.types';
 import type { ShipmentDirection } from './shipment-direction.types';
+import type { ShipmentLabelReason } from './shipment-label-reason.types';
 import type { ShipmentStatus } from './shipment-status.types';
 import type { ShippingMethod } from './shipping-method.types';
 import type { DeliveryIntent } from './delivery-intent.types';
@@ -87,6 +88,11 @@ export interface CreateShipmentInput {
   deliveredAt?: Date;
   /** Atomic-terminal mode (#834). Set when `initialStatus === 'cancelled'`. */
   cancelledAt?: Date;
+  /** Why this label was added after the order's first one (#4467). Omitted
+   * for an ordinary label. */
+  labelReason?: ShipmentLabelReason;
+  /** The shipment a `replacement` takes over from (#4467). */
+  replacesShipmentId?: string;
 }
 
 /**
@@ -138,4 +144,11 @@ export interface UpdateShipmentInput {
    * (mirrors the `errorMessage`/`failedAt` reset-on-retry convention above).
    */
   providerCode?: string | null;
+  /** #4467: a retry of an additional label reuses a prior waybill-less row,
+   * which must then carry THIS attempt's reason and link. `null` clears. */
+  labelReason?: ShipmentLabelReason | null;
+  replacesShipmentId?: string | null;
+  /** #4467: a replacement took over from this label without the carrier
+   * cancelling it. */
+  supersededAt?: Date | null;
 }

@@ -545,3 +545,87 @@
 
 /* The customer card keeps a left rule of its own elsewhere; inside an order page card it is the card. */
 .order-detail__card > .order-customer-card { padding: 0; border-left: 0; }
+
+/* ── One more label for an order (#4467) ─────────────────────────────────
+   Under the label card: a single prompt row while the order has one label,
+   then the list of every label it had. Rows use the card's hairline rhythm. */
+.order-labels-more,
+.order-labels {
+  /* The label card's own panel, so the list reads as its sibling card. */
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4) var(--space-5);
+}
+.order-labels-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.order-labels-more p { margin: 0; }
+.order-labels {
+  display: grid;
+  gap: var(--space-2);
+}
+.order-labels__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.order-labels__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.order-labels__count {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.order-labels__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.order-labels__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-labels__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.order-labels__number {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.order-labels__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.generate-label-form__additional {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (max-width: 640px) {
+  .order-labels__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .order-labels__main { grid-row: span 2; }
+  .order-labels__row .button { min-height: 44px; }
+}
+.generate-label-form__buy-anyway {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+.generate-label-form__buy-anyway p { margin: 0; }

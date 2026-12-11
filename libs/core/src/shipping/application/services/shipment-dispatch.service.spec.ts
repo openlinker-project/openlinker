@@ -29,6 +29,8 @@ import { OrderNotDispatchablePaymentStatusException } from '../../domain/excepti
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { ShipmentDispatchContendedException } from '../../domain/exceptions/shipment-dispatch-contended.exception';
 import { FulfillmentWorkDispatchConflictException } from '../../domain/exceptions/fulfillment-work-dispatch-conflict.exception';
+import { AdditionalLabelRefusedException } from '../../domain/exceptions/additional-label-refused.exception';
+import { ReplacementCancelFailedException } from '../../domain/exceptions/replacement-cancel-failed.exception';
 import { Logger } from '@openlinker/shared/logging';
 
 /**
@@ -111,6 +113,14 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.waybillRelayFailure ?? null,
     // #3506 delivered-relay bookkeeping — nothing owed by default.
     overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
+    null,
+    null,
+    null,
+    null,
+    // #4467 additional-label provenance - an ordinary label by default.
+    overrides.labelReason ?? null,
+    overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
   );
 }
 
@@ -143,6 +153,22 @@ function connectionWithConfig(
 }
 
 /**
+ * A `getAdapter` answer for a connection the caller picked for an additional
+ * label (#4467): `ShippingProviderManager` supported and enabled unless told
+ * otherwise. Cast for the same reason as `connectionWithConfig`.
+ */
+function carrierConnection(
+  id: string,
+  capabilities: { supported?: string[]; enabled?: string[] } = {},
+): Awaited<ReturnType<IIntegrationsService['getAdapter']>> {
+  const supported = capabilities.supported ?? ['ShippingProviderManager'];
+  return {
+    connection: { id, config: {}, enabledCapabilities: capabilities.enabled ?? supported },
+    metadata: { supportedCapabilities: supported },
+  } as unknown as Awaited<ReturnType<IIntegrationsService['getAdapter']>>;
+}
+
+/**
  * A connection that HAS opted into notifying the marketplace when a label is
  * bought (#3365 review). The default mock deliberately does not, because that is
  * what every existing install looks like.
@@ -167,6 +193,7 @@ describe('ShipmentDispatchService', () => {
     listBuyerNoteAcknowledgements: jest.Mock;
   };
   let jobQueue: { enqueue: jest.Mock; enqueueBulk: jest.Mock; enqueueDetailed: jest.Mock };
+  let cancellation: { cancel: jest.Mock };
   let service: ShipmentDispatchService;
 
   beforeEach(() => {
@@ -295,6 +322,7 @@ describe('ShipmentDispatchService', () => {
       enqueueBulk: jest.fn().mockResolvedValue([]),
       enqueueDetailed: jest.fn(),
     };
+    cancellation = { cancel: jest.fn() };
     service = new ShipmentDispatchService(
       repository,
       routing,
@@ -305,6 +333,7 @@ describe('ShipmentDispatchService', () => {
       orderHolds,
       fulfillmentWorks,
       jobQueue,
+      cancellation,
     );
   });
 
@@ -1825,6 +1854,483 @@ describe('ShipmentDispatchService', () => {
       expect(repository.create).toHaveBeenCalledWith(
         expect.objectContaining({ fulfillmentWorkId: 'ol_fulfillmentwork_b' }),
       );
+    });
+  });
+
+  describe('one more label for an order that already has one (#4467)', () => {
+    const FIRST = makeShipment({
+      id: 'ol_shipment_first',
+      status: 'dispatched',
+      providerShipmentId: 'shipx-first',
+      trackingNumber: '602',
+    });
+
+    function arrangeAdditional(): void {
+      arrangeOlManagedCarrierHappyPath();
+      repository.findByOrderId.mockResolvedValue([FIRST]);
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(null);
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({ kind: 'none' });
+    }
+
+    it('should buy a second parcel even though the order already has an active label', async () => {
+      arrangeAdditional();
+
+      const result = await service.dispatch(
+        makeInput({ additionalLabel: { reason: 'second-parcel' } }),
+      );
+
+      expect(result.kind).toBe('dispatched');
+      expect(repository.findActiveByOrderId).not.toHaveBeenCalled();
+      expect(adapter.generateLabel).toHaveBeenCalledTimes(1);
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ labelReason: 'second-parcel', replacesShipmentId: undefined }),
+      );
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+    });
+
+    it('should never announce a second parcel to the order participants', async () => {
+      arrangeAdditional();
+      integrations.getAdapter.mockResolvedValue(
+        connectionWithConfig({ shipping: { notifyMarketplaceOnLabelPurchase: true } }),
+      );
+      repository.update.mockResolvedValue(
+        makeShipment({ status: 'generated', providerShipmentId: 'shipx-1', labelReason: 'second-parcel' }),
+      );
+
+      await service.dispatch(makeInput({ additionalLabel: { reason: 'second-parcel' } }));
+
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('should refuse when the order has no label yet', async () => {
+      arrangeAdditional();
+      repository.findByOrderId.mockResolvedValue([]);
+
+      await expect(
+        service.dispatch(makeInput({ additionalLabel: { reason: 'second-parcel' } })),
+      ).rejects.toBeInstanceOf(AdditionalLabelRefusedException);
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+
+    it('should cancel the old label first and link the replacement to it', async () => {
+      arrangeAdditional();
+      const canceller = { ...adapter, cancelShipment: jest.fn() };
+      integrations.getCapabilityAdapter.mockResolvedValue(canceller);
+      const order: string[] = [];
+      cancellation.cancel.mockImplementation(() => {
+        order.push('cancel');
+        return Promise.resolve();
+      });
+      canceller.generateLabel.mockImplementation(() => {
+        order.push('generate');
+        return Promise.resolve({ providerShipmentId: 'shipx-2', trackingNumber: null, labelPdfRef: 'x' });
+      });
+
+      await service.dispatch(
+        makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: FIRST.id } }),
+      );
+
+      expect(cancellation.cancel).toHaveBeenCalledWith(FIRST.id);
+      expect(order).toEqual(['cancel', 'generate']);
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ labelReason: 'replacement', replacesShipmentId: FIRST.id }),
+      );
+    });
+
+    it('should buy nothing when the carrier refuses to cancel the old label', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockRejectedValue(new Error('parcel already collected'));
+
+      await expect(
+        service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: FIRST.id } }),
+        ),
+      ).rejects.toBeInstanceOf(ReplacementCancelFailedException);
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('should buy the replacement anyway and supersede the old label when asked to', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockRejectedValue(new Error('shipment_status_incorrect'));
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(adapter.generateLabel).toHaveBeenCalledTimes(1);
+      expect(repository.update).toHaveBeenCalledWith(FIRST.id, { supersededAt: expect.any(Date) });
+    });
+
+    it('should not supersede the old label when the carrier did cancel it', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockResolvedValue(undefined);
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(repository.update).not.toHaveBeenCalledWith(FIRST.id, expect.anything());
+    });
+
+    it('should leave the old label counting when the new one fails after a refused cancel', async () => {
+      arrangeAdditional();
+      integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+      cancellation.cancel.mockRejectedValue(new Error('shipment_status_incorrect'));
+      adapter.generateLabel.mockRejectedValue(new Error('carrier down'));
+
+      await expect(
+        service.dispatch(
+          makeInput({
+            additionalLabel: {
+              reason: 'replacement',
+              replacesShipmentId: FIRST.id,
+              proceedIfNotCancelled: true,
+            },
+          }),
+        ),
+      ).rejects.toThrow('carrier down');
+      expect(repository.update).not.toHaveBeenCalledWith(FIRST.id, expect.anything());
+    });
+
+    it('should replace a label of a carrier that cannot cancel without trying to cancel', async () => {
+      arrangeAdditional();
+
+      await service.dispatch(
+        makeInput({
+          additionalLabel: {
+            reason: 'replacement',
+            replacesShipmentId: FIRST.id,
+            proceedIfNotCancelled: true,
+          },
+        }),
+      );
+
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+      expect(repository.update).toHaveBeenCalledWith(FIRST.id, { supersededAt: expect.any(Date) });
+    });
+
+    it('should refuse a replacement up front when the carrier cannot cancel labels', async () => {
+      arrangeAdditional();
+
+      await expect(
+        service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: FIRST.id } }),
+        ),
+      ).rejects.toMatchObject({ refusal: 'replacement-not-supported' });
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to replace a label that is not a live label of the order', async () => {
+      arrangeAdditional();
+
+      await expect(
+        service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: 'ol_shipment_other' } }),
+        ),
+      ).rejects.toMatchObject({ refusal: 'replaced-label-not-found' });
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+    });
+
+    it('should report a contended additional label instead of handing back the existing one', async () => {
+      arrangeAdditional();
+      dispatchLock.acquire.mockResolvedValue(null);
+      repository.findActiveByOrderId.mockResolvedValue(FIRST);
+
+      await expect(
+        service.dispatch(makeInput({ additionalLabel: { reason: 'second-parcel' } })),
+      ).rejects.toBeInstanceOf(ShipmentDispatchContendedException);
+    });
+
+    it('should buy the label from the connection the caller picked', async () => {
+      arrangeAdditional();
+      integrations.getAdapter.mockResolvedValue(carrierConnection('conn-other'));
+
+      await service.dispatch(
+        makeInput({ additionalLabel: { reason: 'second-parcel', connectionId: 'conn-other' } }),
+      );
+
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledWith(
+        'conn-other',
+        'ShippingProviderManager',
+      );
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId: 'conn-other' }),
+      );
+    });
+
+    it('should refuse a connection that does not issue labels before anything else happens', async () => {
+      arrangeAdditional();
+      integrations.getAdapter.mockResolvedValue(
+        carrierConnection('conn-shop', { supported: ['ProductMaster'] }),
+      );
+
+      await expect(
+        service.dispatch(
+          makeInput({ additionalLabel: { reason: 'second-parcel', connectionId: 'conn-shop' } }),
+        ),
+      ).rejects.toMatchObject({ refusal: 'connection-not-a-carrier' });
+      expect(repository.findByOrderId).not.toHaveBeenCalled();
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a connection that has label issuing switched off', async () => {
+      arrangeAdditional();
+      integrations.getAdapter.mockResolvedValue(
+        carrierConnection('conn-off', { enabled: [] }),
+      );
+
+      await expect(
+        service.dispatch(
+          makeInput({ additionalLabel: { reason: 'second-parcel', connectionId: 'conn-off' } }),
+        ),
+      ).rejects.toMatchObject({ refusal: 'connection-not-a-carrier' });
+      expect(repository.findByOrderId).not.toHaveBeenCalled();
+    });
+
+    describe('replacing a second parcel (#4467 review)', () => {
+      const SECOND = makeShipment({
+        id: 'ol_shipment_second',
+        status: 'generated',
+        providerShipmentId: 'shipx-second',
+        trackingNumber: '603',
+        labelReason: 'second-parcel',
+      });
+
+      function arrangeReplaceSecond(): void {
+        arrangeAdditional();
+        repository.findByOrderId.mockResolvedValue([SECOND, FIRST]);
+        integrations.getCapabilityAdapter.mockResolvedValue({ ...adapter, cancelShipment: jest.fn() });
+        cancellation.cancel.mockResolvedValue(undefined);
+        // The created row carries what `create` was given, so the relay check
+        // sees the reason the replacement was really stored with.
+        let created: Shipment | undefined;
+        repository.create.mockImplementation((input) => {
+          created = makeShipment({
+            id: 'ol_shipment_new',
+            status: 'draft',
+            labelReason: input.labelReason ?? null,
+            replacesShipmentId: input.replacesShipmentId ?? null,
+          });
+          return Promise.resolve(created);
+        });
+        repository.update.mockImplementation((id, patch) =>
+          Promise.resolve(
+            makeShipment({
+              ...(created && id === created.id
+                ? { labelReason: created.labelReason, replacesShipmentId: created.replacesShipmentId }
+                : {}),
+              id,
+              ...patch,
+              parcel: undefined,
+            }),
+          ),
+        );
+      }
+
+      it('should store the replacement of a second parcel as a second parcel', async () => {
+        arrangeReplaceSecond();
+
+        await service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: SECOND.id } }),
+        );
+
+        expect(cancellation.cancel).toHaveBeenCalledWith(SECOND.id);
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ labelReason: 'second-parcel', replacesShipmentId: SECOND.id }),
+        );
+      });
+
+      it('should never announce the replacement of a second parcel to the order participants', async () => {
+        arrangeReplaceSecond();
+        integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+        await service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: SECOND.id } }),
+        );
+
+        expect(jobQueue.enqueue).not.toHaveBeenCalled();
+      });
+
+      it('should still announce the replacement of the first label', async () => {
+        arrangeReplaceSecond();
+        integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+        await service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: FIRST.id } }),
+        );
+
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ labelReason: 'replacement', replacesShipmentId: FIRST.id }),
+        );
+        expect(jobQueue.enqueue).toHaveBeenCalled();
+      });
+    });
+
+    describe('retrying a replacement whose cancel went through (#4467 review)', () => {
+      const OLD = makeShipment({
+        id: 'ol_shipment_first',
+        status: 'cancelled',
+        providerShipmentId: 'shipx-first',
+      });
+      // The failed attempt used exactly the parameters `makeInput()` sends, so
+      // adoption is describing the same label the operator asks for again.
+      const ATTEMPT = makeShipment({
+        id: 'ol_shipment_attempt',
+        status: 'failed',
+        providerShipmentId: null,
+        labelReason: 'replacement',
+        replacesShipmentId: OLD.id,
+        shippingMethod: 'kurier',
+        deliveryIntent: 'address',
+        sourceDeliveryMethodId: 'allegro-courier',
+      });
+
+      function arrangeRetryReplacement(): void {
+        arrangeAdditional();
+        repository.findByOrderId.mockResolvedValue([ATTEMPT, OLD]);
+        repository.findBranchOneByOrderAndConnection.mockResolvedValue(ATTEMPT);
+        repository.update.mockImplementation((id, patch) =>
+          Promise.resolve(makeShipment({ id, ...patch, parcel: undefined })),
+        );
+      }
+
+      it('should buy the replacement onto the failed attempt without cancelling again', async () => {
+        arrangeRetryReplacement();
+
+        const result = await service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: OLD.id } }),
+        );
+
+        expect(result.kind).toBe('dispatched');
+        expect(cancellation.cancel).not.toHaveBeenCalled();
+        expect(repository.create).not.toHaveBeenCalled();
+        expect(repository.update).toHaveBeenCalledWith(
+          ATTEMPT.id,
+          expect.objectContaining({ labelReason: 'replacement', replacesShipmentId: OLD.id }),
+        );
+        expect(adapter.generateLabel).toHaveBeenCalledTimes(1);
+        // The old label is cancelled, not superseded.
+        expect(repository.update).not.toHaveBeenCalledWith(OLD.id, expect.anything());
+      });
+
+      it('should adopt the label the failed attempt already bought instead of buying another', async () => {
+        arrangeRetryReplacement();
+        const reconciling = {
+          ...adapter,
+          findShipmentByReference: jest.fn().mockResolvedValue({
+            providerShipmentId: 'shipx-lost',
+            trackingNumber: '620000000000000000000099',
+          }),
+        };
+        integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+        await service.dispatch(
+          makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: OLD.id } }),
+        );
+
+        expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({ reference: ATTEMPT.id });
+        expect(reconciling.generateLabel).not.toHaveBeenCalled();
+        expect(repository.update).toHaveBeenCalledWith(
+          ATTEMPT.id,
+          expect.objectContaining({ labelReason: 'replacement', replacesShipmentId: OLD.id }),
+        );
+      });
+
+      it('should refuse to retry a replacement that was already bought', async () => {
+        arrangeRetryReplacement();
+        const bought = makeShipment({
+          id: 'ol_shipment_bought',
+          status: 'generated',
+          providerShipmentId: 'shipx-2',
+          labelReason: 'replacement',
+          replacesShipmentId: OLD.id,
+        });
+        repository.findByOrderId.mockResolvedValue([bought, ATTEMPT, OLD]);
+
+        await expect(
+          service.dispatch(
+            makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: OLD.id } }),
+          ),
+        ).rejects.toMatchObject({ refusal: 'replaced-label-not-found' });
+        expect(adapter.generateLabel).not.toHaveBeenCalled();
+      });
+
+      it('should keep the replacement link when an ordinary label is bought onto the failed attempt', async () => {
+        arrangeRetryReplacement();
+
+        await service.dispatch(makeInput());
+
+        expect(repository.update).toHaveBeenCalledWith(
+          ATTEMPT.id,
+          expect.objectContaining({ labelReason: 'replacement', replacesShipmentId: OLD.id }),
+        );
+      });
+    });
+
+    describe('retrying a second parcel onto its failed waybill-less row', () => {
+      const ATTEMPT = makeShipment({
+        id: 'ol_shipment_second_attempt',
+        status: 'failed',
+        providerShipmentId: null,
+        labelReason: 'second-parcel',
+        shippingMethod: 'kurier',
+        deliveryIntent: 'address',
+        sourceDeliveryMethodId: 'allegro-courier',
+      });
+
+      beforeEach(() => {
+        arrangeAdditional();
+        repository.findByOrderId.mockResolvedValue([ATTEMPT, FIRST]);
+        repository.findBranchOneByOrderAndConnection.mockResolvedValue(ATTEMPT);
+        repository.update.mockImplementation((id, patch) =>
+          Promise.resolve(makeShipment({ id, ...patch, parcel: undefined })),
+        );
+      });
+
+      it('should reuse the failed row and keep it a second parcel', async () => {
+        await service.dispatch(makeInput({ additionalLabel: { reason: 'second-parcel' } }));
+
+        expect(repository.create).not.toHaveBeenCalled();
+        expect(repository.update).toHaveBeenCalledWith(
+          ATTEMPT.id,
+          expect.objectContaining({ labelReason: 'second-parcel', replacesShipmentId: null }),
+        );
+        expect(adapter.generateLabel).toHaveBeenCalledTimes(1);
+      });
+
+      it('should adopt a second parcel the failed attempt already bought', async () => {
+        const reconciling = {
+          ...adapter,
+          findShipmentByReference: jest.fn().mockResolvedValue({
+            providerShipmentId: 'shipx-lost',
+            trackingNumber: null,
+          }),
+        };
+        integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+        await service.dispatch(makeInput({ additionalLabel: { reason: 'second-parcel' } }));
+
+        expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({ reference: ATTEMPT.id });
+        expect(reconciling.generateLabel).not.toHaveBeenCalled();
+      });
     });
   });
 });
