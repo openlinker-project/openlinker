@@ -40,6 +40,8 @@ import type {
   SyncJobGroup,
   SyncJobGroupsResult,
   SyncJobGroupFilters,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
   SyncJobRetentionStatus,
@@ -523,6 +525,93 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
       take: limit,
     });
     return entities.map((e) => this.toDomain(e));
+  }
+
+  async findConnectionHistory(
+    connectionId: string,
+    filter: ConnectionJobHistoryFilter
+  ): Promise<ConnectionJobHistoryPage> {
+    // Bounded by the window on `(connectionId, createdAt)`. No COUNT per page:
+    // one GROUP BY on the first page yields every total and the type list, and
+    // later pages reuse the first page's numbers on the client.
+    const page = this.repository
+      .createQueryBuilder('j')
+      .where('j.connectionId = :connectionId', { connectionId })
+      .andWhere('j.createdAt >= :since', { since: filter.since });
+    if (filter.result === 'clean') page.andWhere('j.lastError IS NULL');
+    if (filter.result === 'error') page.andWhere('j.lastError IS NOT NULL');
+    if (filter.jobType) page.andWhere('j.jobType = :jobType', { jobType: filter.jobType });
+
+    const [entities, typeRows] = await Promise.all([
+      page
+        .orderBy('j.createdAt', 'DESC')
+        .addOrderBy('j.id', 'DESC')
+        .skip(filter.offset)
+        .take(filter.limit)
+        .getMany(),
+      filter.offset === 0
+        ? this.repository
+            .createQueryBuilder('j')
+            .select('j.jobType', 'jobType')
+            .addSelect('COUNT(*)::int', 'total')
+            .addSelect('COUNT(j.lastError)::int', 'errors')
+            .where('j.connectionId = :connectionId', { connectionId })
+            .andWhere('j.createdAt >= :since', { since: filter.since })
+            .groupBy('j.jobType')
+            .getRawMany<{ jobType: JobType; total: number | string; errors: number | string }>()
+        : null,
+    ]);
+    const items = entities.map((e) => this.toDomain(e));
+    if (typeRows === null) {
+      return { items, total: null, windowTotal: null, errorTotal: null, jobTypes: null };
+    }
+
+    let total = 0;
+    let windowTotal = 0;
+    let errorTotal = 0;
+    for (const row of typeRows) {
+      const all = Number(row.total);
+      const errors = Number(row.errors);
+      windowTotal += all;
+      errorTotal += errors;
+      if (filter.jobType && row.jobType !== filter.jobType) continue;
+      total += filter.result === 'error' ? errors : filter.result === 'clean' ? all - errors : all;
+    }
+    return {
+      items,
+      total,
+      windowTotal,
+      errorTotal,
+      jobTypes: typeRows.map((r) => r.jobType).sort(),
+    };
+  }
+
+  async findLatestSuccessAtByJobType(
+    connectionId: string,
+    jobTypes: readonly JobType[],
+    since: Date
+  ): Promise<Map<JobType, Date>> {
+    if (jobTypes.length === 0) return new Map();
+    // One index descent per type via LATERAL ... ORDER BY updatedAt DESC LIMIT 1.
+    // NULL outcome predates ADR-007 and still means success; see
+    // findLastSucceededByConnectionAndJobType for why `<>` alone would drop it.
+    const rows = (await this.repository.query(
+      `SELECT t."jobType" AS "jobType", s."updatedAt" AS "latest"
+         FROM unnest($2::varchar[]) AS t("jobType")
+         CROSS JOIN LATERAL (
+           SELECT j."updatedAt"
+             FROM sync_jobs j
+            WHERE j."connectionId" = $1
+              AND j."jobType" = t."jobType"
+              AND j.status = 'succeeded'
+              AND j."updatedAt" > $3
+              AND (j.outcome IS NULL OR j.outcome <> 'business_failure')
+            ORDER BY j."updatedAt" DESC
+            LIMIT 1
+         ) s`,
+      [connectionId, [...new Set(jobTypes)], since]
+    )) as { jobType: JobType; latest: Date | string }[];
+    return new Map(rows.map((r) => [r.jobType, new Date(r.latest)]));
   }
 
   async findLatestByConnectionsAndJobTypes(

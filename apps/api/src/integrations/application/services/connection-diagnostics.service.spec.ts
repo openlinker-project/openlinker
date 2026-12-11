@@ -54,6 +54,25 @@ function syncJob(updatedAt: Date): SyncJob {
   );
 }
 
+function deadJob(jobType: SyncJob['jobType'], updatedAt: Date): SyncJob {
+  return new SyncJob(
+    `dead-${jobType}`,
+    jobType,
+    CONNECTION_ID,
+    {},
+    'dead',
+    `dead-key-${jobType}`,
+    10,
+    10,
+    updatedAt,
+    null,
+    null,
+    'boom',
+    updatedAt,
+    updatedAt
+  );
+}
+
 function fiscalRecord(registeredAt: Date): FiscalRegistrationRecord {
   return new FiscalRegistrationRecord(
     'fiscal-1',
@@ -115,6 +134,8 @@ describe('ConnectionDiagnosticsService', () => {
     } as unknown as jest.Mocked<IConnectionService>;
     syncJobRepository = {
       findRecentByConnectionId: jest.fn().mockResolvedValue([]),
+      findConnectionHistory: jest.fn(),
+      findLatestSuccessAtByJobType: jest.fn().mockResolvedValue(new Map()),
     } as unknown as jest.Mocked<SyncJobRepositoryPort>;
     fiscalRegistrations = {
       listRecentByConnectionId: jest.fn().mockResolvedValue([]),
@@ -211,5 +232,69 @@ describe('ConnectionDiagnosticsService', () => {
 
     // An empty read is a confirmed absence; only a REJECTED one is unknown.
     expect(reads.unreadableSources).toEqual([]);
+  });
+
+  it('reads the success map with the recent jobs and treats its failure as an unreadable job source (#4530)', async () => {
+    syncJobRepository.findRecentByConnectionId.mockResolvedValue([
+      deadJob('master.product.syncAll', new Date('2026-12-01T10:00:00Z')),
+    ]);
+    syncJobRepository.findLatestSuccessAtByJobType.mockRejectedValue(new Error('db down'));
+
+    const reads = await subject.getDiagnostics(CONNECTION_ID);
+
+    // A jobs list without the map would show every fixed failure as open.
+    expect(reads.unreadableSources).toEqual(['syncJobs']);
+    expect(reads.recentJobs).toEqual([]);
+    expect(reads.latestSuccessByJobType.size).toBe(0);
+  });
+
+  it('looks up successes only for failed connection-wide job types, from the oldest such failure on (#4530)', async () => {
+    syncJobRepository.findRecentByConnectionId.mockResolvedValue([
+      deadJob('master.product.syncAll', new Date('2026-12-02T10:00:00Z')),
+      deadJob('marketplace.orders.poll', new Date('2026-12-01T10:00:00Z')),
+      // Per-entity: another offer's success can never fix it, so it is not looked up.
+      deadJob('marketplace.offer.create', new Date('2026-11-01T10:00:00Z')),
+      syncJob(new Date('2026-12-03T10:00:00Z')),
+    ]);
+
+    await subject.getDiagnostics(CONNECTION_ID);
+
+    expect(syncJobRepository.findLatestSuccessAtByJobType).toHaveBeenCalledWith(
+      CONNECTION_ID,
+      ['master.product.syncAll', 'marketplace.orders.poll'],
+      new Date('2026-12-01T10:00:00Z')
+    );
+  });
+
+  it('skips the success lookup when nothing on screen could be fixed by a later run (#4530)', async () => {
+    syncJobRepository.findRecentByConnectionId.mockResolvedValue([
+      syncJob(new Date('2026-12-03T10:00:00Z')),
+      deadJob('marketplace.order.sync', new Date('2026-12-01T10:00:00Z')),
+    ]);
+
+    await subject.getDiagnostics(CONNECTION_ID);
+
+    expect(syncJobRepository.findLatestSuccessAtByJobType).not.toHaveBeenCalled();
+  });
+
+  it('reads one page of the last 7 days of job history (#4530)', async () => {
+    const page = { items: [], total: 0, windowTotal: 0, errorTotal: 0, jobTypes: [] };
+    syncJobRepository.findConnectionHistory.mockResolvedValue(page);
+    const before = Date.now();
+
+    const history = await subject.getJobHistory(CONNECTION_ID, { result: 'error', limit: 10, offset: 20 });
+
+    expect(connectionService.get).toHaveBeenCalledWith(CONNECTION_ID);
+    const [, filter] = syncJobRepository.findConnectionHistory.mock.calls[0];
+    expect(filter).toMatchObject({ result: 'error', limit: 10, offset: 20 });
+    expect(before - filter.since.getTime()).toBeGreaterThanOrEqual(7 * 24 * 3600 * 1000);
+    expect(history.page).toBe(page);
+  });
+
+  it('refuses job history for a connection that does not exist (#4530)', async () => {
+    connectionService.get.mockRejectedValue(new Error('not found'));
+
+    await expect(subject.getJobHistory(CONNECTION_ID, { result: 'all', limit: 10, offset: 0 })).rejects.toThrow('not found');
+    expect(syncJobRepository.findConnectionHistory).not.toHaveBeenCalled();
   });
 });

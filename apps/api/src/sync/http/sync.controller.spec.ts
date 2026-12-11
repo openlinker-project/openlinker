@@ -63,6 +63,8 @@ describe('SyncController', () => {
     requeueDeadJob: jest.fn(),
     requeueDeadByIdempotencyKey: jest.fn(),
     findRecentByConnectionId: jest.fn(),
+    findConnectionHistory: jest.fn(),
+    findLatestSuccessAtByJobType: jest.fn(),
     findGroupedByStatus: jest.fn(),
     requeueDeadJobsInGroup: jest.fn(),
     heartbeat: jest.fn(),

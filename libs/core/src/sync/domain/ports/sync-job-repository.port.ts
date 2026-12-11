@@ -22,6 +22,8 @@ import type {
   SyncJobPagination,
   PaginatedSyncJobs,
   SyncJobGroupFilters,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   SyncJobGroupsResult,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
@@ -330,6 +332,41 @@ export interface SyncJobRepositoryPort {
    * @returns Array of sync job domain entities, newest first
    */
   findRecentByConnectionId(connectionId: string, limit: number): Promise<SyncJob[]>;
+
+  /**
+   * One page of a connection's job history, newest first (#4530): jobs created
+   * since `filter.since`, optionally narrowed to one job type and to jobs with or
+   * without a recorded error. Also returns the job types the connection ran in
+   * that window, so a type filter offers only what exists. Counts and types
+   * are read only for the first page (`offset = 0`), in one aggregate.
+   *
+   * @param connectionId - Connection UUID
+   * @param filter - Window, result filter, optional job type, page
+   */
+  findConnectionHistory(
+    connectionId: string,
+    filter: ConnectionJobHistoryFilter
+  ): Promise<ConnectionJobHistoryPage>;
+
+  /**
+   * When each of `jobTypes` last succeeded on a connection after `since`
+   * (#4530), keyed by job type; a type with no such success is absent. A
+   * succeeded job whose business outcome was `business_failure` does not
+   * count, the same rule as `findLastSucceededByConnectionAndJobType`.
+   *
+   * Scoped to the types and the window the caller is showing, so each type
+   * costs one descent of `(connectionId, jobType, status, updatedAt)` instead
+   * of a scan of the connection's whole history. Empty `jobTypes` issues no query.
+   *
+   * @param connectionId - Connection UUID
+   * @param jobTypes - The job types to look up
+   * @param since - Only successes strictly after this instant
+   */
+  findLatestSuccessAtByJobType(
+    connectionId: string,
+    jobTypes: readonly JobType[],
+    since: Date
+  ): Promise<Map<JobType, Date>>;
 
   /**
    * Aggregate jobs by (connectionId, jobType) for the given status filter.

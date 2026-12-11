@@ -58,6 +58,9 @@ export type {
   SyncJobGroup,
   SyncJobGroupsResult,
   SyncJobGroupFilters,
+  ConnectionJobHistoryResult,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
 } from './domain/types/sync-job.types';
@@ -67,6 +70,9 @@ export {
   JobOutcomeValues,
   JobOutcomeReasonValues,
   BULK_RETRY_MAX_BATCH_SIZE,
+  ConnectionJobHistoryResultValues,
+  ConnectionWideJobTypeValues,
+  isConnectionWideJobType,
 } from './domain/types/sync-job.types';
 export type {
   ConnectionBacklogStatus,

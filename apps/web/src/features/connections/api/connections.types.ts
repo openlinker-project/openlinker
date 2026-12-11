@@ -238,6 +238,40 @@ export interface RecentJobSummary {
   createdAt: string;
   updatedAt: string;
   lastError: string | null;
+  /**
+   * When a newer run of the same job type succeeded, making this job's failure
+   * no longer current (#4530); null when it did not fail or nothing succeeded
+   * after it. Optional: an API predating #4530 omits it, read as "still open".
+   */
+  supersededAt?: string | null;
+}
+
+/** Which jobs the Health tab's history shows (#4530). */
+export type ConnectionJobHistoryResult = 'all' | 'clean' | 'error';
+
+export interface ConnectionJobHistoryParams {
+  result: ConnectionJobHistoryResult;
+  jobType?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's last-7-days job history (#4530). The counts and
+ * the type list are read once, for the first page; later pages carry null, so
+ * read them from `pages[0]`.
+ */
+export interface ConnectionJobHistory {
+  items: RecentJobSummary[];
+  /** Jobs matching the filter. */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran in the window. */
+  jobTypes: string[] | null;
+  since: string;
 }
 
 /**
@@ -533,7 +567,12 @@ export interface ConnectionDiagnostics {
   connectionStatus: string;
   lastSucceededAt: string | null;
   lastFailedAt: string | null;
-  /** Newest-first across all three sources, not grouped by source. */
+  /**
+   * Newest failure a later run of the same job type fixed (#4530). Optional:
+   * an API predating it omits the field.
+   */
+  lastSupersededFailureAt?: string | null;
+  /** Open failures only, newest-first across all three sources. */
   recentErrors: string[];
   recentJobs: RecentJobSummary[];
   /**

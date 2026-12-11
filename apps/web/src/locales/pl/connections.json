@@ -390,22 +390,46 @@
       "jobType": "Typ zadania",
       "lastError": "Ostatni błąd",
       "status": "Status",
-      "updated": "Zmieniono"
+      "updated": "Zaktualizowano"
+    },
+    "deadHint": "Wszystkie próby się nie powiodły. OpenLinker nie ponowi tego zadania sam.",
+    "errorDetails": {
+      "attempts": "Próby",
+      "fixedFooter": "Późniejsze uruchomienie tego zadania się udało. Ten błąd już nie dotyczy połączenia.",
+      "job": "Zadanie",
+      "label": "Szczegóły błędu: {job}",
+      "openFooter": "Nowsze uruchomienie tego zadania jeszcze się nie udało.",
+      "when": "Kiedy"
     },
     "errorTitle": "Nie udało się wczytać diagnostyki",
+    "history": {
+      "all": "Wszystkie",
+      "allTypes": "Wszystkie typy zadań",
+      "clean": "Bez błędu",
+      "empty": "Brak zadań dla tych filtrów.",
+      "error": "Z błędem",
+      "errorTitle": "Nie udało się wczytać historii zadań",
+      "loading": "Wczytywanie historii zadań…",
+      "more": "Pokaż starsze ({n})",
+      "resultLabel": "Wynik zadania",
+      "title": "Historia zadań z ostatnich 7 dni",
+      "typeLabel": "Typ zadania"
+    },
     "jobStatuses": {
-      "dead": "Nieudane trwale",
+      "dead": "Nieudane",
       "failed": "Nieudane",
       "queued": "W kolejce",
       "running": "W toku",
       "succeeded": "Zakończone"
     },
     "lastFailed": "Ostatnie niepowodzenie",
+    "lastFixedFailure": "Ostatni błąd {date}",
     "lastSucceeded": "Ostatnie powodzenie",
     "loadingMessage": "Pobieranie ostatniej historii zadań w tle.",
     "loadingTitle": "Wczytywanie diagnostyki",
     "never": "Nigdy",
     "noJobs": "Brak ostatnich zadań dla tego połączenia.",
+    "noOpenFailures": "Brak otwartych",
     "queue": "Kolejka",
     "queueEmpty": "Nic nie czeka",
     "queueWaiting": {
@@ -437,6 +461,7 @@
       "invoices": "faktur",
       "syncJobs": "zadań synchronizacji"
     },
+    "supersededHint": "To uruchomienie się nie udało, ale nowsze uruchomienie tego zadania zakończyło się sukcesem.",
     "unknown": "Nieznane",
     "unknownErrorTitle": "Zadanie kończy się błędem",
     "unreadableMessage": "Nie udało się teraz odczytać danych tego połączenia dotyczących: {sources}, więc poniższe czasy obejmują tylko pozostałe źródła. „Nieznane” oznacza, że tego nie wiemy, a nie że nic się nie wydarzyło. Spróbuj ponownie za chwilę.",

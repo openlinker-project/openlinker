@@ -440,7 +440,7 @@ describe('SyncJobsPage', () => {
       const user = userEvent.setup();
       const list = setup();
 
-      await user.click(await screen.findByRole('button', { name: 'Gave up' }));
+      await user.click(await screen.findByRole('button', { name: 'Failed' }));
 
       await waitFor(() => {
         const lastCall = list.mock.calls.at(-1) as [SyncJobFilters, SyncJobPagination];

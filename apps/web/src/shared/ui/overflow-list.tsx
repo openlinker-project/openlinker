@@ -7,8 +7,11 @@
  *
  * - `OverflowChips`: inline, first `limit` items, then a `+N more` trigger that
  *   opens the full list in a popover (portal, so a table cell cannot clip it).
- * - `CollapsibleList`: a native `<details>` accordion with a count in the
- *   summary, for sections that have room but should not start expanded.
+ * - `CollapsibleList`: an `Accordion` (a button with `aria-expanded` over an
+ *   `inert` body, animated open and close) with a count in the header, for
+ *   sections that have room but should not start expanded. Unlike the native
+ *   `<details>` it replaced, browser find-in-page does not reach a closed
+ *   section; the search box below covers long lists.
  *
  * Both show a search box once the list passes `CLIENT_SEARCH_THRESHOLD` items, so a
  * tenant with 80 connections can still find one.
@@ -16,7 +19,7 @@
  * @module shared/ui
  */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Input, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
+import { Accordion, Input, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 import { CLIENT_SEARCH_THRESHOLD, filterByQuery } from '../lib/client-search';
@@ -151,16 +154,8 @@ export function CollapsibleList({
   layout = 'stack',
 }: CollapsibleListProps): ReactElement {
   return (
-    <details
-      className={['overflow-accordion', className].filter(Boolean).join(' ')}
-      open={defaultOpen}
-    >
-      <summary className="overflow-accordion__summary">
-        <span className="overflow-accordion__chevron" aria-hidden="true" />
-        <span className="overflow-accordion__title">{title}</span>
-        <span className="overflow-accordion__count">{items.length}</span>
-      </summary>
+    <Accordion title={title} count={items.length} defaultOpen={defaultOpen} className={className}>
       <SearchableBody items={items} className={itemsClassName} layout={layout} />
-    </details>
+    </Accordion>
   );
 }

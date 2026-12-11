@@ -63,6 +63,8 @@ import { UpdateConnectionCredentialsDto } from './dto/update-connection-credenti
 import { ConnectionFiltersDto } from './dto/connection-filters.dto';
 import { ConnectionResponseDto } from './dto/connection-response.dto';
 import { ConnectionDiagnosticsResponseDto } from './dto/connection-diagnostics-response.dto';
+import { ConnectionJobHistoryQueryDto } from './dto/connection-job-history-query.dto';
+import { ConnectionJobHistoryResponseDto } from './dto/connection-job-history-response.dto';
 import { ConnectionTestResultDto } from './dto/connection-test-result.dto';
 import { ConnectionService } from '../application/services/connection.service';
 import type { ConnectionUpdateInput } from '../application/interfaces/connection.service.types';
@@ -274,8 +276,28 @@ export class ConnectionController {
       reads.recentJobs,
       reads.recentFiscalRegistrations,
       reads.recentInvoices,
-      reads.unreadableSources
+      reads.unreadableSources,
+      reads.latestSuccessByJobType
     );
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get(':id/diagnostics/job-history')
+  @ApiOperation({ summary: "One page of the connection's job history over the last 7 days" })
+  @ApiResponse({ status: 200, type: ConnectionJobHistoryResponseDto })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  async getJobHistory(
+    @Param('id') id: string,
+    @Query() query: ConnectionJobHistoryQueryDto
+  ): Promise<ConnectionJobHistoryResponseDto> {
+    const history = await this.connectionDiagnosticsService.getJobHistory(id, {
+      result: query.result ?? 'all',
+      jobType: query.jobType,
+      limit: query.limit ?? 10,
+      offset: query.offset ?? 0,
+    });
+    return ConnectionJobHistoryResponseDto.fromDomain(history);
   }
 
   @Roles('admin')
