@@ -38,7 +38,7 @@ describe('derivePackingStage', () => {
 
 describe('deriveWaiting', () => {
   it.each([
-    ['routing-refused', 'Waiting: stock', 'warning'],
+    ['routing-refused', 'Out of stock', 'warning'],
     ['routing-no-shipping-address', 'Waiting: address', 'warning'],
     ['routing-failed', 'Waiting: routing', 'error'],
   ] as const)('should read %s from the persisted reason as "%s"', (reason, label, tone) => {

@@ -13,7 +13,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { ConnectionEntityLabel } from '../../connections';
+import { ConnectionEntityLabel, readCatalogueMode, useConnectionsQuery } from '../../connections';
 import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
@@ -24,6 +24,7 @@ import { paymentMethodChipLabel } from '../lib/payment-method';
 import { OrderRefundStateBadge } from './order-refund-state-badge';
 import type { ParsedOrderSnapshot, PaymentStatus } from '../api/order-snapshot.schema';
 import { deriveHealthLevel, healthLabel, rollupSyncStatus, type OrderHealthLevel } from '../lib/order-health';
+import { isHandledInOpenLinker } from '../lib/handled-in-openlinker';
 import { OrderPhaseOrWaitingBadge } from './order-phase-or-waiting-badge';
 import { OrderEditedBadge } from './order-edited-badge';
 
@@ -89,6 +90,12 @@ export function OrderDetailHeader({
   const format = useFormat();
   const rollup = rollupSyncStatus(order.syncStatus);
   const healthLevel = deriveHealthLevel(rollup);
+  const handledCopy = useMessages('orders').handledInOpenLinker;
+  // #4531 - a no-catalogue source has no stock to read; say where the stock comes from.
+  const handledHere = healthLevel === 'unknown' && isHandledInOpenLinker(order);
+  const connections = useConnectionsQuery(undefined, { enabled: handledHere });
+  const sourceConnection = connections.data?.find((c) => c.id === order.sourceConnectionId);
+  const offerStock = handledHere && sourceConnection !== undefined && readCatalogueMode(sourceConnection.config) === 'none';
   const methodLabel = paymentMethodChipLabel(snapshot.paymentMethod, snapshot.paymentStatus);
 
   // The source's number leads (#4340); the internal id stands in only when the source gave none.
@@ -177,9 +184,13 @@ export function OrderDetailHeader({
             {statusPill.label}
           </StatusBadge>
         ) : (
-          <StatusBadge tone={HEALTH_TONE[healthLevel]} withDot pulse={healthLevel === 'pending'}>
-            {healthLabel(healthLevel, order.handledInOpenLinker)}
-          </StatusBadge>
+          <span title={offerStock ? handledCopy.offerStockHint : undefined}>
+            <StatusBadge tone={HEALTH_TONE[healthLevel]} withDot pulse={healthLevel === 'pending'}>
+              {offerStock ? handledCopy.offerStockLabel : healthLabel(healthLevel, order.handledInOpenLinker)}
+            </StatusBadge>
+            {/* The title alone reaches no keyboard, touch or screen-reader user. */}
+            {offerStock ? <span className="sr-only">{` - ${handledCopy.offerStockHint}`}</span> : null}
+          </span>
         )}
         {/* #2310 — beside the health badge, never instead of it (ADR-059). */}
         <OrderPhaseOrWaitingBadge order={order} />

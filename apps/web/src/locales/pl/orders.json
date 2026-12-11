@@ -546,11 +546,12 @@
   },
   "destinationRouting": {
     "attentionSyncHint": "Kierowanie wymaga uwagi",
+    "offlineDestinations": "Wyłączone sklepy docelowe",
     "partialSyncHint": "Nie dotarto do części wybranych kanałów docelowych",
     "reasons": {
       "no-active-destination": {
-        "hint": "Każde połączenie, które może przyjąć to zamówienie, jest wyłączone lub wymaga uwagi. Zamówienie zostanie skopiowane automatycznie, gdy któreś z nich znów będzie aktywne. Dokument sprzedaży jest ustalany mimo to.",
-        "label": "Brak aktywnego kanału docelowego"
+        "hint": "Sklepy, do których synchronizujemy zamówienia, są wyłączone. Synchronizacja ruszy sama, gdy włączysz któryś z nich:",
+        "label": "Brak synchronizacji ze sklepem"
       },
       "no-destination-configured": {
         "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Dokument sprzedaży i tak zostanie wystawiony. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
@@ -811,6 +812,8 @@
   "handledInOpenLinker": {
     "assignedUnknown": "Przypisane",
     "channelDestination": "OpenLinker",
+    "offerStockHint": "To połączenie nie ma katalogu. Zamówienie trafia do pakowania tak, jakby towar był na stanie.",
+    "offerStockLabel": "Stan z oferty",
     "severalPackers": "Kilku pakowaczy",
     "syncHint": "Obsługiwane w OpenLinker",
     "syncLabel": "W OpenLinker",
@@ -835,7 +838,7 @@
       "routing-refused": {
         "fact": "Stan magazynowy",
         "hint": "OpenLinker wstrzymuje to zamówienie: jednej z pozycji brakuje we wszystkich lokalizacjach. Zostanie skierowane ponownie automatycznie, gdy towar wróci.",
-        "label": "Czeka: stan"
+        "label": "Brak towaru"
       }
     },
     "workStages": {
@@ -2420,6 +2423,10 @@
     "emptyTitle": "Brak pozycji",
     "idPrefix": "ID:",
     "jumpToNextFlagged": "Przejdź do następnej oznaczonej",
+    "notInCatalogue": {
+      "hint": "To połączenie nie ma katalogu, więc pozycja zostaje taka, jak przysłał ją marketplace. Jej stan nie jest śledzony; zamówienie traktujemy jak towar na stanie.",
+      "label": "Brak w katalogu"
+    },
     "offerPrefix": "Oferta:",
     "onlyFlagged": "Tylko oznaczone",
     "qtyWas": "było {quantity}",

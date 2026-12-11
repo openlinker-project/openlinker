@@ -150,6 +150,8 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
     tasks.push({
       taskId: 'allegro-offers-sync',
       platformType: 'allegro',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'OfferManager',
       jobType: 'marketplace.offers.sync',
       cronExpression,
       enabledEnvVar: 'OL_ALLEGRO_OFFERS_SYNC_SCHEDULER_ENABLED',
@@ -187,6 +189,8 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
     tasks.push({
       taskId: 'allegro-offer-status-sync',
       platformType: 'allegro',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'OfferManager',
       jobType: 'marketplace.offer.statusSync',
       cronExpression,
       enabledEnvVar: 'OL_ALLEGRO_OFFER_STATUS_SYNC_SCHEDULER_ENABLED',
@@ -213,6 +217,8 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
     tasks.push({
       taskId: 'allegro-quantity-ack-reconcile',
       platformType: 'allegro',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'OfferManager',
       jobType: 'marketplace.offerQuantity.reconcile',
       cronExpression,
       enabledEnvVar: 'OL_ALLEGRO_QUANTITY_ACK_RECONCILE_SCHEDULER_ENABLED',
@@ -238,6 +244,8 @@ export function buildAllegroSchedulerTasks(configService: ConfigService): Schedu
     tasks.push({
       taskId: 'allegro-shipment-status-sync',
       platformType: 'allegro',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'ShippingProviderManager',
       jobType: 'marketplace.shipment.statusSync',
       cronExpression,
       enabledEnvVar: 'OL_ALLEGRO_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED',
