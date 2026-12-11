@@ -358,7 +358,7 @@ describe('OrderProvisioningResumeService (#2341)', () => {
         { offerRefs: [{ connectionId: SOURCE_CONNECTION, externalId: 'off-1' }] },
         { afterId: null, limit: 100 }
       );
-      const filter = find.mock.calls[0][0] as Record<string, unknown>;
+      const filter = (find.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
       expect(filter).not.toHaveProperty('reasonCode');
       // The offer is named directly; no variant-to-offer lookup as in the multipack release.
       expect(identifierMapping.getExternalIds).not.toHaveBeenCalledWith('Offer', expect.anything());
