@@ -601,11 +601,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
 
   // The guided tour (and any other writer) saves a setting while this page is open; without a reset the
   // form keeps showing the old value and a later Save would write it back. A form with unsaved edits is left alone.
+  // Read during render: react-hook-form only tracks `isDirty` once it has been read, so reading it
+  // first inside the effect returned false and a sibling save wiped the operator's unsaved edits.
+  const { isDirty } = form.formState;
   const seenUpdatedAtRef = useRef(connection.updatedAt);
   useEffect(() => {
     if (seenUpdatedAtRef.current === connection.updatedAt) return;
     seenUpdatedAtRef.current = connection.updatedAt;
-    if (!form.formState.isDirty) form.reset(buildDefaultValues());
+    if (!isDirty) form.reset(buildDefaultValues());
     // Only a new server version resets the form, so the effect depends on that alone (the react-hooks lint rule is not enabled in this repo).
   }, [connection.updatedAt]);
 
