@@ -272,6 +272,7 @@ describe('createErliPlugin', () => {
                 platformType: 'erli',
                 jobType: 'marketplace.offer.statusSync',
                 enabledEnvVar: 'OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED',
+                requiredCapability: 'OfferManager',
               }),
             );
           } finally {

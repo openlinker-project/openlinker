@@ -52,6 +52,11 @@ describe('buildInpostSchedulerTasks', () => {
     }
   });
 
+  it('should skip connections with ShippingProviderManager switched off (#4460)', () => {
+    const [task] = buildInpostSchedulerTasks();
+    expect(task.requiredCapability).toBe('ShippingProviderManager');
+  });
+
   describe('enable gate', () => {
     it('should register the shipment-status poll by default (env unset)', () => {
       const tasks = buildInpostSchedulerTasks();
