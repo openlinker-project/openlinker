@@ -39,6 +39,46 @@ export interface WebhookJobLookupInput {
   eventId: string;
 }
 
+
+/** How a pasted reference became the source's order id (#4458). */
+export type SourceOrderReferenceKind = 'order-id' | 'payment-reference';
+
+export interface SourceOrderPreviewLine {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  imageUrl: string | null;
+}
+
+/** One order as its source reports it right now; nothing is persisted (#4458). */
+export interface SourceOrderPreview {
+  connectionId: string;
+  reference: string;
+  externalOrderId: string;
+  resolvedFrom: SourceOrderReferenceKind;
+  orderNumber: string | null;
+  status: string;
+  paymentStatus: string | null;
+  placedAt: string | null;
+  buyerName: string | null;
+  deliveryMethod: string | null;
+  lines: SourceOrderPreviewLine[];
+  total: number;
+  currency: string;
+  /** Set when OpenLinker already has the order: a fetch updates it. */
+  internalOrderId: string | null;
+  /** A queued or running fetch of this order, when one exists. */
+  activeJobId: string | null;
+}
+
+export interface SourceOrderSyncResult {
+  externalOrderId: string;
+  resolvedFrom: SourceOrderReferenceKind;
+  jobId: string;
+  idempotencyKey: string;
+  internalOrderId: string | null;
+}
+
 export interface SyncJobsApi {
   enqueue: (input: EnqueueSyncJobInput) => Promise<SyncJobResponse>;
   /**
@@ -68,6 +108,10 @@ export interface SyncJobsApi {
    */
   lookupJobByIdempotencyKey: (idempotencyKey: string) => Promise<SyncJob>;
   retry: (id: string) => Promise<SyncJob>;
+  /** Ask the source about one order (#4458). 404 = no such order, 502 = source unreachable. */
+  previewSourceOrder: (connectionId: string, reference: string) => Promise<SourceOrderPreview>;
+  /** Queue a fetch of one order (#4458); a repeat within a minute dedupes. 409 while one is queued. */
+  fetchSourceOrder: (connectionId: string, reference: string) => Promise<SourceOrderSyncResult>;
   /**
    * List sync jobs aggregated by (connectionId, jobType). Server caps the
    * returned `groups` array at 100 — the full `totalGroups` count is in
@@ -134,6 +178,18 @@ export function createSyncJobsApi(request: ApiRequest): SyncJobsApi {
     },
     retry(id): Promise<SyncJob> {
       return request<SyncJob>(`/sync/jobs/${id}/retry`, { method: 'POST' });
+    },
+    previewSourceOrder(connectionId, reference): Promise<SourceOrderPreview> {
+      const params = new URLSearchParams({ reference });
+      return request<SourceOrderPreview>(
+        `/connections/${connectionId}/source-orders/preview?${params.toString()}`
+      );
+    },
+    fetchSourceOrder(connectionId, reference): Promise<SourceOrderSyncResult> {
+      return request<SourceOrderSyncResult>(`/connections/${connectionId}/source-orders/sync`, {
+        method: 'POST',
+        body: JSON.stringify({ reference }),
+      });
     },
     listGrouped(filters): Promise<SyncJobGroupsResponse> {
       return request<SyncJobGroupsResponse>(`/sync/jobs/grouped${buildGroupedQuery(filters)}`);

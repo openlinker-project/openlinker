@@ -321,6 +321,8 @@
       "label": "Co synchronizować",
       "new": "Od zapisanej pozycji (kursora)",
       "newHint": "Pobiera zamówienia nowsze niż zapisana pozycja, czyli tylko te, których OpenLinker jeszcze nie zaimportował. Początek importu się nie przesuwa.",
+      "one": "Jedno zamówienie",
+      "oneHint": "Jedno zamówienie z {platform}. Zapisana pozycja się nie przesuwa.",
       "range": "Między dwiema datami",
       "rangeHint": "Jednorazowo pobiera zamówienia złożone między dwoma dniami. Zamówienia, które OpenLinker już ma, są aktualizowane, a nie kopiowane drugi raz."
     },
@@ -328,6 +330,52 @@
     "periodIntro": "Ustawione z „Pobierz zamówienia z okresu”. Wybierz daty poniżej.",
     "periodTitle": "Pobierz zamówienia z okresu",
     "requiredField": "{field} *",
+    "singleOrder": {
+      "checkAgain": "Sprawdź ponownie",
+      "checking": "Sprawdzam w {platform}…",
+      "emptyHint": "Po wklejeniu numeru pokażemy tu zamówienie z {platform} i to, co się z nim stanie.",
+      "fetch": "Pobierz zamówienie",
+      "fetchAgain": "Pobierz ponownie",
+      "fetchAnyway": "Pobierz mimo to",
+      "inProgressBody": "Zadanie dla niego czeka w kolejce. Drugie nie powstanie.",
+      "inProgressTitle": "To zamówienie już pobieramy",
+      "lookupFailedBody": "Nie wiemy, czy to zamówienie istnieje. Możesz sprawdzić ponownie albo pobrać mimo to; przy złym numerze zadanie skończy się błędem.",
+      "lookupFailedTitle": "Nie udało się sprawdzić w {platform}",
+      "moreLines": {
+        "few": "i jeszcze {n} pozycje",
+        "many": "i jeszcze {n} pozycji",
+        "one": "i jeszcze {n} pozycja",
+        "other": "i jeszcze {n} pozycji"
+      },
+      "notFound": "{platform} nie ma takiego zamówienia na tym koncie. Sprawdź, czy numer jest skopiowany w całości.",
+      "openOrder": "Otwórz zamówienie",
+      "outcome": {
+        "add": "Nie ma go jeszcze w OpenLinker. Pobierzemy je i dodamy.",
+        "cancelledAdd": "Pobierzemy je jako anulowane.",
+        "cancelledUpdate": "Jest już w OpenLinker. Oznaczymy je tam jako anulowane.",
+        "update": "Jest już w OpenLinker. Zaktualizujemy je, kopia nie powstanie."
+      },
+      "paymentReference": "To numer transakcji zamówienia {order}.",
+      "previewTitle": "Zamówienie w {platform}",
+      "referenceHint": "Numer zamówienia tak, jak pokazuje go {platform}.",
+      "referenceLabel": "ID zamówienia w {platform}",
+      "status": {
+        "awaitingPayment": "Czeka na płatność",
+        "cancelled": "Anulowane",
+        "paid": "Opłacone"
+      },
+      "toastAddBody": "Za chwilę pojawi się na liście zamówień.",
+      "toastAddTitle": "Dodajemy zamówienie z {platform}",
+      "toastUpdateBody": "Jest już w OpenLinker, kopia nie powstanie.",
+      "toastUpdateTitle": "Aktualizujemy zamówienie z {platform}",
+      "totalLabel": {
+        "few": "{n} szt., razem z dostawą",
+        "many": "{n} szt., razem z dostawą",
+        "one": "{n} szt., razem z dostawą",
+        "other": "{n} szt., razem z dostawą"
+      },
+      "viewJob": "Pokaż zadanie"
+    },
     "title": "Uruchom synchronizację",
     "toast": {
       "description": "Uruchomiono „{job}” dla „{connection}”.",

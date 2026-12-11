@@ -319,6 +319,8 @@
       "label": "What to sync",
       "new": "From the saved position (cursor)",
       "newHint": "Reads orders newer than the saved position, so only orders OpenLinker has not imported yet. The import start does not move.",
+      "one": "One order",
+      "oneHint": "One order from {platform}. The saved position does not move.",
       "range": "Between two dates",
       "rangeHint": "Reads the orders placed between two days, once. Orders OpenLinker already has are updated, not copied twice."
     },
@@ -326,6 +328,48 @@
     "periodIntro": "Set up from “Get orders from a period”. Pick your dates below.",
     "periodTitle": "Get orders from a period",
     "requiredField": "{field} *",
+    "singleOrder": {
+      "checkAgain": "Check again",
+      "checking": "Checking in {platform}…",
+      "emptyHint": "Paste a number and we will show the order from {platform} here, and what will happen to it.",
+      "fetch": "Fetch order",
+      "fetchAgain": "Fetch again",
+      "fetchAnyway": "Fetch anyway",
+      "inProgressBody": "A job for it is in the queue. A second one is not created.",
+      "inProgressTitle": "This order is already being fetched",
+      "lookupFailedBody": "We do not know if this order exists. You can check again or fetch it anyway; with a wrong number the job ends with an error.",
+      "lookupFailedTitle": "Could not check in {platform}",
+      "moreLines": {
+        "one": "and {n} more line",
+        "other": "and {n} more lines"
+      },
+      "notFound": "{platform} has no such order on this account. Check that the whole number was copied.",
+      "openOrder": "Open order",
+      "outcome": {
+        "add": "Not in OpenLinker yet. We will fetch it and add it.",
+        "cancelledAdd": "We will fetch it as cancelled.",
+        "cancelledUpdate": "Already in OpenLinker. We will mark it cancelled there too.",
+        "update": "Already in OpenLinker. We will update it, no copy is made."
+      },
+      "paymentReference": "This is a transaction number of order {order}.",
+      "previewTitle": "Order in {platform}",
+      "referenceHint": "The order number as {platform} shows it.",
+      "referenceLabel": "Order ID in {platform}",
+      "status": {
+        "awaitingPayment": "Awaiting payment",
+        "cancelled": "Cancelled",
+        "paid": "Paid"
+      },
+      "toastAddBody": "It will appear on the orders list in a moment.",
+      "toastAddTitle": "Adding the order from {platform}",
+      "toastUpdateBody": "It is already in OpenLinker; no copy is made.",
+      "toastUpdateTitle": "Updating the order from {platform}",
+      "totalLabel": {
+        "one": "{n} item, total with delivery",
+        "other": "{n} items, total with delivery"
+      },
+      "viewJob": "View job"
+    },
     "title": "Trigger sync",
     "toast": {
       "description": "\"{job}\" started for \"{connection}\".",

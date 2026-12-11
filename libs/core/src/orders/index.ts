@@ -124,6 +124,8 @@ export {
   OrderImportDirectionValues,
   isOrderWindowReader,
 } from './domain/ports/capabilities/order-window-reader.capability';
+export type { OrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
+export { isOrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
@@ -867,6 +869,17 @@ export { NoBuyerNoteException } from './domain/exceptions/no-buyer-note.exceptio
 export { MissingOrderItemMappingError } from './domain/exceptions/missing-order-item-mapping.error';
 export { OrderDestinationNotFoundException } from './domain/exceptions/order-destination-not-found.exception';
 export { OrderDestinationNotRetryableException } from './domain/exceptions/order-destination-not-retryable.exception';
+export { SourceOrderNotFoundException } from './domain/exceptions/source-order-not-found.exception';
+export { SourceOrderLookupFailedException } from './domain/exceptions/source-order-lookup-failed.exception';
+export { SourceOrderSyncInProgressException } from './domain/exceptions/source-order-sync-in-progress.exception';
+export type {
+  ISourceOrderFetchService,
+  SourceOrderPreview,
+  SourceOrderPreviewLine,
+  SourceOrderReferenceKind,
+  SourceOrderSyncResult,
+} from './application/interfaces/source-order-fetch.service.interface';
+export { SourceOrderReferenceKindValues } from './application/interfaces/source-order-fetch.service.interface';
 export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';

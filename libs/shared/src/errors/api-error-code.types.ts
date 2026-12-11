@@ -182,6 +182,9 @@ export const ApiErrorCodeValues = [
   'SALE_HOLD_RELEASE_REFUSED',
   /** The order has no source external id for the connection (500). params: `orderId`, `connectionId`. */
   'ORDER_SOURCE_ID_MISSING',
+  'SOURCE_ORDER_NOT_FOUND',
+  'SOURCE_ORDER_LOOKUP_FAILED',
+  'SOURCE_ORDER_SYNC_IN_PROGRESS',
   /** The routing retry could not be queued; try again. params: `orderId`. */
   'ROUTING_RETRY_NOT_QUEUED',
   /** No such hold on the order. params: `orderId`, `holdId`. */

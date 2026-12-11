@@ -4,6 +4,7 @@
  * Vertical slice tests for the sync jobs read API:
  * GET /sync/jobs — list with pagination and filters
  * GET /sync/jobs/:id — detail view
+ * findActiveJobByPayloadValue (#4458) — the JSONB "already being fetched?" read
  *
  * Uses real Postgres via Testcontainers.
  *
@@ -15,6 +16,7 @@ import {
   resetTestHarness,
   teardownTestHarness,
 } from './setup';
+import { SYNC_JOBS_SERVICE_TOKEN, type ISyncJobsService, type SyncJob } from '@openlinker/core/sync';
 import { loginAsAdmin } from './helpers/test-auth.helper';
 import { createTestSyncJob } from './fixtures/sync-job.fixtures';
 
@@ -289,6 +291,82 @@ describe('Sync Jobs Read API Integration', () => {
     it('should return 401 without token', async () => {
       const http = harness.getHttp();
       await http.get(`/v1/sync/jobs/${NONEXISTENT_ID}`).expect(401);
+    });
+  });
+
+  describe('findActiveJobByPayloadValue (#4458)', () => {
+    const ORDER_SYNC = 'marketplace.order.sync' as const;
+    const ORDER_ID = '3e895572-9297-4d80-b151-353deb95bff6';
+
+    const syncJobs = (): ISyncJobsService =>
+      harness.getApp().get<ISyncJobsService>(SYNC_JOBS_SERVICE_TOKEN);
+
+    const seedOrderSync = async (
+      overrides: NonNullable<Parameters<typeof createTestSyncJob>[1]> = {}
+    ): Promise<string> => {
+      const dataSource = harness.getDataSource();
+      const { createdAt, ...rest } = overrides;
+      const job = await createTestSyncJob(dataSource, {
+        jobType: ORDER_SYNC,
+        connectionId: TARGET_CONNECTION_ID,
+        payloadJson: { schemaVersion: 1, externalOrderId: ORDER_ID },
+        ...rest,
+      });
+      if (createdAt) {
+        // createdAt is a CreateDateColumn; set it after the insert so the order is exact.
+        await dataSource.query('UPDATE sync_jobs SET "createdAt" = $1 WHERE id = $2', [
+          createdAt,
+          job.id,
+        ]);
+      }
+      return job.id;
+    };
+
+    const find = (): Promise<SyncJob | null> =>
+      syncJobs().findActiveJobByPayloadValue(
+        TARGET_CONNECTION_ID,
+        ORDER_SYNC,
+        'externalOrderId',
+        ORDER_ID
+      );
+
+    it('should find a queued job whose payload names the order', async () => {
+      const id = await seedOrderSync({ status: 'queued' });
+
+      expect((await find())?.id).toBe(id);
+    });
+
+    it('should find a running job whose payload names the order', async () => {
+      const id = await seedOrderSync({ status: 'running' });
+
+      expect((await find())?.id).toBe(id);
+    });
+
+    it('should not report a succeeded or dead job as active', async () => {
+      await seedOrderSync({ status: 'succeeded' });
+      await seedOrderSync({ status: 'dead' });
+
+      expect(await find()).toBeNull();
+    });
+
+    it('should ignore an active job on another connection, of another type or for another order', async () => {
+      await seedOrderSync({ connectionId: OTHER_CONNECTION_ID });
+      await seedOrderSync({ jobType: 'marketplace.orders.poll' });
+      await seedOrderSync({
+        payloadJson: { schemaVersion: 1, externalOrderId: 'a71c0f2e-5b4d-4e19-9c3a-2f6d81b0e954' },
+      });
+
+      expect(await find()).toBeNull();
+    });
+
+    it('should return the newest active job when there are several', async () => {
+      await seedOrderSync({ status: 'queued', createdAt: new Date('2026-12-08T10:00:00.000Z') });
+      const newest = await seedOrderSync({
+        status: 'running',
+        createdAt: new Date('2026-12-08T11:00:00.000Z'),
+      });
+
+      expect((await find())?.id).toBe(newest);
     });
   });
 });

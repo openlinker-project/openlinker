@@ -561,6 +561,23 @@ export class SyncJobRepository implements SyncJobRepositoryPort {
     return entities.map((entity) => this.toDomain(entity));
   }
 
+  async findActiveByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null> {
+    const entity = await this.repository
+      .createQueryBuilder('j')
+      .where('j.connectionId = :connectionId', { connectionId })
+      .andWhere('j.jobType = :jobType', { jobType })
+      .andWhere('j.status IN (:...statuses)', { statuses: ['queued', 'running'] })
+      .andWhere('j."payloadJson" ->> :payloadKey = :value', { payloadKey, value })
+      .orderBy('j.createdAt', 'DESC')
+      .getOne();
+    return entity ? this.toDomain(entity) : null;
+  }
+
   async findLastSucceededByConnectionAndJobType(
     connectionId: string,
     jobType: JobType

@@ -20,7 +20,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { getMessages } from '../../../shared/i18n';
 import type * as ReactRouterDom from 'react-router-dom';
 import { TriggerSyncDialog } from './TriggerSyncDialog';
-import type { SyncJobsApi } from '../api/sync.api';
+import type { SourceOrderPreview, SyncJobsApi } from '../api/sync.api';
 
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -247,13 +247,19 @@ describe('TriggerSyncDialog', () => {
       });
 
       it('should offer the range import only for a source that can read a window', async () => {
+        const mockApi = createMockApiClient(adapter(false));
         renderWithProviders(<TriggerSyncDialog connection={source} open onOpenChange={vi.fn()} />, {
-          apiClient: createMockApiClient(adapter(false)),
+          apiClient: mockApi,
         });
         fireEvent.change(await screen.findByRole('combobox', { name: /job type/i }), {
           target: { value: 'marketplace.orders.poll' },
         });
-        expect(screen.queryByRole('combobox', { name: /what to sync/i })).not.toBeInTheDocument();
+        await waitFor(() => expect(mockApi.adapters.list).toHaveBeenCalled());
+
+        // Every order source has the scope select since #4458 (one order); only the period needs a window read.
+        const scope = screen.getByRole('combobox', { name: /what to sync/i });
+        const scopes = Array.from(scope.querySelectorAll('option')).map((o) => o.value);
+        expect(scopes).toEqual(['new', 'one']);
         expect(screen.getByRole('combobox', { name: /read orders from/i })).toBeInTheDocument();
       });
 
@@ -268,11 +274,16 @@ describe('TriggerSyncDialog', () => {
           />,
           { apiClient: createMockApiClient(adapter(true)) },
         );
-        expect(await screen.findByRole('combobox', { name: /what to sync/i })).toHaveValue('range');
+        // The select renders before the adapter list answers, so wait for the period to be offered.
+        await screen.findByRole('option', { name: /between two dates/i });
+        await waitFor(() =>
+          expect(screen.getByRole('combobox', { name: /what to sync/i })).toHaveValue('range'),
+        );
         expect(screen.getByLabelText('First day')).toBeInTheDocument();
       });
 
       it('should ignore a preselected period when the shop cannot read one', async () => {
+        const mockApi = createMockApiClient(adapter(false));
         renderWithProviders(
           <TriggerSyncDialog
             connection={source}
@@ -281,10 +292,12 @@ describe('TriggerSyncDialog', () => {
             initialJobType="marketplace.orders.poll"
             initialOrderScope="range"
           />,
-          { apiClient: createMockApiClient(adapter(false)) },
+          { apiClient: mockApi },
         );
+        await waitFor(() => expect(mockApi.adapters.list).toHaveBeenCalled());
         expect(await screen.findByRole('combobox', { name: /read orders from/i })).toBeInTheDocument();
-        expect(screen.queryByRole('combobox', { name: /what to sync/i })).not.toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: /what to sync/i })).toHaveValue('new');
+        expect(screen.queryByRole('option', { name: /between two dates/i })).not.toBeInTheDocument();
       });
 
       it('should flag a last day before the first day as soon as it is entered and keep the button off', async () => {
@@ -296,7 +309,8 @@ describe('TriggerSyncDialog', () => {
         fireEvent.change(screen.getByRole('combobox', { name: /job type/i }), {
           target: { value: 'marketplace.orders.poll' },
         });
-        fireEvent.change(await screen.findByRole('combobox', { name: /what to sync/i }), {
+        await screen.findByRole('option', { name: /between two dates/i });
+        fireEvent.change(screen.getByRole('combobox', { name: /what to sync/i }), {
           target: { value: 'range' },
         });
 
@@ -320,7 +334,8 @@ describe('TriggerSyncDialog', () => {
         fireEvent.change(screen.getByRole('combobox', { name: /job type/i }), {
           target: { value: 'marketplace.orders.poll' },
         });
-        fireEvent.change(await screen.findByRole('combobox', { name: /what to sync/i }), {
+        await screen.findByRole('option', { name: /between two dates/i });
+        fireEvent.change(screen.getByRole('combobox', { name: /what to sync/i }), {
           target: { value: 'range' },
         });
         expect(screen.queryByRole('combobox', { name: /read orders from/i })).not.toBeInTheDocument();
@@ -545,6 +560,119 @@ describe('TriggerSyncDialog', () => {
 
       fireEvent.change(select, { target: { value: 'master.inventory.syncByExternalId' } });
       expect(screen.getByLabelText(/external id/i)).toHaveValue('');
+    });
+  });
+
+  describe('one order (#4458)', () => {
+    const source = {
+      ...sampleConnection,
+      platformType: 'prestashop' as const,
+      supportedCapabilities: ['OrderSource' as const],
+    };
+    const ORDER_ID = '3e895572-9297-4d80-b151-353deb95bff6';
+    const preview = (overrides: Partial<SourceOrderPreview> = {}): SourceOrderPreview => ({
+      connectionId: source.id,
+      reference: ORDER_ID,
+      externalOrderId: ORDER_ID,
+      resolvedFrom: 'order-id',
+      orderNumber: null,
+      status: 'processing',
+      paymentStatus: 'paid',
+      placedAt: '2026-12-08T13:32:00.000Z',
+      buyerName: 'Jan Kowalski',
+      deliveryMethod: 'InPost Paczkomaty',
+      lines: [{ name: 'Kubek ceramiczny', quantity: 2, unitPrice: 39, imageUrl: null }],
+      total: 78,
+      currency: 'PLN',
+      internalOrderId: null,
+      activeJobId: null,
+      ...overrides,
+    });
+
+    function renderOneOrder(syncJobs: Partial<SyncJobsApi>, onOpenChange = vi.fn()) {
+      const mockApi = createMockApiClient({ syncJobs });
+      renderWithProviders(
+        <TriggerSyncDialog
+          connection={source}
+          open
+          onOpenChange={onOpenChange}
+          initialJobType="marketplace.orders.poll"
+        />,
+        { apiClient: mockApi },
+      );
+      fireEvent.change(screen.getByRole('combobox', { name: /what to sync/i }), {
+        target: { value: 'one' },
+      });
+      fireEvent.change(screen.getByLabelText(/order id in/i), { target: { value: ` ${ORDER_ID} ` } });
+      return { mockApi, onOpenChange };
+    }
+
+    it('should preview the pasted order, fetch it and confirm with a toast', async () => {
+      const fetchSourceOrder = vi.fn().mockResolvedValue({
+        externalOrderId: ORDER_ID,
+        resolvedFrom: 'order-id',
+        jobId: '1796684533271-0',
+        idempotencyKey: `manual:${source.id}:order:${ORDER_ID}:29967210`,
+        internalOrderId: null,
+      });
+      const previewSourceOrder = vi.fn().mockResolvedValue(preview());
+      const { onOpenChange } = renderOneOrder({ previewSourceOrder, fetchSourceOrder });
+
+      expect(
+        await screen.findByText('Not in OpenLinker yet. We will fetch it and add it.'),
+      ).toBeInTheDocument();
+      expect(previewSourceOrder).toHaveBeenCalledWith(source.id, ORDER_ID);
+      expect(screen.getByText('Kubek ceramiczny')).toBeInTheDocument();
+
+      const fetch = screen.getByRole('button', { name: /^fetch order$/i });
+      expect(fetch).toBeEnabled();
+      fireEvent.click(fetch);
+
+      await waitFor(() => expect(fetchSourceOrder).toHaveBeenCalledWith(source.id, ORDER_ID));
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(getToastTitle(/adding the order from/i)).toBeInTheDocument();
+      expect(getToastDescription(/it will appear on the orders list in a moment/i)).toBeInTheDocument();
+    });
+
+    it('should say the source has no such order and keep the button off', async () => {
+      const fetchSourceOrder = vi.fn();
+      renderOneOrder({
+        previewSourceOrder: vi
+          .fn()
+          .mockRejectedValue(new ApiError('Not found', 404, { code: 'SOURCE_ORDER_NOT_FOUND' })),
+        fetchSourceOrder,
+      });
+
+      expect(await screen.findByText(/has no such order on this account/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^fetch order$/i })).toBeDisabled();
+      expect(fetchSourceOrder).not.toHaveBeenCalled();
+    });
+
+    it('should report a failed check as "could not check" and still allow fetching anyway', async () => {
+      const previewSourceOrder = vi
+        .fn()
+        .mockRejectedValue(new ApiError('Bad gateway', 502, { code: 'SOURCE_ORDER_LOOKUP_FAILED' }));
+      renderOneOrder({ previewSourceOrder });
+
+      expect(await screen.findByText(/could not check in/i)).toBeInTheDocument();
+      expect(screen.queryByText(/has no such order on this account/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^fetch anyway$/i })).toBeEnabled();
+
+      fireEvent.click(screen.getByRole('button', { name: /^check again$/i }));
+      await waitFor(() => expect(previewSourceOrder).toHaveBeenCalledTimes(2));
+    });
+
+    it('should show an order already being fetched and not offer a second fetch', async () => {
+      const fetchSourceOrder = vi.fn();
+      renderOneOrder({
+        previewSourceOrder: vi.fn().mockResolvedValue(preview({ activeJobId: 'job-9' })),
+        fetchSourceOrder,
+      });
+
+      expect(await screen.findByText('This order is already being fetched')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /view job/i })).toHaveAttribute('href', '/jobs-logs/job-9');
+      expect(screen.getByRole('button', { name: /^fetch order$/i })).toBeDisabled();
+      expect(fetchSourceOrder).not.toHaveBeenCalled();
     });
   });
 

@@ -69,6 +69,7 @@ describe('SyncController', () => {
     heartbeat: jest.fn(),
     requeueWithoutPenalty: jest.fn(),
     findLastSucceededByConnectionAndJobType: jest.fn(),
+    findActiveByPayloadValue: jest.fn(),
     findLatestByConnectionsAndJobTypes: jest.fn(),
     getOrderImportStats: jest.fn(),
       getConnectionBacklogStats: jest.fn(),

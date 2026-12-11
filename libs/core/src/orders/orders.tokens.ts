@@ -14,6 +14,7 @@ export const ORDER_INGESTION_SERVICE_TOKEN = Symbol('IOrderIngestionService');
 export const ORDER_RECORD_REPOSITORY_TOKEN = Symbol('OrderRecordRepositoryPort');
 export const ORDER_RECORD_SERVICE_TOKEN = Symbol('IOrderRecordService');
 export const ORDER_DESTINATION_RETRY_SERVICE_TOKEN = Symbol('IOrderDestinationRetryService');
+export const SOURCE_ORDER_FETCH_SERVICE_TOKEN = Symbol('ISourceOrderFetchService');
 // Re-enqueues the source-side provisioning run a released hold had suppressed (#2341).
 export const ORDER_PROVISIONING_RESUME_SERVICE_TOKEN = Symbol('IOrderProvisioningResumeService');
 // Re-routes a held order on an operator retry or a stock change (#3558).

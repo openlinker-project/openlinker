@@ -87,6 +87,15 @@ export class SyncJobsService implements ISyncJobsService {
     return this.syncJobRepository.findLastSucceededByConnectionAndJobType(connectionId, jobType);
   }
 
+  async findActiveJobByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null> {
+    return this.syncJobRepository.findActiveByPayloadValue(connectionId, jobType, payloadKey, value);
+  }
+
   findEnabledPollTask(platformType: string, jobType: JobType): SchedulerTaskConfig | null {
     return (
       this.schedulerTaskRegistry

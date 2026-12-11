@@ -414,6 +414,20 @@ export interface SyncJobRepositoryPort {
     jobTypes: readonly JobType[]
   ): Promise<SyncJob[]>;
 
+  /**
+   * The newest `queued` or `running` job of a type on a connection whose
+   * payload carries `payloadKey` = `value` (#4458). Answers "is this one
+   * order already being fetched?" before an operator asks for it again.
+   * A job still in the stream and not yet written by the worker (#4516) is
+   * not seen; callers treat a miss as "probably not", never as a guarantee.
+   */
+  findActiveByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null>;
+
   findLastSucceededByConnectionAndJobType(
     connectionId: string,
     jobType: JobType

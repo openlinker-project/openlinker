@@ -45,6 +45,19 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Allegro',
+    // The number a buyer sees on "Dziękujemy" is the payment id; the adapter
+    // resolves it to the order, so the hint can offer it (#4458).
+    orderReference: {
+      get label(): string {
+        return getAllegroMessages().plugin.orderReference.label;
+      },
+      get example(): string {
+        return getAllegroMessages().plugin.orderReference.example;
+      },
+      get hint(): string {
+        return getAllegroMessages().plugin.orderReference.hint;
+      },
+    },
     setupCard: {
       title: 'Allegro',
       // Getters, not values: the card is read at render, so the copy follows

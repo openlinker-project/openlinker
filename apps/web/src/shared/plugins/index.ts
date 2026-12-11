@@ -15,6 +15,7 @@ export type {
   PlatformContribution,
   Platform,
   PlatformSetupCard,
+  OrderReferenceCopy,
   ConnectionConfigContribution,
   PluginEditConnectionFields,
   StructuredConfigSectionProps,

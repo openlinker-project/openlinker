@@ -226,7 +226,11 @@ describe('ConnectionActionsPanel', () => {
         route: `/connections/${sampleConnection.id}?tab=actions&sync=orders&scope=range`,
       });
 
-      expect(await screen.findByRole('combobox', { name: /what to sync/i })).toHaveValue('range');
+      // The scope select renders before the adapter list answers (#4458), so wait for the period.
+      await screen.findByRole('option', { name: /between two dates/i });
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: /what to sync/i })).toHaveValue('range'),
+      );
     });
 
     it('keeps "new" when no scope is given', async () => {
@@ -240,16 +244,20 @@ describe('ConnectionActionsPanel', () => {
     });
 
     it('ignores the period when the shop cannot read a window', async () => {
+      const apiClient = createMockApiClient(windowAdapter(false));
       renderWithProviders(<ConnectionActionsPanel connection={orderSource} />, {
         ...adminSession,
-        apiClient: createMockApiClient(windowAdapter(false)),
+        apiClient,
         route: `/connections/${sampleConnection.id}?tab=actions&sync=orders&scope=range`,
       });
 
       expect(await screen.findByRole('combobox', { name: /job type/i })).toHaveValue(
         'marketplace.orders.poll',
       );
-      expect(screen.queryByRole('combobox', { name: /what to sync/i })).not.toBeInTheDocument();
+      await waitFor(() => expect(apiClient.adapters.list).toHaveBeenCalled());
+      // Every order source offers a scope since #4458 (one order); the period is not one of them here.
+      expect(screen.getByRole('combobox', { name: /what to sync/i })).toHaveValue('new');
+      expect(screen.queryByRole('option', { name: /between two dates/i })).not.toBeInTheDocument();
     });
   });
 
@@ -290,7 +298,10 @@ describe('ConnectionActionsPanel', () => {
     it('opens at once, without waiting, when motion is not allowed', async () => {
       renderWithProviders(<GuidedArrival />, { ...adminSession, apiClient: api() });
 
-      expect(await screen.findByRole('combobox', { name: /what to sync/i })).toHaveValue('range');
+      await screen.findByRole('option', { name: /between two dates/i });
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: /what to sync/i })).toHaveValue('range'),
+      );
     });
 
     it('should drop the sync params and keep the guided flag for the page to clear', async () => {

@@ -18,6 +18,12 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { interpolate, renderRich, useMessages, type Messages } from '../../../shared/i18n';
+import { usePlatform } from '../../../shared/plugins';
+import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
+import { useSourceOrderPreviewQuery } from '../hooks/use-source-order-preview-query';
+import { useFetchSourceOrderMutation } from '../hooks/use-fetch-source-order-mutation';
+import { deriveSingleOrderState, singleOrderAction } from '../lib/single-order-fetch';
+import { SingleOrderField } from './single-order-field';
 import {
   OrderPositionField,
   ORDER_POSITION_CUSTOM,
@@ -197,9 +203,11 @@ export function TriggerSyncDialog({
   const [positionChoice, setPositionChoice] = useState(ORDER_POSITION_DEFAULT);
   const [customPositionKey, setCustomPositionKey] = useState('');
   const [orderRange, setOrderRange] = useState<OrderRangeValue>(ORDER_RANGE_DEFAULT_VALUE);
-  // One "Sync orders" action with two scopes: the new orders since the last check, or
-  // a range of days. They are two different jobs underneath, which an operator never sees.
-  const [orderScope, setOrderScope] = useState<'new' | 'range'>('new');
+  // One "Sync orders" action with three scopes: the new orders since the last check, a
+  // range of days, or one order (#4458). They are different jobs underneath, which an
+  // operator never sees.
+  const [orderScope, setOrderScope] = useState<'new' | 'range' | 'one'>('new');
+  const [orderReference, setOrderReference] = useState('');
   // A period chosen for the operator (from the Sync tab) pulses once so the choice is noticed.
   const [scopeHighlight, setScopeHighlight] = useState(false);
   const scopeTouched = useRef(false);
@@ -211,6 +219,9 @@ export function TriggerSyncDialog({
   const [intentKey, setIntentKey] = useState<string | null>(null);
 
   const enqueueSyncJob = useEnqueueSyncJobMutation();
+  const fetchSourceOrder = useFetchSourceOrderMutation();
+  const platform = usePlatform(connection.platformType);
+  const platformName = platform?.displayName ?? connection.name;
   const apiClient = useApiClient();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -218,6 +229,20 @@ export function TriggerSyncDialog({
   const selectedJob = triggerableJobs.find((j) => j.jobType === selectedJobType);
   const isOrderSync = selectedJob?.jobType === 'marketplace.orders.poll';
   const isRangeImport = isOrderSync && canImportRange && orderScope === 'range';
+  const isOneOrder = isOrderSync && orderScope === 'one';
+  // The preview asks the source on every settled paste, not on every keystroke.
+  const settledReference = useDebouncedValue(orderReference.trim(), 400);
+  const sourceOrderPreview = useSourceOrderPreviewQuery(
+    connection.id,
+    isOneOrder && settledReference !== '' ? settledReference : null,
+  );
+  const singleOrderState = deriveSingleOrderState(orderReference, {
+    data: settledReference === orderReference.trim() ? sourceOrderPreview.data : undefined,
+    error: settledReference === orderReference.trim() ? sourceOrderPreview.error : null,
+    isFetching: sourceOrderPreview.isFetching || settledReference !== orderReference.trim(),
+  });
+  const singleOrder = singleOrderAction(singleOrderState);
+  const isPending = enqueueSyncJob.isPending || fetchSourceOrder.isPending;
   const submittedJobType = isRangeImport ? 'marketplace.orders.import' : selectedJob?.jobType;
   const hasTriggers = triggerableJobs.length > 0;
   // Opened from "Get orders from a period…": the dialog is that one action, so it is named
@@ -252,10 +277,12 @@ export function TriggerSyncDialog({
       setCustomPositionKey('');
       setOrderRange(ORDER_RANGE_DEFAULT_VALUE);
       setOrderScope('new');
+      setOrderReference('');
       setScopeHighlight(false);
       scopeTouched.current = false;
       setIntentKey(crypto.randomUUID());
       enqueueSyncJob.reset();
+      fetchSourceOrder.reset();
     }
   }, [open]); // enqueueSyncJob.reset and triggerableJobs are intentionally excluded — stable on open only
 
@@ -283,9 +310,41 @@ export function TriggerSyncDialog({
     setCustomPositionKey('');
     setOrderRange(ORDER_RANGE_DEFAULT_VALUE);
     setOrderScope('new');
+    setOrderReference('');
     scopeTouched.current = true;
     setScopeHighlight(false);
     enqueueSyncJob.reset();
+    fetchSourceOrder.reset();
+  };
+
+  const handleFetchSourceOrder = async (): Promise<void> => {
+    const reference = orderReference.trim();
+    if (!reference) return;
+    try {
+      const result = await fetchSourceOrder.mutateAsync({ connectionId: connection.id, reference });
+      const updated = result.internalOrderId !== null;
+      const single = copy.singleOrder;
+      onOpenChange(false);
+      showToast({
+        tone: 'success',
+        title: interpolate(updated ? single.toastUpdateTitle : single.toastAddTitle, {
+          platform: platformName,
+        }),
+        description: updated ? single.toastUpdateBody : single.toastAddBody,
+        action: {
+          label: copy.toast.viewJob,
+          onClick: () =>
+            resolveEnqueuedJobHref(apiClient.syncJobs, {
+              idempotencyKey: result.idempotencyKey,
+              connectionId: connection.id,
+              jobType: 'marketplace.order.sync',
+            }).then((href) => navigate(href)),
+        },
+      });
+    } catch {
+      // A fetch queued meanwhile shows as "already being fetched" after a re-check.
+      void sourceOrderPreview.refetch();
+    }
   };
 
   const validate = (): boolean => {
@@ -314,6 +373,10 @@ export function TriggerSyncDialog({
   };
 
   const handleSubmit = async (): Promise<void> => {
+    if (isOneOrder) {
+      await handleFetchSourceOrder();
+      return;
+    }
     if (!selectedJob || !validate() || intentKey === null) return;
 
     const payload: Record<string, unknown> =
@@ -389,6 +452,11 @@ export function TriggerSyncDialog({
               {describeApiError(enqueueSyncJob.error, 'sync-jobs')}
             </Alert>
           ) : null}
+          {fetchSourceOrder.error ? (
+            <Alert tone="error" title={copy.enqueueFailed}>
+              {describeApiError(fetchSourceOrder.error, 'sync-jobs')}
+            </Alert>
+          ) : null}
 
           {!hasTriggers ? (
             <p className="trigger-sync-dialog__description muted-text" role="status">
@@ -416,30 +484,52 @@ export function TriggerSyncDialog({
             <p className="trigger-sync-dialog__description muted-text">{selectedJob.description}</p>
           ) : null}
 
-          {isOrderSync && canImportRange ? (
+          {isOrderSync ? (
             <div className={scopeHighlight ? 'trigger-sync-dialog__scope--preselected' : undefined}>
             <FormField
               label={copy.orderScope.label}
               name="orderScope"
-              description={isRangeImport ? copy.orderScope.rangeHint : copy.orderScope.newHint}
+              description={
+                isOneOrder
+                  ? interpolate(copy.orderScope.oneHint, { platform: platformName })
+                  : isRangeImport
+                    ? copy.orderScope.rangeHint
+                    : copy.orderScope.newHint
+              }
             >
               <Select
                 value={orderScope}
                 onChange={(e) => {
                   scopeTouched.current = true;
                   setScopeHighlight(false);
-                  setOrderScope(e.target.value === 'range' ? 'range' : 'new');
+                  const next = e.target.value;
+                  setOrderScope(next === 'range' || next === 'one' ? next : 'new');
                 }}
-                disabled={enqueueSyncJob.isPending}
+                disabled={isPending}
               >
                 <option value="new">{copy.orderScope.new}</option>
-                <option value="range">{copy.orderScope.range}</option>
+                {canImportRange ? <option value="range">{copy.orderScope.range}</option> : null}
+                <option value="one">{copy.orderScope.one}</option>
               </Select>
             </FormField>
             </div>
           ) : null}
 
-          {isOrderSync && !isRangeImport ? (
+          {isOneOrder ? (
+            <SingleOrderField
+              value={orderReference}
+              onChange={setOrderReference}
+              state={singleOrderState}
+              platformName={platformName}
+              orderReference={platform?.orderReference}
+              copy={copy.singleOrder}
+              disabled={isPending}
+              onCheckAgain={() => void sourceOrderPreview.refetch()}
+              onLeaveDialog={() => onOpenChange(false)}
+            />
+          ) : null}
+
+          {isOrderSync && !isRangeImport && !isOneOrder ? (
             <OrderPositionField
               connectionId={connection.id}
               choice={positionChoice}
@@ -461,7 +551,7 @@ export function TriggerSyncDialog({
             />
           ) : null}
 
-          {(isRangeImport ? [] : (selectedJob?.payloadFields ?? [])).map((field) => (
+          {(isRangeImport || isOneOrder ? [] : (selectedJob?.payloadFields ?? [])).map((field) => (
             <FormField
               key={field.name}
               label={field.required ? interpolate(copy.requiredField, { field: field.label }) : field.label}
@@ -488,7 +578,7 @@ export function TriggerSyncDialog({
               {copy.orderRange.firstDayNeeded}
             </p>
           ) : null}
-          <Button tone="secondary" onClick={() => onOpenChange(false)} disabled={enqueueSyncJob.isPending}>
+          <Button tone="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>
             {copy.cancel}
           </Button>
           <ReadOnlyLock active={submitDisabled} message={demoReadOnlyActionMessage()}>
@@ -496,19 +586,22 @@ export function TriggerSyncDialog({
               tone="primary"
               onClick={() => void handleSubmit()}
               disabled={
-                enqueueSyncJob.isPending ||
+                isPending ||
                 intentKey === null ||
                 !hasTriggers ||
                 submitDisabled ||
                 missingFirstDay ||
-                hasLiveRangeError
+                hasLiveRangeError ||
+                (isOneOrder && !singleOrder.enabled)
               }
             >
-              {enqueueSyncJob.isPending
+              {isPending
                 ? copy.enqueuing
-                : isPeriodEntry
-                  ? copy.periodConfirm
-                  : copy.trigger}
+                : isOneOrder
+                  ? copy.singleOrder[singleOrder.action]
+                  : isPeriodEntry
+                    ? copy.periodConfirm
+                    : copy.trigger}
             </Button>
           </ReadOnlyLock>
         </DialogFooter>
