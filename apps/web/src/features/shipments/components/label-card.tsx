@@ -25,8 +25,10 @@ import {
   StageRail,
   StatusCard,
   StatusCardBadge,
+  StructuredErrorList,
   type FactRow,
 } from '../../../shared/ui';
+import type { StructuredError } from '../../../shared/types/structured-error.types';
 import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
 import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
@@ -46,6 +48,8 @@ export interface LabelCardFailure {
   readonly providerCode: string | null;
   /** A reason exists that this role may not see. */
   readonly redacted: boolean;
+  /** The fields the carrier refused (#4462); `null`/absent when none or hidden. */
+  readonly fieldErrors?: StructuredError[] | null;
 }
 
 export interface LabelCardProps {
@@ -439,6 +443,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           ) : (
             copy.callout.failedNoText
           )}
+          {callout.detailVisible ? <StructuredErrorList errors={failure?.fieldErrors} /> : null}
           {callout.detailVisible && panelRefusal === null && failure?.providerCode ? (
             <span className="callout__ref">
               <code>{failure.providerCode}</code>

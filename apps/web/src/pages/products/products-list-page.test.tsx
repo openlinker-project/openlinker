@@ -11,6 +11,7 @@ import { ProductsListPage } from './products-list-page';
 import type { PaginatedProducts } from '../../features/products/api/products.types';
 import type * as DemoModule from '../../features/demo';
 import { getMessages } from '../../shared/i18n';
+import type { Permission } from '../../shared/auth/session.types';
 
 const captureDemoEvent = vi.fn();
 vi.mock('../../features/demo', async (importOriginal): Promise<typeof DemoModule> => {
@@ -1859,6 +1860,85 @@ describe('ProductsListPage', () => {
       });
       expect(await screen.findByTestId('bundle-list-readonly-notice')).toHaveTextContent('admin or operator role');
       expect(screen.getByTestId('bundle-list-new-bundle')).toHaveAttribute('aria-disabled', 'true');
+    });
+  });
+
+  // #4462 - the operator who just added products in the shop can pull them in from here.
+  describe('Sync now', () => {
+    const shopConnection = {
+      id: 'conn_presta',
+      name: 'My PrestaShop',
+      status: 'active',
+      platformType: 'prestashop',
+      enabledCapabilities: ['ProductMaster', 'InventoryMaster'],
+      supportedCapabilities: ['ProductMaster', 'InventoryMaster'],
+    };
+    const wooConnection = {
+      id: 'conn_woo',
+      name: 'My Woo',
+      status: 'active',
+      platformType: 'woocommerce',
+      enabledCapabilities: ['ProductMaster'],
+      supportedCapabilities: ['ProductMaster'],
+    };
+
+    function renderWith(connections: unknown[], permissions?: Permission[]): void {
+      const mockApi = createMockApiClient({
+        products: { list: vi.fn().mockResolvedValue(sampleProducts) },
+        connections: { list: vi.fn().mockResolvedValue(connections) },
+      });
+      renderWithProviders(<ProductsListPage />, {
+        apiClient: mockApi,
+        sessionAdapter: permissions
+          ? createAuthenticatedSessionAdapter({
+              id: 'u',
+              username: 'viewer',
+              email: null,
+              role: 'viewer',
+              permissions,
+              analyticsConsent: true,
+            })
+          : createAuthenticatedSessionAdapter(),
+      });
+    }
+
+    it('should open the product sync for the only shop connection when the button is clicked', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderWith([allegroConnection, shopConnection]);
+
+      await user.click(await screen.findByRole('button', { name: 'Sync now' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('My PrestaShop');
+      expect(within(dialog).getByRole('combobox')).toHaveValue('master.product.syncAll');
+    });
+
+    it('should list the shop connections and open the sync for the one picked', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderWith([shopConnection, wooConnection, allegroConnection]);
+
+      await user.click(await screen.findByRole('button', { name: 'Sync now' }));
+      const menu = await screen.findByRole('menu');
+      expect(within(menu).getByRole('menuitem', { name: 'My PrestaShop' })).toBeInTheDocument();
+      expect(within(menu).queryByRole('menuitem', { name: 'My Allegro' })).toBeNull();
+      await user.click(within(menu).getByRole('menuitem', { name: 'My Woo' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('My Woo');
+      expect(within(dialog).getByRole('combobox')).toHaveValue('master.product.syncAll');
+    });
+
+    it('should not render the button when no connection supplies products or stock', async () => {
+      renderWith([allegroConnection, { ...shopConnection, status: 'disabled' }]);
+      await screen.findByText('Test Product');
+      expect(screen.queryByTestId('products-sync-now')).toBeNull();
+    });
+
+    it('should show the button disabled to a role that cannot start a sync', async () => {
+      renderWith([shopConnection], ['products:read']);
+      const button = await screen.findByTestId('products-sync-now');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('title', 'You do not have permission to start a sync.');
     });
   });
 });

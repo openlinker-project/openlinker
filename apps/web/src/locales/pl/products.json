@@ -631,6 +631,11 @@
       "toSell": "do sprzedaży",
       "toSellWithStatus": "{n} do sprzedaży · {status}"
     },
+    "syncNow": {
+      "action": "Synchronizuj teraz",
+      "menuLabel": "Synchronizuj z",
+      "noPermission": "Nie masz uprawnień do uruchamiania synchronizacji."
+    },
     "tableCaption": "Produkty",
     "title": "Produkty"
   },

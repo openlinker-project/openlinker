@@ -339,6 +339,7 @@
         "blockedTitle": "No VAT rate",
         "doubtInvoice": "The invoice may exist. Check with the provider before issuing another, to avoid a duplicate.",
         "doubtReceipt": "The receipt may exist. Check with the provider before registering another, to avoid a duplicate.",
+        "doubtReceiptAutoCheck": "If the provider allows it, OpenLinker may also check it with the provider by itself for a while.",
         "doubtTitle": "{provider} did not answer in time",
         "hidden": "The details are on the order in the OpenLinker app.",
         "issuingInvoice": "The invoice is being issued in {provider}. The page refreshes by itself.",

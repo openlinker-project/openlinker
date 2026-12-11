@@ -6,6 +6,12 @@
  * connection action panel) import from here.
  */
 export { TriggerSyncDialog } from './components/TriggerSyncDialog';
+export {
+  SyncNowAction,
+  syncableConnections,
+  type SyncNowActionCopy,
+  type SyncNowKind,
+} from './components/sync-now-action';
 export { useEnqueueSyncJobMutation } from './hooks/use-enqueue-sync-job-mutation';
 export { useRetryGroupedSyncJobsMutation } from './hooks/use-retry-grouped-sync-jobs-mutation';
 export { OrderRangeFields } from './components/order-range-fields';

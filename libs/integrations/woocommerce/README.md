@@ -103,7 +103,7 @@ empty string or zero), so an upsert never clears a field the operator did not to
 | `content.description` | operator ?? master | `description` |
 | `content.shortDescription` | operator | `short_description` |
 | `content.tags` | operator | `tags` (`[{ name }]`, created on demand) |
-| `content.imageUrls` | operator ?? master | `images` (**create only** — see Publish correctness below) |
+| `content.imageUrls` | operator ?? master | `images` (on create, and on upsert only when the list changed - see Publish correctness below) |
 | `content.seo.slug` | operator | `slug` (suffixed per-item — see below) |
 | `content.seo.title` / `content.seo.description` | operator | `meta_data` (see SEO below) |
 | `commerce.salePrice.amount` | operator | `sale_price` (store currency applies; amount only; converted like `price`) |
@@ -169,7 +169,7 @@ to create or reuse the parent.
 | `price` / `sku` / `stock` / `barcode` / `weight` / commerce fields | Each sibling's variation | Same field names, on `products/{parentId}/variations[/{variationId}]` |
 | This variant's own attribute values | Each sibling's variation | `attributes[]` entries with a singular `option` (not the parent's plural `options`) |
 | `content.seo.slug` | Parent | `slug`, suffixed with the **group id** (not the variant id) — every sibling resolves to the same stable slug regardless of which one triggers the parent upsert |
-| Image | Each sibling's variation | Single `image: { src }` (create-only, same re-import-churn guard as the simple-product path) |
+| Image | Each sibling's variation | Single `image: { src }` (same changed-only guard as the simple-product path) |
 
 **Mapping model.** No schema change — the existing variant-keyed `ShopProduct`
 identifier mapping already supports a second row keyed on the *product's*
@@ -233,10 +233,15 @@ The publisher/offer-manager enforce these correctness rules (#1846):
   slug (`-2`/`-3`). The variant id (not the SKU) is used because it is immutable
   for the life of the variant - a SKU can be gained after the first publish,
   which would drift the WC permalink on a later upsert.
-- **Images (create only).** `images` are sent only on create. WooCommerce
-  sideloads media by `src` and re-imports it on every update, so re-sending on
-  upsert churns/duplicates media; image updates on upsert need media-id tracking
-  and are a deferred enhancement.
+- **Images (sent only when changed).** WooCommerce sideloads media by `src` and
+  re-imports it on every write that carries it, so re-sending an unchanged list
+  would duplicate media. Every write that sends images also stamps a sha256 of
+  the URL list as the `_openlinker_images` post meta (on the product, the
+  variable parent, or the variation). An upsert reads that meta first and sends
+  images only when the fingerprint differs or is absent (a product published
+  before this existed gets its images once, then is stamped). An empty list is
+  never sent on upsert, so a re-publish never clears a gallery. Replaced media
+  stays in the WordPress library.
 
 ## Documentation
 

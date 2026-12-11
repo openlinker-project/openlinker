@@ -907,7 +907,15 @@ export interface ResolveCategoryResponse {
  * above). The richer envelope (vs single-resolve's flat shape) carries the
  * `multi-match` candidate list the bulk-wizard edit modal surfaces (#740 / #792).
  */
-export const EanMatchResultKindValues = ['matched', 'multi-match', 'no-ean', 'no-match'] as const;
+export const EanMatchResultKindValues = [
+  'matched',
+  'multi-match',
+  'no-ean',
+  'no-match',
+  // The marketplace could not be asked (error / timeout) - nothing is known
+  // about its catalogue, so it must not read as `no-match` (#4462).
+  'unavailable',
+] as const;
 export type EanMatchResultKind = (typeof EanMatchResultKindValues)[number];
 
 export interface EanMatchCandidate {
@@ -943,7 +951,8 @@ export type EanMatchResult =
     }
   | { kind: 'multi-match'; candidates: EanMatchCandidate[] }
   | { kind: 'no-ean' }
-  | { kind: 'no-match' };
+  | { kind: 'no-match' }
+  | { kind: 'unavailable' };
 
 /**
  * Request body for `POST /listings/connections/:connectionId/categories/resolve-batch`

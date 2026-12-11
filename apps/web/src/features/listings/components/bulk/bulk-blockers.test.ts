@@ -14,6 +14,7 @@ import {
   blockerLabel,
   categoryNotSetApplies,
   chipFor,
+  collapseToInvalidBarcode,
   describeBlocker,
   resolveBlockerChips,
   type BlockerCopyContext,
@@ -87,6 +88,20 @@ describe('resolveBlockerChips', () => {
   it('should carry the raw id when no descriptor knows the blocker', () => {
     expect(chipFor('acme:gone', resolveBlockerChips([])).label).toBe('Needs attention: acme:gone');
     expect(blockerLabel('acme:gone')).toBe('Needs attention: acme:gone');
+  });
+});
+
+describe('describeBlocker catalogue-unavailable (#4462)', () => {
+  it('should say the destination did not answer, not that the barcode is missing', () => {
+    const copy = describeBlocker('catalogue-unavailable', { ...ctx(1), ean: '5901234123457' });
+    expect(copy.title).toBe('Allegro did not answer in time for barcode 5901234123457.');
+    expect(copy.title).not.toContain('catalog');
+    expect(copy.detail).toContain("We don't know yet");
+  });
+
+  it('should count as a category cause and drop out under an invalid barcode', () => {
+    expect(categoryNotSetApplies(['catalogue-unavailable'], null)).toBe(true);
+    expect(collapseToInvalidBarcode(['catalogue-unavailable'])).toEqual(['invalid-barcode']);
   });
 });
 

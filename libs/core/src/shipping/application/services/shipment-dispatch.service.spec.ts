@@ -17,7 +17,7 @@ import {
 } from '@openlinker/core/mappings';
 import { type IOrderRecordService, OrderRecord, type PaymentStatus } from '@openlinker/core/orders';
 import type { SyncLockPort } from '@openlinker/core/sync';
-import { ShipmentDispatchService } from './shipment-dispatch.service';
+import { ShipmentDispatchService, readProviderFieldErrors } from './shipment-dispatch.service';
 import type { ShipmentDispatchInput } from '../types/shipment-dispatch.types';
 import { Shipment } from '../../domain/entities/shipment.entity';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
@@ -1161,6 +1161,63 @@ describe('ShipmentDispatchService', () => {
           providerCode: 'preflight.missing-parcel-template',
         }),
       );
+    });
+
+    it('should persist the carrier field errors on a ShippingProviderRejectionException (#4462)', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      const draft = makeShipment({ status: 'draft' });
+      repository.create.mockResolvedValue(draft);
+      repository.update.mockResolvedValue(makeShipment({ status: 'failed' }));
+      const rejection = new ShippingProviderRejectionException('inpost', 'validation_failed', 'validation errors', {
+        fieldErrors: { 'custom_attributes.target_point': ['does_not_exist'] },
+      });
+      adapter.generateLabel.mockRejectedValue(rejection);
+
+      await expect(service.dispatch(makeInput())).rejects.toBe(rejection);
+
+      expect(repository.update).toHaveBeenCalledWith(
+        draft.id,
+        expect.objectContaining({
+          status: 'failed',
+          providerFieldErrors: { 'custom_attributes.target_point': ['does_not_exist'] },
+        }),
+      );
+    });
+
+    it('should persist no field errors when the failure is a plain Error (#4462)', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      const draft = makeShipment({ status: 'draft' });
+      repository.create.mockResolvedValue(draft);
+      repository.update.mockResolvedValue(makeShipment({ status: 'failed' }));
+      adapter.generateLabel.mockRejectedValue(new Error('boom'));
+
+      await expect(service.dispatch(makeInput())).rejects.toThrow('boom');
+
+      expect(repository.update).toHaveBeenCalledWith(
+        draft.id,
+        expect.objectContaining({ status: 'failed', providerFieldErrors: null }),
+      );
+    });
+  });
+
+  describe('readProviderFieldErrors (#4462)', () => {
+    it('should return the flat field map when it is well formed', () => {
+      expect(readProviderFieldErrors({ fieldErrors: { a: ['x', 'y'] } })).toEqual({ a: ['x', 'y'] });
+    });
+
+    it('should return null when details carry no field errors', () => {
+      expect(readProviderFieldErrors(undefined)).toBeNull();
+      expect(readProviderFieldErrors({ paczkomatId: 'OPO05A' })).toBeNull();
+      expect(readProviderFieldErrors({ fieldErrors: {} })).toBeNull();
+    });
+
+    it('should return null when a value is not a list of strings', () => {
+      expect(
+        readProviderFieldErrors({ fieldErrors: { custom_attributes: [{ target_point: ['x'] }] } }),
+      ).toBeNull();
+      expect(readProviderFieldErrors({ fieldErrors: ['x'] })).toBeNull();
     });
   });
 

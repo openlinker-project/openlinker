@@ -232,6 +232,26 @@ test.describe('bulk wizard category blockers (#2240)', () => {
     await captureState(page, testInfo, 'cause-multiple-matches');
   });
 
+  test('a catalogue that did not answer is not reported as "no catalog match" (#4462)', async ({
+    page,
+  }, testInfo) => {
+    // An HTTP error or timeout used to arrive as `no-match` and read as a
+    // statement that the card does not exist, while Allegro simply had not
+    // answered. It now has its own outcome, chip and copy.
+    await openReview(page, {
+      ...READY_CONNECTION,
+      variants: onlyVariant('unavailable', '5900000000152'),
+    });
+
+    await expect(chips(page, "Catalog didn't answer")).toHaveCount(1);
+    await expect(chips(page, 'no catalog match')).toHaveCount(0);
+    await expect(await openCauses(page, "Catalog didn't answer")).toContainText(
+      new RegExp(`${CONNECTION_NAME} did not answer in time`)
+    );
+
+    await captureState(page, testInfo, 'cause-catalogue-unavailable', true);
+  });
+
   test('an outcome this build does not recognise blocks instead of reading ready', async ({
     page,
   }, testInfo) => {

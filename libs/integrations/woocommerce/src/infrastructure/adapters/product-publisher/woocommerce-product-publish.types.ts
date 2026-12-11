@@ -149,8 +149,10 @@ export interface WooCommerceVariationPublishRequest extends WooCommercePriceComm
   stock_quantity?: number;
   /** Variation weight in the store's configured weight unit. */
   weight?: string;
-  /** Single sideloaded image (create-only, mirroring the parent's image-churn guard, #1846 fix 7). */
+  /** Single sideloaded image, sent only when new or changed (fingerprinted in `meta_data`, #1846 fix 7). */
   image?: { src: string };
+  /** Carries only the image fingerprint row. */
+  meta_data?: Array<{ key: string; value: string }>;
   /**
    * This variation's own value for each parent variation-flagged attribute.
    * WC variation attributes carry a SINGULAR `option` (not the plural

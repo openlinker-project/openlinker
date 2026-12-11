@@ -3,7 +3,9 @@
  *
  * Implements ConnectionTesterPort for PrestaShop connections. Performs a cheap
  * authenticated probe against `GET /api/products?limit=1` to validate that the
- * configured base URL + webservice API key still work.
+ * configured base URL + webservice API key still work, and - for a connection
+ * that creates orders - that the OpenLinker module answers at the storefront
+ * URL orders are sent to.
  *
  * Never throws — all failures are translated into a structured
  * `ConnectionTestResult` with `success: false`.
@@ -17,8 +19,9 @@ import type {
   CredentialsResolverPort,
 } from '@openlinker/core/integrations';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
-import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
+import type { FetchLike, HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { PrestashopWebserviceClient } from '../http/prestashop-webservice.client';
+import { probeOpenLinkerModule } from '../http/prestashop-openlinker-module.client';
 import type { PrestashopCredentials } from '../../domain/types/prestashop-credentials.types';
 import type { PrestashopConnectionConfig } from '../../domain/types/prestashop-config.types';
 import type { IPrestashopWebserviceClient } from '../http/prestashop-webservice.client.interface';
@@ -81,6 +84,11 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
 
       await client.listResources('products', undefined, 1);
 
+      const moduleFailure = await this.probeOrderModule(connection, baseUrl, fetchImpl, startedAt);
+      if (moduleFailure) {
+        return moduleFailure;
+      }
+
       return {
         success: true,
         status: 200,
@@ -104,6 +112,41 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
         latencyMs: Date.now() - startedAt,
       };
     }
+  }
+
+  /**
+   * When this connection creates orders, check the OpenLinker module answers
+   * where orders are sent: the storefront URL, falling back to the webservice
+   * URL exactly as the adapter factory does. A wrong storefront URL (a stale
+   * tunnel, say) otherwise breaks order creation while every other check
+   * stays green. Returns null when the module answered or is not needed.
+   */
+  private async probeOrderModule(
+    connection: Connection,
+    baseUrl: string,
+    fetchImpl: FetchLike,
+    startedAt: number
+  ): Promise<ConnectionTestResult | null> {
+    if (!connection.enabledCapabilities.includes('OrderProcessorManager')) {
+      return null;
+    }
+    const storefront = (connection.config as Record<string, unknown>).storefrontBaseUrl;
+    const probe = await probeOpenLinkerModule(
+      typeof storefront === 'string' ? storefront : baseUrl,
+      fetchImpl
+    );
+    if (probe.reachable) {
+      return null;
+    }
+    return {
+      success: false,
+      outcome: 'module-unreachable',
+      status: probe.status,
+      message:
+        `The webservice works, but the OpenLinker module is not reachable at ${probe.url} ` +
+        `(${probe.detail ?? 'no answer'}). Orders will not reach PrestaShop.`,
+      latencyMs: Date.now() - startedAt,
+    };
   }
 
   /**

@@ -332,6 +332,7 @@
       "bundleCardNoCategory": "Card has no category",
       "cardCategoryDiffers": "catalog ≠ mapping",
       "cardCategoryMismatch": "Card in other category",
+      "catalogueUnavailable": "Catalog didn't answer",
       "categoryNotSet": "Category not set",
       "currencyMismatch": "Currency mismatch",
       "invalidBarcode": "Invalid barcode",
@@ -372,6 +373,10 @@
       "cardCategoryMismatch": {
         "detail": "Pick that category again, or clear the barcode to list this variant without a catalog product.",
         "title": "Barcode {ean} is a {destination} catalog product in a different category than the one this offer will use."
+      },
+      "catalogueUnavailable": {
+        "detail": "We don't know yet whether this product is in the catalog. Set the category manually, or check again: go back to the settings and continue.",
+        "title": "{destination} did not answer in time for barcode {ean}."
       },
       "currencyMismatch": {
         "detail": "Set an explicit {currency} price for this variant, or change the batch currency.",

@@ -464,6 +464,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      // Demo-prep rough edges (#4462): before/after screenshots of four screens on
+      // a real stack (failed label, Products sync, unconfirmed receipt, storefront
+      // URL). Self-configuring via E2E_RE_* env; E2E_RE_BASELINE=1 captures without
+      // asserting (the `main` run). `retries: 0` - it asks ShipX for a label and
+      // edits a connection (restored in `finally`).
+      name: 'integration-rough-edges',
+      testMatch: /integration-rough-edges\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Analytics mockup-parity: screenshots + content assertions comparing the
       // real, running /analytics page against the repo-committed mockup
       // (docs/plans/mockups/analytics-display-currency-picker.html), state by

@@ -2714,5 +2714,31 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
       expect(screen.getAllByText('1+').length).toBeGreaterThan(0);
     });
   });
+});
 
+describe('Sync now (#4462)', () => {
+  // #4462 - pull new orders in from the list, without opening the connection page.
+  it('should open the order fetch for an active order source when Sync now is clicked', async () => {
+    const user = userEvent.setup();
+    const orderSource: Connection = {
+      ...sampleConnection,
+      enabledCapabilities: ['OrderSource'],
+      supportedCapabilities: ['OrderSource'],
+    };
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
+      connections: { list: vi.fn().mockResolvedValue([orderSource]) },
+    });
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: mockApi,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    await user.click(await screen.findByTestId('orders-sync-now'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Allegro Store');
+    // The order fetch adds a second select (read position), so pick the job one by its label.
+    expect(within(dialog).getByLabelText('Job type')).toHaveValue('marketplace.orders.poll');
+  });
 });

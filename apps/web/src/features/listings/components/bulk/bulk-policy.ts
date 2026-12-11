@@ -352,13 +352,14 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
       blockers.push('no-ean');
     } else if (cat.kind === 'multi-match') {
       blockers.push('multi-match');
+    } else if (cat.kind === 'unavailable') {
+      blockers.push('catalogue-unavailable');
     } else if (cat.kind === 'matched') {
       // Resolved - no category blocker.
     } else {
       // An outcome this build does not know (#2240). The chain used to fall
       // through every arm and emit NO category blocker, so a discriminant added
-      // backend-first - the planned `lookup-failed` is exactly that shape - would
-      // turn a failed lookup into a ready row with no category. Failing closed
+      // backend-first would turn a failed lookup into a ready row with no category. Failing closed
       // costs an operator one manual pick; failing open costs a dead batch.
       blockers.push('unknown-category-result');
     }
@@ -491,6 +492,9 @@ function categoryResultFor(
     };
   }
   if (row.blockers.includes('no-ean')) return { kind: 'no-ean' };
+  // Keep "the destination did not answer" across a reblock (#4462); `no-match`
+  // would claim the catalogue was asked and holds nothing.
+  if (row.blockers.includes('catalogue-unavailable')) return { kind: 'unavailable' };
   if (row.blockers.includes('multi-match')) {
     return { kind: 'multi-match', candidates: [...row.categoryCandidates] };
   }
@@ -1083,6 +1087,11 @@ function variantCategoryResult(
     // for this barcode, which is precisely what the lookup did not say - and the
     // row would then read `no catalog match` from its second recompute onwards.
     return UNRECOGNISED_CATEGORY_RESULT;
+  }
+  if (variant.blockers.includes('catalogue-unavailable')) {
+    // Same reasoning as above (#4462): the lookup never answered, so falling
+    // through to `no-match` would assert a catalogue miss nobody observed.
+    return { kind: 'unavailable' };
   }
   if (variant.blockers.includes('no-ean') || variant.blockers.includes('invalid-barcode')) {
     // Either way there is no usable barcode to have matched on (#2240). The

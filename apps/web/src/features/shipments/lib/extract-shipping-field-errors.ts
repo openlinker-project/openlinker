@@ -55,9 +55,21 @@ export function extractShippingFieldErrors(err: unknown): StructuredError[] | nu
   if (!(err instanceof ApiError)) return null;
   if (!isFieldErrorsBody(err.details)) return null;
 
-  const code = err.details.providerCode ?? 'validation_error';
+  return shippingFieldErrorsToList(err.details.details.fieldErrors, err.details.providerCode);
+}
+
+/**
+ * The same flattening for a field map persisted on a failed shipment (#4462),
+ * so a reload lists the refused fields exactly as the label form did.
+ */
+export function shippingFieldErrorsToList(
+  fieldErrors: Record<string, readonly string[]> | null | undefined,
+  providerCode?: string | null,
+): StructuredError[] | null {
+  if (!fieldErrors) return null;
+  const code = providerCode ?? 'validation_error';
   const errors: StructuredError[] = [];
-  for (const [field, messages] of Object.entries(err.details.details.fieldErrors)) {
+  for (const [field, messages] of Object.entries(fieldErrors)) {
     for (const message of messages) {
       errors.push({ field, code, message });
     }

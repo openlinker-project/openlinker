@@ -27,6 +27,12 @@ export const ConnectionTestOutcomeValues = [
   'misconfigured',
   /** The platform answered with a status the tester did not expect. */
   'unexpected-status',
+  /**
+   * The platform itself works, but the OpenLinker module it relies on for
+   * writes (e.g. PrestaShop order import) does not answer, so those writes
+   * will fail.
+   */
+  'module-unreachable',
   /** This kind of connection cannot be tested yet. */
   'unsupported',
   /** The test failed in a way the tester could not classify. */

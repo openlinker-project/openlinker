@@ -39,11 +39,14 @@ export const BulkRowBlockerValues = [
   // Barcode present, the destination catalogue returned zero matches, and no
   // configured category mapping covered the product either.
   'no-match',
+  // The destination could not be asked about the barcode (error / timeout, #4462).
+  // Not `no-match`: nothing is known about its catalogue yet.
+  'catalogue-unavailable',
   // Barcode matched several catalogue cards - operator picks one from the candidates.
   'multi-match',
   // The resolve pass reported an outcome this build does not recognise (#2240).
-  // Unreachable today; it exists so a discriminant added backend-first fails
-  // closed instead of producing a ready row with no category.
+  // It exists so a discriminant added backend-first fails closed instead of
+  // producing a ready row with no category.
   'unknown-category-result',
   // The operator chose a category other than the one the variant's barcode
   // matched a catalogue card in (#4035). The card link would be refused by the

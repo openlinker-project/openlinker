@@ -70,7 +70,10 @@ export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tr
 export { resolveShipmentCarrierName } from './lib/shipment-carrier-name';
 export type { ShipmentCarrierNameInput } from './lib/shipment-carrier-name';
 export { pickActiveShipment } from './lib/pick-active-shipment';
-export { extractShippingFieldErrors } from './lib/extract-shipping-field-errors';
+export {
+  extractShippingFieldErrors,
+  shippingFieldErrorsToList,
+} from './lib/extract-shipping-field-errors';
 export { extractShippingTraceId } from './lib/extract-shipping-trace-id';
 export {
   CAN_GENERATE,

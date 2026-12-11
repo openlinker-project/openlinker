@@ -53,6 +53,7 @@ describe('ShipmentRepository', () => {
     codCurrency: null,
     errorMessage: null,
     providerCode: null,
+    providerFieldErrors: null,
     waybillRelayedAt: null,
     reservationConsumedAt: null,
     createdAt: now,
@@ -484,6 +485,25 @@ describe('ShipmentRepository', () => {
       expect(result.serviceCode).toBeNull();
     });
 
+    it('should write the carrier field errors and read them back (#4462)', async () => {
+      const fieldErrors = { 'custom_attributes.target_point': ['does_not_exist'] };
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(
+        buildOrm({ status: 'failed', providerFieldErrors: fieldErrors }),
+      );
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        status: 'failed',
+        providerFieldErrors: fieldErrors,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { status: 'failed', providerFieldErrors: fieldErrors },
+      );
+      expect(result.providerFieldErrors).toEqual(fieldErrors);
+    });
+
     it('should allow clearing errorMessage via explicit null', async () => {
       ormRepository.update.mockResolvedValue(buildUpdateResult(1));
       ormRepository.findOne.mockResolvedValue(buildOrm({ errorMessage: null }));
@@ -728,6 +748,7 @@ describe('ShipmentRepository', () => {
         failedAt: fullyPopulated.failedAt,
         errorMessage: fullyPopulated.errorMessage,
         providerCode: fullyPopulated.providerCode,
+        providerFieldErrors: null,
         waybillRelayedAt: fullyPopulated.waybillRelayedAt,
         direction: fullyPopulated.direction,
         reservationConsumedAt: fullyPopulated.reservationConsumedAt,

@@ -24,6 +24,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import type { Connection } from '../api/connections.types';
 import { hasMissingCredentials } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';
+import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { useProductMasterConnections } from '../hooks/use-product-master-connections';
 import {
   buildEditConnectionSchema,
@@ -441,6 +442,19 @@ function readSellerDefaults(
   };
 }
 
+// The config a form was reset from; it was serialised by this component, so a
+// parse failure means "nothing loaded" rather than a user error.
+function readLoadedConfig(configText: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(configText ?? '{}');
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function isParseableJson(text: string): boolean {
   try {
     JSON.parse(text);
@@ -475,6 +489,11 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
   // DEF-21: advisory notices the save returned. They outlive the toast, so the
   // form stays put and lets the operator read them before moving on.
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
+  // A changed storefront URL is where orders are sent to the OpenLinker module,
+  // so the save re-runs the connection test and warns under the field when the
+  // module does not answer there. Advisory only: the save already happened.
+  const testConnection = useTestConnectionMutation();
+  const [storefrontWarning, setStorefrontWarning] = useState<string | null>(null);
   const navigate = useNavigate();
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
@@ -600,11 +619,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
 
   // The guided tour (and any other writer) saves a setting while this page is open; without a reset the
   // form keeps showing the old value and a later Save would write it back. A form with unsaved edits is left alone.
+  // Read during render: react-hook-form only tracks `isDirty` once it has been read, so reading it
+  // first inside the effect returned false and a sibling save wiped the operator's unsaved edits.
+  const { isDirty } = form.formState;
   const seenUpdatedAtRef = useRef(connection.updatedAt);
   useEffect(() => {
     if (seenUpdatedAtRef.current === connection.updatedAt) return;
     seenUpdatedAtRef.current = connection.updatedAt;
-    if (!form.formState.isDirty) form.reset(buildDefaultValues());
+    if (!isDirty) form.reset(buildDefaultValues());
     // Only a new server version resets the form, so the effect depends on that alone (the react-hooks lint rule is not enabled in this repo).
   }, [connection.updatedAt]);
 
@@ -881,7 +903,24 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     showToast({ tone: 'error', title: copy.notSavedTitle, description });
   };
 
+  const findStorefrontModuleWarning = async (
+    config: Record<string, unknown>,
+  ): Promise<string | null> => {
+    try {
+      const result = await testConnection.mutateAsync(connection.id);
+      if (result.outcome !== 'module-unreachable') return null;
+      // Same fallback the backend uses for the module address.
+      const url =
+        typeof config.storefrontBaseUrl === 'string' ? config.storefrontBaseUrl : config.baseUrl;
+      return interpolate(copy.moduleUnreachable, { url: typeof url === 'string' ? url : '' });
+    } catch {
+      // A test that could not run says nothing about the module.
+      return null;
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
+    setStorefrontWarning(null);
     try {
       const input = toUpdateConnectionInput(values);
       // A sibling plugin-owned panel (e.g. a platform's CredentialsPanel) may
@@ -894,6 +933,18 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       // anything the operator actually edited in the raw JSON still wins.
       const fresh = await apiClient.connections.getById(connection.id);
       const mergedConfig: Record<string, unknown> = { ...fresh.config, ...input.config };
+      // #4462 - a key the operator cleared (present at load, absent from this
+      // form's config) must stay cleared; the spread above would otherwise put
+      // the stored value back, e.g. a broken storefront URL that cannot be removed.
+      // "Present at load" is the config this form was last reset from, not the
+      // live `connection` prop: a sibling panel's save refreshes that prop while
+      // the form is dirty, and its new keys must survive the spread.
+      if (input.config) {
+        const loadedConfig = readLoadedConfig(form.formState.defaultValues?.configText);
+        for (const key of Object.keys(loadedConfig)) {
+          if (!(key in input.config)) delete mergedConfig[key];
+        }
+      }
       // #3149/#3166 review — for a viable pricing DESTINATION,
       // `config.pricingRule` is owned exclusively by the dedicated
       // `PricingAndSyncSection` page (nested `{default, sourceOverrides}`,
@@ -928,10 +979,17 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
         title: copy.updatedTitle,
         description: copy.updatedDescription,
       });
+      const moduleWarning =
+        fresh.config.storefrontBaseUrl !== mergedConfig.storefrontBaseUrl
+          ? await findStorefrontModuleWarning(mergedConfig)
+          : null;
+      setStorefrontWarning(moduleWarning);
       if (saved?.warnings && saved.warnings.length > 0) {
         setSaveWarnings(saved.warnings);
         return;
       }
+      // Stay on the form so the warning under the field is read.
+      if (moduleWarning !== null) return;
       void navigate(`/connections/${connection.id}`);
     } catch (error) {
       // #3207 — a 400 naming `config.stockLocationOverride` (unknown/retired
@@ -1065,6 +1123,9 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
               syncObjectToJson={syncSubiektCapabilitiesToJson}
               syncInpostSenderAddressToJson={syncInpostSenderAddressToJson}
               syncInfaktBankAccountToJson={syncInfaktBankAccountToJson}
+              fieldWarnings={
+                storefrontWarning === null ? undefined : { storefrontBaseUrl: storefrontWarning }
+              }
             />
           ) : null}
 

@@ -500,6 +500,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           parcel: input.parcel,
           failedAt: null,
           errorMessage: null,
+          providerFieldErrors: null,
         })
       : await this.shipments.create({
           orderId: input.orderId,
@@ -656,6 +657,11 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         errorMessage: message,
         providerCode:
           error instanceof ShippingProviderRejectionException ? error.providerCode : null,
+        // Kept so a reload still names the field the carrier refused (#4462).
+        providerFieldErrors:
+          error instanceof ShippingProviderRejectionException
+            ? readProviderFieldErrors(error.providerDetails)
+            : null,
       });
       // Reflect the failed shipment in the order rollup (#1108) before surfacing.
       await this.fulfillmentProjection.recompute(input.orderId);
@@ -918,4 +924,24 @@ function toOrderValue(order: OrderRecord | null): ShipmentInsuredValue | undefin
       : order.nativeTotals;
   if (total === undefined || !(total.amount > 0)) return undefined;
   return { amount: total.amount.toFixed(2), currency: total.currency };
+}
+
+/**
+ * Narrow the open-shape `providerDetails.fieldErrors` to the documented
+ * `Record<string, string[]>` (#4462). Anything else, or an empty map, is `null`:
+ * a malformed plugin payload must not reach a jsonb column the FE renders.
+ */
+export function readProviderFieldErrors(
+  details: Record<string, unknown> | undefined,
+): Record<string, string[]> | null {
+  const fieldErrors = details?.fieldErrors;
+  if (typeof fieldErrors !== 'object' || fieldErrors === null || Array.isArray(fieldErrors)) {
+    return null;
+  }
+  const out: Record<string, string[]> = {};
+  for (const [field, messages] of Object.entries(fieldErrors as Record<string, unknown>)) {
+    if (!Array.isArray(messages) || !messages.every((m) => typeof m === 'string')) return null;
+    out[field] = messages as string[];
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
