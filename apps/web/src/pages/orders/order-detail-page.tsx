@@ -49,6 +49,7 @@ import type { OrderSyncStatusValue } from '../../features/orders/api/orders.type
 import {
   OWN_SHOP_PACKING_ANCHOR,
   readOwnShopOrdersBypassRouting,
+  readTrackingNoticeMoment,
   useConnectionsQuery,
 } from '../../features/connections';
 import {
@@ -800,6 +801,13 @@ export function OrderDetailPage(): ReactElement {
     sourceConnectionId: order.sourceConnectionId,
     syncStatus: order.syncStatus,
     shippingNotice: order.shippingNotice,
+    // #4465 - each channel gets the number at its own moment; a bought label waits for the handover.
+    onHandoverConnectionIds: new Set(
+      connections.filter((c) => readTrackingNoticeMoment(c.config) === 'on-handover').map((c) => c.id),
+    ),
+    // A return label waiting at `generated` says nothing about the outbound parcel.
+    labelAwaitingHandover:
+      shipmentsQuery.data?.items.some((s) => s.status === 'generated' && s.direction !== 'return') ?? false,
   });
   // Attention dot only, no counts (#4378): one number cannot count two different things.
   const tabEntries: OrderDetailTabEntry[] = [
@@ -1303,6 +1311,7 @@ export function OrderDetailPage(): ReactElement {
             shippingNoticeRows.length > 0 &&
             shouldShowShippingNotice({
               hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              awaitingHandover: shippingNoticeRows.some((row) => row.state === 'awaiting-handover'),
               pastClose: isPastShippingNoticeClose(order) || isCancelledOrder,
               fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
                 order.syncStatus,

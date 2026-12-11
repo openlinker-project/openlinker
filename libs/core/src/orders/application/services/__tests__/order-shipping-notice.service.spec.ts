@@ -63,6 +63,21 @@ describe('OrderShippingNoticeService', () => {
     expect(warnings).toEqual(['carrier-not-mapped', undefined]);
   });
 
+  it('should flag only the ok entries of a notice sent without a tracking number (#4465)', async () => {
+    await service.recordResults(
+      'ol_order_1',
+      [
+        { connectionId: 'ok', outcome: 'applied' },
+        { connectionId: 'r', outcome: 'rejected', detail: 'x' },
+      ],
+      { withoutTracking: true }
+    );
+    const flags = repository.recordShippingNotice.mock.calls.map(
+      (c: unknown[]) => (c[2] as { withoutTracking?: true }).withoutTracking
+    );
+    expect(flags).toEqual([true, undefined]);
+  });
+
   it('should write a retry entry per connection', async () => {
     await service.markRetrying('ol_order_1', ['a']);
     expect(stateWritten()).toEqual([['a', 'retry']]);

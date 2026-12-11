@@ -18,6 +18,8 @@ export type { DestinationOptionsReader } from './domain/ports/capabilities/desti
 export { isDestinationOptionsReader } from './domain/ports/capabilities/destination-options-reader.capability';
 export type { SourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
 export { isSourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
+export type { NativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
+export { isNativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
 export type { PlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 export { isPlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 // Destination post-create fulfillment update (#858). Retained for order

@@ -7,7 +7,8 @@
  * terminal-status guard (`cancelled`/`failed` suppress the relay but `delivered`
  * must NOT), the transient-vs-structural split on `unsupported`, and the
  * retryable `delivered` relay (#3506, G02-7): its stamp/failure bookkeeping and
- * the bounded re-drive pass.
+ * the bounded re-drive pass. Since #4465 a carrier-reported pickup of a
+ * `generated` shipment hands over to `notifyDispatched` as the handover moment.
  *
  * @module libs/core/src/shipping/application/services
  */
@@ -16,10 +17,12 @@ import type {
   IOrderLifecycleRelayService,
   OrderLifecycleRelayResult,
 } from '@openlinker/core/orders';
+import type { ISyncCursorsService } from '@openlinker/core/sync';
 
 import { Shipment } from '../../domain/entities/shipment.entity';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { TrackingSnapshot } from '../../domain/types/tracking-snapshot.types';
+import type { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
 import {
   DELIVERED_RELAY_MAX_AGE_MS,
   DELIVERED_RELAY_MAX_FAILURES,
@@ -27,7 +30,10 @@ import {
   DELIVERED_RELAY_REDRIVE_LIMIT,
   DELIVERED_RELAY_RETRY_AFTER_MS,
 } from '../types/shipment-status-sync.types';
-import { ShipmentStatusSyncService } from './shipment-status-sync.service';
+import {
+  CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY,
+  ShipmentStatusSyncService,
+} from './shipment-status-sync.service';
 
 const CARRIER = 'conn-inpost';
 const SOURCE = 'conn-allegro';
@@ -88,6 +94,8 @@ describe('ShipmentStatusSyncService', () => {
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
   let getTracking: jest.Mock;
   let projection: { recompute: jest.Mock; announceShippedWithoutTracking: jest.Mock };
+  let dispatchNotification: jest.Mocked<IShipmentDispatchNotificationService>;
+  let cursors: { getCursor: jest.Mock };
   let service: ShipmentStatusSyncService;
 
   beforeEach(() => {
@@ -136,7 +144,26 @@ describe('ShipmentStatusSyncService', () => {
     });
 
     projection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
-    service = new ShipmentStatusSyncService(shipments, integrations, relay, projection);
+    // Neutral by default: a no-op answer, so tests that do not stage a carrier
+    // pickup see no extra projection or propagation from it.
+    dispatchNotification = {
+      notifyDispatched: jest.fn().mockResolvedValue({
+        shipmentId: 'ol_shipment_1',
+        outcome: 'skipped-not-generated',
+        source: 'absent',
+        destinations: [],
+      }),
+    };
+    // No pickup-notice cutoff by default: every generated shipment qualifies.
+    cursors = { getCursor: jest.fn().mockResolvedValue(null) };
+    service = new ShipmentStatusSyncService(
+      shipments,
+      integrations,
+      relay,
+      projection,
+      dispatchNotification,
+      cursors as unknown as ISyncCursorsService,
+    );
   });
 
   describe('shipped announcement waits for the tracking number (#3554)', () => {
@@ -1113,6 +1140,141 @@ describe('ShipmentStatusSyncService', () => {
 
       expect(getTracking).not.toHaveBeenCalled();
       expect(shipments.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('carrier-reported pickup (#4465)', () => {
+    const notified = {
+      shipmentId: 'ol_shipment_1',
+      outcome: 'notified' as const,
+      source: 'ok' as const,
+      destinations: [],
+    };
+
+    it.each(['dispatched', 'in-transit'] as const)(
+      'should notify the handover when the poll sees a generated shipment reported %s',
+      async (status) => {
+        const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+        shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+        getTracking.mockResolvedValue(snapshot({ status }));
+        dispatchNotification.notifyDispatched.mockResolvedValue(notified);
+
+        const result = await service.sync(CARRIER, { limit: 50 });
+
+        expect(dispatchNotification.notifyDispatched).toHaveBeenCalledWith({
+          shipmentId: s.id,
+          moment: 'on-handover',
+        });
+        expect(projection.recompute).toHaveBeenCalledWith(s.orderId);
+        expect(result.propagated).toBe(1);
+        // The transition itself stays with the notification service.
+        expect(shipments.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should persist a same-tick tracking backfill before notifying, so the notice carries it', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: null });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched', trackingNumber: 'NEW789' }));
+      dispatchNotification.notifyDispatched.mockResolvedValue(notified);
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(shipments.update).toHaveBeenCalledWith(
+        s.id,
+        expect.objectContaining({ trackingNumber: 'NEW789' }),
+      );
+      expect(shipments.update.mock.invocationCallOrder[0]).toBeLessThan(
+        dispatchNotification.notifyDispatched.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('should not notify a shipment that is already past generated', async () => {
+      const s = makeShipment({ status: 'dispatched', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit' }));
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(dispatchNotification.notifyDispatched).not.toHaveBeenCalled();
+    });
+
+    it('should not notify while the carrier has not picked the parcel up', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'generated' }));
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(dispatchNotification.notifyDispatched).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the sync when the notice throws', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+      dispatchNotification.notifyDispatched.mockRejectedValue(new Error('relay down'));
+
+      const result = await service.sync(CARRIER, { limit: 50 });
+
+      expect(result).toMatchObject({ scanned: 1, failed: 0, propagated: 0 });
+      expect(projection.recompute).not.toHaveBeenCalled();
+    });
+
+    it('should notify the handover on the webhook path too', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findByProviderShipmentId.mockResolvedValue(s);
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+      dispatchNotification.notifyDispatched.mockResolvedValue(notified);
+
+      await service.syncOneByProviderShipmentId(CARRIER, 'prov-abc');
+
+      expect(dispatchNotification.notifyDispatched).toHaveBeenCalledWith({
+        shipmentId: s.id,
+        moment: 'on-handover',
+      });
+      expect(projection.recompute).toHaveBeenCalledWith(s.orderId);
+    });
+
+    it('should not notify a shipment created before the carrier had the pickup notice', async () => {
+      // An in-flight parcel from before the deploy: its buyer must not get a
+      // fresh "shipped" notice on the first poll.
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit' }));
+      cursors.getCursor.mockResolvedValue(new Date(s.createdAt.getTime() + 60_000).toISOString());
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(cursors.getCursor).toHaveBeenCalledWith(
+        s.connectionId,
+        CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY,
+      );
+      expect(dispatchNotification.notifyDispatched).not.toHaveBeenCalled();
+    });
+
+    it('should notify a shipment created after the cutoff', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+      cursors.getCursor.mockResolvedValue(new Date(s.createdAt.getTime() - 60_000).toISOString());
+      dispatchNotification.notifyDispatched.mockResolvedValue(notified);
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(dispatchNotification.notifyDispatched).toHaveBeenCalledWith({
+        shipmentId: s.id,
+        moment: 'on-handover',
+      });
+    });
+
+    it('should not throw from the webhook path when the notice fails', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findByProviderShipmentId.mockResolvedValue(s);
+      getTracking.mockResolvedValue(snapshot({ status: 'dispatched' }));
+      dispatchNotification.notifyDispatched.mockRejectedValue(new Error('relay down'));
+
+      await expect(service.syncOneByProviderShipmentId(CARRIER, 'prov-abc')).resolves.toBeUndefined();
     });
   });
 });

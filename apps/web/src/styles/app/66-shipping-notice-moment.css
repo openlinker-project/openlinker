@@ -1,0 +1,54 @@
+/* ── When a sales channel gets the tracking number (#4465) ── */
+.shipping-notice-moment__rail {
+  margin: var(--space-3) 0 6px;
+  padding: var(--space-3) var(--space-4) 10px;
+  border-radius: var(--radius-callout);
+  background: var(--bg-surface-muted);
+}
+.shipping-notice-moment__pin { margin: var(--space-2) 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--accent-primary); }
+.shipping-notice-moment__example { margin: 10px 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.shipping-notice-moment__status {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+.shipping-notice-moment__status > :not(.shipping-notice-moment__status-line) { max-width: 560px; }
+.shipping-notice-moment__status-label { font-weight: 600; font-size: 0.875rem; }
+.shipping-notice-moment__status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: 0.875rem;
+}
+.shipping-notice-moment__carrier { margin-top: var(--space-3); }
+
+.carrier-notice__shops {
+  margin-top: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  padding: 10px var(--space-3);
+}
+.carrier-notice__shops summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.875rem;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+}
+.carrier-notice__shops ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.carrier-notice__shops li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-top: 1px solid var(--border-default);
+  font-size: 0.875rem;
+}
+.carrier-notice__shops li a { font-weight: 600; }
+.carrier-notice__shops li span { color: var(--text-secondary); }
+.carrier-notice__fine { margin-top: 10px; font-size: 0.8125rem; }

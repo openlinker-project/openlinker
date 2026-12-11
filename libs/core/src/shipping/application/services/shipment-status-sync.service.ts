@@ -41,9 +41,13 @@
  * Generalised per-destination notify state remains #861; this single marker is
  * the first row of that model.
  *
- * **The dispatched-gate stays**: while a shipment is `generated`, only the data
- * field is backfilled — `ShipmentDispatchNotificationService` owns that
- * transition and its own at-most-once notify, and #838 must not race it.
+ * **The dispatched-gate stays, and the carrier can now open it (#4465)**: while
+ * a shipment is `generated`, only the data field is backfilled here -
+ * `ShipmentDispatchNotificationService` owns the `generated -> dispatched`
+ * transition and its own at-most-once notify. What changed is that a carrier
+ * reporting the pickup (`dispatched` or `in-transit` in the snapshot) now CALLS
+ * that service as the handover moment, so a channel waiting for the courier is
+ * told without anyone clicking "Mark dispatched".
  *
  * @module libs/core/src/shipping/application/services
  * @implements {IShipmentStatusSyncService}
@@ -58,8 +62,10 @@ import {
   type IOrderLifecycleRelayService,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
 } from '@openlinker/core/orders';
+import { type ISyncCursorsService, SYNC_CURSORS_SERVICE_TOKEN } from '@openlinker/core/sync';
 
 import type { IShipmentStatusSyncService } from '../interfaces/shipment-status-sync.service.interface';
+import { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
 import { IOrderFulfillmentProjectionService } from '../interfaces/order-fulfillment-projection.service.interface';
 import { resolveCarrierHint } from './resolve-carrier-hint';
 import { relayWaybillUnderClaim, type WaybillRelayOutcome } from './waybill-relay';
@@ -89,10 +95,21 @@ import type { UpdateShipmentInput } from '../../domain/types/shipment.types';
 import { isTrackingWaitOver } from '../../domain/shipped-announcement';
 import {
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
+  SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_REPOSITORY_TOKEN,
 } from '../../shipping.tokens';
 
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
+
+/**
+ * Per-carrier cursor holding the instant the carrier-pickup notice was switched
+ * on (#4465), written by migration 1966800000000. A `generated` shipment created
+ * before it is never told on a pickup: on the first poll after the deploy, every
+ * in-flight parcel the staff had marked shipped in the shop itself would
+ * otherwise send its buyer a fresh "shipped" notice. No cursor (a carrier added
+ * later) means no cutoff. The migration copies this string; keep them equal.
+ */
+export const CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY = 'shipping.carrierHandoverNotice.since';
 
 /**
  * Statuses the scan visits — non-terminal, in the order the lifecycle
@@ -108,7 +125,8 @@ const SCAN_STATUSES: readonly ShipmentStatus[] = [
 /**
  * Statuses from which the waybill relay is allowed. At `generated` we still
  * backfill `Shipment.trackingNumber` but defer notifying anyone to #837's
- * `notifyDispatched`, which owns that transition and its own at-most-once gate.
+ * `notifyDispatched`, which owns that transition and its own at-most-once gate
+ * (and which this service calls itself on a carrier-reported pickup, #4465).
  */
 const PUSH_GATE_OPEN_FROM: readonly ShipmentStatus[] = [
   SHIPMENT_STATUS.Dispatched,
@@ -142,6 +160,12 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     private readonly orderLifecycleRelay: IOrderLifecycleRelayService,
     @Inject(ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN)
     private readonly fulfillmentProjection: IOrderFulfillmentProjectionService,
+    // #4465: a carrier-reported pickup is the handover moment.
+    @Inject(SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN)
+    private readonly dispatchNotification: IShipmentDispatchNotificationService,
+    // #4465: the deploy-time cutoff for the carrier-pickup notice.
+    @Inject(SYNC_CURSORS_SERVICE_TOKEN)
+    private readonly cursors: ISyncCursorsService,
   ) {}
 
   async sync(
@@ -199,7 +223,8 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
           // cheap no-op once the order has announced.
           await this.fulfillmentProjection.announceShippedWithoutTracking(shipment.orderId);
         }
-        if (didPush) {
+        const handedOver = await this.notifyCarrierHandover(shipment, snapshot);
+        if (didPush || handedOver) {
           propagated += 1;
         }
       } catch (error) {
@@ -319,6 +344,66 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
         await this.fulfillmentProjection.recompute(shipment.orderId);
       }
     }
+    await this.notifyCarrierHandover(shipment, snapshot);
+  }
+
+  /**
+   * Tell the order's channels the parcel was handed over when the carrier
+   * reports the pickup of a shipment still at `generated` (#4465).
+   *
+   * Runs after the patch is persisted, so `notifyDispatched` re-reads a row that
+   * already carries a tracking number backfilled on this same tick. That service
+   * owns the `generated -> dispatched` move and its at-most-once gate, so a
+   * repeat call on a later tick is a no-op once it has advanced the row.
+   *
+   * Never throws: the sync has already persisted carrier reality, and a channel
+   * that could not be told must not fail that work.
+   *
+   * Skips a shipment created before the carrier's
+   * {@link CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY} cutoff: those predate the
+   * pickup notice, and the operator's "Mark dispatched" still tells them.
+   *
+   * shortcut: a notice that leaves the row `generated` (a channel rejected it) is
+   * retried once per poll or webhook with no bound or backoff. Upgrade to a
+   * failure counter like the delivered relay's if a channel rejects for good.
+   *
+   * @returns whether the notice ran
+   */
+  private async notifyCarrierHandover(
+    shipment: Shipment,
+    snapshot: TrackingSnapshot,
+  ): Promise<boolean> {
+    if (
+      shipment.status !== SHIPMENT_STATUS.Generated ||
+      (snapshot.status !== SHIPMENT_STATUS.Dispatched &&
+        snapshot.status !== SHIPMENT_STATUS.InTransit)
+    ) {
+      return false;
+    }
+    try {
+      const since = await this.cursors.getCursor(
+        shipment.connectionId,
+        CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY,
+      );
+      if (since !== null && shipment.createdAt.getTime() < new Date(since).getTime()) {
+        return false;
+      }
+      const result = await this.dispatchNotification.notifyDispatched({
+        shipmentId: shipment.id,
+        moment: 'on-handover',
+      });
+      if (result.outcome !== 'notified') {
+        return false;
+      }
+      await this.fulfillmentProjection.recompute(shipment.orderId);
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `Carrier-reported pickup of shipment ${shipment.id} (order ${shipment.orderId}) could ` +
+          `not be relayed to the order's channels; the next poll retries: ${this.message(error)}`,
+      );
+      return false;
+    }
   }
 
   /**
@@ -358,7 +443,8 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
 
     // 1b. Forward progress short of terminal (#4517): `dispatched -> in-transit`
     //     only. `generated -> dispatched` stays with #837, which pairs it with
-    //     the source notice, so a `generated` row is never advanced here.
+    //     the source notice, so a `generated` row is never advanced here - the
+    //     caller hands a carrier-reported pickup to #837 instead (#4465).
     if (shipment.status === SHIPMENT_STATUS.Dispatched && snapshot.status === SHIPMENT_STATUS.InTransit) {
       patch.status = SHIPMENT_STATUS.InTransit;
     }
@@ -436,10 +522,11 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
       return { didPush: false, patch };
     }
 
-    // 4. Gate deferring to the operator-dispatch path. For a `generated`
+    // 4. Gate deferring to the dispatch-notification path. For a `generated`
     //    shipment we still backfill the data field so #837's `notifyDispatched`
     //    reads it; that service owns the `generated → dispatched` transition and
-    //    its own at-most-once notify.
+    //    its own at-most-once notify, whether the operator, the label purchase or
+    //    a carrier-reported pickup (#4465, `notifyCarrierHandover`) calls it.
     if (!PUSH_GATE_OPEN_FROM.includes(shipment.status)) {
       patch.trackingNumber = newTrackingNumber;
       return { didPush: false, patch };

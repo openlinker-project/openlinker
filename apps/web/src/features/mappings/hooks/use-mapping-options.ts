@@ -1,7 +1,7 @@
 /**
  * Mapping Options Hook
  *
- * Fetches all 6 dropdown option lists in parallel for a given connection.
+ * Fetches the dropdown option lists in parallel for a given connection.
  * Returns a combined MappingOptions bundle plus loading state and a per-bundle
  * error record. Failures are isolated per bundle key (#484): if Allegro
  * payment-providers fail, the operator can still configure Order Statuses and
@@ -35,12 +35,15 @@ const EMPTY_OPTIONS: MappingOptions = {
   prestashopOrderStatuses: [],
   prestashopCarriers: [],
   prestashopPaymentModules: [],
+  nativeOrderStatuses: [],
 };
 
 const QUERY_SPEC: Array<{
   side: MappingSide;
   kind: MappingOptionListKind;
   bundleKey: keyof MappingOptions;
+  /** Fetched only when the caller names it: most connections cannot answer it. */
+  optIn?: true;
 }> = [
   { side: 'source', kind: 'order-statuses', bundleKey: 'allegroOrderStatuses' },
   { side: 'source', kind: 'delivery-methods', bundleKey: 'allegroDeliveryMethods' },
@@ -48,6 +51,7 @@ const QUERY_SPEC: Array<{
   { side: 'destination', kind: 'order-statuses', bundleKey: 'prestashopOrderStatuses' },
   { side: 'destination', kind: 'carriers', bundleKey: 'prestashopCarriers' },
   { side: 'destination', kind: 'payment-methods', bundleKey: 'prestashopPaymentModules' },
+  { side: 'source', kind: 'native-order-statuses', bundleKey: 'nativeOrderStatuses', optIn: true },
 ];
 
 /**
@@ -85,10 +89,10 @@ export function useMappingOptions(
     typeof connectionIds === 'string' ? connectionIds : connectionIds.destination;
 
   const results = useQueries({
-    queries: QUERY_SPEC.map(({ side, kind, bundleKey }) => {
+    queries: QUERY_SPEC.map(({ side, kind, bundleKey, optIn }) => {
       const connectionId = side === 'source' ? sourceConnectionId : destinationConnectionId;
       return {
-        enabled: connectionId.length > 0 && (enabledKeys?.has(bundleKey) ?? true),
+        enabled: connectionId.length > 0 && (enabledKeys?.has(bundleKey) ?? !optIn),
         staleTime: OPTIONS_STALE_TIME_MS,
         gcTime: 60 * 60 * 1000,
         queryKey: mappingsQueryKeys.option(connectionId, side, kind),
@@ -110,7 +114,8 @@ export function useMappingOptions(
 
   const refetch = (): void => {
     results.forEach((result, index) => {
-      if (enabledKeys === undefined || enabledKeys.has(QUERY_SPEC[index].bundleKey)) {
+      const { bundleKey, optIn } = QUERY_SPEC[index];
+      if (enabledKeys?.has(bundleKey) ?? !optIn) {
         void result.refetch();
       }
     });

@@ -83,4 +83,22 @@ describe('ShippingNoticeList', () => {
     show([source('rejected', { errorDetail: 'Allegro 422: lineItems' })], false);
     expect(screen.queryByText('Allegro 422: lineItems')).toBeNull();
   });
+
+  it('should say a channel waits for the parcel, next to one already told (#4465)', () => {
+    show([source('ok'), mirror('awaiting-handover')]);
+    expect(screen.getByText(noticeCopy.states['awaiting-handover'])).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadAwaitingHandover)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.fineAwaitingHandover)).toBeInTheDocument();
+  });
+
+  it('should show a refused status apart from the tracking number, with a link to the channel (#4465)', () => {
+    show([source('ok', { warning: 'status-not-changed' }), mirror('ok')]);
+    expect(screen.getByText(noticeCopy.states.statusNotChanged)).toBeInTheDocument();
+    expect(screen.getByTestId('shipping-notice-status-refused')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: noticeCopy.pickOtherStatus })).toHaveAttribute(
+      'href',
+      '/connections/chan/edit',
+    );
+    expect(screen.queryByTestId('shipping-notice-warning')).toBeNull();
+  });
 });

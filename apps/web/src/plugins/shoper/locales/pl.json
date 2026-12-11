@@ -32,6 +32,7 @@
   "shoperConnectionConfig": {
     "positiveInteger": {
       "shoperCancelledStatusId": "ID statusu anulowania musi być dodatnią liczbą całkowitą.",
+      "shoperDispatchedStatusId": "ID statusu wysłania musi być dodatnią liczbą całkowitą.",
       "shoperInProgressStatusId": "ID statusu w realizacji musi być dodatnią liczbą całkowitą.",
       "shoperParcelShippingId": "ID metody dostawy dla przesyłek musi być dodatnią liczbą całkowitą.",
       "shoperPaymentId": "ID metody płatności musi być dodatnią liczbą całkowitą.",
@@ -133,6 +134,15 @@
   },
   "shoperSetupRoute": {
     "crumb": "Połącz Shoper"
+  },
+  "shoperShippingNoticeEffect": {
+    "change": "Zmień",
+    "defaultStatus": "przesyłka wysłana (ustawia Shoper)",
+    "failed": "Nie udało się wczytać statusów sklepu.",
+    "forwardOnly": "Zamówienia, które w sklepie są już dalej (np. „zrealizowane”), zostaną bez zmian.",
+    "pickLabel": "Na jaki status zmienić zamówienie w Shoperze",
+    "status": "status „{status}”",
+    "storedId": "status nr {id}"
   },
   "shoperStructuredSection": {
     "callbackUrl": {

@@ -50,7 +50,8 @@ export class OrderShippingNoticeEntryDto {
     description:
       'Only on `ok`: the channel took the notice but still lacks part of it. carrier-not-mapped = the ' +
       'tracking number sits under a generic carrier with no tracking link (map the delivery method); ' +
-      'tracking-not-recorded = the status moved but the channel had nowhere to put the number.',
+      'tracking-not-recorded = the status moved but the channel had nowhere to put the number; ' +
+      'status-not-changed = the number landed but the configured shipped status could not be set.',
   })
   warning?: OrderWritebackWarning;
 }

@@ -67,7 +67,10 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
     // bury it under "Shipment dispatch notification failed: ...".
     let result: Awaited<ReturnType<IShipmentDispatchNotificationService['notifyDispatched']>>;
     try {
-      result = await this.notification.notifyDispatched({ shipmentId });
+      // Only a label purchase enqueues this job, so it is the label-time moment:
+      // channels waiting for the handover are left for the pickup or the
+      // operator (#4465).
+      result = await this.notification.notifyDispatched({ shipmentId, moment: 'on-label' });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
@@ -84,7 +87,8 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
         this.logger.log(
           `shipping.shipment.notifyDispatched job ${job.id}: nothing to do for shipment ` +
             `${shipmentId} (outcome=${result.outcome}) - already notified, already terminal, ` +
-            `the shipment is gone, or it is an inbound (return) parcel.`,
+            `the shipment is gone, it is an inbound (return) parcel, or every channel waits ` +
+            `for the handover.`,
         );
         return { outcome: 'ok' };
       }

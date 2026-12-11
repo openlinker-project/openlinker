@@ -22,7 +22,20 @@ describe('shoperConnectionConfig', () => {
         shoperParcelShippingId: '',
         shoperCancelledStatusId: '',
         shoperInProgressStatusId: '',
+        shoperDispatchedStatusId: '',
       });
+    });
+
+    it('should read the dispatched status id back as a string (#4465)', () => {
+      expect(readConfigToForm({ defaults: { dispatchedStatusId: 7 } })).toMatchObject({
+        shoperDispatchedStatusId: '7',
+      });
+    });
+
+    it('should write the dispatched status id as a number and drop it when cleared (#4465)', () => {
+      const set = applyToConfig({ defaults: { statusId: 3 } }, { shoperDispatchedStatusId: '7' });
+      expect(set.defaults).toEqual({ statusId: 3, dispatchedStatusId: 7 });
+      expect(applyToConfig(set, { shoperDispatchedStatusId: '' }).defaults).toEqual({ statusId: 3 });
     });
 
     it('should read the writeback ids back as strings', () => {
@@ -43,6 +56,7 @@ describe('shoperConnectionConfig', () => {
         shoperParcelShippingId: '',
         shoperCancelledStatusId: '',
         shoperInProgressStatusId: '',
+        shoperDispatchedStatusId: '',
       };
       expect(readConfigToForm({})).toEqual(empty);
       expect(readConfigToForm({ defaults: null })).toEqual(empty);

@@ -13,6 +13,7 @@
  */
 import { Logger } from '@openlinker/shared/logging';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import type {
   IOrderLifecycleRelayService,
   IOrderRecordService,
@@ -65,10 +66,12 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
 }
 
 function makeRecord(partial: Partial<OrderRecord> = {}): OrderRecord {
-  // The service only reads `sourceConnectionId` to re-label relay targets.
+  // The service reads `sourceConnectionId` to re-label relay targets and
+  // `shippingNotice` to skip a channel already told at label time (#4465).
   return {
     sourceConnectionId: SOURCE,
     syncStatus: [{ destinationConnectionId: PS, status: 'synced', externalOrderId: 'ps-100' }],
+    shippingNotice: {},
     ...partial,
   } as OrderRecord;
 }
@@ -78,6 +81,7 @@ describe('ShipmentDispatchNotificationService', () => {
   let integrations: jest.Mocked<IIntegrationsService>;
   let orderRecords: jest.Mocked<IOrderRecordService>;
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
+  let identifierMapping: jest.Mocked<IIdentifierMappingService>;
   let service: ShipmentDispatchNotificationService;
 
   function relayResult(...targets: OrderLifecycleRelayResult['targets']): OrderLifecycleRelayResult {
@@ -171,11 +175,16 @@ describe('ShipmentDispatchNotificationService', () => {
       ),
     };
 
+    identifierMapping = {
+      getExternalIds: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<IIdentifierMappingService>;
+
     service = new ShipmentDispatchNotificationService(
       shipments,
       integrations,
       orderRecords,
       relay,
+      identifierMapping,
     );
   });
 
@@ -393,5 +402,175 @@ describe('ShipmentDispatchNotificationService', () => {
     expect(result.source).toBe('failed');
     expect(result.destinations).toEqual([]);
     expect(shipments.update).not.toHaveBeenCalled();
+  });
+
+  describe('label-time moment (#4465)', () => {
+    /** The order's participants plus the carrier, with each channel's chosen moment. */
+    function givenParticipants(moments: Record<string, 'on-label' | 'on-handover' | 'unreadable'>): void {
+      identifierMapping.getExternalIds.mockResolvedValue(
+        [...Object.keys(moments), INPOST].map((connectionId) => ({
+          externalId: `ext-${connectionId}`,
+          platformType: 'x',
+          connectionId,
+          entityType: 'Order',
+        })) as never,
+      );
+      integrations.getAdapter.mockImplementation((connectionId: string) => {
+        const moment = moments[connectionId];
+        if (moment === 'unreadable') {
+          return Promise.reject(new Error('connection disabled'));
+        }
+        return Promise.resolve({
+          connection: { config: moment ? { shipping: { trackingNoticeMoment: moment } } : {} },
+          metadata: { platformType: 'inpost' },
+        } as never);
+      });
+    }
+
+    it('should tell only the on-label channels and keep the shipment generated for the rest', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      relay.relay.mockResolvedValue(relayResult({ connectionId: SOURCE, outcome: 'applied' }));
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-label' });
+
+      expect(relay.relay).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyConnectionIds: [SOURCE] }),
+      );
+      expect(result).toMatchObject({ outcome: 'notified', source: 'ok' });
+      // PS waits for the handover, so the `generated` gate must stay open.
+      expect(shipments.update).not.toHaveBeenCalled();
+    });
+
+    it('should skip without relaying when no channel chose on-label', async () => {
+      givenParticipants({ [SOURCE]: 'on-handover', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-label' });
+
+      expect(result).toEqual({
+        shipmentId: 'ol_shipment_1',
+        outcome: 'skipped-awaiting-handover',
+        source: 'absent',
+        destinations: [],
+      });
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(shipments.update).not.toHaveBeenCalled();
+    });
+
+    it('should treat a channel whose config cannot be read as on-handover', async () => {
+      givenParticipants({ [SOURCE]: 'unreadable', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-label' });
+
+      expect(result.outcome).toBe('skipped-awaiting-handover');
+      expect(relay.relay).not.toHaveBeenCalled();
+    });
+
+    it('should advance to dispatched when every channel chose on-label', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-label' });
+      shipments.findById.mockResolvedValue(makeShipment());
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-label' });
+
+      expect(relay.relay).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyConnectionIds: [SOURCE, PS] }),
+      );
+      expect(result).toMatchObject({ outcome: 'notified', source: 'ok' });
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
+
+    it('should keep the shipment generated when only a destination is on-label and the source waits', async () => {
+      givenParticipants({ [SOURCE]: 'on-handover', [PS]: 'on-label' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      relay.relay.mockResolvedValue(relayResult({ connectionId: PS, outcome: 'applied' }));
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-label' });
+
+      // The untold source reads as `absent`, which alone would advance the row.
+      expect(result).toMatchObject({ outcome: 'notified', source: 'absent' });
+      expect(shipments.update).not.toHaveBeenCalled();
+    });
+
+    it('should tell every channel on the handover moment, whatever they chose', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
+
+    it('should not tell an on-label channel again at handover once its notice was ok', async () => {
+      // Amazon-shaped source: it refuses a second confirmShipment, so a repeat
+      // would keep the row generated and re-send to everyone on every poll.
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't' } } }),
+      );
+      relay.relay.mockResolvedValue(relayResult({ connectionId: PS, outcome: 'applied' }));
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay).toHaveBeenCalledWith(expect.objectContaining({ onlyConnectionIds: [PS] }));
+      expect(result).toMatchObject({ outcome: 'notified', source: 'absent' });
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
+
+    it('should tell an on-label channel again at handover when its notice had no tracking number and one exists now', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment({ trackingNumber: '6800000001' }));
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't', withoutTracking: true } } }),
+      );
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+    });
+
+    it('should tell an on-label channel again at handover when its label-time notice was rejected', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'rejected', at: 't' } } }),
+      );
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+    });
+
+    it('should advance without telling anyone when every channel was already told at label time', async () => {
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-label' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({
+          shippingNotice: { [SOURCE]: { state: 'ok', at: 't' }, [PS]: { state: 'ok', at: 't' } },
+        }),
+      );
+      relay.relay.mockResolvedValue(relayResult());
+
+      const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay).toHaveBeenCalledWith(expect.objectContaining({ onlyConnectionIds: [] }));
+      expect(result).toMatchObject({ outcome: 'notified', source: 'absent' });
+      expect(shipments.update).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        expect.objectContaining({ status: 'dispatched' }),
+      );
+    });
   });
 });

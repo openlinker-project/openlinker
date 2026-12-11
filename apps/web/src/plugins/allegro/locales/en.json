@@ -57,6 +57,7 @@
   "plugin": {
     "setupCard": {
       "description": "Connect an Allegro seller account. Authorization uses OAuth 2.0 - no manual token paste."
-    }
+    },
+    "shippingNoticeEffect": "Status \"Sent\" and the tracking number"
   }
 }

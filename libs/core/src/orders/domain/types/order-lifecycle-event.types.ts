@@ -150,8 +150,16 @@ export type OrderWritebackScope = (typeof OrderWritebackScopeValues)[number];
  *   courier and has no tracking link.
  * - `tracking-not-recorded`: the status moved, but the channel had nowhere to
  *   put the tracking number.
+ * - `status-not-changed`: the tracking number landed, but moving the order to
+ *   the operator's configured "shipped" status failed (the status may have been
+ *   deleted in the shop). Reported as applied so the shipment is not retried
+ *   for a parcel that already exists (#4465).
  */
-export const OrderWritebackWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export const OrderWritebackWarningValues = [
+  'carrier-not-mapped',
+  'tracking-not-recorded',
+  'status-not-changed',
+] as const;
 export type OrderWritebackWarning = (typeof OrderWritebackWarningValues)[number];
 
 export interface OrderWritebackResult {

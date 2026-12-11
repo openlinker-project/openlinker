@@ -84,7 +84,8 @@ export type MappingSide = (typeof MappingSideValues)[number];
  * every (side, kind) combo is valid — the API returns 404 for unsupported
  * pairs:
  *   destination: carriers | order-statuses | payment-methods
- *   source:      order-statuses | delivery-methods | payment-methods
+ *   source:      order-statuses | delivery-methods | payment-methods |
+ *                native-order-statuses
  *
  * Renamed from the previous `MappingOptionKind` (#517) to disambiguate
  * from `MappingOption.kind` (per-option behaviour discriminator above).
@@ -94,6 +95,8 @@ export const MappingOptionListKindValues = [
   'order-statuses',
   'payment-methods',
   'delivery-methods',
+  // The connection's OWN statuses by native id, never the paired master's (#4465).
+  'native-order-statuses',
 ] as const;
 export type MappingOptionListKind = (typeof MappingOptionListKindValues)[number];
 
@@ -325,4 +328,6 @@ export interface MappingOptions {
   prestashopOrderStatuses: MappingOption[];
   prestashopCarriers: MappingOption[];
   prestashopPaymentModules: MappingOption[];
+  /** The connection's own order statuses by native id (`source/native-order-statuses`). */
+  nativeOrderStatuses: MappingOption[];
 }

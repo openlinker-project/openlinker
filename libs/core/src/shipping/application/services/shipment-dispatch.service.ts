@@ -25,6 +25,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
+  IDENTIFIER_MAPPING_SERVICE_TOKEN,
+  type IIdentifierMappingService,
+} from '@openlinker/core/identifier-mapping';
+import {
   type IFulfillmentRoutingService,
   FULFILLMENT_PROCESSOR_KIND,
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
@@ -74,7 +78,7 @@ import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-pr
 import { isShipmentReferenceReconciler } from '../../domain/ports/capabilities/shipment-reference-reconciler.capability';
 import { shipmentDispatchLockKey, SHIPMENT_DISPATCH_LOCK_TTL_MS } from './shipment-dispatch-lock';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
-import { readNotifyOnLabelPurchase } from '../../domain/types/dispatch-notification.types';
+import { resolveParticipantNoticeMoments } from './tracking-notice-moments';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
 import type { ShipmentInsuredValue } from '../../domain/types/shipment-insured-value.types';
@@ -121,6 +125,10 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // ladder instead of losing the notification.
     @Inject(SYNC_JOB_QUEUE_TOKEN)
     private readonly jobQueue: SyncJobQueuePort,
+    // #4465: whether anyone wants the label-time notice is the order
+    // participants' own choice, read from their connections.
+    @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
+    private readonly identifierMapping: IIdentifierMappingService,
   ) {}
 
   /**
@@ -569,7 +577,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           //
           // The job is idempotent at its own dedupe key, so enqueuing here
           // cannot double-notify a shipment that already was.
-          await this.enqueueDispatchNotification(adopted.id, processorConnectionId);
+          await this.enqueueDispatchNotification(adopted, processorConnectionId);
           return adopted;
         }
       }
@@ -619,7 +627,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);
-      await this.enqueueDispatchNotification(generated.id, processorConnectionId);
+      await this.enqueueDispatchNotification(generated, processorConnectionId);
       return generated;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -687,9 +695,10 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
    * Enqueued rather than called, and BEST-EFFORT: the label is already bought
    * and the carrier already committed, so a queue that is momentarily
    * unreachable must not turn a successful dispatch into a failed one. The
-   * operator's "Mark dispatched" button remains the manual fallback, and the
-   * job and the button cannot both act - `notifyDispatched` gates on the
-   * shipment still being `generated` and advances it itself.
+   * operator's "Mark dispatched" button remains the manual fallback. Once the
+   * job has told everyone, the button finds the shipment past `generated` and
+   * does nothing; while a channel still waits for the handover (#4465) the
+   * shipment stays `generated`, so the handover or the button tells them.
    *
    * The dedupe key is per SHIPMENT, not per attempt. `sync_jobs.idempotencyKey`
    * is globally unique and TTL-less, so a second dispatch of the same shipment
@@ -700,22 +709,22 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
    * runs reports the row as it stands.
    */
   private async enqueueDispatchNotification(
-    shipmentId: string,
+    shipment: Shipment,
     connectionId: string,
   ): Promise<void> {
-    // #3365 review: OPT-IN, and off unless the operator said otherwise.
+    const shipmentId = shipment.id;
+    // #4465: only a sales channel that chose `on-label` is told at label time;
+    // the default `on-handover` waits for the carrier's pickup report or the
+    // operator's "Mark dispatched". Buying a label and handing the parcel over
+    // are two acts, and a "shipped" notice cannot be recalled, so an unreadable
+    // participant counts as `on-handover`.
     //
-    // Buying a label and dispatching a parcel are two acts, and only the
-    // operator knows whether their process treats them as one. Notifying by
-    // default told every install's buyers "your order shipped" the moment a
-    // label was printed - including the warehouses that print in the morning and
-    // hand over in the afternoon. The manual "Mark dispatched" action is
-    // unchanged and remains the route every install already had.
-    //
-    // A config read that FAILS suppresses the notification rather than sending
-    // it: the same direction as the coercer's own default, because a notice sent
-    // on a guess cannot be recalled.
-    if (!(await this.wantsDispatchNotification(connectionId))) {
+    // shortcut: a label bought before the carrier issued its number, on an order
+    // whose channels chose different moments, tells the label-time channels
+    // "sent" without a number - the job runs once, and the tracking backfill
+    // only relays from `dispatched`, which this shipment reaches at handover.
+    // They get the number then. Upgrade if a channel cannot take a second notice.
+    if (!(await this.wantsDispatchNotification(shipment.orderId, connectionId))) {
       return;
     }
 
@@ -738,24 +747,25 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
   }
 
   /**
-   * Read the connection's opt-in, treating an unreadable connection as "no".
+   * Does any participant of the order want to be told at label time?
    *
-   * Never throws: this sits between a successfully bought label and the caller's
-   * return value, so a failure here must not turn a completed dispatch into an
-   * error the operator reads as "the label did not work".
+   * Never throws (the helper degrades to "no"): this sits between a
+   * successfully bought label and the caller's return value, so a failure here
+   * must not turn a completed dispatch into an error the operator reads as
+   * "the label did not work".
    */
-  private async wantsDispatchNotification(connectionId: string): Promise<boolean> {
-    try {
-      const { connection } = await this.integrations.getAdapter(connectionId);
-      return readNotifyOnLabelPurchase(connection.config);
-    } catch (error) {
-      this.logger.warn(
-        `shipment_dispatch_notification_optin_unreadable connectionId=${connectionId}: ` +
-          `${error instanceof Error ? error.message : String(error)}. Not notifying - the ` +
-          `operator's "Mark dispatched" action remains the route.`,
-      );
-      return false;
-    }
+  private async wantsDispatchNotification(
+    orderId: string,
+    carrierConnectionId: string,
+  ): Promise<boolean> {
+    const moments = await resolveParticipantNoticeMoments(
+      this.identifierMapping,
+      this.integrations,
+      orderId,
+      carrierConnectionId,
+      this.logger,
+    );
+    return moments.onLabel.length > 0;
   }
 
   private async resolveWorkLink(orderId: string): Promise<FulfillmentWorkLinkResolution> {

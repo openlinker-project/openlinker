@@ -153,4 +153,22 @@ describe('useMappingOptions', () => {
     expect(result.current.errors.allegroPaymentProviders).toBe(sourceFailure);
     expect(result.current.errors.prestashopPaymentModules).toBe(destinationFailure);
   });
+
+  it('fetches the native order statuses only when the caller names that key (#4465)', async () => {
+    const native: MappingOption[] = [{ value: '7', label: 'przesyłka wysłana' }];
+    const getMappingOptions = vi.fn(
+      (_connectionId: string, _side: MappingSide, kind: MappingOptionListKind) =>
+        Promise.resolve<MappingOption[]>(kind === 'native-order-statuses' ? native : []),
+    );
+    const apiClient = createMockApiClient({ mappings: { getMappingOptions } });
+
+    const { result } = renderHook(
+      () => useMappingOptions('conn-1', new Set(['nativeOrderStatuses'] as const)),
+      { wrapper: wrapper(apiClient) },
+    );
+
+    await waitFor(() => expect(result.current.options.nativeOrderStatuses).toEqual(native));
+    expect(getMappingOptions).toHaveBeenCalledTimes(1);
+    expect(getMappingOptions).toHaveBeenCalledWith('conn-1', 'source', 'native-order-statuses');
+  });
 });

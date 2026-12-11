@@ -37,10 +37,15 @@ describe('shoperPlugin', () => {
     expect(plugins).toContain(shoperPlugin);
   });
 
+  it('contributes the shipping-notice status picker (#4465)', () => {
+    expect(typeof shoperPlugin.platform?.shippingNoticeEffect).toBe('function');
+  });
+
   it('contributes the order defaults section together with its config contribution', () => {
     expect(shoperPlugin.platform?.StructuredConfigSection).toBeDefined();
     expect(Object.keys(shoperPlugin.platform?.connectionConfig?.schemaShape ?? {}).sort()).toEqual([
       'shoperCancelledStatusId',
+      'shoperDispatchedStatusId',
       'shoperInProgressStatusId',
       'shoperParcelShippingId',
       'shoperPaymentId',

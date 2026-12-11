@@ -13,6 +13,12 @@
  * If the shipment reaches `dispatched` by itself, the enqueued
  * `shipping.shipment.notifyDispatched` job ran and the relay fired.
  *
+ * Since #4465 the label-time notice is the SALES CHANNEL's choice
+ * (`config.shipping.trackingNoticeMoment`, default `on-handover`), so the spec
+ * sets `on-label` on the order's source channel and its shop copies for the
+ * test and restores them after. Without that the job answers
+ * `skipped-awaiting-handover`.
+ *
  * The one programmatic notify anywhere in this suite today is
  * `golden-path/full-flow/08-s6-inpost-labels.spec.ts:105`, and it is explicit
  * - which is exactly why the automatic path had no coverage: every existing
@@ -111,37 +117,65 @@ test.describe('shipping — automatic dispatch notification (#3365)', () => {
     // uses a locker for the same reason (`cod.spec.ts`, `routing-matrix.spec.ts`,
     // `declared-value.spec.ts`).
     test.skip(!env.paczkomatId, 'no locker id configured (set E2E_PACZKOMAT_ID)');
-    const dispatch = await api.shipments.generateLabel({
-      sourceConnectionId: order.sourceConnectionId,
-      sourceDeliveryMethodId: deliveryMethodId,
-      orderId: order.internalOrderId,
-      deliveryIntent: 'pickup_point',
-      recipient: buildPickupRecipient(order),
-      parcel: { template: 'small' },
-      paczkomatId: env.paczkomatId!,
-    });
 
-    const shipment = await resolveDispatchedShipment(api, dispatch, order.internalOrderId);
-    expect(shipment, 'a shipment was created').toBeTruthy();
+    // #4465: only a channel that chose `on-label` is told when the label is
+    // bought, and the shipment leaves `generated` only once no channel of the
+    // order still waits for the handover - so every participant opts in.
+    const participantIds = [
+      ...new Set([
+        order.sourceConnectionId,
+        ...order.syncStatus.map((entry) => entry.destinationConnectionId),
+      ]),
+    ];
+    const originalShipping = new Map<string, unknown>();
+    for (const connectionId of participantIds) {
+      const connection = await api.connections.getById(connectionId);
+      const current = connection.config?.['shipping'];
+      originalShipping.set(connectionId, current);
+      const shipping = current !== null && typeof current === 'object' ? current : {};
+      await api.connections.update(connectionId, {
+        configPatch: { shipping: { ...shipping, trackingNoticeMoment: 'on-label' } },
+      });
+    }
+    try {
+      const dispatch = await api.shipments.generateLabel({
+        sourceConnectionId: order.sourceConnectionId,
+        sourceDeliveryMethodId: deliveryMethodId,
+        orderId: order.internalOrderId,
+        deliveryIntent: 'pickup_point',
+        recipient: buildPickupRecipient(order),
+        parcel: { template: 'small' },
+        paczkomatId: env.paczkomatId!,
+      });
 
-    // Deliberately nothing between the label and the assertion. Any call to
-    // `api.shipments.notifyDispatched` here would make this test pass for the
-    // reason it exists to rule out.
-    const status = await waitForSelfDispatch(api, shipment.id, 120_000);
+      const shipment = await resolveDispatchedShipment(api, dispatch, order.internalOrderId);
+      expect(shipment, 'a shipment was created').toBeTruthy();
 
-    // An ALLOW-LIST, not `not.toBe('generated')` (#3365 review). That negation
-    // also passes for `failed` and `cancelled` - a shipment that went wrong
-    // leaves 'generated' too, so the weaker assertion reports a broken dispatch
-    // as a successful one. These three are the states that mean the shipment
-    // really did advance under its own steam.
-    expect(
-      ['dispatched', 'in-transit', 'delivered'],
-      `shipment ${shipment.id} was "${status}" two minutes after the label was bought. ` +
-        `Nothing advanced it under its own steam, so no waybill relay fired and the ` +
-        `marketplace was never told - the exact state before #3365, when only the "Mark ` +
-        `dispatched" button could move it. Check that shipping.shipment.notifyDispatched ` +
-        `was enqueued and ran.`,
-    ).toContain(status);
+      // Deliberately nothing between the label and the assertion. Any call to
+      // `api.shipments.notifyDispatched` here would make this test pass for the
+      // reason it exists to rule out.
+      const status = await waitForSelfDispatch(api, shipment.id, 120_000);
+
+      // An ALLOW-LIST, not `not.toBe('generated')` (#3365 review). That negation
+      // also passes for `failed` and `cancelled` - a shipment that went wrong
+      // leaves 'generated' too, so the weaker assertion reports a broken dispatch
+      // as a successful one. These three are the states that mean the shipment
+      // really did advance under its own steam.
+      expect(
+        ['dispatched', 'in-transit', 'delivered'],
+        `shipment ${shipment.id} was "${status}" two minutes after the label was bought. ` +
+          `Nothing advanced it under its own steam, so no waybill relay fired and the ` +
+          `marketplace was never told - the exact state before #3365, when only the "Mark ` +
+          `dispatched" button could move it. Check that shipping.shipment.notifyDispatched ` +
+          `was enqueued and ran.`,
+      ).toContain(status);
+    } finally {
+      for (const [connectionId, shipping] of originalShipping) {
+        await api.connections
+          .update(connectionId, { configPatch: { shipping: shipping ?? null } })
+          .catch(() => undefined);
+      }
+    }
   });
 
   // THE ASSERTION THIS SUITE HAS NEVER BEEN ABLE TO MAKE (#3365).

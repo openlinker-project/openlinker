@@ -3391,24 +3391,30 @@
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
   "shippingNotice": {
+    "fineAwaitingHandover": "Kurier już ma paczkę, a przewoźnik tego nie zgłosił? Kliknij „Oznacz jako nadaną”.",
     "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
     "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
     "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
+    "leadAwaitingHandover": "Każdy kanał dostaje numer przesyłki w momencie ze swoich ustawień. Kanał z momentem „gdy paczka zostanie nadana” dostanie go po nadaniu paczki.",
     "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
     "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
+    "pickOtherStatus": "Wybierz inny status",
     "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
     "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
     "states": {
+      "awaiting-handover": "czeka na nadanie paczki",
       "ok": "przyjęte ✓ {time}",
       "pending": "wysyłanie…",
       "rejected": "odrzucone",
       "retry": "nie udało się połączyć · ponowienie automatyczne",
       "stale": "brak zapisanej odpowiedzi · stan nieznany",
+      "statusNotChanged": "numer jest, status bez zmian",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
     "title": "Informacja o wysyłce",
     "warnings": {
       "carrier-not-mapped": "Numer przesyłki jest w zamówieniu, ale bez przewoźnika i linku śledzenia, bo ta metoda dostawy nie ma przypisanego przewoźnika. Przypisz go w mapowaniach połączenia.",
+      "status-not-changed": "Kanał dostał numer przesyłki, ale nie zmienił statusu. Wybrany status mógł zostać usunięty w sklepie.",
       "tracking-not-recorded": "Status zmieniony, ale zamówienie nie ma miejsca na numer przesyłki. Wpisz go ręcznie w sklepie."
     }
   },

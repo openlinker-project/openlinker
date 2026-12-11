@@ -957,12 +957,12 @@
       "buyerData": "Buyer data",
       "fulfilment": "Packing",
       "general": "General",
-      "labelPurchase": "Shipping notification",
       "paymentWriteback": "Payments",
       "platform": "Platform settings",
       "rateLimit": "Request limit",
       "salesDocuments": "Sales documents",
       "shipping": "Who ships",
+      "shippingNotice": "Shipping notice",
       "stockPricing": "Stock and price"
     },
     "someNeedAttention": "Some fields need attention. See the list at the top of the form.",
@@ -1222,12 +1222,6 @@
       "batched": "Batched",
       "manual": "Manual"
     }
-  },
-  "labelPurchaseNotificationSection": {
-    "heading": "When a label is bought",
-    "help": "The shop or marketplace gets the tracking number and marks the order as shipped as soon as the label is bought. The buyer may then be told the order shipped when the label is bought, not when the parcel physically leaves. Turn this on only if you buy labels and hand parcels to the carrier at the same time.",
-    "manualDispatch": "\"Mark dispatched\" works either way: when this is off, use it once the parcel has been handed over.",
-    "toggle": "Notify the shop or marketplace when a label is bought"
   },
   "newConnectionPage": {
     "backLabel": "Connections",
@@ -1829,6 +1823,47 @@
     "body": "Until you assign a carrier, your shop ships every order from this channel, the way it did before OpenLinker. To have OpenLinker buy labels, choose a carrier per delivery method in Mappings.",
     "link": "Assign who ships",
     "title": "What next: who ships from this channel"
+  },
+  "shippingNoticeSection": {
+    "allCarriers": "Applies to labels from every carrier.",
+    "alsoCarrier": "This account also buys labels. Their numbers reach each shop at the moment chosen in that shop's settings.",
+    "carrier": {
+      "body": "You set this separately in each shop. Labels bought on the \"{connection}\" account follow those settings.",
+      "moments": {
+        "on-handover": "when the parcel is handed over",
+        "on-label": "when you buy the label"
+      },
+      "reportsPickup": "{carrier} reports by itself when the courier picks up the parcel.",
+      "showShops": "Show the shops' settings ({count})",
+      "title": "When a shop gets the tracking number"
+    },
+    "defaultTag": "default",
+    "effectDefault": "Order marked as shipped",
+    "effectLead": "What changes in {channel}:",
+    "example": "Example: {example}",
+    "legend": "When the shop gets the tracking number",
+    "moments": {
+      "on-handover": {
+        "example": "Label at 9:00, courier at 14:00. The number goes at 14:00.",
+        "hint": "When the courier picks it up (if the carrier reports it, for example InPost) or when you click \"Mark dispatched\".",
+        "title": "When the parcel is handed over"
+      },
+      "on-label": {
+        "example": "Label at 9:00, courier at 14:00. The number goes at 9:00.",
+        "hint": "Fastest. The status in the shop can change before the parcel leaves.",
+        "title": "When you buy the label"
+      }
+    },
+    "pin": "{channel} gets the number here: stage \"{stage}\"",
+    "stages": {
+      "created": "Created",
+      "delivered": "Delivered",
+      "handover": "Handed over",
+      "label": "Labelled",
+      "transit": "In transit"
+    },
+    "stagesAria": "Parcel stages",
+    "title": "When {channel} gets the tracking number"
   },
   "shippingSummary": {
     "configure": "Configure in Mappings",

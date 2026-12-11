@@ -267,6 +267,20 @@ export interface StructuredConfigSectionProps {
 }
 
 /**
+ * Props for a component `shippingNoticeEffect` (#4465). `syncStructuredToJson`
+ * writes one of the plugin's own structured fields, the same host serializer
+ * `StructuredConfigSectionProps` carries.
+ */
+export interface ShippingNoticeEffectProps {
+  connection: Connection;
+  form: UseFormReturn<EditConnectionFormValues>;
+  configIsParseable: boolean;
+  syncStructuredToJson: (field: string, value: string) => void;
+  /** The host's "What changes in {channel}: **effect**" line, with an optional action at its end. */
+  EffectLine: ComponentType<{ effect: ReactNode; action?: ReactNode }>;
+}
+
+/**
  * Extra section rendered below the structured/raw config inputs. Allegro
  * uses this for the GPSR seller-defaults section. `syncSellerDefaultsToJson`
  * is the parent form's serialize helper — the section calls it on every
@@ -974,6 +988,23 @@ export interface PlatformContribution {
    * name alone. Omit for a single-carrier platform.
    */
   isShippingBroker?: boolean;
+  /**
+   * What this sales channel does with the tracking number once it gets it
+   * (#4465), shown as the last line of the edit page's shipping-notice section
+   * ("What changes in {channel}: ..."). Each adapter's `dispatched` writeback
+   * decides the wording, so the plugin owns it rather than the host branching
+   * on `platformType`. A string (write it as a getter, so the copy follows the
+   * language) for a fixed effect; a component when the operator can change it,
+   * which renders the host's `EffectLine` itself. Absent ⇒ the host's generic
+   * "order marked as shipped".
+   */
+  shippingNoticeEffect?: string | ComponentType<ShippingNoticeEffectProps>;
+  /**
+   * `true` when this CARRIER reports the courier pickup by itself (#4465), so a
+   * shop on the "handed over" moment gets the number without anyone clicking.
+   * The carrier's shipping-notice section says so. Omit when not verified.
+   */
+  reportsCarrierPickup?: boolean;
   /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by
