@@ -288,7 +288,8 @@ describe('WooCommerceProductPublisherAdapter', () => {
       expect(body).not.toHaveProperty('dimensions');
       expect(body).not.toHaveProperty('tax_class');
       expect(body).not.toHaveProperty('tax_status');
-      expect(body).not.toHaveProperty('meta_data');
+      // No SEO meta; the only row is the image fingerprint stamped beside the written images.
+      expect(body).toHaveProperty('meta_data', [{ key: IMAGES_META_KEY, value: expect.any(String) }]);
     });
 
     it('should map SEO title/description to Yoast + RankMath meta_data (#1833)', async () => {
