@@ -901,8 +901,9 @@
       "legend": "Product catalog",
       "linkedBody": "Match orders and offers to products by barcode.",
       "linkedTitle": "Linked to a catalog",
-      "noneBody": "Orders arrive with the marketplace's own lines (offer, SKU, name, price) and are not matched to products. Stock, catalog offers and per-product reports do not apply to these orders.",
+      "noneBody": "Order lines stay as the marketplace sent them (offer, SKU, name, price) and are not matched to products. Catalog offers and per-product reports do not apply to them.",
       "noneHint": "Only this marketplace. Order lines stay as the marketplace sent them.",
+      "noneStockBody": "Stock is not tracked, so every order goes to packing as if the goods were in stock.",
       "noneTitle": "No catalog"
     },
     "errorTitle": "Unable to update connection",

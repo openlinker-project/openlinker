@@ -927,8 +927,9 @@
       "legend": "Katalog produktów",
       "linkedBody": "Dopasowuje zamówienia i oferty do produktów po kodzie kreskowym.",
       "linkedTitle": "Powiązany z katalogiem",
-      "noneBody": "Zamówienia przychodzą z własnymi pozycjami marketplace'u (oferta, SKU, nazwa, cena) i nie są dopasowywane do produktów. Stany magazynowe, oferty z katalogu i raporty per produkt nie dotyczą tych zamówień.",
+      "noneBody": "Pozycje zamówień zostają takie, jak przysłał je marketplace (oferta, SKU, nazwa, cena), bez dopasowania do produktów. Oferty z katalogu i raporty per produkt ich nie dotyczą.",
       "noneHint": "Tylko ten marketplace. Pozycje zamówień zostają takie, jak je przysłał marketplace.",
+      "noneStockBody": "Stan magazynowy nie jest śledzony, więc każde zamówienie trafia do pakowania tak, jakby towar był na stanie.",
       "noneTitle": "Bez katalogu"
     },
     "errorTitle": "Nie udało się zaktualizować połączenia",

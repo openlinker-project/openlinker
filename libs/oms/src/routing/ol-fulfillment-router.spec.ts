@@ -513,6 +513,38 @@ describe('OlFulfillmentRouter', () => {
     });
   });
 
+  describe('a line with no catalogue behind it (#4280)', () => {
+    const unmatched = 'unmatched:conn-allegro:offer-1';
+
+    it('should route it as in stock without reading inventory for it', async () => {
+      const inventoryFilters: Array<Record<string, unknown>> = [];
+      const router = buildRouter({ rules: [filter('in-stock')], stock: [], inventoryFilters });
+
+      const request = input({ lines: [{ orderLineId: 'line-1', productVariantId: unmatched, quantity: 2 }] });
+      const plan = await router.route(request, { idempotencyKey: 'route:u1' });
+
+      if (plan.status !== 'resolved') throw new Error('expected resolved');
+      expect(plan.unfulfillable).toEqual([]);
+      expect(plan.assignments).toHaveLength(1);
+      expect(checkRoutingPlanConservesQuantities(request, plan)).toBe(true);
+      expect(inventoryFilters).toEqual([]);
+    });
+
+    it('should still report a matched line with no stock beside it', async () => {
+      const router = buildRouter({ rules: [filter('in-stock')], stock: [] });
+      const request = input({
+        lines: [
+          { orderLineId: 'line-1', productVariantId: unmatched, quantity: 1 },
+          { orderLineId: 'line-2', productVariantId: 'ol_variant_1', quantity: 1 },
+        ],
+      });
+      const plan = await router.route(request, { idempotencyKey: 'route:u2' });
+
+      if (plan.status !== 'resolved') throw new Error('expected resolved');
+      expect(plan.unfulfillable).toEqual([expect.objectContaining({ orderLineId: 'line-2' })]);
+    });
+  });
+
   describe('the split ladder (`afterAction`)', () => {
     // Two lines, and only `loc-b` can carry BOTH. Under `quantity-split` /
     // `line-split` the priority order puts line-1 at `loc-a`, so a plan that

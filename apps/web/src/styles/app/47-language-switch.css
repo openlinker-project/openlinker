@@ -517,6 +517,10 @@
 /* Gifts (#3940) ------------------------------------------------------------ */
 .gift-tag {
   display: inline-flex;
+  align-self: flex-start;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
   margin-left: var(--space-2);
   padding: 0;
   border: 0;
