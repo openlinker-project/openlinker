@@ -98,7 +98,10 @@ export class RecentJobSummaryDto {
    * Maps one job, marking it superseded when its own run ended in success or a
    * newer success of the same job type exists in `latestSuccessByJobType`.
    */
-  static fromJob(job: JobFields, latestSuccessByJobType: ReadonlyMap<string, Date>): RecentJobSummaryDto {
+  static fromJob(
+    job: JobFields,
+    latestSuccessByJobType: ReadonlyMap<string, Date>
+  ): RecentJobSummaryDto {
     const dto = new RecentJobSummaryDto();
     dto.id = job.id;
     dto.jobType = job.jobType;
@@ -118,7 +121,10 @@ export class RecentJobSummaryDto {
  * same type when that ended after this job did. `null` for a job that never
  * failed or whose failure is still open.
  */
-export function supersededAt(job: JobFields, latestSuccessByJobType: ReadonlyMap<string, Date>): Date | null {
+export function supersededAt(
+  job: JobFields,
+  latestSuccessByJobType: ReadonlyMap<string, Date>
+): Date | null {
   const failed = job.status === 'dead' || (job.lastError ?? null) !== null;
   if (!failed) return null;
   const endedAt = new Date(job.updatedAt);
@@ -130,7 +136,10 @@ export function supersededAt(job: JobFields, latestSuccessByJobType: ReadonlyMap
 }
 
 /** The fields of a job the summary reads; both the entity and the persisted shape satisfy it. */
-type JobFields = Pick<SyncJob, 'id' | 'jobType' | 'status' | 'attempts' | 'createdAt' | 'updatedAt' | 'lastError'>;
+type JobFields = Pick<
+  SyncJob,
+  'id' | 'jobType' | 'status' | 'attempts' | 'createdAt' | 'updatedAt' | 'lastError'
+>;
 
 /** One (timestamp, message) observation, from whichever source produced it. */
 interface Observation {
@@ -175,12 +184,16 @@ export class ConnectionDiagnosticsResponseDto {
   lastSupersededFailureAt!: string | null;
 
   @ApiProperty({
-    description: 'Error messages from recent failures that are still open (not fixed by a later run)',
+    description:
+      'Error messages from recent failures that are still open (not fixed by a later run)',
     type: [String],
   })
   recentErrors!: string[];
 
-  @ApiProperty({ description: 'Last 10 sync jobs for this connection, newest first', type: [RecentJobSummaryDto] })
+  @ApiProperty({
+    description: 'Last 10 sync jobs for this connection, newest first',
+    type: [RecentJobSummaryDto],
+  })
   recentJobs!: RecentJobSummaryDto[];
 
   @ApiProperty({
@@ -201,7 +214,7 @@ export class ConnectionDiagnosticsResponseDto {
     recentFiscalRegistrations: FiscalRegistrationRecord[] = [],
     recentInvoices: InvoiceRecord[] = [],
     unreadableSources: ConnectionDiagnosticsSource[] = [],
-    latestSuccessByJobType: ReadonlyMap<string, Date> = new Map(),
+    latestSuccessByJobType: ReadonlyMap<string, Date> = new Map()
   ): ConnectionDiagnosticsResponseDto {
     const dto = new ConnectionDiagnosticsResponseDto();
     dto.connectionId = connection.id;

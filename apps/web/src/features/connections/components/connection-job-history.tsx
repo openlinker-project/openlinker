@@ -13,7 +13,14 @@
  * @module features/connections/components
  */
 import { useState, type ReactElement } from 'react';
-import { Accordion, DataTable, ErrorState, LoadingState, SegmentedControl, Select } from '@openlinker/ui';
+import {
+  Accordion,
+  DataTable,
+  ErrorState,
+  LoadingState,
+  SegmentedControl,
+  Select,
+} from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { jobTypeLabel } from '../../sync-jobs';
@@ -32,13 +39,15 @@ export function ConnectionJobHistory({ connectionId }: { connectionId: string })
   // Offset paging over a live list can repeat a row when new jobs arrive
   // between pages; one row per id keeps the table's keys unique.
   const rows = [
-    ...new Map((query.data?.pages.flatMap((page) => page.items) ?? []).map((job) => [job.id, job])).values(),
+    ...new Map(
+      (query.data?.pages.flatMap((page) => page.items) ?? []).map((job) => [job.id, job])
+    ).values(),
   ];
   const first = query.data?.pages[0];
   const total = first?.total ?? 0;
   // Listed by the name the operator reads, not by the code.
   const jobTypes = [...(first?.jobTypes ?? [])].sort((a, b) =>
-    jobTypeLabel(a).localeCompare(jobTypeLabel(b)),
+    jobTypeLabel(a).localeCompare(jobTypeLabel(b))
   );
   const allCount = first?.windowTotal ?? undefined;
   const errorCount = first?.errorTotal ?? undefined;
@@ -68,7 +77,11 @@ export function ConnectionJobHistory({ connectionId }: { connectionId: string })
               },
             ]}
           />
-          <Select aria-label={copy.history.typeLabel} value={jobType} onChange={(e) => setJobType(e.target.value)}>
+          <Select
+            aria-label={copy.history.typeLabel}
+            value={jobType}
+            onChange={(e) => setJobType(e.target.value)}
+          >
             <option value="">{copy.history.allTypes}</option>
             {jobTypes.map((type) => (
               <option key={type} value={type}>
@@ -77,19 +90,27 @@ export function ConnectionJobHistory({ connectionId }: { connectionId: string })
             ))}
           </Select>
         </div>
-        {query.isLoading ? <LoadingState title={copy.history.loading} message={copy.loadingMessage} /> : null}
+        {query.isLoading ? (
+          <LoadingState title={copy.history.loading} message={copy.loadingMessage} />
+        ) : null}
         {query.error ? (
           <ErrorState
             title={copy.history.errorTitle}
             message={describeApiError(query.error, 'connections')}
             action={
-              <button type="button" className="button button--secondary" onClick={() => void query.refetch()}>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => void query.refetch()}
+              >
                 {copy.retry}
               </button>
             }
           />
         ) : null}
-        {query.data && rows.length === 0 ? <p className="connection-card__hint">{copy.history.empty}</p> : null}
+        {query.data && rows.length === 0 ? (
+          <p className="connection-card__hint">{copy.history.empty}</p>
+        ) : null}
         {rows.length > 0 ? (
           <DataTable
             className="connection-table"
