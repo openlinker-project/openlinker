@@ -50,6 +50,7 @@ import type {
   BridgeUpsertCustomerRequest,
   BridgeUpsertCustomerResponse,
 } from '../../bridge/subiekt-bridge.types';
+import type { BridgeWarehousesResponse } from '../../bridge/subiekt-bridge-inventory.types';
 import { SubiektBridgeAuthError } from '../../domain/exceptions/subiekt-bridge-auth.exception';
 import { SubiektConfigException } from '../../domain/exceptions/subiekt-config.exception';
 import { isBridgeUrlSafe } from './subiekt-url-safety';
@@ -96,6 +97,8 @@ export const SUBIEKT_BRIDGE_ENDPOINTS = {
    * `GET /api/cash-registers` (#1324).
    */
   cashRegisters: '/api/cash-registers',
+  /** The seller's own warehouses (`sl_Magazyn`), a plain SQL read (#3365). */
+  warehouses: '/api/warehouses',
   health: '/health',
 } as const;
 
@@ -111,6 +114,14 @@ interface BridgeInvoiceStatusData {
   clearanceReference?: string | null;
   status?: string;
   paid?: boolean;
+}
+
+/** The `data` payload of the bridge's anonymous `GET /health`. */
+export interface BridgeHealthData {
+  ok?: boolean;
+  sferaRecycleCount?: number;
+  /** Not reported by the GT bridge yet; `invalid` means no usable Sfera session. */
+  sferaSession?: 'valid' | 'invalid';
 }
 
 /** Options for the HTTP client. */
@@ -256,6 +267,25 @@ export class SubiektBridgeHttpClient implements SubiektBridgeClient {
     }
   }
 
+  /**
+   * The bridge's own `/health` answer, read by the connection tester only.
+   * Today it carries `ok` and `sferaRecycleCount`; `sferaSession` is read when
+   * a bridge reports it (#4459) and absent otherwise, which means "cannot tell".
+   * Not part of the frozen `SubiektBridgeClient` surface.
+   */
+  async readHealth(): Promise<BridgeHealthData> {
+    return this.getJson<BridgeHealthData>(SUBIEKT_BRIDGE_ENDPOINTS.health);
+  }
+
+  /**
+   * The seller's warehouses, for the connection tester's `stockMagazynId`
+   * check. A bridge predating the route answers 404, which reaches the caller
+   * as `SubiektRejectedError` and must read as "cannot tell".
+   */
+  async listWarehouses(): Promise<BridgeWarehousesResponse> {
+    return this.getJson<BridgeWarehousesResponse>(SUBIEKT_BRIDGE_ENDPOINTS.warehouses);
+  }
+
   // --- transport internals ----------------------------------------------------
 
   private buildHeaders(hasBody: boolean): Record<string, string> {
@@ -350,8 +380,14 @@ export class SubiektBridgeHttpClient implements SubiektBridgeClient {
       // The POST may have been received and acted on — `'indeterminate'`. A GET
       // cannot have been "acted on" in any sense that matters, so it stays
       // retryable (#3365 review).
+      //
+      // The body is read (#4459): a missing Sfera licence, an expired trial or
+      // a refused operator login reaches us ONLY as a 500 `sfera_error` whose
+      // `error.reason` names it. Dropping it left the operator with "HTTP 500".
+      const { reason } = await this.readRejection(response);
+      const detail = reason === `HTTP ${response.status}` ? '' : `: ${this.redactToken(reason)}`;
       throw new SubiektBridgeUnreachableWithPhaseError(
-        `Subiekt bridge returned a server error (HTTP ${response.status})`,
+        `Subiekt bridge returned a server error (HTTP ${response.status})${detail}`,
         method === 'GET' ? 'safe' : 'indeterminate',
       );
     }

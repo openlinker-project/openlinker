@@ -35,6 +35,7 @@ for the capabilities you will use:
 | FBA stock, Multi-Channel Fulfillment | **Amazon Fulfillment** |
 | Returns and refunds | Selling Partner Insights (reports), Product Listing |
 | Order notifications (SQS) | Notifications are open to every app; no extra role |
+| The connection test | Selling Partner Insights (it reads the marketplaces you sell in) |
 
 Without Direct-to-Consumer Shipping, orders arrive without a delivery address and cannot be sent to
 a shop or a carrier.
@@ -69,7 +70,11 @@ moves to **Needs reauth**: authorize again and paste the new token on the connec
    a busy account. You can import older orders later from the connection's **Sync** tab; importing
    a date range is not available for Amazon yet.
 6. **Test connection**: it passes when the credentials work and the account sells in every
-   marketplace you listed. If it names a marketplace, remove it or enable selling there.
+   marketplace you listed. If it names a marketplace, remove it or enable selling there. It also
+   checks the roles the enabled capabilities need and names each one Amazon refused; add it to the
+   app, then authorize the app again (a refresh token minted before the roles changed is refused
+   the same way). Direct-to-Consumer Shipping cannot be checked this way: without it orders simply
+   arrive without an address.
 
 Credentials are stored encrypted and never shown again; replace them in the connection's
 credentials panel.

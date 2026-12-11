@@ -2,7 +2,11 @@
  * WooCommerce Connection Tester Adapter
  *
  * Implements `ConnectionTesterPort` for WooCommerce connections. Probes
- * `GET /wp-json/wc/v3/products?per_page=1` with the stored credentials.
+ * `GET /wp-json/wc/v3/products?per_page=1` with the stored credentials, then
+ * (#4459) one `GET ?per_page=1` per endpoint group the enabled capabilities
+ * use (`WOOCOMMERCE_REQUIRED_PERMISSIONS`), in parallel, and names every group
+ * WooCommerce refuses. Read-only: the key's Read/Write level is invisible to a
+ * GET, so it is reported as unchecked rather than probed with a write.
  *
  * Probe choice rationale:
  * - Requires `products:read` scope — the same key permission needed by the
@@ -19,10 +23,14 @@
  * @module libs/integrations/woocommerce/src/infrastructure/adapters
  * @implements {ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -31,6 +39,11 @@ import { WooCommerceHttpClient } from '../http/woocommerce-http-client';
 import { WooCommerceUnauthorizedException } from '../../domain/exceptions/woocommerce-unauthorized.exception';
 import { WooCommerceNetworkException } from '../../domain/exceptions/woocommerce-network.exception';
 import { WooCommerceHttpResponseException } from '../http/woocommerce-http-response.exception';
+import { WooCommerceMissingPermissionException } from '../../domain/exceptions/woocommerce-missing-permission.exception';
+import {
+  WOOCOMMERCE_REQUIRED_PERMISSIONS,
+  WOOCOMMERCE_WRITING_CAPABILITIES,
+} from '../../domain/types/woocommerce-required-permissions.types';
 import type { WooCommerceConnectionConfig } from '../../domain/types/woocommerce-config.types';
 import type { WooCommerceCredentials } from '../../domain/types/woocommerce-credentials.types';
 
@@ -82,13 +95,40 @@ export class WooCommerceConnectionTesterAdapter implements ConnectionTesterPort 
         { maxRetries: 0, initialDelayMs: 0, backoffMultiplier: 1, maxDelayMs: 0 },
       );
 
-      await client.get('/wp-json/wc/v3/products?per_page=1');
+      // Proves the credentials. A permission refusal here still proves them:
+      // WooCommerce only answers that way to a key it accepted.
+      const refused = new Set<string>();
+      if (!(await this.isGranted(client, 'products'))) refused.add('products');
 
-      return {
-        success: true,
-        message: 'OK',
-        latencyMs: Date.now() - startedAt,
-      };
+      // Bounded: at most one probe per declared group (10), through the
+      // connection's rate limiter. Any non-permission failure rejects the
+      // whole test with the existing outcome below.
+      const enabled = connection.enabledCapabilities;
+      const probes = selectRequiredPermissions(WOOCOMMERCE_REQUIRED_PERMISSIONS, enabled).filter(
+        (p) => p.code !== 'products',
+      );
+      const answers = await Promise.all(probes.map((p) => this.isGranted(client, p.code)));
+      probes.forEach((p, i) => {
+        if (!answers[i]) refused.add(p.code);
+      });
+
+      const writes =
+        enabled === undefined ||
+        enabled.length === 0 ||
+        enabled.some((c) => WOOCOMMERCE_WRITING_CAPABILITIES.includes(c));
+      const unchecked: UncheckedPermission[] = writes
+        ? [{ kind: 'write-access', label: 'Odczyt/Zapis' }]
+        : [];
+
+      return withPermissionReport(
+        { success: true, message: 'OK', latencyMs: Date.now() - startedAt },
+        buildPermissionReport(
+          WOOCOMMERCE_REQUIRED_PERMISSIONS,
+          enabled,
+          (p) => !refused.has(p.code),
+          unchecked,
+        ),
+      );
     } catch (error) {
       if (error instanceof WooCommerceUnauthorizedException) {
         // WooCommerceUnauthorizedException covers both 401 and 403.
@@ -176,6 +216,17 @@ export class WooCommerceConnectionTesterAdapter implements ConnectionTesterPort 
         message: err.message ?? 'WooCommerce connection test failed',
         latencyMs: Date.now() - startedAt,
       };
+    }
+  }
+
+  /** False only when WooCommerce refuses the group for lack of permission. */
+  private async isGranted(client: WooCommerceHttpClient, code: string): Promise<boolean> {
+    try {
+      await client.get(`/wp-json/wc/v3/${code}?per_page=1`);
+      return true;
+    } catch (error) {
+      if (error instanceof WooCommerceMissingPermissionException) return false;
+      throw error;
     }
   }
 }

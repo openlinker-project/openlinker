@@ -30,6 +30,7 @@ import type { FetchLike } from '@openlinker/shared/http';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliAuthenticationException } from '../../domain/exceptions/erli-authentication.exception';
 import { ErliConfigException } from '../../domain/exceptions/erli-config.exception';
+import { ErliMissingScopeException } from '../../domain/exceptions/erli-missing-scope.exception';
 import { ErliNetworkException } from '../../domain/exceptions/erli-network.exception';
 import { ErliRateLimitException } from '../../domain/exceptions/erli-rate-limit.exception';
 import type { IErliHttpClient } from './erli-http-client.interface';
@@ -269,7 +270,23 @@ export class ErliHttpClient implements IErliHttpClient {
 
     const message = `Erli ${method} ${path} failed (${response.status})`;
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 403) {
+      // A missing key scope (SAI-12) is not a bad key: keep it off the auth path
+      // so the connection is not flagged needs_reauth (#4459). Any other 403
+      // (e.g. a key disabled after 90 days unused) stays an auth failure.
+      const body = await this.safeReadBody(response);
+      if (isMissingScopeBody(body)) {
+        const scope = parseBearerScope(response.headers.get('www-authenticate'));
+        throw new ErliMissingScopeException(
+          `${message}: API key lacks scope ${scope ?? '(unnamed)'}`,
+          scope,
+          response.status,
+          url,
+        );
+      }
+      throw new ErliAuthenticationException(message, response.status, url);
+    }
+    if (response.status === 401) {
       throw new ErliAuthenticationException(message, response.status, url);
     }
     if (response.status === 429) {
@@ -423,4 +440,27 @@ function parseRetryAfterMs(header: string | null): number | undefined {
   }
   const seconds = Number(header);
   return Number.isFinite(seconds) ? seconds * 1000 : undefined;
+}
+
+/** Erli's error code for "the API key lacks the scope this request needs". */
+const ERLI_MISSING_SCOPE_ERROR_CODE = 'SAI-12';
+
+function isMissingScopeBody(body: string | undefined): boolean {
+  if (body === undefined) return false;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      (parsed as { errorCode?: unknown }).errorCode === ERLI_MISSING_SCOPE_ERROR_CODE
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** `Bearer scope="product"` -> `product`; undefined when the header names none. */
+function parseBearerScope(header: string | null): string | undefined {
+  const match = header === null ? null : /scope="([^"]+)"/i.exec(header);
+  return match?.[1];
 }

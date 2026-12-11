@@ -258,6 +258,22 @@ describe('InfaktHttpClient', () => {
       });
     });
 
+    it('should lead the error message with the withheld resource when a known resource answers 403 (#4459)', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(403, '{"error":"forbidden"}'));
+      await expect(client.post('async/corrective_invoices.json', {})).rejects.toMatchObject({
+        statusCode: 403,
+        message:
+          'Missing permission: Faktury korygujące (corrective_invoices). Infakt API POST async/corrective_invoices.json failed with status 403',
+      });
+    });
+
+    it('should keep the plain error message when an unknown resource answers 403', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(403, '{"error":"forbidden"}'));
+      await expect(client.get('some/path.json')).rejects.toMatchObject({
+        message: 'Infakt API GET some/path.json failed with status 403',
+      });
+    });
+
     it('should log a warning on a non-2xx response', async () => {
       fetchMock.mockResolvedValue(fakeResponse(404, '{"error":"not found"}'));
       await expect(client.get('invoices/missing.json')).rejects.toBeInstanceOf(InfaktApiError);

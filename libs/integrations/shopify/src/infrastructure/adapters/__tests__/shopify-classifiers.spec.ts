@@ -112,6 +112,10 @@ describe('ShopifyRetryClassifierAdapter', () => {
     ['a config exception', new ShopifyConfigException('c', 'bad')],
     ['a refused stock write (untracked stock)', new ShopifyStockWriteRefusedException('5', 'c1', 'does not track stock')],
     ['a missing scope', new ShopifyGraphqlError(['ACCESS_DENIED'], ['denied'])],
+    [
+      'protected customer data not approved',
+      new ShopifyGraphqlError([''], ['This app is not approved to access the Customer object.']),
+    ],
     ['another user error', new ShopifyUserErrorsException('productSet', [{ message: 'Title is invalid' }])],
     ['an order too large to ingest whole', new ShopifyOrderTooLargeException('9', 'lines', 'c1')],
     ['a refused token request', grant('invalid_client')],

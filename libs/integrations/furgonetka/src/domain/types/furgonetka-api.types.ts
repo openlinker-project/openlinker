@@ -45,7 +45,10 @@ export interface FurgonetkaCompaniesResponse {
   readonly companies?: readonly FurgonetkaCompany[];
 }
 
-/** `GET /account/services` reply (the fields the connection test reads). */
-export interface FurgonetkaServicesResponse {
-  readonly services?: ReadonlyArray<{ readonly id: number; readonly service: string; readonly name?: string }>;
+/** `GET /account/balance` reply (the fields the connection test reads). */
+export interface FurgonetkaBalanceResponse {
+  /** Current balance in the account currency. */
+  readonly balance?: number;
+  /** Present when the account pays on credit; `amount_left` is what can still be spent. */
+  readonly credit_usage?: { readonly amount_left?: number } | null;
 }

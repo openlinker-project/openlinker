@@ -77,6 +77,25 @@ describe('ConnectionDiagnosticsPanel', () => {
     expect(screen.getByTitle('marketplace.orders.poll')).not.toHaveTextContent('marketplace.orders.poll');
   });
 
+  it('should group errors naming the same missing permission and name the area when products differ (#4459)', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        getDiagnostics: vi.fn().mockResolvedValue({
+          ...diagnostics,
+          recentErrors: [
+            'Master product sync failed (externalId: 21): Missing permission: countries (countries:GET). error 26',
+            'Master product sync failed (externalId: 22): Missing permission: countries (countries:GET). error 26',
+          ],
+        }),
+      },
+    });
+    renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+    expect(await screen.findByText('Missing permission: countries')).toBeInTheDocument();
+    expect(screen.getAllByText('Missing permission: countries')).toHaveLength(1);
+    expect(screen.getByText('repeated 2 times')).toBeInTheDocument();
+  });
+
   // #3179 — a null timestamp means two different things, and only one of them
   // is a claim about the operator's data.
   describe('unreadable sources', () => {

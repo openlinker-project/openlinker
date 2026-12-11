@@ -23,6 +23,7 @@ export const DhlSoapMethodValues = [
   'cancelCourierBooking',
   'getNearestServicepoints',
   'getPnp',
+  'getPrice',
 ] as const;
 export type DhlSoapMethod = (typeof DhlSoapMethodValues)[number];
 
@@ -34,6 +35,8 @@ export const DHL_FAULT_CODE = {
   NotFound: '107',
   CourierOrderValidation: '111',
   NothingToReport: '121',
+  /** The customer number (SAP) is not assigned to this API key. */
+  UnauthorizedCustomerNumber: '128',
 } as const;
 
 /** Domestic products this plugin books: courier (AH) and service point (SP). */

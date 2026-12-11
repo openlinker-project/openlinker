@@ -11,6 +11,17 @@
  * skipped: the static sandbox answers one canned US marketplace whatever is
  * asked (#2881 Evidence #1), so a mismatch there says nothing.
  *
+ * Roles (#4459). SP-API has no call listing the roles an app was granted: a
+ * missing role shows only as a 403 on an operation that needs it, and Amazon
+ * gives about a dozen causes for that same 403 (wrong region, a refresh token
+ * minted before the roles changed, the wrong account...). So beside the
+ * participations call (Selling Partner Insights) the test sends one cheap GET
+ * per role an enabled capability uses, in parallel, and reads a 403 as a
+ * missing role only when at least one other probe answered 200. When every
+ * probe is refused, nothing tells a missing role from a bad grant, and the
+ * test fails as `misconfigured`, as before. The sandbox answers canned data
+ * whatever the roles, so it is not probed.
+ *
  * Failure messages are bounded strings. A network failure collapses to a fixed
  * sentence (the raw cause can name the host), and nothing echoes a credential.
  *
@@ -18,10 +29,15 @@
  * @implements {ConnectionTesterPort}
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type {
-  ConnectionTestResult,
-  ConnectionTesterPort,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+  type ConnectionTestResult,
+  type ConnectionTesterPort,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { CachePort } from '@openlinker/shared';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
@@ -33,8 +49,43 @@ import { AmazonApiError } from '../../domain/exceptions/amazon-api.error';
 import { AmazonAuthenticationError } from '../../domain/exceptions/amazon-authentication.error';
 import { AmazonConfigException } from '../../domain/exceptions/amazon-config.exception';
 import { AmazonNetworkError } from '../../domain/exceptions/amazon-network.error';
+import { resolveCatalogueMarketplaceId } from '../../domain/policies/amazon-config.policy';
+import { amazonLatestQueryableMs } from '../../domain/policies/amazon-order-window.policy';
 import type { AmazonMarketplaceParticipationsResponse } from '../../domain/types/amazon-api.types';
+import type { AmazonConnectionConfig } from '../../domain/types/amazon-config.types';
 import { createAmazonPacedFetch } from '../http/amazon-paced-transport';
+import type { AmazonSpApiClient } from '../http/amazon-spapi-client';
+import type { AmazonSpApiResponse } from '../http/amazon-spapi-client.types';
+
+/**
+ * The SP-API roles the adapters need, by the name Seller Central shows. A
+ * role covers reads and writes of its APIs alike; `access` says what the
+ * capabilities do with it. Amazon Fulfillment is also needed by
+ * InventoryMaster when the connection reads FBA stock (`fbaLocationId`).
+ */
+export const AMAZON_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  // Sellers API: the participations call the test itself makes.
+  { code: 'selling-partner-insights', label: 'Selling Partner Insights', access: 'read', capabilities: [] },
+  // Orders API (search, get, shipment confirmation) and the returns report.
+  {
+    code: 'inventory-and-order-tracking',
+    label: 'Inventory and Order Tracking',
+    access: 'write',
+    capabilities: ['OrderSource', 'ReturnSourceReader'],
+  },
+  // Listings Items, Catalog Items and Product Type Definitions.
+  {
+    code: 'product-listing',
+    label: 'Product Listing',
+    access: 'write',
+    capabilities: ['OfferManager', 'OfferCreator', 'CategoryBrowser', 'EanCategoryMatcher', 'ProductMaster', 'InventoryMaster'],
+  },
+  // FBA Inventory and Multi-Channel Fulfillment.
+  { code: 'amazon-fulfillment', label: 'Amazon Fulfillment', access: 'write', capabilities: ['FulfillmentExecutor'] },
+];
+
+/** What a probe found: the response, or the 403 that refused it. */
+type ProbeOutcome = AmazonSpApiResponse<unknown> | AmazonApiError;
 
 export class AmazonConnectionTesterAdapter implements ConnectionTesterPort {
   constructor(
@@ -52,40 +103,136 @@ export class AmazonConnectionTesterAdapter implements ConnectionTesterPort {
         createAmazonPacedFetch(this.http, connection),
         this.cache,
       );
-      const response = await resolution.client.get<AmazonMarketplaceParticipationsResponse>(
-        AMAZON_MARKETPLACE_PARTICIPATIONS_PATH,
-      );
-      const latencyMs = Date.now() - startedAt;
-      const participating = readParticipatingIds(response.data);
+      const { client, config } = resolution;
 
-      if (resolution.config.environment === 'sandbox') {
+      if (config.environment === 'sandbox') {
+        const response = await client.get<AmazonMarketplaceParticipationsResponse>(
+          AMAZON_MARKETPLACE_PARTICIPATIONS_PATH,
+        );
         return {
           success: true,
           status: response.status,
           message: 'Connected to the Amazon sandbox. Marketplaces are not checked there: it answers canned data.',
-          latencyMs,
+          latencyMs: Date.now() - startedAt,
         };
       }
 
-      const missing = resolution.config.marketplaceIds.filter((id) => !participating.has(id));
-      if (missing.length > 0) {
-        return {
-          success: false,
-          status: response.status,
-          message: `Credentials work, but this seller does not sell in: ${missing.join(', ')}`,
-          latencyMs,
-        };
+      const declared = requiredPermissionsFor(config);
+      const required = selectRequiredPermissions(declared, connection.enabledCapabilities);
+      const outcomes = new Map<string, ProbeOutcome>(
+        await Promise.all(
+          required.map(async (p): Promise<[string, ProbeOutcome]> => [p.code, await probe(client, config, p.code)]),
+        ),
+      );
+      const answered = [...outcomes.values()].filter((o): o is AmazonSpApiResponse<unknown> => !(o instanceof AmazonApiError));
+      const refused = [...outcomes.values()].filter((o): o is AmazonApiError => o instanceof AmazonApiError);
+      if (answered.length === 0 && refused.length > 0) {
+        // Every probe refused: as likely a bad grant as a missing role.
+        throw refused[0];
       }
-      return {
+      const latencyMs = Date.now() - startedAt;
+
+      const participations = outcomes.get('selling-partner-insights');
+      let passed: ConnectionTestResult = {
         success: true,
-        status: response.status,
-        message: `Connected. Selling in ${resolution.config.marketplaceIds.join(', ')}`,
+        status: answered[0]?.status,
+        message: `Connected. Selling in ${config.marketplaceIds.join(', ')}`,
         latencyMs,
       };
+      if (participations !== undefined && !(participations instanceof AmazonApiError)) {
+        const participating = readParticipatingIds(participations.data as AmazonMarketplaceParticipationsResponse);
+        const missing = config.marketplaceIds.filter((id) => !participating.has(id));
+        if (missing.length > 0) {
+          return {
+            success: false,
+            status: participations.status,
+            message: `Credentials work, but this seller does not sell in: ${missing.join(', ')}`,
+            latencyMs,
+          };
+        }
+        passed = { ...passed, status: participations.status };
+      }
+
+      const report = buildPermissionReport(
+        declared,
+        connection.enabledCapabilities,
+        (p) => {
+          const outcome = outcomes.get(p.code);
+          return outcome !== undefined && !(outcome instanceof AmazonApiError);
+        },
+        uncheckedRoles(connection.enabledCapabilities, config),
+      );
+      const result = withPermissionReport(passed, report);
+      return result.success
+        ? result
+        : {
+            ...result,
+            message: `${result.message}. Probably a missing role; a 403 can also mean a refresh token minted before the roles were added (authorize the app again).`,
+          };
     } catch (error) {
       return toFailure(error, Date.now() - startedAt);
     }
   }
+}
+
+/** The declared roles, with Amazon Fulfillment also required by FBA stock reads. */
+function requiredPermissionsFor(config: AmazonConnectionConfig): readonly RequiredPermission[] {
+  if (config.fbaLocationId === undefined) {
+    return AMAZON_REQUIRED_PERMISSIONS;
+  }
+  return AMAZON_REQUIRED_PERMISSIONS.map((p) =>
+    p.code === 'amazon-fulfillment' ? { ...p, capabilities: [...p.capabilities, 'InventoryMaster'] } : p,
+  );
+}
+
+/** One read-only GET per role, the cheapest the role's APIs offer. */
+function probe(client: AmazonSpApiClient, config: AmazonConnectionConfig, code: string): Promise<ProbeOutcome> {
+  const marketplaceId = resolveCatalogueMarketplaceId(config);
+  const request = (): Promise<AmazonSpApiResponse<unknown>> => {
+    switch (code) {
+      case 'inventory-and-order-tracking':
+        return client.get('/orders/2026-01-01/orders', {
+          marketplaceIds: config.marketplaceIds,
+          lastUpdatedAfter: new Date(amazonLatestQueryableMs(new Date())).toISOString(),
+          maxResultsPerPage: 1,
+        });
+      case 'product-listing':
+        return client.get('/definitions/2020-09-01/productTypes', { marketplaceIds: [marketplaceId] });
+      case 'amazon-fulfillment':
+        return client.get('/fba/inventory/v1/summaries', {
+          granularityType: 'Marketplace',
+          granularityId: marketplaceId,
+          marketplaceIds: [marketplaceId],
+        });
+      default: // 'selling-partner-insights'
+        return client.get(AMAZON_MARKETPLACE_PARTICIPATIONS_PATH);
+    }
+  };
+  return request().catch((error: unknown) => {
+    // Only a 403 can be a missing role; anything else fails the whole test.
+    if (error instanceof AmazonApiError && error.statusCode === 403) {
+      return error;
+    }
+    throw error;
+  });
+}
+
+/** Roles whose absence no error shows before first use. */
+function uncheckedRoles(
+  enabledCapabilities: readonly string[] | undefined,
+  config: AmazonConnectionConfig,
+): UncheckedPermission[] {
+  const ordersOn =
+    enabledCapabilities === undefined || enabledCapabilities.length === 0 || enabledCapabilities.includes('OrderSource');
+  if (!ordersOn) {
+    return [];
+  }
+  return [
+    // Without it Amazon omits the buyer's name and address, with no 403.
+    { kind: 'buyer-data-role', label: 'Direct-to-Consumer Shipping' },
+    // The refund feed is a write: nothing to GET.
+    ...(config.refundsEnabled === true ? [{ kind: 'key-permissions' as const, label: 'Payment Initiation' }] : []),
+  ];
 }
 
 function readParticipatingIds(data: AmazonMarketplaceParticipationsResponse): Set<string> {
@@ -119,14 +266,15 @@ function toFailure(error: unknown, latencyMs: number): ConnectionTestResult {
     };
   }
   if (error instanceof AmazonApiError && error.statusCode === 403) {
-    // The token was just minted, so a 403 is the app lacking a role for this
-    // API, not a rejected credential (see the auth-failure classifier).
+    // The token was just minted, so a 403 is not a rejected credential (see
+    // the auth-failure classifier): a missing role, or a refresh token minted
+    // before the roles were added.
     return {
       success: false,
       status: 403,
       outcome: 'misconfigured',
       message:
-        'Amazon refused the call: the app lacks a role for this API. Add the roles in Developer Central, then authorize the app again.',
+        'Amazon refused every call: the app probably lacks a role for these APIs, or the refresh token predates the roles. Add the roles in Developer Central, then authorize the app again.',
       latencyMs,
     };
   }

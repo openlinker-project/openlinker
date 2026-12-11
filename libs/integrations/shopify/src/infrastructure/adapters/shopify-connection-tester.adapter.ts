@@ -2,12 +2,19 @@
  * Shopify Connection Tester
  *
  * "Test connection": obtains the token (minting or refreshing it when the
- * mode needs to), reads the shop, the app's granted scopes and the location
- * OpenLinker will work against, and reports shop name, currency, whether
- * prices include tax, and the location name. A configured location the shop
- * does not list fails naming `locationId` (K06). A token that works but lacks
- * a scope the capabilities need fails naming the scopes, because Shopify
- * refuses an unscoped field only on the first job that needs it.
+ * mode needs to), reads the app's granted scopes, then the shop and the
+ * location OpenLinker will work against, and reports shop name, currency,
+ * whether prices include tax, and the location name. A configured location the
+ * shop does not list fails naming `locationId` (K06).
+ *
+ * Permissions (#4459): the granted scopes are compared with
+ * `SHOPIFY_REQUIRED_PERMISSIONS`, scoped by the enabled capabilities, and every
+ * missing one is named in one run, because Shopify refuses an unscoped field
+ * only on the first job that needs it. Protected customer data approval has no
+ * API to read it, so a connection with Order source reads one order: Shopify
+ * answers a field the app is not approved for with an error naming it. A store
+ * with no orders cannot tell, so the approval is reported as unchecked. Every
+ * request here is a query; nothing is written.
  *
  * A refused token request is told apart by its grant error (K02, K03, G03):
  * an app not installed on the store, a store in another organization (client
@@ -23,10 +30,15 @@
  *
  * @module libs/integrations/shopify/src/infrastructure/adapters
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { CachePort } from '@openlinker/shared';
@@ -39,15 +51,77 @@ import { ShopifyApiError } from '../../domain/exceptions/shopify-api.error';
 import { ShopifyConfigException } from '../../domain/exceptions/shopify-config.exception';
 import { ShopifyGraphqlError } from '../../domain/exceptions/shopify-graphql.error';
 import { ShopifyNetworkError } from '../../domain/exceptions/shopify-network.error';
-import {
-  findMissingOptionalShopifyScopes,
-  findMissingShopifyScopes,
-} from '../../domain/policies/shopify-scopes.policy';
+import { isShopifyScopeGranted } from '../../domain/policies/shopify-scopes.policy';
 import { resolveShopifyRateLimitBucketKey } from '../../domain/policies/shopify-rate-limit-bucket.policy';
+import type { ShopifyGraphqlClient } from '../http/shopify-graphql-client';
 import { buildShopifyClient, type ShopifyClientRuntime } from '../http/shopify-client.builder';
-import { ShopifyShopContextProvider } from '../shop-context/shopify-shop-context.provider';
-import { SHOPIFY_OPTIONAL_SCOPE_EFFECTS } from '../../shopify.constants';
+import { ShopifyShopContextProvider, type ShopifyShopContext } from '../shop-context/shopify-shop-context.provider';
+import {
+  SHOPIFY_OPTIONAL_SCOPE_EFFECTS,
+  SHOPIFY_OPTIONAL_SCOPES,
+  type SHOPIFY_PUBLISHER_SCOPES,
+  type SHOPIFY_REQUIRED_SCOPES,
+} from '../../shopify.constants';
 import { SHOPIFY_WEBHOOK_PROVIDER } from '../../domain/types/shopify-webhook.types';
+
+type ShopifyScope =
+  | (typeof SHOPIFY_REQUIRED_SCOPES)[number]
+  | (typeof SHOPIFY_PUBLISHER_SCOPES)[number]
+  | (typeof SHOPIFY_OPTIONAL_SCOPES)[number];
+
+/**
+ * Which capabilities' adapters use each scope. Typed over every requested
+ * scope, so a scope added to the constants cannot be left unscoped here.
+ * `read_locations` is always needed: every adapter works against the
+ * connection's location, and this test reads it too.
+ */
+const SHOPIFY_SCOPE_CAPABILITIES: Readonly<Record<ShopifyScope, readonly string[]>> = {
+  read_locations: [],
+  read_products: ['ProductMaster', 'InventoryMaster', 'ProductPublisher', 'CategoryProvisioner', 'OfferManager', 'OrderProcessorManager'],
+  write_products: ['ProductPublisher', 'CategoryProvisioner'],
+  read_inventory: ['InventoryMaster', 'OfferManager', 'ProductPublisher'],
+  write_inventory: ['InventoryMaster', 'OfferManager', 'ProductPublisher'],
+  read_orders: ['OrderSource', 'OrderProcessorManager'],
+  write_orders: ['OrderSource', 'OrderProcessorManager'],
+  read_customers: ['OrderSource'],
+  write_order_edits: ['OrderProcessorManager'],
+  read_returns: ['OrderSource'],
+  write_returns: ['OrderSource'],
+  read_merchant_managed_fulfillment_orders: ['OrderSource', 'OrderProcessorManager'],
+  write_merchant_managed_fulfillment_orders: ['OrderSource', 'OrderProcessorManager'],
+  read_publications: ['ProductPublisher'],
+  write_publications: ['ProductPublisher'],
+  write_draft_orders: ['ProductMaster'],
+  read_shipping: ['OrderSource', 'OrderProcessorManager'],
+  read_all_orders: ['OrderSource'],
+};
+
+const OPTIONAL_SCOPES: ReadonlySet<string> = new Set(SHOPIFY_OPTIONAL_SCOPES);
+
+/** Protected customer data approval: not a scope, so it is checked by reading one order. */
+const PROTECTED_CUSTOMER_DATA: RequiredPermission = {
+  code: 'protected_customer_data',
+  label: 'Protected customer data',
+  access: 'read',
+  capabilities: ['OrderSource'],
+};
+
+/**
+ * What the connection needs granted on Shopify. A scope's label is its handle,
+ * which is how the Dev Dashboard lists it.
+ */
+export const SHOPIFY_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  ...(Object.keys(SHOPIFY_SCOPE_CAPABILITIES) as ShopifyScope[]).map(
+    (scope): RequiredPermission => ({
+      code: scope,
+      label: scope,
+      access: scope.startsWith('write_') ? 'write' : 'read',
+      capabilities: SHOPIFY_SCOPE_CAPABILITIES[scope],
+      ...(OPTIONAL_SCOPES.has(scope) ? { optional: true } : {}),
+    }),
+  ),
+  PROTECTED_CUSTOMER_DATA,
+];
 
 const SCOPES_QUERY = `query OlConnectionTestScopes {
   currentAppInstallation { accessScopes { handle } }
@@ -57,6 +131,34 @@ interface ScopesQuery {
   readonly currentAppInstallation: {
     readonly accessScopes: ReadonlyArray<{ readonly handle: string }>;
   };
+}
+
+/** The protected fields the order source reads (ORDER_FIELDS), on one order. */
+const PROTECTED_DATA_PROBE_QUERY = `query OlConnectionTestProtectedData {
+  orders(first: 1) { nodes { id email phone customer { id } shippingAddress { address1 } } }
+}`;
+
+interface ProtectedDataProbeQuery {
+  readonly orders: { readonly nodes: ReadonlyArray<{ readonly id: string }> };
+}
+
+type ProtectedDataAnswer = 'approved' | 'not-approved' | 'unknown';
+
+/**
+ * Reads one order's protected fields. Shopify answers a field the app is not
+ * approved for with an error naming it; any other error is not about the
+ * approval and fails the test as before. No order means nothing to read.
+ */
+async function probeProtectedCustomerData(client: ShopifyGraphqlClient): Promise<ProtectedDataAnswer> {
+  try {
+    const data = await client.query<ProtectedDataProbeQuery>(PROTECTED_DATA_PROBE_QUERY);
+    return data.orders.nodes.length === 0 ? 'unknown' : 'approved';
+  } catch (error) {
+    if (error instanceof ShopifyGraphqlError && error.isProtectedDataNotApproved()) {
+      return 'not-approved';
+    }
+    throw error;
+  }
 }
 
 /** Operator-facing sentence for a refused token request, keyed by the grant error code. */
@@ -89,6 +191,13 @@ function describeMissingOptionalScopes(missing: readonly string[]): string {
   return `. The app lacks optional scopes until granted: ${effects.join('; ')}`;
 }
 
+function describeShop(context: ShopifyShopContext | null): string {
+  return context === null
+    ? 'OK - connected to the store'
+    : `OK - ${context.shopName} (${context.currencyCode}, prices ` +
+        `${context.taxesIncluded ? 'include' : 'exclude'} tax, location ${context.locationName})`;
+}
+
 export class ShopifyConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(ShopifyConnectionTesterAdapter.name);
 
@@ -113,36 +222,52 @@ export class ShopifyConnectionTesterAdapter implements ConnectionTesterPort {
         this.cache,
         this.runtime,
       );
-      const context = await new ShopifyShopContextProvider(
-        client,
-        connection.id,
-        config.locationGid,
-        // No cache: a test must read the shop as it is now, not a context
-        // cached before the operator fixed the config.
-        undefined,
-      ).get();
+      // The scopes first: the query needs none, so it proves the token, and
+      // tells whether the location read below is allowed.
       const scopes = await client.query<ScopesQuery>(SCOPES_QUERY);
       const granted = new Set(scopes.currentAppInstallation.accessScopes.map((s) => s.handle));
-      // The publisher scopes are required only where something publishes: a
-      // catalogue or order connection must not fail its test over them.
-      const needs = { publisher: connection.enabledCapabilities.includes('ProductPublisher') };
-      const missing = findMissingShopifyScopes(granted, needs);
-      if (missing.length > 0) {
-        return {
-          success: false,
-          message: `Connected to ${context.shopName}, but the app lacks scopes: ${missing.join(', ')}`,
+      const enabled = connection.enabledCapabilities;
+      const applicable = selectRequiredPermissions(SHOPIFY_REQUIRED_PERMISSIONS, enabled);
+      const scopesComplete = applicable.every(
+        (p) => p === PROTECTED_CUSTOMER_DATA || p.optional === true || isShopifyScopeGranted(p.code, granted),
+      );
+      const probeProtectedData = applicable.includes(PROTECTED_CUSTOMER_DATA) && scopesComplete;
+      const [context, protectedData] = await Promise.all([
+        isShopifyScopeGranted('read_locations', granted)
+          ? new ShopifyShopContextProvider(
+              client,
+              connection.id,
+              config.locationGid,
+              // No cache: a test must read the shop as it is now, not a context
+              // cached before the operator fixed the config.
+              undefined,
+            ).get()
+          : Promise.resolve(null),
+        probeProtectedData ? probeProtectedCustomerData(client) : Promise.resolve<ProtectedDataAnswer>('unknown'),
+      ]);
+      // Without the order scopes the one-order read cannot tell, so the approval
+      // is listed as unchecked rather than left out.
+      const unchecked: UncheckedPermission[] =
+        applicable.includes(PROTECTED_CUSTOMER_DATA) && protectedData === 'unknown'
+          ? [{ kind: 'buyer-data-role', label: PROTECTED_CUSTOMER_DATA.label }]
+          : [];
+      const report = buildPermissionReport(
+        SHOPIFY_REQUIRED_PERMISSIONS,
+        enabled,
+        (p) => (p === PROTECTED_CUSTOMER_DATA ? protectedData !== 'not-approved' : isShopifyScopeGranted(p.code, granted)),
+        unchecked,
+      );
+      return withPermissionReport(
+        {
+          success: true,
+          message:
+            describeShop(context) +
+            describeMissingOptionalScopes(report.optional.map((p) => p.code)) +
+            (await this.describeStaleWebhookSecret(connection, credentialsResolver)),
           latencyMs: elapsed(),
-        };
-      }
-      return {
-        success: true,
-        message:
-          `OK - ${context.shopName} (${context.currencyCode}, prices ` +
-          `${context.taxesIncluded ? 'include' : 'exclude'} tax, location ${context.locationName})` +
-          describeMissingOptionalScopes(findMissingOptionalShopifyScopes(granted, needs)) +
-          (await this.describeStaleWebhookSecret(connection, credentialsResolver)),
-        latencyMs: elapsed(),
-      };
+        },
+        report,
+      );
     } catch (error) {
       return this.toFailure(error, connection.id, elapsed());
     }
@@ -201,7 +326,7 @@ export class ShopifyConnectionTesterAdapter implements ConnectionTesterPort {
       const message = error.isInvalidToken()
         ? 'Shopify rejected the access token - replace it, or reconnect the store'
         : error.isAccessDenied()
-          ? 'The Shopify app lacks a scope needed to read the shop and its locations (read_locations)'
+          ? `The Shopify app was refused access: ${error.messages.join('; ').slice(0, 300)}`
           : error.message;
       return { success: false, message, latencyMs };
     }

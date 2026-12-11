@@ -1716,7 +1716,7 @@ describe('InvoiceService', () => {
         makeCorrectionCmd({ originalDocument, lines: [{ originalLineNumber: 1, newQuantity: 2 }] }),
       );
       const firstSnapshot = (
-        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1][1] as {
           issuedLineSnapshot: { lines: InvoiceLine[] };
         }
       ).issuedLineSnapshot;
@@ -1737,7 +1737,7 @@ describe('InvoiceService', () => {
         }),
       );
       const secondSnapshot = (
-        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1][1] as {
           issuedLineSnapshot: { lines: InvoiceLine[] };
         }
       ).issuedLineSnapshot;
@@ -1769,7 +1769,7 @@ describe('InvoiceService', () => {
       );
 
       const snapshot = (
-        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1][1] as {
           issuedLineSnapshot: { lines: InvoiceLine[] };
         }
       ).issuedLineSnapshot;

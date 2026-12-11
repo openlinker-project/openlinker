@@ -74,7 +74,25 @@ export type { ConnectionTestOutcome, ConnectionTestResult } from './domain/types
 export {
   ConnectionTestOutcomeValues,
   resolveConnectionTestOutcome,
+  withPermissionReport,
 } from './domain/types/connection-test.types';
+export type {
+  ConnectionPermissionReport,
+  PermissionAccess,
+  PermissionFinding,
+  RequiredPermission,
+  UncheckedPermission,
+  UncheckedPermissionKind,
+} from './domain/types/connection-permission.types';
+export {
+  PermissionAccessValues,
+  UncheckedPermissionKindValues,
+  buildPermissionReport,
+  isPermissionReportClean,
+  missingPermissionErrorText,
+  parseMissingPermissionErrorText,
+  selectRequiredPermissions,
+} from './domain/types/connection-permission.types';
 export { EntityClaimQuery } from './application/types/entity-claim.types';
 export { WebhookProvisioningResult } from './domain/types/webhook-provisioning.types';
 export {

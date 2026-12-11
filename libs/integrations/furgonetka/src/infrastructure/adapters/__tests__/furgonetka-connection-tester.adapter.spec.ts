@@ -8,7 +8,10 @@ import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 
 import { FurgonetkaConnectionTesterAdapter } from '../furgonetka-connection-tester.adapter';
 
-function connection(config: Record<string, unknown> = { environment: 'sandbox' }): Connection {
+function connection(
+  config: Record<string, unknown> = { environment: 'sandbox' },
+  enabledCapabilities: string[] = [],
+): Connection {
   return new Connection(
     'conn-1',
     'furgonetka',
@@ -19,7 +22,7 @@ function connection(config: Record<string, unknown> = { environment: 'sandbox' }
     new Date(),
     new Date(),
     'furgonetka.api.v1',
-    [],
+    enabledCapabilities,
   );
 }
 
@@ -56,9 +59,26 @@ async function withRefusedRefresh<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Answers `/account/services` and `/account/balance` by path. */
+function account(
+  services: ReadonlyArray<{ id: number; service: string; name?: string }>,
+  balance: Record<string, unknown> = { balance: 120.5, credit_usage: null },
+): jest.Mock {
+  return jest
+    .fn()
+    .mockImplementation((url: string) =>
+      Promise.resolve(json(url.includes('/account/balance') ? balance : { services })),
+    );
+}
+
+const ACCOUNT_SERVICES = [
+  { id: 1, service: 'dpd', name: 'DPD' },
+  { id: 2, service: 'inpost', name: 'InPost Paczkomaty' },
+];
+
 describe('FurgonetkaConnectionTesterAdapter', () => {
   it('should report ok with the number of carrier services', async () => {
-    const fetchImpl = jest.fn().mockResolvedValue(json({ services: [{ id: 1, service: 'dpd' }, { id: 2, service: 'ups' }] }));
+    const fetchImpl = account(ACCOUNT_SERVICES);
     const tester = new FurgonetkaConnectionTesterAdapter(transport(fetchImpl), {});
 
     const result = await tester.test(connection(), resolver);
@@ -66,6 +86,94 @@ describe('FurgonetkaConnectionTesterAdapter', () => {
     expect(result).toMatchObject({ success: true, outcome: 'ok', status: 200 });
     expect(result.message).toMatch(/2 carrier services/);
     expect((fetchImpl.mock.calls[0] as [string])[0]).toBe('https://api.sandbox.furgonetka.pl/account/services');
+    expect((fetchImpl.mock.calls[1] as [string])[0]).toBe('https://api.sandbox.furgonetka.pl/account/balance?items=1');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('should pass with only terms acceptance unchecked when every default service is on the account', async () => {
+    const tester = new FurgonetkaConnectionTesterAdapter(transport(account(ACCOUNT_SERVICES)), {});
+
+    const result = await tester.test(
+      connection({ environment: 'sandbox', defaultServices: { kurier: 'dpd', pickup: '2' } }, ['ShippingProviderManager']),
+      resolver,
+    );
+
+    expect(result).toMatchObject({ success: true, outcome: 'ok' });
+    expect(result.permissions).toEqual({ missing: [], optional: [], unchecked: [{ kind: 'terms-acceptance' }] });
+  });
+
+  it('should report missing-permissions naming each default service when they are not on the account', async () => {
+    const tester = new FurgonetkaConnectionTesterAdapter(transport(account(ACCOUNT_SERVICES)), {});
+
+    const result = await tester.test(
+      connection({ environment: 'sandbox', defaultServices: { kurier: 'gls', pickup: '999' } }, ['ShippingProviderManager']),
+      resolver,
+    );
+
+    expect(result).toMatchObject({ success: false, outcome: 'missing-permissions' });
+    expect(result.permissions?.missing).toEqual([
+      { code: 'gls', label: 'gls', access: 'write', capability: 'ShippingProviderManager' },
+      { code: '999', label: '999', access: 'write', capability: 'ShippingProviderManager' },
+    ]);
+    expect(result.message).toMatch(/gls/);
+    expect(result.message).toMatch(/999/);
+  });
+
+  it('should not require the default services when the shipping capability is disabled', async () => {
+    const tester = new FurgonetkaConnectionTesterAdapter(transport(account(ACCOUNT_SERVICES)), {});
+
+    const result = await tester.test(
+      connection({ environment: 'sandbox', defaultServices: { kurier: 'gls' } }, ['SomeOtherCapability']),
+      resolver,
+    );
+
+    expect(result).toMatchObject({ success: true, outcome: 'ok' });
+    expect(result.permissions?.missing).toEqual([]);
+  });
+
+  it('should list the account balance as unchecked without failing when the balance is empty and no credit is left', async () => {
+    const tester = new FurgonetkaConnectionTesterAdapter(
+      transport(account(ACCOUNT_SERVICES, { balance: 0, credit_usage: { amount_left: 0 } })),
+      {},
+    );
+
+    const result = await tester.test(connection(), resolver);
+
+    expect(result).toMatchObject({ success: true, outcome: 'ok' });
+    expect(result.permissions?.unchecked).toEqual([{ kind: 'terms-acceptance' }, { kind: 'account-balance' }]);
+  });
+
+  it('should not flag the balance when an empty balance still has credit left', async () => {
+    const tester = new FurgonetkaConnectionTesterAdapter(
+      transport(account(ACCOUNT_SERVICES, { balance: -10, credit_usage: { amount_left: 500 } })),
+      {},
+    );
+
+    const result = await tester.test(connection(), resolver);
+
+    expect(result.permissions?.unchecked).toEqual([{ kind: 'terms-acceptance' }]);
+  });
+
+  it('should fail with unexpected-status, not missing permissions, when the balance read answers 5xx', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockImplementation((url: string) =>
+        Promise.resolve(
+          url.includes('/account/balance')
+            ? json({ code: 'server_error', message: 'Internal error', details: '' }, 500)
+            : json({ services: ACCOUNT_SERVICES }),
+        ),
+      );
+    const tester = new FurgonetkaConnectionTesterAdapter(transport(fetchImpl), {});
+
+    const result = await tester.test(
+      connection({ environment: 'sandbox', defaultServices: { kurier: 'gls' } }, ['ShippingProviderManager']),
+      resolver,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.outcome).not.toBe('missing-permissions');
+    expect(result.permissions).toBeUndefined();
   });
 
   it('should report a revoked token as unauthorized', async () => {

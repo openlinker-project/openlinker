@@ -102,6 +102,7 @@ import { PrestashopPackFilterIgnoredException } from '../../domain/exceptions/pr
 import { PrestashopPackUnreadableException } from '../../domain/exceptions/prestashop-pack-unreadable.exception';
 import { PrestashopOrFilterIgnoredException } from '../../domain/exceptions/prestashop-or-filter-ignored.exception';
 import { PrestashopOlModuleException } from '../../domain/exceptions/prestashop-ol-module.exception';
+import { PrestashopPermissionDeniedException } from '../../domain/exceptions/prestashop-permission-denied.exception';
 
 /**
  * Module refusals that mean exactly the same thing on every attempt (#2601
@@ -170,6 +171,9 @@ export class PrestashopRetryClassifierAdapter implements RetryClassifierPort {
       cause instanceof PrestashopPackFilterIgnoredException ||
       cause instanceof PrestashopOrFilterIgnoredException ||
       cause instanceof PrestashopPackUnreadableException ||
+      // #4459: the webservice key may not use a resource (error 26). A retry
+      // hits the same refusal; only the operator granting it in the shop helps.
+      cause instanceof PrestashopPermissionDeniedException ||
       // #3469 IMPORTANT-1 review — a non-idempotent write (createResource,
       // or importOrder once its own by-reference recovery lookup also
       // failed to find what may have been created) that failed with an

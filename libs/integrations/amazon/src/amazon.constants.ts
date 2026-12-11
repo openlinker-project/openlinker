@@ -125,7 +125,7 @@ export const AMAZON_KNOWN_MARKETPLACES: Readonly<
   A1VC38T7YXB528: { country: 'JP', region: 'fe', currency: 'JPY', languageTag: 'ja_JP' },
 };
 
-/** Probe used by the connection tester; needs no role beyond the app's base access. */
+/** Probe used by the connection tester; needs the Selling Partner Insights role (Sellers API). */
 export const AMAZON_MARKETPLACE_PARTICIPATIONS_PATH = '/sellers/v1/marketplaceParticipations';
 
 /**

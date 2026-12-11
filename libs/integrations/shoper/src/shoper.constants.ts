@@ -7,7 +7,7 @@
  *
  * @module libs/integrations/shoper/src
  */
-import type { AdapterMetadata } from '@openlinker/core/integrations';
+import type { AdapterMetadata, RequiredPermission } from '@openlinker/core/integrations';
 
 export const SHOPER_ADAPTER_KEY = 'shoper.restapi.v1';
 export const SHOPER_PLATFORM_TYPE = 'shoper';
@@ -53,25 +53,141 @@ export const SHOPER_API_PATH_PREFIX = '/webapi/rest';
 export const SHOPER_CONNECTION_TEST_PATH = '/application-config';
 
 /**
- * The "Obszar sklepu" permissions the integration must be granted in the
- * shop's admin panel ("Dodaj integrację"). Shoper enforces them server-side
- * (`403 insufficient_scope`, SPIKE-3638 C3), so a token missing one fails the
- * capability that needs it, not the connection test. Listed for the operator
- * (README); the capabilities that use each area land with their
- * own epics.
+ * The "Obszar sklepu" areas the integration must be granted in the shop's admin
+ * panel ("Dodaj integrację"), scoped to the capabilities whose adapters call
+ * them. Shoper enforces them server-side (`403 insufficient_scope`, SPIKE-3638
+ * C3) and has no endpoint listing what a token holds, so the connection tester
+ * probes `GET /<code>?limit=1` once per applicable area: `code` is the resource
+ * it probes, `label` the area's name in the panel.
  */
-export const SHOPER_REQUIRED_SCOPES = [
-  'produkty',
-  'warianty produktów',
-  'stany dostępności',
-  'kategorie',
-  'stawki vat',
-  'magazyny',
-  'zamówienia',
-  'przesyłki',
-  'statusy zamówień',
-  'klienci',
-  'webhooki',
-  'dostawy',
-  'płatności',
-] as const;
+export const SHOPER_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  // `/products`; also `/product-images` and `/product-safety-*` (GPSR), whose area is unverified.
+  {
+    code: 'products',
+    label: 'Produkty',
+    access: 'read',
+    capabilities: ['ProductMaster', 'InventoryMaster', 'ProductPublisher'],
+  },
+  // `/product-stocks`; also `/options` and `/option-values`, whose area is unverified.
+  {
+    code: 'product-stocks',
+    label: 'Warianty produktów',
+    access: 'read',
+    capabilities: ['ProductMaster', 'InventoryMaster'],
+  },
+  // `/categories`, `/categories-tree`.
+  {
+    code: 'categories',
+    label: 'Kategorie',
+    access: 'read',
+    capabilities: ['ProductMaster', 'ProductPublisher', 'CategoryProvisioner'],
+  },
+  {
+    code: 'taxes',
+    label: 'Stawki VAT',
+    access: 'read',
+    capabilities: ['ProductMaster', 'OrderProcessorManager'],
+  },
+  // `/attributes`, `/attribute-groups`.
+  {
+    code: 'attributes',
+    label: 'Atrybuty produktów',
+    access: 'read',
+    capabilities: ['ProductPublisher'],
+  },
+  // `/orders`, `/order-products`.
+  {
+    code: 'orders',
+    label: 'Zamówienia',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  {
+    code: 'parcels',
+    label: 'Przesyłki',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  {
+    code: 'statuses',
+    label: 'Statusy zamówień',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  // OrderSource never calls `/users`, but Shoper refuses an order read without it (seen live, #4459).
+  {
+    code: 'users',
+    label: 'Klienci',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  {
+    code: 'shippings',
+    label: 'Dostawy',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  {
+    code: 'payments',
+    label: 'Płatności',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  {
+    code: 'currencies',
+    label: 'Waluty',
+    access: 'read',
+    capabilities: ['OrderSource', 'OrderProcessorManager'],
+  },
+  // Optional: without webhooks the order poll and the catalogue sweeps still pick changes up, later.
+  {
+    code: 'webhooks',
+    label: 'Webhooki',
+    access: 'read',
+    capabilities: ['OrderSource', 'ProductMaster'],
+    optional: true,
+  },
+];
+
+/**
+ * The capabilities whose adapters WRITE to the shop (products, stocks,
+ * categories, orders, parcels, statuses; ProductMaster through the webhook
+ * install). Shoper's write level cannot be checked without changing data, so
+ * the tester reports it as unchecked when one of them is enabled.
+ */
+export const SHOPER_WRITING_CAPABILITIES: readonly string[] = [
+  'ProductMaster',
+  'InventoryMaster',
+  'ProductPublisher',
+  'CategoryProvisioner',
+  'OrderSource',
+  'OrderProcessorManager',
+];
+
+/** The panel area names to grant, for the operator (README). Derived, so it cannot drift. */
+export const SHOPER_REQUIRED_SCOPES: readonly string[] = SHOPER_REQUIRED_PERMISSIONS.map(
+  (p) => p.label
+);
+
+/** Resources that share a panel area with another resource's probe. */
+const SHOPER_RESOURCE_AREA_ALIASES: Readonly<Record<string, string>> = {
+  'product-images': 'products',
+  'options': 'product-stocks',
+  'option-values': 'product-stocks',
+  'categories-tree': 'categories',
+  'attribute-groups': 'attributes',
+  'order-products': 'orders',
+};
+
+/**
+ * The panel area a REST path belongs to (#4459), so a `403 insufficient_scope`
+ * met at runtime names the area to grant. `null` when the path maps to none.
+ */
+export function shoperAreaOfPath(path: string): { label: string; code: string } | null {
+  const resource = path.replace(/^\/+/, '').split(/[/?]/)[0] ?? '';
+  const code = resource.startsWith('product-safety-')
+    ? 'products'
+    : (SHOPER_RESOURCE_AREA_ALIASES[resource] ?? resource);
+  const area = SHOPER_REQUIRED_PERMISSIONS.find((p) => p.code === code);
+  return area === undefined ? null : { label: area.label, code: area.code };
+}

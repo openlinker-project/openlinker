@@ -20,16 +20,28 @@
  * not-yet-supported result rather than attempting a handshake that can't
  * succeed.
  *
+ * After the handshake it reads the token's own permission list and fails with
+ * `missing-permissions` when one in {@link KSEF_REQUIRED_PERMISSIONS} is absent
+ * (#4459). Both reads are queries; nothing is written.
+ *
  * SECURITY: never logs the token, challenge, or any redeemed JWT — same
  * posture as `KsefAuthHandshakeService` itself.
  *
  * @module libs/integrations/ksef/src/infrastructure/adapters
  * @see {@link ConnectionTesterPort}
  */
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+} from '@openlinker/core/integrations';
 import type {
+  ConnectionPermissionReport,
   ConnectionTesterPort,
   ConnectionTestResult,
   CredentialsResolverPort,
+  RequiredPermission,
+  UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -119,96 +131,122 @@ export class KsefConnectionTesterAdapter implements ConnectionTesterPort {
         fetchImpl,
       });
       await handshake.authenticate(authMaterial);
-      const issuance = await this.probeIssuancePermission(httpClient, contextNip, credentials.secret);
-
-      return {
+      const passed: ConnectionTestResult = {
         success: true,
-        message: ISSUANCE_PROBE_MESSAGES[issuance],
+        message: 'KSeF token authenticated successfully',
         latencyMs: Date.now() - startedAt,
       };
+      const result = withPermissionReport(
+        passed,
+        await this.checkPermissions(httpClient, contextNip, credentials.secret, connection),
+      );
+      return result.outcome === 'missing-permissions'
+        ? {
+            ...result,
+            message:
+              `${result.message}. KSeF fixes a token's permissions when it is generated, ` +
+              'so generate a new token that has them.',
+            latencyMs: Date.now() - startedAt,
+          }
+        : { ...result, latencyMs: Date.now() - startedAt };
     } catch (error) {
       return this.toFailure(error, Date.now() - startedAt);
     }
   }
 
   /**
-   * DEF-17: a token without the issuance grant authenticates perfectly well, so
-   * the handshake alone told an operator "OK" and the first invoice then failed.
+   * DEF-17 / #4459: a token without a needed permission authenticates perfectly
+   * well, so the handshake alone told an operator "OK" and the first invoice
+   * then failed.
    *
    * A KSeF token carries its OWN permission list, read at
-   * `GET /tokens/{referenceNumber}` (`requestedPermissions`); the reference is
-   * the token's first `|`-separated segment. That is asked first. The personal
-   * grants query (`POST /permissions/query/personal/grants`) does NOT list a
-   * token's permissions - an entity owner's own token came back empty there on
-   * KSeF TEST and was reported as missing InvoiceWrite while it issued fine -
-   * so it is only the fallback for a secret that carries no reference.
-   *
-   * The answer is a SUGGESTION, never a refusal: a test reports what KSeF said,
-   * and an inconclusive read says so instead of failing a token that may be
-   * fine. Neither call is one of the three rate-limited session writes.
+   * `GET /tokens/rev2/{referenceNumber}` (`requestedPermissions`); the reference
+   * is the token's first `|`-separated segment. That answer is authoritative.
+   * The personal grants query (`POST /permissions/query/personal/grants`, a
+   * read) does NOT list a token's permissions - an entity owner's own token
+   * came back empty there on KSeF TEST while it issued fine - so it is only the
+   * fallback for a secret with no reference or a status read KSeF refused, and
+   * only a positive answer from it is trusted: what it does not confirm is
+   * reported unchecked, never missing.
    */
-  private async probeIssuancePermission(
+  private async checkPermissions(
     httpClient: IKsefHttpClient,
     contextNip: string,
     secret: string,
-  ): Promise<IssuanceProbe> {
+    connection: Connection,
+  ): Promise<ConnectionPermissionReport> {
     const referenceNumber = secret.includes('|') ? secret.split('|')[0].trim() : '';
     if (referenceNumber !== '') {
       try {
         const response = await httpClient.get<TokenStatusResponse>(
-          `/tokens/${encodeURIComponent(referenceNumber)}`,
+          `/tokens/rev2/${encodeURIComponent(referenceNumber)}`,
           { idempotent: true },
         );
         const permissions = response.data?.requestedPermissions;
         if (Array.isArray(permissions)) {
-          return permissions.includes('InvoiceWrite') ? 'granted' : 'missing';
+          const granted = new Set(permissions.map((p) => (typeof p === 'string' ? p : (p?.rawCode ?? p?.code))));
+          return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities, (p) =>
+            granted.has(p.code),
+          );
         }
       } catch (error) {
-        this.logger.debug(
-          `KSeF token-status probe inconclusive: ${error instanceof Error ? error.name : String(error)}`,
-        );
+        this.rethrowUnlessRefused(error, 'token-status');
       }
     }
+
+    const granted = new Set<string>();
     try {
       const response = await httpClient.post<PersonalGrantsResponse>(
         '/permissions/query/personal/grants',
         {
           contextIdentifier: { type: 'Nip', value: contextNip },
-          permissionTypes: ['InvoiceWrite'],
+          permissionTypes: KSEF_REQUIRED_PERMISSIONS.map((p) => p.code),
           permissionState: 'Active',
         },
         { idempotent: true, queryParams: { pageSize: 10 } },
       );
-      const data = response.data;
-      if (!data || !Array.isArray(data.permissions)) {
-        return 'unknown';
+      for (const p of response.data?.permissions ?? []) {
+        if (p?.permissionScope) granted.add(p.permissionScope);
       }
-      const granted =
-        data.permissions.some((p) => p?.permissionScope === 'InvoiceWrite') ||
-        (Array.isArray(data.ownerPermissions) && data.ownerPermissions.includes('InvoiceWrite'));
-      // An empty grants list says nothing about a token's own scope, so only a
-      // positive answer is trusted here.
-      return granted ? 'granted' : 'unknown';
+      for (const p of response.data?.ownerPermissions ?? []) granted.add(p);
     } catch (error) {
-      this.logger.debug(
-        `KSeF permission probe inconclusive: ${error instanceof Error ? error.name : String(error)}`,
-      );
-      return 'unknown';
+      this.rethrowUnlessRefused(error, 'grants-query');
     }
+    const unconfirmed = selectRequiredPermissions(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities)
+      .filter((p) => !granted.has(p.code))
+      .map((p): UncheckedPermission => ({ kind: 'key-permissions', label: p.label }));
+    return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities, () => true, unconfirmed);
+  }
+
+  /**
+   * A refused read (a 4xx other than 429) only makes the permission answer
+   * inconclusive. Anything else (5xx, 429, network, timeout) fails the whole
+   * test, so an outage is never reported as a missing permission.
+   */
+  private rethrowUnlessRefused(error: unknown, probe: string): void {
+    const refused =
+      error instanceof KsefApiException &&
+      error.statusCode !== undefined &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500 &&
+      error.statusCode !== 429;
+    if (!refused) throw error;
+    this.logger.debug(`KSeF ${probe} probe inconclusive: ${error.name} ${error.statusCode}`);
   }
 
   private toFailure(error: unknown, latencyMs: number): ConnectionTestResult {
     if (error instanceof KsefPermissionDeniedException) {
-      // Authenticated, but the token is not authorized for the action. KSeF has
-      // no token-scope introspection endpoint, so this runtime 403 is the earliest
-      // machine-detectable least-privilege signal - surface it distinctly with an
-      // operator-actionable hint rather than a generic auth failure.
+      // Authenticated, but refused by an authorization decision - never a bad
+      // credential. `ip-not-allowed` and friends are not a permission question.
+      if (error.reasonCode !== undefined && error.reasonCode !== 'missing-permissions') {
+        return { success: false, status: 403, message: error.message, latencyMs };
+      }
       return {
         success: false,
         status: 403,
         message:
-          'KSeF token authenticated but is not authorized - ensure the token was ' +
-          'generated with the "wystawianie faktur" (invoice issuance) permission',
+          'KSeF token authenticated but is not authorized - generate a new token with the ' +
+          '"wystawianie faktur" (InvoiceWrite) and "przeglądanie faktur" (InvoiceRead) permissions',
         latencyMs,
       };
     }
@@ -229,11 +267,21 @@ export class KsefConnectionTesterAdapter implements ConnectionTesterPort {
   }
 }
 
-type IssuanceProbe = 'granted' | 'missing' | 'unknown';
+/**
+ * What the KSeF adapters need from a token (#4459). InvoiceWrite opens, sends
+ * to and closes an online session; session status and UPO accept it too (or
+ * Introspection), so it is the one write permission needed. InvoiceRead backs
+ * `POST /invoices/query/metadata`, used by crash recovery and the offline
+ * sweep. `label` is KSeF's own `displayName` for the permission.
+ */
+export const KSEF_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  { code: 'InvoiceWrite', label: 'Wystawianie faktur', access: 'write', capabilities: ['Invoicing'] },
+  { code: 'InvoiceRead', label: 'Przeglądanie faktur', access: 'read', capabilities: ['Invoicing'] },
+];
 
-/** Subset of KSeF's `TokenStatusResponse` the probe reads. */
+/** Subset of KSeF's `TokenStatusResponseRev2` the probe reads. */
 interface TokenStatusResponse {
-  requestedPermissions?: string[];
+  requestedPermissions?: ({ code?: string; rawCode?: string } | string)[];
 }
 
 /** Subset of KSeF's `QueryPersonalPermissionsResponse` the probe reads. */
@@ -241,13 +289,3 @@ interface PersonalGrantsResponse {
   permissions?: { permissionScope?: string }[];
   ownerPermissions?: string[] | null;
 }
-
-const ISSUANCE_PROBE_MESSAGES: Record<IssuanceProbe, string> = {
-  granted: 'KSeF token authenticated successfully and may issue invoices',
-  missing:
-    'KSeF token authenticated, but KSeF does not list the "wystawianie faktur" (InvoiceWrite) permission ' +
-    'for it - issuing may be refused. Generate a token with that permission if invoices fail with 403.',
-  unknown:
-    'KSeF token authenticated successfully; KSeF did not answer the permission check, so whether it may ' +
-    'issue invoices was not verified',
-};

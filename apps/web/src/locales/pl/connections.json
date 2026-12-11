@@ -112,7 +112,8 @@
     "OrderSource": "Źródło zamówień",
     "ProductMaster": "Katalog produktów",
     "ProductPublisher": "Oferty sklepowe",
-    "ReturnsAuthority": "Decyzje o zwrotach"
+    "ReturnsAuthority": "Decyzje o zwrotach",
+    "ShippingProviderManager": "Przewoźnik"
   },
   "capabilityMetadata": {
     "conflict": "Niedostępne, gdy wybrano {capability} - główne źródło stanów nie może być jednocześnie celem zapisu stanów.",
@@ -190,10 +191,7 @@
     },
     "test": {
       "action": "Sprawdź",
-      "failed": "Test połączenia nie powiódł się",
-      "failedWithStatus": "{message} (HTTP {status})",
-      "help": "Wysyła do platformy jedno zapytanie z zapisanymi danymi logowania i potwierdza, że jej adres odpowiada.",
-      "ok": "Połączenie działa ({ms} ms)",
+      "help": "Sprawdza dane logowania i każde uprawnienie, którego potrzebują włączone role.",
       "testing": "Sprawdzanie...",
       "title": "Sprawdź połączenie"
     },
@@ -344,6 +342,12 @@
       "message": "Pobieranie najnowszego podsumowania i diagnostyki połączenia.",
       "title": "Wczytywanie połączenia"
     },
+    "missingPermissionBanner": {
+      "badge": "Brakuje uprawnień",
+      "body": "{platform} odmówił dostępu do obszaru „{label}”. Może brakować też innych uprawnień: sprawdzenie połączenia wypisze je wszystkie naraz.",
+      "check": "Sprawdź wszystkie uprawnienia",
+      "title": "Część danych z tego połączenia nie jest pobierana"
+    },
     "notFound": {
       "message": "Dla tej ścieżki nie zwrócono danych połączenia. Spróbuj ponownie z listy integracji lub sprawdź wybrany identyfikator.",
       "title": "Nie znaleziono połączenia"
@@ -430,6 +434,8 @@
     "lastSucceeded": "Ostatnie powodzenie",
     "loadingMessage": "Pobieranie ostatniej historii zadań w tle.",
     "loadingTitle": "Wczytywanie diagnostyki",
+    "missingPermission": "Platforma nie nadała tej integracji uprawnienia „{label}”. Nadaj je w panelu platformy, sprawdź połączenie w zakładce Akcje, a potem ponów zadania, których to dotyczy.",
+    "missingPermissionTitle": "Brakuje uprawnienia: {label}",
     "never": "Nigdy",
     "noJobs": "Brak ostatnich zadań dla tego połączenia.",
     "queue": "Kolejka",
@@ -693,6 +699,88 @@
       "hours": "{n} godz.",
       "minutes": "{n} min"
     }
+  },
+  "connectionTestResult": {
+    "access": {
+      "read": "odczyt",
+      "write": "zapis"
+    },
+    "checking": "Sprawdzam dane logowania i uprawnienia…",
+    "failedTitle": "Test połączenia nie powiódł się",
+    "latency": "{ms} ms",
+    "lead": "{title}.",
+    "missingConsequence": "Nie zadziała w pełni: {capabilities}.",
+    "missingSummary": "Dane logowania działają, ale {platform} nie nadał tych uprawnień. Nadaj wszystkie naraz i sprawdź ponownie.",
+    "missingTitle": {
+      "few": "Brakuje {n} uprawnień",
+      "many": "Brakuje {n} uprawnień",
+      "one": "Brakuje {n} uprawnienia",
+      "other": "Brakuje {n} uprawnienia"
+    },
+    "neededBy": "potrzebne do: {capability}",
+    "okAll": "Połączenie działa. Wszystkie wymagane uprawnienia są nadane.",
+    "okKeyOnly": "Dane logowania działają. Uprawnień {platform} nie da się sprawdzić z góry.",
+    "okPlain": "Połączenie działa ({ms} ms).",
+    "optionalLabel": {
+      "few": "{n} opcjonalne uprawnienia",
+      "many": "{n} opcjonalnych uprawnień",
+      "one": "{n} opcjonalne uprawnienie",
+      "other": "{n} opcjonalnego uprawnienia"
+    },
+    "optionalSummary": "Połączenie działa bez nich, ale z ograniczeniem.",
+    "optionalTitle": "Opcjonalne uprawnienia",
+    "recheck": "Sprawdź ponownie",
+    "unchecked": {
+      "account-balance": {
+        "hint": "Przy zerowym saldzie przesyłki nie powstaną. Sprawdź saldo w panelu {platform}.",
+        "name": "Saldo konta"
+      },
+      "buyer-data-role": {
+        "hint": "{platform} nie zgłasza braku tego dostępu, tylko pomija dane. Sprawdzimy to przy pierwszym zamówieniu.",
+        "name": "Dane kupującego"
+      },
+      "contract-services": {
+        "hint": "Usługi takie jak pobranie sprawdzimy przy pierwszej etykiecie. Listę usług zna Twój opiekun w {platform}.",
+        "name": "Usługi w umowie"
+      },
+      "document-lane": {
+        "hint": "Sprawdzimy przy pierwszym dokumencie. Upewnij się, że wysyłka jest włączona w panelu {platform}.",
+        "name": "Wysyłka dokumentów"
+      },
+      "key-permissions": {
+        "hint": "{platform} nie pokazuje uprawnień klucza. Jeśli coś się nie uda, pokażemy powód podany przez platformę.",
+        "name": "Uprawnienia klucza"
+      },
+      "module-secret": {
+        "hint": "Klucz API nie widzi modułu. Jego sekret sprawdzimy przy pierwszym zamówieniu.",
+        "name": "Moduł OpenLinker"
+      },
+      "operator-rights": {
+        "hint": "Operator, w którego imieniu działa połączenie, musi mieć prawo do wystawiania dokumentów. Sprawdzimy to przy pierwszym dokumencie.",
+        "name": "Uprawnienia operatora"
+      },
+      "payer-id": {
+        "hint": "{platform} nie pozwala go sprawdzić bez nadania paczki. Porównaj numer z umową.",
+        "name": "Numer płatnika"
+      },
+      "terms-acceptance": {
+        "hint": "Zaakceptuj regulaminy w panelu {platform}. Sprawdzimy to przy pierwszym zamówieniu kuriera.",
+        "name": "Regulaminy"
+      },
+      "write-access": {
+        "hint": "{platform} nie pozwala sprawdzić zapisu bez zmiany danych. Sprawdź w panelu, czy integracja może dodawać i edytować dane.",
+        "name": "Prawo zapisu"
+      }
+    },
+    "uncheckedFooter": "Gdy coś się nie uda, pokażemy w Kondycji przyczynę podaną przez platformę.",
+    "uncheckedLabel": {
+      "few": "{n} rzeczy do sprawdzenia przy pierwszym użyciu",
+      "many": "{n} rzeczy do sprawdzenia przy pierwszym użyciu",
+      "one": "{n} rzecz do sprawdzenia przy pierwszym użyciu",
+      "other": "{n} rzeczy do sprawdzenia przy pierwszym użyciu"
+    },
+    "uncheckedSummary": "{platform} nie pokazuje tego przed pierwszym użyciem. Warto sprawdzić samemu:",
+    "uncheckedTitle": "Tego nie sprawdzimy z góry"
   },
   "connectionsListPage": {
     "caption": "Skonfigurowane połączenia",
@@ -2085,6 +2173,7 @@
   "testOutcome": {
     "failed": "Test się nie powiódł.",
     "misconfigured": "Brakuje części ustawień lub danych logowania albo są nieprawidłowe.",
+    "missing-permissions": "Dane logowania działają, ale platforma nie nadała uprawnień, których potrzebuje połączenie.",
     "not-found": "Pod tym adresem nic nie znaleziono. Sprawdź adres sklepu lub API.",
     "ok": "Połączenie działa.",
     "timeout": "Platforma nie odpowiedziała na czas.",

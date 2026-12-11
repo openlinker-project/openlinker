@@ -325,7 +325,9 @@ pick **Subiekt nexo** (or use advanced mode). Use the **gateway URL** as the bri
 - **Bridge token** - the create DTO requires **exactly one** of credentials / credentialsRef,
   even though the local bridge has `Auth.Enabled=false`. A **dummy token** is fine locally.
 
-Click **Test connection** - OpenLinker probes the bridge `/health` from the API (WSL) side.
+Click **Test connection** - from the API (WSL) side OpenLinker calls the bridge's
+`GET /api/bank-accounts` (token check), then `/health` (Sfera session check). With
+AutoConnect off, connect Sfera first or the test reports the Sfera session as missing.
 
 > **Windows → WSL direction** (rarely needed - e.g. the bridge or PrestaShop calling back
 > into OpenLinker): thanks to WSL `localhostForwarding`, WSL services are usually reachable

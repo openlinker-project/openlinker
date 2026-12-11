@@ -22,13 +22,31 @@
  *     for every device number. Failing on `INACTIVE` would make every sandbox
  *     connection permanently untestable.
  *
+ * ## Permissions (#4459)
+ *
+ * A refused scope answers `400 invalid_scope` naming only the FIRST refused
+ * scope, so the tester drops it and asks again until a token is issued (at most
+ * one extra token request per declared scope, sequential: the endpoint is
+ * rate-limited per IP). A granted `scope` field missing a requested name (an
+ * unknown scope is silently dropped) counts as refused too. A device read
+ * answering `403` means `printer_get` is withheld, which is a missing
+ * permission, not a quiet device.
+ *
+ * Sending invoices on to KSeF can only be seen on a real `POST /documents`
+ * (`KSEF_DISABLED`), so it is listed as unchecked.
+ *
  * @module libs/integrations/eparagony/src/infrastructure/adapters
  * @see {@link ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -37,14 +55,46 @@ import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { EparagonyApiError } from '../../domain/exceptions/eparagony-api.error';
 import { EparagonyConfigException } from '../../domain/exceptions/eparagony-config.exception';
 import { EparagonyNetworkError } from '../../domain/exceptions/eparagony-network.error';
+import { EparagonyScopeRefusedError } from '../../domain/exceptions/eparagony-scope-refused.error';
 import { readEparagonyConnectionConfig } from '../../domain/policies/connection-config.policy';
 import { resolveEparagonyHosts } from '../../domain/policies/eparagony-hosts.policy';
 import type { EparagonyPrinterStatusResponse } from '../../domain/types/eparagony-api.types';
-import type { EparagonyConnectionConfig } from '../../domain/types/eparagony-config.types';
 import type { EparagonyCredentials } from '../../domain/types/eparagony-credentials.types';
+import { EPARAGONY_PRINTER_SCOPE, EPARAGONY_SCOPES } from '../../eparagony.constants';
 import { EparagonyHttpClient } from '../http/eparagony-http-client';
 
 const DEVICE_ACTIVE = 'ACTIVE';
+
+/**
+ * The OAuth scopes the adapters' requests need, by capability. `printer_get`
+ * applies only when the connection names a fiscal device. Label is the scope
+ * code: the vendor's panel shows nothing else.
+ */
+export const EPARAGONY_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  // POST /documents, both lanes.
+  {
+    code: 'document_create',
+    label: 'document_create',
+    access: 'write',
+    capabilities: ['Fiscalization', 'Invoicing'],
+  },
+  // GET documents/{token}/status, both lanes.
+  {
+    code: 'ecommerce',
+    label: 'ecommerce',
+    access: 'read',
+    capabilities: ['Fiscalization', 'Invoicing'],
+  },
+  // GET printers/{nr}/status, the device read below.
+  {
+    code: EPARAGONY_PRINTER_SCOPE,
+    label: EPARAGONY_PRINTER_SCOPE,
+    access: 'read',
+    capabilities: ['Fiscalization'],
+  },
+];
+
+const KSEF_LANE: UncheckedPermission = { kind: 'document-lane', label: 'KSeF' };
 
 export class EparagonyConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(EparagonyConnectionTesterAdapter.name);
@@ -90,37 +140,78 @@ export class EparagonyConnectionTesterAdapter implements ConnectionTesterPort {
         this.http.forConnection(connection),
       );
 
-      // Never replay a cached token: the operator is asking whether the
-      // credentials they just saved actually work.
-      client.invalidateToken();
-      await client.ensureToken();
+      const device = config.fiscalDeviceUniqueNumber?.trim() || undefined;
+      const required = EPARAGONY_REQUIRED_PERMISSIONS.filter(
+        (p) => p.code !== EPARAGONY_PRINTER_SCOPE || device !== undefined,
+      );
+      const applicable = selectRequiredPermissions(required, connection.enabledCapabilities);
+      // A connection needing none of them still proves its credentials on the runtime set.
+      const requested =
+        applicable.length > 0 ? applicable.map((p) => p.code) : [...EPARAGONY_SCOPES];
+      const granted = await this.grantedScopes(client, requested);
 
-      const deviceNote = await this.describeDevice(client, config);
+      let deviceNote = '';
+      if (device !== undefined && granted.has(EPARAGONY_PRINTER_SCOPE)) {
+        const note = await this.describeDevice(client, device);
+        if (note === null) granted.delete(EPARAGONY_PRINTER_SCOPE);
+        else deviceNote = note;
+      }
 
-      return {
-        success: true,
-        status: 200,
-        message: `Credentials accepted and the requested scopes were granted.${deviceNote}`,
-        latencyMs: Date.now() - startedAt,
-      };
+      const caps = connection.enabledCapabilities;
+      const invoicing = caps === undefined || caps.length === 0 || caps.includes('Invoicing');
+      const report = buildPermissionReport(
+        required,
+        caps,
+        (p) => granted.has(p.code),
+        invoicing ? [KSEF_LANE] : [],
+      );
+
+      return withPermissionReport(
+        {
+          success: true,
+          status: 200,
+          message: `Credentials accepted and the requested scopes were granted.${deviceNote}`,
+          latencyMs: Date.now() - startedAt,
+        },
+        report,
+      );
     } catch (error) {
       return this.toFailure(error, Date.now() - startedAt);
     }
   }
 
   /**
-   * Best-effort device liveness note. Returns extra text for the success
-   * message, or an empty string. Never throws and never turns a good credential
-   * check into a failure.
+   * The requested scopes the vendor grants. Each `invalid_scope` answer names
+   * one refused scope; it is dropped and the rest asked for again, so the loop
+   * runs at most once per requested scope. Any other failure propagates as the
+   * credential failure it is.
    */
-  private async describeDevice(
+  private async grantedScopes(
     client: EparagonyHttpClient,
-    config: EparagonyConnectionConfig,
-  ): Promise<string> {
-    const device = config.fiscalDeviceUniqueNumber?.trim();
-    if (device === undefined || device.length === 0) {
-      return '';
+    requested: readonly string[],
+  ): Promise<Set<string>> {
+    let remaining = [...requested];
+    while (remaining.length > 0) {
+      try {
+        const reported = await client.probeScopes(remaining);
+        return new Set((reported ?? remaining).filter((s) => remaining.includes(s)));
+      } catch (error) {
+        if (!(error instanceof EparagonyScopeRefusedError) || !remaining.includes(error.scope)) {
+          throw error;
+        }
+        const refused = error.scope;
+        remaining = remaining.filter((s) => s !== refused);
+      }
     }
+    return new Set();
+  }
+
+  /**
+   * Best-effort device liveness note for the success message, or `null` when
+   * the vendor answers `403` (the token lacks `printer_get`). Never throws and
+   * never turns a good credential check into a failure otherwise.
+   */
+  private async describeDevice(client: EparagonyHttpClient, device: string): Promise<string | null> {
     try {
       const { data } = await client.get<EparagonyPrinterStatusResponse>(
         `printers/${encodeURIComponent(device)}/status`,
@@ -134,6 +225,9 @@ export class EparagonyConnectionTesterAdapter implements ConnectionTesterPort {
         `a sandbox with no device attached. This does not affect the connection itself.`
       );
     } catch (error) {
+      if (error instanceof EparagonyApiError && error.statusCode === 403) {
+        return null;
+      }
       this.logger.warn(
         `eparagony.pl device status probe failed for ${device}: ${describe(error)}`,
       );

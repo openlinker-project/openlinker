@@ -12,10 +12,10 @@ connection does. For a local test store and its seed data see
   on the store (step 2 of the dev-store README walks through it). OpenLinker uses Admin GraphQL
   API **2026-10**.
 - App scopes: everything in `SHOPIFY_REQUIRED_SCOPES` (products, inventory, locations, orders,
-  returns, merchant-managed fulfillment orders). For publishing (Product publisher):
+  customers, order edits, returns, merchant-managed fulfillment orders). The connection test asks
+  only for those the enabled capabilities use. For publishing (Product publisher):
   `read_publications` and `write_publications`; without them a published product stays off the
-  Online Store, so the connection test fails on a connection with Product publisher enabled and
-  only warns elsewhere. Optional: `write_draft_orders` (product tax rates; without it a store whose
+  Online Store, so the connection test fails on a connection with Product publisher enabled. Optional: `write_draft_orders` (product tax rates; without it a store whose
   prices exclude tax reports no prices), `read_shipping` (delivery method names in the mapping
   screens) and `read_all_orders` (orders older than 60 days; without it Shopify hides them, so an
   old order is reported as not found). `read_all_orders` is only granted to an app approved for
@@ -39,7 +39,9 @@ OAuth there. Webhooks need the client secret (Shopify signs deliveries with it),
 made with an access token alone cannot receive webhooks.
 
 Press **Test connection**. It reports the shop name, currency, whether prices include tax, the
-stock location, and every missing scope with what it switches off.
+stock location, and every missing scope at once. With Order source enabled it reads one order to
+see whether the app is approved for protected customer data; on a store with no orders yet it
+cannot tell, and says so.
 
 ## 2. Choose what the connection does
 

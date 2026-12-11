@@ -6,8 +6,9 @@
  * a failed `ConnectionTestResult`, never a throw), and probes an AUTHORIZED
  * bridge route.
  *
- * What a pass means: the bridge is reachable AND it accepted our credentials.
- * It used to mean reachable ALONE, because the probe was `GET /health`, which
+ * What a pass means: the bridge is reachable, it accepted our credentials, and
+ * (#4459) its `/health` report shows a logged-in Sfera session and a reachable
+ * Subiekt database. It used to mean reachable ALONE, because the probe was `GET /health`, which
  * the bridge exempts from its auth middleware — so a connection with no token
  * passed the test and then failed 401 on its first invoice.
  *
@@ -22,10 +23,14 @@
  * @module libs/integrations/subiekt-nexo/src/infrastructure/adapters
  * @implements {ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -33,6 +38,26 @@ import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { SubiektBridgeHttpClient } from '../http/subiekt-bridge-http.client';
 import type { SubiektConnectionConfig } from '../../domain/types/subiekt-connection-config.types';
 import type { SubiektBridgeCredentials } from '../../domain/types/subiekt-credentials.types';
+
+/**
+ * What a working Subiekt nexo connection needs beyond an accepted bridge token
+ * (#4459). Only the Sfera session is readable: the bridge reports it on
+ * `/health`. Issuing every document goes through that session, so an expired
+ * Sfera licence or a failed operator login breaks invoicing while the token
+ * check still passes.
+ */
+export const SUBIEKT_NEXO_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  {
+    code: 'sfera-session',
+    label: 'Sesja Sfery (licencja lub logowanie operatora)',
+    access: 'write',
+    capabilities: ['Invoicing'],
+  },
+];
+
+// The operator's rights per document type are not exposed by the bridge.
+// Branch and warehouse are fixed by the session itself, so they are no gap.
+const UNCHECKED: readonly UncheckedPermission[] = [{ kind: 'operator-rights' }];
 
 export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(SubiektConnectionTesterAdapter.name);
@@ -92,10 +117,42 @@ export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
       // See `checkReachableAndAuthorized`.
       await client.checkReachableAndAuthorized();
 
-      return {
+      // The token works; now ask the bridge whether Subiekt and the Sfera
+      // session behind it do. Sequential on purpose: an auth failure must win.
+      const health = await client.readHealth();
+      if (health?.subiekt === 'down') {
+        return {
+          success: false,
+          outcome: 'unreachable',
+          message: 'The bridge answers, but it cannot reach the Subiekt database',
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+
+      const passed: ConnectionTestResult = {
         success: true,
         message: 'OK',
         latencyMs: Date.now() - startedAt,
+      };
+      // An older bridge reports no session state: nothing to judge, so the
+      // session is not declared as required rather than reported as granted.
+      const sessionReported = typeof health?.sferaSession === 'string';
+      const report = buildPermissionReport(
+        sessionReported ? SUBIEKT_NEXO_REQUIRED_PERMISSIONS : [],
+        connection.enabledCapabilities,
+        () => health?.sferaSession !== 'invalid',
+        UNCHECKED,
+      );
+      const result = withPermissionReport(passed, report);
+      if (result.outcome !== 'missing-permissions') {
+        return result;
+      }
+      return {
+        ...result,
+        message:
+          `${result.message}. The bridge reports the Sfera session as invalid: either the ` +
+          'Sfera licence has expired or the operator login (password) failed, or the session ' +
+          'was never connected. The bridge does not say which.',
       };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Subiekt connection test failed';

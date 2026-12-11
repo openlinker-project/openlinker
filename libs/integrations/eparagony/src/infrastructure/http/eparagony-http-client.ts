@@ -36,6 +36,7 @@ import {
 import { EparagonyApiError } from '../../domain/exceptions/eparagony-api.error';
 import { EparagonyConfigException } from '../../domain/exceptions/eparagony-config.exception';
 import { EparagonyNetworkError } from '../../domain/exceptions/eparagony-network.error';
+import { EparagonyScopeRefusedError } from '../../domain/exceptions/eparagony-scope-refused.error';
 import type {
   EparagonyErrorBody,
   EparagonyTokenResponse,
@@ -140,6 +141,19 @@ export class EparagonyHttpClient implements IEparagonyHttpClient {
 
   async ensureToken(): Promise<void> {
     await this.acquireToken();
+  }
+
+  /**
+   * Request a token for exactly `scopes` and return what the vendor says it
+   * granted: the `scope` field split on spaces, or `null` when the field is
+   * absent (RFC 6749 5.1: then it equals the request). A refused scope throws
+   * {@link EparagonyScopeRefusedError}. The token becomes this client's cached
+   * token, so a following read runs under the probed scope set - which is why
+   * only the connection tester calls this, on its own throwaway client.
+   */
+  async probeScopes(scopes: readonly string[]): Promise<string[] | null> {
+    const { scope } = await this.fetchToken(scopes.join(' '));
+    return typeof scope === 'string' ? scope.split(/\s+/).filter((s) => s.length > 0) : null;
   }
 
   // -------------------------------------------------------------------------
@@ -327,20 +341,22 @@ export class EparagonyHttpClient implements IEparagonyHttpClient {
     if (this.tokenInFlight !== null) {
       return this.tokenInFlight;
     }
-    const inFlight = this.fetchToken().finally(() => {
-      this.tokenInFlight = null;
-    });
+    const inFlight = this.fetchToken(EPARAGONY_SCOPE_PARAM)
+      .then((t) => t.accessToken)
+      .finally(() => {
+        this.tokenInFlight = null;
+      });
     this.tokenInFlight = inFlight;
     return inFlight;
   }
 
-  private async fetchToken(): Promise<string> {
+  private async fetchToken(scopeParam: string): Promise<{ accessToken: string; scope: unknown }> {
     const url = `${this.authBaseUrl}auth/token`;
     const form = new URLSearchParams({
       grant_type: 'client_credentials',
       client_id: this.config.clientId,
       client_secret: this.config.clientSecret,
-      scope: EPARAGONY_SCOPE_PARAM,
+      scope: scopeParam,
     });
 
     const controller = new AbortController();
@@ -379,10 +395,18 @@ export class EparagonyHttpClient implements IEparagonyHttpClient {
       this.logger.warn(
         `eparagony.pl token request -> ${response.status} [connectionId=${this.config.connectionId}]`,
       );
+      const body = truncated ? null : parseErrorBody(text);
+      const refused = readRefusedScope(response.status, body);
+      if (refused !== null) {
+        throw new EparagonyScopeRefusedError(
+          `eparagony.pl token request refused the scope "${refused}" (400 invalid_scope)`,
+          refused,
+        );
+      }
       throw new EparagonyApiError(
         `eparagony.pl token request failed (${response.status})`,
         response.status,
-        truncated ? null : parseErrorBody(text),
+        body,
       );
     }
 
@@ -414,7 +438,7 @@ export class EparagonyHttpClient implements IEparagonyHttpClient {
       accessToken,
       refreshAfter: Date.now() + Math.max(lifetimeMs - TOKEN_REFRESH_MARGIN_MS, 0),
     };
-    return accessToken;
+    return { accessToken, scope: parsed.scope };
   }
 
   // -------------------------------------------------------------------------
@@ -546,6 +570,16 @@ function parseErrorBody(text: string): EparagonyErrorBody | string | null {
     // Fall through - a non-JSON body is kept as raw text.
   }
   return text;
+}
+
+/**
+ * The scope an OAuth `invalid_scope` answer names, or null. Kept to `[a-z_]` so
+ * a vendor body can never smuggle arbitrary text into a message.
+ */
+function readRefusedScope(status: number, body: EparagonyErrorBody | string | null): string | null {
+  if (status !== 400 || body === null || typeof body === 'string') return null;
+  if (body.error !== 'invalid_scope' || typeof body.scope !== 'string') return null;
+  return /^[a-z_]{1,64}$/.test(body.scope) ? body.scope : null;
 }
 
 function readLifetimeMs(expiresIn: unknown): number {

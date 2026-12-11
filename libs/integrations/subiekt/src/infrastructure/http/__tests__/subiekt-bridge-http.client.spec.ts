@@ -348,6 +348,45 @@ describe('SubiektBridgeHttpClient', () => {
       }
     });
 
+    it("should carry the bridge's sfera_error reason when a write answers HTTP 500", async () => {
+      // A missing Sfera licence or a refused operator login reaches OL only
+      // this way; "HTTP 500" alone sends the operator nowhere (#4459).
+      fetchMock.mockResolvedValue(
+        errorResponse(500, {
+          success: false,
+          data: null,
+          error: { code: 'sfera_error', reason: 'Brak waznej licencji Sfery', correlationId: null },
+        }),
+      );
+      const client = new SubiektBridgeHttpClient(BASE);
+      const err: unknown = await client.issueInvoice(sampleIssueInvoiceRequest()).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(SubiektBridgeUnreachableError);
+      expect((err as Error).message).toContain('HTTP 500');
+      expect((err as Error).message).toContain('Brak waznej licencji Sfery');
+      expect((err as { retryability?: unknown }).retryability).toBe('indeterminate');
+    });
+
+    it('should redact the token from a 5xx reason when the bridge echoes it', async () => {
+      fetchMock.mockResolvedValue(
+        errorResponse(500, envelopeError('login failed for token super-secret-token')),
+      );
+      const client = new SubiektBridgeHttpClient(BASE, { token: 'super-secret-token' });
+      const err: unknown = await client.issueInvoice(sampleIssueInvoiceRequest()).catch((e: unknown) => e);
+      expect((err as Error).message).not.toContain('super-secret-token');
+    });
+
+    it('should keep the bare status when a 5xx body is unreadable', async () => {
+      fetchMock.mockResolvedValue({
+        status: 502,
+        headers: { get: (): string | null => null },
+        json: (): Promise<unknown> => Promise.reject(new Error('not json')),
+      } as unknown as Response);
+      const client = new SubiektBridgeHttpClient(BASE);
+      await expect(client.issueInvoice(sampleIssueInvoiceRequest())).rejects.toThrow(
+        'Subiekt bridge returned a server error (HTTP 502)',
+      );
+    });
+
     it('thrown error is instanceof SubiektBridgeUnreachableError (contract-suite compatibility)', async () => {
       fetchMock.mockRejectedValue(fetchError('ECONNREFUSED'));
       const client = new SubiektBridgeHttpClient(BASE);
