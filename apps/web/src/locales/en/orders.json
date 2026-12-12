@@ -207,6 +207,52 @@
     },
     "selectionCap": "Select at most {max} orders for this action.",
     "selectionCapTooltip": "Max {max} selected",
+    "sendToPacking": {
+      "cancel": "Back",
+      "close": "Close",
+      "description": "The warehouse for each is chosen the same way as for new orders. Orders already waiting for packing, already shipped, or packed in the shop's own panel are skipped.",
+      "details": {
+        "alreadyRouted": "Nothing changed",
+        "mirrored-before-routing": "It is already in your shop",
+        "no-router": "Packing in OpenLinker is off",
+        "notFound": "Order not found",
+        "order-cancelled": "Cancelled",
+        "order-not-ready": "Waiting for its products to be matched",
+        "order-shipped": "Already shipped",
+        "own-shop-order": "You pack it in the shop's own panel",
+        "routing-unknown": "Could not read the shipping rules",
+        "shipped-by-other-system": "Another system ships it",
+        "source-fulfilled": "The sales channel ships it",
+        "unknownReason": "Not sent to packing"
+      },
+      "nothingToDo": "Every selected order has already shipped. There is nothing to pack.",
+      "requestError": "Could not send the orders. Try again.",
+      "resultTitle": {
+        "one": "Sent {sent} of {n} order",
+        "other": "Sent {sent} of {n} orders"
+      },
+      "rows": {
+        "alreadyRouted": "Already waiting",
+        "failed": "Failed",
+        "held": "Waiting for a warehouse",
+        "routed": "Sent",
+        "skipped": "Skipped",
+        "waitingForStock": "Waiting for stock"
+      },
+      "shippedSkipped": "Skipped because they already shipped: {n}.",
+      "submit": {
+        "one": "Send {n} order",
+        "other": "Send {n} orders"
+      },
+      "submitting": "Sending…",
+      "takeOverHelp": "Tick only if you will not pack them in the shop. Otherwise the parcel goes out twice.",
+      "takeOverLabel": "Also take over orders your shop already has",
+      "title": {
+        "one": "Send {n} order to packing?",
+        "other": "Send {n} orders to packing?"
+      },
+      "trigger": "Send to packing ({count})"
+    },
     "tags": {
       "detailsClose": "Close",
       "detailsDescription": "{ok} updated, {failed} failed.",

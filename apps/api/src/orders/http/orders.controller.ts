@@ -254,6 +254,15 @@ import type { SyncAttemptResponseDto } from './dto/sync-attempt-response.dto';
 import { PaginatedOrdersResponseDto } from './dto/paginated-orders-response.dto';
 import { RetryOrderDestinationResponseDto } from './dto/retry-order-destination-response.dto';
 import { RetryOrderRoutingResponseDto } from './dto/retry-order-routing-response.dto';
+import {
+  SendOrderToPackingRequestDto,
+  SendOrderToPackingResultDto,
+  toSendOrderToPackingResultDto,
+} from './dto/send-order-to-packing.dto';
+import {
+  SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+  type ISendOrderToPackingService,
+} from '../application/interfaces/send-order-to-packing.service.interface';
 import { PlaceOrderHoldRequestDto } from './dto/place-order-hold-request.dto';
 import { MarkPreRolloutEraResponseDto } from './dto/mark-pre-rollout-era-response.dto';
 import { ReleaseOrderHoldRequestDto } from './dto/release-order-hold-request.dto';
@@ -497,6 +506,8 @@ export class OrdersController {
     private readonly provisioningResume: IOrderProvisioningResumeService,
     @Inject(ORDER_ROUTING_RETRY_SERVICE_TOKEN)
     private readonly routingRetry: IOrderRoutingRetryService,
+    @Inject(SEND_ORDER_TO_PACKING_SERVICE_TOKEN)
+    private readonly sendToPackingService: ISendOrderToPackingService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
     private readonly salesDocumentView: ISalesDocumentViewService,
     // #2855 — test-fixture-only writes, never called against real order data.
@@ -1282,6 +1293,35 @@ export class OrdersController {
           { orderId: internalOrderId }
         );
     }
+  }
+
+  @Roles('admin', 'operator')
+  @Post(':internalOrderId/send-to-packing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send an already-ingested order to packing (#4463)',
+    description:
+      'Re-runs the SAME fulfilment routing path order ingestion runs - the skip rules, router ' +
+      'selection and the exactly-once routing commit - for an order that never reached the pack ' +
+      'bench, typically one that arrived before packing in OpenLinker was turned on. Never mirrors ' +
+      'the order to destinations. Idempotent: an order that already has work answers ' +
+      '`already-routed`. Every modelled outcome is a 200 carrying `outcome` and, where relevant, ' +
+      '`reason`; only an unknown order is an error.',
+  })
+  @ApiResponse({ status: 200, type: SendOrderToPackingResultDto })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async sendToPacking(
+    @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: SendOrderToPackingRequestDto = {}
+  ): Promise<SendOrderToPackingResultDto> {
+    const result = await this.sendToPackingService.send(internalOrderId, {
+      takeOverFromShop: body?.takeOverFromShop === true,
+      actorUserId: user.id,
+    });
+    if (result.status === 'order-not-found') throw orderNotFound(internalOrderId);
+    return toSendOrderToPackingResultDto(internalOrderId, result);
   }
 
   @Roles('admin', 'operator')

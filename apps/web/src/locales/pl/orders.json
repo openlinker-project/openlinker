@@ -235,6 +235,58 @@
     },
     "selectionCap": "Do tej akcji zaznacz najwyżej {max} zamówień.",
     "selectionCapTooltip": "Maks. {max} zaznaczonych",
+    "sendToPacking": {
+      "cancel": "Wróć",
+      "close": "Zamknij",
+      "description": "Magazyn dla każdego zostanie wybrany tak jak dla nowych zamówień. Te, które już czekają na pakowanie, są wysłane albo pakujesz je w panelu sklepu, zostaną pominięte.",
+      "details": {
+        "alreadyRouted": "Nic nie zmieniono",
+        "mirrored-before-routing": "Jest już w Twoim sklepie",
+        "no-router": "Pakowanie w OpenLinkerze jest wyłączone",
+        "notFound": "Nie znaleziono zamówienia",
+        "order-cancelled": "Anulowane",
+        "order-not-ready": "Czeka na powiązanie produktów",
+        "order-shipped": "Już wysłane",
+        "own-shop-order": "Pakujesz je w panelu sklepu",
+        "routing-unknown": "Nie udało się odczytać reguł wysyłki",
+        "shipped-by-other-system": "Wysyła je inny system",
+        "source-fulfilled": "Wysyła je kanał sprzedaży",
+        "unknownReason": "Nie wysłano do pakowania"
+      },
+      "nothingToDo": "Wszystkie zaznaczone zamówienia są już wysłane. Nie ma czego pakować.",
+      "requestError": "Nie udało się przekazać zamówień. Spróbuj ponownie.",
+      "resultTitle": {
+        "few": "Przekazano {sent} z {n} zamówień",
+        "many": "Przekazano {sent} z {n} zamówień",
+        "one": "Przekazano {sent} z {n} zamówienia",
+        "other": "Przekazano {sent} z {n} zamówienia"
+      },
+      "rows": {
+        "alreadyRouted": "Już czekało",
+        "failed": "Nie udało się",
+        "held": "Czeka na magazyn",
+        "routed": "Przekazano",
+        "skipped": "Pominięto",
+        "waitingForStock": "Czeka na towar"
+      },
+      "shippedSkipped": "Pominięte, bo są już wysłane: {n}.",
+      "submit": {
+        "few": "Przekaż {n} zamówienia",
+        "many": "Przekaż {n} zamówień",
+        "one": "Przekaż {n} zamówienie",
+        "other": "Przekaż {n} zamówienia"
+      },
+      "submitting": "Przekazywanie…",
+      "takeOverHelp": "Zaznacz tylko, jeśli nie spakujesz ich w sklepie. Inaczej paczka wyjdzie dwa razy.",
+      "takeOverLabel": "Przejmij też zamówienia, które są już w sklepie",
+      "title": {
+        "few": "Przekazać {n} zamówienia do pakowania?",
+        "many": "Przekazać {n} zamówień do pakowania?",
+        "one": "Przekazać {n} zamówienie do pakowania?",
+        "other": "Przekazać {n} zamówienia do pakowania?"
+      },
+      "trigger": "Przekaż do pakowania ({count})"
+    },
     "tags": {
       "detailsClose": "Zamknij",
       "detailsDescription": "Zaktualizowano: {ok}, nieudane: {failed}.",

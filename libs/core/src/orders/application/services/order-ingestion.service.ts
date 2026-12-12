@@ -70,6 +70,8 @@ import type {
   OrderIngestionOptions,
   OrderIngestionResult,
   OrderImportPageResult,
+  SendOrderToPackingOptions,
+  SendOrderToPackingResult,
 } from '../interfaces/order-ingestion.service.interface';
 import {
   ORDER_SYNC_SERVICE_TOKEN,
@@ -157,6 +159,7 @@ import {
   type FulfillmentRoutingSkipReason,
 } from '../../domain/types/fulfillment-routing-eligibility.types';
 import type { OrderRecord } from '../../domain/entities/order-record.entity';
+import { orderFromReadySnapshot } from '../../domain/order-from-ready-snapshot';
 import { splitBundleLineTotal } from '@openlinker/core/sales-documents';
 import type { SalesDocumentBlockOutcome } from '@openlinker/core/sales-documents';
 import type { OrderRecordStatus } from '../../domain/types/order-record.types';
@@ -200,6 +203,13 @@ interface FulfillmentInterceptOutcome {
    * routes nothing pays no extra statement.
    */
   readonly lineAttention: AuthorityAttentionOutcome<'routing'>;
+  /**
+   * What `route()` answered, when it was called. Ingestion reads only the
+   * derived fields above; the operator "send to packing" action (#4463) reads
+   * this to tell `already-routed` apart from `routed`, which are both held with
+   * no block.
+   */
+  readonly commit?: RoutingCommitOutcome;
 }
 
 const LINE_ATTENTION_UNTOUCHED: AuthorityAttentionOutcome<'routing'> = { kind: 'indeterminate' };
@@ -1696,6 +1706,125 @@ export class OrderIngestionService implements IOrderIngestionService {
    * answers `indeterminate`, which follows today's path, stamps the hold the way
    * it was stamped before #3480, and leaves a persisted skip reason untouched.
    */
+  async sendOrderToPacking(
+    internalOrderId: string,
+    options: SendOrderToPackingOptions = {}
+  ): Promise<SendOrderToPackingResult> {
+    const record = await this.orderRecordService.getOrderRecord(internalOrderId);
+    if (record === null) return { status: 'order-not-found' };
+    if (record.isCancelled) return { status: 'refused', reason: 'order-cancelled' };
+    if (record.fulfillmentState === 'dispatched' || record.fulfillmentState === 'delivered') {
+      return { status: 'refused', reason: 'order-shipped' };
+    }
+    if (record.recordStatus !== 'ready') return { status: 'refused', reason: 'order-not-ready' };
+
+    // Routing never needs the buyer, and a PII-redacted snapshot must still route.
+    const order = orderFromReadySnapshot(record, { requireBuyer: false });
+    const connectionId = record.sourceConnectionId;
+    // The same inputs ingestion resolves the target from, read from the stored
+    // record instead of the incoming order: `syncStatus` says whether a product
+    // master already has the order, which is what keeps this from shipping it twice.
+    const fulfillmentRouting = this.memoizeFulfillmentRouting(order, connectionId);
+    const mirroredBeforeRouting = isOrderMirroredBeforeRouting(record.syncStatus);
+    // The operator's explicit take-over lifts this one guard and no other.
+    const takenOverFromShop = mirroredBeforeRouting && options.takeOverFromShop === true;
+    const target = await this.resolveRoutingTarget(
+      order.id,
+      connectionId,
+      fulfillmentRouting,
+      mirroredBeforeRouting && !takenOverFromShop,
+      isOrderFulfilledBySource(order)
+    );
+
+    switch (target.kind) {
+      case 'pass':
+        return { status: 'refused', reason: 'no-router' };
+      case 'indeterminate':
+        return { status: 'refused', reason: 'routing-unknown' };
+      case 'skip':
+        // Persisted: it is the current answer to "why is this not on the bench?".
+        await this.persistFulfillmentOutcome(order.id, {
+          held: false,
+          block: null,
+          skip: { kind: 'skipped', reason: target.reason },
+          lineAttention: LINE_ATTENTION_UNTOUCHED,
+        });
+        return { status: 'skipped', reason: target.reason };
+      case 'route':
+        break;
+      default: {
+        const unreachable: never = target;
+        throw new Error(`Unrecognised routing target: ${JSON.stringify(unreachable)}`);
+      }
+    }
+
+    if (takenOverFromShop) {
+      // A deliberate override of the guard against shipping twice: keep who did it.
+      this.logger.warn(
+        `Order ${order.id} taken over from the shop it was mirrored to, by user ` +
+          `${options.actorUserId ?? 'unknown'}: OpenLinker packs it, the shop must not.`
+      );
+    }
+
+    // OpenLinker now executes this order, so its holds must promise its units -
+    // BEFORE the intercept, for ingestion's reason: the intercept enqueues the
+    // sale decrement, and a hold created after it could outlive its own consume.
+    // Holds recorded at ingestion as `diagnostic` are promoted, and only lines
+    // that hold NOTHING get a new `published` hold: the reserve keys on the
+    // position, so a line held on a position that has since gone stale would
+    // otherwise be held twice. Both best-effort, as on ingestion.
+    // A taken-over order is already in the shop, whose own order flow lowered its
+    // stock: a published hold would subtract those units from what we promise a
+    // second time, so its holds stay as ingestion recorded them.
+    if (!takenOverFromShop) {
+      let heldLineIds: ReadonlySet<string> | null = null;
+      try {
+        const promotion = await this.reservationService.promoteToPublishedForOrder(order.id);
+        heldLineIds = new Set(promotion.heldOrderLineIds);
+      } catch (error) {
+        this.logger.warn(
+          `Could not count the holds of order ${order.id} as promised after sending it to ` +
+            `packing: ${error instanceof Error ? error.name : 'UnknownError'}`
+        );
+      }
+      // Unknown which lines already hold: reserve nothing rather than risk a double hold.
+      if (heldLineIds !== null) {
+        const known = heldLineIds;
+        await this.reserveOrderInventory(
+          order,
+          record.physicalItems.filter((item) => !known.has(item.id)),
+          connectionId,
+          fulfillmentRouting,
+          false,
+          true,
+          false
+        );
+      }
+    }
+
+    const routing = await this.interceptFulfillmentRouting(
+      order,
+      connectionId,
+      record.shippingAddressHash ?? null,
+      target,
+      record.physicalItems,
+      // Same reason as the holds: the shop already lowered its stock for this order.
+      !takenOverFromShop
+    );
+    await this.persistFulfillmentOutcome(order.id, routing);
+
+    if (routing.commit?.status === 'routed') {
+      return { status: 'routed', workIds: routing.commit.works.map((work) => work.workId) };
+    }
+    if (routing.commit?.status === 'skipped' && routing.commit.reason === 'already-routed') {
+      return { status: 'already-routed' };
+    }
+    if (routing.block !== null) return { status: 'held', block: routing.block };
+    // `route()` refusing on a cancellation it saw inside its lock: the record
+    // changed between the read above and the commit.
+    return { status: 'refused', reason: 'order-cancelled' };
+  }
+
   private async resolveRoutingTarget(
     orderId: string,
     orderSourceConnectionId: string,
@@ -1878,7 +2007,8 @@ export class OrderIngestionService implements IOrderIngestionService {
     connectionId: string,
     shippingAddressHash: string | null,
     target: RoutingTarget,
-    physicalItems: readonly Order['items'][number][]
+    physicalItems: readonly Order['items'][number][],
+    lowerMasterStock = true
   ): Promise<FulfillmentInterceptOutcome> {
     try {
       switch (target.kind) {
@@ -1961,9 +2091,15 @@ export class OrderIngestionService implements IOrderIngestionService {
       await this.enqueueRoutedDispatchJobs(order.id, outcome);
       // #3453 — a routed order is never created in the product master, so its
       // stock must be lowered there by OpenLinker. Same never-throws contract.
-      await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
+      if (lowerMasterStock) {
+        await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
+      }
 
-      return { ...this.toInterceptOutcome(order.id, outcome), skip: ROUTING_NOT_SKIPPED };
+      return {
+        ...this.toInterceptOutcome(order.id, outcome),
+        skip: ROUTING_NOT_SKIPPED,
+        commit: outcome,
+      };
     } catch (error) {
       const errorName = error instanceof Error ? error.name : 'UnknownError';
 

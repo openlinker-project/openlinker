@@ -43,6 +43,8 @@ import { SourceFulfillmentStatusService } from './application/services/source-fu
 import { SOURCE_FULFILLMENT_STATUS_SERVICE_TOKEN } from './application/interfaces/source-fulfillment-status.service.interface';
 import { OrderCancellationService } from './application/services/order-cancellation.service';
 import { ORDER_CANCELLATION_SERVICE_TOKEN } from './application/interfaces/order-cancellation.service.interface';
+import { SendOrderToPackingService } from './application/services/send-order-to-packing.service';
+import { SEND_ORDER_TO_PACKING_SERVICE_TOKEN } from './application/interfaces/send-order-to-packing.service.interface';
 import { OrderEditService } from './application/services/order-edit.service';
 import { ORDER_EDIT_SERVICE_TOKEN } from './application/interfaces/order-edit.service.interface';
 import { OrderBulkActionsController } from './http/order-bulk-actions.controller';
@@ -141,6 +143,9 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
   providers: [
     OrderCancellationService,
     { provide: ORDER_CANCELLATION_SERVICE_TOKEN, useExisting: OrderCancellationService },
+    // #4463 - composed here: it names the locations a routed order's work went to.
+    SendOrderToPackingService,
+    { provide: SEND_ORDER_TO_PACKING_SERVICE_TOKEN, useExisting: SendOrderToPackingService },
     // #3542 - composed HERE for the reason the cancel above is: it needs `shipping`.
     OrderEditService,
     { provide: ORDER_EDIT_SERVICE_TOKEN, useExisting: OrderEditService },

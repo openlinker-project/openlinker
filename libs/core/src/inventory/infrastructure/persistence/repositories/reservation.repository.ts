@@ -299,6 +299,24 @@ export class ReservationRepository implements ReservationRepositoryPort {
     }));
   }
 
+  async promoteHeldToPublished(orderRecordId: string): Promise<number> {
+    const rows = await this.translate(() =>
+      this.dataSource.transaction((manager) =>
+        this.raw<{ id: string }>(
+          manager,
+          `UPDATE "reservations"
+              SET "atpEffect" = 'published', "updatedAt" = now()
+            WHERE "orderRecordId" = $1
+              AND "status" = 'held'
+              AND "atpEffect" = 'diagnostic'
+        RETURNING "id"`,
+          [orderRecordId],
+        ),
+      ),
+    );
+    return rows.length;
+  }
+
   async listByOrderRecordId(orderRecordId: string): Promise<readonly Reservation[]> {
     const entities = await this.translate(() =>
       this.repository.find({

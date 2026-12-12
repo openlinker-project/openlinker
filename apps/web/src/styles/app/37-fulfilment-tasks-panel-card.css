@@ -981,3 +981,33 @@
   font-size: 0.875rem;
 }
 
+
+/* ── Send to packing (#4463) ──
+   An order that never reached the pack bench: the fact, why, and one action.
+   The status line under the button is always rendered (hint, wait or error),
+   so the card keeps its height while the request runs. */
+.send-to-packing {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.send-to-packing p,
+.send-to-packing__done {
+  margin: 0;
+}
+
+.send-to-packing__action {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.send-to-packing__msg {
+  min-height: 1.5em;
+  font-size: 0.8125rem;
+}
+
+.send-to-packing__msg--error {
+  color: var(--status-error);
+}

@@ -195,4 +195,19 @@ export interface ReservationRepositoryPort {
    * order. Do not use it to size a claim.
    */
   listByOrderRecordId(orderRecordId: string): Promise<readonly Reservation[]>;
+
+  /**
+   * Re-stamp an order's HELD `diagnostic` reservations as `published` (#4463)
+   * and return how many rows changed.
+   *
+   * The ONE place `atpEffect` moves after insert, and only in this direction.
+   * The stamp records who executes the order: `diagnostic` means the marketplace
+   * or another system ships it, `published` means OpenLinker does. When an
+   * operator sends an already-ingested order to packing, OpenLinker becomes the
+   * executor, so the holds recorded at ingestion under the old answer would
+   * otherwise keep promising nothing for an order OpenLinker is now packing.
+   * A single conditional UPDATE: terminal rows and rows already `published` are
+   * untouched, and a repeat changes nothing.
+   */
+  promoteHeldToPublished(orderRecordId: string): Promise<number>;
 }
