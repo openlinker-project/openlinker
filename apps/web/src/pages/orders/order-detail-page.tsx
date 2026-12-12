@@ -1309,7 +1309,11 @@ export function OrderDetailPage(): ReactElement {
                 fulfilmentOwnedIds,
               ),
             }) ? (
-              <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+              <ShippingNoticeList
+                entries={shippingNoticeRows}
+                showErrorDetail
+                retry={{ internalOrderId: order.internalOrderId }}
+              />
             ) : null
           }
           buyerEmails={<OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />}

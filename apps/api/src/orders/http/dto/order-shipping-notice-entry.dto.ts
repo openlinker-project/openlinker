@@ -46,6 +46,14 @@ export class OrderShippingNoticeEntryDto {
   errorDetail?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Only on `rejected`: the HTTP status when the channel refused access (401 or 403), read ' +
+      'from the stored answer. Returned to every role, unlike `errorDetail`, so the page can say ' +
+      'the channel refused access without showing the platform text (#4464).',
+  })
+  accessDeniedStatus?: number;
+
+  @ApiPropertyOptional({
     enum: OrderWritebackWarningValues,
     description:
       'Only on `ok`: the channel took the notice but still lacks part of it. carrier-not-mapped = the ' +

@@ -105,6 +105,7 @@ describe('ShipmentStatusSyncService', () => {
       claimWaybillRelay: jest.fn().mockResolvedValue(true),
       releaseWaybillRelay: jest.fn().mockResolvedValue(undefined),
       giveUpWaybillRelay: jest.fn().mockResolvedValue(undefined),
+      reopenGivenUpWaybillRelay: jest.fn().mockResolvedValue(false),
       clearWaybillRelayFailures: jest.fn().mockResolvedValue(undefined),
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
@@ -608,6 +609,7 @@ describe('ShipmentStatusSyncService', () => {
           trackingNumber: 'NEW456',
           carrier: { platformType: 'inpost' },
         },
+        recordShippingNotice: true,
       });
       expect(shipments.update).toHaveBeenCalledWith(
         s.id,

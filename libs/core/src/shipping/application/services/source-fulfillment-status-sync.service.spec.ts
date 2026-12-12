@@ -190,6 +190,7 @@ describe('SourceFulfillmentStatusSyncService', () => {
         internalOrderId: ORDER,
         originConnectionId: SHOPER,
         event: { type: 'dispatched', trackingNumber: 'TP-3RD-PARTY-1', carrier: undefined },
+        recordShippingNotice: true,
       });
       expect(shipments.clearWaybillRelayFailures).toHaveBeenCalledWith('ol_shipment_src');
     });

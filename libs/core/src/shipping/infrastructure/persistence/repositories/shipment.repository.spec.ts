@@ -11,8 +11,17 @@
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, IsNull, MoreThan, Not, type Repository, type UpdateResult } from 'typeorm';
+import {
+  In,
+  IsNull,
+  MoreThan,
+  MoreThanOrEqual,
+  Not,
+  type Repository,
+  type UpdateResult,
+} from 'typeorm';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../application/types/shipment-status-sync.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import { TerminalShipmentStatusValues } from '../../../domain/types/shipment-status.types';
 import { ShipmentOrmEntity } from '../entities/shipment.orm-entity';
@@ -651,6 +660,41 @@ describe('ShipmentRepository', () => {
       expect(sql).not.toContain('"waybillRelayedAt"');
       expect(sql).toContain('"waybillRelayFailureCount" = "waybillRelayFailureCount" + 1');
       expect(params).toEqual([ID, failedAt, 'rejected', '00000000-0000-0000-0000-0000000000aa']);
+    });
+
+    it('should reopen only a claim whose failure count reached the give-up bound (#4464)', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+
+      await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(true);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        {
+          id: ID,
+          waybillRelayedAt: Not(IsNull()),
+          waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
+        },
+        { waybillRelayedAt: null },
+      );
+    });
+
+    it('should not reopen a claimed relay whose count is below the bound (#4464)', async () => {
+      // A relay IN FLIGHT after earlier failures holds the claim with a count
+      // below the bound (the claim does not reset it). `> 0` would match it and
+      // release a live claim; the bound matches zero rows instead.
+      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+
+      await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(false);
+
+      expect(ormRepository.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ waybillRelayFailureCount: MoreThan(0) }),
+        expect.anything(),
+      );
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
+        }),
+        { waybillRelayedAt: null },
+      );
     });
 
     it('should clear the failure history only when a run is in progress', async () => {
