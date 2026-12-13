@@ -326,11 +326,17 @@ export function TriggerSyncDialog({
       const single = copy.singleOrder;
       onOpenChange(false);
       showToast({
-        tone: 'success',
-        title: interpolate(updated ? single.toastUpdateTitle : single.toastAddTitle, {
-          platform: platformName,
-        }),
-        description: updated ? single.toastUpdateBody : single.toastAddBody,
+        tone: result.alreadyQueued ? 'info' : 'success',
+        title: result.alreadyQueued
+          ? single.toastAlreadyQueuedTitle
+          : interpolate(updated ? single.toastUpdateTitle : single.toastAddTitle, {
+              platform: platformName,
+            }),
+        description: result.alreadyQueued
+          ? single.toastAlreadyQueuedBody
+          : updated
+            ? single.toastUpdateBody
+            : single.toastAddBody,
         action: {
           label: copy.toast.viewJob,
           onClick: () =>

@@ -120,7 +120,7 @@ export class SourceOrderFetchService implements ISourceOrderFetchService {
     // is not swallowed by a job that ran long ago.
     const bucket = Math.floor(Date.now() / MANUAL_FETCH_DEDUPE_WINDOW_MS);
     const idempotencyKey = `manual:${connectionId}:order:${resolved.externalOrderId}:${bucket}`;
-    const { jobId } = await this.jobEnqueue.enqueueJob({
+    const { jobId, isExisting } = await this.jobEnqueue.enqueueJob({
       jobType: ORDER_SYNC_JOB_TYPE,
       connectionId,
       payload: { schemaVersion: 1, externalOrderId: resolved.externalOrderId },
@@ -130,7 +130,8 @@ export class SourceOrderFetchService implements ISourceOrderFetchService {
 
     this.logger.log(
       `Operator fetch queued: connection=${connectionId} externalOrderId=${resolved.externalOrderId} ` +
-        `resolvedFrom=${resolved.resolvedFrom} existing=${internalOrderId !== null} job=${jobId}`
+        `resolvedFrom=${resolved.resolvedFrom} existing=${internalOrderId !== null} job=${jobId} ` +
+        `alreadyQueued=${isExisting}`
     );
     return {
       externalOrderId: resolved.externalOrderId,
@@ -138,6 +139,7 @@ export class SourceOrderFetchService implements ISourceOrderFetchService {
       jobId,
       idempotencyKey,
       internalOrderId,
+      alreadyQueued: isExisting,
     };
   }
 

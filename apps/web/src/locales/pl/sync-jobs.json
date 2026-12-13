@@ -366,6 +366,8 @@
       },
       "toastAddBody": "Za chwilę pojawi się na liście zamówień.",
       "toastAddTitle": "Dodajemy zamówienie z {platform}",
+      "toastAlreadyQueuedBody": "Nic nowego nie trafiło do kolejki. Otwórz zadanie, żeby zobaczyć wynik, albo spróbuj za minutę.",
+      "toastAlreadyQueuedTitle": "To zamówienie pobieraliśmy przed chwilą",
       "toastUpdateBody": "Jest już w OpenLinker, kopia nie powstanie.",
       "toastUpdateTitle": "Aktualizujemy zamówienie z {platform}",
       "totalLabel": {

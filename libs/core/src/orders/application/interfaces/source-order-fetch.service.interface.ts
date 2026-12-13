@@ -60,6 +60,11 @@ export interface SourceOrderSyncResult {
   idempotencyKey: string;
   /** Set when the order already exists in OpenLinker (the job updates it). */
   internalOrderId: string | null;
+  /**
+   * A fetch of this order was already queued in the same minute, so nothing new
+   * was queued: the earlier job is the one `idempotencyKey` resolves.
+   */
+  alreadyQueued: boolean;
 }
 
 export interface ISourceOrderFetchService {

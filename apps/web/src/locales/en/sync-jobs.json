@@ -362,6 +362,8 @@
       },
       "toastAddBody": "It will appear on the orders list in a moment.",
       "toastAddTitle": "Adding the order from {platform}",
+      "toastAlreadyQueuedBody": "Nothing new was queued. Open the job to see how it went, or try again in a minute.",
+      "toastAlreadyQueuedTitle": "This order was fetched a moment ago",
       "toastUpdateBody": "It is already in OpenLinker; no copy is made.",
       "toastUpdateTitle": "Updating the order from {platform}",
       "totalLabel": {

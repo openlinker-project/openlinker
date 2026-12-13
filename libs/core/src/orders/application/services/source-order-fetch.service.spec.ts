@@ -171,6 +171,16 @@ describe('SourceOrderFetchService', () => {
         expect(first.idempotencyKey).toMatch(new RegExp(`^manual:${CONNECTION}:order:${ORDER_ID}:\\d+$`));
         expect(second.idempotencyKey).toBe(first.idempotencyKey);
         expect(first).toMatchObject({ jobId: 'stream-1', externalOrderId: ORDER_ID, internalOrderId: null });
+        expect(first.alreadyQueued).toBe(false);
+      });
+
+      it('should report that nothing new was queued when the minute key already exists (#4541 review)', async () => {
+        const { service, jobEnqueue } = setup();
+        jobEnqueue.enqueueJob.mockResolvedValue({ jobId: 'stream-1', isExisting: true });
+
+        await expect(service.requestSync(CONNECTION, ORDER_ID)).resolves.toMatchObject({
+          alreadyQueued: true,
+        });
       });
 
       it('should use a new manual key once the minute has passed, so a later fetch is not swallowed', async () => {

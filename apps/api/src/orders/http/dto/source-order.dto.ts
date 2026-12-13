@@ -123,6 +123,12 @@ export class SourceOrderSyncResponseDto {
     description: 'Set when the order already exists in OpenLinker; the job updates it.',
   })
   internalOrderId!: string | null;
+
+  @ApiProperty({
+    description:
+      'A fetch of this order was already queued in the same minute, so nothing new was queued.',
+  })
+  alreadyQueued!: boolean;
 }
 
 export function toSourceOrderPreviewDto(preview: SourceOrderPreview): SourceOrderPreviewResponseDto {

@@ -77,6 +77,8 @@ export interface SourceOrderSyncResult {
   jobId: string;
   idempotencyKey: string;
   internalOrderId: string | null;
+  /** A fetch of this order was already queued in the same minute; nothing new was queued. */
+  alreadyQueued: boolean;
 }
 
 export interface SyncJobsApi {

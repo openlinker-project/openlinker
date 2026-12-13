@@ -614,6 +614,7 @@ describe('TriggerSyncDialog', () => {
         jobId: '1796684533271-0',
         idempotencyKey: `manual:${source.id}:order:${ORDER_ID}:29967210`,
         internalOrderId: null,
+        alreadyQueued: false,
       });
       const previewSourceOrder = vi.fn().mockResolvedValue(preview());
       const { onOpenChange } = renderOneOrder({ previewSourceOrder, fetchSourceOrder });
@@ -632,6 +633,26 @@ describe('TriggerSyncDialog', () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
       expect(getToastTitle(/adding the order from/i)).toBeInTheDocument();
       expect(getToastDescription(/it will appear on the orders list in a moment/i)).toBeInTheDocument();
+    });
+
+    it('should say nothing new was queued when the same order was fetched a moment ago', async () => {
+      const fetchSourceOrder = vi.fn().mockResolvedValue({
+        externalOrderId: ORDER_ID,
+        resolvedFrom: 'order-id',
+        jobId: '1796684533271-0',
+        idempotencyKey: `manual:${source.id}:order:${ORDER_ID}:29967210`,
+        internalOrderId: null,
+        alreadyQueued: true,
+      });
+      const previewSourceOrder = vi.fn().mockResolvedValue(preview());
+      const { onOpenChange } = renderOneOrder({ previewSourceOrder, fetchSourceOrder });
+      await screen.findByText('Not in OpenLinker yet. We will fetch it and add it.');
+
+      fireEvent.click(screen.getByRole('button', { name: /^fetch order$/i }));
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(getToastTitle(/this order was fetched a moment ago/i)).toBeInTheDocument();
+      expect(getToastDescription(/nothing new was queued/i)).toBeInTheDocument();
     });
 
     it('should say the source has no such order and keep the button off', async () => {

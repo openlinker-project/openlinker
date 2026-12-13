@@ -46,6 +46,7 @@ function setup(): {
       jobId: 'stream-1',
       idempotencyKey: `manual:${CONNECTION}:order:${ORDER_ID}:x`,
       internalOrderId: null,
+      alreadyQueued: false,
     }),
   };
   return { service, controller: new SourceOrdersController(service) };
