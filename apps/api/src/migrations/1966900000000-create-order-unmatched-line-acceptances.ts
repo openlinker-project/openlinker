@@ -13,8 +13,8 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateOrderUnmatchedLineAcceptances1966700000000 implements MigrationInterface {
-  name = 'CreateOrderUnmatchedLineAcceptances1966700000000';
+export class CreateOrderUnmatchedLineAcceptances1966900000000 implements MigrationInterface {
+  name = 'CreateOrderUnmatchedLineAcceptances1966900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
