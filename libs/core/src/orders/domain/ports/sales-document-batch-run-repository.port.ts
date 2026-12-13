@@ -95,6 +95,12 @@ export interface SalesDocumentBatchRunRepositoryPort {
   /** Queued orders per document kind. */
   countQueue(connectionId: string): Promise<Record<string, number>>;
 
+  /**
+   * {@link countQueue} summed over kinds, for every connection at once (#4552).
+   * Connections with nothing queued are absent; largest queue first.
+   */
+  countQueueByConnection(): Promise<Array<{ connectionId: string; waiting: number }>>;
+
   /** Order number and buyer per order, for a run's rows. Unknown ids are absent. */
   findOrderLabels(orderIds: readonly string[]): Promise<Map<string, OrderLabel>>;
 }

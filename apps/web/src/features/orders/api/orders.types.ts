@@ -1347,6 +1347,32 @@ export interface OrderSlaSummary {
 }
 
 /**
+ * Window for `GET /orders/pipeline-summary` (#4552). ISO instants; pass the
+ * operator's local day. Both omitted means the server's current UTC day.
+ */
+export interface OrderPipelineSummaryFilters {
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Start page order pipeline from `GET /orders/pipeline-summary` (#4552).
+ * Mirrors `OrderPipelineSummaryResponseDto` (BE). The six steps count orders
+ * placed in the window and are mutually exclusive but not a partition;
+ * `dueToday` counts unshipped orders whose ship-by deadline falls in the
+ * window, whatever their placement date.
+ */
+export interface OrderPipelineSummary {
+  new: number;
+  toPack: number;
+  packed: number;
+  shipped: number;
+  delivered: number;
+  failed: number;
+  dueToday: number;
+}
+
+/**
  * Scope filters for the health-summary count (#929) — source/customer/date
  * subset only. Intentionally excludes `health` so the aggregate can't be
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
