@@ -86,6 +86,14 @@ export interface ISyncJobsService {
   ): Promise<number>;
 
   /**
+   * Discard a connection's queued jobs of the given types (#4460) - the
+   * cross-context seam for "this capability was switched off".
+   *
+   * @returns Number of jobs discarded.
+   */
+  discardQueuedJobs(connectionId: string, jobTypes: readonly JobType[]): Promise<number>;
+
+  /**
    * Find the most recently succeeded job for a connection + job type,
    * ordered by completion time (`updatedAt`) — the cross-context read seam
    * for "when did this connection last successfully run job X" (#1982,

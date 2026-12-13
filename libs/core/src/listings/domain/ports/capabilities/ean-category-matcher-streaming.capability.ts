@@ -40,7 +40,7 @@ export interface EanCategoryMatcherStreaming {
    * Same per-item semantics as `EanCategoryMatcher.resolveCategoriesForBatchByEan`:
    * - Variants without an EAN (`null`, empty, whitespace-only) yield
    *   `{ kind: 'no-ean' }` and never produce an HTTP call.
-   * - Per-EAN HTTP failures collapse to `{ kind: 'no-match' }` (no-throw
+   * - Per-EAN HTTP failures yield `{ kind: 'unavailable' }` (#4462; no-throw
    *   contract, mirrors #431); the stream never aborts on per-item failure.
    * - Every input item is yielded exactly once, in whatever order results
    *   settle - a consumer keys on `variantId`, never on position.

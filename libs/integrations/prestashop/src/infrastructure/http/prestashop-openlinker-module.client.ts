@@ -134,6 +134,68 @@ function bodySnippet(body: string): string {
   return formatBodyForLog(capped);
 }
 
+/** How long the reachability probe waits for the module before giving up. */
+const MODULE_PROBE_TIMEOUT_MS = 5000;
+
+/** What {@link probeOpenLinkerModule} found: whether the module answered, and the URL it asked. */
+export interface OpenLinkerModuleProbeResult {
+  readonly reachable: boolean;
+  readonly url: string;
+  /** HTTP status of the probe, when a response arrived. */
+  readonly status?: number;
+  /** Short reason the module was not recognised, for the operator's log line. */
+  readonly detail?: string;
+}
+
+/**
+ * Ask whether the OpenLinker module answers at `baseUrl`, without side effects.
+ *
+ * Sends a plain GET to the `importorder` endpoint. The module rejects any
+ * non-POST before reading a body or the secret, answering 405 with its JSON
+ * envelope (`error: 'method-not-allowed'`), so this creates nothing, needs no
+ * signature and proves the exact URL orders are sent to. Anything else - a
+ * network failure, a shop 404 page, a tunnel error page - means orders would
+ * not reach the shop.
+ */
+export async function probeOpenLinkerModule(
+  baseUrl: string,
+  fetchImpl: FetchLike
+): Promise<OpenLinkerModuleProbeResult> {
+  const url = baseUrl.replace(/\/$/, '') + IMPORTORDER_PATH;
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'GET',
+      signal: AbortSignal.timeout(MODULE_PROBE_TIMEOUT_MS),
+    });
+  } catch (err) {
+    return {
+      reachable: false,
+      url,
+      detail: `network: ${err instanceof Error ? err.message : 'unknown'}`,
+    };
+  }
+
+  let envelope: Record<string, unknown> | null = null;
+  try {
+    envelope = parseEnvelope(await response.text());
+  } catch {
+    envelope = null;
+  }
+  if (response.status === 405 && envelope?.error === 'method-not-allowed') {
+    return { reachable: true, url, status: response.status };
+  }
+  return {
+    reachable: false,
+    url,
+    status: response.status,
+    detail:
+      envelope === null
+        ? `http-${response.status}, not the module's JSON`
+        : `http-${response.status}`,
+  };
+}
+
 /**
  * Per-connection record of what the shop's module last said it supports.
  *

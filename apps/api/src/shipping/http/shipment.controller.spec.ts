@@ -90,6 +90,11 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.waybillRelayFailure ?? null,
     // #3506 delivered-relay bookkeeping — nothing owed by default.
     overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
+    overrides.voidInDoubtAt ?? null,
+    overrides.parcel ?? null,
+    overrides.serviceCode ?? null,
+    overrides.cod ?? null,
+    overrides.providerFieldErrors ?? null,
   );
 }
 
@@ -418,6 +423,20 @@ describe('ShipmentController', () => {
   });
 
   describe('errorMessage redaction (#1826)', () => {
+    it('should return the carrier field errors to a writer and hide them from a viewer (#4462)', async () => {
+      const fieldErrors = { 'custom_attributes.target_point': ['does_not_exist'] };
+      query.list.mockResolvedValue({
+        items: [makeShipment({ status: 'failed', errorMessage: 'validation errors', providerFieldErrors: fieldErrors })],
+        total: 1,
+      });
+
+      const asAdmin = await controller.list({}, ADMIN_USER);
+      const asViewer = await controller.list({}, VIEWER_USER);
+
+      expect(asAdmin.items[0].providerFieldErrors).toEqual(fieldErrors);
+      expect(asViewer.items[0].providerFieldErrors).toBeNull();
+    });
+
     it('should return the raw errorMessage on GET /shipments for an admin/operator session', async () => {
       query.list.mockResolvedValue({
         items: [

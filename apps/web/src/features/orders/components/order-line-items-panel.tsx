@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom';
 import { AbsentValue, Button, DataTable, EmptyState, Infotip, StatusBadge } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { OrderLineItemIdentity } from './order-line-item-identity';
+import { isUnmatchedProductId } from '../lib/unmatched-product-id';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import {
   interpolate,
@@ -157,7 +158,7 @@ export function OrderLineItemsPanel({
           imageSrc={item.imageUrl}
           placeholderName={item.name ?? item.sku ?? item.productId ?? item.id}
           onOpen={
-            item.productId && onOpenProduct
+            item.productId && onOpenProduct && !isUnmatchedProductId(item.productId)
               ? () => {
                   onOpenProduct(item.productId as string);
                 }
@@ -165,7 +166,16 @@ export function OrderLineItemsPanel({
           }
           extra={
             <>
-              {lineExtra?.(item)}
+              {/* The order's own unmatched-line badge (#4461) replaces the plain
+                  "not in catalogue" note, so a line never carries both. */}
+              {lineExtra?.(item) ??
+                (isUnmatchedProductId(item.productId) ? (
+                  <span className="order-line-item__catalogue-note" title={copy.notInCatalogue.hint}>
+                    <StatusBadge tone="neutral" compact>
+                      {copy.notInCatalogue.label}
+                    </StatusBadge>
+                  </span>
+                ) : null)}
               {bundleByLine.has(item.id) ? (
                 <BundleLineNotes
                   bundle={bundleByLine.get(item.id) as OrderBundleLine}

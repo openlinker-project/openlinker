@@ -53,5 +53,10 @@ export type {
   FiscalRegistrationProgressView,
 } from './application/services/fiscal-registration.service.interface';
 export { FiscalRegistrationService } from './application/services/fiscal-registration.service';
+export type {
+  IFiscalInDoubtReconcileService,
+  FiscalInDoubtReconcileOptions,
+  FiscalInDoubtReconcileResult,
+} from './application/services/fiscal-in-doubt-reconcile.service.interface';
 export * from './fiscalization.tokens';
 export { FiscalizationModule } from './fiscalization.module';

@@ -207,7 +207,7 @@ describe('resolveCategoriesForBatchByEan', () => {
     expect(httpClient.get).not.toHaveBeenCalled();
   });
 
-  it('case 8 — HTTP failure: item becomes no-match, batch continues, NOT cached', async () => {
+  it('case 8 — HTTP failure: item becomes unavailable, batch continues, NOT cached', async () => {
     httpClient.get
       .mockRejectedValueOnce(new AllegroApiException('Allegro 5xx', 500, 'oops'))
       .mockResolvedValueOnce({
@@ -223,7 +223,7 @@ describe('resolveCategoriesForBatchByEan', () => {
       ],
     });
 
-    expect(result.get('v1')).toEqual({ kind: 'no-match' });
+    expect(result.get('v1')).toEqual({ kind: 'unavailable' });
     expect(result.get('v2')).toEqual({
       kind: 'matched',
       allegroCategoryId: 'cat-B',
@@ -236,6 +236,30 @@ describe('resolveCategoriesForBatchByEan', () => {
       expect.objectContaining({ kind: 'matched' }),
       24 * 60 * 60,
     );
+  });
+
+  it('case 8b — timeout: reports unavailable, never no-match, and caches nothing (#4462)', async () => {
+    const timeout = new Error('The operation was aborted due to timeout');
+    timeout.name = 'TimeoutError';
+    httpClient.get.mockRejectedValue(timeout);
+
+    const result = await resolveCategoriesForBatchByEan(httpClient, cache, CONNECTION_ID, {
+      items: [{ variantId: 'v1', ean: '5901111111111' }],
+    });
+
+    // "Not in the catalogue" would be false: Allegro never answered.
+    expect(result.get('v1')).toEqual({ kind: 'unavailable' });
+    expect(cache.set).not.toHaveBeenCalled();
+  });
+
+  it('case 8c — successful empty answer stays no-match, not unavailable (#4462)', async () => {
+    httpClient.get.mockResolvedValue({ data: { products: [] }, status: 200, headers: {} });
+
+    const result = await resolveCategoriesForBatchByEan(httpClient, cache, CONNECTION_ID, {
+      items: [{ variantId: 'v1', ean: '5901111111111' }],
+    });
+
+    expect(result.get('v1')).toEqual({ kind: 'no-match' });
   });
 
   it('case 9 — malformed response: missing products array → no-match, no crash', async () => {
@@ -548,7 +572,7 @@ describe('streamCategoriesForBatchByEan (#2208)', () => {
     expect(cache.set).not.toHaveBeenCalled();
   });
 
-  it('yields no-match on a per-item HTTP failure, keeps streaming, and caches nothing for it', async () => {
+  it('yields unavailable on a per-item HTTP failure, keeps streaming, and caches nothing for it', async () => {
     const gates = gateCallsByPhrase();
     const stream = streamCategoriesForBatchByEan(httpClient, cache, CONNECTION_ID, {
       items: [
@@ -563,7 +587,7 @@ describe('streamCategoriesForBatchByEan (#2208)', () => {
 
     await expect(first).resolves.toEqual({
       done: false,
-      value: { variantId: 'v1', result: { kind: 'no-match' } },
+      value: { variantId: 'v1', result: { kind: 'unavailable' } },
     });
 
     gates.settle('5902222222222', [
