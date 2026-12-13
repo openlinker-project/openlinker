@@ -94,6 +94,9 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.parcel ?? null,
     overrides.serviceCode ?? null,
     overrides.cod ?? null,
+    overrides.labelReason ?? null,
+    overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
     overrides.providerFieldErrors ?? null,
   );
 }

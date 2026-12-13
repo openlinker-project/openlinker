@@ -48,6 +48,7 @@ import type {
   ShipmentPagination,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
+import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
 import type {
   DeliveredRelayState,
   FindDeliveredRelayPendingOptions,
@@ -122,14 +123,19 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     orderId: string,
     direction: ShipmentDirection,
   ): Promise<Shipment | null> {
-    const entity = await this.repository.findOne({
+    // #4467: a superseded label no longer counts for the order, and a second
+    // parcel is never the order's label while a label the channel knows is live.
+    // An order has a handful of rows, so the preference is applied here.
+    const entities = await this.repository.find({
       where: {
         orderId,
         direction,
         status: Not(In([...TerminalShipmentStatusValues])),
+        supersededAt: IsNull(),
       },
       order: { createdAt: 'DESC' },
     });
+    const entity = entities.find((e) => e.labelReason !== 'second-parcel') ?? entities[0];
     return entity ? this.toDomain(entity) : null;
   }
 
@@ -436,6 +442,11 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // `save` would simply write NULL on every row, silently. That is why the
     // spec asserts the PERSISTED value rather than the call argument.
     entity.fulfillmentWorkId = input.fulfillmentWorkId ?? null;
+    // #4467: assigned explicitly for the same reason as `fulfillmentWorkId` -
+    // a fully-populated `save` would otherwise write NULL with no complaint.
+    entity.labelReason = input.labelReason ?? null;
+    entity.replacesShipmentId = input.replacesShipmentId ?? null;
+    entity.supersededAt = null;
     // No relay failures at birth (#2073). The count is assigned EXPLICITLY
     // rather than left to the column default: `save` on a fully-populated
     // entity would otherwise emit `DEFAULT` for it, making the insert depend on
@@ -524,6 +535,11 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.labelReason !== undefined) payload.labelReason = patch.labelReason;
+    if (patch.replacesShipmentId !== undefined) {
+      payload.replacesShipmentId = patch.replacesShipmentId;
+    }
+    if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
     if (patch.providerFieldErrors !== undefined) {
       payload.providerFieldErrors = patch.providerFieldErrors;
     }
@@ -562,6 +578,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toParcelRecord(entity),
       entity.serviceCode ?? null,
       this.toCod(entity),
+      isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
+      entity.replacesShipmentId ?? null,
+      entity.supersededAt ?? null,
       entity.providerFieldErrors ?? null,
     );
   }

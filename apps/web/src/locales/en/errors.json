@@ -1,5 +1,6 @@
 {
   "codes": {
+    "ADDITIONAL_LABEL_REFUSED": "This label cannot be added. Nothing was cancelled or bought.",
     "ADDRESS_EDIT_NEEDS_PII_STORAGE": "Addresses cannot be edited because this installation does not store customer data.",
     "AI_COMPLETION_FAILED": "The AI provider could not complete the request.",
     "AI_PROVIDER_KEY_MISSING": "Add an API key for {provider} before activating it.",
@@ -299,6 +300,7 @@
     "REGISTRATION_IDENTIFIER_TAKEN": "An account cannot be created with these details.",
     "REGISTRATION_RATE_LIMITED": "Too many registration attempts. Try again later.",
     "REMEDIATION_RUN_NOT_FOUND": "This repair run no longer exists.",
+    "REPLACEMENT_CANCEL_FAILED": "The carrier did not cancel the old label, so no new one was bought. The old label is still valid.",
     "REPORTING_CURRENCY_INVALID": "{currency} is not a valid currency code.",
     "REPORTING_CURRENCY_UNSUPPORTED": "{currency} cannot be used for reporting. Supported currencies: {supportedCurrencies}.",
     "RETURN_AUTHORIZE_REFUSED": "This return cannot be accepted.",

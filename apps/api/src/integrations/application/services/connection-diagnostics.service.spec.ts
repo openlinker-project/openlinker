@@ -283,11 +283,15 @@ describe('ConnectionDiagnosticsService', () => {
     const before = Date.now();
 
     const history = await subject.getJobHistory(CONNECTION_ID, { result: 'error', limit: 10, offset: 20 });
+    const after = Date.now();
 
     expect(connectionService.get).toHaveBeenCalledWith(CONNECTION_ID);
     const [, filter] = syncJobRepository.findConnectionHistory.mock.calls[0];
     expect(filter).toMatchObject({ result: 'error', limit: 10, offset: 20 });
-    expect(before - filter.since.getTime()).toBeGreaterThanOrEqual(7 * 24 * 3600 * 1000);
+    // The window is taken from the clock during the call, so it sits between the two readings.
+    const week = 7 * 24 * 3600 * 1000;
+    expect(filter.since.getTime()).toBeGreaterThanOrEqual(before - week);
+    expect(filter.since.getTime()).toBeLessThanOrEqual(after - week);
     expect(history.page).toBe(page);
   });
 

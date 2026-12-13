@@ -70,6 +70,7 @@ import type {
 } from '../types/shipment-dispatch-notification.types';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
+import { relaysToParticipants } from '../../domain/types/shipment-label-reason.types';
 import { SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 import { resolveCarrierHint } from './resolve-carrier-hint';
 
@@ -115,6 +116,17 @@ export class ShipmentDispatchNotificationService
     // Status-gate: at-most-once notify (and at-most-once source waybill-attach).
     if (shipment.status !== SHIPMENT_STATUS.Generated) {
       return { shipmentId: shipment.id, outcome: 'skipped-not-generated', source: 'absent', destinations: [] };
+    }
+
+    // #4467: a second parcel moves to `dispatched` without telling anyone. The
+    // channel keeps the first parcel's number; a second "dispatched" would
+    // overwrite it or repeat a status the channel already has.
+    if (!relaysToParticipants(shipment)) {
+      await this.shipments.update(shipment.id, {
+        status: SHIPMENT_STATUS.Dispatched,
+        dispatchedAt: new Date(),
+      });
+      return { shipmentId: shipment.id, outcome: 'notified', source: 'absent', destinations: [] };
     }
 
     const record = await this.orderRecords.getOrderRecord(shipment.orderId);
