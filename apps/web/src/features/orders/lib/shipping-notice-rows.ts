@@ -34,6 +34,7 @@ export interface ShippingNoticeRow {
   state: ShippingNoticeRowState | null;
   at?: string;
   errorDetail?: string;
+  accessDeniedStatus?: number;
   warning?: ShippingNoticeWarning;
 }
 
@@ -52,6 +53,7 @@ export function buildShippingNoticeRows(input: {
         state: entry.state === 'pending' && !isLivePending(entry, now) ? 'stale' : entry.state,
         at: entry.at,
         ...(entry.errorDetail ? { errorDetail: entry.errorDetail } : {}),
+        ...(entry.accessDeniedStatus ? { accessDeniedStatus: entry.accessDeniedStatus } : {}),
         ...(entry.warning ? { warning: entry.warning } : {}),
       })
     );

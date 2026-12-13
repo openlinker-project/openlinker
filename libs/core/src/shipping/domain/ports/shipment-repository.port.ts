@@ -274,6 +274,30 @@ export interface ShipmentRepositoryPort {
   giveUpWaybillRelay(id: string, failure: RecordWaybillRelayFailureInput): Promise<void>;
 
   /**
+   * Release a claim that {@link giveUpWaybillRelay} kept, for an operator who
+   * asked to send the number again (#4464). Only a claim whose failure count
+   * has reached the give-up bound (`WAYBILL_RELAY_MAX_FAILURES`) qualifies. A
+   * plain "claimed with failures" test is NOT enough: the claim does not reset
+   * the count, so a relay in flight after earlier failures matches it, and
+   * releasing that live claim would send the number a second time, concurrently.
+   * The bound is not enough on its own either, because the reopen keeps the
+   * count at the bound: the claim must also be older than the last failure.
+   * Only a give-up stamps a failure after its own claim, so a retry still in
+   * flight, or one that succeeded, never qualifies.
+   *
+   * The failure count is left as it is, so the retry is ONE attempt: a further
+   * failure reaches the give-up bound again and keeps the claim again.
+   *
+   * The relay is all-or-nothing per shipment (#861), so a reopened relay
+   * re-notifies EVERY participant, including the ones that already applied the
+   * dispatch, and every operator click repeats that. Read it as "the shipment's
+   * relay is retried once per click", not "a landed number is never re-sent".
+   *
+   * @returns `true` when the claim was released.
+   */
+  reopenGivenUpWaybillRelay(id: string): Promise<boolean>;
+
+  /**
    * Clear the failure history after a SUCCESSFUL relay (#2073) - the reset that
    * keeps the escalation from becoming an alarm that never goes off.
    *

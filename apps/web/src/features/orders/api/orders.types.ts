@@ -1761,6 +1761,8 @@ export interface OrderShippingNoticeEntry {
   at: string;
   /** Platform error text; the server sends it to admins only. */
   errorDetail?: string;
+  /** `rejected` only: 401/403 when the channel refused access; sent to every role (#4464). */
+  accessDeniedStatus?: number;
   /** `ok` only: the channel took the notice but still lacks part of it (#4448). */
   warning?: ShippingNoticeWarning;
 }
@@ -1777,6 +1779,12 @@ export interface OrderPaymentWritebackEntry {
   detail: string | null;
   /** The shop still shows the order unpaid and OpenLinker gave up. */
   problem: boolean;
+}
+
+/** `POST /shipments/orders/:orderId/retry-tracking` (#4464). */
+export interface RetryShippingNoticeTrackingResult {
+  /** Shipments sent again; empty when no relay was owed. The answers land in `shippingNotice`. */
+  retried: Array<{ shipmentId: string; path: 'tracking-poll' | 'waybill' }>;
 }
 
 export interface PaymentWritebackRetryResult {

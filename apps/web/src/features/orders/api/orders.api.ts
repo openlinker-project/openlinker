@@ -19,6 +19,7 @@ import type {
   RetryOrderRoutingResult,
   PaymentWritebackRetryResult,
   PaymentWritebackHandledResult,
+  RetryShippingNoticeTrackingResult,
   OrderHealthSummary,
   OrderHealthSummaryFilters,
   OrderSlaSummary,
@@ -93,6 +94,8 @@ export interface OrdersApi {
    * outcome shows on the order itself. 409 carries a `code` naming why not.
    */
   retryRouting: (internalOrderId: string) => Promise<RetryOrderRoutingResult>;
+  /** Send the order's tracking number again to the channels that did not take it (#4464). */
+  retryShippingNoticeTracking: (internalOrderId: string) => Promise<RetryShippingNoticeTrackingResult>;
   /** Queue the payment writes again for these orders (#3963). */
   retryPaymentWriteback: (internalOrderIds: string[]) => Promise<PaymentWritebackRetryResult>;
   /** The operator updated the payment in the shop by hand (#3963). */
@@ -413,6 +416,12 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
     retryDestination(internalOrderId, destinationConnectionId): Promise<RetryOrderDestinationResult> {
       return request<RetryOrderDestinationResult>(
         `/orders/${encodeURIComponent(internalOrderId)}/destinations/${encodeURIComponent(destinationConnectionId)}/retry`,
+        { method: 'POST' },
+      );
+    },
+    retryShippingNoticeTracking(internalOrderId): Promise<RetryShippingNoticeTrackingResult> {
+      return request<RetryShippingNoticeTrackingResult>(
+        `/shipments/orders/${encodeURIComponent(internalOrderId)}/retry-tracking`,
         { method: 'POST' },
       );
     },

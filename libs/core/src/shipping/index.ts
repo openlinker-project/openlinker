@@ -273,6 +273,15 @@ export type {
 // service is injected via SHIPMENT_STATUS_SYNC_SERVICE_TOKEN. The cursor-based
 // worker handler drives it the same way OfferStatusSync (#816) drives its service.
 export type { IShipmentStatusSyncService } from './application/interfaces/shipment-status-sync.service.interface';
+
+// Application - operator retry of a waybill relay that did not land (#4464).
+// Interface + result types only; injected via WAYBILL_RELAY_RETRY_SERVICE_TOKEN.
+export type { IWaybillRelayRetryService } from './application/interfaces/waybill-relay-retry.service.interface';
+export {
+  WaybillRelayRetryPathValues,
+  type WaybillRelayRetryPath,
+  type WaybillRelayRetryResult,
+} from './application/types/waybill-relay-retry.types';
 export type {
   ShipmentStatusSyncOptions,
   ShipmentStatusSyncResult,

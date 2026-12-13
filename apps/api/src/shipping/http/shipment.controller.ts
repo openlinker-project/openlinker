@@ -53,6 +53,7 @@ import {
   type IShipmentDispatchNotificationService,
   type IShipmentDispatchService,
   type IShipmentLabelService,
+  type IWaybillRelayRetryService,
   type IShipmentQueryService,
   type BulkShipmentDispatchItem,
   type ShipmentDispatchInput,
@@ -62,6 +63,7 @@ import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
+  WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   DispatchProtocolNotSupportedException,
   InvalidProtocolBatchException,
@@ -98,6 +100,7 @@ import { GenerateProtocolDto } from './dto/generate-protocol.dto';
 import { ListShipmentsQueryDto } from './dto/list-shipments-query.dto';
 import { ShipmentSummaryQueryDto, ShipmentSummaryResponseDto } from './dto/shipment-summary.dto';
 import { NotifyDispatchedResponseDto } from './dto/notify-dispatched-response.dto';
+import { RetryWaybillRelayResponseDto } from './dto/retry-waybill-relay-response.dto';
 import { PaginatedShipmentsResponseDto } from './dto/paginated-shipments-response.dto';
 import { CancelShipmentResponseDto } from './dto/cancel-shipment-response.dto';
 import { REDACTED_ERROR_MESSAGE, ShipmentResponseDto } from './dto/shipment-response.dto';
@@ -125,6 +128,8 @@ export class ShipmentController {
     private readonly label: IShipmentLabelService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orders: IOrderRecordService,
+    @Inject(WAYBILL_RELAY_RETRY_SERVICE_TOKEN)
+    private readonly waybillRetry: IWaybillRelayRetryService,
   ) {}
 
   @AnyRole()
@@ -438,6 +443,23 @@ export class ShipmentController {
     } catch (error) {
       throw this.toHttpException(error, true);
     }
+  }
+
+  @Post('orders/:orderId/retry-tracking')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send the tracking number of an order again to the channels that did not take it (#4464).',
+    description:
+      'For every outbound shipment whose waybill relay failed or was given up on, the number ' +
+      'is sent again through the same claim the automatic relay uses, so a racing poll tick ' +
+      'cannot send it twice and a number that already landed is never re-sent. A shipment ' +
+      'still `generated` is skipped: use notify-dispatched for it. Each channel answer is ' +
+      "recorded in the order's shipping notice.",
+  })
+  @ApiResponse({ status: 200, type: RetryWaybillRelayResponseDto })
+  async retryTracking(@Param('orderId') orderId: string): Promise<RetryWaybillRelayResponseDto> {
+    return RetryWaybillRelayResponseDto.fromResult(await this.waybillRetry.retryForOrder(orderId));
   }
 
   @Post(':id/notify-dispatched')
