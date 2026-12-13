@@ -517,6 +517,10 @@
 /* Gifts (#3940) ------------------------------------------------------------ */
 .gift-tag {
   display: inline-flex;
+  align-self: flex-start;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
   margin-left: var(--space-2);
   padding: 0;
   border: 0;
@@ -767,15 +771,22 @@
    it; per-source rows list method names as separate items, never one comma run. */
 .source-shipping { display: grid; gap: var(--space-3); }
 .source-shipping p { margin: 0; }
-.source-shipping__coverage { font-size: 15px; color: var(--text-secondary); }
-.source-shipping__coverage strong { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.source-shipping__coverage { font-size: 0.875rem; color: var(--text-secondary); }
+.source-shipping__coverage strong { margin-right: 2px; font-size: 1.375rem; font-weight: 650; letter-spacing: -0.01em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 /* ── Channel shipping summary (#4135) ── */
-.channel-shipping { display: grid; gap: var(--space-3); }
+.channel-shipping { display: grid; gap: var(--space-5); }
+.channel-shipping > .muted-text { max-width: 62ch; font-size: 0.875rem; line-height: 1.55; }
 .channel-shipping p { margin: 0; }
 .channel-shipping__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .channel-shipping__list--scroll { max-height: 28rem; overflow-y: auto; }
-.channel-shipping__item { display: grid; gap: var(--space-2); }
-.source-shipping__rest { color: var(--text-primary); }
+.channel-shipping__item { display: grid; gap: var(--space-4); }
+.channel-shipping__item + .channel-shipping__item { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.channel-shipping .source-shipping { gap: var(--space-2); }
+.channel-shipping .routing-split,
+.channel-shipping .mapping-pair { margin-bottom: 0; }
+.channel-shipping__foot { display: flex; justify-content: flex-end; }
+/* Plain, not muted: methods left to the shop are work still to do. */
+.source-shipping__rest { font-size: 0.875rem; color: var(--text-primary); }
 .ships-for { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
 .ships-for__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
 .ships-for__row + .ships-for__row { border-top: 1px solid var(--border-subtle); }

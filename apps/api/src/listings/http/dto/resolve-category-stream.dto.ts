@@ -141,6 +141,14 @@ export const resolveCategoryStreamLineSchema: SchemaObject = {
               properties: { kind: { type: 'string', enum: ['no-match'] } },
               required: ['kind'],
             },
+            {
+              type: 'object',
+              description:
+                'The marketplace could not be asked (error or timeout), so nothing is ' +
+                'known about its catalogue. Never cached; a later run asks again.',
+              properties: { kind: { type: 'string', enum: ['unavailable'] } },
+              required: ['kind'],
+            },
           ],
         },
       },

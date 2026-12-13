@@ -17,7 +17,7 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Select } from '@openlinker/ui';
 import { usePlatforms } from '../../../shared/plugins';
-import type { Connection } from '../../connections';
+import { ConnectionChip, toConnectionChipChannel, type Connection } from '../../connections';
 import type { MappingPairing } from '../hooks/use-mapping-pairing.types';
 import { resolvePlatformLabel } from '../lib/platform-label';
 import { interpolate, renderRich, usePlural, useMessages } from '../../../shared/i18n';
@@ -35,35 +35,6 @@ interface MappingPairingBarProps {
   onPickSource?: (connectionId: string) => void;
 }
 
-function initials(label: string): string {
-  const trimmed = label.trim();
-  if (trimmed.length === 0) return '?';
-  return trimmed.slice(0, 2).toUpperCase();
-}
-
-/** Tokened lock glyph replacing the raw emoji (#1784 follow-up S12). */
-function LockGlyph(): ReactElement {
-  return (
-    <svg
-      className="mapping-pair__lock"
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M3 5.5V4a3 3 0 0 1 6 0v1.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-        strokeLinecap="round"
-      />
-      <rect x="2.5" y="5.5" width="7" height="4.5" rx="1" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarProps): ReactElement | null {
   const platforms = usePlatforms();
   const [selectedSourceId, setSelectedSourceId] = useState('');
@@ -74,37 +45,28 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
     return resolvePlatformLabel(platforms, connection);
   }
 
-  function chip(connection: Connection, variant: 'source' | 'dest'): ReactElement {
-    const platformLabel = labelFor(connection);
+  function chip(connection: Connection): ReactElement {
     return (
-      <span className={`mapping-pair__chip mapping-pair__chip--${variant}`}>
-        <span className="mapping-pair__glyph" aria-hidden="true">
-          {initials(platformLabel)}
-        </span>
-        <span className="mapping-pair__chip-text">
-          <span className="mapping-pair__name">{connection.name}</span>
-          <span className="mapping-pair__platform">{platformLabel}</span>
-        </span>
+      <ConnectionChip
+        expanded
+        connectionId={connection.id}
+        name={connection.name}
+        channel={toConnectionChipChannel(connection, platforms) ?? { platformType: null, label: null }}
+      />
+    );
+  }
+
+  // The arrow travels with the destination, so a wrapped row never ends on a bare arrow.
+  const to = (node: ReactElement): ReactElement => (
+    <span className="mapping-pair__to">
+      <span className="mapping-pair__arrow" aria-hidden="true">
+        →
       </span>
-    );
-  }
+      {node}
+    </span>
+  );
 
-  function connector(): ReactElement {
-    return (
-      <div className="mapping-pair__connector" aria-hidden="true">
-        <span className="mapping-pair__arrow">→</span>
-      </div>
-    );
-  }
-
-  function destNode(connection: Connection): ReactElement {
-    return (
-      <div className="mapping-pair__node mapping-pair__node--dest">
-        <span className="mapping-pair__role">{copy.destination}</span>
-        {chip(connection, 'dest')}
-      </div>
-    );
-  }
+  const empty = (text: string): ReactElement => <span className="mapping-pair__empty">{text}</span>;
 
   if (pairing.status === 'loading' || pairing.status === 'error') {
     return null;
@@ -114,9 +76,7 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
     return (
       <div className="mapping-pair" role="group" aria-label={copy.groupLabel}>
         <div className="mapping-pair__row">
-          <div className="mapping-pair__node">
-            <span className="mapping-pair__role">{copy.source}</span>
-            <div className="mapping-pair__picker">
+          <div className="mapping-pair__picker">
               <Select
                 id={MAPPING_SOURCE_PICKER_ID}
                 aria-label={copy.pickLabel}
@@ -149,10 +109,8 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
               >
                 {copy.configure}
               </Button>
-            </div>
           </div>
-          {connector()}
-          {destNode(pairing.master)}
+          {to(chip(pairing.master))}
         </div>
         <p className="mapping-pair__meta">
           {plural(pairing.candidates.length, copy.pickMeta, { master: pairing.master.name })}
@@ -165,12 +123,8 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
     return (
       <div className="mapping-pair" role="group" aria-label={copy.groupLabel}>
         <div className="mapping-pair__row">
-          <div className="mapping-pair__node">
-            <span className="mapping-pair__role">{copy.source}</span>
-            <span className="mapping-pair__chip mapping-pair__chip--empty">{copy.noSource}</span>
-          </div>
-          {connector()}
-          {destNode(pairing.master)}
+          {empty(copy.noSource)}
+          {to(chip(pairing.master))}
         </div>
         <p className="mapping-pair__meta">{copy.noSourceMeta}</p>
       </div>
@@ -184,30 +138,17 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
   return (
     <div className="mapping-pair" role="group" aria-label={copy.groupLabel}>
       <div className="mapping-pair__row">
-        <div className="mapping-pair__node">
-          <span className="mapping-pair__role">{copy.source}</span>
-          {chip(source, 'source')}
-        </div>
-        {connector()}
-        {destination ? (
-          destNode(destination)
-        ) : (
-          <div className="mapping-pair__node mapping-pair__node--dest">
-            <span className="mapping-pair__role">{copy.destination}</span>
-            <span className="mapping-pair__chip mapping-pair__chip--empty">{copy.notLinked}</span>
-          </div>
-        )}
+        {chip(source)}
+        {to(destination ? chip(destination) : empty(copy.notLinked))}
       </div>
       {pairing.status === 'ready' ? (
         <p className="mapping-pair__meta">
-          <LockGlyph />
           {renderRich(copy.readyMeta, {
             link: (chunk) => <Link to={`/connections/${source.id}/edit`}>{chunk}</Link>,
           })}
         </p>
       ) : (
         <p className="mapping-pair__meta">
-          <LockGlyph />
           {copy.unsupportedMeta}
         </p>
       )}

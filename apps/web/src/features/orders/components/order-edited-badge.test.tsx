@@ -104,6 +104,18 @@ describe('edited figures on the panels (#3544)', () => {
     expect(note).toHaveTextContent(/The buyer paid/);
   });
 
+  it('should say nothing about the amount when the edit did not change it (#4531)', () => {
+    renderWithProviders(
+      <OrderPricingPanel
+        items={[]}
+        totals={{ subtotal: 78, tax: 0, shipping: 0, total: 78, currency: 'PLN' }}
+        edits={{ ...edits, totals: { ...edits.totals!, total: edits.totals!.channelTotal } }}
+        channelName="Allegro"
+      />,
+    );
+    expect(screen.queryByTestId('order-edit-pricing-note')).not.toBeInTheDocument();
+  });
+
   it('should show what the channel shows beside the edited address and method', () => {
     renderWithProviders(
       <OrderDeliveryPanel

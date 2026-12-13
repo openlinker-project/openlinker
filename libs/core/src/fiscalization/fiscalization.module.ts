@@ -28,10 +28,12 @@ import { IntegrationsModule } from '@openlinker/core/integrations';
 import { InvoicingModule } from '@openlinker/core/invoicing';
 import { SyncModule } from '@openlinker/core/sync';
 
+import { FiscalInDoubtReconcileService } from './application/services/fiscal-in-doubt-reconcile.service';
 import { FiscalRegistrationService } from './application/services/fiscal-registration.service';
 import { FiscalRegistrationRecordOrmEntity } from './infrastructure/persistence/entities/fiscal-registration-record.orm-entity';
 import { FiscalRegistrationRecordRepository } from './infrastructure/persistence/repositories/fiscal-registration-record.repository';
 import {
+  FISCAL_IN_DOUBT_RECONCILE_SERVICE_TOKEN,
   FISCAL_REGISTRATION_RECORD_REPOSITORY_TOKEN,
   FISCAL_REGISTRATION_SERVICE_TOKEN,
 } from './fiscalization.tokens';
@@ -59,7 +61,16 @@ import {
       provide: FISCAL_REGISTRATION_SERVICE_TOKEN,
       useExisting: FiscalRegistrationService,
     },
+    FiscalInDoubtReconcileService,
+    {
+      provide: FISCAL_IN_DOUBT_RECONCILE_SERVICE_TOKEN,
+      useExisting: FiscalInDoubtReconcileService,
+    },
   ],
-  exports: [FISCAL_REGISTRATION_RECORD_REPOSITORY_TOKEN, FISCAL_REGISTRATION_SERVICE_TOKEN],
+  exports: [
+    FISCAL_REGISTRATION_RECORD_REPOSITORY_TOKEN,
+    FISCAL_REGISTRATION_SERVICE_TOKEN,
+    FISCAL_IN_DOUBT_RECONCILE_SERVICE_TOKEN,
+  ],
 })
 export class FiscalizationModule {}

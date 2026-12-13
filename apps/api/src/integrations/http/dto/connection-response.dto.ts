@@ -120,6 +120,17 @@ export class ConnectionResponseDto {
   })
   warnings?: string[];
 
+  @ApiPropertyOptional({
+    description:
+      'Update responses only (#4460): how many queued scheduled jobs were discarded because ' +
+      'this update switched their capability off. null when the save succeeded but the ' +
+      'discard failed; absent on every other response.',
+    type: Number,
+    nullable: true,
+    example: 170,
+  })
+  removedQueuedJobs?: number | null;
+
   static fromDomain(
     connection: Connection,
     supportedCapabilities: string[],

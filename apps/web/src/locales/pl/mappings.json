@@ -159,7 +159,6 @@
     "candidate": "{name} ({platform})",
     "candidateDisabled": "{name} ({platform}) - wyłączone",
     "configure": "Konfiguruj",
-    "destination": "Kanał docelowy",
     "groupLabel": "Powiązanie połączeń",
     "noSource": "Brak powiązanego marketplace",
     "noSourceMeta": "Powiązanie ustawia się w połączeniu z marketplace.",
@@ -173,7 +172,6 @@
     },
     "pickPlaceholder": "Wybierz marketplace…",
     "readyMeta": "Wynika z powiązania połączeń. <link>Zmień powiązanie</link>",
-    "source": "Źródło",
     "unsupportedMeta": "Powiązanie ustawia się w połączeniu."
   },
   "mappingPanel": {
