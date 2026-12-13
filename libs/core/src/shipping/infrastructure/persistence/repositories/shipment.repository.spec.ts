@@ -15,13 +15,12 @@ import {
   In,
   IsNull,
   MoreThan,
-  MoreThanOrEqual,
   Not,
   type Repository,
   type UpdateResult,
 } from 'typeorm';
 
-import { WAYBILL_RELAY_MAX_FAILURES } from '../../../application/types/shipment-status-sync.types';
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import { TerminalShipmentStatusValues } from '../../../domain/types/shipment-status.types';
 import { ShipmentOrmEntity } from '../entities/shipment.orm-entity';
@@ -663,38 +662,27 @@ describe('ShipmentRepository', () => {
     });
 
     it('should reopen only a claim whose failure count reached the give-up bound (#4464)', async () => {
-      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.query.mockResolvedValue([[], 1]);
 
       await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(true);
 
-      expect(ormRepository.update).toHaveBeenCalledWith(
-        {
-          id: ID,
-          waybillRelayedAt: Not(IsNull()),
-          waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
-        },
-        { waybillRelayedAt: null },
-      );
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('SET "waybillRelayedAt" = NULL');
+      expect(sql).toContain('"waybillRelayedAt" IS NOT NULL');
+      expect(sql).toContain('"waybillRelayFailureCount" >= $2');
+      expect(params).toEqual([ID, WAYBILL_RELAY_MAX_FAILURES]);
     });
 
-    it('should not reopen a claimed relay whose count is below the bound (#4464)', async () => {
-      // A relay IN FLIGHT after earlier failures holds the claim with a count
-      // below the bound (the claim does not reset it). `> 0` would match it and
-      // release a live claim; the bound matches zero rows instead.
-      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+    it('should not reopen a claim taken after its last failure (#4464)', async () => {
+      // An operator retry IN FLIGHT holds a claim at the bound (the reopen does
+      // not reset the count). Only a give-up stamps a failure after its own
+      // claim, so the predicate tells the finished claim from the live one.
+      ormRepository.query.mockResolvedValue([[], 0]);
 
       await expect(repository.reopenGivenUpWaybillRelay(ID)).resolves.toBe(false);
 
-      expect(ormRepository.update).not.toHaveBeenCalledWith(
-        expect.objectContaining({ waybillRelayFailureCount: MoreThan(0) }),
-        expect.anything(),
-      );
-      expect(ormRepository.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
-        }),
-        { waybillRelayedAt: null },
-      );
+      const [sql] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"waybillRelayLastFailedAt" >= "waybillRelayedAt"');
     });
 
     it('should clear the failure history only when a run is in progress', async () => {

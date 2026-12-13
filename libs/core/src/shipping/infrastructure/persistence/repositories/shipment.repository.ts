@@ -28,7 +28,7 @@ import {
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
-import { WAYBILL_RELAY_MAX_FAILURES } from '../../../application/types/shipment-status-sync.types';
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
 import {
   toShipmentParcelRecord,
@@ -299,15 +299,21 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // relay IN FLIGHT after earlier failures, or a success whose best-effort
     // reset did not land, is also "claimed with failures". Reopening either
     // would release the claim and send the number twice (#1947).
-    const result = await this.repository.update(
-      {
-        id,
-        waybillRelayedAt: Not(IsNull()),
-        waybillRelayFailureCount: MoreThanOrEqual(WAYBILL_RELAY_MAX_FAILURES),
-      },
-      { waybillRelayedAt: null },
-    );
-    return (result.affected ?? 0) > 0;
+    // The bound alone is not enough either: the reopen leaves the count at the
+    // bound, so an operator retry still IN FLIGHT also reads "claimed, count at
+    // the bound". Only a give-up stamps a failure after its own claim; a live
+    // relay or a success holds a claim newer than its last failure.
+    const result = (await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayedAt" = NULL,
+              "updatedAt" = now()
+        WHERE "id" = $1
+          AND "waybillRelayedAt" IS NOT NULL
+          AND "waybillRelayFailureCount" >= $2
+          AND "waybillRelayLastFailedAt" >= "waybillRelayedAt"`,
+      [id, WAYBILL_RELAY_MAX_FAILURES],
+    )) as [unknown, number];
+    return result[1] > 0;
   }
 
   async clearWaybillRelayFailures(id: string): Promise<void> {

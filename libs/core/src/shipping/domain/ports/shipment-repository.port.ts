@@ -280,6 +280,10 @@ export interface ShipmentRepositoryPort {
    * plain "claimed with failures" test is NOT enough: the claim does not reset
    * the count, so a relay in flight after earlier failures matches it, and
    * releasing that live claim would send the number a second time, concurrently.
+   * The bound is not enough on its own either, because the reopen keeps the
+   * count at the bound: the claim must also be older than the last failure.
+   * Only a give-up stamps a failure after its own claim, so a retry still in
+   * flight, or one that succeeded, never qualifies.
    *
    * The failure count is left as it is, so the retry is ONE attempt: a further
    * failure reaches the give-up bound again and keeps the claim again.
@@ -288,9 +292,6 @@ export interface ShipmentRepositoryPort {
    * re-notifies EVERY participant, including the ones that already applied the
    * dispatch, and every operator click repeats that. Read it as "the shipment's
    * relay is retried once per click", not "a landed number is never re-sent".
-   * One residual case: a retry that succeeds but whose best-effort
-   * {@link clearWaybillRelayFailures} fails leaves the row at the bound with the
-   * claim held, and the next click re-sends it.
    *
    * @returns `true` when the claim was released.
    */
