@@ -40,11 +40,21 @@
  * order would sit a month-old job error above today's invoice failure with
  * nothing to indicate it.
  *
+ * **A failure a later run fixed is not a failure any more (#4530).** A job
+ * failure counts toward `lastFailedAt` / `recentErrors` until it is fixed:
+ * by its own run ending in success, or - only for a recurring,
+ * connection-wide job type (`isConnectionWideJobType`) - by a newer success
+ * of the same type on this connection. A fixed failure is reported through
+ * `lastSupersededFailureAt` and each row's `supersededAt`. A per-entity job
+ * (one order, offer, product) stays open, because a success for another
+ * entity says nothing about the one that failed. Invoice and fiscal failures
+ * have no "next run of the same job" and keep counting as before.
+ *
  * @module apps/api/src/integrations/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
+import { isConnectionWideJobType, type SyncJobEntity as SyncJob } from '@openlinker/core/sync';
 import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
 import type { InvoiceRecord } from '@openlinker/core/invoicing';
 import {
@@ -73,7 +83,63 @@ export class RecentJobSummaryDto {
 
   @ApiProperty({ description: 'Last error message, if any', nullable: true })
   lastError!: string | null;
+
+  @ApiProperty({
+    description:
+      "When this job's failure stopped being current (ISO 8601); null while it is still open " +
+      '(#4530). A succeeded job that recorded an error carries its own updatedAt. A failed job of a ' +
+      'recurring, connection-wide type carries the time a newer run of the same type succeeded; a ' +
+      'failed per-entity job (one order, offer, product) stays null until its own run succeeds.',
+    nullable: true,
+  })
+  supersededAt!: string | null;
+
+  /**
+   * Maps one job, marking it superseded when its own run ended in success or a
+   * newer success of the same job type exists in `latestSuccessByJobType`.
+   */
+  static fromJob(
+    job: JobFields,
+    latestSuccessByJobType: ReadonlyMap<string, Date>
+  ): RecentJobSummaryDto {
+    const dto = new RecentJobSummaryDto();
+    dto.id = job.id;
+    dto.jobType = job.jobType;
+    dto.status = job.status;
+    dto.attempts = job.attempts;
+    dto.createdAt = new Date(job.createdAt).toISOString();
+    dto.updatedAt = new Date(job.updatedAt).toISOString();
+    dto.lastError = job.lastError ?? null;
+    dto.supersededAt = supersededAt(job, latestSuccessByJobType)?.toISOString() ?? null;
+    return dto;
+  }
 }
+
+/**
+ * When a job's failure stopped being current (#4530): its own success, or -
+ * for a recurring, connection-wide job type only - the newest success of the
+ * same type when that ended after this job did. `null` for a job that never
+ * failed or whose failure is still open.
+ */
+export function supersededAt(
+  job: JobFields,
+  latestSuccessByJobType: ReadonlyMap<string, Date>
+): Date | null {
+  const failed = job.status === 'dead' || (job.lastError ?? null) !== null;
+  if (!failed) return null;
+  const endedAt = new Date(job.updatedAt);
+  if (job.status === 'succeeded') return endedAt;
+  // A per-entity job is fixed only by its own run: another order's success fixes nothing here.
+  if (!isConnectionWideJobType(job.jobType)) return null;
+  const latest = latestSuccessByJobType.get(job.jobType);
+  return latest && latest.getTime() > endedAt.getTime() ? latest : null;
+}
+
+/** The fields of a job the summary reads; both the entity and the persisted shape satisfy it. */
+type JobFields = Pick<
+  SyncJob,
+  'id' | 'jobType' | 'status' | 'attempts' | 'createdAt' | 'updatedAt' | 'lastError'
+>;
 
 /** One (timestamp, message) observation, from whichever source produced it. */
 interface Observation {
@@ -109,10 +175,25 @@ export class ConnectionDiagnosticsResponseDto {
   })
   lastFailedAt!: string | null;
 
-  @ApiProperty({ description: 'Error messages from recent failed activity', type: [String] })
+  @ApiProperty({
+    description:
+      'Timestamp of the newest failure that has since been fixed by a later run ' +
+      '(ISO 8601), or null. Lets the client say "nothing open, last error was X" (#4530).',
+    nullable: true,
+  })
+  lastSupersededFailureAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'Error messages from recent failures that are still open (not fixed by a later run)',
+    type: [String],
+  })
   recentErrors!: string[];
 
-  @ApiProperty({ description: 'Last 10 sync jobs for this connection, newest first', type: [RecentJobSummaryDto] })
+  @ApiProperty({
+    description: 'Last 10 sync jobs for this connection, newest first',
+    type: [RecentJobSummaryDto],
+  })
   recentJobs!: RecentJobSummaryDto[];
 
   @ApiProperty({
@@ -133,6 +214,7 @@ export class ConnectionDiagnosticsResponseDto {
     recentFiscalRegistrations: FiscalRegistrationRecord[] = [],
     recentInvoices: InvoiceRecord[] = [],
     unreadableSources: ConnectionDiagnosticsSource[] = [],
+    latestSuccessByJobType: ReadonlyMap<string, Date> = new Map()
   ): ConnectionDiagnosticsResponseDto {
     const dto = new ConnectionDiagnosticsResponseDto();
     dto.connectionId = connection.id;
@@ -148,10 +230,14 @@ export class ConnectionDiagnosticsResponseDto {
       at: new Date(j.updatedAt),
       message: null,
     }));
-    const failed: Observation[] = failedJobs.map((j) => ({
-      at: new Date(j.updatedAt),
-      message: j.lastError ?? null,
-    }));
+    // A fixed failure is history, not a fault (#4530):
+    // it moves to `superseded` and stays out of lastFailedAt / recentErrors.
+    const failed: Observation[] = [];
+    const superseded: Observation[] = [];
+    for (const j of failedJobs) {
+      const observation = { at: new Date(j.updatedAt), message: j.lastError ?? null };
+      (supersededAt(j, latestSuccessByJobType) ? superseded : failed).push(observation);
+    }
 
     for (const record of recentFiscalRegistrations) {
       if (record.status === 'registered') {
@@ -178,22 +264,13 @@ export class ConnectionDiagnosticsResponseDto {
 
     dto.lastSucceededAt = mostRecent(succeeded)?.at.toISOString() ?? null;
     dto.lastFailedAt = failedNewestFirst[0]?.at.toISOString() ?? null;
+    dto.lastSupersededFailureAt = mostRecent(superseded)?.at.toISOString() ?? null;
 
     dto.recentErrors = failedNewestFirst
       .map((f) => f.message)
       .filter((message): message is string => message !== null && message !== undefined);
 
-    dto.recentJobs = recentJobs.map((j) => {
-      const jobDto = new RecentJobSummaryDto();
-      jobDto.id = j.id;
-      jobDto.jobType = j.jobType;
-      jobDto.status = j.status;
-      jobDto.attempts = j.attempts;
-      jobDto.createdAt = new Date(j.createdAt).toISOString();
-      jobDto.updatedAt = new Date(j.updatedAt).toISOString();
-      jobDto.lastError = j.lastError ?? null;
-      return jobDto;
-    });
+    dto.recentJobs = recentJobs.map((j) => RecentJobSummaryDto.fromJob(j, latestSuccessByJobType));
 
     dto.unreadableSources = unreadableSources;
 

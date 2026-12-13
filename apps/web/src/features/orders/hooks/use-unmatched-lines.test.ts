@@ -44,7 +44,7 @@ function order(recordStatus: Order['recordStatus']): Order {
     recordStatus,
     multipackHolds: [],
     orderSnapshot: null,
-  } as Order;
+  } as unknown as Order;
 }
 
 /** The poll interval the hook passed to the lines read on its last render. */

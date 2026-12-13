@@ -20,6 +20,12 @@
  * incomplete, because a more recent success could be sitting in the source that
  * failed to read.
  *
+ * **A failure a later run of the same job type fixed is not open (#4530).**
+ * The API reports open failures only in `lastFailedAt` / `recentErrors`, so the
+ * tile turns red and the errors card appears only while something is still
+ * failing; a fixed one shows as "None open" with its date, and the table rows
+ * live in `connection-job-columns`.
+ *
  * @module features/connections/components
  */
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
@@ -27,7 +33,7 @@ import { useState, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import { errorRemedyOf } from '../lib/error-remedy';
-import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
+import type { ConnectionDiagnosticsSource } from '../api/connections.types';
 import {
   Alert,
   ChevronRightIcon,
@@ -36,31 +42,14 @@ import {
   KpiCard,
   KpiGrid,
   LoadingState,
-  StatusBadge,
   WarningIcon,
 } from '@openlinker/ui';
-import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { jobTypeLabel } from '../../sync-jobs';
+import { useJobColumns } from './connection-job-columns';
+import { ConnectionJobHistory } from './connection-job-history';
 
 interface ConnectionDiagnosticsPanelProps {
   connectionId: string;
-}
-
-function toJobStatusTone(status: string): StatusBadgeTone {
-  switch (status) {
-    case 'succeeded':
-      return 'success';
-    case 'failed':
-    case 'dead':
-      return 'error';
-    case 'running':
-      return 'info';
-    case 'queued':
-      return 'neutral';
-    default:
-      return 'neutral';
-  }
 }
 
 /** Each distinct message once, in first-seen order, with how often it occurred. */
@@ -91,14 +80,6 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
   const describeUnreadable = (sources: ConnectionDiagnosticsSource[]): string =>
     format.list(sources.map((source) => copy.sourceLabels[source] ?? source));
 
-  // Today's jobs need only the hour; the date is noise until it differs (#4451).
-  const formatJobTime = (job: RecentJobSummary): string =>
-    job.updatedAt === null
-      ? copy.never
-      : new Date(job.updatedAt).toDateString() === new Date().toDateString()
-        ? format.time(job.updatedAt)
-        : format.dateTime(job.updatedAt);
-
   // Absent means the API reported nothing to degrade, which is how every
   // response looked before #3179 — not an unknown of its own.
   const unreadableSources = diagnosticsQuery.data?.unreadableSources ?? [];
@@ -107,41 +88,19 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
   const data = diagnosticsQuery.data;
   const errorGroups = data ? groupErrors(data.recentErrors) : [];
 
-  const jobColumns: DataTableColumn<RecentJobSummary>[] = [
-    {
-      id: 'jobType',
-      header: copy.columns.jobType,
-      // The readable name, with the code kept as a tooltip for support tickets (#4451).
-      cell: (job) => <span title={job.jobType}>{jobTypeLabel(job.jobType)}</span>,
-    },
-    {
-      id: 'status',
-      header: copy.columns.status,
-      cell: (job) => (
-        <StatusBadge tone={toJobStatusTone(job.status)} compact>
-          {(copy.jobStatuses as Record<string, string>)[job.status] ?? job.status}
-        </StatusBadge>
-      ),
-    },
-    {
-      id: 'attempts',
-      header: copy.columns.attempts,
-      align: 'right',
-      cell: (job) => <span className="connection-table__num">{job.attempts}</span>,
-    },
-    {
-      id: 'lastError',
-      header: copy.columns.lastError,
-      cell: (job) =>
-        job.lastError ?? <span className="connection-table__quiet">-</span>,
-    },
-    {
-      id: 'updated',
-      header: copy.columns.updated,
-      align: 'right',
-      cell: (job) => <span className="connection-table__num">{formatJobTime(job)}</span>,
-    },
-  ];
+  const jobColumns = useJobColumns();
+
+  // Nothing open but an earlier failure a later run fixed: say so, neutral (#4530).
+  const fixedOnly =
+    data !== undefined && data.lastFailedAt === null && (data.lastSupersededFailureAt ?? null) !== null;
+  const lastFailedValue =
+    fixedOnly && !hasUnreadableSources
+      ? copy.noOpenFailures
+      : formatActivityDate(data?.lastFailedAt ?? null, hasUnreadableSources);
+  const lastFailedDescription =
+    fixedOnly && !hasUnreadableSources && data?.lastSupersededFailureAt
+      ? interpolate(copy.lastFixedFailure, { date: format.dateTime(data.lastSupersededFailureAt) })
+      : undefined;
 
   return (
     <div className="connection-health">
@@ -181,7 +140,8 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
               density="compact"
               tone={data.lastFailedAt ? 'error' : 'neutral'}
               label={copy.lastFailed}
-              value={formatActivityDate(data.lastFailedAt, hasUnreadableSources)}
+              value={lastFailedValue}
+              description={lastFailedDescription}
             />
             {/* Only once the queue is read: a missing read must not look like an empty queue. */}
             {waiting !== null ? (
@@ -224,6 +184,7 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
                 rowKey={(job) => job.id}
               />
             )}
+            <ConnectionJobHistory connectionId={connectionId} />
           </section>
         </>
       ) : null}

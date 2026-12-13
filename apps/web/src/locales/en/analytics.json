@@ -853,7 +853,7 @@
     "status": {
       "active": "active",
       "archived": "archived",
-      "dead": "dead",
+      "dead": "failed",
       "degraded": "degraded",
       "disabled": "disabled",
       "error": "error",

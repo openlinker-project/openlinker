@@ -421,6 +421,24 @@ describe('ShoperOrderSourceAdapter', () => {
     });
   });
 
+  describe('NativeOrderStatusReader', () => {
+    it("should list the shop's own statuses by status_id, the ids a writeback can set", async () => {
+      const { adapter, get } = setup();
+      get.mockResolvedValue(
+        envelope([
+          { status_id: '7', translations: { pl_PL: { name: 'przesyłka wysłana' } } },
+          { status_id: '10', translations: { pl_PL: { name: 'anulowane' } } },
+        ]),
+      );
+
+      await expect(adapter.listNativeOrderStatuses()).resolves.toEqual([
+        { value: '7', label: 'przesyłka wysłana' },
+        { value: '10', label: 'anulowane' },
+      ]);
+      expect(get).toHaveBeenCalledWith('/statuses', expect.anything());
+    });
+  });
+
   describe('write (OrderStatusWriteback)', () => {
     it('should write a cancellation to the source shop through the shared status writer', async () => {
       const { adapter, get, put, reference } = setup();
