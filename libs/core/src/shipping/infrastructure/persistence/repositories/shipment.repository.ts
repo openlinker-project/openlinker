@@ -407,6 +407,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.errorMessage = null;
     entity.carrier = null;
     entity.providerCode = null;
+    entity.providerFieldErrors = null;
     // Unclaimed at birth (#1947) — even on the atomic-terminal branch-1 path,
     // which is born with a `trackingNumber` but has told no source yet.
     entity.waybillRelayedAt = null;
@@ -516,6 +517,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       payload.replacesShipmentId = patch.replacesShipmentId;
     }
     if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
+    if (patch.providerFieldErrors !== undefined) {
+      payload.providerFieldErrors = patch.providerFieldErrors;
+    }
     return payload;
   }
 
@@ -554,6 +558,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
       entity.replacesShipmentId ?? null,
       entity.supersededAt ?? null,
+      entity.providerFieldErrors ?? null,
     );
   }
 

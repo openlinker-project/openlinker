@@ -219,6 +219,10 @@ export class ShipmentOrmEntity {
   @Column({ type: 'text', nullable: true })
   providerCode!: string | null;
 
+  // The carrier's per-field rejection reasons (#4462) - see the domain entity.
+  @Column({ type: 'jsonb', nullable: true })
+  providerFieldErrors!: Record<string, string[]> | null;
+
   // Source-relay claim marker for the waybill (#1947) — see the domain entity
   // for why this is a dedicated column and not inferred from `trackingNumber`.
   // Claimed conditionally (`WHERE waybill_relayed_at IS NULL`), so it is the

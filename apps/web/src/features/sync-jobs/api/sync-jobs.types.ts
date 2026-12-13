@@ -134,6 +134,7 @@ export const JOB_TYPE_VALUES = [
   'invoicing.offlineSubmission.resubmit', // Internal job — degraded-mode offline resubmission sweep (#1702).
   'invoicing.pendingRecovery.sweep', // Internal job — recovers invoices stuck mid-issuance (#1703).
   'fiscalization.register', // Internal job — fiscal registration of one sales document (#2156).
+  'fiscalization.registration.reconcile', // Internal job - automatic re-check of in-doubt fiscal receipts.
   'destination.taxonomy.sync', // Internal job — destination taxonomy projection refresh (#1979).
   'inventory.propagateToMarketplaces',
   'pricing.propagateToMarketplaces', // Internal job — propagates one accepted/automatic price change (#3144).

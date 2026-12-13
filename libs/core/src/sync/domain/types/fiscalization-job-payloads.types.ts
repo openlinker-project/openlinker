@@ -76,3 +76,15 @@ export interface FiscalizationRegisterPayloadV1 {
    */
   buyerTaxId?: string;
 }
+
+/**
+ * Payload for `fiscalization.registration.reconcile` - the automatic re-check of
+ * a connection's in-doubt fiscal registrations. Carries only the page size; the
+ * age window is the worker's env setting, and the walk is an intra-run keyset,
+ * so there is no persisted cursor.
+ */
+export interface FiscalizationRegistrationReconcilePayloadV1 {
+  schemaVersion: 1;
+  /** Page size of the keyset walk. */
+  limit: number;
+}

@@ -71,12 +71,12 @@
       "label": "ID sklepu (opcjonalnie)"
     },
     "shopUrl": {
-      "description": "Publiczny adres URL witryny sklepu PrestaShop.",
+      "description": "Adres, pod którym działa webservice PrestaShop (OpenLinker dopisuje /api). Zwykle adres sklepu, bez końcowej ścieżki.",
       "label": "Adres URL sklepu",
       "placeholder": "https://shop.example.com"
     },
     "storefrontUrl": {
-      "description": "Zmień tylko wtedy, gdy publiczny adres witryny sklepu różni się od adresu URL webservice. Pozostaw puste, jeśli są takie same - domyślnie używany jest adres URL sklepu.",
+      "description": "Publiczny adres sklepu. Pod tym adresem są linki do zdjęć i tu OpenLinker wysyła zamówienia do modułu OpenLinker. Zostaw puste, jeśli jest taki sam jak adres sklepu powyżej.",
       "label": "Adres URL witryny sklepu (opcjonalnie)",
       "placeholder": "https://shop.example.com"
     }

@@ -219,5 +219,11 @@ export class Shipment {
     // cancel it (#4467). The label still exists at the carrier, but it no
     // longer counts for the order: not active, not relayed, not in the rollup.
     public readonly supersededAt: Date | null = null,
+    // The carrier's per-field rejection reasons (#4462) from the same
+    // `ShippingProviderRejectionException` that produced `errorMessage`, e.g.
+    // `{ 'custom_attributes.target_point': ['does_not_exist'] }`. Persisted so a
+    // reload, or a label dispatched from outside the order form, still says
+    // which field to fix. `null` = none reported.
+    public readonly providerFieldErrors: Record<string, string[]> | null = null,
   ) {}
 }

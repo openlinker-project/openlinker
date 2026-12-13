@@ -165,6 +165,12 @@
   border-color: var(--status-success);
   background: var(--status-success);
 }
+/* A cancelled order ends on a neutral cross: it stopped, nothing failed (#4542). */
+.order-detail__progress-card .order-progress__step--stopped .order-progress__dot {
+  border-color: var(--text-secondary);
+  background: var(--bg-shell);
+  color: var(--text-secondary);
+}
 /* The current step: an accent ring around a hollow centre - here, not there yet. */
 .order-detail__progress-card .order-progress__step--current .order-progress__dot {
   border: 5px solid var(--accent-primary);
@@ -287,6 +293,7 @@
   white-space: nowrap;
   padding-left: 28px;
 }
+.order-detail__tab .order-pricing .order-line-item__name,
 .order-detail__tab .order-pricing .order-line-item__name--link {
   color: var(--text-primary);
   font-weight: 600;
@@ -629,3 +636,13 @@
   margin-top: var(--space-2);
 }
 .generate-label-form__buy-anyway p { margin: 0; }
+
+/* Line-item gift tag and the no-catalogue note under a product name (#4531). */
+.order-line-item__product-info .gift-tag {
+  margin-left: 0;
+}
+.order-line-item__catalogue-note {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}

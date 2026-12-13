@@ -151,4 +151,9 @@ export interface UpdateShipmentInput {
   /** #4467: a replacement took over from this label without the carrier
    * cancelling it. */
   supersededAt?: Date | null;
+  /**
+   * The carrier's per-field rejection reasons (#4462) that came with
+   * `errorMessage`. Pass explicit `null` to clear them on retry.
+   */
+  providerFieldErrors?: Record<string, string[]> | null;
 }

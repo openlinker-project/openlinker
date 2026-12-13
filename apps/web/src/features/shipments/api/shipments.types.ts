@@ -120,6 +120,8 @@ export interface Shipment {
   connectionId: string;
   shippingMethod: ShippingMethod;
   status: ShipmentStatus;
+  /** `return` for a return label (#2373); optional so an older API still type-checks. */
+  direction?: 'outbound' | 'return';
   providerShipmentId: string | null;
   paczkomatId: string | null;
   /** Source marketplace delivery-method id this shipment was routed from (#1826). */
@@ -136,6 +138,13 @@ export interface Shipment {
    * discriminator, not carrier prose).
    */
   providerCode: string | null;
+  /**
+   * The carrier's per-field rejection reasons (#4462) that came with
+   * `errorMessage`, e.g. `{ 'custom_attributes.target_point': ['does_not_exist'] }`.
+   * `null` for a viewer (redacted like `errorMessage`) or when none were
+   * reported; absent on an older API.
+   */
+  providerFieldErrors?: Record<string, string[]> | null;
   /**
    * Actual carrier-of-record (#769) — distinct from the dispatcher
    * (`connectionId.platformType`). Lowercase-kebab canonical form (see
