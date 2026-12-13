@@ -24,7 +24,6 @@ import { formatAmount } from '../../shared/format/format-amount';
 import type { Product } from '../../features/products/api/products.types';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
 } from '../../features/connections';
 import type { Connection, ConnectionChipChannel } from '../../features/connections';
@@ -134,7 +133,6 @@ export function useProductCells() {
       platformType: origin.platformType,
       label: resolvePlatformLabel(platforms, origin.platformType),
       shortLabel: resolvePlatformShortLabel(platforms, origin.platformType),
-      environment: readConnectionEnvironment(connectionById.get(origin.connectionId)?.config),
     }),
     [platforms, connectionById]
   );

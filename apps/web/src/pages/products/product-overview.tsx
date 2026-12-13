@@ -23,7 +23,6 @@ import type { StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList, OverflowChips, type OverflowItem } from '../../shared/ui/overflow-list';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
 } from '../../features/connections';
 import type { Connection } from '../../features/connections';
@@ -89,7 +88,6 @@ export function ConnectionChips({
             shortLabel: connection
               ? resolvePlatformShortLabel(platforms, connection.platformType)
               : null,
-            environment: readConnectionEnvironment(connection?.config),
           }}
         />
       ),

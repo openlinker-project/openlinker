@@ -12,7 +12,6 @@ import type { ReactElement } from 'react';
 import { usePlatforms } from '../../../shared/plugins';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   type Connection,
 } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
@@ -42,7 +41,6 @@ export function PromotionChannelChip({
           platformType: connection.platformType,
           label,
           shortLabel,
-          environment: readConnectionEnvironment(connection.config),
         }}
       />
     );
