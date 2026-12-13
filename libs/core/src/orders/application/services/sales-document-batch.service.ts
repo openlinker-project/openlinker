@@ -82,6 +82,7 @@ import type {
   RequeueUntargetedBatchedResult,
   SalesDocumentBatchOverview,
   SalesDocumentBatchRunDetail,
+  SalesDocumentQueueSummary,
 } from '../interfaces/sales-document-batch.service.interface';
 
 /** The kinds a batch screen describes, whether or not the connection batches them. */
@@ -152,6 +153,14 @@ export class SalesDocumentBatchService implements ISalesDocumentBatchService {
       this.runs.findRunning(connectionId, SALES_DOCUMENT_BATCH_STALE_AFTER_MS),
     ]);
     return { connectionId, kinds, queueCounts, runningRun };
+  }
+
+  async getQueueSummary(): Promise<SalesDocumentQueueSummary> {
+    const byConnection = await this.runs.countQueueByConnection();
+    return {
+      waiting: byConnection.reduce((sum, row) => sum + row.waiting, 0),
+      byConnection,
+    };
   }
 
   async requestRun(input: {

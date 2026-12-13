@@ -179,7 +179,11 @@ describe('CustomersController', () => {
     it('counts under the SAME filters the list applies', async () => {
       repository.findManyRows.mockResolvedValue([]);
       repository.countMany.mockResolvedValue(42);
-      const filters = { search: 'ada', lastSourceConnectionId: 'conn-1' };
+      const filters = {
+        search: 'ada',
+        lastSourceConnectionId: 'conn-1',
+        createdFrom: '2026-12-07T00:00:00.000Z',
+      };
 
       await controller.listCustomers({ ...filters, withTotal: false, limit: 20, offset: 0 });
       const counted = await controller.countCustomers({ ...filters });
@@ -190,8 +194,21 @@ describe('CustomersController', () => {
       // A COMPLETE literal (#2957 review round 4, I2): `toEqual` between the
       // two paths is symmetric and cannot see a mapper dropping the same field
       // on both sides. This fails until a new filter is added here too.
-      expect(countFilters).toStrictEqual({ search: 'ada', lastSourceConnectionId: 'conn-1' });
+      expect(countFilters).toStrictEqual({
+        search: 'ada',
+        lastSourceConnectionId: 'conn-1',
+        createdFrom: new Date('2026-12-07T00:00:00.000Z'),
+      });
       expect(counted).toEqual({ total: 42 });
+    });
+
+    it('should leave createdFrom out of the filters when it is absent (#4552)', async () => {
+      repository.countMany.mockResolvedValue(3);
+
+      await controller.countCustomers({ search: 'ada' });
+
+      const [countFilters] = repository.countMany.mock.calls[0];
+      expect(countFilters).not.toHaveProperty('createdFrom');
     });
   });
 });

@@ -232,6 +232,8 @@ import {
 } from './dto/payment-writeback-action.dto';
 import { OrderSlaSummaryResponseDto } from './dto/order-sla-summary-response.dto';
 import { OrderSlaSummaryQueryDto } from './dto/order-sla-summary-query.dto';
+import { OrderPipelineSummaryQueryDto } from './dto/order-pipeline-summary-query.dto';
+import { OrderPipelineSummaryResponseDto } from './dto/order-pipeline-summary-response.dto';
 import { OrderLifecyclePhaseSummaryResponseDto } from './dto/order-lifecycle-phase-summary-response.dto';
 import {
   OrderRecordResponseDto,
@@ -858,6 +860,32 @@ export class OrdersController {
       cancelled,
       hidden,
     });
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('pipeline-summary')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Order pipeline counts for a window (Start page)',
+    description:
+      'Counts of orders placed in `[from, to)` at each step from arrival to delivery - new, to pack, packed, shipped, delivered, failed - plus `dueToday`, the unshipped orders whose ship-by deadline falls inside the window (#4552). One aggregate read. Both bounds are optional and default to the current UTC day; send the operator\'s local day for a local "today". The steps are mutually exclusive but are not a partition - see each field.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Per-step counts',
+    type: OrderPipelineSummaryResponseDto,
+  })
+  @ApiResponse({ status: 400, description: '`to` is not after `from`' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async pipelineSummary(
+    @Query() query: OrderPipelineSummaryQueryDto
+  ): Promise<OrderPipelineSummaryResponseDto> {
+    const from = query.from ? new Date(query.from) : undefined;
+    const to = query.to ? new Date(query.to) : undefined;
+    if (from && to && to.getTime() <= from.getTime()) {
+      throw codedHttpError(HttpStatus.BAD_REQUEST, 'ANALYTICS_RANGE_INVALID', 'to must be after from');
+    }
+    return this.orderRecordService.getOrderPipelineSummary({ from, to });
   }
 
   @Roles('admin', 'operator', 'viewer')

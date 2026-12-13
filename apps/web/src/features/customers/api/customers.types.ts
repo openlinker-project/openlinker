@@ -40,6 +40,8 @@ export interface CustomerProjectionDetail extends CustomerProjection {
 export interface CustomerFilters {
   search?: string;
   lastSourceConnectionId?: string;
+  /** ISO instant: only customers first seen at or after it - "new customers since" (#4552). */
+  createdFrom?: string;
 }
 
 export interface CustomerPagination {

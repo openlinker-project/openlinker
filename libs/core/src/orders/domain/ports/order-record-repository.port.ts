@@ -32,6 +32,10 @@ import type {
 } from '../types/order-record.types';
 import type { ObservedSourcePaymentMethod } from '../types/observed-source-payment-method.types';
 import type { OrderSlaSummary } from '../types/order-sla.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../types/order-pipeline.types';
 import type { FulfillmentRollupState } from '../types/order-fulfillment.types';
 import type { SyncAttempt } from '../types/order-sync.types';
 import type { FulfillmentBlock, FulfillmentBlockReason } from '@openlinker/core/fulfillment';
@@ -48,6 +52,7 @@ import type { OrderAmendmentChange } from '../order-amendment-diff';
 import type { DeliveryCountryFact } from '../types/delivery-country-facts.types';
 import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../types/order-sales-analytics.types';
 import type { ApplyOrderEditInput } from '../types/order-edits.types';
@@ -384,6 +389,14 @@ export interface OrderRecordRepositoryPort {
   countBySla(filters: OrderHealthSummaryFilters): Promise<OrderSlaSummary>;
 
   /**
+   * The Start page's order pipeline (#4552) - see {@link OrderPipelineSummary}
+   * for each step's definition. Steps are scoped to orders placed (`placedAt`,
+   * falling back to `createdAt`) in `[from, to)`, not cancelled, not hidden;
+   * `dueToday` is scoped by ship-by deadline instead. Aggregate SQL only.
+   */
+  countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary>;
+
+  /**
    * Count order records per derived lifecycle phase (#2309, ADR-059) — the
    * lifecycle twin of {@link countByHealth}. One aggregate query testing the
    * single `CASE` expression `applyLifecyclePhaseFilter` also tests, so the
@@ -468,6 +481,17 @@ export interface OrderRecordRepositoryPort {
     currentReportingCurrency: string,
     includeBackfilledPreRollout?: boolean
   ): Promise<DailyOrderAggregateRow[]>;
+
+  /**
+   * Revenue + order count per UTC hour (#4552, `granularity=hour`) - the same
+   * population and revenue expression as {@link getDailyOrderAggregates}'
+   * `revenue` / `order_count`, grouped by hour across every connection. Only
+   * hours with at least one order in scope are returned.
+   */
+  getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]>;
 
   /**
    * Data Coverage 'currency' category drill-down (#2464) — the paginated

@@ -36,7 +36,7 @@ import { codedHttpError } from '../../common/errors/coded-http.exception';
 /**
  * The one DTO-to-filters mapping this list has (#2957 review round 4, I2).
  *
- * Two fields today; the argument is about the third. Shared by `GET /customers`
+ * Three fields today; the argument is about the fourth. Shared by `GET /customers`
  * and `GET /customers/count` so the count cannot apply a different filter set
  * than the page - the discipline `orders` and `products` already carry.
  */
@@ -46,6 +46,8 @@ function toCustomerProjectionFilters(
   return {
     search: query.search,
     lastSourceConnectionId: query.lastSourceConnectionId,
+    // Absent rather than `undefined` so the pre-#4552 filter object is unchanged.
+    ...(query.createdFrom ? { createdFrom: new Date(query.createdFrom) } : {}),
   };
 }
 

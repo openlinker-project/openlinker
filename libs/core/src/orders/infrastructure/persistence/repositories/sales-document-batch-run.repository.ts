@@ -340,6 +340,23 @@ export class SalesDocumentBatchRunRepository implements SalesDocumentBatchRunRep
     return counts;
   }
 
+  async countQueueByConnection(): Promise<Array<{ connectionId: string; waiting: number }>> {
+    // Same rows as `countQueue`, including its skip of a NULL kind, so the
+    // total equals the sum of every connection's per-kind counts.
+    const rows: Array<{ connectionId: string; count: string }> = await this.orders
+      .createQueryBuilder('rec')
+      .select('rec.salesDocumentBlockConnectionId', 'connectionId')
+      .addSelect('COUNT(*)', 'count')
+      .where('rec.salesDocumentBlockReason = :reason', { reason: BATCHED_REASON })
+      .andWhere('rec.salesDocumentBlockConnectionId IS NOT NULL')
+      .andWhere('rec.salesDocumentBlockDocumentKind IS NOT NULL')
+      .groupBy('rec.salesDocumentBlockConnectionId')
+      .getRawMany();
+    return rows
+      .map((row) => ({ connectionId: row.connectionId, waiting: Number(row.count) }))
+      .sort((a, b) => b.waiting - a.waiting || a.connectionId.localeCompare(b.connectionId));
+  }
+
   private toRun(entity: SalesDocumentBatchRunOrmEntity): SalesDocumentBatchRun {
     return new SalesDocumentBatchRun(
       entity.id,

@@ -89,6 +89,10 @@ export class CustomerProjectionRepository implements CustomerProjectionRepositor
       });
     }
 
+    if (filters.createdFrom) {
+      qb.andWhere('customer.createdAt >= :createdFrom', { createdFrom: filters.createdFrom });
+    }
+
     return qb;
   }
 

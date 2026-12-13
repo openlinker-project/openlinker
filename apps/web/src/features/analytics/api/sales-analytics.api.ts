@@ -48,6 +48,10 @@ function buildQuery(filters: SalesAnalyticsFilters): string {
     params.set('displayCurrency', filters.displayCurrency);
     params.set('rateBasis', filters.rateBasis ?? 'current-rate');
   }
+  // Sent only when hourly, so a day request keeps its pre-#4552 URL and cache key.
+  if (filters.granularity === 'hour') {
+    params.set('granularity', 'hour');
+  }
   return params.toString();
 }
 
