@@ -66,6 +66,12 @@ export type InventorySaleDecrementStatus = (typeof InventorySaleDecrementStatusV
 export const InventorySaleDecrementReasonValues = [
   /** The order was ingested through the line's own product master. */
   'source-is-owner',
+  /**
+   * The order was already created in the line's own product master before it
+   * was routed (an operator took it over from the shop), so the master lowered
+   * its own stock (#4540).
+   */
+  'order-in-owner',
   /** No live stock position exists for the line's product at the work's location. */
   'no-position',
   /** The owning position carries no provenance (`NULL` or `'legacy'`). */

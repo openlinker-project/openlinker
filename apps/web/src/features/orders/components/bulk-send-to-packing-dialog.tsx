@@ -100,7 +100,12 @@ export function BulkSendToPackingDialog({
           detail: COPY.details.notFound,
         };
       default:
-        return { orderId: row.orderId, tone: 'error', label: COPY.rows.failed, detail: row.reason ?? null };
+        return {
+          orderId: row.orderId,
+          tone: 'error',
+          label: COPY.rows.failed,
+          detail: (row.reason && details[row.reason]) ?? row.reason ?? null,
+        };
     }
   }
 

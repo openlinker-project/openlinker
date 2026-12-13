@@ -76,6 +76,7 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
     isCancelled: false,
     orderItems,
     physicalItems: orderItems,
+    syncStatus: [] as { destinationConnectionId: string; status: string }[],
   };
 
   const decremented = (overrides: Partial<DecrementForWorkResult> = {}): DecrementForWorkResult => ({
@@ -108,6 +109,7 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
       orderId: 'ol_order_1',
       workId: 'w-1',
       orderSourceConnectionId: 'conn-allegro',
+      ownersHoldingOrder: [],
       locationId: 'loc-main',
       lines: [
         { orderLineId: 'line-1', productId: 'ol_product_1', productVariantId: 'ol_variant_1', quantity: 2 },
@@ -115,6 +117,22 @@ describe('InventorySaleDecrementHandler (#3453)', () => {
         { orderLineId: 'line-2', productId: 'ol_product_2', productVariantId: null, quantity: 1 },
       ],
     });
+  });
+
+  it('should name the masters the order was already created in (#4540)', async () => {
+    orderRecords.getOrderRecord.mockResolvedValue({
+      ...record,
+      syncStatus: [
+        { destinationConnectionId: 'conn-shop', status: 'synced' },
+        { destinationConnectionId: 'conn-subiekt', status: 'failed' },
+      ],
+    });
+
+    await handler.execute(job());
+
+    expect(saleDecrements.decrementForWork).toHaveBeenCalledWith(
+      expect.objectContaining({ ownersHoldingOrder: ['conn-shop'] })
+    );
   });
 
   it('should tag a gift line so its decrement is recorded as a gift (#3939)', async () => {

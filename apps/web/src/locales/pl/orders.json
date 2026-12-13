@@ -243,6 +243,7 @@
         "alreadyRouted": "Nic nie zmieniono",
         "mirrored-before-routing": "Jest już w Twoim sklepie",
         "no-router": "Pakowanie w OpenLinkerze jest wyłączone",
+        "not-sent": "Nie wysłano: żądanie przerwało się przed tym zamówieniem. Spróbuj ponownie.",
         "notFound": "Nie znaleziono zamówienia",
         "order-cancelled": "Anulowane",
         "order-not-ready": "Czeka na powiązanie produktów",

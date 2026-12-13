@@ -215,6 +215,7 @@
         "alreadyRouted": "Nothing changed",
         "mirrored-before-routing": "It is already in your shop",
         "no-router": "Packing in OpenLinker is off",
+        "not-sent": "Not sent: the request stopped before this order. Try again.",
         "notFound": "Order not found",
         "order-cancelled": "Cancelled",
         "order-not-ready": "Waiting for its products to be matched",

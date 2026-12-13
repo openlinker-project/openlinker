@@ -1807,9 +1807,9 @@ export class OrderIngestionService implements IOrderIngestionService {
       connectionId,
       record.shippingAddressHash ?? null,
       target,
-      record.physicalItems,
-      // Same reason as the holds: the shop already lowered its stock for this order.
-      !takenOverFromShop
+      // A take-over still enqueues the sale decrement: the job skips the lines of
+      // a master the order was already created in, which lowered its own stock.
+      record.physicalItems
     );
     await this.persistFulfillmentOutcome(order.id, routing);
 
@@ -2007,8 +2007,7 @@ export class OrderIngestionService implements IOrderIngestionService {
     connectionId: string,
     shippingAddressHash: string | null,
     target: RoutingTarget,
-    physicalItems: readonly Order['items'][number][],
-    lowerMasterStock = true
+    physicalItems: readonly Order['items'][number][]
   ): Promise<FulfillmentInterceptOutcome> {
     try {
       switch (target.kind) {
@@ -2091,9 +2090,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       await this.enqueueRoutedDispatchJobs(order.id, outcome);
       // #3453 — a routed order is never created in the product master, so its
       // stock must be lowered there by OpenLinker. Same never-throws contract.
-      if (lowerMasterStock) {
-        await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
-      }
+      await this.enqueueRoutedSaleDecrementJobs(order.id, connectionId, outcome);
 
       return {
         ...this.toInterceptOutcome(order.id, outcome),

@@ -5681,7 +5681,7 @@ describe('OrderIngestionService', () => {
       expect(routingCommit.route).toHaveBeenCalledTimes(1);
     });
 
-    it('should not lower the shop\'s stock again when the operator takes the order over', async () => {
+    it('should still enqueue the sale decrement when the operator takes the order over', async () => {
       orderRecordService.getOrderRecord.mockResolvedValue(
         readyRecord({
           syncStatus: [{ connectionId: 'dest-1', status: 'synced', externalOrderId: '9' }],
@@ -5698,9 +5698,10 @@ describe('OrderIngestionService', () => {
         actorUserId: 'user-7',
       });
 
-      // The shop's own order flow already lowered its stock for this order.
+      // The decrement job still runs: it skips the lines of the shop the order
+      // was created in, and lowers any other master's (#4540 review).
       const enqueuedTypes = jobQueue.enqueue.mock.calls.map(([r]) => r.type);
-      expect(enqueuedTypes).not.toContain('inventory.saleDecrement');
+      expect(enqueuedTypes).toContain('inventory.saleDecrement');
       expect(enqueuedTypes).toContain('fulfillment.work.dispatch');
       expect(promote()).not.toHaveBeenCalled();
       expect(reservationService.reserveForOrder).not.toHaveBeenCalled();

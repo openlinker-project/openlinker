@@ -472,13 +472,27 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         results: [],
       };
       for (let start = 0; start < ids.length; start += SEND_TO_PACKING_BULK_MAX) {
-        const part = await request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
-          method: 'POST',
-          body: JSON.stringify({
-            orderIds: ids.slice(start, start + SEND_TO_PACKING_BULK_MAX),
-            ...options,
-          }),
-        });
+        let part: BulkSendOrdersToPackingResult;
+        try {
+          part = await request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
+            method: 'POST',
+            body: JSON.stringify({
+              orderIds: ids.slice(start, start + SEND_TO_PACKING_BULK_MAX),
+              ...options,
+            }),
+          });
+        } catch (error) {
+          // Nothing sent yet: the request failed as a whole. Otherwise earlier
+          // batches already went to packing, so report them and fail only the rest.
+          if (start === 0) throw error;
+          const rest = ids.slice(start);
+          merged.total += rest.length;
+          merged.failed += rest.length;
+          merged.results.push(
+            ...rest.map((orderId) => ({ orderId, outcome: 'failed' as const, reason: 'not-sent' })),
+          );
+          break;
+        }
         merged.total += part.total;
         merged.routed += part.routed;
         merged.alreadyRouted += part.alreadyRouted;
