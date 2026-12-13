@@ -117,6 +117,8 @@ export interface Shipment {
   connectionId: string;
   shippingMethod: ShippingMethod;
   status: ShipmentStatus;
+  /** `return` for a return label (#2373); optional so an older API still type-checks. */
+  direction?: 'outbound' | 'return';
   providerShipmentId: string | null;
   paczkomatId: string | null;
   /** Source marketplace delivery-method id this shipment was routed from (#1826). */
