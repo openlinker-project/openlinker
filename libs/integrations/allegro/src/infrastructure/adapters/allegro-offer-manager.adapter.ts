@@ -1707,7 +1707,7 @@ export class AllegroOfferManagerAdapter
     // Delegates to the shared #735 batch util so single-call and batch paths
     // share the `/sale/products?phrase=…&mode=GTIN` endpoint, cache namespace,
     // and exact-GTIN match logic. The util is no-throw — HTTP failures
-    // collapse to `no-match`, surfaced at the public boundary as `null`.
+    // report `unavailable`, surfaced at the public boundary as `null`.
     const results = await resolveCategoriesForBatchByEan(
       this.httpClient,
       this.cache,
@@ -1729,7 +1729,7 @@ export class AllegroOfferManagerAdapter
    *
    * Thin delegate to the `resolveCategoriesForBatchByEan` util — keeps stateful
    * HTTP + cache logic in the util layer (mirrors the #431 pattern). The util
-   * is no-throw: HTTP failures collapse to `{ kind: 'no-match' }`, cache
+   * is no-throw: HTTP failures report `{ kind: 'unavailable' }`, cache
    * outages are logged-and-bypassed, the batch never aborts on per-item
    * failure.
    */

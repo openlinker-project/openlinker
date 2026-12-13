@@ -357,6 +357,7 @@
         "blockedTitle": "Brak stawki VAT",
         "doubtInvoice": "Faktura mogła powstać. Sprawdź u dostawcy, zanim wystawisz drugą, żeby nie było dwóch dokumentów.",
         "doubtReceipt": "Paragon mógł powstać. Sprawdź u dostawcy, zanim zarejestrujesz drugi, żeby nie było dwóch dokumentów.",
+        "doubtReceiptAutoCheck": "Jeśli dostawca na to pozwala, OpenLinker może też przez pewien czas sam sprawdzać go u dostawcy.",
         "doubtTitle": "{provider} nie odpowiedział na czas",
         "hidden": "Szczegóły są w zamówieniu w panelu OpenLinker.",
         "issuingInvoice": "Faktura powstaje w {provider}. Strona odświeży się sama.",

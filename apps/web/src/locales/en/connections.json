@@ -215,15 +215,41 @@
       "body": "This connection is inactive for every capability. No sync jobs will use it.",
       "title": "No capabilities enabled"
     },
-    "orderOff": {
-      "body": "New orders from this connection will no longer be imported until you turn this on again. Orders already imported stay.",
-      "cancel": "Cancel",
-      "confirm": "Turn off",
-      "title": "Stop reading orders?"
-    },
     "orderStart": {
       "cancel": "Cancel",
       "confirm": "Enable order reading"
+    },
+    "roleOff": {
+      "cancel": "Keep it on",
+      "confirm": "Turn off",
+      "disabledToastWithJobs": "{capability} disabled. Queued jobs removed: {count}.",
+      "roles": {
+        "InventoryMaster": {
+          "body": "OpenLinker stops reading stock levels from this connection and removes stock jobs waiting in the queue, while stock already in OpenLinker stays but no longer updates from here.",
+          "offHelp": "Off. OpenLinker does not read stock from this connection.",
+          "title": "Stop reading stock from {connection}?"
+        },
+        "OfferManager": {
+          "body": "OpenLinker stops sending stock to offers on this account and removes offer jobs waiting in the queue, while offers already on the marketplace stay active.",
+          "offHelp": "Off. OpenLinker plans no offer jobs for this connection.",
+          "title": "Turn off offers on {connection}?"
+        },
+        "OrderSource": {
+          "body": "New orders from this connection will no longer be imported until you turn this on again and order reads waiting in the queue are removed, while orders already imported stay.",
+          "offHelp": "Off. OpenLinker does not read orders from this connection.",
+          "title": "Stop reading orders from {connection}?"
+        },
+        "ProductMaster": {
+          "body": "OpenLinker stops reading products from this connection and removes catalog jobs waiting in the queue, while products already in OpenLinker stay.",
+          "offHelp": "Off. OpenLinker does not read products from this connection.",
+          "title": "Stop reading the catalog from {connection}?"
+        },
+        "ProductPublisher": {
+          "body": "OpenLinker stops publishing products to this shop and removes listing jobs waiting in the queue, while products already in the shop stay.",
+          "offHelp": "Off. OpenLinker does not publish products to this shop.",
+          "title": "Turn off shop listings on {connection}?"
+        }
+      }
     },
     "routingNote": {
       "body": {
@@ -875,8 +901,9 @@
       "legend": "Product catalog",
       "linkedBody": "Match orders and offers to products by barcode.",
       "linkedTitle": "Linked to a catalog",
-      "noneBody": "Orders arrive with the marketplace's own lines (offer, SKU, name, price) and are not matched to products. Stock, catalog offers and per-product reports do not apply to these orders.",
+      "noneBody": "Order lines stay as the marketplace sent them (offer, SKU, name, price) and are not matched to products. Catalog offers and per-product reports do not apply to them.",
       "noneHint": "Only this marketplace. Order lines stay as the marketplace sent them.",
+      "noneStockBody": "Stock is not tracked, so every order goes to packing as if the goods were in stock.",
       "noneTitle": "No catalog"
     },
     "errorTitle": "Unable to update connection",
@@ -904,6 +931,7 @@
     },
     "goToConnection": "Go to connection",
     "meta": "Update settings",
+    "moduleUnreachable": "The OpenLinker module does not answer at {url}. Orders will not reach the shop. Check the storefront URL.",
     "needsAttention": {
       "one": "{n} field needs attention. See the list at the top of the form.",
       "other": "{n} fields need attention. See the list at the top of the form."
@@ -954,10 +982,6 @@
   "editConnectionPage": {
     "backLabel": "Back to the connection",
     "description": "Update the connection name, configuration, and adapter settings.",
-    "environment": {
-      "production": "Production",
-      "sandbox": "Sandbox"
-    },
     "error": {
       "title": "Unable to load connection"
     },
@@ -1516,7 +1540,7 @@
     },
     "fields": {
       "baseUrl": {
-        "description": "The public URL of the {platform} storefront (no trailing path).",
+        "description": "The address the {platform} webservice answers at (OpenLinker adds /api). Usually the shop address, with no trailing path.",
         "label": "Shop URL"
       },
       "currency": {
@@ -1534,7 +1558,7 @@
         "label": "Shop ID (optional)"
       },
       "storefrontBaseUrl": {
-        "description": "Override only if your public storefront URL is different from the webservice URL. Leave blank if they're the same - defaults to Shop URL.",
+        "description": "The public shop address. Image links point here, and OpenLinker sends orders to the OpenLinker module at this address. Leave blank if it is the same as the shop URL.",
         "label": "Storefront URL (optional)"
       },
       "webserviceKey": {
@@ -2051,6 +2075,7 @@
   "testOutcome": {
     "failed": "The test failed.",
     "misconfigured": "Some settings or credentials are missing or invalid.",
+    "module-unreachable": "The OpenLinker module does not answer at the shop address. Orders will not reach the shop.",
     "not-found": "Nothing was found at this address. Check the shop or API address.",
     "ok": "The connection works.",
     "timeout": "The platform did not answer in time.",

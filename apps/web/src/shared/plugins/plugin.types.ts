@@ -264,6 +264,13 @@ export interface StructuredConfigSectionProps {
    * `setValue('infaktBankAccount', …)` BEFORE calling this.
    */
   syncInfaktBankAccountToJson?: () => void;
+  /**
+   * Advisory notices the host found after the last save, keyed by the config
+   * field they are about (e.g. `storefrontBaseUrl` when the post-save
+   * connection test could not reach the OpenLinker module there). A section
+   * renders each one as a warning under its field; saving is never blocked.
+   */
+  fieldWarnings?: Readonly<Partial<Record<string, string>>>;
 }
 
 /**

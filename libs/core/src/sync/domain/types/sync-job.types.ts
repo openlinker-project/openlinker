@@ -257,6 +257,9 @@ export const JobTypeValues = [
 
   // Fiscalization (core-owned policy; executed by worker — #2156, ADR-041 decision 7)
   'fiscalization.register',
+  // Automatic re-check of in-doubt fiscal registrations: re-runs the operator's
+  // reconcile (never a resend) for records younger than a max age. `bulk`.
+  'fiscalization.registration.reconcile',
 
   // Batch issuing (#3583). `tick` is the scheduler's 5-minute pass under the
   // nil-UUID system connection: it reads every batched connection's schedule

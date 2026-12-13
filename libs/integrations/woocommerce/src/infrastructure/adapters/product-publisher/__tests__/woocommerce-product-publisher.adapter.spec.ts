@@ -9,6 +9,8 @@
  *
  * @module libs/integrations/woocommerce/src/infrastructure/adapters/product-publisher/__tests__
  */
+import { createHash } from 'node:crypto';
+
 import {
   ProductPublishRejectedException,
   ProductPublishTargetNotFoundException,
@@ -40,7 +42,8 @@ interface StoreStub {
    */
   targets?: Record<
     string,
-    { tax_class?: string; tax_status?: string } | WooCommerceHttpResponseException
+    | { tax_class?: string; tax_status?: string; meta_data?: Array<{ key: string; value: string }> }
+    | WooCommerceHttpResponseException
   >;
 }
 
@@ -82,6 +85,18 @@ function stubStore(http: jest.Mocked<IWooCommerceHttpClient>, store: StoreStub):
       return Promise.resolve(undefined);
     },
   );
+}
+
+const IMAGES_META_KEY = '_openlinker_images';
+const META_FIELDS = { _fields: 'meta_data' };
+
+function fingerprint(urls: string[]): string {
+  return createHash('sha256').update(JSON.stringify(urls)).digest('hex');
+}
+
+/** The stored image fingerprint a target answers to the `_fields=meta_data` read. */
+function withImages(urls: string[]): { meta_data: Array<{ key: string; value: string }> } {
+  return { meta_data: [{ key: IMAGES_META_KEY, value: fingerprint(urls) }] };
 }
 
 const connection: Connection = {
@@ -273,7 +288,8 @@ describe('WooCommerceProductPublisherAdapter', () => {
       expect(body).not.toHaveProperty('dimensions');
       expect(body).not.toHaveProperty('tax_class');
       expect(body).not.toHaveProperty('tax_status');
-      expect(body).not.toHaveProperty('meta_data');
+      // No SEO meta; the only row is the image fingerprint stamped beside the written images.
+      expect(body).toHaveProperty('meta_data', [{ key: IMAGES_META_KEY, value: expect.any(String) }]);
     });
 
     it('should map SEO title/description to Yoast + RankMath meta_data (#1833)', async () => {
@@ -512,22 +528,87 @@ describe('WooCommerceProductPublisherAdapter', () => {
       expect(http.post.mock.calls[1][1]).toMatchObject({ slug: 'widget-ol-variant-2' });
     });
 
-    it('should send images on create but omit them on upsert to avoid re-sideloading (#1846 fix 7)', async () => {
-      http.post.mockResolvedValue({ id: 44, status: 'publish' });
-      http.put.mockResolvedValue({ id: 44, status: 'publish' });
+    describe('images on upsert (sent only when the list changed, #1846 fix 7)', () => {
+      const PATH = '/wp-json/wc/v3/products/44';
+      const upsert = (imageUrls: string[]): PublishProductCommand =>
+        baseCommand({ externalProductId: '44', content: { title: 'Widget', imageUrls } });
 
-      await adapter.publishProduct(
-        baseCommand({ content: { title: 'Widget', imageUrls: ['http://img/1.png'] } }),
-      );
-      expect(http.post.mock.calls[0][1]).toMatchObject({ images: [{ src: 'http://img/1.png' }] });
+      beforeEach(() => {
+        http.put.mockResolvedValue({ id: 44, status: 'publish' });
+      });
 
-      await adapter.publishProduct(
-        baseCommand({
-          externalProductId: '44',
-          content: { title: 'Widget', imageUrls: ['http://img/1.png'] },
-        }),
-      );
-      expect(http.put.mock.calls[0][1]).not.toHaveProperty('images');
+      it('should send images and stamp their fingerprint on create', async () => {
+        http.post.mockResolvedValue({ id: 44, status: 'publish' });
+
+        await adapter.publishProduct(
+          baseCommand({ content: { title: 'Widget', imageUrls: ['http://img/1.png'] } }),
+        );
+
+        expect(http.post.mock.calls[0][1]).toMatchObject({
+          images: [{ src: 'http://img/1.png' }],
+          meta_data: [{ key: IMAGES_META_KEY, value: fingerprint(['http://img/1.png']) }],
+        });
+        expect(http.get).not.toHaveBeenCalledWith(expect.anything(), META_FIELDS);
+      });
+
+      it('should omit images when the stored fingerprint matches the list', async () => {
+        stubStore(http, { ...TAXES_OFF_STORE, targets: { [PATH]: withImages(['http://img/1.png']) } });
+
+        await adapter.publishProduct(upsert(['http://img/1.png']));
+
+        expect(http.get).toHaveBeenCalledWith(PATH, META_FIELDS);
+        const body = http.put.mock.calls[0][1];
+        expect(body).not.toHaveProperty('images');
+        expect(body).not.toHaveProperty('meta_data');
+      });
+
+      it('should send the new images and fingerprint when the list changed', async () => {
+        stubStore(http, { ...TAXES_OFF_STORE, targets: { [PATH]: withImages(['http://img/1.png']) } });
+
+        await adapter.publishProduct(upsert(['http://img/2.png', 'http://img/1.png']));
+
+        expect(http.put.mock.calls[0][1]).toMatchObject({
+          images: [{ src: 'http://img/2.png' }, { src: 'http://img/1.png' }],
+          meta_data: [
+            { key: IMAGES_META_KEY, value: fingerprint(['http://img/2.png', 'http://img/1.png']) },
+          ],
+        });
+      });
+
+      it('should send the images once when the product carries no fingerprint yet', async () => {
+        stubStore(http, {
+          ...TAXES_OFF_STORE,
+          targets: { [PATH]: { meta_data: [{ key: 'other', value: 'x' }] } },
+        });
+
+        await adapter.publishProduct(upsert(['http://img/1.png']));
+
+        expect(http.put.mock.calls[0][1]).toMatchObject({
+          images: [{ src: 'http://img/1.png' }],
+          meta_data: [{ key: IMAGES_META_KEY, value: fingerprint(['http://img/1.png']) }],
+        });
+      });
+
+      it('should never send an empty list on upsert, so the gallery is not cleared', async () => {
+        await adapter.publishProduct(upsert([]));
+
+        expect(http.get).not.toHaveBeenCalledWith(PATH, META_FIELDS);
+        expect(http.put.mock.calls[0][1]).not.toHaveProperty('images');
+      });
+
+      it('should map a 404 on the fingerprint read to ProductPublishTargetNotFoundException', async () => {
+        stubStore(http, {
+          ...TAXES_OFF_STORE,
+          targets: {
+            [PATH]: new WooCommerceHttpResponseException(404, 'Not found', 'woocommerce_rest_product_invalid_id'),
+          },
+        });
+
+        await expect(adapter.publishProduct(upsert(['http://img/1.png']))).rejects.toBeInstanceOf(
+          ProductPublishTargetNotFoundException,
+        );
+        expect(http.put).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -657,6 +738,69 @@ describe('WooCommerceProductPublisherAdapter', () => {
         externalProductId: '501',
         status: 'published',
         externalParentProductId: '500',
+      });
+    });
+
+    describe('variation image on upsert (sent only when changed)', () => {
+      const VARIATION_PATH = '/wp-json/wc/v3/products/500/variations/501';
+      const republish = (imageUrls: string[]): PublishProductCommand =>
+        baseCommand({
+          externalProductId: '501',
+          variantGroup: { ...variantGroup, externalParentProductId: '500', imageUrls },
+        });
+
+      beforeEach(() => {
+        http.put.mockResolvedValueOnce({ id: 500 }).mockResolvedValueOnce({ id: 501 });
+      });
+
+      it('should omit the variation image when its fingerprint matches', async () => {
+        stubStore(http, {
+          ...TAXES_OFF_STORE,
+          targets: { [VARIATION_PATH]: withImages(['http://img/red.png']) },
+        });
+
+        await adapter.publishProduct(republish(['http://img/red.png']));
+
+        expect(http.get).toHaveBeenCalledWith(VARIATION_PATH, META_FIELDS);
+        const body = http.put.mock.calls[1][1];
+        expect(body).not.toHaveProperty('image');
+        expect(body).not.toHaveProperty('meta_data');
+      });
+
+      it('should send the new variation image and fingerprint when it changed', async () => {
+        stubStore(http, {
+          ...TAXES_OFF_STORE,
+          targets: { [VARIATION_PATH]: withImages(['http://img/red.png']) },
+        });
+
+        await adapter.publishProduct(republish(['http://img/red-v2.png']));
+
+        expect(http.put.mock.calls[1][1]).toMatchObject({
+          image: { src: 'http://img/red-v2.png' },
+          meta_data: [{ key: IMAGES_META_KEY, value: fingerprint(['http://img/red-v2.png']) }],
+        });
+      });
+
+      it('should send the variation image once when it carries no fingerprint yet', async () => {
+        stubStore(http, { ...TAXES_OFF_STORE, targets: { [VARIATION_PATH]: { meta_data: [] } } });
+
+        await adapter.publishProduct(republish(['http://img/red.png']));
+
+        expect(http.put.mock.calls[1][1]).toMatchObject({
+          image: { src: 'http://img/red.png' },
+          meta_data: [{ key: IMAGES_META_KEY, value: fingerprint(['http://img/red.png']) }],
+        });
+      });
+
+      it('should omit the parent gallery when the parent fingerprint matches', async () => {
+        stubStore(http, {
+          ...TAXES_OFF_STORE,
+          targets: { '/wp-json/wc/v3/products/500': withImages(['http://img/1.png']) },
+        });
+
+        await adapter.publishProduct(republish(['http://img/red.png']));
+
+        expect(http.put.mock.calls[0][1]).not.toHaveProperty('images');
       });
     });
 
