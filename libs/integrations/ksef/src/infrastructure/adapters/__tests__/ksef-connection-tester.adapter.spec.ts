@@ -219,6 +219,18 @@ describe('KsefConnectionTesterAdapter', () => {
         expect(result.permissions?.missing.map((m) => m.code)).toEqual(['InvoiceRead']);
       });
 
+      it('should fail a connection with no recorded capabilities that lacks InvoiceWrite (#4539)', async () => {
+        // KSeF does only invoicing, so a legacy connection with an empty list
+        // needs the permission as much as one that records Invoicing.
+        const get = jest.fn().mockResolvedValue({ data: { requestedPermissions: [perm('InvoiceRead')] } });
+
+        const result = await withClient({ get }).test(connection({ enabledCapabilities: [] }), tokenCreds);
+
+        expect(result.outcome).toBe('missing-permissions');
+        expect(result.permissions?.missing.map((m) => m.code)).toEqual(['InvoiceWrite']);
+        expect(result.permissions?.optional).toEqual([]);
+      });
+
       it('should not require the permissions when Invoicing is not enabled on the connection', async () => {
         const get = jest.fn().mockResolvedValue({ data: { requestedPermissions: [] } });
 

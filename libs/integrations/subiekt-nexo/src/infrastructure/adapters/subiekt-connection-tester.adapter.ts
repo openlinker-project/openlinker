@@ -59,6 +59,18 @@ export const SUBIEKT_NEXO_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = 
 // Branch and warehouse are fixed by the session itself, so they are no gap.
 const UNCHECKED: readonly UncheckedPermission[] = [{ kind: 'operator-rights' }];
 
+
+/**
+ * The connection's capabilities, read as Invoicing when none were recorded.
+ * This platform does nothing else, so a legacy connection with an empty list
+ * is an invoicing one, and its permissions must stay hard failures rather
+ * than the optional notes an unknown multi-purpose connection gets (#4539).
+ */
+function capabilitiesOf(connection: { enabledCapabilities?: readonly string[] }): readonly string[] {
+  const recorded = connection.enabledCapabilities ?? [];
+  return recorded.length > 0 ? recorded : ['Invoicing'];
+}
+
 export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(SubiektConnectionTesterAdapter.name);
 
@@ -139,7 +151,7 @@ export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
       const sessionReported = typeof health?.sferaSession === 'string';
       const report = buildPermissionReport(
         sessionReported ? SUBIEKT_NEXO_REQUIRED_PERMISSIONS : [],
-        connection.enabledCapabilities,
+        capabilitiesOf(connection),
         () => health?.sferaSession !== 'invalid',
         UNCHECKED,
       );

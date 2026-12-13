@@ -57,6 +57,18 @@ import { KsefSessionCryptoException } from '../../domain/exceptions/ksef-session
 import { KsefEnvironmentValues } from '../../domain/types/ksef-connection.types';
 import type { KsefConnectionConfig, KsefCredentials } from '../../domain/types/ksef-connection.types';
 
+
+/**
+ * The connection's capabilities, read as Invoicing when none were recorded.
+ * This platform does nothing else, so a legacy connection with an empty list
+ * is an invoicing one, and its permissions must stay hard failures rather
+ * than the optional notes an unknown multi-purpose connection gets (#4539).
+ */
+function capabilitiesOf(connection: { enabledCapabilities?: readonly string[] }): readonly string[] {
+  const recorded = connection.enabledCapabilities ?? [];
+  return recorded.length > 0 ? recorded : ['Invoicing'];
+}
+
 export class KsefConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(KsefConnectionTesterAdapter.name);
 
@@ -185,7 +197,7 @@ export class KsefConnectionTesterAdapter implements ConnectionTesterPort {
         const permissions = response.data?.requestedPermissions;
         if (Array.isArray(permissions)) {
           const granted = new Set(permissions.map((p) => (typeof p === 'string' ? p : (p?.rawCode ?? p?.code))));
-          return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities, (p) =>
+          return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, capabilitiesOf(connection), (p) =>
             granted.has(p.code),
           );
         }
@@ -212,10 +224,10 @@ export class KsefConnectionTesterAdapter implements ConnectionTesterPort {
     } catch (error) {
       this.rethrowUnlessRefused(error, 'grants-query');
     }
-    const unconfirmed = selectRequiredPermissions(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities)
+    const unconfirmed = selectRequiredPermissions(KSEF_REQUIRED_PERMISSIONS, capabilitiesOf(connection))
       .filter((p) => !granted.has(p.code))
       .map((p): UncheckedPermission => ({ kind: 'key-permissions', label: p.label }));
-    return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, connection.enabledCapabilities, () => true, unconfirmed);
+    return buildPermissionReport(KSEF_REQUIRED_PERMISSIONS, capabilitiesOf(connection), () => true, unconfirmed);
   }
 
   /**

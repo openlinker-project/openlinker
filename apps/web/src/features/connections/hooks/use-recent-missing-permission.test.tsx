@@ -17,6 +17,17 @@ vi.mock('../../../app/api/api-client-provider', () => ({
 
 const REFUSED = 'Missing permission: Offers (allegro:api:sale:offers:read)';
 
+function job(
+  jobType: string,
+  status: string,
+  updatedAt: string,
+  lastError: string | null = null,
+): ConnectionDiagnostics['recentJobs'][number] {
+  return { id: `${jobType}-${updatedAt}`, jobType, status, attempts: 1, createdAt: updatedAt, updatedAt, lastError };
+}
+
+const OFFERS_REFUSED = job('marketplace.offers.sync', 'dead', '2026-12-01T11:00:00.000Z', REFUSED);
+
 function diagnostics(overrides: Partial<ConnectionDiagnostics>): ConnectionDiagnostics {
   return {
     connectionId: 'c1',
@@ -25,33 +36,36 @@ function diagnostics(overrides: Partial<ConnectionDiagnostics>): ConnectionDiagn
     lastSucceededAt: '2026-12-01T10:00:00.000Z',
     lastFailedAt: '2026-12-01T11:00:00.000Z',
     recentErrors: [REFUSED],
-    recentJobs: [],
+    recentJobs: [OFFERS_REFUSED],
     ...overrides,
   };
 }
 
 describe('recentMissingPermissionOf', () => {
-  it('should name the permission when the newest error is a refusal after the last success', () => {
+  it('should name the permission when the newest job of a type was refused', () => {
     expect(recentMissingPermissionOf(diagnostics({}))).toEqual({
       label: 'Offers',
       code: 'allegro:api:sale:offers:read',
     });
   });
 
-  it('should clear when a job succeeded after the last failure', () => {
-    expect(recentMissingPermissionOf(diagnostics({ lastSucceededAt: '2026-12-01T12:00:00.000Z' }))).toBeNull();
+  it('should keep the flag when another job type succeeded after the refusal', () => {
+    const orders = job('marketplace.orders.poll', 'succeeded', '2026-12-01T12:00:00.000Z');
+    expect(recentMissingPermissionOf(diagnostics({ recentJobs: [orders, OFFERS_REFUSED] }))?.label).toBe('Offers');
   });
 
-  it('should clear when there is no failure at all', () => {
-    expect(recentMissingPermissionOf(diagnostics({ lastFailedAt: null }))).toBeNull();
+  it('should keep the flag when an unrelated error of another type is newer', () => {
+    const outage = job('marketplace.orders.poll', 'dead', '2026-12-01T12:00:00.000Z', 'HTTP 503');
+    expect(recentMissingPermissionOf(diagnostics({ recentJobs: [outage, OFFERS_REFUSED] }))?.label).toBe('Offers');
   });
 
-  it('should ignore an older refusal when the newest error is something else', () => {
-    expect(recentMissingPermissionOf(diagnostics({ recentErrors: ['HTTP 503', REFUSED] }))).toBeNull();
+  it('should clear when a later job of the same type succeeded', () => {
+    const fixed = job('marketplace.offers.sync', 'succeeded', '2026-12-01T12:00:00.000Z');
+    expect(recentMissingPermissionOf(diagnostics({ recentJobs: [fixed, OFFERS_REFUSED] }))).toBeNull();
   });
 
-  it('should name the permission when nothing has ever succeeded', () => {
-    expect(recentMissingPermissionOf(diagnostics({ lastSucceededAt: null }))?.label).toBe('Offers');
+  it('should report nothing when no job carries a refusal', () => {
+    expect(recentMissingPermissionOf(diagnostics({ recentJobs: [] }))).toBeNull();
   });
 
   it('should report nothing while the diagnostics are not loaded', () => {
