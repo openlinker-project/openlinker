@@ -166,8 +166,12 @@ export class ShipmentDispatchNotificationService
       const told = new Set(
         moments.onLabel.filter((connectionId) => {
           const entry = record?.shippingNotice[connectionId];
+          // The notice is kept per ORDER: an entry from before this shipment
+          // existed is about an earlier one, so this channel is told again.
           return (
-            entry?.state === 'ok' && !(entry.withoutTracking && shipment.trackingNumber !== null)
+            entry?.state === 'ok' &&
+            Date.parse(entry.at) >= shipment.createdAt.getTime() &&
+            !(entry.withoutTracking && shipment.trackingNumber !== null)
           );
         }),
       );

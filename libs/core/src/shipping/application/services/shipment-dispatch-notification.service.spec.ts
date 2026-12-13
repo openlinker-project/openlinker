@@ -76,6 +76,9 @@ function makeRecord(partial: Partial<OrderRecord> = {}): OrderRecord {
   } as OrderRecord;
 }
 
+/** A label-time notice written after `makeShipment()`'s default creation instant. */
+const TOLD_AT = '2026-05-27T10:05:00.000Z';
+
 describe('ShipmentDispatchNotificationService', () => {
   let shipments: jest.Mocked<ShipmentRepositoryPort>;
   let integrations: jest.Mocked<IIntegrationsService>;
@@ -515,7 +518,7 @@ describe('ShipmentDispatchNotificationService', () => {
       givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
       shipments.findById.mockResolvedValue(makeShipment());
       orderRecords.getOrderRecord.mockResolvedValue(
-        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't' } } }),
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: TOLD_AT } } }),
       );
       relay.relay.mockResolvedValue(relayResult({ connectionId: PS, outcome: 'applied' }));
 
@@ -533,7 +536,21 @@ describe('ShipmentDispatchNotificationService', () => {
       givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
       shipments.findById.mockResolvedValue(makeShipment({ trackingNumber: '6800000001' }));
       orderRecords.getOrderRecord.mockResolvedValue(
-        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: 't', withoutTracking: true } } }),
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: TOLD_AT, withoutTracking: true } } }),
+      );
+
+      await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
+
+      expect(relay.relay.mock.calls[0][0]).not.toHaveProperty('onlyConnectionIds');
+    });
+
+    it('should tell an on-label channel again at handover when its ok notice is older than the shipment', async () => {
+      // The notice is kept per order: an entry left by an earlier shipment of
+      // the same order says nothing about this one.
+      givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
+      shipments.findById.mockResolvedValue(makeShipment());
+      orderRecords.getOrderRecord.mockResolvedValue(
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'ok', at: '2026-05-26T10:00:00.000Z' } } }),
       );
 
       await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
@@ -545,7 +562,7 @@ describe('ShipmentDispatchNotificationService', () => {
       givenParticipants({ [SOURCE]: 'on-label', [PS]: 'on-handover' });
       shipments.findById.mockResolvedValue(makeShipment());
       orderRecords.getOrderRecord.mockResolvedValue(
-        makeRecord({ shippingNotice: { [SOURCE]: { state: 'rejected', at: 't' } } }),
+        makeRecord({ shippingNotice: { [SOURCE]: { state: 'rejected', at: TOLD_AT } } }),
       );
 
       await service.notifyDispatched({ shipmentId: 'ol_shipment_1', moment: 'on-handover' });
@@ -558,7 +575,7 @@ describe('ShipmentDispatchNotificationService', () => {
       shipments.findById.mockResolvedValue(makeShipment());
       orderRecords.getOrderRecord.mockResolvedValue(
         makeRecord({
-          shippingNotice: { [SOURCE]: { state: 'ok', at: 't' }, [PS]: { state: 'ok', at: 't' } },
+          shippingNotice: { [SOURCE]: { state: 'ok', at: TOLD_AT }, [PS]: { state: 'ok', at: TOLD_AT } },
         }),
       );
       relay.relay.mockResolvedValue(relayResult());
