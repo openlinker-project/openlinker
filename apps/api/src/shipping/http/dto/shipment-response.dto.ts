@@ -177,6 +177,15 @@ export class ShipmentResponseDto {
   })
   providerCode!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: 'object',
+    additionalProperties: { type: 'array', items: { type: 'string' } },
+    description:
+      "The carrier's per-field rejection reasons (#4462) that came with `errorMessage`, e.g. `{ \"custom_attributes.target_point\": [\"does_not_exist\"] }`. Redacted (null) for callers without `shipments:write`, like `errorMessage`.",
+  })
+  providerFieldErrors!: Record<string, string[]> | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 
@@ -252,6 +261,8 @@ export class ShipmentResponseDto {
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
     dto.providerCode = shipment.providerCode;
+    // Carrier wording, so hidden from a reader exactly as `errorMessage` is.
+    dto.providerFieldErrors = canWrite ? shipment.providerFieldErrors : null;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;

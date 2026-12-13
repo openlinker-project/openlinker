@@ -28,6 +28,8 @@
  *
  * @module libs/integrations/woocommerce/src/infrastructure/adapters/product-publisher
  */
+import { createHash } from 'node:crypto';
+
 import { Logger } from '@openlinker/shared/logging';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import {
@@ -114,6 +116,17 @@ const WC_TERM_EXISTS_CODE = 'term_exists';
 // inert post meta, so emitting both is safe and covers the common installs.
 const SEO_TITLE_META_KEYS = ['_yoast_wpseo_title', 'rank_math_title'] as const;
 const SEO_DESCRIPTION_META_KEYS = ['_yoast_wpseo_metadesc', 'rank_math_description'] as const;
+
+// WooCommerce sideloads images by `src` and re-imports (duplicates) the media on
+// every write that carries them (#1846 fix 7). So the image list OpenLinker last
+// sent is fingerprinted onto the product as post meta, and an upsert sends images
+// only when that fingerprint no longer matches - a real change goes through, an
+// unchanged re-publish creates no duplicate media. Old media stays in the library.
+const IMAGES_FINGERPRINT_META_KEY = '_openlinker_images';
+
+function imagesFingerprint(urls: readonly string[]): string {
+  return createHash('sha256').update(JSON.stringify(urls)).digest('hex');
+}
 
 export class WooCommerceProductPublisherAdapter
   implements
@@ -303,10 +316,16 @@ export class WooCommerceProductPublisherAdapter
   /** Pre-#1836 single-variant / simple-product path — unchanged. */
   private async publishSimpleProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
     const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
-    const body = this.buildProductBody(cmd, isUpsert);
     const path = isUpsert
       ? `${PRODUCTS_PATH}/${encodeURIComponent(String(cmd.externalProductId))}`
       : PRODUCTS_PATH;
+    const images = await this.imagesToSend(
+      cmd.content?.imageUrls,
+      isUpsert,
+      path,
+      cmd.externalProductId,
+    );
+    const body = this.buildProductBody(cmd, images);
 
     this.logger.debug(
       `Publishing variant=${cmd.internalVariantId} connection=${this.connection.id} ` +
@@ -355,10 +374,16 @@ export class WooCommerceProductPublisherAdapter
     group: PublishProductVariantGroup,
   ): Promise<string> {
     const isUpsert = group.externalParentProductId != null && group.externalParentProductId !== '';
-    const body = this.buildParentVariableProductBody(cmd, group, isUpsert);
     const path = isUpsert
       ? `${PRODUCTS_PATH}/${encodeURIComponent(String(group.externalParentProductId))}`
       : PRODUCTS_PATH;
+    const images = await this.imagesToSend(
+      cmd.content?.imageUrls,
+      isUpsert,
+      path,
+      group.externalParentProductId,
+    );
+    const body = this.buildParentVariableProductBody(cmd, group, images);
 
     this.logger.debug(
       `Publishing grouped parent groupId=${group.groupId} connection=${this.connection.id} ` +
@@ -387,11 +412,21 @@ export class WooCommerceProductPublisherAdapter
     parentId: string,
   ): Promise<PublishProductResult> {
     const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
-    const body = this.buildVariationBody(cmd, group, isUpsert);
     const variationsPath = `${PRODUCTS_PATH}/${encodeURIComponent(parentId)}/variations`;
     const path = isUpsert
       ? `${variationsPath}/${encodeURIComponent(String(cmd.externalProductId))}`
       : variationsPath;
+    // The variation's OWN default images come first - `content.imageUrls` is the
+    // parent's whole gallery, so its first entry would give every variation the
+    // product's main picture.
+    const imageUrl = group.imageUrls?.[0] ?? cmd.content?.imageUrls?.[0];
+    const images = await this.imagesToSend(
+      imageUrl != null ? [imageUrl] : undefined,
+      isUpsert,
+      path,
+      cmd.externalProductId,
+    );
+    const body = this.buildVariationBody(cmd, group, images);
 
     this.logger.debug(
       `Publishing variation variant=${cmd.internalVariantId} parent=${parentId} ` +
@@ -408,6 +443,34 @@ export class WooCommerceProductPublisherAdapter
     }
 
     return { externalProductId: String(raw.id), status: cmd.status };
+  }
+
+  /**
+   * The image list to write, or `null` to leave the target's images untouched.
+   *
+   * Create: every supplied list. Upsert: only a non-empty list whose fingerprint
+   * differs from the one stored on the target (absent on a product published
+   * before the fingerprint existed - it is sent once and stamped). An empty list
+   * on upsert is never sent, so a re-publish never clears a gallery.
+   */
+  private async imagesToSend(
+    urls: string[] | null | undefined,
+    isUpsert: boolean,
+    path: string,
+    externalId: string | null | undefined,
+  ): Promise<string[] | null> {
+    if (urls == null) return null;
+    if (!isUpsert) return urls;
+    if (urls.length === 0) return null;
+    type MetaFields = { meta_data?: Array<{ key?: string; value?: unknown }> };
+    let current: MetaFields | undefined;
+    try {
+      current = await this.httpClient.get<MetaFields | undefined>(path, { _fields: 'meta_data' });
+    } catch (err) {
+      throw this.toPublishError(err, true, externalId);
+    }
+    const stored = current?.meta_data?.find((m) => m.key === IMAGES_FINGERPRINT_META_KEY)?.value;
+    return stored === imagesFingerprint(urls) ? null : urls;
   }
 
   /**
@@ -701,7 +764,7 @@ export class WooCommerceProductPublisherAdapter
    */
   private buildProductBody(
     cmd: PublishProductCommand,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
@@ -727,12 +790,8 @@ export class WooCommerceProductPublisherAdapter
     if (content?.tags != null && content.tags.length > 0) {
       typed.tags = content.tags.map((name) => ({ name }));
     }
-    // Images are sideloaded by `src`; WooCommerce re-imports (churns/duplicates)
-    // the media on every update. Only send them on create — image updates on
-    // upsert need media-id tracking and are a deferred enhancement (#1846 fix 7).
-    if (!isUpsert && content?.imageUrls != null) {
-      typed.images = content.imageUrls.map((src) => ({ src }));
-    }
+    // `images` is null unless they are new or changed - see `imagesToSend`.
+    if (images != null) typed.images = images.map((src) => ({ src }));
     // Per-item slug: bulk publishes several sibling variants as distinct simple
     // products. Sending the same base slug for each lets WooCommerce silently
     // auto-suffix (-2/-3), drifting the canonical URL. Discriminate the slug per
@@ -749,10 +808,17 @@ export class WooCommerceProductPublisherAdapter
 
     // SEO title/description have no native WooCommerce product field — route them
     // to the SEO-plugin post-meta keys so they aren't silently dropped (#1833).
-    const metaData = this.buildSeoMetaData(content?.seo);
+    const metaData = [...this.buildSeoMetaData(content?.seo), ...this.imagesMetaData(images)];
     if (metaData.length > 0) typed.meta_data = metaData;
 
     return { ...(cmd.platformParams ?? {}), ...typed };
+  }
+
+  /** The fingerprint row stamped beside a written image list (none when not written). */
+  private imagesMetaData(images: string[] | null): Array<{ key: string; value: string }> {
+    return images == null
+      ? []
+      : [{ key: IMAGES_FINGERPRINT_META_KEY, value: imagesFingerprint(images) }];
   }
 
   /**
@@ -766,7 +832,7 @@ export class WooCommerceProductPublisherAdapter
   private buildParentVariableProductBody(
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
@@ -780,11 +846,7 @@ export class WooCommerceProductPublisherAdapter
     if (content?.tags != null && content.tags.length > 0) {
       typed.tags = content.tags.map((name) => ({ name }));
     }
-    // Images churn on every WC re-import (#1846 fix 7) — create-only, same
-    // guard as the simple-product path.
-    if (!isUpsert && content?.imageUrls != null) {
-      typed.images = content.imageUrls.map((src) => ({ src }));
-    }
+    if (images != null) typed.images = images.map((src) => ({ src }));
     // The parent's slug is keyed on the GROUP id (not the variant id) so every
     // sibling's publish resolves to the same stable slug, regardless of which
     // sibling happens to trigger the parent upsert (#1846 fix 4 extended).
@@ -808,7 +870,7 @@ export class WooCommerceProductPublisherAdapter
     // writes dimensions/tax_class, which ARE legitimate parent-level fields.
     this.applyCommerce(typed, cmd, { includePricing: false });
 
-    const metaData = this.buildSeoMetaData(content?.seo);
+    const metaData = [...this.buildSeoMetaData(content?.seo), ...this.imagesMetaData(images)];
     if (metaData.length > 0) typed.meta_data = metaData;
 
     return { ...(cmd.platformParams ?? {}), ...typed };
@@ -838,7 +900,7 @@ export class WooCommerceProductPublisherAdapter
   private buildVariationBody(
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
-    isUpsert: boolean,
+    images: string[] | null,
   ): Record<string, unknown> {
     const typed: WooCommerceVariationPublishRequest = {
       status: cmd.status === 'published' ? 'publish' : 'draft',
@@ -850,12 +912,11 @@ export class WooCommerceProductPublisherAdapter
     if (cmd.sku) typed.sku = cmd.sku;
     if (cmd.barcode) typed.global_unique_id = cmd.barcode;
     if (cmd.weight != null) typed.weight = String(cmd.weight);
-    // Single sideloaded image, create-only (same re-import churn guard as the
-    // simple-product / parent paths, #1846 fix 7). The variation's OWN default
-    // images come first - `content.imageUrls` is the parent's whole gallery, so
-    // its first entry would give every variation the product's main picture.
-    const imageUrl = group.imageUrls?.[0] ?? cmd.content?.imageUrls?.[0];
-    if (!isUpsert && imageUrl != null) typed.image = { src: imageUrl };
+    // Single sideloaded image, only when new or changed - see `imagesToSend`.
+    if (images?.[0] != null) {
+      typed.image = { src: images[0] };
+      typed.meta_data = this.imagesMetaData(images);
+    }
 
     const attributes = group.attributes
       .filter((a) => a.name.length > 0 && a.value.length > 0)
