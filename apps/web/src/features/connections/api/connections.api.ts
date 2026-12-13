@@ -4,6 +4,8 @@ import type {
   ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
+  ConnectionJobHistory,
+  ConnectionJobHistoryParams,
   ConnectionFilters,
   ConnectionTestResult,
   CreateConnectionInput,
@@ -29,6 +31,10 @@ export interface ConnectionsApi {
   getSubiektBankAccounts: (connectionId: string) => Promise<SubiektBankAccount[]>;
   getSubiektCashRegisters: (connectionId: string) => Promise<SubiektCashRegister[]>;
   getDiagnostics: (connectionId: string) => Promise<ConnectionDiagnostics>;
+  getJobHistory: (
+    connectionId: string,
+    params: ConnectionJobHistoryParams,
+  ) => Promise<ConnectionJobHistory>;
   getById: (connectionId: string) => Promise<Connection>;
   installWebhooks: (connectionId: string) => Promise<InstallWebhooksResult>;
   restartOrderSync: (
@@ -114,6 +120,17 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     },
     getDiagnostics(connectionId): Promise<ConnectionDiagnostics> {
       return request<ConnectionDiagnostics>(`/connections/${connectionId}/diagnostics`);
+    },
+    getJobHistory(connectionId, params): Promise<ConnectionJobHistory> {
+      const query = new URLSearchParams({
+        result: params.result,
+        limit: String(params.limit),
+        offset: String(params.offset),
+      });
+      if (params.jobType) query.set('jobType', params.jobType);
+      return request<ConnectionJobHistory>(
+        `/connections/${connectionId}/diagnostics/job-history?${query.toString()}`,
+      );
     },
     getById(connectionId): Promise<Connection> {
       return request<Connection>(`/connections/${connectionId}`);
