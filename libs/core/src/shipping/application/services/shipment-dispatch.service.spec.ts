@@ -2273,6 +2273,27 @@ describe('ShipmentDispatchService', () => {
         expect(adapter.generateLabel).not.toHaveBeenCalled();
       });
 
+      it('should refuse the retry once an ordinary label bought later took its place (#4538 review)', async () => {
+        arrangeRetryReplacement();
+        // Bought on another carrier after the attempt failed, with no link to
+        // the old label; it already relays a number to the channel.
+        const later = makeShipment({
+          id: 'ol_shipment_later',
+          connectionId: 'conn-dpd',
+          status: 'generated',
+          providerShipmentId: 'dpd-1',
+          createdAt: new Date(ATTEMPT.createdAt.getTime() + 60_000),
+        });
+        repository.findByOrderId.mockResolvedValue([later, ATTEMPT, OLD]);
+
+        await expect(
+          service.dispatch(
+            makeInput({ additionalLabel: { reason: 'replacement', replacesShipmentId: OLD.id } }),
+          ),
+        ).rejects.toMatchObject({ refusal: 'replaced-label-not-found' });
+        expect(adapter.generateLabel).not.toHaveBeenCalled();
+      });
+
       it('should keep the replacement link when an ordinary label is bought onto the failed attempt', async () => {
         arrangeRetryReplacement();
 

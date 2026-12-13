@@ -58,6 +58,39 @@ describe('replacementsAwaitingRetry', () => {
     expect(replacementsAwaitingRetry([bought, failed, OLD])).toEqual([]);
   });
 
+  it('should not offer a cancelled label once an ordinary label bought later took its place', () => {
+    const failed = shipment({
+      id: 'ol_shipment_failed',
+      status: 'failed',
+      providerShipmentId: null,
+      replacesShipmentId: OLD.id,
+    });
+    const later = shipment({
+      id: 'ol_shipment_later',
+      connectionId: 'conn-dpd',
+      providerShipmentId: 'dpd-1',
+      createdAt: '2026-12-08T10:00:00.000Z',
+    });
+
+    expect(replacementsAwaitingRetry([later, failed, OLD])).toEqual([]);
+  });
+
+  it('should still offer the retry when the only later label is a second parcel', () => {
+    const failed = shipment({
+      id: 'ol_shipment_failed',
+      status: 'failed',
+      providerShipmentId: null,
+      replacesShipmentId: OLD.id,
+    });
+    const parcel = shipment({
+      id: 'ol_shipment_parcel',
+      labelReason: 'second-parcel',
+      createdAt: '2026-12-08T10:00:00.000Z',
+    });
+
+    expect(replacementsAwaitingRetry([parcel, failed, OLD]).map((s) => s.id)).toEqual([OLD.id]);
+  });
+
   it('should not offer a label cancelled without a replacement attempt', () => {
     expect(replacementsAwaitingRetry([OLD])).toEqual([]);
   });

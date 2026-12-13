@@ -144,9 +144,21 @@ function findReplacementAwaitingRetry(
   );
   if (!target) return null;
   const attempts = shipments.filter((s) => s.replacesShipmentId === target.id);
-  const failedAttempt = attempts.some((s) => s.providerShipmentId === null);
+  const failed = attempts.filter((s) => s.providerShipmentId === null);
   const bought = attempts.some((s) => s.providerShipmentId !== null);
-  return failedAttempt && !bought ? target : null;
+  if (failed.length === 0 || bought) return null;
+  // A label bought later with no link to the target (an ordinary one, often on
+  // another carrier) also took its place: it already relays a number, so a
+  // retry would send the channel a second one. Mirrored in replacement-retry.ts.
+  const lastFailure = Math.max(...failed.map((s) => s.createdAt.getTime()));
+  const takenOver = shipments.some(
+    (s) =>
+      s.status !== SHIPMENT_STATUS.Cancelled &&
+      s.providerShipmentId !== null &&
+      relaysToParticipants(s) &&
+      s.createdAt.getTime() > lastFailure,
+  );
+  return takenOver ? null : target;
 }
 
 @Injectable()
