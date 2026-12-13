@@ -401,7 +401,16 @@ export interface BulkDispatchResult {
 /** `POST /shipments/:id/notify-dispatched` response (#769). */
 export interface NotifyDispatchedResult {
   shipmentId: string;
-  outcome: 'notified' | 'skipped-not-generated' | 'skipped-inbound' | 'shipment-not-found';
+  /**
+   * `skipped-awaiting-handover` (#4465): every channel on this order waits for
+   * the parcel to be handed over, so buying the label told nobody yet.
+   */
+  outcome:
+    | 'notified'
+    | 'skipped-not-generated'
+    | 'skipped-inbound'
+    | 'skipped-awaiting-handover'
+    | 'shipment-not-found';
   source: 'ok' | 'failed' | 'absent';
   destinations: ReadonlyArray<{
     connectionId: string;

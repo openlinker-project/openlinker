@@ -3,7 +3,9 @@
     "setupCard": {
       "badge": "Webservice API",
       "description": "Połącz sklep PrestaShop przez Webservice API. Potrzebny będzie adres URL sklepu i klucz webservice."
-    }
+    },
+    "shippingNoticeEffect": "status ustawiony w mapowaniu statusów",
+    "shippingNoticeMappingLink": "Zmień w mapowaniu"
   },
   "prestashopConnectionActions": {
     "configure": "Skonfiguruj webhooki",
