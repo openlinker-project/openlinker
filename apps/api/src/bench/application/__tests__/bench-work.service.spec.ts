@@ -218,6 +218,33 @@ describe('BenchWorkService rail images (#3586)', () => {
   });
 });
 
+describe('BenchWorkService rail item names (#4531)', () => {
+  // A no-catalogue line has only what the marketplace sent.
+  const railFor = (productVariantId: string): Promise<string | null> =>
+    harness({
+      orders: [orderRecord({ orderItems: [{ id: 'ol-1', name: 'Marketplace mug' }] } as never)],
+      page: {
+        works: [
+          workView({
+            lines: [
+              { id: 'l-1', orderLineId: 'ol-1', productVariantId, totalQuantity: 1, fulfilledQuantity: 0, cancelledQuantity: 0 },
+            ],
+          }),
+        ],
+      },
+    })
+      .service.listBenchWork('viewer-1', true)
+      .then((view) => view.works[0].items[0].name);
+
+  it('should name an unmatched line from the order item the marketplace sent', async () => {
+    await expect(railFor('unmatched:conn-1:offer-9')).resolves.toBe('Marketplace mug');
+  });
+
+  it('should still answer null for a matched variant missing from the catalogue', async () => {
+    await expect(railFor('v-gone')).resolves.toBeNull();
+  });
+});
+
 describe('BenchWorkService (#2416)', () => {
   describe('scoping (story B1, decision D8)', () => {
     it('should ask only for work assigned to the packing connection', async () => {

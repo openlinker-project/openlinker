@@ -51,7 +51,7 @@
  *
  * @module features/orders/components
  */
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { EmptyValue, EntityLabel, ProductThumbnail, shortenId } from '@openlinker/ui';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { OrderTagChip } from './order-tag-chip';
@@ -105,6 +105,13 @@ export interface OrderIdentityCellProps {
   hasGift?: boolean;
   /** The order carries a bundle (#3935): a box mark beside the gift mark. */
   hasBundle?: boolean;
+  /** Thumbnail size; the orders list uses a slightly larger one. */
+  thumbnailSize?: 'sm' | 'md';
+  /**
+   * A warning mark pinned to the thumbnail's bottom-right corner (#4531), so a
+   * row that needs a look stands out without another label or column.
+   */
+  thumbnailBadge?: ReactNode;
 }
 
 function MarkChip({
@@ -145,6 +152,8 @@ export function OrderIdentityCell({
   tags,
   hasGift = false,
   hasBundle = false,
+  thumbnailSize = 'sm',
+  thumbnailBadge,
 }: OrderIdentityCellProps): ReactElement {
   const giftCopy = useMessages('gifts');
   const bundleCopy = useMessages('bundles');
@@ -192,7 +201,10 @@ export function OrderIdentityCell({
           only the WooCommerce order source populates `OrderItem.imageUrl` on
           ingestion (`woocommerce-order-source.adapter.ts`) — Allegro omits it
           deliberately, PrestaShop and Erli never set it. */}
-      <ProductThumbnail name={itemName ?? displayName} src={firstItemImageUrl} size="sm" />
+      <span className="order-cell__thumb">
+        <ProductThumbnail name={itemName ?? displayName} src={firstItemImageUrl} size={thumbnailSize} />
+        {thumbnailBadge ? <span className="order-cell__thumb-badge">{thumbnailBadge}</span> : null}
+      </span>
       <span className="order-cell__body">
         <span className="order-cell__headline">
           <EntityLabel

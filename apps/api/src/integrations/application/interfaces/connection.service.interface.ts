@@ -29,6 +29,12 @@ export type {
 
 export const CONNECTION_SERVICE_TOKEN = Symbol('IConnectionService');
 
+/** Result of `IConnectionService.updateWithEffects` (#4460). */
+export interface ConnectionUpdateResult {
+  connection: Connection;
+  removedQueuedJobs: number | null;
+}
+
 export interface IConnectionService {
   /**
    * Create a new connection
@@ -58,6 +64,15 @@ export interface IConnectionService {
    * @returns Updated Connection entity or throws if not found
    */
   update(connectionId: string, patch: ConnectionUpdateInput): Promise<Connection>;
+
+  /**
+   * `update`, also reporting how many queued jobs of a capability switched off
+   * were discarded (#4460); `null` when the discard failed after the save.
+   */
+  updateWithEffects(
+    connectionId: string,
+    patch: ConnectionUpdateInput
+  ): Promise<ConnectionUpdateResult>;
 
   /**
    * Advisory (#1594): return non-blocking warnings about a connection sharing a

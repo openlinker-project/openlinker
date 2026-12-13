@@ -401,6 +401,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.errorMessage = null;
     entity.carrier = null;
     entity.providerCode = null;
+    entity.providerFieldErrors = null;
     // Unclaimed at birth (#1947) — even on the atomic-terminal branch-1 path,
     // which is born with a `trackingNumber` but has told no source yet.
     entity.waybillRelayedAt = null;
@@ -500,6 +501,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.providerFieldErrors !== undefined) {
+      payload.providerFieldErrors = patch.providerFieldErrors;
+    }
     return payload;
   }
 
@@ -535,6 +539,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toParcelRecord(entity),
       entity.serviceCode ?? null,
       this.toCod(entity),
+      entity.providerFieldErrors ?? null,
     );
   }
 

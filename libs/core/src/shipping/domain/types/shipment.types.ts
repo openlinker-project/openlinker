@@ -138,4 +138,9 @@ export interface UpdateShipmentInput {
    * (mirrors the `errorMessage`/`failedAt` reset-on-retry convention above).
    */
   providerCode?: string | null;
+  /**
+   * The carrier's per-field rejection reasons (#4462) that came with
+   * `errorMessage`. Pass explicit `null` to clear them on retry.
+   */
+  providerFieldErrors?: Record<string, string[]> | null;
 }

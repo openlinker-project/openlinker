@@ -709,6 +709,30 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
     expect(screen.getByText(/The carrier rejected the label ·/)).toBeInTheDocument();
   });
 
+  it('should list the persisted carrier field errors on a failed label after a reload (#4462)', async () => {
+    const shipment = makeShipment({
+      status: 'failed',
+      errorMessage: 'There are some validation errors. Check details object for more info.',
+      providerFieldErrors: { 'custom_attributes.target_point': ['does_not_exist'] },
+      failedAt: '2026-05-28T12:30:00.000Z',
+      trackingNumber: null,
+    });
+    const apiClient = createMockApiClient({
+      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
+      shipments: {
+        list: vi.fn().mockResolvedValue({ items: [shipment], total: 1, limit: 20, offset: 0 }),
+      },
+    });
+
+    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+      apiClient,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByText('does_not_exist')).toBeInTheDocument();
+    expect(screen.getByText('target_point')).toBeInTheDocument();
+  });
+
   it('should redact the raw errorMessage for a viewer session (#1826) — the order-detail panel is one click away from the /shipments row this fix also applies to', async () => {
     const viewer: SessionUser = {
       id: 'user_viewer',

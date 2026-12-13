@@ -114,6 +114,8 @@ function harness(options: {
   buyerNoteChangedAt?: Date | null;
   /** #3624 - the order's bundle lines as `OrderRecord.bundleLines` derives them. */
   bundleLines?: Array<{ lineId: string; components: Array<{ lineId: string; giftSlot?: boolean }> }>;
+  /** #4531 - the order's own lines, as the marketplace sent them. */
+  orderItems?: Array<{ id: string; name: string; sku?: string }>;
   acknowledgements?: Array<{
     workId: string;
     acknowledgedAt: Date;
@@ -193,7 +195,9 @@ function harness(options: {
         hasBuyerNote: options.hasBuyerNote ?? options.buyerNoteState !== undefined,
         buyerNoteChangedAt: options.buyerNoteChangedAt ?? null,
         bundleLines: options.bundleLines ?? [],
-        orderItems: options.bundleLines === undefined ? [] : [{ id: 'L1', name: 'Zestaw poranny' }],
+        orderItems:
+          options.orderItems ??
+          (options.bundleLines === undefined ? [] : [{ id: 'L1', name: 'Zestaw poranny' }]),
         orderSnapshot: {
           orderNumber: 'OL-4471',
           shippingAddress: {
@@ -939,6 +943,37 @@ describe('BenchParcelService (#2418)', () => {
         requiredQuantity: 2,
         verifiedQuantity: 1,
       });
+    });
+
+    // #4531 - a no-catalogue line has only what the marketplace sent.
+    const lineOn = (productVariantId: string): FulfillmentWorkView =>
+      workView({
+        lines: [
+          {
+            id: 'line-1',
+            orderLineId: 'ol_line_1',
+            productVariantId,
+            totalQuantity: 2,
+            fulfilledQuantity: 0,
+            cancelledQuantity: 0,
+          },
+        ] as FulfillmentWorkView['lines'],
+      });
+    const marketplaceItem = [{ id: 'ol_line_1', name: 'Marketplace mug', sku: 'OFFER-SKU-9' }];
+
+    it('describes an unmatched line from the order item the marketplace sent', async () => {
+      const { service } = harness({
+        work: lineOn('unmatched:conn-1:offer-9'),
+        orderItems: marketplaceItem,
+      });
+      const line = (await service.getParcel('work-1')).lines[0];
+      expect(line).toMatchObject({ name: 'Marketplace mug', sku: 'OFFER-SKU-9' });
+    });
+
+    it('still answers null for a matched variant missing from the catalogue', async () => {
+      const { service } = harness({ work: lineOn('ol_variant_gone'), orderItems: marketplaceItem });
+      const line = (await service.getParcel('work-1')).lines[0];
+      expect(line).toMatchObject({ name: null, sku: null });
     });
   });
 
