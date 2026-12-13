@@ -105,7 +105,10 @@ export function OrderPricingPanel({
                 />
               </p>
             ) : null}
-            {edits && editedTotals ? (
+            {/* #4531 - only when the edit moved the amount: a free gift added by a
+                promotion edits the lines but not what the buyer paid, and two equal
+                figures side by side read as a contradiction. */}
+            {edits && editedTotals && editedTotals.total !== editedTotals.channelTotal ? (
               <p className="order-pricing__note" data-testid="order-edit-pricing-note">
                 {hasEditInstant(edits.editedAt)
                   ? renderRich(copy.editedOn, {

@@ -95,6 +95,7 @@ import { DestinationTaxonomySyncHandler } from './handlers/destination-taxonomy-
 import { InvoicingIssueHandler } from './handlers/invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './handlers/invoicing-marketplace-upload.handler';
 import { FiscalizationRegisterHandler } from './handlers/fiscalization-register.handler';
+import { FiscalizationRegistrationReconcileHandler } from './handlers/fiscalization-registration-reconcile.handler';
 import { RegulatoryStatusReconcileHandler } from './handlers/regulatory-status-reconcile.handler';
 import { OfflineResubmitHandler } from './handlers/offline-resubmit.handler';
 import { PendingRecoveryHandler } from './handlers/pending-recovery.handler';
@@ -221,6 +222,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     InvoicingIssueHandler,
     InvoicingMarketplaceUploadHandler,
     FiscalizationRegisterHandler,
+    FiscalizationRegistrationReconcileHandler,
     RegulatoryStatusReconcileHandler,
     OfflineResubmitHandler,
     PendingRecoveryHandler,

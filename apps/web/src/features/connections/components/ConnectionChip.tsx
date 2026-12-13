@@ -71,6 +71,12 @@ export interface ConnectionChipProps {
    * For a host that is itself the control (a tab) and so cannot nest a link.
    */
   static?: boolean;
+  /**
+   * Shows the integration beside the name at all times, as the chip looks when
+   * hovered, with no link and no motion. For the header of a page that is
+   * itself about this connection, where there is nowhere to go and nothing to reveal.
+   */
+  expanded?: boolean;
   /** Link to this path instead of the connection's detail page (a host's own view of it). */
   to?: string;
   /** Called when a linked chip is followed, before the navigation. */
@@ -121,6 +127,7 @@ export function ConnectionChip({
   channel,
   lead = 'name',
   static: staticProp = false,
+  expanded = false,
   to,
   onNavigate,
   linkLabel,
@@ -142,7 +149,8 @@ export function ConnectionChip({
     pathname: location.pathname,
   });
   const { unknown, text: nameText } = target;
-  const linked = !staticFace && (to !== undefined ? !target.system && !target.loading && !unknown : target.linked);
+  const linked =
+    !staticFace && !expanded && (to !== undefined ? !target.system && !target.loading && !unknown : target.linked);
 
   // Only sandbox is marked: production is the norm, and a suffix on every
   // production row would be noise that hides the one row that differs.
@@ -183,7 +191,8 @@ export function ConnectionChip({
     linked ? 'connection-chip--link' : null,
     label ? null : 'connection-chip--name-only',
     unknown ? 'connection-chip--unknown' : null,
-    staticFace ? 'connection-chip--static' : null,
+    staticFace && !expanded ? 'connection-chip--static' : null,
+    expanded && nameFirst ? 'connection-chip--expanded' : null,
     floatReveal ? 'connection-chip--float' : null,
     className,
   ]
@@ -202,7 +211,7 @@ export function ConnectionChip({
     </svg>
   ) : null;
 
-  const body = staticFace ? (
+  const body = staticFace && !(expanded && nameFirst) ? (
     <span className="connection-chip__face">
       <span className="connection-chip__dot" aria-hidden="true" />
       <span className="connection-chip__label" aria-busy={target.loading ? true : undefined}>
@@ -223,7 +232,8 @@ export function ConnectionChip({
           so the link's text, and a screen reader's reading of it, never depend on hover. */}
       <span className="connection-chip__reveal">
         <span className="connection-chip__name">
-          {sandbox
+          {/* Expanded, the face already carries the sandbox tag right beside it. */}
+          {sandbox && !expanded
             ? interpolate(copy.sandboxLabel, { platform: shortPlatform ?? '' })
             : shortPlatform}
         </span>

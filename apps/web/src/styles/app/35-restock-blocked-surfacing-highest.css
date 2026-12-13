@@ -599,6 +599,31 @@
   display: inline-flex;
   align-items: center;
 }
+/* A fault renders as a warning mark whose popover lists the switched-off
+   destinations (#4531).                                                      */
+.order-destination-routing-warning {
+  display: inline-flex;
+  align-items: center;
+}
+.order-destination-routing-warning__body {
+  display: grid;
+  gap: var(--space-2);
+}
+.order-destination-routing-warning__body p {
+  margin: 0;
+}
+.order-destination-routing-warning__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+.order-destination-routing-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 
 /* Detail-page panel. Same shape as the packed control it sits beside: the fact
    on the left, the single write affordance on the right, wrapping on narrow

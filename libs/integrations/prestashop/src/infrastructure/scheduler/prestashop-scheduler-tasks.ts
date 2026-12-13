@@ -104,6 +104,8 @@ export function buildPrestashopSchedulerTasks(
     tasks.push({
       taskId: 'prestashop-fulfillment-status-sync',
       platformType: 'prestashop',
+      // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+      requiredCapability: 'OrderProcessorManager',
       jobType: 'marketplace.fulfillment.statusSync',
       cronExpression,
       enabledEnvVar: 'OL_PRESTASHOP_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED',

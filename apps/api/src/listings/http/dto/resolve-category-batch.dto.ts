@@ -85,7 +85,7 @@ export class ResolveCategoryBatchResponseDto {
   /**
    * Per-variant `EanMatchResult`, keyed by `variantId`. The value is the
    * `EanMatchResult` discriminated union (`matched` / `multi-match` /
-   * `no-ean` / `no-match`). A record-of-discriminated-union can't be
+   * `no-ean` / `no-match` / `unavailable`). A record-of-discriminated-union can't be
    * expressed precisely in OpenAPI, so the field is documented loosely while
    * staying strongly typed in TypeScript — the wire JSON is the contract.
    */

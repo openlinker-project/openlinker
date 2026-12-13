@@ -153,7 +153,6 @@
     "candidate": "{name} ({platform})",
     "candidateDisabled": "{name} ({platform}) - disabled",
     "configure": "Configure",
-    "destination": "Destination",
     "groupLabel": "Connection pairing",
     "noSource": "No marketplace paired",
     "noSourceMeta": "Pairing is set on the marketplace connection.",
@@ -165,7 +164,6 @@
     },
     "pickPlaceholder": "Choose a marketplace…",
     "readyMeta": "Determined by connection pairing. <link>Change pairing</link>",
-    "source": "Source",
     "unsupportedMeta": "Pairing is set on the connection."
   },
   "mappingPanel": {

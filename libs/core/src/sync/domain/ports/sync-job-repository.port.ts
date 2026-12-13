@@ -293,6 +293,18 @@ export interface SyncJobRepositoryPort {
   ): Promise<number>;
 
   /**
+   * Delete a connection's `queued` jobs of the given types (#4460). Used when a
+   * capability is switched off: those jobs could only fail into `dead` rows.
+   * `running` jobs are left to finish and terminal rows stay as history.
+   *
+   * @returns Number of rows deleted (0 when `jobTypes` is empty).
+   */
+  deleteQueuedByConnectionAndJobTypes(
+    connectionId: string,
+    jobTypes: readonly JobType[]
+  ): Promise<number>;
+
+  /**
    * Requeue a dead job for retry
    *
    * Resets a job in 'dead' status back to 'queued' with attempts=0 and

@@ -76,6 +76,8 @@ export function buildErliSchedulerTasks(): SchedulerTaskConfig[] {
   tasks.push({
     taskId: 'erli-offer-status-sync',
     platformType: 'erli',
+    // #4460: gate on the capability the job resolves, or a connection with it off gets a dead job per tick.
+    requiredCapability: 'OfferManager',
     jobType: 'marketplace.offer.statusSync',
     cronExpression: ERLI_OFFER_STATUS_SYNC_CRON,
     enabledEnvVar: 'OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED',
