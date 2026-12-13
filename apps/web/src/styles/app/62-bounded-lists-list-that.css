@@ -71,66 +71,8 @@
 }
 .overflow-list__items--stack > .overflow-list__item:hover { background: var(--bg-surface-hover); }
 
-/* -- CollapsibleList: native <details>, so keyboard and find-in-page work -- */
-.overflow-accordion {
-  width: 100%;
-  min-width: 0;
-  overflow: clip;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-}
-.overflow-accordion__summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-3);
-  list-style: none;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
-}
-.overflow-accordion__summary::-webkit-details-marker { display: none; }
-.overflow-accordion__summary:hover { background: var(--bg-surface-hover); }
-.overflow-accordion__summary:focus-visible { outline: none; box-shadow: inset var(--shadow-focus); }
-.overflow-accordion__title { flex: 1; min-width: 0; }
-.overflow-accordion__chevron {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin: 0 3px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  color: var(--text-muted);
-  transform: rotate(-45deg);
-  transition: transform var(--duration-normal) var(--ease-out);
-}
-.overflow-accordion[open] > .overflow-accordion__summary { border-bottom: 1px solid var(--border-subtle); }
-.overflow-accordion[open] > .overflow-accordion__summary .overflow-accordion__chevron { transform: rotate(45deg); }
-.overflow-accordion__count {
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-strong);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-}
-.overflow-accordion > .overflow-list__body { padding: var(--space-2) var(--space-3) var(--space-3); }
-@media (prefers-reduced-motion: no-preference) {
-  /* Progressive: where ::details-content is supported the body eases open. */
-  .overflow-accordion { interpolate-size: allow-keywords; }
-  .overflow-accordion::details-content {
-    block-size: 0;
-    overflow: clip;
-    opacity: 0;
-    transition: block-size var(--duration-slow) var(--ease-out), opacity var(--duration-normal) var(--ease-out),
-      content-visibility var(--duration-slow) allow-discrete;
-  }
-  .overflow-accordion[open]::details-content { block-size: auto; opacity: 1; }
-}
+/* -- CollapsibleList: the Accordion itself lives in @openlinker/ui (#4530) - */
+.overflow-accordion__content > .overflow-list__body { padding: var(--space-2) var(--space-3) var(--space-3); }
 
 /* -- Insights list panels: DataTable + StatusTabs, the list-page toolbar --- */
 /* A grid item sizes to its min-content by default; the tab row would widen the panel past a phone screen. */

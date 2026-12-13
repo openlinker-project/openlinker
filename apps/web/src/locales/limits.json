@@ -351,7 +351,7 @@
   "connections:connectionDiagnosticsPanel.columns.jobType": 13,
   "connections:connectionDiagnosticsPanel.columns.lastError": 16,
   "connections:connectionDiagnosticsPanel.columns.status": 10,
-  "connections:connectionDiagnosticsPanel.columns.updated": 12,
+  "connections:connectionDiagnosticsPanel.columns.updated": 14,
   "connections:connectionDiagnosticsPanel.retry": 8,
   "connections:connectionMappingsPage.discard.cancel": 20,
   "connections:connectionMappingsPage.discard.confirm": 24,
