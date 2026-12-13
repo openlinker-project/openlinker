@@ -19,6 +19,20 @@ import type { ConnectionJobHistory, ConnectionJobHistoryResult } from '../api/co
 
 export const CONNECTION_JOB_HISTORY_PAGE_SIZE = 10;
 
+/**
+ * Offset of the next page, or undefined when every job has been read.
+ *
+ * Only the first page carries the total; later pages report null. A job that
+ * arrives between pages shifts the list down, so a later page repeats rows
+ * the table already shows. Each repeat pushes one older job past the offset
+ * the total alone would stop at, so the bound grows by the repeats seen.
+ */
+export function nextJobHistoryOffset(pages: ConnectionJobHistory[]): number | undefined {
+  const items = pages.flatMap((page) => page.items);
+  const repeats = items.length - new Set(items.map((job) => job.id)).size;
+  return items.length < (pages[0]?.total ?? 0) + repeats ? items.length : undefined;
+}
+
 export function useConnectionJobHistoryQuery(
   connectionId: string,
   result: ConnectionJobHistoryResult,
@@ -36,11 +50,7 @@ export function useConnectionJobHistoryQuery(
         offset: pageParam,
       }),
     initialPageParam: 0,
-    // Only the first page carries the total; later pages report null.
-    getNextPageParam: (_last, pages) => {
-      const loaded = pages.reduce((n, page) => n + page.items.length, 0);
-      return loaded < (pages[0]?.total ?? 0) ? loaded : undefined;
-    },
+    getNextPageParam: (_last, pages) => nextJobHistoryOffset(pages),
     // A filter change keeps the old rows on screen until the new ones arrive,
     // so the accordion does not collapse to a loader and jump.
     placeholderData: keepPreviousData,
