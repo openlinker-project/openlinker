@@ -92,6 +92,7 @@ import {
   BENCH_PARCEL_SERVICE_TOKEN,
   type IBenchParcelService,
 } from '../interfaces/bench-parcel.service.interface';
+import { isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 
 import {
@@ -567,7 +568,11 @@ export class BenchWorkService implements IBenchWorkService {
           return {
             // `null`, never a placeholder: a variant absent from the catalogue
             // is a fact the packer can act on, and a fabricated name is not.
-            name: product?.name ?? null,
+            name:
+              product?.name ??
+              (isUnmatchedProductId(line.productVariantId)
+                ? (order?.orderItems.find((item) => item.id === line.orderLineId)?.name ?? null)
+                : null),
             quantity: Math.max(0, line.totalQuantity - line.cancelledQuantity),
             // The variant's own picture when it has one (#3586), else the product's.
             imageUrl:

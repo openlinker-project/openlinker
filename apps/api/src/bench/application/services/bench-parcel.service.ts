@@ -46,6 +46,7 @@ import {
   FULFILLMENT_STEP_TICK_SERVICE_TOKEN,
   type IFulfillmentStepTickService,
 } from '@openlinker/core/fulfillment';
+import { isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
 import { PACKING_STEPS_SERVICE_TOKEN, type IPackingStepsService } from '@openlinker/core/products';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -1211,10 +1212,16 @@ export class BenchParcelService implements IBenchParcelService {
         })
         .map((tick) => [`${tick.workLineId}:${String(tick.stepIndex)}`, tick.tickedAt])
     );
+    const orderItemById = new Map((orderForLines?.orderItems ?? []).map((item) => [item.id, item]));
     return work.lines.map((line) => {
       const variant = variantById.get(line.productVariantId);
       const product = variant === undefined ? undefined : productById.get(variant.productId);
       const counts = stateByLine.get(line.id);
+      // A line with no catalogue behind it (#4280) has only what the marketplace
+      // sent: its own name and SKU are the real facts, not a placeholder.
+      const unmatchedItem = isUnmatchedProductId(line.productVariantId)
+        ? orderItemById.get(line.orderLineId)
+        : undefined;
       return {
         workLineId: line.id,
         packingSteps: (stepsByVariant.get(line.productVariantId) ?? []).map((step, index) => ({
@@ -1228,8 +1235,8 @@ export class BenchParcelService implements IBenchParcelService {
         // `null`, never a placeholder that reads like a name: a variant absent
         // from the catalogue is a fact the packer can act on (match the codes),
         // and a fabricated label is not.
-        name: product?.name ?? null,
-        sku: variant?.sku ?? null,
+        name: product?.name ?? unmatchedItem?.name ?? null,
+        sku: variant?.sku ?? unmatchedItem?.sku ?? null,
         ean: variant?.ean ?? null,
         gtin: variant?.gtin ?? null,
         requiredQuantity: counts?.requiredQuantity ?? 0,

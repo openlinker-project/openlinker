@@ -1924,7 +1924,7 @@ describe('OrdersListPage', () => {
       expect(within(row).getByRole('link', { name: /generate label/i })).toBeInTheDocument();
     });
 
-    it('should show "Waiting: stock" from the persisted reason in place of the phase pill', async () => {
+    it('should show "Out of stock" from the persisted reason in place of the phase pill', async () => {
       const waiting: OrderRecord = {
         ...syncedOrder,
         syncStatus: [],
@@ -1940,7 +1940,7 @@ describe('OrdersListPage', () => {
 
       await screen.findByText('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
-      expect(within(row).getByText('Waiting: stock')).toBeInTheDocument();
+      expect(within(row).getByText('Out of stock')).toBeInTheDocument();
       expect(within(row).queryByText('On hold')).not.toBeInTheDocument();
     });
   });

@@ -34,7 +34,7 @@ import {
 } from '../lib/capability-metadata';
 import { MCP_TOOL_CAPABILITIES, useMcpConnectionChangeHint } from '../../mcp-tokens';
 import { AccessGate } from '../../../shared/ui/access-gate';
-import { Alert, Button, Switch } from '@openlinker/ui';
+import { Alert, Button, ConfirmDialog, Switch } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { CapabilityName } from './capability-name';
@@ -102,6 +102,23 @@ function salesDocumentKind(
   return supportsInvoicing ? 'invoices' : 'receipts';
 }
 
+/**
+ * Roles whose switch-off is confirmed first (#4460): each has scheduled work on
+ * the connection, and saving the switch-off discards that work from the queue.
+ */
+const ROLES_CONFIRMED_ON_OFF = [
+  'OrderSource',
+  'OfferManager',
+  'InventoryMaster',
+  'ProductMaster',
+  'ProductPublisher',
+] as const satisfies readonly CoreCapability[];
+type ConfirmedRole = (typeof ROLES_CONFIRMED_ON_OFF)[number];
+
+function isConfirmedRole(capability: CoreCapability): capability is ConfirmedRole {
+  return (ROLES_CONFIRMED_ON_OFF as readonly CoreCapability[]).includes(capability);
+}
+
 export function ConnectionCapabilitiesPanel({
   connection,
   readOnly = false,
@@ -115,7 +132,9 @@ export function ConnectionCapabilitiesPanel({
   const [pending, setPending] = useState<CoreCapability | null>(null);
   const adapters = useAdaptersQuery();
   const [startPrompt, setStartPrompt] = useState(false);
-  const [confirmOff, setConfirmOff] = useState(false);
+  // The role stays set while the dialog closes, so its text does not blank mid-animation.
+  const [confirmRole, setConfirmRole] = useState<ConfirmedRole | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [startValue, setStartValue] = useState<OrderSyncStartValue>(ORDER_SYNC_START_DEFAULT_VALUE);
   const adapter =
     adapters.data?.find((a) => a.adapterKey === connection.adapterKey) ??
@@ -181,10 +200,17 @@ export function ConnectionCapabilitiesPanel({
       setStartPrompt(true);
       return;
     }
-    // Switching order reading off stops new orders arriving without any further sign, so it
-    // is confirmed first (the confirm step runs the toggle again with the flag set).
-    if (capability === 'OrderSource' && !checked && enabled.has('OrderSource') && !confirmOff) {
-      setConfirmOff(true);
+    // Switching a role with scheduled work off stops it silently and discards its queued jobs,
+    // so it is confirmed first (the dialog's confirm runs the toggle again while it is open).
+    if (
+      !checked &&
+      enabled.has(capability) &&
+      isConfirmedRole(capability) &&
+      !(confirmOpen && confirmRole === capability)
+    ) {
+      updateMutation.reset();
+      setConfirmRole(capability);
+      setConfirmOpen(true);
       return;
     }
     const next = new Set(enabled);
@@ -195,7 +221,7 @@ export function ConnectionCapabilitiesPanel({
     }
     setPending(capability);
     try {
-      await updateMutation.mutateAsync({
+      const updated = await updateMutation.mutateAsync({
         connectionId: connection.id,
         input: {
           enabledCapabilities: Array.from(next),
@@ -203,12 +229,19 @@ export function ConnectionCapabilitiesPanel({
         },
       });
       setStartPrompt(false);
-      setConfirmOff(false);
+      setConfirmOpen(false);
       setStartValue(ORDER_SYNC_START_DEFAULT_VALUE);
+      const removed = updated.removedQueuedJobs;
       showToast({
         tone: 'success',
         title: copy.updatedTitle,
-        description: interpolate(checked ? copy.enabledToast : copy.disabledToast, { capability }),
+        description:
+          !checked && typeof removed === 'number' && removed > 0
+            ? interpolate(copy.roleOff.disabledToastWithJobs, {
+                capability,
+                count: format.number(removed),
+              })
+            : interpolate(checked ? copy.enabledToast : copy.disabledToast, { capability }),
       });
     } catch {
       // mutation.error renders via Alert below
@@ -234,7 +267,7 @@ export function ConnectionCapabilitiesPanel({
         </span>
       </header>
 
-      {updateMutation.error ? (
+      {updateMutation.error && !confirmOpen ? (
         <Alert tone="error" title={copy.errorTitle}>
           {describeApiError(updateMutation.error, 'connections')}
         </Alert>
@@ -267,6 +300,11 @@ export function ConnectionCapabilitiesPanel({
             // is a choice, not a fault: its row says what that means.
             const catalogueElsewhere =
               capability === 'ProductMaster' && !isChecked && enabled.has('OrderSource');
+            // #4460 - an off role with scheduled work says that nothing is planned for it.
+            const offHelp =
+              !isChecked && isConfirmedRole(capability)
+                ? copy.roleOff.roles[capability].offHelp
+                : null;
             return (
               <li
                 key={capability}
@@ -287,7 +325,7 @@ export function ConnectionCapabilitiesPanel({
                       ? capabilityConflictMessage(conflict)
                       : catalogueElsewhere
                         ? interpolate(copy.catalogueElsewhereHelp, { connection: connection.name })
-                        : CAPABILITY_HELP[capability]}
+                        : offHelp ?? CAPABILITY_HELP[capability]}
                   </p>
                   {capability === 'OrderSource' && !readOnly ? (
                     <OwnShopPackingSection connection={connection} omsRoutingOn={omsRoutingOn} />
@@ -348,29 +386,35 @@ export function ConnectionCapabilitiesPanel({
         </div>
       ) : null}
 
-      {confirmOff ? (
-        <div className="capability-list__order-start" data-testid="capability-order-off-confirm">
-          <Alert tone="warning" title={copy.orderOff.title}>
-            {copy.orderOff.body}
-          </Alert>
-          <div className="capability-list__order-start-actions">
-            <Button
-              tone="secondary"
-              onClick={() => setConfirmOff(false)}
-              disabled={updateMutation.isPending}
-            >
-              {copy.orderOff.cancel}
-            </Button>
-            <Button
-              tone="primary"
-              onClick={() => void handleToggle('OrderSource', false)}
-              disabled={updateMutation.isPending}
-            >
-              {copy.orderOff.confirm}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (open || updateMutation.isPending) return;
+          // A failed save the operator chose not to retry must not resurface in the panel.
+          updateMutation.reset();
+          setConfirmOpen(false);
+        }}
+        title={
+          confirmRole
+            ? interpolate(copy.roleOff.roles[confirmRole].title, { connection: connection.name })
+            : ''
+        }
+        description={confirmRole ? copy.roleOff.roles[confirmRole].body : ''}
+        body={
+          updateMutation.error ? (
+            <Alert tone="error" title={copy.errorTitle}>
+              {describeApiError(updateMutation.error, 'connections')}
+            </Alert>
+          ) : undefined
+        }
+        cancelLabel={copy.roleOff.cancel}
+        confirmLabel={copy.roleOff.confirm}
+        isConfirming={updateMutation.isPending}
+        initialFocus="cancel"
+        onConfirm={() => {
+          if (confirmRole) void handleToggle(confirmRole, false);
+        }}
+      />
 
       {/* #3192 - the consequence an operator otherwise discovers by waiting:
        * a role makes the connection ELIGIBLE, it routes nothing to it. Not
