@@ -13,13 +13,15 @@ The two document kinds have different states, because they are different things.
 
 **Unconfirmed** is the state that costs the most if you act on it wrongly.
 
-It means the provider took the sale and never answered, so OpenLinker genuinely does not know whether a receipt was created. Registering again could create a **second real fiscal receipt** for one sale. Nothing will happen on its own, deliberately.
+It means the provider took the sale and never answered, so OpenLinker genuinely does not know whether a receipt was created. Registering again could create a **second real fiscal receipt** for one sale. OpenLinker never registers it again on its own, deliberately.
 
 **What to do:** ask the provider what it has, using *Check with the provider* on the order. Do not register again first.
 
 A check comes back one of four ways: the provider confirms a receipt, says it holds nothing for this sale, says it holds the sale but has not registered it, or cannot be asked about this sale at all. Failing to reach the provider is a fifth outcome, and is not an answer about the sale. Retry it.
 
 Only a confirmation changes anything. In every other case the order is left exactly where it was, and you can check again later.
+
+OpenLinker also runs the same check by itself for a while after the sale, when the provider can be asked about a sale. By default it checks every 15 minutes, for receipts up to 2 hours old (`OL_FISCAL_RECONCILE_CRON`, `OL_FISCAL_RECONCILE_MAX_AGE_MS`; `OL_FISCAL_RECONCILE_ENABLED=false` turns it off). It follows the same rule: only a confirmation changes anything. A receipt still unconfirmed after that window waits for you.
 
 ## Fiscal receipt
 

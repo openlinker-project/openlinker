@@ -76,9 +76,11 @@ export function ChannelShippingSummarySection({
               <div className="source-shipping">
                 <OrderSourceShippingSummary connection={channel} />
               </div>
-              <Link className="link" to={shippingAssignmentPath(channel.id)}>
-                {copy.configure}
-              </Link>
+              <div className="channel-shipping__foot">
+                <Link className="button button--secondary button--sm" to={shippingAssignmentPath(channel.id)}>
+                  {copy.configure}
+                </Link>
+              </div>
             </li>
           );
         })}

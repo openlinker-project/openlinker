@@ -273,37 +273,14 @@
 /* Buyer data draws its own panel elsewhere; here the section card already is that panel. */
 .edit-connection .buyer-data-summary__card { padding: 0; border: 0; background: none; }
 .edit-connection .settings-page__toc { top: calc(var(--shell-topbar-height) + 20px); font-size: 0.9375rem; }
-.edit-connection .settings-page__toc-page { display: none; }
 .edit-connection .settings-page__toc-title { font-size: 0.8125rem; font-weight: 400; padding: 0 12px 6px; }
-.edit-connection .settings-page__toc-list { gap: 2px; border-left: 0; }
-.edit-connection .settings-page__toc-mark { display: none; }
+.edit-connection .settings-page__toc-list { gap: 2px; }
+/* The rail marker spans every section on screen, as on every other settings page. */
 .edit-connection .settings-page__toc-link {
-  position: relative;
-  /* The global button height would clip the label; padding plus the pill's 1px border is the mockup's 7px 12px. */
+  /* The global button height would clip the label. */
   height: auto;
-  padding: 6px 11px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control-lg);
+  padding: 6px 12px;
   line-height: 1.5;
-}
-.edit-connection .settings-page__toc-link[data-visible='true'] { color: var(--text-secondary); font-weight: 400; }
-.edit-connection .settings-page__toc-link[aria-current='true'],
-.edit-connection .settings-page__toc-link[aria-current='true']:hover:not(:focus-visible) {
-  color: var(--text-primary);
-  font-weight: 600;
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-xs);
-}
-.edit-connection .settings-page__toc-link[aria-current='true']::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
 }
 .edit-connection .form-rows > .form-field { padding: 14px 0; column-gap: var(--space-6); }
 .edit-connection .form-rows > .form-field > .form-field__label { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
@@ -335,11 +312,15 @@
   margin-top: var(--space-4);
   padding: 12px var(--space-5);
   border: 1px solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  border-radius: var(--radius-panel);
   background: color-mix(in oklab, var(--bg-surface) 94%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: var(--shadow-md);
+}
+/* Stuck to the bottom of the window it rests on the edge; once the page end lifts it off, it is a whole card. */
+.edit-connection__savebar[data-stuck] {
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .edit-connection__dirty {
   display: inline-flex;
@@ -359,7 +340,8 @@
   background: var(--accent-primary);
 }
 @media (max-width: 1023px) {
-  .edit-connection__savebar {
+  .edit-connection__savebar,
+  .edit-connection__savebar[data-stuck] {
     margin-inline: calc(var(--space-4) * -1);
     padding: 12px var(--space-4);
     border-inline: 0;
@@ -369,7 +351,6 @@
 }
 @media (max-width: 767px) {
   .edit-connection .settings-page__layout { grid-template-columns: minmax(0, 1fr); }
-  .edit-connection .settings-page__toc-link[aria-current='true']::before { display: none; }
   .edit-connection .settings-page__fields > .settings-page__section { padding: var(--space-4); }
 }
 

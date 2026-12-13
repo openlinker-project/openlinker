@@ -239,7 +239,7 @@ export class CategoryResolutionService implements ICategoryResolutionService {
         await this.applyMappingPrecedence(
           connectionId,
           item,
-          eanResults.get(item.variantId) ?? { kind: 'no-match' },
+          eanResults.get(item.variantId) ?? { kind: 'unavailable' },
           borrowedTaxonomy
         )
       );
@@ -368,7 +368,8 @@ export class CategoryResolutionService implements ICategoryResolutionService {
         }
         // A consumer's progress denominator is the input size, so an item the
         // adapter never reported would leave the bar short of complete forever.
-        // Report it as unresolved rather than trusting the adapter's arithmetic.
+        // Report it as unresolved rather than trusting the adapter's arithmetic -
+        // as `unavailable`, since the catalogue never answered for it (#4462).
         if (!signal?.aborted) {
           for (const item of items) {
             if (seen.has(item.variantId)) {
@@ -377,7 +378,7 @@ export class CategoryResolutionService implements ICategoryResolutionService {
             const result = await this.applyMappingPrecedence(
               connectionId,
               item,
-              { kind: 'no-match' },
+              { kind: 'unavailable' },
               borrowedTaxonomy
             );
             tally(result);
@@ -405,7 +406,7 @@ export class CategoryResolutionService implements ICategoryResolutionService {
           const result = await this.applyMappingPrecedence(
             connectionId,
             item,
-            eanResults.get(item.variantId) ?? { kind: 'no-match' },
+            eanResults.get(item.variantId) ?? { kind: 'unavailable' },
             borrowedTaxonomy
           );
           tally(result);
@@ -646,7 +647,7 @@ export class CategoryResolutionService implements ICategoryResolutionService {
    * line with `resolveCategory`, which the offer build runs, so the wizard
    * preview and the build agree.
    *
-   * - `no-match` / `no-ean` (#1522): a mapping hit resolves to a `matched`
+   * - `no-match` / `unavailable` / `no-ean` (#1522, #4462): a mapping hit resolves to a `matched`
    *   result with no catalogue card; the offer self-links by barcode at build.
    * - `matched` by the catalogue (#3994): the mapping is consulted too. A card in
    *   the mapped category is kept and marked `mappingAgrees`. A card in any other
@@ -663,8 +664,12 @@ export class CategoryResolutionService implements ICategoryResolutionService {
     eanResult: EanMatchResult,
     borrowedTaxonomy: TaxonomyOwner | null
   ): Promise<EanMatchResult> {
+    // `unavailable` consults the mapping like `no-match` did before #4462: the
+    // operator's mapping is an answer that needs no catalogue, and the offer
+    // still self-links by barcode at build.
     const consultsMapping =
       eanResult.kind === 'no-match' ||
+      eanResult.kind === 'unavailable' ||
       eanResult.kind === 'no-ean' ||
       (eanResult.kind === 'matched' && eanResult.method !== 'category_mapping');
     if (!consultsMapping || !item.sourceCategoryIds || item.sourceCategoryIds.length === 0) {
