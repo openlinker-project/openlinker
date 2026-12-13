@@ -108,5 +108,4 @@
 .gift-prov__text { font-size: 0.8125rem; color: var(--text-secondary); }
 @media (max-width: 1000px) { .gift-conn { grid-template-columns: minmax(0, 1fr); } .gift-conn__aside { position: static; } }
 @media (max-width: 640px) { .gift-prov__row { grid-template-columns: 1fr; } }
-.gift-tab-actions { display: flex; justify-content: flex-end; margin-bottom: var(--space-3); }
 

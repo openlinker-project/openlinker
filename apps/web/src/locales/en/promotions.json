@@ -251,7 +251,6 @@
     "deleteFailed": "The promotion could not be deleted.",
     "description": "Rules OpenLinker uses to add a benefit to an order in each channel. For now you can add gifts.",
     "eyebrow": "Operations",
-    "guideButton": "How promotions work",
     "loadFailed": "The promotions could not be loaded",
     "loading": "Loading promotions",
     "readOnly": "You can see promotions but not change them.",

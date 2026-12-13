@@ -697,7 +697,6 @@
       "heldLower": "held",
       "heldNoSetting": "Nothing set",
       "heldTwoRules": "Rules overlap",
-      "help": "Help",
       "hide": "Hide",
       "issueMode": {
         "auto": "After payment: issues by itself once the order is paid.",

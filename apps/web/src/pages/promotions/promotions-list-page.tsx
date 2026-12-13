@@ -16,7 +16,6 @@ import { Alert, Button, ConfirmDialog, ErrorState, PageLayout } from '@openlinke
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
-import { GuideButton } from '../../shared/ui/guide-drawer';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useConnectionsQuery } from '../../features/connections';
@@ -209,7 +208,6 @@ function PromotionsListContent(): ReactElement {
       description={copy.page.description}
       actions={
         <span className="pm-actions">
-          <GuideButton label={copy.page.guideButton} data-testid="promotions-guide-button" />
           {write.visible ? create : null}
         </span>
       }
