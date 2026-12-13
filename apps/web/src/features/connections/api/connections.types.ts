@@ -258,6 +258,7 @@ export const ConnectionTestOutcomeValues = [
   'not-found',
   'misconfigured',
   'unexpected-status',
+  'module-unreachable',
   'unsupported',
   'failed',
 ] as const;

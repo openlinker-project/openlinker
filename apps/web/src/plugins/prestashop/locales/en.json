@@ -71,12 +71,12 @@
       "label": "Shop ID (optional)"
     },
     "shopUrl": {
-      "description": "The public URL of the PrestaShop storefront.",
+      "description": "The address the PrestaShop webservice answers at (OpenLinker adds /api). Usually the shop address, with no trailing path.",
       "label": "Shop URL",
       "placeholder": "https://shop.example.com"
     },
     "storefrontUrl": {
-      "description": "Override only if your public storefront URL is different from the webservice URL. Leave blank if they're the same - defaults to Shop URL.",
+      "description": "The public shop address. Image links point here, and OpenLinker sends orders to the OpenLinker module at this address. Leave blank if it is the same as the shop URL above.",
       "label": "Storefront URL (optional)",
       "placeholder": "https://shop.example.com"
     }

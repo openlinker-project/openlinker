@@ -925,7 +925,7 @@ describe('computeBlockers - unknown resolve outcome (#2240)', () => {
   };
 
   it('blocks rather than falling through when the discriminant is unrecognised', () => {
-    // The shape of a discriminant added backend-first (the planned `lookup-failed`).
+    // The shape of a discriminant added backend-first.
     const unknown = { kind: 'lookup-failed' } as unknown as ComputeBlockersInput['categoryResult'];
 
     expect(computeBlockers({ ...base, categoryResult: unknown })).toEqual([
@@ -954,6 +954,42 @@ describe('computeBlockers - unknown resolve outcome (#2240)', () => {
 
     expect(recomputeVariantBlockers(row, variant, CONFIG, new Map())).toEqual([
       'unknown-category-result',
+    ]);
+  });
+});
+
+describe('computeBlockers - destination did not answer (#4462)', () => {
+  const base: ComputeBlockersInput = {
+    hasVariant: true,
+    categoryResult: { kind: 'unavailable' },
+    pricingPolicy: { mode: 'use-master' },
+    stockPolicy: { mode: 'use-master' },
+    masterPrice: 39,
+    masterStock: 5,
+    masterCurrency: 'PLN',
+    batchCurrency: 'PLN',
+    override: NO_OVERRIDE,
+  };
+
+  it('blocks with its own id, never the no-match one', () => {
+    // `no-match` says "not in the catalogue", which is false when nothing answered.
+    expect(computeBlockers(base)).toEqual(['catalogue-unavailable']);
+  });
+
+  it('clears once a category is pinned at the product tier', () => {
+    expect(computeBlockers({ ...base, productCategoryId: 'cat-picked' })).toEqual([]);
+  });
+
+  it('keeps saying "did not answer" across a reblock', () => {
+    const variant = makeVariant('ol_variant_1', {
+      resolvedCategoryId: null,
+      resolvedProductCardId: null,
+      blockers: ['catalogue-unavailable'],
+    });
+    const row = makeWizardRow([variant]);
+
+    expect(recomputeVariantBlockers(row, variant, CONFIG, new Map())).toEqual([
+      'catalogue-unavailable',
     ]);
   });
 });

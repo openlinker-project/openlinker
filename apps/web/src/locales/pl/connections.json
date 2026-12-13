@@ -957,6 +957,7 @@
     },
     "goToConnection": "Przejdź do połączenia",
     "meta": "Zmień ustawienia",
+    "moduleUnreachable": "Moduł OpenLinker nie odpowiada pod adresem {url}. Zamówienia nie trafią do sklepu. Sprawdź adres witryny sklepu.",
     "needsAttention": {
       "few": "{n} pola wymagają uwagi. Zobacz listę na górze formularza.",
       "many": "{n} pól wymaga uwagi. Zobacz listę na górze formularza.",
@@ -1577,7 +1578,7 @@
     },
     "fields": {
       "baseUrl": {
-        "description": "Publiczny adres URL sklepu {platform} (bez końcowej ścieżki).",
+        "description": "Adres, pod którym działa webservice {platform} (OpenLinker dopisuje /api). Zwykle adres sklepu, bez końcowej ścieżki.",
         "label": "Adres URL sklepu"
       },
       "currency": {
@@ -1595,7 +1596,7 @@
         "label": "ID sklepu (opcjonalnie)"
       },
       "storefrontBaseUrl": {
-        "description": "Nadpisz tylko wtedy, gdy publiczny adres sklepu różni się od adresu webservice. Zostaw puste, jeśli są takie same - domyślnie używany jest adres URL sklepu.",
+        "description": "Publiczny adres sklepu. Pod tym adresem są linki do zdjęć i tu OpenLinker wysyła zamówienia do modułu OpenLinker. Zostaw puste, jeśli jest taki sam jak adres sklepu.",
         "label": "Publiczny adres URL sklepu (opcjonalnie)"
       },
       "webserviceKey": {
@@ -2085,6 +2086,7 @@
   "testOutcome": {
     "failed": "Test się nie powiódł.",
     "misconfigured": "Brakuje części ustawień lub danych logowania albo są nieprawidłowe.",
+    "module-unreachable": "Moduł OpenLinker nie odpowiada pod adresem sklepu. Zamówienia nie trafią do sklepu.",
     "not-found": "Pod tym adresem nic nie znaleziono. Sprawdź adres sklepu lub API.",
     "ok": "Połączenie działa.",
     "timeout": "Platforma nie odpowiedziała na czas.",

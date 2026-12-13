@@ -56,6 +56,7 @@ export const SCHEDULED_JOB_TYPES_BY_CAPABILITY: Readonly<Record<string, readonly
     'invoicing.pendingRecovery.sweep',
   ],
   FulfillmentExecutor: ['fulfillment.work.statusPoll'],
+  Fiscalization: ['fiscalization.registration.reconcile'],
 };
 
 /**

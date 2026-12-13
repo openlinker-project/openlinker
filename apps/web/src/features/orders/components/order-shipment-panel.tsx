@@ -30,6 +30,7 @@ import {
   LabelCard,
   pickActiveShipment,
   resolveLabelCardState,
+  shippingFieldErrorsToList,
   useOrderShipmentsQuery,
   type Shipment,
 } from '../../shipments';
@@ -416,6 +417,9 @@ export function OrderShipmentPanel({
                   carrierMessage: canWrite ? activeShipment.errorMessage : null,
                   providerCode: activeShipment.providerCode,
                   redacted: !canWrite && activeShipment.errorMessage !== null,
+                  fieldErrors: canWrite
+                    ? shippingFieldErrorsToList(activeShipment.providerFieldErrors, activeShipment.providerCode)
+                    : null,
                 }
           }
           addressText={addressText}

@@ -64,6 +64,7 @@ import { DestinationTaxonomySyncHandler } from './destination-taxonomy-sync.hand
 import { InvoicingIssueHandler } from './invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './invoicing-marketplace-upload.handler';
 import { FiscalizationRegisterHandler } from './fiscalization-register.handler';
+import { FiscalizationRegistrationReconcileHandler } from './fiscalization-registration-reconcile.handler';
 import { RegulatoryStatusReconcileHandler } from './regulatory-status-reconcile.handler';
 import { OfflineResubmitHandler } from './offline-resubmit.handler';
 import { PendingRecoveryHandler } from './pending-recovery.handler';
@@ -162,7 +163,9 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceSourceFulfillmentStatusSyncHandler: MarketplaceSourceFulfillmentStatusSyncHandler,
     private readonly fulfillmentRoutingReapSweepHandler: FulfillmentRoutingReapSweepHandler,
     // #3963. Appended LAST, like every handler above, for the positional spec.
-    private readonly orderPaymentWritebackHandler: OrderPaymentWritebackHandler
+    private readonly orderPaymentWritebackHandler: OrderPaymentWritebackHandler,
+    // Appended LAST, like every handler above, for the positional spec.
+    private readonly fiscalizationRegistrationReconcileHandler: FiscalizationRegistrationReconcileHandler
   ) {}
 
   onModuleInit(): void {
@@ -605,6 +608,14 @@ export class HandlerRegistrationService implements OnModuleInit {
       'fiscalization.register',
       this.fiscalizationRegisterHandler,
       'fiscal'
+    );
+    // Automatic re-check of in-doubt fiscal registrations. `bulk`, not `fiscal`:
+    // the sale is already handed over and nobody waits on this tick - a late
+    // check only delays a status change an operator can also force by hand.
+    this.handlerRegistry.register(
+      'fiscalization.registration.reconcile',
+      this.fiscalizationRegistrationReconcileHandler,
+      'bulk'
     );
     // Batch issuing (#3583). Both `bulk`: the tick is a cron-paced read of
     // schedules, and a run is orchestration of local reads and enqueues. The

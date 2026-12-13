@@ -189,7 +189,10 @@ export type { InventorySaleDecrementReconcileSweepPayloadV1 } from './domain/typ
 export type { OfflineResubmitPayloadV1 } from './domain/types/invoicing-job-payloads.types';
 export type { PendingRecoverySweepPayloadV1 } from './domain/types/invoicing-job-payloads.types';
 export type { PaymentStatusRefreshByExternalIdPayloadV1 } from './domain/types/invoicing-job-payloads.types';
-export type { FiscalizationRegisterPayloadV1 } from './domain/types/fiscalization-job-payloads.types';
+export type {
+  FiscalizationRegisterPayloadV1,
+  FiscalizationRegistrationReconcilePayloadV1,
+} from './domain/types/fiscalization-job-payloads.types';
 export type { OrdersTaxRateBackfillPayloadV1 } from './domain/types/orders-job-payloads.types';
 export type { OrdersHoldsReconcilePayloadV1 } from './domain/types/orders-job-payloads.types';
 export type { FulfillmentWorkStatusSyncPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
