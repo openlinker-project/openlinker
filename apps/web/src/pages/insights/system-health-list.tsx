@@ -24,7 +24,6 @@ import type { DataTableColumn } from '@openlinker/ui';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
 import { CONNECTION_STATUS_LABEL_KEY } from './connection-health';
 import { ConnectionChip, type Connection } from '../../features/connections';
-import { readConnectionEnvironment } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import type {
   ConnectionHealthEntry,
@@ -381,7 +380,6 @@ export function SystemHealthList({
               platformType,
               label: platformLabel,
               shortLabel: resolvePlatformShortLabel(platforms, platformType),
-              environment: readConnectionEnvironment(row.connection?.config),
             }}
           />
         ) : null,

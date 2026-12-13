@@ -14,7 +14,6 @@ import { useStreamDeadLettersQuery } from '../../features/sync-jobs/hooks/use-st
 import { useStreamDeadLettersCountQuery } from '../../features/sync-jobs/hooks/use-stream-dead-letters-count-query';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
   type Connection,
 } from '../../features/connections';
@@ -186,7 +185,6 @@ function JobConnectionChip({
         platformType,
         label: platformType ? resolvePlatformLabel(platforms, platformType) : null,
         shortLabel: platformType ? resolvePlatformShortLabel(platforms, platformType) : null,
-        environment: readConnectionEnvironment(connection?.config),
       }}
     />
   );
