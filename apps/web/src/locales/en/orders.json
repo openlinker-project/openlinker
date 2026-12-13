@@ -655,6 +655,34 @@
     "title": "Awaiting mapping"
   },
   "generateLabelForm": {
+    "additional": {
+      "buyAnyway": "Buy the new one anyway",
+      "buyAnywayBody": "You can buy the new label anyway. The old one stays with the carrier and is marked replaced; cancel it in the carrier's panel if needed.",
+      "carrierLabel": "Carrier",
+      "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
+      "carrierSame": "{name} (same as label {number})",
+      "heading": "Add another label",
+      "oldCancelled": "The old label {number} is already cancelled and its replacement was not bought. Try again: the old label is not cancelled twice.",
+      "reasonLabel": "What this label is for",
+      "reasons": {
+        "replacement": "Replacement",
+        "second-parcel": "Second parcel"
+      },
+      "refused": {
+        "connection-not-a-carrier": "The selected connection does not issue labels.",
+        "no-existing-label": "The order has no label yet. Use “Generate label”.",
+        "replaced-label-not-found": "This label can no longer be replaced: it is cancelled or delivered.",
+        "replacement-not-supported": "This carrier does not let OpenLinker cancel labels."
+      },
+      "replaceTargetLabel": "Label to replace",
+      "replaceTargetOption": "{number} ({status})",
+      "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses, you are asked whether to buy the new one anyway.",
+      "retryReplacementNote": "Label {number} is already cancelled at the carrier, but its replacement was not bought. Only the new label is generated now.",
+      "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
+      "submitReplace": "Cancel old and generate new",
+      "submitRetryReplace": "Generate replacement",
+      "submitSecond": "Generate label"
+    },
     "cancel": "Cancel",
     "cod": {
       "amountAria": "COD amount to collect",
@@ -2491,6 +2519,19 @@
       "pickupPoint": "Pickup point",
       "tracking": "Tracking"
     },
+    "labels": {
+      "addButton": "Add another label",
+      "addPrompt": "Second parcel or a replacement?",
+      "download": "PDF",
+      "downloadAria": "Download label {number}",
+      "downloadFailed": "Could not download the label file",
+      "first": "First parcel",
+      "listTitle": "Labels of this order",
+      "replacedBy": "Replaced by {number}",
+      "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
+      "replacement": "Replacement for {number}",
+      "secondParcel": "Second parcel · number kept in OpenLinker only"
+    },
     "loadError": {
       "retry": "Retry",
       "title": "Could not load shipment"
@@ -3253,8 +3294,27 @@
     "leadAfter": "The shipping notice is being sent. No action needed.",
     "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
+    "leadMirrorRejected": "The shop did not accept the shipping notice. The parcel is fine.",
+    "leadSourceRejected": "The sales channel did not accept the shipping notice. The parcel is fine.",
     "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
     "pickOtherStatus": "Choose another status",
+    "retry": {
+      "automatic": "OpenLinker also retries on its own when it syncs the shipment, for about a day after the first refusal.",
+      "body": "Fix the cause in the sales channel or change the status there by hand, then send the number again.",
+      "bodyAccess": "The most common cause: the API user has no permission to manage orders. Check it in the sales channel, then send the number again.",
+      "checkConnection": "Check the connection",
+      "head": "The sales channel did not accept the shipping notice.",
+      "headAccess": "The sales channel refused access ({status}).",
+      "headAccessStill": "The sales channel still refuses access ({status}).",
+      "headStill": "The sales channel still does not accept the shipping notice.",
+      "nothingOwed": "There is no number to send again. If the parcel has not been handed over yet, dispatch it in the Label card.",
+      "requestError": "Could not ask for the resend. Try again.",
+      "response": "Channel response",
+      "send": "Send the number again",
+      "sending": "Sending…",
+      "stillAt": "The attempt at {time} got the same answer.",
+      "viewer": "An administrator or operator can send it again."
+    },
     "roleMirror": "status \"Shipped\" on the order copy in the shop",
     "roleSource": "status \"Shipped\", with the tracking number if there is a label",
     "states": {

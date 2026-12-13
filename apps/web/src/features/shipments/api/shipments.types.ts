@@ -107,6 +107,9 @@ export interface ShipmentParcel {
   weightGrams: number | null;
 }
 
+/** Why a label was added after the order's first one (#4467). Mirrors the API. */
+export type ShipmentLabelReason = 'second-parcel' | 'replacement';
+
 export interface Shipment {
   id: string;
   orderId: string;
@@ -115,8 +118,6 @@ export interface Shipment {
    * name from it via `CustomerEntityLabel`. */
   customerId: string | null;
   connectionId: string;
-  /** `return` is a return label (#2373). Optional: older fixtures and payloads omit it, read as outbound. */
-  direction?: 'outbound' | 'return';
   shippingMethod: ShippingMethod;
   status: ShipmentStatus;
   /** `return` for a return label (#2373); optional so an older API still type-checks. */
@@ -175,6 +176,18 @@ export interface Shipment {
    * before it was stored; absent on an older API.
    */
   parcel?: ShipmentParcel | null;
+  /**
+   * Why this label was added after the order's first one (#4467). `null`/absent
+   * for an ordinary label.
+   */
+  labelReason?: ShipmentLabelReason | null;
+  /** The shipment a replacement took over from (#4467). */
+  replacesShipmentId?: string | null;
+  /**
+   * When a replacement took over from this label although the carrier did not
+   * cancel it (#4467). It still exists at the carrier but no longer counts.
+   */
+  supersededAt?: string | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
@@ -328,6 +341,18 @@ export interface GenerateLabelInput {
     amount: string;
     /** ISO 4217 currency code (e.g. PLN). */
     currency: string;
+  };
+  /**
+   * One more label for an order that already has one (#4467). A replacement
+   * cancels `replacesShipmentId` at the carrier first; a refused cancel buys nothing.
+   */
+  additionalLabel?: {
+    reason: ShipmentLabelReason;
+    replacesShipmentId?: string;
+    /** Omitted = the replaced label's carrier, or the routed one. */
+    connectionId?: string;
+    /** Replacement only: buy even if the carrier does not cancel the old label. */
+    proceedIfNotCancelled?: boolean;
   };
 }
 

@@ -68,6 +68,7 @@ import type { IShipmentStatusSyncService } from '../interfaces/shipment-status-s
 import { IShipmentDispatchNotificationService } from '../interfaces/shipment-dispatch-notification.service.interface';
 import { IOrderFulfillmentProjectionService } from '../interfaces/order-fulfillment-projection.service.interface';
 import { resolveCarrierHint } from './resolve-carrier-hint';
+import { relaysToParticipants } from '../../domain/types/shipment-label-reason.types';
 import { relayWaybillUnderClaim, type WaybillRelayOutcome } from './waybill-relay';
 import {
   DELIVERED_RELAY_MAX_AGE_MS,
@@ -578,6 +579,11 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     trackingNumber: string,
     carrier: string | null,
   ): Promise<WaybillRelayOutcome> {
+    // #4467: a second parcel's number stays in OpenLinker; the channel keeps
+    // the first one.
+    if (!relaysToParticipants(shipment)) {
+      return Promise.resolve('skipped');
+    }
     return relayWaybillUnderClaim(
       {
         shipments: this.shipments,
@@ -622,6 +628,12 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     shipment: Shipment,
     deliveredAt: Date | undefined,
   ): Promise<DeliveredRelayOutcome> {
+    // #4467: nothing is owed for a second parcel. Recorded as relayed so the
+    // re-drive pass does not keep selecting it.
+    if (!relaysToParticipants(shipment)) {
+      await this.recordDeliveredRelayOutcome(shipment.id, 'relayed');
+      return 'relayed';
+    }
     let outcome: DeliveredRelayOutcome;
     try {
       const result = await this.orderLifecycleRelay.relay({
