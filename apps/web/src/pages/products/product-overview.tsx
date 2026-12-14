@@ -10,15 +10,27 @@
  * dropped: they sit one step down, behind "More", so the page reads at a glance
  * and nothing it could do before is out of reach.
  *
+ * The price tile carries the VAT rate and the margin (#4561), and offers to
+ * record the purchase price when it is missing, because without it there is no
+ * margin to show.
+ *
  * @module apps/web/src/pages/products
  */
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
 import { ComposerSection } from '../../shared/ui/composer-section';
 import { RichTextView } from '../../shared/ui';
-import { StatusBadge, TimeDisplay } from '@openlinker/ui';
+import {
+  Button,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  StatusBadge,
+  TimeDisplay,
+} from '@openlinker/ui';
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { CollapsibleList, OverflowChips, type OverflowItem } from '../../shared/ui/overflow-list';
 import {
@@ -30,7 +42,14 @@ import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/
 import { useVariantListingsQueries } from '../../features/listings';
 import type { OfferLifecycle } from '../../features/listings';
 import { ProductUsedInBundles } from '../../features/bundles/components/product-used-in-bundles';
-import { useVariantCostsQuery } from '../../features/products';
+import {
+  computeProductMargin,
+  useSetVariantCostMutation,
+  useVariantCostsQuery,
+} from '../../features/products';
+import { useWriteAccess } from '../../shared/auth/use-permission';
+import { useDemoMode } from '../../features/system';
+import { describeApiError } from '../../shared/api/describe-api-error';
 import { ProductGallery } from '../../features/products/components/product-gallery';
 import type { Product, ProductVariant } from '../../features/products';
 import type { StockRowModel } from '../../features/inventory';
@@ -96,6 +115,144 @@ export function ConnectionChips({
   return <OverflowChips className="gift-chans" items={items} />;
 }
 
+const COST_AMOUNT_RE = /^\d{1,8}(\.\d{1,2})?$/;
+
+/**
+ * The line under the price: the margin when one cost covers every variant in
+ * the price's currency, the "set purchase price" nudge when a single-variant
+ * product has none, and nothing otherwise. Variants with different costs share
+ * one price on this tile, so any single margin there would be wrong.
+ */
+function PriceMarginLine({
+  product,
+  variants,
+  taxRate,
+}: {
+  product: Product;
+  variants: readonly ProductVariant[];
+  taxRate: string | null;
+}): ReactElement | null {
+  const copy = useMessages('products');
+  const overview = copy.productDetailPage.overview;
+  const format = useFormat();
+  const write = useWriteAccess('products:write', useDemoMode());
+  // Cost is a separate, role-gated read: when it fails the tile shows the VAT line only.
+  const costs = useVariantCostsQuery(product.id);
+  const mutation = useSetVariantCostMutation(product.id);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const rows = Array.isArray(costs.data) ? costs.data : undefined;
+  if (rows === undefined) return null;
+
+  const currency = product.currency ?? null;
+  const recorded = rows.filter((row) => row.netUnitCost !== null);
+  if (recorded.length === 0) {
+    const variant = variants.length === 1 ? variants[0] : undefined;
+    if (variant === undefined || !write.canWrite) return null;
+    // Same default the cost drawer uses when the product carries no currency.
+    const costCurrency = currency ?? 'PLN';
+    const save = (): void => {
+      const amount = draft.trim().replace(',', '.');
+      if (!COST_AMOUNT_RE.test(amount)) {
+        setInvalid(true);
+        return;
+      }
+      setInvalid(false);
+      mutation.mutate(
+        { variantId: variant.id, input: { netUnitCost: amount, currency: costCurrency } },
+        {
+          onSuccess: () => {
+            setOpen(false);
+          },
+        }
+      );
+    };
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="pm-textbtn pm-textbtn--nudge"
+            title={overview.setCostTitle}
+            data-testid="product-set-cost"
+          >
+            {overview.setCost}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start">
+          <form
+            className="pm-cost-pop"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              save();
+            }}
+          >
+            <label className="pm-cost-pop__label" htmlFor="product-cost-input">
+              {overview.costPopoverLabel}
+            </label>
+            <div className="pm-cost-pop__row">
+              <Input
+                id="product-cost-input"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0,00"
+                value={draft}
+                aria-invalid={invalid ? true : undefined}
+                data-testid="product-cost-input"
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                }}
+              />
+              <span className="pm-cost-pop__unit">{costCurrency}</span>
+            </div>
+            {invalid ? (
+              <p className="form-field__error" role="alert">
+                {copy.variantCost.form.amountError}
+              </p>
+            ) : null}
+            {mutation.isError ? (
+              <p className="form-field__error" role="alert">
+                {describeApiError(mutation.error, 'products')}
+              </p>
+            ) : null}
+            <p className="pm-cost-pop__hint">{overview.costPopoverHint}</p>
+            <Button
+              type="submit"
+              className="button--sm"
+              disabled={mutation.isPending}
+              data-testid="product-cost-save"
+            >
+              {overview.costPopoverSave}
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
+  const amounts = new Set(recorded.map((row) => Number(row.netUnitCost)));
+  const costCurrencies = new Set(recorded.map((row) => row.costCurrency ?? currency));
+  const [onlyAmount] = [...amounts];
+  const [onlyCurrency] = [...costCurrencies];
+  const oneCostForAll =
+    recorded.length === variants.length && amounts.size === 1 && costCurrencies.size === 1;
+  // A cost in another currency than the price cannot be taken off it without a rate.
+  if (!oneCostForAll || (currency !== null && onlyCurrency !== currency)) return null;
+  const margin = computeProductMargin(product.price, taxRate, onlyAmount ?? null);
+  if (margin === null) return null;
+  return (
+    <span className="pm-kpi__s pm-kpi__margin" data-testid="product-margin">
+      {overview.marginLabel}{' '}
+      <b className="mono tabular">
+        {format.money(margin.amount, currency ?? onlyCurrency ?? undefined)}
+      </b>
+      <span className="mono tabular"> · {margin.percent}%</span>
+    </span>
+  );
+}
+
 export function ProductOverview(props: ProductOverviewProps): ReactElement {
   const {
     product,
@@ -109,6 +266,7 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
     onCreateOffer,
     usedInVariantIds,
     bundleCount,
+    makeBundleAction,
     more,
   } = props;
   const copy = useMessages('products').productDetailPage;
@@ -116,10 +274,8 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
   const sourceCopy = useMessages('products').productSourceSection;
   const format = useFormat();
   const plural = usePlural();
-  const connections = useConnectionsQuery();
   const { moreOpen, onMoreOpenChange } = props;
-  // Cost is a separate, role-gated read: when it fails or is empty the price tile simply shows the currency.
-  const costs = useVariantCostsQuery(product.id);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // One read per variant: the listings API filters by the variant it maps.
   const { byVariant: listingsByVariant, loaded: listingsLoaded } = useVariantListingsQueries(
@@ -134,26 +290,7 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
     .filter((row) => row.listings.length === 0)
     .map((row) => row.connection.name);
   const currency = product.currency ?? undefined;
-  const costValues = (costs.data ?? [])
-    .map((cost) => (cost.netUnitCost === null ? null : Number(cost.netUnitCost)))
-    .filter((value): value is number => value !== null && Number.isFinite(value));
-  const costCurrency =
-    (costs.data ?? []).find((cost) => cost.costCurrency !== null)?.costCurrency ?? currency;
-  const costLow = costValues.length > 0 ? Math.min(...costValues) : null;
-  const costHigh = costValues.length > 0 ? Math.max(...costValues) : null;
-  const priceSub =
-    costLow === null || costHigh === null
-      ? (currency ?? '')
-      : costLow === costHigh
-        ? interpolate(copy.overview.costSub, { amount: format.money(costLow, costCurrency) })
-        : interpolate(copy.overview.costRangeSub, {
-            min: format.money(costLow, costCurrency),
-            max: format.money(costHigh, costCurrency),
-          });
   const sourceMapping = product.externalIds?.[0];
-  const sourceConnection = (connections.data ?? []).find(
-    (c) => c.id === sourceMapping?.connectionId
-  );
   const taxRate = product.taxRate ?? variants[0]?.taxRate ?? null;
   const images = product.images ?? [];
 
@@ -185,7 +322,12 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
               <span className="pm-kpi__n mono tabular">
                 {product.price === null ? '—' : format.money(product.price, currency)}
               </span>
-              <span className="pm-kpi__s">{priceSub}</span>
+              <span className="pm-kpi__s">
+                {taxRate
+                  ? interpolate(copy.overview.vatSub, { rate: taxRate })
+                  : copy.overview.noVatRate}
+              </span>
+              <PriceMarginLine product={product} variants={variants} taxRate={taxRate} />
             </div>
             <div className="pm-kpi">
               <span className="pm-kpi__l">{copy.kpis.listings}</span>
@@ -199,16 +341,12 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
             <div className="pm-kpi">
               <span className="pm-kpi__l">{view.inBundles}</span>
               <span className="pm-kpi__n mono tabular">{format.number(bundleCount)}</span>
-              <span className="pm-kpi__s">{view.asComponent}</span>
+              {makeBundleAction ? <span className="pm-kpi__action">{makeBundleAction}</span> : null}
             </div>
           </div>
         </ComposerSection>
 
-        <ProductUsedInBundles
-          card
-          variantIds={usedInVariantIds}
-          action={props.makeBundleAction}
-        />
+        {bundleCount > 0 ? <ProductUsedInBundles card variantIds={usedInVariantIds} /> : null}
 
         <ComposerSection
           title={
@@ -286,7 +424,7 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
         >
           <CollapsibleList
             title={copy.overview.offersAccordionTitle}
-            defaultOpen={offerRows.length <= 5}
+            alwaysSearchable
             itemsClassName="cx-offers"
             items={offerRows.map(({ connection, listings }): OverflowItem => {
               const listing = listings[0];
@@ -363,20 +501,6 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
           </ComposerSection>
         ) : null}
 
-        {product.description ? (
-          <ComposerSection
-            title={copy.description.title}
-            aside={copy.description.readOnlyBadge}
-            riseIndex={6}
-          >
-            <RichTextView
-              html={product.description}
-              className="description-block"
-              emptyLabel={copy.description.empty}
-            />
-          </ComposerSection>
-        ) : null}
-
         <div className="pm-disc pm-rise" style={{ ['--rise-i' as string]: 7 }}>
           <button
             type="button"
@@ -400,62 +524,6 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
       </div>
 
       <aside className="pm-col pm-rail">
-        <ComposerSection title={copy.source} riseIndex={3}>
-          <div className="pm-sub">
-            {sourceMapping ? (
-              <div className="pm-benefit">
-                <ConnectionChips connectionIds={[sourceMapping.connectionId]} />
-                <span className="orders-cell-stack">
-                  <span>
-                    {sourceConnection?.name ?? sourceMapping.platformType}{' '}
-                    <StatusBadge tone="neutral" compact>
-                      {sourceCopy.masterTag}
-                    </StatusBadge>
-                  </span>
-                  <span className="cx-sub">
-                    {sourceMapping.platformType} · {sourceMapping.externalId}
-                  </span>
-                </span>
-              </div>
-            ) : (
-              <span className="text-muted">{copy.overview.noSource}</span>
-            )}
-            <dl className="pm-facts" style={{ marginTop: 4 }}>
-              <div>
-                <dt>{copy.overview.vat}</dt>
-                <dd>{taxRate ? `${taxRate}%` : '—'}</dd>
-              </div>
-              <div>
-                <dt>{copy.overview.productId}</dt>
-                <dd>
-                  <code className="mono-text" title={product.id}>
-                    {product.id}
-                  </code>
-                </dd>
-              </div>
-              <div>
-                <dt>{copy.hero.category}</dt>
-                <dd>
-                  {product.categoryBreadcrumb && product.categoryBreadcrumb.length > 0
-                    ? product.categoryBreadcrumb.map((n) => n.name).join(' › ')
-                    : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>{copy.hero.created}</dt>
-                <dd>
-                  <TimeDisplay iso={product.createdAt} />
-                </dd>
-              </div>
-              <div>
-                <dt>{copy.overview.updated}</dt>
-                <dd>
-                  <TimeDisplay iso={product.updatedAt} />
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </ComposerSection>
         <ComposerSection
           title={copy.overview.photos}
           aside={
@@ -463,9 +531,89 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
               ? plural(images.length, copy.overview.photoCount, { n: format.number(images.length) })
               : undefined
           }
-          riseIndex={4}
+          riseIndex={3}
         >
           <ProductGallery images={images} name={product.name} productId={product.id} />
+        </ComposerSection>
+        {product.description ? (
+          <ComposerSection
+            title={copy.description.title}
+            aside={copy.description.readOnlyBadge}
+            riseIndex={4}
+          >
+            <div className={descriptionOpen ? 'pm-desc' : 'pm-desc pm-desc--clamp'}>
+              <RichTextView
+                html={product.description}
+                className="description-block"
+                emptyLabel={copy.description.empty}
+              />
+            </div>
+            <button
+              type="button"
+              className="pm-textbtn"
+              aria-expanded={descriptionOpen}
+              onClick={() => {
+                setDescriptionOpen((isOpen) => !isOpen);
+              }}
+            >
+              {descriptionOpen
+                ? copy.overview.collapseDescription
+                : copy.overview.showFullDescription}
+            </button>
+          </ComposerSection>
+        ) : null}
+        <ComposerSection title={copy.source} riseIndex={5}>
+          <table className="pm-kv" data-testid="product-source-table">
+            <tbody>
+              <tr>
+                <th scope="row">{copy.overview.sourceConnection}</th>
+                <td>
+                  {sourceMapping ? (
+                    <span className="pm-kv__conn">
+                      <ConnectionChips connectionIds={[sourceMapping.connectionId]} />
+                      <StatusBadge tone="neutral" compact>
+                        {sourceCopy.masterTag}
+                      </StatusBadge>
+                    </span>
+                  ) : (
+                    <span className="text-muted">{copy.overview.noSource}</span>
+                  )}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">{copy.overview.sourceExternalId}</th>
+                <td className="mono tabular">{sourceMapping?.externalId ?? '—'}</td>
+              </tr>
+              <tr>
+                <th scope="row">{copy.hero.category}</th>
+                <td>
+                  {product.categoryBreadcrumb && product.categoryBreadcrumb.length > 0
+                    ? product.categoryBreadcrumb.map((n) => n.name).join(' › ')
+                    : '—'}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">{copy.hero.created}</th>
+                <td>
+                  <TimeDisplay iso={product.createdAt} />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">{copy.overview.lastSync}</th>
+                <td>
+                  <TimeDisplay iso={product.updatedAt} />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">{copy.overview.productId}</th>
+                <td>
+                  <code className="mono-text" title={product.id}>
+                    {product.id}
+                  </code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </ComposerSection>
       </aside>
     </div>

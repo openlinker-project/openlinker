@@ -44,6 +44,7 @@ export {
   type ProductGapConnection,
 } from './components/product-attention-summary';
 export { deriveProductStaleness, type ProductStalenessView } from './lib/product-staleness';
+export { computeProductMargin, type ProductMargin } from './lib/product-margin';
 export { useProductsBatchQuery } from './hooks/use-products-batch-query';
 export {
   ProductDetailFields,
