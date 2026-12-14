@@ -27,6 +27,7 @@ export { ordersQueryKeys } from './api/orders.query-keys';
 // consumes; `features/automation` imports them from this barrel like any other
 // cross-feature consumer.
 export { useOrdersQuery } from './hooks/use-orders-query';
+export { useOrderPipelineSummaryQuery } from './hooks/use-order-pipeline-summary-query';
 // #3293 — the fulfilment work detail page's "Payment" panel resolves the
 // task's own order (`task.orderId`) through this SAME hook rather than a
 // second one, so there is exactly one read of "one order by id" in the app.

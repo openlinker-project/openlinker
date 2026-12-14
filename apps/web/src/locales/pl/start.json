@@ -1,0 +1,178 @@
+{
+  "automations": {
+    "enabled": {
+      "few": "reguły włączone",
+      "many": "reguł włączonych",
+      "one": "reguła włączona",
+      "other": "reguły włączonej"
+    },
+    "lastRun": "Ostatnio: „{name}”, {when}.",
+    "neverRan": "Żadna reguła jeszcze nie zadziałała.",
+    "title": "Automatyzacje"
+  },
+  "catalog": {
+    "bundles": {
+      "few": "{n} zestawy",
+      "many": "{n} zestawów",
+      "one": "{n} zestaw",
+      "other": "{n} zestawu"
+    },
+    "channels": {
+      "few": "w {n} kanałach",
+      "many": "w {n} kanałach",
+      "one": "w {n} kanale",
+      "other": "w {n} kanału"
+    },
+    "invalid": {
+      "few": "{n} oferty z błędem",
+      "many": "{n} ofert z błędem",
+      "one": "{n} oferta z błędem",
+      "other": "{n} oferty z błędem"
+    },
+    "offers": {
+      "few": "oferty",
+      "many": "ofert",
+      "one": "oferta",
+      "other": "oferty"
+    },
+    "offersIn": {
+      "few": "oferty {channels}",
+      "many": "ofert {channels}",
+      "one": "oferta {channels}",
+      "other": "oferty {channels}"
+    },
+    "products": {
+      "few": "{n} produkty",
+      "many": "{n} produktów",
+      "one": "{n} produkt",
+      "other": "{n} produktu"
+    },
+    "promotions": {
+      "few": "{n} promocje trwają",
+      "many": "{n} promocji trwa",
+      "one": "{n} promocja trwa",
+      "other": "{n} promocji trwa"
+    },
+    "title": "Katalog i oferty"
+  },
+  "connections": {
+    "checkedAgo": "Sprawdzone {when}",
+    "disabled": "Wyłączone",
+    "empty": "Żadne połączenie nie pobiera jeszcze zamówień.",
+    "jobs": "Zadania w tle",
+    "jobsAllPassed": "Wszystkie przeszły",
+    "jobsCheck": "Sprawdź {n}",
+    "jobsKind": "synchronizacja",
+    "needsSignIn": "Wymaga logowania",
+    "noOrdersYet": "Jeszcze bez zamówień",
+    "ordersAgo": "Zamówienia {when}",
+    "reauth": "Zaloguj ponownie",
+    "title": "Połączenia i synchronizacja"
+  },
+  "description": {
+    "clear": "{date}. Nic nie czeka.",
+    "date": "{date}.",
+    "setup": {
+      "few": "{date}. Zostały {n} kroki, żeby pierwsze zamówienie spłynęło samo.",
+      "many": "{date}. Zostało {n} kroków, żeby pierwsze zamówienie spłynęło samo.",
+      "one": "{date}. Został {n} krok, żeby pierwsze zamówienie spłynęło samo.",
+      "other": "{date}. Zostało {n} kroku, żeby pierwsze zamówienie spłynęło samo."
+    },
+    "tasks": {
+      "few": "{n} sprawy do zrobienia",
+      "many": "{n} spraw do zrobienia",
+      "one": "{n} sprawa do zrobienia",
+      "other": "{n} sprawy do zrobienia"
+    },
+    "urgent": {
+      "few": "{n} pilne",
+      "many": "{n} pilnych",
+      "one": "{n} pilna",
+      "other": "{n} pilnej"
+    },
+    "withTasks": "{date}. {tasks}.",
+    "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "orders": {
+    "customers": "Klienci",
+    "customersFact": {
+      "few": "Klienci: {n} nowych w tym tygodniu",
+      "many": "Klienci: {n} nowych w tym tygodniu",
+      "one": "Klienci: {n} nowy w tym tygodniu",
+      "other": "Klienci: {n} nowego w tym tygodniu"
+    },
+    "dueToday": {
+      "few": "{n} z terminem nadania dziś",
+      "many": "{n} z terminem nadania dziś",
+      "one": "{n} z terminem nadania dziś",
+      "other": "{n} z terminem nadania dziś"
+    },
+    "failed": {
+      "few": "{n} nie trafiły do sklepu",
+      "many": "{n} nie trafiło do sklepu",
+      "one": "{n} nie trafiło do sklepu",
+      "other": "{n} nie trafiło do sklepu"
+    },
+    "pack": "Pakuj {n}",
+    "returns": "Zwroty",
+    "returnsFact": "Zwroty: {n} do przyjęcia",
+    "salesDocuments": "Dokumenty sprzedaży",
+    "salesDocumentsFact": "Dokumenty sprzedaży: {n} do wystawienia",
+    "stages": {
+      "delivered": "Doręczone",
+      "new": "Nowe",
+      "packed": "Spakowane",
+      "shipped": "Wysłane",
+      "toPack": "Do spakowania"
+    },
+    "title": "Zamówienia z dziś",
+    "totalUntil": {
+      "few": "{n} zamówienia do {time}",
+      "many": "{n} zamówień do {time}",
+      "one": "{n} zamówienie do {time}",
+      "other": "{n} zamówienia do {time}"
+    }
+  },
+  "sales": {
+    "chartLabel": "Sprzedaż narastająco: dziś {today} do {time}, tydzień temu o tej porze {lastWeek}",
+    "lastWeek": "Tydzień temu o tej porze {amount}",
+    "legendLastWeek": "{weekday} tydzień temu",
+    "legendToday": "Dziś",
+    "title": "Sprzedaż"
+  },
+  "setup": {
+    "steps": {
+      "account": {
+        "detail": "Gotowe",
+        "title": "Załóż konto"
+      },
+      "carrier": {
+        "cta": "Dodaj",
+        "detail": "Żeby drukować etykiety z listy zamówień",
+        "title": "Dodaj przewoźnika"
+      },
+      "marketplace": {
+        "cta": "Wybierz marketplace",
+        "detail": "Allegro, Erli i inne: stąd spływają zamówienia",
+        "title": "Połącz marketplace"
+      },
+      "salesDocuments": {
+        "cta": "Ustaw",
+        "detail": "Faktura czy paragon, i w jakim systemie",
+        "title": "Ustaw dokumenty sprzedaży"
+      },
+      "shop": {
+        "cta": "Wybierz sklep",
+        "detail": "Stąd OpenLinker bierze produkty i stany",
+        "title": "Połącz sklep lub hurtownię"
+      }
+    },
+    "title": "Pierwsze kroki"
+  },
+  "tile": {
+    "error": "Nie udało się wczytać.",
+    "loading": "Wczytywanie",
+    "retry": "Spróbuj ponownie"
+  },
+  "title": "Start"
+}
