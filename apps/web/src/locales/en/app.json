@@ -3,6 +3,20 @@
     "name": "OpenLinker",
     "tagline": "Commerce operations platform"
   },
+  "help": {
+    "areas": {
+      "analytics": "Analytics",
+      "orders": "Orders",
+      "products": "Products",
+      "sales": "Sales",
+      "stock": "Warehouse"
+    },
+    "empty": "Nothing matches \"{query}\". Try another word.",
+    "forPage": "For the {page} page",
+    "open": "Open the guide",
+    "searchLabel": "Search help",
+    "searchPlaceholder": "Search help, e.g. gift, bundle, return"
+  },
   "loading": {
     "checkingSession": "Checking session state...",
     "loading": "Loading",
@@ -39,6 +53,7 @@
     "fulfilment": "Fulfilment",
     "fulfilmentTask": "Fulfilment task",
     "giftCost": "Gift cost",
+    "help": "Help",
     "insights": "System health",
     "inventoryLocations": "Inventory locations",
     "invoice": "Invoice",

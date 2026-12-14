@@ -69,7 +69,7 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
-import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import {
   GiftsOnDocumentsPanel,
   useGiftDocumentsGuide,
@@ -497,7 +497,6 @@ export function ConnectionDetailPage(): ReactElement {
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
-  const giftTabCopy = useMessages('gift-documents').settings;
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
   const isOrderSource = connection?.enabledCapabilities.includes(ORDER_SOURCE_CAPABILITY) ?? false;
@@ -840,9 +839,6 @@ export function ConnectionDetailPage(): ReactElement {
                 sections={guideCopy.sections}
                 defaultOpen={guideCopy.defaultOpen}
               >
-                <div className="gift-tab-actions">
-                  <GuideButton label={giftTabCopy.guideButton} />
-                </div>
                 <GiftsOnDocumentsPanel
                   connectionId={connection.id}
                   overridingGifts={overridingGiftsFor(promotions.data, connection.id)}

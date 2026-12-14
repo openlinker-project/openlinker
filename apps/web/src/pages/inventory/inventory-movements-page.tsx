@@ -160,14 +160,7 @@ function InventoryMovementsContent(): ReactElement {
   const problemCount = state.chip === 'attention' ? null : (attention.data?.total ?? null);
 
   return (
-    <PageLayout
-      {...pageCopy}
-      actions={
-        <Button tone="ghost" onClick={() => setGuide({ open: true, focus: null })} data-testid="stock-movements-help">
-          {history.help}
-        </Button>
-      }
-    >
+    <PageLayout {...pageCopy}>
       <div className="stock-page">
         {problemCount !== null && problemCount > 0 ? (
           <div className="stock-problems" role="status" data-testid="stock-movements-problems">
