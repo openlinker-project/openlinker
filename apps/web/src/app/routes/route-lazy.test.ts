@@ -176,8 +176,10 @@ const lazyRoutes = collectLazyRoutes([
  * a connection's batches, gifts), from 96 to 102.
  *
  * #4563 adds the Help page (`help`), from 102 to 103.
+ *
+ * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 103;
+const EXPECTED_LAZY_ROUTE_COUNT = 104;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

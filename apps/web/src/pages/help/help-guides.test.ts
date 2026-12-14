@@ -11,7 +11,7 @@ const entry = (id: string, area: HelpEntryMeta['area'], paths: string[], text = 
 const entries = [
   entry('gifts-list', 'orders', ['/orders']),
   entry('gifts-detail', 'orders', ['/orders/']),
-  entry('bundles', 'products', ['/products'], 'Jak działają zestawy'),
+  entry('bundles', 'products', ['/products/bundles'], 'Jak działają zestawy'),
   entry('stock', 'stock', ['/inventory/movements']),
   entry('report', 'analytics', ['/analytics/gifts']),
 ];
@@ -49,6 +49,12 @@ describe('arrangeHelpEntries', () => {
     const result = arrangeHelpEntries(entries, '', '/orders');
     expect(ids(result.here)).toEqual(['gifts-list']);
     expect(ids(result.groups[0]?.entries ?? [])).toEqual(['gifts-detail']);
+  });
+
+  it('should put the bundles guide first from the bundles list and a bundle page, not from the products list (#4559)', () => {
+    expect(ids(arrangeHelpEntries(entries, '', '/products/bundles').here)).toEqual(['bundles']);
+    expect(ids(arrangeHelpEntries(entries, '', '/products/bundles/v-1').here)).toEqual(['bundles']);
+    expect(arrangeHelpEntries(entries, '', '/products').here).toEqual([]);
   });
 
   it('should show nothing first when the origin page has no guide', () => {

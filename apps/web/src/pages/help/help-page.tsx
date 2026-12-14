@@ -106,7 +106,7 @@ export function HelpPage(): ReactElement {
     { id: 'gifts-detail', area: 'orders', title: gifts.detail.title, lede: gifts.detail.intro, page: { label: pages.orders, to: '/orders' }, for: ['/orders/'], wrap: giftWrap('detail') },
     { id: 'gifts-bench', area: 'orders', title: gifts.bench.title, lede: gifts.bench.intro, page: { label: pages.packBench, to: '/bench' }, for: ['/bench'], wrap: giftWrap('bench') },
     { id: 'gifts-returns', area: 'orders', title: gifts.returns.title, lede: gifts.returns.intro, page: { label: pages.returns, to: '/returns' }, for: ['/returns'], wrap: giftWrap('returns') },
-    { id: 'bundles', area: 'products', title: bundles.title, lede: bundles.lede, page: { label: pages.products, to: '/products' }, for: ['/products'], wrap: (card) => <BundleGuide>{card}</BundleGuide> },
+    { id: 'bundles', area: 'products', title: bundles.title, lede: bundles.lede, page: { label: pages.bundles, to: '/products/bundles' }, for: ['/products/bundles'], wrap: (card) => <BundleGuide>{card}</BundleGuide> },
     { id: 'stock', area: 'stock', title: stock.guide.title, lede: stock.guide.description, page: { label: pages.stockMovements, to: '/inventory/movements' }, for: ['/inventory'], open: () => setStockOpen(true) },
     { id: 'gifts-stock', area: 'stock', title: gifts.stock.title, lede: gifts.stock.intro, page: { label: pages.stockMovements, to: '/inventory/movements' }, for: ['/inventory'], wrap: giftWrap('stock') },
     { id: 'promotions', area: 'sales', title: promotions.title, lede: promotions.lede, page: { label: pages.promotions, to: '/promotions' }, for: ['/promotions'], wrap: (card) => <PromotionsGuide>{card}</PromotionsGuide> },
