@@ -11,7 +11,7 @@ import type { BuyerMessageThreadRepositoryPort } from '../../../domain/ports/buy
 import {
   BuyerInboxFilterValues,
   type BuyerInboxFilter,
-  type BuyerInboxPage,
+  type BuyerThreadPage,
   type BuyerInboxQuery,
   type BuyerMessageAuthor,
   type BuyerThreadKind,
@@ -92,7 +92,7 @@ export class BuyerMessageThreadRepository implements BuyerMessageThreadRepositor
     return rows.map((r) => this.toDomain(r));
   }
 
-  async findInbox(q: BuyerInboxQuery): Promise<BuyerInboxPage> {
+  async findInbox(q: BuyerInboxQuery): Promise<BuyerThreadPage> {
     const base = (): SelectQueryBuilder<BuyerMessageThreadOrmEntity> => {
       const qb = this.orm.createQueryBuilder('t');
       if (q.connectionId) qb.andWhere('t."connectionId" = :cid', { cid: q.connectionId });

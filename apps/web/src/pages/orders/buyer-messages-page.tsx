@@ -253,7 +253,7 @@ export function BuyerMessagesPage(): ReactElement {
                   thread={row}
                   caps={rowCaps}
                   channel={label(rowCaps)}
-                  orderLabel={row.externalOrderId}
+                  orderLabel={row.orderNumber ?? row.externalOrderId}
                 />
               </div>
             ) : (

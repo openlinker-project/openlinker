@@ -83,6 +83,16 @@ export function SidebarNav({
   const location = useLocation();
   const formatCount = (value: number | null): string | null =>
     value === null ? null : numberFormatter.format(value);
+  // Two items can match one URL (`/orders` and `/orders/messages`, #3609); only
+  // the longest one is the page the operator is on.
+  const matches = (to: string): boolean =>
+    location.pathname === to || location.pathname.startsWith(to.endsWith('/') ? to : `${to}/`);
+  const longestMatch = groups
+    .flatMap((group) => (group.kind === 'live' ? group.items.map((item) => item.to) : []))
+    .filter((to) => to !== '/' && matches(to))
+    .sort((a, b) => b.length - a.length)[0];
+  const shadowedBy = (longest: string | undefined, to: string): boolean =>
+    longest !== undefined && longest !== to && longest.startsWith(`${to}/`);
   const navRef = useRef<HTMLElement>(null);
   const edges = useScrollEdges(navRef, groups);
   // The arrows are hidden from assistive tech, so a click must not leave focus
@@ -175,7 +185,11 @@ export function SidebarNav({
                           end={item.end}
                           onClick={onNavigate}
                           className={({ isActive }) =>
-                            (activeTo === undefined ? isActive : activeTo === item.to)
+                            (
+                              activeTo === undefined
+                                ? isActive && !shadowedBy(longestMatch, item.to)
+                                : activeTo === item.to
+                            )
                               ? 'shell-nav__link shell-nav__link--active'
                               : 'shell-nav__link'
                           }

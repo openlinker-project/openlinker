@@ -203,8 +203,16 @@ export interface BuyerThreadRecord extends BuyerThreadRecordInput {
   updatedAt: Date;
 }
 
-export interface BuyerInboxPage {
+/** One page of threads as stored, before the order numbers are attached. */
+export interface BuyerThreadPage {
   items: BuyerThreadRecord[];
+  total: number;
+  counts: Record<BuyerInboxFilter, number>;
+}
+
+export interface BuyerInboxPage {
+  /** Each thread with the order number the operator knows it by (`null` without an order). */
+  items: Array<BuyerThreadRecord & { orderNumber: string | null }>;
   total: number;
   counts: Record<BuyerInboxFilter, number>;
 }

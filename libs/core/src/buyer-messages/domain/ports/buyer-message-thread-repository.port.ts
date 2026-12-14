@@ -4,7 +4,7 @@
  * @module libs/core/src/buyer-messages/domain/ports
  */
 import type {
-  BuyerInboxPage,
+  BuyerThreadPage,
   BuyerInboxQuery,
   BuyerThreadRecord,
   BuyerThreadRecordInput,
@@ -19,7 +19,7 @@ export interface BuyerMessageThreadRepositoryPort {
   upsertFromSource(input: BuyerThreadRecordInput): Promise<BuyerThreadRecord>;
   findById(id: string): Promise<BuyerThreadRecord | null>;
   findByOrder(internalOrderId: string): Promise<BuyerThreadRecord[]>;
-  findInbox(query: BuyerInboxQuery): Promise<BuyerInboxPage>;
+  findInbox(query: BuyerInboxQuery): Promise<BuyerThreadPage>;
   markRead(id: string, userId: string | null, at: Date): Promise<void>;
   /** The seller just replied: the thread is read and no longer awaiting an answer. */
   recordSellerReply(id: string, at: Date): Promise<void>;

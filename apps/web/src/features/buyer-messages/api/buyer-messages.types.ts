@@ -105,7 +105,7 @@ export interface OrderBuyerContact {
 }
 
 export interface BuyerInboxPage {
-  items: BuyerThread[];
+  items: Array<BuyerThread & { orderNumber: string | null }>;
   total: number;
   counts: Record<BuyerInboxFilter, number>;
   connections: BuyerContactCapabilities[];

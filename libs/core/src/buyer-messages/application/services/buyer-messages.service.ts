@@ -174,8 +174,20 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     });
   }
 
-  inbox(query: BuyerInboxQuery): Promise<BuyerInboxPage> {
-    return this.threads.findInbox(query);
+  async inbox(query: BuyerInboxQuery): Promise<BuyerInboxPage> {
+    const page = await this.threads.findInbox(query);
+    const orderIds = Array.from(
+      new Set(page.items.map((t) => t.internalOrderId).filter((id): id is string => id !== null))
+    );
+    const orders = orderIds.length > 0 ? await this.orderRecords.findByIds(orderIds) : [];
+    const numbers = new Map(orders.map((o) => [o.internalOrderId, o.orderNumber ?? null]));
+    return {
+      ...page,
+      items: page.items.map((t) => ({
+        ...t,
+        orderNumber: t.internalOrderId ? (numbers.get(t.internalOrderId) ?? null) : null,
+      })),
+    };
   }
 
   async capabilitiesFor(connectionId: string): Promise<BuyerContactCapabilities> {
