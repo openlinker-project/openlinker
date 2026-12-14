@@ -34,6 +34,10 @@ import { ShipmentOrmEntity } from './infrastructure/persistence/entities/shipmen
 import { ShipmentRepository } from './infrastructure/persistence/repositories/shipment.repository';
 import { ShipmentLineOrmEntity } from './infrastructure/persistence/entities/shipment-line.orm-entity';
 import { ShipmentLineEventOrmEntity } from './infrastructure/persistence/entities/shipment-line-event.orm-entity';
+import { CourierHandoverOrmEntity } from './infrastructure/persistence/entities/courier-handover.orm-entity';
+import { CourierHandoverShipmentOrmEntity } from './infrastructure/persistence/entities/courier-handover-shipment.orm-entity';
+import { CourierHandoverRepository } from './infrastructure/persistence/repositories/courier-handover.repository';
+import { CourierHandoverService } from './application/services/courier-handover.service';
 import { ShipmentLineRepository } from './infrastructure/persistence/repositories/shipment-line.repository';
 import { RedisPickupPointCacheAdapter } from './infrastructure/adapters/redis-pickup-point-cache.adapter';
 import { RedisPickupPointSearchCacheAdapter } from './infrastructure/adapters/redis-pickup-point-search-cache.adapter';
@@ -57,6 +61,8 @@ import { ShipmentReservationConsumeService } from './application/services/shipme
 import { FulfillmentWorkDispatchRouterService } from './application/services/fulfillment-work-dispatch-router.service';
 import {
   BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
+  COURIER_HANDOVER_REPOSITORY_TOKEN,
+  COURIER_HANDOVER_SERVICE_TOKEN,
   FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
   FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
   SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
@@ -85,7 +91,13 @@ import {
     // builds the harness schema from the registered set, so an entity left out
     // simply has no table under test while production (which runs migrations)
     // has one.
-    TypeOrmModule.forFeature([ShipmentOrmEntity, ShipmentLineOrmEntity, ShipmentLineEventOrmEntity]),
+    TypeOrmModule.forFeature([
+      ShipmentOrmEntity,
+      ShipmentLineOrmEntity,
+      ShipmentLineEventOrmEntity,
+      CourierHandoverOrmEntity,
+      CourierHandoverShipmentOrmEntity,
+    ]),
     // #835 dispatch seam: resolve the processor via the routing model
     // (MappingsModule) and dispatch to the resolved connection's
     // ShippingProviderManager adapter (IntegrationsModule). No cycle — nothing
@@ -134,6 +146,17 @@ import {
     {
       provide: BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
       useExisting: BulkShipmentDispatchService,
+    },
+    // #831 "Przekaż kurierowi": claim, protocol, then the on-handover notice.
+    CourierHandoverRepository,
+    {
+      provide: COURIER_HANDOVER_REPOSITORY_TOKEN,
+      useExisting: CourierHandoverRepository,
+    },
+    CourierHandoverService,
+    {
+      provide: COURIER_HANDOVER_SERVICE_TOKEN,
+      useExisting: CourierHandoverService,
     },
     ShipmentQueryService,
     {
@@ -260,6 +283,8 @@ import {
     SHIPMENT_REPOSITORY_TOKEN,
     SHIPMENT_DISPATCH_SERVICE_TOKEN,
     BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
+    COURIER_HANDOVER_REPOSITORY_TOKEN,
+    COURIER_HANDOVER_SERVICE_TOKEN,
     SHIPMENT_QUERY_SERVICE_TOKEN,
     SHIPMENT_CANCELLATION_SERVICE_TOKEN,
     SHIPMENT_RESERVATION_CONSUME_SERVICE_TOKEN,

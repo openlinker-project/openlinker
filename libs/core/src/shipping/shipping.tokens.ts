@@ -41,3 +41,5 @@ export const FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN = Symbol(
   'IFulfillmentWorkDispatchRouterService'
 );
 export const WAYBILL_RELAY_RETRY_SERVICE_TOKEN = Symbol('IWaybillRelayRetryService');
+export const COURIER_HANDOVER_REPOSITORY_TOKEN = Symbol('CourierHandoverRepositoryPort');
+export const COURIER_HANDOVER_SERVICE_TOKEN = Symbol('ICourierHandoverService');

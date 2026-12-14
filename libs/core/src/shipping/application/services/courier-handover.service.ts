@@ -1,0 +1,199 @@
+/**
+ * Courier Handover Service (#831)
+ *
+ * Order of acts, and why:
+ * 1. **Claim.** Each eligible parcel is claimed in `courier_handover_shipments`
+ *    (primary key on the shipment). A parcel already claimed stays with its
+ *    first handover, so two clicks never put one parcel on two protocols.
+ * 2. **Protocol.** Rendered by the carrier over the claimed parcels and
+ *    stored. A carrier that issues none (Allegro answers 204 for InPost or
+ *    Orlen) keeps the handover without paper. Any other refusal undoes the
+ *    claim, so nothing changed and the operator can retry.
+ * 3. **Notice.** Only now are the channels that chose `on-handover` (#4465)
+ *    told, through the existing `shipping.shipment.notifyDispatched` job with
+ *    `moment: 'on-handover'`. Its own dedupe key: `shipment:notifyDispatched:{id}`
+ *    is TTL-less and already spent by the label-time job.
+ *
+ * Status is not the handed-over flag: a parcel whose channels were all told at
+ * label time is `dispatched` seconds after the label, yet still on the desk.
+ * Eligible = outbound, has a waybill, `generated` or `dispatched`, not replaced.
+ *
+ * @module libs/core/src/shipping/application/services
+ * @implements {ICourierHandoverService}
+ */
+import { Inject, Injectable } from '@nestjs/common';
+import { Logger } from '@openlinker/shared/logging';
+import { formatInternalId } from '@openlinker/core/identifier-mapping';
+import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
+import { SYNC_JOB_QUEUE_TOKEN, type SyncJobQueuePort } from '@openlinker/core/sync';
+
+import type {
+  CourierHandoverInput,
+  CourierHandoverResult,
+  ICourierHandoverService,
+} from '../interfaces/courier-handover.service.interface';
+import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
+import type { Shipment } from '../../domain/entities/shipment.entity';
+import { CourierHandoverProtocolNotFoundException } from '../../domain/exceptions/courier-handover-protocol-not-found.exception';
+import { DispatchProtocolNotSupportedException } from '../../domain/exceptions/dispatch-protocol-not-supported.exception';
+import { InvalidProtocolBatchException } from '../../domain/exceptions/invalid-protocol-batch.exception';
+import { isDispatchProtocolReader } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
+import { CourierHandoverRepositoryPort } from '../../domain/ports/courier-handover-repository.port';
+import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
+import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
+import type { HandoverShipmentResult } from '../../domain/types/courier-handover.types';
+import type { LabelDocument } from '../../domain/types/label-document.types';
+import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
+import { COURIER_HANDOVER_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
+
+const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
+const ELIGIBLE_STATUSES: ReadonlySet<string> = new Set([
+  SHIPMENT_STATUS.Generated,
+  SHIPMENT_STATUS.Dispatched,
+]);
+
+@Injectable()
+export class CourierHandoverService implements ICourierHandoverService {
+  private readonly logger = new Logger(CourierHandoverService.name);
+
+  constructor(
+    @Inject(COURIER_HANDOVER_REPOSITORY_TOKEN)
+    private readonly handovers: CourierHandoverRepositoryPort,
+    @Inject(SHIPMENT_REPOSITORY_TOKEN)
+    private readonly shipments: ShipmentRepositoryPort,
+    @Inject(INTEGRATIONS_SERVICE_TOKEN)
+    private readonly integrations: IIntegrationsService,
+    @Inject(SYNC_JOB_QUEUE_TOKEN)
+    private readonly jobQueue: SyncJobQueuePort,
+  ) {}
+
+  async handOver(input: CourierHandoverInput): Promise<CourierHandoverResult> {
+    const ids = [...new Set(input.shipmentIds)];
+    if (ids.length === 0) {
+      throw new InvalidProtocolBatchException('no shipments provided');
+    }
+
+    const results = new Map<string, HandoverShipmentResult>();
+    const eligible: Shipment[] = [];
+    for (const id of ids) {
+      const shipment = await this.shipments.findById(id);
+      if (!shipment) {
+        results.set(id, { shipmentId: id, outcome: 'not-found', relayQueued: false });
+      } else if (shipment.connectionId !== input.connectionId) {
+        results.set(id, { shipmentId: id, outcome: 'other-connection', relayQueued: false });
+      } else if (
+        shipment.direction !== 'outbound' ||
+        shipment.providerShipmentId === null ||
+        shipment.supersededAt !== null ||
+        !ELIGIBLE_STATUSES.has(shipment.status)
+      ) {
+        results.set(id, { shipmentId: id, outcome: 'not-eligible', relayQueued: false });
+      } else {
+        eligible.push(shipment);
+      }
+    }
+
+    // Resolved before any write, so an unresolvable connection changes nothing.
+    const adapter =
+      eligible.length > 0
+        ? await this.integrations.getCapabilityAdapter<ShippingProviderManagerPort>(
+            input.connectionId,
+            SHIPPING_PROVIDER_MANAGER_CAPABILITY,
+          )
+        : null;
+
+    const handoverId = formatInternalId('CourierHandover');
+    const claimedIds = adapter
+      ? await this.handovers.createWithClaims({
+          id: handoverId,
+          connectionId: input.connectionId,
+          shipmentIds: eligible.map((s) => s.id),
+          createdByUserId: input.actorUserId,
+          createdAt: new Date(),
+        })
+      : [];
+    const claimed = eligible.filter((s) => claimedIds.includes(s.id));
+    for (const shipment of eligible) {
+      if (!claimedIds.includes(shipment.id)) {
+        results.set(shipment.id, { shipmentId: shipment.id, outcome: 'already-handed-over', relayQueued: false });
+      }
+    }
+
+    if (adapter && claimed.length > 0) {
+      await this.storeProtocol(handoverId, input.connectionId, adapter, claimed);
+      for (const shipment of claimed) {
+        const relayQueued =
+          shipment.status === SHIPMENT_STATUS.Generated && (await this.enqueueNotice(shipment));
+        results.set(shipment.id, { shipmentId: shipment.id, outcome: 'handed-over', relayQueued });
+      }
+    }
+
+    return {
+      handover: claimed.length > 0 ? await this.handovers.findById(handoverId) : null,
+      shipments: ids.map((id) => results.get(id) as HandoverShipmentResult),
+    };
+  }
+
+  listHandovers(connectionId: string, since: Date): Promise<CourierHandover[]> {
+    return this.handovers.findByConnection(connectionId, since);
+  }
+
+  async getProtocol(handoverId: string): Promise<LabelDocument> {
+    const document = await this.handovers.findProtocol(handoverId);
+    if (!document) {
+      throw new CourierHandoverProtocolNotFoundException(handoverId);
+    }
+    return document;
+  }
+
+  async findHandedOver(shipmentIds: string[]): Promise<string[]> {
+    return [...(await this.handovers.findHandedOver(shipmentIds))];
+  }
+
+  private async storeProtocol(
+    handoverId: string,
+    connectionId: string,
+    adapter: ShippingProviderManagerPort,
+    claimed: Shipment[],
+  ): Promise<void> {
+    if (!isDispatchProtocolReader(adapter)) {
+      return;
+    }
+    try {
+      const document = await adapter.generateProtocol({
+        // Non-null: eligibility kept only rows with a provider id.
+        providerShipmentIds: claimed.map((s) => s.providerShipmentId as string),
+      });
+      await this.handovers.saveProtocol(handoverId, document);
+    } catch (error) {
+      if (error instanceof DispatchProtocolNotSupportedException) {
+        return;
+      }
+      await this.handovers.remove(handoverId);
+      this.logger.warn(
+        `courier_handover_protocol_failed connectionId=${connectionId} handoverId=${handoverId}: ` +
+          `${error instanceof Error ? error.message : String(error)}. The claim is undone.`,
+      );
+      throw error;
+    }
+  }
+
+  private async enqueueNotice(shipment: Shipment): Promise<boolean> {
+    try {
+      await this.jobQueue.enqueue({
+        type: 'shipping.shipment.notifyDispatched',
+        connectionId: shipment.connectionId,
+        payload: { schemaVersion: 1, shipmentId: shipment.id, moment: 'on-handover' },
+        options: { dedupeKey: `shipment:handoverRelay:${shipment.id}` },
+      });
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `courier_handover_notice_enqueue_failed shipmentId=${shipment.id}: ` +
+          `${error instanceof Error ? error.message : String(error)}. The parcel is handed over; ` +
+          `"Mark dispatched" on the order is the remaining route to tell the channels.`,
+      );
+      return false;
+    }
+  }
+}

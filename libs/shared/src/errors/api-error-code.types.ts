@@ -337,6 +337,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_LABEL_NOT_READY',
   /** The carrier connection cannot generate handover protocols. params: `connectionId`. */
   'HANDOVER_PROTOCOL_UNSUPPORTED',
+  /** The courier handover does not exist or its carrier issued no protocol (#831). params: `handoverId`. */
+  'COURIER_HANDOVER_PROTOCOL_NOT_FOUND',
   /** The carrier rejected OpenLinker's stored credentials. params: `provider`, `connectionId` where known. */
   'SHIPPING_PROVIDER_AUTH_FAILED',
   /**

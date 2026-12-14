@@ -221,6 +221,18 @@ export { LabelNotAvailableException } from './domain/exceptions/label-not-availa
 export { LabelNotReadyException } from './domain/exceptions/label-not-ready.exception';
 export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispatch-protocol-not-supported.exception';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
+export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
+export { CourierHandover } from './domain/entities/courier-handover.entity';
+export {
+  HandoverShipmentOutcomeValues,
+  type HandoverShipmentOutcome,
+  type HandoverShipmentResult,
+} from './domain/types/courier-handover.types';
+export type {
+  CourierHandoverInput,
+  CourierHandoverResult,
+  ICourierHandoverService,
+} from './application/interfaces/courier-handover.service.interface';
 export { ShipmentDispatchContendedException } from './domain/exceptions/shipment-dispatch-contended.exception';
 export {
   AdditionalLabelRefusedException,

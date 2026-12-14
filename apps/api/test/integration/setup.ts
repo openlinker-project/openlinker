@@ -335,6 +335,9 @@ const harness = createIntegrationTestHarness({
     // found the hard way.
     'shipment_line_events',
     'shipment_lines',
+    // courier handovers (#831): the claim's FK to its handover is migration-only.
+    'courier_handover_shipments',
+    'courier_handovers',
     // shipments (#763 / #835) — order- + connection-scoped; truncate before
     // connections so the dispatch int-spec starts each case with no rows.
     'shipments',

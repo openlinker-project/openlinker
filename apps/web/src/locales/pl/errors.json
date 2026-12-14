@@ -103,6 +103,7 @@
     "CORRECTION_IN_PROGRESS": "Korekta tego dokumentu jest już wystawiana.",
     "CORRECTION_NEEDS_RECONCILIATION": "Poprzednia próba wystawienia korekty nie została zakończona. Sprawdź ją w serwisie fakturowym, zanim spróbujesz ponownie.",
     "CORRECTION_SUPERSEDED": "Ta propozycja korekty jest nieaktualna, ponieważ dokument został od tego czasu zmieniony.",
+    "COURIER_HANDOVER_PROTOCOL_NOT_FOUND": "Dla tego przekazania nie ma zapisanego protokołu.",
     "CREDENTIALS_INPUT_AMBIGUOUS": "Podaj nowe dane dostępowe albo odwołanie do zapisanych danych, nie oba naraz.",
     "CREDENTIALS_NOT_ACCEPTED": "To połączenie nie korzysta z danych dostępowych.",
     "CREDENTIALS_REF_INVALID": "Odwołanie do zapisanych danych dostępowych jest nieprawidłowe.",

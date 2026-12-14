@@ -103,6 +103,7 @@
     "CORRECTION_IN_PROGRESS": "A correction of this document is already being issued.",
     "CORRECTION_NEEDS_RECONCILIATION": "A previous correction attempt did not finish. Check it in the invoicing service before trying again.",
     "CORRECTION_SUPERSEDED": "This correction proposal is out of date because the document was changed since.",
+    "COURIER_HANDOVER_PROTOCOL_NOT_FOUND": "This handover has no stored protocol.",
     "CREDENTIALS_INPUT_AMBIGUOUS": "Provide either new credentials or a stored credentials reference, not both.",
     "CREDENTIALS_NOT_ACCEPTED": "This connection does not use credentials.",
     "CREDENTIALS_REF_INVALID": "The stored credentials reference is not valid.",

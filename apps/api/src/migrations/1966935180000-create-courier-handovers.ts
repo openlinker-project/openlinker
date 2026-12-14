@@ -1,0 +1,49 @@
+/**
+ * Create `courier_handovers` + `courier_handover_shipments` (#831)
+ *
+ * A handover of a batch of parcels from one carrier account, with the signed
+ * protocol stored as bytes (`protocolBody`, null for a carrier that issues
+ * none). The shipment-keyed claim table makes a parcel handed over at most once.
+ * No FK to `shipments`: a reference by value.
+ *
+ * @module apps/api/src/migrations
+ */
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class CreateCourierHandovers1966935180000 implements MigrationInterface {
+  name = 'CreateCourierHandovers1966935180000';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "courier_handovers" (
+        "id" text NOT NULL,
+        "connectionId" uuid NOT NULL,
+        "protocolContentType" text,
+        "protocolBody" bytea,
+        "createdByUserId" uuid,
+        "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL,
+        CONSTRAINT "PK_courier_handovers" PRIMARY KEY ("id")
+      )
+    `);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_courier_handovers_connection_created" ON "courier_handovers" ("connectionId", "createdAt")`,
+    );
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "courier_handover_shipments" (
+        "shipmentId" text NOT NULL,
+        "handoverId" text NOT NULL,
+        CONSTRAINT "PK_courier_handover_shipments" PRIMARY KEY ("shipmentId"),
+        CONSTRAINT "FK_courier_handover_shipments_handover" FOREIGN KEY ("handoverId")
+          REFERENCES "courier_handovers" ("id") ON DELETE CASCADE
+      )
+    `);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_courier_handover_shipments_handover" ON "courier_handover_shipments" ("handoverId")`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "courier_handover_shipments"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "courier_handovers"`);
+  }
+}

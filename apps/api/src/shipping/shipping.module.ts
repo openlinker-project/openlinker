@@ -24,6 +24,7 @@ import { ShippingModule } from '@openlinker/core/shipping';
 import { OrdersModule } from '@openlinker/core/orders';
 import { IntegrationsModule } from '@openlinker/core/integrations';
 
+import { CourierHandoverController } from './http/courier-handover.controller';
 import { ShipmentController } from './http/shipment.controller';
 import { PickupPointController } from './http/pickup-point.controller';
 import { ShippingServicesController } from './http/shipping-services.controller';
@@ -31,6 +32,11 @@ import { ShippingServicesController } from './http/shipping-services.controller'
 @Module({
   // IntegrationsModule: INTEGRATIONS_SERVICE_TOKEN for the service-catalog read (#4497).
   imports: [ShippingModule, OrdersModule, FulfillmentModule, IntegrationsModule],
-  controllers: [ShipmentController, PickupPointController, ShippingServicesController],
+  controllers: [
+    ShipmentController,
+    CourierHandoverController,
+    PickupPointController,
+    ShippingServicesController,
+  ],
 })
 export class ShippingApiModule {}

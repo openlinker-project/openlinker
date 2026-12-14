@@ -535,6 +535,7 @@ export class ShipmentController {
       shippingMethod: query.shippingMethod,
       hasTracking: query.hasTracking,
       hasProviderShipmentId: query.hasProviderShipmentId,
+      awaitingHandover: query.awaitingHandover === true ? true : undefined,
       // The boolean is translated to the numeric floor HERE, at the HTTP
       // boundary — which is also where `createdFrom`/`createdTo` are coerced
       // from strings. `false` deliberately applies no filter rather than

@@ -1,0 +1,224 @@
+/**
+ * Courier Handover Service unit tests (#831).
+ *
+ * An in-memory claim table stands in for the repository, so the at-most-once
+ * rule is exercised through the same contract the Postgres claim keeps.
+ */
+import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { SyncJobQueuePort } from '@openlinker/core/sync';
+
+import { CourierHandoverService } from './courier-handover.service';
+import { CourierHandover } from '../../domain/entities/courier-handover.entity';
+import { Shipment } from '../../domain/entities/shipment.entity';
+import { CourierHandoverProtocolNotFoundException } from '../../domain/exceptions/courier-handover-protocol-not-found.exception';
+import { DispatchProtocolNotSupportedException } from '../../domain/exceptions/dispatch-protocol-not-supported.exception';
+import { InvalidProtocolBatchException } from '../../domain/exceptions/invalid-protocol-batch.exception';
+import type {
+  CourierHandoverRepositoryPort,
+  CreateCourierHandoverInput,
+} from '../../domain/ports/courier-handover-repository.port';
+import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
+import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
+import type { LabelDocument } from '../../domain/types/label-document.types';
+
+const DPD = 'conn-dpd';
+const PDF: LabelDocument = { contentType: 'application/pdf', body: new Uint8Array([0x25, 0x50]) };
+
+function makeShipment(id: string, overrides: Partial<Shipment> = {}): Shipment {
+  return new Shipment(
+    id,
+    overrides.orderId ?? `order-${id}`,
+    overrides.connectionId ?? DPD,
+    'kurier',
+    overrides.status ?? 'generated',
+    overrides.providerShipmentId !== undefined ? overrides.providerShipmentId : `wb-${id}`,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    new Date(),
+    new Date(),
+    null,
+    null,
+    null,
+    null,
+    null,
+    overrides.direction ?? 'outbound',
+    null,
+    null,
+    null,
+    { relayedAt: null, failureCount: 0, lastFailureAt: null },
+  );
+}
+
+class InMemoryHandovers implements CourierHandoverRepositoryPort {
+  readonly claims = new Map<string, string>();
+  readonly rows = new Map<string, CreateCourierHandoverInput & { protocol: LabelDocument | null }>();
+
+  createWithClaims(input: CreateCourierHandoverInput): Promise<string[]> {
+    const won = input.shipmentIds.filter((id) => !this.claims.has(id));
+    if (won.length > 0) {
+      this.rows.set(input.id, { ...input, protocol: null });
+      for (const id of won) this.claims.set(id, input.id);
+    }
+    return Promise.resolve(won);
+  }
+  remove(handoverId: string): Promise<void> {
+    this.rows.delete(handoverId);
+    for (const [shipmentId, owner] of this.claims) if (owner === handoverId) this.claims.delete(shipmentId);
+    return Promise.resolve();
+  }
+  saveProtocol(handoverId: string, document: LabelDocument): Promise<void> {
+    const row = this.rows.get(handoverId);
+    if (row) row.protocol = document;
+    return Promise.resolve();
+  }
+  findById(handoverId: string): Promise<CourierHandover | null> {
+    const row = this.rows.get(handoverId);
+    if (!row) return Promise.resolve(null);
+    const ids = [...this.claims].filter(([, owner]) => owner === handoverId).map(([id]) => id);
+    return Promise.resolve(
+      new CourierHandover(row.id, row.connectionId, ids, row.protocol?.contentType ?? null, null, row.createdAt),
+    );
+  }
+  findProtocol(handoverId: string): Promise<LabelDocument | null> {
+    return Promise.resolve(this.rows.get(handoverId)?.protocol ?? null);
+  }
+  findByConnection(): Promise<CourierHandover[]> {
+    return Promise.resolve([]);
+  }
+  findHandedOver(shipmentIds: readonly string[]): Promise<Set<string>> {
+    return Promise.resolve(new Set(shipmentIds.filter((id) => this.claims.has(id))));
+  }
+}
+
+describe('CourierHandoverService', () => {
+  let handovers: InMemoryHandovers;
+  let shipments: Map<string, Shipment>;
+  let adapter: ShippingProviderManagerPort & { generateProtocol?: jest.Mock };
+  let jobQueue: { enqueue: jest.Mock };
+  let service: CourierHandoverService;
+
+  function build(withProtocol = true): void {
+    adapter = {} as ShippingProviderManagerPort & { generateProtocol?: jest.Mock };
+    if (withProtocol) adapter.generateProtocol = jest.fn().mockResolvedValue(PDF);
+    const integrations = {
+      getCapabilityAdapter: jest.fn().mockResolvedValue(adapter),
+    } as unknown as IIntegrationsService;
+    const shipmentRepo = {
+      findById: jest.fn((id: string) => Promise.resolve(shipments.get(id) ?? null)),
+    } as unknown as ShipmentRepositoryPort;
+    service = new CourierHandoverService(
+      handovers,
+      shipmentRepo,
+      integrations,
+      jobQueue as unknown as SyncJobQueuePort,
+    );
+  }
+
+  beforeEach(() => {
+    handovers = new InMemoryHandovers();
+    jobQueue = { enqueue: jest.fn().mockResolvedValue('job-1') };
+    shipments = new Map([
+      ['s1', makeShipment('s1')],
+      ['s2', makeShipment('s2', { status: 'dispatched' })],
+    ]);
+    build();
+  });
+
+  it('should hand over the parcels, store the protocol and tell only the channels still waiting', async () => {
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1', 's2'], actorUserId: null });
+
+    expect(adapter.generateProtocol).toHaveBeenCalledWith({ providerShipmentIds: ['wb-s1', 'wb-s2'] });
+    expect(result.handover?.hasProtocol).toBe(true);
+    expect(result.shipments).toEqual([
+      { shipmentId: 's1', outcome: 'handed-over', relayQueued: true },
+      // Already dispatched: every channel was told at label time.
+      { shipmentId: 's2', outcome: 'handed-over', relayQueued: false },
+    ]);
+    expect(jobQueue.enqueue).toHaveBeenCalledTimes(1);
+    expect(jobQueue.enqueue).toHaveBeenCalledWith({
+      type: 'shipping.shipment.notifyDispatched',
+      connectionId: DPD,
+      payload: { schemaVersion: 1, shipmentId: 's1', moment: 'on-handover' },
+      options: { dedupeKey: 'shipment:handoverRelay:s1' },
+    });
+  });
+
+  it('should never put one parcel on two handovers', async () => {
+    await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+    const second = await service.handOver({ connectionId: DPD, shipmentIds: ['s1', 's2'], actorUserId: null });
+
+    expect(second.shipments[0]).toEqual({ shipmentId: 's1', outcome: 'already-handed-over', relayQueued: false });
+    expect(second.handover?.shipmentIds).toEqual(['s2']);
+  });
+
+  it('should keep the handover without paper when the carrier issues no protocol', async () => {
+    adapter.generateProtocol?.mockRejectedValue(new DispatchProtocolNotSupportedException(DPD));
+
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.handover?.hasProtocol).toBe(false);
+    expect(result.shipments[0]?.outcome).toBe('handed-over');
+  });
+
+  it('should hand over without a protocol on a carrier that has no protocol concept', async () => {
+    build(false);
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.handover?.hasProtocol).toBe(false);
+  });
+
+  it('should undo the claim and tell nobody when the carrier refuses the protocol', async () => {
+    adapter.generateProtocol?.mockRejectedValue(new Error('carrier 500'));
+
+    await expect(service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null })).rejects.toThrow(
+      'carrier 500',
+    );
+    expect(handovers.claims.size).toBe(0);
+    expect(jobQueue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('should leave out parcels of another account, without a waybill, or already terminal', async () => {
+    shipments.set('s3', makeShipment('s3', { connectionId: 'conn-other' }));
+    shipments.set('s4', makeShipment('s4', { providerShipmentId: null }));
+    shipments.set('s5', makeShipment('s5', { status: 'delivered' }));
+
+    const result = await service.handOver({
+      connectionId: DPD,
+      shipmentIds: ['s3', 's4', 's5', 'missing'],
+      actorUserId: null,
+    });
+
+    expect(result.handover).toBeNull();
+    expect(result.shipments.map((s) => s.outcome)).toEqual([
+      'other-connection',
+      'not-eligible',
+      'not-eligible',
+      'not-found',
+    ]);
+    expect(handovers.claims.size).toBe(0);
+  });
+
+  it('should still report the parcel handed over when the notice cannot be queued', async () => {
+    jobQueue.enqueue.mockRejectedValue(new Error('db down'));
+
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.shipments[0]).toEqual({ shipmentId: 's1', outcome: 'handed-over', relayQueued: false });
+  });
+
+  it('should refuse an empty batch', async () => {
+    await expect(service.handOver({ connectionId: DPD, shipmentIds: [], actorUserId: null })).rejects.toBeInstanceOf(
+      InvalidProtocolBatchException,
+    );
+  });
+
+  it('should answer not found for a handover without a stored protocol', async () => {
+    await expect(service.getProtocol('nope')).rejects.toBeInstanceOf(CourierHandoverProtocolNotFoundException);
+  });
+});
