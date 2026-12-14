@@ -22,7 +22,9 @@
  */
 import { Logger } from '@openlinker/shared/logging';
 import {
+  DispatchProtocolNotSupportedException,
   ShippingProviderRejectionException,
+  type DispatchProtocolReader,
   type GenerateLabelCommand,
   type GenerateLabelResult,
   type LabelDocument,
@@ -68,6 +70,7 @@ const CREATE_COMMANDS_PATH = '/shipment-management/shipments/create-commands';
 const CANCEL_COMMANDS_PATH = '/shipment-management/shipments/cancel-commands';
 const SHIPMENTS_PATH = '/shipment-management/shipments';
 const LABEL_PATH = '/shipment-management/label';
+const PROTOCOL_PATH = '/shipment-management/protocol';
 
 /**
  * Page geometry for the label request. NOT a format selector — the returned
@@ -115,7 +118,8 @@ export class AllegroDeliveryShippingAdapter
     ShippingProviderManagerPort,
     ShipmentCanceller,
     LabelDocumentReader,
-    ParcelRequirementsReader
+    ParcelRequirementsReader,
+    DispatchProtocolReader
 {
   private readonly logger = new Logger(AllegroDeliveryShippingAdapter.name);
   private readonly pollConfig: AllegroShipmentPollConfig;
@@ -283,6 +287,36 @@ export class AllegroDeliveryShippingAdapter
     } catch (error) {
       throw this.toRejected(error, `fetch label for ${input.providerShipmentId}`);
     }
+  }
+
+  async generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument> {
+    if (input.providerShipmentIds.length === 0) {
+      throw new ShippingProviderRejectionException(
+        'allegro',
+        'protocol.empty-batch',
+        'Cannot generate a handover protocol for an empty batch',
+      );
+    }
+    let response;
+    try {
+      response = await this.httpClient.postExpectingBinary(
+        PROTOCOL_PATH,
+        { shipmentIds: input.providerShipmentIds },
+        { headers: { Accept: 'application/octet-stream' } },
+      );
+    } catch (error) {
+      throw this.toRejected(error, `generate protocol for ${input.providerShipmentIds.length} shipment(s)`);
+    }
+    // Allegro issues a protocol only for DPD and DHL on Allegro Standard
+    // methods; every other carrier answers 204 with no body. That is a fact
+    // about the carrier, not a failed request.
+    if (response.status === 204 || response.data.length === 0) {
+      throw new DispatchProtocolNotSupportedException(this.connectionId);
+    }
+    return {
+      contentType: resolveLabelContentType(response.contentType, response.data),
+      body: response.data,
+    };
   }
 
   private async readCommand(

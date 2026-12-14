@@ -61,10 +61,13 @@ describe('allegroPlugin', () => {
       expect(allegroPlugin.platform?.supportsListingEdit).toBe(true);
     });
 
-    it('does NOT contribute structured-config / credentials / connection-actions slots', () => {
+    it('does NOT contribute structured-config / credentials slots', () => {
       expect(allegroPlugin.platform?.StructuredConfigSection).toBeUndefined();
       expect(allegroPlugin.platform?.CredentialsPanel).toBeUndefined();
-      expect(allegroPlugin.platform?.ConnectionActions).toBeUndefined();
+    });
+
+    it('contributes the handover protocol as a connection action (#831)', () => {
+      expect(allegroPlugin.platform?.ConnectionActions).toBeDefined();
     });
 
     it('does NOT contribute a callback-URL default (PS-only affordance)', () => {

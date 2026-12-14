@@ -152,7 +152,7 @@
     "GIFT_REPORT_RANGE_INVALID": "The report range is not valid. Check the dates and try again.",
     "GIFT_RUN_NOT_FOUND": "This gift run no longer exists on the order.",
     "HANDOVER_PROTOCOL_BATCH_INVALID": "Select shipments with labels from a single carrier.",
-    "HANDOVER_PROTOCOL_UNSUPPORTED": "This carrier connection cannot create handover protocols.",
+    "HANDOVER_PROTOCOL_UNSUPPORTED": "This carrier does not issue a handover protocol for these parcels.",
     "HOLD_ALREADY_RELEASED": "This hold has already been released.",
     "HOLD_RELEASE_NOTE_REQUIRED": "Add a note to release a hold OpenLinker placed automatically.",
     "HOLD_RELEASE_NOT_PERMITTED": "You cannot release this hold.",

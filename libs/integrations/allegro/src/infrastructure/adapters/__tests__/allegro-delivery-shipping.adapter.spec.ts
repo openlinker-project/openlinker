@@ -7,7 +7,13 @@
  * @module libs/integrations/allegro/src/infrastructure/adapters/__tests__
  */
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import type { GenerateLabelCommand, ShippingMethod } from '@openlinker/core/shipping';
+import {
+  DispatchProtocolNotSupportedException,
+  ShippingProviderRejectionException,
+  isDispatchProtocolReader,
+  type GenerateLabelCommand,
+  type ShippingMethod,
+} from '@openlinker/core/shipping';
 
 import { AllegroApiException } from '../../../domain/exceptions/allegro-api.exception';
 import { AllegroShipmentPendingException } from '../../../domain/exceptions/allegro-shipment-pending.exception';
@@ -402,6 +408,51 @@ describe('AllegroDeliveryShippingAdapter', () => {
         providerName: 'allegro',
         providerCode: 'SHIPMENT_ALREADY_DISPATCHED',
       });
+    });
+  });
+
+  describe('generateProtocol', () => {
+    it('is a dispatch protocol reader', () => {
+      expect(isDispatchProtocolReader(adapter)).toBe(true);
+    });
+
+    it('POSTs every shipment id in one request and returns the PDF', async () => {
+      const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+      http.postExpectingBinary.mockResolvedValue({
+        data: pdf,
+        contentType: 'application/octet-stream',
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream' },
+      });
+
+      const result = await adapter.generateProtocol({ providerShipmentIds: ['s-1', 's-2'] });
+
+      expect(http.postExpectingBinary).toHaveBeenCalledWith(
+        '/shipment-management/protocol',
+        { shipmentIds: ['s-1', 's-2'] },
+        { headers: { Accept: 'application/octet-stream' } },
+      );
+      expect(result).toEqual({ contentType: 'application/pdf', body: pdf });
+    });
+
+    it('reports a carrier with no protocol (204) as not supported, not as a failure', async () => {
+      http.postExpectingBinary.mockResolvedValue({
+        data: new Uint8Array(),
+        contentType: '',
+        status: 204,
+        headers: {},
+      });
+
+      await expect(adapter.generateProtocol({ providerShipmentIds: ['s-1'] })).rejects.toBeInstanceOf(
+        DispatchProtocolNotSupportedException,
+      );
+    });
+
+    it('refuses an empty batch before calling Allegro', async () => {
+      await expect(adapter.generateProtocol({ providerShipmentIds: [] })).rejects.toBeInstanceOf(
+        ShippingProviderRejectionException,
+      );
+      expect(http.postExpectingBinary).not.toHaveBeenCalled();
     });
   });
 

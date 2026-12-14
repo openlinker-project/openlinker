@@ -152,7 +152,7 @@
     "GIFT_REPORT_RANGE_INVALID": "Zakres raportu jest nieprawidłowy. Sprawdź daty i spróbuj ponownie.",
     "GIFT_RUN_NOT_FOUND": "Ten przebieg prezentów nie istnieje już w zamówieniu.",
     "HANDOVER_PROTOCOL_BATCH_INVALID": "Wybierz przesyłki z etykietami jednego przewoźnika.",
-    "HANDOVER_PROTOCOL_UNSUPPORTED": "To połączenie z przewoźnikiem nie pozwala tworzyć protokołów przekazania.",
+    "HANDOVER_PROTOCOL_UNSUPPORTED": "Ten przewoźnik nie wystawia protokołu przekazania dla tych paczek.",
     "HOLD_ALREADY_RELEASED": "To wstrzymanie zostało już zwolnione.",
     "HOLD_RELEASE_NOTE_REQUIRED": "Aby zwolnić wstrzymanie założone automatycznie przez OpenLinker, dodaj notatkę.",
     "HOLD_RELEASE_NOT_PERMITTED": "Nie można zwolnić tego wstrzymania.",
