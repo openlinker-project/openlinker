@@ -236,6 +236,14 @@ export class ReservationService implements IReservationService {
     return null;
   }
 
+  async promoteToPublishedForOrder(
+    orderRecordId: string
+  ): Promise<{ promoted: number; heldOrderLineIds: readonly string[] }> {
+    const promoted = await this.reservations.promoteHeldToPublished(orderRecordId);
+    const held = await this.reservations.listHeldByOrderRecordId(orderRecordId);
+    return { promoted, heldOrderLineIds: [...new Set(held.map((r) => r.orderLineId))] };
+  }
+
   async narrowForOrder(input: NarrowForOrderInput): Promise<NarrowForOrderResult> {
     for (const line of input.lines) {
       if (!Number.isInteger(line.quantity) || line.quantity < 0) {

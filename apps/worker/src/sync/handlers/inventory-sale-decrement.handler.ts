@@ -133,6 +133,10 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
       orderId: work.orderId,
       workId: work.id,
       orderSourceConnectionId: record.sourceConnectionId,
+      // An order taken over from the shop was created in it first (#4540).
+      ownersHoldingOrder: record.syncStatus
+        .filter((row) => row.status === 'synced')
+        .map((row) => row.destinationConnectionId),
       locationId: work.locationId,
       lines,
     });

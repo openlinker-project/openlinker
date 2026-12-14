@@ -16,6 +16,10 @@ import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/co
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Logger } from '@openlinker/shared/logging';
 import { ORDER_RECORD_SERVICE_TOKEN, type IOrderRecordService } from '@openlinker/core/orders';
+import {
+  SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+  type ISendOrderToPackingService,
+} from '../application/interfaces/send-order-to-packing.service.interface';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
@@ -40,6 +44,12 @@ import {
   BulkOrderIdsRequestDto,
 } from './dto/bulk-order-actions.dto';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
+import {
+  BulkSendOrdersToPackingRequestDto,
+  BulkSendOrdersToPackingResponseDto,
+  toSendOrderToPackingResultDto,
+  type SendOrderToPackingResultDto,
+} from './dto/send-order-to-packing.dto';
 
 /**
  * Machine codes for side effects that a plain `cancelled` outcome would hide.
@@ -85,8 +95,66 @@ export class OrderBulkActionsController {
     @Inject(ORDER_CANCELLATION_SERVICE_TOKEN)
     private readonly orderCancellation: IOrderCancellationService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
-    private readonly orderRecordService: IOrderRecordService
+    private readonly orderRecordService: IOrderRecordService,
+    @Inject(SEND_ORDER_TO_PACKING_SERVICE_TOKEN)
+    private readonly sendToPacking: ISendOrderToPackingService
   ) {}
+
+  @Roles('admin', 'operator')
+  @Post('send-to-packing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send several already-ingested orders to packing (#4463)',
+    description:
+      'Runs the single-order action (`POST /orders/:id/send-to-packing`) once per order, ' +
+      'sequentially. Never all-or-nothing: each row reports its own outcome and reason. ' +
+      'At most 25 order ids: each one is routed inside the request.',
+  })
+  @ApiResponse({ status: 200, type: BulkSendOrdersToPackingResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async bulkSendToPacking(
+    @Body() dto: BulkSendOrdersToPackingRequestDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BulkSendOrdersToPackingResponseDto> {
+    const takeOverFromShop = dto.takeOverFromShop === true;
+    const results: SendOrderToPackingResultDto[] = [];
+    for (const orderId of dedupeOrderIds(dto.orderIds)) {
+      results.push(await this.sendOneToPacking(orderId, takeOverFromShop, user.id));
+    }
+    const count = (outcome: SendOrderToPackingResultDto['outcome']): number =>
+      results.filter((r) => r.outcome === outcome).length;
+    return {
+      total: results.length,
+      routed: count('routed'),
+      alreadyRouted: count('already-routed'),
+      held: count('held'),
+      skipped: count('skipped'),
+      refused: count('refused'),
+      notFound: count('not-found'),
+      failed: count('failed'),
+      results,
+    };
+  }
+
+  private async sendOneToPacking(
+    orderId: string,
+    takeOverFromShop: boolean,
+    actorUserId: string
+  ): Promise<SendOrderToPackingResultDto> {
+    try {
+      return toSendOrderToPackingResultDto(
+        orderId,
+        await this.sendToPacking.send(orderId, { takeOverFromShop, actorUserId })
+      );
+    } catch (error) {
+      return {
+        orderId,
+        outcome: 'failed',
+        reason: unexpectedRowFailure(this.logger, 'send to packing', orderId, error),
+      };
+    }
+  }
 
   @Roles('admin')
   @Post('cancel')

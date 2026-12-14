@@ -942,7 +942,7 @@ describe('OrderDetailPage — buyer tax id beside the sales document (#3180, #45
       // Exactly one: the panel and `OrderReturnsPanel` once shared a React key,
       // which duplicated this section as soon as it could render nothing.
       expect(await screen.findByRole('heading', { name: 'Fulfilment tasks' })).toBeInTheDocument();
-      expect(await screen.findByText(/No fulfilment tasks/)).toBeInTheDocument();
+      expect(await screen.findByText('This order is not on the pack bench.')).toBeInTheDocument();
     });
 
     it('should keep packing and hold on Overview and show no Packing tab when routing is on (#4378)', async () => {

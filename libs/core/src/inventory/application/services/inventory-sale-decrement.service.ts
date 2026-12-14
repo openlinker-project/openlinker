@@ -215,11 +215,14 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
       buildSaleDecrementIdempotencyKey(owner, input.workId, line.orderLineId)
     );
 
-    if (owner === input.orderSourceConnectionId) {
+    const ownerIsSource = owner === input.orderSourceConnectionId;
+    if (ownerIsSource || input.ownersHoldingOrder?.includes(owner)) {
       await this.decrements.recordUnclaimed(ref, {
         status: 'skipped',
-        reason: 'source-is-owner',
-        detail: 'the order came from this product master, which lowered its own stock',
+        reason: ownerIsSource ? 'source-is-owner' : 'order-in-owner',
+        detail: ownerIsSource
+          ? 'the order came from this product master, which lowered its own stock'
+          : 'the order was created in this product master before routing, which lowered its own stock',
       });
       const row = await this.decrements.findByKey(ref.idempotencyKey);
       // The shop already lowered its own stock, so the hold must stop counting
