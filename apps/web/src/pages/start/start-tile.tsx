@@ -91,3 +91,8 @@ export function StartTile({ className, title, titleTo, headingId, state, onRetry
 export function liveConnections(connections: readonly Connection[]): Connection[] {
   return connections.filter((connection) => connection.status !== 'archived');
 }
+
+/** A connection that needs the operator to sign in again before it works. */
+export function isBrokenConnection(connection: Connection): boolean {
+  return connection.status === 'needs_reauth' || connection.status === 'error';
+}

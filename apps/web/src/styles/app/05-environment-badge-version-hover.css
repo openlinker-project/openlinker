@@ -295,8 +295,10 @@
   }
 }
 
+/* Groups sit 6px apart (adjacent margins collapse), the spacing the approved
+   sidebar mockup (#4551) measures, so more of the menu fits above the fold. */
 .shell-nav__group {
-  margin-bottom: 16px;
+  margin: 6px 0 2px;
 }
 
 .shell-nav__label {
@@ -311,10 +313,11 @@
     top var(--nav-arrow-out) var(--ease-standard),
     padding-top var(--nav-arrow-out) var(--ease-standard);
   z-index: 1;
-  margin: 0 0 2px;
-  padding: 6px 8px 4px;
+  margin: 0;
+  padding: 4px 8px 6px;
   background: var(--bg-shell);
   font-size: 10px;
+  line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -418,9 +421,10 @@
 
 /* ── Variant F (#4551): icons, submenus, pins ─────────────────────────────── */
 
-/* The top block has no heading; it keeps the gap a heading would leave. */
+/* The top block has no heading: it starts flush and keeps a little more room
+   below it, so the first heading still reads as a new section. */
 .shell-nav__group--top {
-  margin-top: 4px;
+  margin: 0 0 8px;
 }
 
 /* Line icons on top-level rows. They carry the row's colour, and the accent
@@ -609,10 +613,10 @@
 
 /* The star takes the count's place. Opacity, not visibility: a focused link
    must still announce its count to a screen reader. Touch shows no star, so
-   it keeps the count. */
+   it keeps the count, and so does a row with no star (a parent's rollup). */
 @media (hover: hover) {
-  .shell-nav__item:hover > .shell-nav__link .shell-nav__link-count,
-  .shell-nav__item:focus-within > .shell-nav__link .shell-nav__link-count {
+  .shell-nav__item:has(> .shell-nav__pin):hover > .shell-nav__link .shell-nav__link-count,
+  .shell-nav__item:has(> .shell-nav__pin):focus-within > .shell-nav__link .shell-nav__link-count {
     opacity: 0;
   }
 }
@@ -845,6 +849,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 12px 12px 4px;
+}
+
+/* The drawer slides in under the pointer that opened it, so the badge passed
+   under the cursor and caught a hover mid-slide: the version layer started to
+   unroll and was left half-drawn, a pill cut off at its right end. In the
+   drawer the version shows on keyboard focus only. */
+.shell-drawer__header .environment-badge--reveal {
+  pointer-events: none;
 }
 
 .shell-drawer__close {

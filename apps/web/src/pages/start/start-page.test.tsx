@@ -8,6 +8,7 @@ import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
   renderWithProviders,
+  sampleConnection,
 } from '../../test/test-utils';
 import { cumulativeRevenue, localDay, revenueUntil } from './start-page.lib';
 import { StartPage } from './start-page';
@@ -67,11 +68,10 @@ function busyOverrides(): Overrides {
         dueToday: 4,
       }),
     },
-    analyticsTrust: {
-      getTrust: vi.fn().mockResolvedValue({
-        ...quietTrust,
-        connections: [{ ...quietTrust.connections[0], connectionStatus: 'needs_reauth' }],
-      }),
+    connections: {
+      list: vi.fn().mockResolvedValue([
+        { ...sampleConnection, id: 'conn-1', name: 'Sklep główny', platformType: 'allegro', status: 'needs_reauth' },
+      ]),
     },
     syncJobs: { list: vi.fn().mockResolvedValue({ items: [], total: 3, limit: 1, offset: 0 }) },
   } as Overrides;
@@ -101,6 +101,58 @@ describe('StartPage', () => {
     expect(screen.queryByRole('link', { name: /Sign in again/ })).not.toBeInTheDocument();
     expect(await screen.findByText('All passed')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: '40 products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('should list every live connection, with the trust read adding times only where it has them', async () => {
+    const list = vi.fn().mockResolvedValue([
+      { ...sampleConnection, id: 'conn-1', name: 'Sklep główny', platformType: 'allegro' },
+      { ...sampleConnection, id: 'conn-2', name: 'Magazyn', platformType: 'prestashop' },
+      { ...sampleConnection, id: 'conn-3', name: 'Kurier', platformType: 'inpost', status: 'disabled' },
+      { ...sampleConnection, id: 'conn-4', name: 'Stary sklep', platformType: 'prestashop', status: 'archived' },
+      { ...sampleConnection, id: 'conn-5', name: 'Sklep Erli', platformType: 'erli', status: 'error' },
+    ]);
+    renderWithProviders(<StartPage />, {
+      apiClient: client({ connections: { list } } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const tile = (await screen.findByRole('link', { name: 'Connections and sync' })).closest('section');
+    if (!tile) throw new Error('connections tile missing');
+    const row = async (name: string): Promise<HTMLElement> => {
+      const el = (await within(tile).findByText(name)).closest('li');
+      if (!el) throw new Error(`${name} row missing`);
+      return el;
+    };
+    expect(within(await row('Sklep główny')).getByText(/^Orders /)).toBeInTheDocument();
+    expect(within(await row('Magazyn')).getByText('Working')).toBeInTheDocument();
+    expect(within(await row('Kurier')).getByText('Turned off')).toBeInTheDocument();
+    expect(within(tile).queryByText('Stary sklep')).not.toBeInTheDocument();
+    expect(within(await row('Sklep Erli')).getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/connections/conn-5');
+    expect(await screen.findByText(/, as of .+\. 1 thing to do, 1 urgent\./)).toBeInTheDocument();
+  });
+
+  it('should label an empty sales figure with the reporting currency', async () => {
+    renderWithProviders(<StartPage />, {
+      apiClient: client({
+        analyticsSettings: {
+          getSettings: vi.fn().mockResolvedValue({
+            displayCurrency: 'PLN',
+            displayCurrencySource: 'default',
+            rateBasis: 'current',
+            includeBackfilledTaxRatesInNetSales: false,
+            netGrossBasis: 'gross',
+            trackMargin: true,
+            updatedAt: null,
+            updatedByUserId: null,
+          }),
+        },
+      } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const sales = (await screen.findByRole('link', { name: 'Sales' })).closest('section');
+    if (!sales) throw new Error('sales tile missing');
+    expect(await within(sales).findByText(/^PLN\s?0\.00$/)).toBeInTheDocument();
   });
 
   it('should show a retry instead of a zero when a tile read fails, and recover on retry', async () => {

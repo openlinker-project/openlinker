@@ -70,6 +70,13 @@ describe('resolveCrumbFromMatches', () => {
     expect(resolveCrumbFromMatches(matches)).toEqual(DEFAULT_CRUMB);
   });
 
+  it('puts the Start page under the brand instead of repeating "Start / Start"', () => {
+    expect(resolveCrumbFromMatches([match('start', { crumb: { group: 'start', page: 'start' } })])).toEqual({
+      group: 'OpenLinker',
+      title: 'Start',
+    });
+  });
+
   it('skips a non-crumb handle deeper in the chain and uses a valid one above', () => {
     const matches: Match[] = [
       match('root', { crumb: { group: 'sales', title: 'Dashboard' } }),

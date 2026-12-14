@@ -8,6 +8,9 @@
  * it finds, with its section and page keys read from the `app` namespace.
  * When no match carries a crumb, the fallback is the brand name with no
  * title, the shape the legacy `resolveCrumbs()` returned for unknown paths.
+ * The Start page is the one route whose section and page are the same word,
+ * so its crumb sits under the brand ("OpenLinker / Start") rather than
+ * repeating itself ("Start / Start").
  *
  * Extracted so the merge logic stays unit-testable without booting the
  * shell or the React Router data-router runtime.
@@ -52,8 +55,9 @@ export function resolveCrumbFromMatches(
       // that skipped `satisfies RouteCrumbHandle` (or a plugin still writing
       // the English label) can name a key that does not exist. Show what it
       // wrote rather than an empty crumb.
+      const isStart = crumb.group === 'start' && 'page' in crumb && crumb.page === 'start';
       return {
-        group: lookupKey(copy.sections, crumb.group),
+        group: isStart ? copy.brand.name : lookupKey(copy.sections, crumb.group),
         title: 'page' in crumb ? lookupKey(copy.pages, crumb.page) : crumb.title,
       };
     }

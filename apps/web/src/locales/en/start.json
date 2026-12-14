@@ -42,18 +42,18 @@
   "connections": {
     "checkedAgo": "Checked {when}",
     "disabled": "Turned off",
-    "empty": "No connection brings in orders yet.",
     "jobs": "Background jobs",
     "jobsAllPassed": "All passed",
     "jobsCheck": "Check {n}",
     "jobsKind": "sync",
     "needsSignIn": "Needs signing in",
-    "noOrdersYet": "No orders yet",
     "ordersAgo": "Orders {when}",
     "reauth": "Sign in again",
-    "title": "Connections and sync"
+    "title": "Connections and sync",
+    "working": "Working"
   },
   "description": {
+    "asOf": "as of {time}",
     "clear": "{date}. Nothing is waiting.",
     "date": "{date}.",
     "setup": {
