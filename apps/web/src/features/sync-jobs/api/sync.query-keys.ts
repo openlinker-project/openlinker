@@ -7,6 +7,8 @@ export const syncJobsQueryKeys = {
   detail: (id: string) => ['sync-jobs', 'detail', id] as const,
   webhookJobLookup: (platformType: string, connectionId: string, eventId: string) =>
     ['sync-jobs', 'webhook-job-lookup', platformType, connectionId, eventId] as const,
+  sourceOrderPreview: (connectionId: string, reference: string) =>
+    ['sync-jobs', 'source-order-preview', connectionId, reference] as const,
   grouped: (filters: SyncJobGroupsFilters) =>
     ['sync-jobs', 'grouped', filters] as const,
 };

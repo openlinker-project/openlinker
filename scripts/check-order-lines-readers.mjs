@@ -68,6 +68,7 @@ export const ALLOWED = new Map([
   ['libs/core/src/fiscalization/application/mappers/order-to-register-transaction-command.mapper.ts', COMMERCIAL.document],
   ['libs/core/src/invoicing/application/mappers/order-to-issue-invoice-command.mapper.ts', COMMERCIAL.document],
   ['libs/core/src/invoicing/application/services/auto-issue-trigger.service.ts', COMMERCIAL.document],
+  ['libs/core/src/orders/application/services/source-order-fetch.service.ts', 'projects the lines the SOURCE reports into a preview before an operator fetches one order (#4458); a read of the incoming order, nothing is stored and no stock is touched'],
   ['libs/core/src/orders/application/services/order-unmatched-lines.service.ts', 'reads the raw channel lines of an awaiting_mapping order to list the ones that resolve to no catalogue product (#4461); no stock is touched'],
   ['libs/core/src/listings/application/services/offer-stock-restore.service.ts', 'cancellation restore: commercial variants stay, physical ones are added (#3931 owns bundle offers)'],
   ['libs/core/src/orders/application/services/gift-report.service.ts', 'reports the gift lines and bundle lines as sold (units, cost, margin); a reporting read, not a stock site (#3943)'],
