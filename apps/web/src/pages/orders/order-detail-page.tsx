@@ -145,6 +145,12 @@ import { hasAcceptedFulfilmentWork, isOrderCancelTerminal } from '../../features
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { useSession } from '../../shared/auth/use-session';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import { useUnmatchedLines } from '../../features/orders/hooks/use-unmatched-lines';
+import { UnmatchedLineBadge } from '../../features/orders/components/unmatched-line-badge';
+import {
+  MatchProductDialog,
+  ProcessWithoutProductDialog,
+} from '../../features/orders/components/unmatched-line-dialogs';
 
 const RAW_SNAPSHOT_ANCHOR_ID = 'order-raw-snapshot';
 const SHIPPING_CAPABILITY = 'ShippingProviderManager';
@@ -379,6 +385,9 @@ export function OrderDetailPage(): ReactElement {
     },
     [retry, internalOrderId, showToast, copy]
   );
+
+  // #4461: before the early returns - a hook must run on every render.
+  const unmatched = useUnmatchedLines(query.data);
 
   if (isPacker) {
     return <Navigate to="/bench" replace />;
@@ -687,7 +696,19 @@ export function OrderDetailPage(): ReactElement {
     awaitingPayment: snapshot.paymentStatus === 'awaiting',
     shipmentsLoaded: !shipmentsQuery.isLoading && !shipmentsQuery.isError,
     canGenerateLabel: hasLiveOlCarrierRoute(order.deliveryResolution),
+    productsUnmatched: unmatched.cardState === 'awaiting',
   });
+  const unmatchedOpenIds = new Set(unmatched.openLines.map((line) => line.lineId));
+  const unmatchedAcceptedIds = new Set(unmatched.acceptances.map((row) => row.lineId));
+  const matchLine = unmatched.openLines.find(
+    (line) => unmatched.dialog?.kind === 'match' && line.lineId === unmatched.dialog.lineId,
+  );
+  const undoUnmatched = (): void => {
+    void unmatched.undo().then(
+      () => showToast({ tone: 'success', title: ordersCopy.unmatched.undoDoneTitle, description: ordersCopy.unmatched.undoDone }),
+      (error: unknown) => showToast({ tone: 'error', description: describeApiError(error, 'orders') }),
+    );
+  };
   const nextStep = issues[0] ?? null;
   const issueTabs = new Set(
     issues
@@ -1204,6 +1225,13 @@ export function OrderDetailPage(): ReactElement {
             documentConnectionId={order.salesDocument?.document?.identity.connectionId ?? null}
             onOpenProduct={setProductPeekId}
             documentNumber={order.salesDocument?.document?.identity.documentNumber ?? null}
+            lineExtra={(item) =>
+              unmatchedOpenIds.has(item.id) ? (
+                <UnmatchedLineBadge state="open" onMatch={() => unmatched.openMatch(item.id)} />
+              ) : unmatchedAcceptedIds.has(item.id) && order.recordStatus === 'ready' ? (
+                <UnmatchedLineBadge state="accepted" onMatch={() => undefined} />
+              ) : null
+            }
           />
         </section>
       ) : null}
@@ -1304,7 +1332,17 @@ export function OrderDetailPage(): ReactElement {
           }
           document={
             <>
-              <SalesDocumentPanel order={order} technicalSlot={technicalSlot} />
+              <SalesDocumentPanel
+                order={order}
+                technicalSlot={technicalSlot}
+                unmatched={{
+                  state: unmatched.cardState,
+                  itemName: unmatched.openLines[0]?.name ?? null,
+                  onMatch: () => unmatched.openMatch(),
+                  onProcess: unmatched.openProcess,
+                  onUndo: undoUnmatched,
+                }}
+              />
               {/* Beside the panel, not inside it: the panel renders from the
                   LIVE invoice query while this reads the snapshot projection the
                   orders row also reads, so the two surfaces state the fact from
@@ -1481,6 +1519,30 @@ export function OrderDetailPage(): ReactElement {
           setProductPeekId(null);
         }}
       />
+      {matchLine ? (
+        <MatchProductDialog
+          internalOrderId={order.internalOrderId}
+          line={matchLine}
+          channelName={cancelSourceName ?? ordersCopy.unmatched.channelFallback}
+          open
+          onOpenChange={(open) => {
+            if (!open) unmatched.closeDialog();
+          }}
+          onProcessWithout={unmatched.openProcess}
+        />
+      ) : null}
+      {unmatched.dialog?.kind === 'process' && unmatched.openLines.length > 0 ? (
+        <ProcessWithoutProductDialog
+          internalOrderId={order.internalOrderId}
+          lines={unmatched.openLines}
+          matchedLineCount={Math.max(0, snapshot.items.length - unmatched.openLines.length)}
+          channelName={cancelSourceName ?? ordersCopy.unmatched.channelFallback}
+          open
+          onOpenChange={(open) => {
+            if (!open) unmatched.closeDialog();
+          }}
+        />
+      ) : null}
     </PageLayout>
   );
 }

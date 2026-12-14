@@ -184,6 +184,24 @@ export const ApiErrorCodeValues = [
   'ORDER_SOURCE_ID_MISSING',
   /** The routing retry could not be queued; try again. params: `orderId`. */
   'ROUTING_RETRY_NOT_QUEUED',
+  /** The order is not waiting for a product match. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_NOT_AWAITING',
+  /** The line is not an unmatched line of the order. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_LINE_NOT_FOUND',
+  /** The line names no offer, so there is nothing to match. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_LINE_HAS_NO_OFFER',
+  /** The offer is already matched to another product. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_OFFER_ALREADY_MATCHED',
+  /** The chosen product does not exist any more. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_VARIANT_NOT_FOUND',
+  /** The channel reported no tax rate for the line; one must be picked. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_TAX_RATE_REQUIRED',
+  /** The tax rate is not a rate code. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_TAX_RATE_INVALID',
+  /** No line of the order was processed without a product. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_NO_ACCEPTANCE',
+  /** A sales document exists for the order, so the decision cannot be undone. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_DOCUMENT_EXISTS',
   /** No such hold on the order. params: `orderId`, `holdId`. */
   'ORDER_HOLD_NOT_FOUND',
   /** Releasing a hold a service placed needs a note. params: `holdId`, `placedByService`. */

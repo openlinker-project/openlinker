@@ -30,6 +30,7 @@ import { SalesDocumentsController } from './http/sales-documents.controller';
 import { OrderColumnPresetsController } from './http/order-column-presets.controller';
 import { OrderNotesController } from './http/order-notes.controller';
 import { OrderLineCostsController } from './http/order-line-costs.controller';
+import { OrderUnmatchedLinesController } from './http/order-unmatched-lines.controller';
 import { OrderBuyerEmailsController } from './http/order-buyer-emails.controller';
 import { BuyerEmailsController } from './http/buyer-emails.controller';
 import { OrderTagsController } from './http/order-tags.controller';
@@ -128,6 +129,7 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
     SalesDocumentsController,
     OrderNotesController,
     OrderLineCostsController,
+    OrderUnmatchedLinesController,
     OrderBuyerEmailsController,
     BuyerEmailsController,
     OrderTagsController,
