@@ -66,12 +66,14 @@ import {
   BUYER_MESSAGES_ACCESS_MISSING_KEY,
   BUYER_MESSAGES_LAST_CHECKED_KEY,
   BUYER_MESSAGES_POLL_JOB_TYPE,
+  BUYER_MESSAGES_WATERMARK_KEY,
 } from '../../domain/types/buyer-message.types';
 import type { IBuyerMessagesService } from '../interfaces/buyer-messages.service.interface';
 
 const PREVIEW_LENGTH = 160;
-const DEFAULT_MAX_PAGES = 5;
+const DEFAULT_MAX_PAGES = 10;
 const DEFAULT_PAGE_LIMIT = 20;
+const WATERMARK_OVERLAP_MS = 10 * 60_000;
 
 @Injectable()
 export class BuyerMessagesService implements IBuyerMessagesService {
@@ -102,12 +104,16 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     }
     const storePii = getEnvBoolean('OL_STORE_PII', true);
     const touched = new Set<string>();
+    const startedAt = Date.now();
+    const since = (await this.cursors.getCursor(connectionId, BUYER_MESSAGES_WATERMARK_KEY)) || null;
     let cursor: string | null = null;
     let seen = 0;
+    let completed = false;
     try {
       for (let page = 0; page < (options.maxPages ?? DEFAULT_MAX_PAGES); page++) {
         const out = await adapter.listBuyerThreads({
           fromCursor: cursor,
+          since,
           limit: options.pageLimit ?? DEFAULT_PAGE_LIMIT,
         });
         for (const thread of out.threads) {
@@ -116,7 +122,10 @@ export class BuyerMessagesService implements IBuyerMessagesService {
           seen++;
         }
         cursor = out.nextCursor;
-        if (!cursor || out.threads.length === 0) break;
+        if (!cursor) {
+          completed = true;
+          break;
+        }
       }
     } catch (error) {
       if (error instanceof BuyerMessagesAccessMissingError) {
@@ -138,6 +147,15 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       BUYER_MESSAGES_LAST_CHECKED_KEY,
       new Date().toISOString()
     );
+    // Only a finished sweep moves the watermark, overlapped so a message landing
+    // during the sweep is read again next time (the upsert is idempotent).
+    if (completed) {
+      await this.cursors.advanceCursor(
+        connectionId,
+        BUYER_MESSAGES_WATERMARK_KEY,
+        new Date(startedAt - WATERMARK_OVERLAP_MS).toISOString()
+      );
+    }
     for (const orderId of touched) await this.refreshOrderUnread(orderId);
     return { skipped: null, threadsSeen: seen, ordersTouched: touched.size };
   }

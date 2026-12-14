@@ -17,6 +17,7 @@ import { MarketplaceOrderSyncHandler } from './marketplace-order-sync.handler';
 import { MarketplaceOrderFxStampHandler } from './marketplace-order-fx-stamp.handler';
 import { MarketplaceOrderFxStampSweepHandler } from './marketplace-order-fx-stamp-sweep.handler';
 import { MarketplaceReturnsPollHandler } from './marketplace-returns-poll.handler';
+import { MarketplaceBuyerMessagesPollHandler } from './marketplace-buyer-messages-poll.handler';
 import { MarketplaceReturnSyncHandler } from './marketplace-return-sync.handler';
 import { MarketplaceReturnsStatusSyncHandler } from './marketplace-returns-status-sync.handler';
 import { ReturnsOrphanReconcileHandler } from './returns-orphan-reconcile.handler';
@@ -101,6 +102,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceOrderFxStampHandler: MarketplaceOrderFxStampHandler,
     private readonly marketplaceOrderFxStampSweepHandler: MarketplaceOrderFxStampSweepHandler,
     private readonly marketplaceReturnsPollHandler: MarketplaceReturnsPollHandler,
+    private readonly marketplaceBuyerMessagesPollHandler: MarketplaceBuyerMessagesPollHandler,
     private readonly marketplaceReturnSyncHandler: MarketplaceReturnSyncHandler,
     private readonly marketplaceReturnsStatusSyncHandler: MarketplaceReturnsStatusSyncHandler,
     private readonly returnsOrphanReconcileHandler: ReturnsOrphanReconcileHandler,
@@ -247,6 +249,13 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'marketplace.returns.poll',
       this.marketplaceReturnsPollHandler,
+      'fan-out'
+    );
+    // Buyer messages (#3608): one sweep per connection, cron-paced like the
+    // returns discovery poll, so the same `fan-out` lane.
+    this.handlerRegistry.register(
+      'marketplace.buyerMessages.poll',
+      this.marketplaceBuyerMessagesPollHandler,
       'fan-out'
     );
     this.handlerRegistry.register(

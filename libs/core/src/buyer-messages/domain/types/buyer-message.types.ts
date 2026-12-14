@@ -18,6 +18,8 @@ import type { MarketplaceCursor } from '@openlinker/core/integrations';
 /** Cursor keys on `connection_cursors`, and the poll job type. */
 export const BUYER_MESSAGES_LAST_CHECKED_KEY = 'buyerMessages.lastCheckedAt';
 export const BUYER_MESSAGES_ACCESS_MISSING_KEY = 'buyerMessages.accessMissingAt';
+/** The `since` watermark of the next sweep, written only when a sweep completes. */
+export const BUYER_MESSAGES_WATERMARK_KEY = 'buyerMessages.watermark';
 export const BUYER_MESSAGES_POLL_JOB_TYPE = 'marketplace.buyerMessages.poll';
 
 /** A plain conversation, or a claim (Allegro `/sale/issues`, `POST_PURCHASE_ISSUE`). */
@@ -74,8 +76,13 @@ export interface IncomingBuyerThread {
 }
 
 export interface BuyerThreadFeedInput {
-  /** Null starts a fresh sweep (adapter-defined window). */
+  /** Paging within one sweep; null starts the sweep. */
   fromCursor: MarketplaceCursor | null;
+  /**
+   * Only threads with activity at or after this instant (ISO) matter; null on
+   * the first sweep, when the adapter picks its own look-back window.
+   */
+  since: string | null;
   limit: number;
 }
 
