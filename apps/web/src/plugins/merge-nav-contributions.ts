@@ -28,15 +28,30 @@ function toLiveNavItem(contribution: NavContribution): LiveNavItem {
 const englishSections = messagesIn('app', 'en').sections;
 
 /**
+ * Sections the sidebar had before variant F (#4551), mapped onto the group
+ * that absorbed them, so an out-of-tree plugin still naming an old section
+ * lands in the right place instead of growing a trailing group. Keyed in
+ * lower case: the old contract matched both the key and the English label.
+ */
+const LEGACY_SECTION_ALIASES = new Map<string, string>([
+  ['operations', 'sales'],
+  ['diagnostics', 'administration'],
+  ['platform', 'administration'],
+  ['ai', 'administration'],
+  ['administration', 'administration'],
+]);
+
+/**
  * Whether a contribution's `groupLabel` names this group. A base group's label
  * follows the active language, so the label alone stops matching once an
  * operator picks Polish: the group's section key (`'sales'`) and its English
- * label (`'Sales'`) both match too.
+ * label (`'Sales'`) both match too, and so does a pre-#4551 section name.
  */
 function matchesGroup(group: LiveNavGroup, groupLabel: string): boolean {
   if (group.label === groupLabel) return true;
   if (group.id === undefined) return false;
-  return group.id === groupLabel || englishSections[group.id] === groupLabel;
+  if (group.id === groupLabel || englishSections[group.id] === groupLabel) return true;
+  return LEGACY_SECTION_ALIASES.get(groupLabel.toLowerCase()) === group.id;
 }
 
 export interface MergeNavContributionsOptions {

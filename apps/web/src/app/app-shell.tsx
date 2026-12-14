@@ -142,22 +142,29 @@ export function SidebarNav({
 
   const [openIds, setOpenIds] = useStoredList(OPEN_SUBMENUS_KEY, []);
   const [pins, setPins] = useStoredList(PINS_KEY, DEFAULT_PINS);
-  const openSubmenu = (id: string, persist = true): void =>
-    setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]), { persist });
-  const toggleSubmenu = (id: string): void =>
-    setOpenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  const togglePin = (to: string): void =>
-    setPins((list) => (list.includes(to) ? list.filter((x) => x !== to) : [...list, to]));
-
   // The submenu holding the open page opens whenever that page changes, so the
-  // current row is never hidden behind a closed parent. Adjusted during render
-  // (not in an effect) so the first paint already shows it open, and not
-  // persisted: it is not the user's choice, and the next visit re-derives it.
+  // current row is never hidden behind a closed parent. Held apart from the
+  // stored list and merged at render: it is not the user's choice, so a later
+  // toggle must not write it to storage. Adjusted during render (not in an
+  // effect) so the first paint already shows it open.
+  const [autoOpenId, setAutoOpenId] = useState<string | undefined>(undefined);
   const [seenParentId, setSeenParentId] = useState<string | undefined>(undefined);
   if (activeParentId !== seenParentId) {
     setSeenParentId(activeParentId);
-    if (activeParentId !== undefined) openSubmenu(activeParentId, false);
+    setAutoOpenId(activeParentId);
   }
+  const isOpen = (id: string): boolean => openIds.includes(id) || id === autoOpenId;
+  const openSubmenu = (id: string): void => setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  const toggleSubmenu = (id: string): void => {
+    if (!isOpen(id)) {
+      openSubmenu(id);
+      return;
+    }
+    if (id === autoOpenId) setAutoOpenId(undefined);
+    setOpenIds((ids) => ids.filter((x) => x !== id));
+  };
+  const togglePin = (to: string): void =>
+    setPins((list) => (list.includes(to) ? list.filter((x) => x !== to) : [...list, to]));
 
   const format = (value: number): string => numberFormatter.format(value);
   const alertPill = (value: number): ReactElement | null =>
@@ -181,8 +188,8 @@ export function SidebarNav({
       0
     );
 
-  const linkClass = (to: string, extra?: string): string =>
-    ['shell-nav__link', extra, to === current && 'shell-nav__link--active'].filter(Boolean).join(' ');
+  const linkClass = (active: boolean, extra?: string): string =>
+    ['shell-nav__link', extra, active && 'shell-nav__link--active'].filter(Boolean).join(' ');
   // The bench's way back needs to know where the user came from (#4343); no
   // other entry carries state.
   const linkState = (to: string): { from: string } | undefined =>
@@ -259,14 +266,16 @@ export function SidebarNav({
     if (item.locked !== undefined) return renderDisabledItem(item.label, item.locked, true);
     const label = pinned ? (item.title ?? item.label) : item.label;
     const icon = pinned ? 'star' : inSubmenu ? undefined : item.icon;
+    // A pinned shortcut is a copy: only the row in its own place is current.
+    const isCurrent = !pinned && item.to === current;
     return (
       <li key={pinned ? `pin:${item.to}` : item.to} className="shell-nav__item">
         <Link
           to={item.to}
           state={linkState(item.to)}
           onClick={onNavigate}
-          aria-current={item.to === current ? 'page' : undefined}
-          className={linkClass(item.to, inSubmenu ? 'shell-nav__link--sub' : undefined)}
+          aria-current={isCurrent ? 'page' : undefined}
+          className={linkClass(isCurrent, inSubmenu ? 'shell-nav__link--sub' : undefined)}
         >
           {icon ? <NavIcon name={icon} /> : null}
           <span className="shell-nav__link-label" title={label}>
@@ -282,7 +291,7 @@ export function SidebarNav({
   // A submenu with its own page (an `index` child) is a split row: the name
   // opens that page and the submenu, the chevron only opens or closes it.
   const renderParent = (parent: LiveNavParent): ReactElement => {
-    const open = openIds.includes(parent.id);
+    const open = isOpen(parent.id);
     const home = parent.children.find((child) => child.index && child.locked === undefined);
     const kids = parent.children.filter((child) => child !== home);
     const holdsCurrent = parent.children.some((child) => child.to === current);
@@ -312,7 +321,7 @@ export function SidebarNav({
                 openSubmenu(parent.id);
                 onNavigate?.();
               }}
-              className={linkClass(home.to, holdsClass)}
+              className={linkClass(home.to === current, holdsClass)}
             >
               {icon}
               <span className="shell-nav__link-label" title={parent.label}>

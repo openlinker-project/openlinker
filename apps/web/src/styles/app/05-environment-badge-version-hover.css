@@ -607,9 +607,14 @@
   opacity: 1;
 }
 
-.shell-nav__item:hover > .shell-nav__link .shell-nav__link-count,
-.shell-nav__item:focus-within > .shell-nav__link .shell-nav__link-count {
-  visibility: hidden;
+/* The star takes the count's place. Opacity, not visibility: a focused link
+   must still announce its count to a screen reader. Touch shows no star, so
+   it keeps the count. */
+@media (hover: hover) {
+  .shell-nav__item:hover > .shell-nav__link .shell-nav__link-count,
+  .shell-nav__item:focus-within > .shell-nav__link .shell-nav__link-count {
+    opacity: 0;
+  }
 }
 
 .shell-nav .shell-nav__pin:focus-visible {

@@ -762,6 +762,28 @@ describe('AppShell', () => {
         await within(primaryNav()).findByRole('button', { name: 'Collapse: Products' })
       ).toHaveAttribute('aria-expanded', 'true');
     });
+
+    it('should not store the submenu it opened for the current page', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/orders/failed' });
+      await within(primaryNav()).findByRole('button', { name: 'Collapse: Orders' });
+      await user.click(within(primaryNav()).getByRole('button', { name: 'Expand: Products' }));
+
+      const stored = JSON.parse(window.localStorage.getItem('ol.nav.open.v1') ?? '[]') as string[];
+      expect(stored).toContain('products');
+      expect(stored).not.toContain('orders');
+    });
+
+    it('should mark only the row in its own place as current when that page is pinned', async () => {
+      renderShell({ pathname: '/orders/failed' });
+      await waitFor(() => expect(within(pinnedSection()).getByText('Failed orders')).toBeInTheDocument());
+
+      const current = primaryNav().querySelectorAll('[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(within(pinnedSection()).getByText('Failed orders').closest('a')).not.toHaveClass(
+        'shell-nav__link--active'
+      );
+    });
   });
 
   describe('open-source link demo events (#1790)', () => {
