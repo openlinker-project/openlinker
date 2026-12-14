@@ -11,6 +11,9 @@ import type {
   BulkDispatchResult,
   CancelShipmentResult,
   BulkGenerateLabelsInput,
+  CourierHandover,
+  CourierHandoverResult,
+  CreateCourierHandoverInput,
   DispatchResult,
   GenerateLabelInput,
   NotifyDispatchedResult,
@@ -71,6 +74,18 @@ export interface ShipmentsApi {
    *  service catalog a routing rule picks from. 422 (`SHIPPING_SERVICE_CATALOG_UNSUPPORTED`)
    *  for a connection whose carrier has no catalog. */
   listShippingServices: (connectionId: string) => Promise<ShippingServiceOption[]>;
+
+  /** `POST /courier-handovers` (#831) - hand one carrier account's parcels to
+   *  the courier. 502 `SHIPPING_PROVIDER_REJECTED` when the carrier refused the
+   *  protocol; nothing was handed over then. */
+  handOver: (input: CreateCourierHandoverInput) => Promise<CourierHandoverResult>;
+
+  /** `GET /courier-handovers` (#831) - a carrier account's handovers since
+   *  `since` (server default: the last 24 hours), newest first. */
+  listHandovers: (connectionId: string, since?: string) => Promise<CourierHandover[]>;
+
+  /** `GET /courier-handovers/:id/protocol` (#831) - the stored protocol bytes. */
+  downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
 }
 
 interface ApiRequest {
@@ -94,6 +109,7 @@ function buildQuery(filters?: ShipmentFilters, pagination?: ShipmentPagination):
   if (filters?.waybillRelayStuck === true) params.set('waybillRelayStuck', 'true');
   if (filters?.hasProviderShipmentId !== undefined)
     params.set('hasProviderShipmentId', String(filters.hasProviderShipmentId));
+  if (filters?.awaitingHandover === true) params.set('awaitingHandover', 'true');
   if (filters?.createdFrom) params.set('createdFrom', filters.createdFrom);
   if (filters?.createdTo) params.set('createdTo', filters.createdTo);
   if (pagination?.limit !== undefined) params.set('limit', String(pagination.limit));
@@ -157,6 +173,21 @@ export function createShipmentsApi(
         headers: JSON_HEADERS,
         body: JSON.stringify({ shipmentIds }),
       });
+    },
+    handOver(input): Promise<CourierHandoverResult> {
+      return request<CourierHandoverResult>('/courier-handovers', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(input),
+      });
+    },
+    listHandovers(connectionId, since): Promise<CourierHandover[]> {
+      const params = new URLSearchParams({ connectionId });
+      if (since) params.set('since', since);
+      return request<CourierHandover[]>(`/courier-handovers?${params.toString()}`);
+    },
+    downloadHandoverProtocol(handoverId): Promise<Blob> {
+      return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol`);
     },
   };
 }

@@ -24,6 +24,56 @@
     "alsoOutstanding": "This shipment was already marked as dispatched, so the sales channel has been told the parcel is on its way. OpenLinker cannot take that back for you - tell the channel yourself after cancelling.",
     "effect": "The label will be voided with {carrier}. This cannot be undone - to ship this order again you'll need to generate a new label."
   },
+  "courierHandover": {
+    "carrierUnknown": "Carrier not known yet",
+    "description": "Parcels with a courier label that the courier has not collected yet. One card is one carrier account.",
+    "done": {
+      "badge": "Handed over",
+      "badgeNothing": "Not handed over",
+      "count": {
+        "one": "{n} parcel, {time}.",
+        "other": "{n} parcels, {time}."
+      },
+      "download": "Download protocol",
+      "downloading": "Downloading...",
+      "noProtocol": "This carrier issues no protocol. The parcels are marked as handed over.",
+      "nothing": "None of the selected parcels was handed over.",
+      "outcome": {
+        "already-handed-over": "already handed over: {n}",
+        "not-eligible": "no label or cancelled: {n}",
+        "not-found": "not found: {n}",
+        "other-connection": "from another carrier account: {n}"
+      },
+      "protocolReady": "The protocol for the courier to sign is ready.",
+      "skipped": "Some selected parcels were skipped:"
+    },
+    "emptyAction": "Go to orders",
+    "emptyMessage": "A parcel shows up here once you generate a courier label for it.",
+    "emptyTitle": "No parcels to hand over",
+    "eyebrow": "Shipments",
+    "failedTitle": "Unable to hand the parcels over",
+    "labelFrom": "from {date}",
+    "loadError": "Unable to load parcels",
+    "note": "If the carrier issues a protocol, you download it here for the courier to sign. The shop the order came from is told the parcel was sent.",
+    "parcelLabel": "Parcel {order}",
+    "readOnly": "Your role can only view shipments.",
+    "refusedTitle": "The carrier did not issue the protocol",
+    "submit": "Hand to courier ({n})",
+    "submitting": "Handing over...",
+    "title": "Hand to courier",
+    "toHandOver": "{n} to hand over",
+    "today": {
+      "noProtocol": "no protocol",
+      "row": {
+        "one": "{time}, {n} parcel",
+        "other": "{time}, {n} parcels"
+      },
+      "title": "Handed over today"
+    },
+    "truncated": "Showing the first {n} of {total} parcels. Hand them over to see the rest.",
+    "unchanged": "Nothing changed, the parcels are still waiting. Fix the selection and try again.",
+    "waybill": "Waybill {waybill}"
+  },
   "handoverProtocol": {
     "close": "Close",
     "description": "One protocol for the courier, for the parcels you hand over. Pick the days and the parcels.",
@@ -432,6 +482,8 @@
       "withTracking": "With tracking",
       "withoutTracking": "Without tracking"
     },
+    "handOverAction": "Hand to courier ({n})",
+    "handOverActionPlain": "Hand to courier",
     "listFilters": {
       "allFiltersTitle": "All filters",
       "clearAll": "Clear all",

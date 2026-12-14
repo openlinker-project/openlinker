@@ -174,8 +174,10 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
  * a connection's batches, gifts), from 96 to 102.
+ *
+ * #831 adds the courier handover page (`shipments/handover`), from 102 to 103.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 102;
+const EXPECTED_LAZY_ROUTE_COUNT = 103;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

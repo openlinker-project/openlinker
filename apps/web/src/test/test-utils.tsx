@@ -1478,6 +1478,9 @@ export function createMockApiClient(
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       // An empty catalog: the service picker renders nothing unless a test supplies one.
       listShippingServices: vi.fn().mockResolvedValue([]),
+      handOver: vi.fn().mockResolvedValue({ handover: null, shipments: [] }),
+      listHandovers: vi.fn().mockResolvedValue([]),
+      downloadHandoverProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {

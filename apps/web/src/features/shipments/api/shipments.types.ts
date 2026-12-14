@@ -442,6 +442,11 @@ export interface ShipmentFilters {
    * shipment with no failures and one with two are equally not-escalated.
    */
   waybillRelayStuck?: boolean;
+  /**
+   * `true` → only parcels still waiting for the courier (#831): outbound, with a
+   * waybill, generated or dispatched, not replaced and not yet handed over.
+   */
+  awaitingHandover?: boolean;
   /** Inclusive lower bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
   createdFrom?: string;
   /** Inclusive upper bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
@@ -501,4 +506,36 @@ export interface ShippingServiceOption {
 /** Wire envelope of `GET /connections/:connectionId/shipping-services`. */
 export interface ShippingServicesResponse {
   services: ShippingServiceOption[];
+}
+
+/** What happened to one parcel in a courier handover (#831). */
+export const HANDOVER_SHIPMENT_OUTCOME_VALUES = [
+  'handed-over',
+  'already-handed-over',
+  'not-eligible',
+  'other-connection',
+  'not-found',
+] as const;
+export type HandoverShipmentOutcome = (typeof HANDOVER_SHIPMENT_OUTCOME_VALUES)[number];
+
+/** One carrier account's parcels handed to the courier together (#831). */
+export interface CourierHandover {
+  id: string;
+  connectionId: string;
+  shipmentIds: string[];
+  /** False when the carrier issues no protocol for this handover. */
+  hasProtocol: boolean;
+  protocolContentType: string | null;
+  createdAt: string;
+}
+
+export interface CreateCourierHandoverInput {
+  connectionId: string;
+  shipmentIds: string[];
+}
+
+/** `POST /courier-handovers`. `handover` is null when no parcel was handed over. */
+export interface CourierHandoverResult {
+  handover: CourierHandover | null;
+  shipments: Array<{ shipmentId: string; outcome: HandoverShipmentOutcome; relayQueued: boolean }>;
 }

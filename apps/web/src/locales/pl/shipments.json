@@ -24,6 +24,60 @@
     "alsoOutstanding": "Ta przesyłka była już oznaczona jako nadana, więc kanał sprzedaży otrzymał informację, że paczka jest w drodze. OpenLinker nie może tego cofnąć - po anulowaniu powiadom kanał samodzielnie.",
     "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
+  "courierHandover": {
+    "carrierUnknown": "Przewoźnik jeszcze nieustalony",
+    "description": "Paczki z etykietą kurierską, których kurier jeszcze nie odebrał. Jedna karta to jedno konto przewoźnika.",
+    "done": {
+      "badge": "Przekazane",
+      "badgeNothing": "Nie przekazano",
+      "count": {
+        "few": "{n} paczki, {time}.",
+        "many": "{n} paczek, {time}.",
+        "one": "{n} paczka, {time}.",
+        "other": "{n} paczki, {time}."
+      },
+      "download": "Pobierz protokół",
+      "downloading": "Pobieram...",
+      "noProtocol": "Ten przewoźnik nie wydaje protokołu. Paczki są oznaczone jako przekazane.",
+      "nothing": "Żadna z zaznaczonych paczek nie została przekazana.",
+      "outcome": {
+        "already-handed-over": "przekazane już wcześniej: {n}",
+        "not-eligible": "bez etykiety albo anulowane: {n}",
+        "not-found": "nie znalezione: {n}",
+        "other-connection": "z innego konta przewoźnika: {n}"
+      },
+      "protocolReady": "Protokół do podpisu kuriera jest gotowy.",
+      "skipped": "Część zaznaczonych paczek pominęliśmy:"
+    },
+    "emptyAction": "Przejdź do zamówień",
+    "emptyMessage": "Paczka pojawi się tu, gdy wygenerujesz dla niej etykietę kurierską.",
+    "emptyTitle": "Nie ma paczek do przekazania",
+    "eyebrow": "Przesyłki",
+    "failedTitle": "Nie udało się przekazać paczek",
+    "labelFrom": "z {date}",
+    "loadError": "Nie udało się wczytać paczek",
+    "note": "Jeśli przewoźnik wydaje protokół, pobierzesz go tutaj do podpisu kuriera. Sklep, z którego jest zamówienie, dostanie informację o nadaniu.",
+    "parcelLabel": "Paczka {order}",
+    "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
+    "refusedTitle": "Przewoźnik nie wydał protokołu",
+    "submit": "Przekaż kurierowi ({n})",
+    "submitting": "Przekazuję...",
+    "title": "Przekaż kurierowi",
+    "toHandOver": "{n} do przekazania",
+    "today": {
+      "noProtocol": "bez protokołu",
+      "row": {
+        "few": "{time}, {n} paczki",
+        "many": "{time}, {n} paczek",
+        "one": "{time}, {n} paczka",
+        "other": "{time}, {n} paczki"
+      },
+      "title": "Przekazane dziś"
+    },
+    "truncated": "Pokazujemy pierwsze {n} z {total} paczek. Przekaż je, żeby zobaczyć resztę.",
+    "unchanged": "Nic nie zmieniliśmy, paczki nadal czekają. Popraw zaznaczenie i spróbuj ponownie.",
+    "waybill": "Numer przesyłki {waybill}"
+  },
   "handoverProtocol": {
     "close": "Zamknij",
     "description": "Jeden protokół dla kuriera, na paczki, które przekazujesz. Wybierz dni i paczki.",
@@ -438,6 +492,8 @@
       "withTracking": "Z numerem przesyłki",
       "withoutTracking": "Bez numeru przesyłki"
     },
+    "handOverAction": "Przekaż kurierowi ({n})",
+    "handOverActionPlain": "Przekaż kurierowi",
     "listFilters": {
       "allFiltersTitle": "Wszystkie filtry",
       "clearAll": "Wyczyść wszystko",

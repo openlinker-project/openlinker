@@ -20,7 +20,7 @@
  * @module apps/web/src/pages/shipments
  */
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { Button, DataTable, EmptyState, ErrorState, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
@@ -225,6 +225,8 @@ export function ShipmentsPage(): ReactElement {
   const pagination = { limit: PAGE_SIZE, offset };
 
   const query = useShipmentsQuery(filters, pagination);
+  // Count for the "Hand to courier" entry (#831); `limit: 1` because only `total` is read.
+  const awaitingHandover = useShipmentsQuery({ awaitingHandover: true }, { limit: 1, offset: 0 });
   const summaryQuery = useShipmentsSummaryQuery(filters);
   const summary = summaryQuery.data;
   const connectionsQuery = useConnectionsQuery();
@@ -502,6 +504,13 @@ export function ShipmentsPage(): ReactElement {
       eyebrow={copy.eyebrow}
       title={copy.title}
       description={copy.description}
+      actions={
+        <Link className="button button--primary" to="/shipments/handover">
+          {awaitingHandover.data
+            ? interpolate(copy.handOverAction, { n: String(awaitingHandover.data.total) })
+            : copy.handOverActionPlain}
+        </Link>
+      }
     >
       <div className="list-statusbar list-statusbar--views">
         <ViewsBar {...view.viewsBar} />
