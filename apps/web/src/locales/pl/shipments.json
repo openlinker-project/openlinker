@@ -25,20 +25,20 @@
     "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
   "courierHandover": {
-    "carrierUnknown": "Przewoźnik jeszcze nieustalony",
-    "description": "Paczki z etykietą kurierską, których kurier jeszcze nie odebrał. Jedna karta to jedno konto przewoźnika.",
+    "carrierUnknown": "Przewoźnik nieustalony",
+    "description": "Paczki z etykietą kurierską, których kurier jeszcze nie odebrał. Odznacz te, które zostają, i przekaż resztę. Protokół pobierzesz od razu, a sklep dostanie informację o nadaniu.",
     "done": {
       "badge": "Przekazane",
       "badgeNothing": "Nie przekazano",
       "count": {
-        "few": "{n} paczki, {time}.",
-        "many": "{n} paczek, {time}.",
-        "one": "{n} paczka, {time}.",
-        "other": "{n} paczki, {time}."
+        "few": "Przekazano {n} paczki o {time}.",
+        "many": "Przekazano {n} paczek o {time}.",
+        "one": "Przekazano {n} paczkę o {time}.",
+        "other": "Przekazano {n} paczki o {time}."
       },
       "download": "Pobierz protokół",
       "downloading": "Pobieram...",
-      "noProtocol": "Ten przewoźnik nie wydaje protokołu. Paczki są oznaczone jako przekazane.",
+      "noProtocol": "Przewoźnik nie wydał protokołu dla tych paczek.",
       "nothing": "Żadna z zaznaczonych paczek nie została przekazana.",
       "outcome": {
         "already-handed-over": "przekazane już wcześniej: {n}",
@@ -56,7 +56,24 @@
     "failedTitle": "Nie udało się przekazać paczek",
     "labelFrom": "z {date}",
     "loadError": "Nie udało się wczytać paczek",
-    "note": "Jeśli przewoźnik wydaje protokół, pobierzesz go tutaj do podpisu kuriera. Sklep, z którego jest zamówienie, dostanie informację o nadaniu.",
+    "manifest": {
+      "cod": "Pobranie",
+      "noCod": "bez pobrania",
+      "noWaybill": "brak numeru przesyłki",
+      "noWeight": "brak wagi",
+      "order": "Zamówienie",
+      "parcels": {
+        "few": "{n} paczki",
+        "many": "{n} paczek",
+        "one": "{n} paczka",
+        "other": "{n} paczki"
+      },
+      "selectAll": "Zaznacz wszystkie",
+      "total": "Razem {parcels} z {of}",
+      "unweighed": "bez wagi: {n}",
+      "waybill": "Numer przesyłki",
+      "weight": "Waga"
+    },
     "parcelLabel": "Paczka {order}",
     "pickup": {
       "action": {
@@ -68,12 +85,13 @@
       },
       "actionFailed": "Nie udało się",
       "book": "Zamów kuriera",
-      "cannotBook": "Kuriera dla tego konta zamówisz na razie w panelu przewoźnika.",
-      "confirmed": "Kurier zamówiony",
-      "failed": "Brak odpowiedzi przewoźnika",
+      "cannotBook": "Zamówisz go w panelu przewoźnika.",
+      "confirmed": "Zamówiony",
+      "failed": "Brak odpowiedzi",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
+      "label": "Kurier",
       "noWindowWhen": "godzinę ustala przewoźnik",
-      "notBooked": "Kurier nie jest zamówiony.",
+      "notBooked": "Niezamówiony",
       "panel": {
         "address": "Adres odbioru",
         "addressNote": "Kurier przyjedzie pod adres nadawcy z połączenia.",
@@ -83,10 +101,10 @@
         "day": "Dzień",
         "dayToday": "Dziś, {day}",
         "description": {
-          "few": "Kurier odbierze {n} paczki z tej karty.",
-          "many": "Kurier odbierze {n} paczek z tej karty.",
-          "one": "Kurier odbierze {n} paczkę z tej karty.",
-          "other": "Kurier odbierze {n} paczki z tej karty."
+          "few": "Kurier odbierze {n} paczki.",
+          "many": "Kurier odbierze {n} paczek.",
+          "one": "Kurier odbierze {n} paczkę.",
+          "other": "Kurier odbierze {n} paczki."
         },
         "hours": "Godziny",
         "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera: przewoźnik nie daje takiej możliwości.",
@@ -103,7 +121,7 @@
       "reference": "zlecenie {ref}",
       "refused": "Przewoźnik odmówił",
       "refusedText": "Przewoźnik nie podał powodu.",
-      "requested": "Czekamy na odpowiedź przewoźnika",
+      "requested": "Czeka na przewoźnika",
       "requestedWhen": "Zlecenie na {when}."
     },
     "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
@@ -111,14 +129,13 @@
     "submit": "Przekaż kurierowi ({n})",
     "submitting": "Przekazuję...",
     "title": "Przekaż kurierowi",
-    "toHandOver": "{n} do przekazania",
     "today": {
       "noProtocol": "bez protokołu",
-      "row": {
-        "few": "{time}, {n} paczki",
-        "many": "{time}, {n} paczek",
-        "one": "{time}, {n} paczka",
-        "other": "{time}, {n} paczki"
+      "parcels": {
+        "few": "{n} paczki",
+        "many": "{n} paczek",
+        "one": "{n} paczka",
+        "other": "{n} paczki"
       },
       "title": "Przekazane dziś"
     },

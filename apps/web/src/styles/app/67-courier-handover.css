@@ -1,161 +1,313 @@
-/* Courier handover (#831): one card per carrier account, parcels as single-line
-   rows, the result kept on the card. Cards stack on a phone. */
+/* Courier handover (#831): one full-width section per carrier account, laid out
+   like the protocol the courier signs - a parcel table and the total he checks
+   against what he loads. On a phone each parcel becomes a two-line row. */
 .courier-handover {
   min-height: 360px;
 }
-.courier-handover-grid {
+.handover-manifests {
+  display: grid;
+  gap: var(--space-5);
+}
+.handover-manifest {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  align-items: start;
-}
-.courier-handover-card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  background: var(--bg-surface);
+  padding: var(--space-5) var(--space-6);
+  background: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-xs);
 }
-.courier-handover-card__head {
+.handover-manifest__head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-.courier-handover-card__head h2 {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 640;
-}
-.courier-handover-card__head p {
-  margin: 2px 0 0;
-}
-.courier-handover-card__count {
-  flex: none;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-.courier-handover-card__rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.courier-handover-card__rows li + li {
-  border-top: 1px solid var(--border-subtle);
-}
-.courier-handover-card__rows label {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  column-gap: var(--space-3);
   align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+.handover-manifest__title {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.handover-manifest__title h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 620;
+}
+.handover-manifest__title h2 .muted-text {
+  margin-left: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.handover-manifest__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.handover-manifest__actions .button {
   min-height: 44px;
-  font-size: 0.84375rem;
+}
+.handover-manifest__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.handover-manifest__table th,
+.handover-manifest__table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: middle;
+}
+.handover-manifest__table thead th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-default);
+}
+.handover-manifest__table tbody tr {
+  height: 48px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-subtle);
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.handover-manifest__table tbody tr:hover {
+  background: var(--bg-surface-hover);
+}
+.handover-manifest__row--off td:not(.handover-manifest__pick) {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+.handover-manifest__table tfoot th,
+.handover-manifest__table tfoot td {
+  padding-top: var(--space-3);
+  font-weight: 600;
+  border-top: 1px solid var(--border-default);
+}
+.handover-manifest__col-pick {
+  width: 44px;
+}
+.handover-manifest__col-waybill {
+  width: 15.5rem;
+}
+.handover-manifest__col-num {
+  width: 8rem;
+}
+.handover-manifest__pick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-primary);
   cursor: pointer;
 }
-.courier-handover-card__rows input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent-primary);
+.handover-manifest__num {
+  text-align: right !important;
+  white-space: nowrap;
 }
-.courier-handover-card__main {
+.handover-manifest__order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
+}
+.handover-manifest__order-no {
+  font-weight: 560;
+}
+.handover-manifest__item {
+  min-width: 0;
+  max-width: 34ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.courier-handover-card__main strong {
-  font-weight: 550;
+.handover-manifest__waybill {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
 }
-.courier-handover-card__foot {
+.handover-manifest__note {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.handover-manifest__done {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
-.courier-handover-card__foot p {
+.handover-manifest__done p {
   margin: 0;
 }
-.courier-handover-card__foot .button {
-  width: 100%;
-  min-height: 44px;
-}
-.courier-handover-card__done {
-  display: grid;
-  gap: var(--space-3);
-}
-.courier-handover-card__done p {
-  margin: 0;
-}
-.courier-handover-card__fact {
+.handover-manifest__fact {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   font-size: 0.875rem;
 }
-.courier-handover-card__today {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
-}
-.courier-handover-card__today h3 {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.courier-handover-card__today ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.courier-handover-card__today li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 44px;
-  font-size: 0.84375rem;
-  font-variant-numeric: tabular-nums;
-}
-.courier-handover-card--skeleton {
-  min-height: 320px;
+.handover-manifest--skeleton {
+  min-height: 260px;
   align-content: start;
 }
-.courier-handover-card--skeleton span {
+.handover-manifest--skeleton span {
   display: block;
   height: 14px;
   border-radius: var(--radius-control);
   background: var(--bg-surface-muted);
 }
-.courier-handover-card--skeleton span:first-child {
-  width: 40%;
+.handover-manifest--skeleton span:first-child {
+  width: 30%;
   height: 18px;
 }
-/* Courier pickup (#831): one line under the parcels, wraps on a phone. */
-.courier-pickup-line {
+@media (max-width: 720px) {
+  .handover-manifest {
+    padding: var(--space-4);
+  }
+  .handover-manifest__actions {
+    width: 100%;
+  }
+  .handover-manifest__actions > * {
+    flex: 1 1 auto;
+  }
+  .handover-manifest__actions .button {
+    width: 100%;
+  }
+  .handover-manifest__table,
+  .handover-manifest__table tbody,
+  .handover-manifest__table tfoot {
+    display: block;
+  }
+  .handover-manifest__table colgroup {
+    display: none;
+  }
+  .handover-manifest__table tfoot th,
+  .handover-manifest__table tfoot td {
+    border-top: none;
+  }
+  .handover-manifest__table tfoot tr {
+    border-top: 1px solid var(--border-default);
+  }
+  .handover-manifest__table thead {
+    display: none;
+  }
+  .handover-manifest__table tbody tr,
+  .handover-manifest__table tfoot tr {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas: 'pick order weight' 'pick waybill cod';
+    align-items: center;
+    height: auto;
+    padding: var(--space-2) 0;
+  }
+  .handover-manifest__table td,
+  .handover-manifest__table th {
+    padding: 2px var(--space-2);
+  }
+  .handover-manifest__table tbody td:nth-child(1) {
+    grid-area: pick;
+  }
+  .handover-manifest__table tbody td:nth-child(2) {
+    grid-area: order;
+  }
+  .handover-manifest__table tbody td:nth-child(3) {
+    grid-area: waybill;
+  }
+  .handover-manifest__table tbody td:nth-child(4) {
+    grid-area: weight;
+  }
+  .handover-manifest__table tbody td:nth-child(5) {
+    grid-area: cod;
+  }
+  .handover-manifest__table tfoot td:first-child {
+    display: none;
+  }
+  .handover-manifest__table tfoot tr {
+    grid-template-areas: 'label weight' 'label cod';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .handover-manifest__table tfoot th {
+    grid-area: label;
+  }
+  .handover-manifest__table tfoot td:nth-child(3) {
+    grid-area: weight;
+  }
+  .handover-manifest__table tfoot td:nth-child(4) {
+    grid-area: cod;
+  }
+  .handover-manifest__item {
+    max-width: 100%;
+  }
+}
+
+/* Handed over today (#831): one list under the sections, newest first. */
+.handover-today {
   display: grid;
   gap: var(--space-2);
+  margin-top: var(--space-6);
 }
-.courier-pickup-line__row {
+.handover-today h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.handover-today ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.handover-today li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.handover-today__time {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+.handover-today__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .handover-today li {
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+  }
+  .handover-today__count {
+    display: none;
+  }
+}
+
+/* Courier pickup (#831): the "Kurier" fact under the section title. */
+.courier-pickup-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-muted);
-  font-size: 0.84375rem;
+  gap: var(--space-1) var(--space-2);
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
-.courier-pickup-line__text {
-  flex: 1 1 180px;
+.courier-pickup-line__label {
+  color: var(--text-secondary);
 }
-.courier-pickup-line__row .button {
-  min-height: 44px;
+.courier-pickup-line__label::after {
+  content: ':';
 }
+.courier-pickup-line__ref {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
 .courier-pickup-panel {
   display: grid;
   gap: var(--space-5);

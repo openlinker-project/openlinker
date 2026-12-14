@@ -1,9 +1,9 @@
 /**
  * Courier pickup line + panel (#831)
  *
- * "Zamów kuriera" on a courier handover card: one line under the parcels that
- * either offers to book a courier for the ticked parcels or says where the
- * last booking for them stands, and the side panel where the operator picks
+ * "Zamów kuriera" on a courier handover section: one "Kurier" line above the
+ * parcels that either offers to book a courier for the ticked parcels or says
+ * where the last booking for them stands, and the side panel where the operator picks
  * the day and, when the carrier proposes them, the hours.
  *
  * @module features/shipments/components
@@ -11,10 +11,20 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Alert, Button, SegmentedControl, SidePanel, StatusBadge } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { getBcp47Locale, interpolate, useActiveLocale, useMessages, usePlural } from '../../../shared/i18n';
+import {
+  getBcp47Locale,
+  interpolate,
+  useActiveLocale,
+  useMessages,
+  usePlural,
+} from '../../../shared/i18n';
 import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import type { CourierPickup, CourierPickupCapabilities, PickupWindow } from '../api/shipments.types';
+import type {
+  CourierPickup,
+  CourierPickupCapabilities,
+  PickupWindow,
+} from '../api/shipments.types';
 import {
   useBookCourierPickupMutation,
   useCourierPickupActionMutation,
@@ -32,7 +42,11 @@ function windowKey(w: PickupWindow): string {
 function useDayLabel(): (ymd: string) => string {
   const tag = getBcp47Locale(useActiveLocale());
   return useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(tag, { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const fmt = new Intl.DateTimeFormat(tag, {
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+    });
     return (ymd: string) => fmt.format(parseLocalYmd(ymd));
   }, [tag]);
 }
@@ -45,11 +59,12 @@ function useWhen(): (w: PickupWindow | null) => string | null {
 /** The newest live booking that holds any of these parcels; a cancelled one frees them. */
 export function findCardPickup(
   pickups: readonly CourierPickup[] | undefined,
-  shipmentIds: readonly string[],
+  shipmentIds: readonly string[]
 ): CourierPickup | null {
   const ids = new Set(shipmentIds);
   return (
-    pickups?.find((p) => p.status !== 'cancelled' && p.shipmentIds.some((id) => ids.has(id))) ?? null
+    pickups?.find((p) => p.status !== 'cancelled' && p.shipmentIds.some((id) => ids.has(id))) ??
+    null
   );
 }
 
@@ -59,22 +74,32 @@ interface PickupLineProps {
   selectedCount: number;
   readOnly: boolean;
   onBook: () => void;
+  /** Lays the parts out; the handover section puts the status under its title and the actions beside its primary button. */
+  children: (parts: {
+    status: ReactElement;
+    actions: ReactElement | null;
+    error: ReactElement | null;
+  }) => ReactElement;
 }
 
-export function CourierPickupLine(props: PickupLineProps): ReactElement | null {
+export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
   const t = copy.pickup;
   const when = useWhen();
   const action = useCourierPickupActionMutation();
   const caps = props.capabilities;
-  if (!caps) return null;
+  if (!caps) return props.children({ status: <span />, actions: null, error: null });
 
   const lock = (button: ReactElement): ReactElement => (
     <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
       {button}
     </ReadOnlyLock>
   );
-  const act = (kind: 'refresh' | 'retry' | 'cancel', label: string, tone: 'secondary' | 'ghost' = 'secondary'): ReactElement =>
+  const act = (
+    kind: 'refresh' | 'retry' | 'cancel',
+    label: string,
+    tone: 'secondary' | 'ghost' = 'secondary'
+  ): ReactElement =>
     lock(
       <Button
         tone={tone}
@@ -82,88 +107,103 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement | null {
         onClick={() => props.pickup && action.mutate({ pickupId: props.pickup.id, action: kind })}
       >
         {label}
-      </Button>,
+      </Button>
     );
   const bookButton = (label: string): ReactElement =>
     lock(
-      <Button tone="secondary" disabled={props.readOnly || props.selectedCount === 0} onClick={props.onBook}>
+      <Button
+        tone="secondary"
+        disabled={props.readOnly || props.selectedCount === 0}
+        onClick={props.onBook}
+      >
         {label}
-      </Button>,
+      </Button>
     );
 
   const pickup = props.pickup;
-  const cancellable = caps.canCancel && (pickup?.status === 'requested' || pickup?.status === 'confirmed');
-  let line: ReactElement;
+  const cancellable =
+    caps.canCancel && (pickup?.status === 'requested' || pickup?.status === 'confirmed');
+  let status: ReactElement;
+  let actions: ReactElement | null = null;
   if (!pickup) {
-    line = caps.canBook ? (
-      <>
-        <span className="muted-text courier-pickup-line__text">{t.notBooked}</span>
-        {bookButton(t.book)}
-      </>
-    ) : (
-      <span className="muted-text courier-pickup-line__text">{t.cannotBook}</span>
-    );
+    status = <span className="muted-text">{caps.canBook ? t.notBooked : t.cannotBook}</span>;
+    actions = caps.canBook ? bookButton(t.book) : null;
   } else if (pickup.status === 'confirmed') {
-    line = (
+    status = (
       <>
         <StatusBadge tone="success" withDot>
           {t.confirmed}
         </StatusBadge>
         <span>{when(pickup.window) ?? t.noWindowWhen}</span>
         {pickup.carrierPickupReference ? (
-          <code className="muted-text">{interpolate(t.reference, { ref: pickup.carrierPickupReference })}</code>
+          <span className="courier-pickup-line__ref">
+            {interpolate(t.reference, { ref: pickup.carrierPickupReference })}
+          </span>
         ) : null}
       </>
     );
   } else if (pickup.status === 'refused') {
-    line = (
+    status = (
       <>
         <StatusBadge tone="error" withDot>
           {t.refused}
         </StatusBadge>
-        <span className="muted-text courier-pickup-line__text">{pickup.errorMessage ?? t.refusedText}</span>
-        {caps.canBook ? bookButton(t.action.rebook) : null}
+        <span className="muted-text">{pickup.errorMessage ?? t.refusedText}</span>
       </>
     );
+    actions = caps.canBook ? bookButton(t.action.rebook) : null;
   } else if (pickup.status === 'failed') {
-    line = (
+    status = (
       <>
         <StatusBadge tone="warning" withDot>
           {t.failed}
         </StatusBadge>
-        <span className="muted-text courier-pickup-line__text">{pickup.errorMessage ?? t.failedText}</span>
-        {act('retry', t.action.retry)}
+        <span className="muted-text">{pickup.errorMessage ?? t.failedText}</span>
+      </>
+    );
+    actions = (
+      <>
         {act('cancel', t.action.abandon, 'ghost')}
+        {act('retry', t.action.retry)}
       </>
     );
   } else {
     // `requested`, and `draft` for the moment before the carrier was called.
-    line = (
+    status = (
       <>
         <StatusBadge tone="info" withDot pulse>
           {t.requested}
         </StatusBadge>
-        <span className="muted-text courier-pickup-line__text">
+        <span className="muted-text">
           {interpolate(t.requestedWhen, { when: when(pickup.window) ?? t.noWindowWhen })}
         </span>
-        {pickup.status === 'requested' ? act('refresh', t.action.refresh) : null}
+      </>
+    );
+    actions = pickup.status === 'requested' ? act('refresh', t.action.refresh) : null;
+  }
+  if (cancellable) {
+    actions = (
+      <>
+        {act('cancel', t.action.cancel, 'ghost')}
+        {actions}
       </>
     );
   }
 
-  return (
-    <div className="courier-pickup-line" data-testid="courier-pickup-line">
-      <div className="courier-pickup-line__row">
-        {line}
-        {cancellable ? act('cancel', t.action.cancel, 'ghost') : null}
+  return props.children({
+    status: (
+      <div className="courier-pickup-line" data-testid="courier-pickup-line">
+        <span className="courier-pickup-line__label">{t.label}</span>
+        {status}
       </div>
-      {action.error ? (
-        <Alert tone="error" title={t.actionFailed}>
-          {describeApiError(action.error)}
-        </Alert>
-      ) : null}
-    </div>
-  );
+    ),
+    actions,
+    error: action.error ? (
+      <Alert tone="error" title={t.actionFailed}>
+        {describeApiError(action.error)}
+      </Alert>
+    ) : null,
+  });
 }
 
 interface PickupPanelProps {
@@ -188,12 +228,13 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const proposes = props.capabilities.proposesWindows;
   const windows = usePickupWindowsQuery(
     { connectionId: props.connectionId, shipmentIds: props.shipmentIds, readyDate: day },
-    props.open && proposes,
+    props.open && proposes
   );
   const picked = windows.data?.find((w) => windowKey(w) === chosen) ?? null;
   const today = toLocalYmd(new Date());
   const description = plural(props.shipmentIds.length, t.description);
-  const canSubmit = props.shipmentIds.length > 0 && !book.isPending && (!proposes || picked !== null);
+  const canSubmit =
+    props.shipmentIds.length > 0 && !book.isPending && (!proposes || picked !== null);
 
   const submit = (): void => {
     book.mutate(
@@ -204,7 +245,7 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
         ...(proposes ? { readyDate: day } : {}),
         ...(proposes && picked ? { window: picked } : {}),
       },
-      { onSuccess: props.onBooked },
+      { onSuccess: props.onBooked }
     );
   };
 
@@ -235,7 +276,7 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
           onChange={setChosen}
           options={(windows.data ?? []).map((w) => ({
             value: windowKey(w),
-            title: w.date === day ? `${w.from}-${w.to}` : (when(w) ?? ''),
+            title: w.date === day ? `${w.from}-${w.to}` : when(w) ?? '',
           }))}
         />
         <p className="muted-text">{t.windowsHint}</p>
@@ -256,7 +297,11 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
             {t.cancel}
           </Button>
           <Button tone="primary" disabled={!canSubmit} onClick={submit}>
-            {book.isPending ? t.submitting : picked ? interpolate(t.submitWhen, { when: when(picked) ?? '' }) : t.submit}
+            {book.isPending
+              ? t.submitting
+              : picked
+                ? interpolate(t.submitWhen, { when: when(picked) ?? '' })
+                : t.submit}
           </Button>
         </div>
       }

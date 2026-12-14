@@ -26,17 +26,17 @@
   },
   "courierHandover": {
     "carrierUnknown": "Carrier not known yet",
-    "description": "Parcels with a courier label that the courier has not collected yet. One card is one carrier account.",
+    "description": "Parcels with a courier label that the courier has not collected yet. Untick the ones that stay and hand over the rest. You get the protocol straight away, and the shop is told the parcel was sent.",
     "done": {
       "badge": "Handed over",
       "badgeNothing": "Not handed over",
       "count": {
-        "one": "{n} parcel, {time}.",
-        "other": "{n} parcels, {time}."
+        "one": "Handed over {n} parcel at {time}.",
+        "other": "Handed over {n} parcels at {time}."
       },
       "download": "Download protocol",
       "downloading": "Downloading...",
-      "noProtocol": "This carrier issues no protocol. The parcels are marked as handed over.",
+      "noProtocol": "The carrier issued no protocol for these parcels.",
       "nothing": "None of the selected parcels was handed over.",
       "outcome": {
         "already-handed-over": "already handed over: {n}",
@@ -54,7 +54,22 @@
     "failedTitle": "Unable to hand the parcels over",
     "labelFrom": "from {date}",
     "loadError": "Unable to load parcels",
-    "note": "If the carrier issues a protocol, you download it here for the courier to sign. The shop the order came from is told the parcel was sent.",
+    "manifest": {
+      "cod": "Cash on delivery",
+      "noCod": "no cash on delivery",
+      "noWaybill": "no tracking number",
+      "noWeight": "no weight",
+      "order": "Order",
+      "parcels": {
+        "one": "{n} parcel",
+        "other": "{n} parcels"
+      },
+      "selectAll": "Select all",
+      "total": "Total {parcels} of {of}",
+      "unweighed": "{n} without weight",
+      "waybill": "Tracking number",
+      "weight": "Weight"
+    },
     "parcelLabel": "Parcel {order}",
     "pickup": {
       "action": {
@@ -66,12 +81,13 @@
       },
       "actionFailed": "Unable to do that",
       "book": "Book a courier",
-      "cannotBook": "This carrier account cannot book a courier from OpenLinker yet. Book it in the carrier's panel.",
-      "confirmed": "Courier booked",
-      "failed": "No answer from the carrier",
+      "cannotBook": "Book it in the carrier panel.",
+      "confirmed": "Booked",
+      "failed": "No answer",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
+      "label": "Courier",
       "noWindowWhen": "the carrier sets the time",
-      "notBooked": "No courier booked.",
+      "notBooked": "Not booked",
       "panel": {
         "address": "Pickup address",
         "addressNote": "The courier comes to the sender address from the connection.",
@@ -81,8 +97,8 @@
         "day": "Day",
         "dayToday": "Today, {day}",
         "description": {
-          "one": "The courier collects {n} parcel from this card.",
-          "other": "The courier collects {n} parcels from this card."
+          "one": "The courier collects {n} parcel.",
+          "other": "The courier collects {n} parcels."
         },
         "hours": "Hours",
         "noCancel": "You cannot cancel this booking from OpenLinker: the carrier does not allow it.",
@@ -97,9 +113,9 @@
         "windowsLoading": "Getting the hours from the carrier..."
       },
       "reference": "booking {ref}",
-      "refused": "The carrier refused",
+      "refused": "Carrier refused",
       "refusedText": "The carrier gave no reason.",
-      "requested": "Waiting for the carrier's answer",
+      "requested": "Waiting for the carrier",
       "requestedWhen": "Booking for {when}."
     },
     "readOnly": "Your role can only view shipments.",
@@ -107,12 +123,11 @@
     "submit": "Hand to courier ({n})",
     "submitting": "Handing over...",
     "title": "Hand to courier",
-    "toHandOver": "{n} to hand over",
     "today": {
       "noProtocol": "no protocol",
-      "row": {
-        "one": "{time}, {n} parcel",
-        "other": "{time}, {n} parcels"
+      "parcels": {
+        "one": "{n} parcel",
+        "other": "{n} parcels"
       },
       "title": "Handed over today"
     },

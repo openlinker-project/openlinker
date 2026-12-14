@@ -55,7 +55,7 @@
     "crumb": "Połącz Allegro"
   },
   "handoverProtocol": {
-    "note": "Allegro wystawia protokół tylko dla paczek DPD i DHL wysłanych w Allegro Standard. Pozostali przewoźnicy odbierają paczki bez protokołu."
+    "note": "Allegro wydaje protokół tylko dla paczek DPD i DHL wysłanych w Allegro Standard. Paczki z Twojej umowy z InPost, DPD, DHL albo z Furgonetki mają protokół w swoich połączeniach."
   },
   "plugin": {
     "orderReference": {

@@ -55,7 +55,7 @@
     "crumb": "Connect Allegro"
   },
   "handoverProtocol": {
-    "note": "Allegro issues a protocol only for DPD and DHL parcels sent with Allegro Standard. Other carriers take parcels without one."
+    "note": "Allegro issues a protocol only for DPD and DHL parcels sent with Allegro Standard. Parcels on your own InPost, DPD or DHL contract, or from Furgonetka, get theirs in those connections."
   },
   "plugin": {
     "orderReference": {

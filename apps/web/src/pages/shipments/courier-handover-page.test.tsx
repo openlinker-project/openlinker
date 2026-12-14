@@ -35,23 +35,36 @@ function parcel(id: string, connectionId: string, carrier: string | null): Shipm
     providerCode: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    orderSummary: { orderNumber: `#${id}`, firstItemName: `Item ${id}`, firstItemImageUrl: null, itemCount: 1 },
+    orderSummary: {
+      orderNumber: `#${id}`,
+      firstItemName: `Item ${id}`,
+      firstItemImageUrl: null,
+      itemCount: 1,
+    },
     waybillRelay: null,
   };
 }
 
-const ITEMS = [parcel('a', 'conn-allegro', 'dpd'), parcel('b', 'conn-allegro', 'dpd'), parcel('c', 'conn-allegro', 'inpost')];
+const ITEMS = [
+  parcel('a', 'conn-allegro', 'dpd'),
+  parcel('b', 'conn-allegro', 'dpd'),
+  parcel('c', 'conn-allegro', 'inpost'),
+];
 
 function renderPage(
   shipments: Record<string, unknown>,
-  options: { readOnly?: boolean } = {},
+  options: { readOnly?: boolean } = {}
 ): void {
   const apiClient = createMockApiClient({
     shipments: {
       list: vi.fn().mockResolvedValue({ items: ITEMS, total: ITEMS.length, limit: 100, offset: 0 }),
       ...shipments,
     },
-    connections: { list: vi.fn().mockResolvedValue([{ ...sampleConnection, id: 'conn-allegro', name: 'Allegro shop' }]) },
+    connections: {
+      list: vi
+        .fn()
+        .mockResolvedValue([{ ...sampleConnection, id: 'conn-allegro', name: 'Allegro shop' }]),
+    },
   });
   renderWithProviders(<CourierHandoverPage />, {
     apiClient,
@@ -77,7 +90,11 @@ function handed(ids: string[], hasProtocol: boolean): CourierHandoverResult {
       protocolContentType: hasProtocol ? 'application/pdf' : null,
       createdAt: new Date().toISOString(),
     },
-    shipments: ids.map((shipmentId) => ({ shipmentId, outcome: 'handed-over' as const, relayQueued: true })),
+    shipments: ids.map((shipmentId) => ({
+      shipmentId,
+      outcome: 'handed-over' as const,
+      relayQueued: true,
+    })),
   };
 }
 
@@ -91,7 +108,9 @@ describe('CourierHandoverPage', () => {
 
   it('should send only the ticked parcels of that card and then offer the protocol', async () => {
     const handOver = vi.fn().mockResolvedValue(handed(['a'], true));
-    const downloadHandoverProtocol = vi.fn().mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+    const downloadHandoverProtocol = vi
+      .fn()
+      .mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
     URL.createObjectURL = vi.fn(() => 'blob:protocol');
     URL.revokeObjectURL = vi.fn();
     renderPage({ handOver, downloadHandoverProtocol });
@@ -100,11 +119,29 @@ describe('CourierHandoverPage', () => {
     fireEvent.click(within(card).getByRole('checkbox', { name: 'Parcel #b' }));
     fireEvent.click(within(card).getByRole('button', { name: 'Hand to courier (1)' }));
 
-    await waitFor(() => expect(handOver).toHaveBeenCalledWith({ connectionId: 'conn-allegro', shipmentIds: ['a'] }));
+    await waitFor(() =>
+      expect(handOver).toHaveBeenCalledWith({ connectionId: 'conn-allegro', shipmentIds: ['a'] })
+    );
     const done = await within(card).findByTestId('courier-handover-done');
     expect(done).toHaveTextContent('1 parcel');
     fireEvent.click(within(done).getByRole('button', { name: 'Download protocol' }));
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
+  });
+
+  it('should show the result before the list finishes reloading', async () => {
+    // The reload after a handover drops the handed-over parcels. If the result
+    // waited for it, a card whose parcels all left would unmount first and its
+    // result and protocol would be lost.
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ items: ITEMS, total: ITEMS.length, limit: 100, offset: 0 })
+      .mockReturnValue(new Promise(() => undefined));
+    renderPage({ list, handOver: vi.fn().mockResolvedValue(handed(['a', 'b'], true)) });
+
+    const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Hand to courier (2)' }));
+
+    expect(await within(card).findByTestId('courier-handover-done')).toHaveTextContent('2 parcels');
   });
 
   it('should keep a finished card in its place when its parcels leave the list', async () => {
@@ -133,9 +170,11 @@ describe('CourierHandoverPage', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Hand to courier (1)' }));
 
     const done = await within(card).findByTestId('courier-handover-done');
-    expect(done).toHaveTextContent('This carrier issues no protocol.');
+    expect(done).toHaveTextContent('The carrier issued no protocol for these parcels.');
     expect(done).toHaveTextContent('already handed over: 1');
-    expect(within(done).queryByRole('button', { name: 'Download protocol' })).not.toBeInTheDocument();
+    expect(
+      within(done).queryByRole('button', { name: 'Download protocol' })
+    ).not.toBeInTheDocument();
   });
 
   it('should lock the controls for a role that can only view shipments', async () => {

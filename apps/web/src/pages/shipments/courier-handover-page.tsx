@@ -2,9 +2,10 @@
  * Courier Handover Page (#831)
  *
  * "Przekaż kurierowi": every parcel with a courier label the courier has not
- * collected yet, one card per carrier account (connection + carrier). A card
- * hands its ticked parcels over in one call and keeps the result, so a card
- * whose parcels all left the list still offers its protocol.
+ * collected yet, one section per carrier account (connection + carrier), laid
+ * out like the protocol the courier signs. A section hands its ticked parcels
+ * over in one call and keeps the result, so a section whose parcels all left
+ * the list still offers its protocol. Today's handovers sit in one list below.
  *
  * @module apps/web/src/pages/shipments
  */
@@ -17,6 +18,7 @@ import { interpolate, useMessages } from '../../shared/i18n';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { CourierHandoverCard } from '../../features/shipments/components/courier-handover-card';
+import { CourierHandoversToday } from '../../features/shipments/components/courier-handovers-today';
 import { getCarrierDisplayName } from '../../features/shipments/lib/carrier-tracking-url';
 import {
   groupAwaitingHandover,
@@ -43,7 +45,10 @@ export function CourierHandoverPage(): ReactElement {
   const copy = useMessages('shipments').courierHandover;
   const retryLabel = useMessages('ui').common.retry;
   const canWrite = usePermission('shipments:write');
-  const query = useShipmentsQuery({ awaitingHandover: true }, { limit: SHIPMENTS_MAX_LIMIT, offset: 0 });
+  const query = useShipmentsQuery(
+    { awaitingHandover: true },
+    { limit: SHIPMENTS_MAX_LIMIT, offset: 0 }
+  );
   const connections = useConnectionsQuery();
   const [done, setDone] = useState<ReadonlyMap<string, DoneCard>>(new Map());
   const [todaySince] = useState(startOfTodayIso);
@@ -65,14 +70,15 @@ export function CourierHandoverPage(): ReactElement {
     return [...current, ...finished].sort((a, b) => rank(a.key) - rank(b.key));
   }, [query.data, done]);
 
-  const connectionName = (id: string): string => connections.data?.find((c) => c.id === id)?.name ?? id;
+  const connectionName = (id: string): string =>
+    connections.data?.find((c) => c.id === id)?.name ?? id;
 
   let body: ReactElement;
   if (query.isLoading) {
     body = (
-      <div className="courier-handover-grid" aria-busy="true" data-testid="courier-handover-loading">
-        {[0, 1, 2].map((i) => (
-          <section key={i} className="courier-handover-card courier-handover-card--skeleton">
+      <div className="handover-manifests" aria-busy="true" data-testid="courier-handover-loading">
+        {[0, 1].map((i) => (
+          <section key={i} className="handover-manifest handover-manifest--skeleton">
             <span />
             <span />
             <span />
@@ -106,35 +112,41 @@ export function CourierHandoverPage(): ReactElement {
       />
     );
   } else {
-    const seenConnections = new Set<string>();
+    const connectionIds = [...new Set(groups.map((g) => g.connectionId))];
     body = (
       <>
-        <div className="courier-handover-grid">
-          {groups.map((group) => {
-            // The handovers list is per connection; show it once, on its first card.
-            const showToday = !seenConnections.has(group.connectionId);
-            seenConnections.add(group.connectionId);
-            return (
-              <CourierHandoverCard
-                key={group.key}
-                connectionId={group.connectionId}
-                connectionName={connectionName(group.connectionId)}
-                carrierLabel={getCarrierDisplayName(group.carrier) ?? copy.carrierUnknown}
-                shipments={group.shipments}
-                result={done.get(group.key)?.result ?? null}
-                onResult={(result) =>
-                  setDone((prev) => new Map(prev).set(handoverGroupKey(group.connectionId, group.carrier), { group, result }))
-                }
-                showToday={showToday}
-                todaySince={todaySince}
-                readOnly={!canWrite}
-              />
-            );
-          })}
+        <div className="handover-manifests">
+          {groups.map((group) => (
+            <CourierHandoverCard
+              key={group.key}
+              connectionId={group.connectionId}
+              connectionName={connectionName(group.connectionId)}
+              carrierLabel={getCarrierDisplayName(group.carrier) ?? copy.carrierUnknown}
+              shipments={group.shipments}
+              result={done.get(group.key)?.result ?? null}
+              onResult={(result) =>
+                setDone((prev) =>
+                  new Map(prev).set(handoverGroupKey(group.connectionId, group.carrier), {
+                    group,
+                    result,
+                  })
+                )
+              }
+              todaySince={todaySince}
+              readOnly={!canWrite}
+            />
+          ))}
         </div>
+        <CourierHandoversToday
+          connections={connectionIds.map((id) => ({ id, name: connectionName(id) }))}
+          since={todaySince}
+        />
         {query.data && query.data.total > query.data.items.length ? (
           <p className="muted-text">
-            {interpolate(copy.truncated, { n: String(query.data.items.length), total: String(query.data.total) })}
+            {interpolate(copy.truncated, {
+              n: String(query.data.items.length),
+              total: String(query.data.total),
+            })}
           </p>
         ) : null}
       </>

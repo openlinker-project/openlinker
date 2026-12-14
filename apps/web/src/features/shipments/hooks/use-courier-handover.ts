@@ -11,7 +11,7 @@
 import { useCallback, useState } from 'react';
 import {
   useMutation,
-  useQuery,
+  useQueries,
   useQueryClient,
   type UseMutationResult,
   type UseQueryResult,
@@ -34,19 +34,35 @@ export function useCourierHandoverMutation(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input) => apiClient.shipments.handOver(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all }),
+    // Not awaited: the caller must store the result before the refetch drops the
+    // handed-over parcels, or a card whose parcels all left unmounts first and
+    // its result (and protocol) is lost.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all });
+    },
   });
 }
 
-export function useCourierHandoversQuery(
+/** Each connection's handovers since a moment, one query per connection. */
+export function useCourierHandoversQueries(
+  connectionIds: readonly string[],
+  since: string
+): UseQueryResult<CourierHandover[]>[] {
+  const apiClient = useApiClient();
+  return useQueries({
+    queries: connectionIds.map((id) => courierHandoversQueryOptions(id, since, apiClient)),
+  });
+}
+
+function courierHandoversQueryOptions(
   connectionId: string,
   since: string,
-): UseQueryResult<CourierHandover[]> {
-  const apiClient = useApiClient();
-  return useQuery({
+  apiClient: ReturnType<typeof useApiClient>
+): { queryKey: readonly unknown[]; queryFn: () => Promise<CourierHandover[]> } {
+  return {
     queryKey: shipmentsQueryKeys.courierHandovers(connectionId, since),
     queryFn: () => apiClient.shipments.listHandovers(connectionId, since),
-  });
+  };
 }
 
 interface UseHandoverProtocolDownload {
@@ -72,7 +88,7 @@ export function useHandoverProtocolDownload(): UseHandoverProtocolDownload {
         setIsDownloading(false);
       }
     },
-    [apiClient],
+    [apiClient]
   );
   return { download, isDownloading, error };
 }

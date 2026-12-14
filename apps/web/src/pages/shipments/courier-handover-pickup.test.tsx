@@ -41,7 +41,12 @@ function parcel(id: string): Shipment {
     providerCode: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    orderSummary: { orderNumber: `#${id}`, firstItemName: `Item ${id}`, firstItemImageUrl: null, itemCount: 1 },
+    orderSummary: {
+      orderNumber: `#${id}`,
+      firstItemName: `Item ${id}`,
+      firstItemImageUrl: null,
+      itemCount: 1,
+    },
     waybillRelay: null,
   };
 }
@@ -69,15 +74,21 @@ function pickup(overrides: Partial<CourierPickup>): CourierPickup {
 function renderPage(
   caps: Partial<CourierPickupCapabilities>,
   shipments: Record<string, unknown> = {},
-  options: { readOnly?: boolean } = {},
+  options: { readOnly?: boolean } = {}
 ): void {
   const apiClient = createMockApiClient({
     shipments: {
       list: vi.fn().mockResolvedValue({ items: ITEMS, total: ITEMS.length, limit: 100, offset: 0 }),
-      pickupCapabilities: vi.fn().mockResolvedValue({ canBook: true, proposesWindows: true, canCancel: false, ...caps }),
+      pickupCapabilities: vi
+        .fn()
+        .mockResolvedValue({ canBook: true, proposesWindows: true, canCancel: false, ...caps }),
       ...shipments,
     },
-    connections: { list: vi.fn().mockResolvedValue([{ ...sampleConnection, id: 'conn-allegro', name: 'Allegro shop' }]) },
+    connections: {
+      list: vi
+        .fn()
+        .mockResolvedValue([{ ...sampleConnection, id: 'conn-allegro', name: 'Allegro shop' }]),
+    },
   });
   renderWithProviders(<CourierHandoverPage />, {
     apiClient,
@@ -93,9 +104,11 @@ function renderPage(
   });
 }
 
+/** The handover section once its "Kurier" line is in: the status sits under the title, its buttons beside the primary one. */
 async function pickupLine(): Promise<HTMLElement> {
   const card = await screen.findByRole('region', { name: CARD });
-  return within(card).findByTestId('courier-pickup-line');
+  await within(card).findByTestId('courier-pickup-line');
+  return card;
 }
 
 describe('CourierHandoverPage courier pickup', () => {
@@ -104,9 +117,11 @@ describe('CourierHandoverPage courier pickup', () => {
       Promise.resolve([
         { date: input.readyDate, from: '10:00', to: '14:00' },
         { date: input.readyDate, from: '14:00', to: '18:00' },
-      ]),
+      ])
     );
-    const bookPickup = vi.fn<(input: BookCourierPickupInput) => Promise<CourierPickup>>().mockResolvedValue(pickup({}));
+    const bookPickup = vi
+      .fn<(input: BookCourierPickupInput) => Promise<CourierPickup>>()
+      .mockResolvedValue(pickup({}));
     renderPage({}, { listPickupWindows, bookPickup });
 
     const card = await screen.findByRole('region', { name: CARD });
@@ -132,7 +147,9 @@ describe('CourierHandoverPage courier pickup', () => {
     const bookPickup = vi.fn().mockResolvedValue(pickup({ window: null }));
     renderPage({ proposesWindows: false }, { listPickupWindows, bookPickup });
 
-    fireEvent.click(await within(await pickupLine()).findByRole('button', { name: 'Book a courier' }));
+    fireEvent.click(
+      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+    );
     const panel = await screen.findByRole('dialog');
     expect(panel).toHaveTextContent('The carrier sets the pickup time after the booking.');
     // No day to choose: the carrier takes no date either.
@@ -148,10 +165,13 @@ describe('CourierHandoverPage courier pickup', () => {
 
   it('should show a waiting booking, ask the carrier again and offer to cancel it', async () => {
     const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'confirmed' }));
-    renderPage({ canCancel: true }, { listPickups: vi.fn().mockResolvedValue([pickup({})]), pickupAction });
+    renderPage(
+      { canCancel: true },
+      { listPickups: vi.fn().mockResolvedValue([pickup({})]), pickupAction }
+    );
 
     const line = await pickupLine();
-    expect(await within(line).findByText("Waiting for the carrier's answer")).toBeInTheDocument();
+    expect(await within(line).findByText('Waiting for the carrier')).toBeInTheDocument();
     expect(within(line).getByRole('button', { name: 'Cancel the courier' })).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'refresh'));
@@ -160,20 +180,32 @@ describe('CourierHandoverPage courier pickup', () => {
   it('should show a confirmed booking with its reference and no cancel when the carrier cannot cancel', async () => {
     renderPage(
       {},
-      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'confirmed', carrierPickupReference: '4471882' })]) },
+      {
+        listPickups: vi
+          .fn()
+          .mockResolvedValue([pickup({ status: 'confirmed', carrierPickupReference: '4471882' })]),
+      }
     );
 
     const line = await pickupLine();
-    expect(await within(line).findByText('Courier booked')).toBeInTheDocument();
+    expect(await within(line).findByText('Booked')).toBeInTheDocument();
     expect(line).toHaveTextContent('12:00-16:00');
     expect(line).toHaveTextContent('booking 4471882');
-    expect(within(line).queryByRole('button', { name: 'Cancel the courier' })).not.toBeInTheDocument();
+    expect(
+      within(line).queryByRole('button', { name: 'Cancel the courier' })
+    ).not.toBeInTheDocument();
   });
 
   it('should show the carrier refusal and book again from it', async () => {
     renderPage(
       {},
-      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'refused', errorMessage: 'No courier at 12:00-16:00' })]) },
+      {
+        listPickups: vi
+          .fn()
+          .mockResolvedValue([
+            pickup({ status: 'refused', errorMessage: 'No courier at 12:00-16:00' }),
+          ]),
+      }
     );
 
     const line = await pickupLine();
@@ -184,10 +216,13 @@ describe('CourierHandoverPage courier pickup', () => {
 
   it('should send a failed booking again or abandon it', async () => {
     const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'requested' }));
-    renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]), pickupAction });
+    renderPage(
+      {},
+      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]), pickupAction }
+    );
 
     const line = await pickupLine();
-    expect(await within(line).findByText('No answer from the carrier')).toBeInTheDocument();
+    expect(await within(line).findByText('No answer')).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Send again' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'retry'));
     fireEvent.click(within(line).getByRole('button', { name: 'Abandon' }));
@@ -198,12 +233,18 @@ describe('CourierHandoverPage courier pickup', () => {
     renderPage({ canBook: false });
 
     const line = await pickupLine();
-    expect(line).toHaveTextContent('This carrier account cannot book a courier from OpenLinker yet.');
-    expect(within(line).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent(
+      'Book it in the carrier panel.'
+    );
+    expect(within(line).queryByRole('button', { name: 'Book a courier' })).not.toBeInTheDocument();
   });
 
   it('should lock the pickup actions for a role that can only view shipments', async () => {
-    renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]) }, { readOnly: true });
+    renderPage(
+      {},
+      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]) },
+      { readOnly: true }
+    );
 
     const line = await pickupLine();
     expect(await within(line).findByRole('button', { name: 'Send again' })).toBeDisabled();
@@ -213,6 +254,8 @@ describe('CourierHandoverPage courier pickup', () => {
   it('should lock booking for a role that can only view shipments', async () => {
     renderPage({}, {}, { readOnly: true });
 
-    expect(await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })).toBeDisabled();
+    expect(
+      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+    ).toBeDisabled();
   });
 });
