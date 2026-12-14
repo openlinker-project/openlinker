@@ -1,0 +1,175 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '../../shared/api/api-error';
+import { PermissionValues } from '../../shared/auth/session.types';
+import {
+  createAuthenticatedSessionAdapter,
+  createMockApiClient,
+  renderWithProviders,
+} from '../../test/test-utils';
+import { cumulativeRevenue, localDay } from './start-page.lib';
+import { StartPage } from './start-page';
+
+type Overrides = Parameters<typeof createMockApiClient>[0];
+
+const quietTrust = {
+  generatedAt: '2026-12-14T10:00:00.000Z',
+  worstStatus: 'fresh',
+  connections: [
+    {
+      connectionId: 'conn-1',
+      connectionName: 'Sklep główny',
+      platformType: 'allegro',
+      connectionStatus: 'active',
+      status: 'fresh',
+      lastPollAt: new Date(Date.now() - 60_000).toISOString(),
+      lastOrderIngestedAt: new Date(Date.now() - 120_000).toISOString(),
+      connectionCreatedAt: '2026-01-01T00:00:00.000Z',
+      earliestOrderDate: null,
+      expectedIntervalMs: null,
+      staleAfterMs: null,
+    },
+  ],
+};
+
+function client(overrides: Overrides = {}): ReturnType<typeof createMockApiClient> {
+  return createMockApiClient({
+    ...overrides,
+    analyticsTrust: { getTrust: vi.fn().mockResolvedValue(quietTrust), ...overrides.analyticsTrust },
+    automations: {
+      listAll: vi.fn().mockResolvedValue({ items: [], droppedCount: 0, envelopeUnreadable: false }),
+      ...overrides.automations,
+    },
+    customers: { count: vi.fn().mockResolvedValue({ total: 3 }), ...overrides.customers },
+    listings: {
+      count: vi.fn().mockResolvedValue({
+        total: 12,
+        lifecycleCounts: { Active: 12, Invalid: 0, Draft: 0, Ended: 0, Unsynced: 0 },
+      }),
+      ...overrides.listings,
+    },
+    products: { count: vi.fn().mockResolvedValue({ total: 40 }), ...overrides.products },
+  } as Overrides);
+}
+
+function busyOverrides(): Overrides {
+  return {
+    orders: {
+      pipelineSummary: vi.fn().mockResolvedValue({
+        new: 12,
+        toPack: 17,
+        packed: 6,
+        shipped: 31,
+        delivered: 24,
+        failed: 2,
+        dueToday: 4,
+      }),
+    },
+    analyticsTrust: {
+      getTrust: vi.fn().mockResolvedValue({
+        ...quietTrust,
+        connections: [{ ...quietTrust.connections[0], connectionStatus: 'needs_reauth' }],
+      }),
+    },
+    syncJobs: { list: vi.fn().mockResolvedValue({ items: [], total: 3, limit: 1, offset: 0 }) },
+  } as Overrides;
+}
+
+describe('StartPage', () => {
+  it('should show the order flow, its problems and the urgent count when there is work', async () => {
+    renderWithProviders(<StartPage />, { apiClient: client(busyOverrides()), sessionAdapter: createAuthenticatedSessionAdapter() });
+
+    const pack = await screen.findByRole('link', { name: 'Pack 17' });
+    expect(pack).toHaveAttribute('href', '/bench');
+    expect(screen.getByRole('link', { name: '2 did not reach the shop' })).toHaveAttribute('href', '/orders/failed');
+    expect(screen.getByRole('link', { name: '4 due to ship today' })).toHaveAttribute('href', '/orders/dispatch-risk');
+    expect(screen.getByText(/92 orders by/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/connections/conn-1');
+    expect(screen.getByRole('link', { name: 'Check 3' })).toHaveAttribute('href', '/jobs-logs?status=dead');
+    // failed orders, one broken connection, dead jobs are urgent; the deadline is a warning
+    expect(await screen.findByText(/4 things to do, 3 urgent\./)).toBeInTheDocument();
+  });
+
+  it('should say nothing is waiting and show no problem links when everything is done', async () => {
+    renderWithProviders(<StartPage />, { apiClient: client(), sessionAdapter: createAuthenticatedSessionAdapter() });
+
+    expect(await screen.findByText(/Nothing is waiting\./)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /did not reach the shop/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Sign in again/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('All passed')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '40 products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('should show a retry instead of a zero when a tile read fails, and recover on retry', async () => {
+    const count = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('boom', 500, null))
+      .mockResolvedValue({ total: 40 });
+    renderWithProviders(<StartPage />, {
+      apiClient: client({ products: { count } } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const catalog = (await screen.findByRole('link', { name: 'Catalogue and offers' })).closest('section');
+    if (!catalog) throw new Error('catalogue tile missing');
+    expect(await within(catalog).findByText('Could not load this.')).toBeInTheDocument();
+    expect(within(catalog).queryByText(/^0/)).not.toBeInTheDocument();
+
+    await userEvent.click(within(catalog).getByRole('button', { name: 'Try again' }));
+    expect(await within(catalog).findByRole('link', { name: '40 products' })).toBeInTheDocument();
+  });
+
+  it('should replace the page with the first steps on a new install', async () => {
+    renderWithProviders(<StartPage />, {
+      apiClient: client({ connections: { list: vi.fn().mockResolvedValue([]) } } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByRole('heading', { name: 'First steps' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Choose a shop' })).toHaveAttribute('href', '/adapters');
+    expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/settings/sales-documents');
+    expect(screen.getByText(/4 steps left before the first order/)).toBeInTheDocument();
+    expect(screen.queryByText("Today's orders")).not.toBeInTheDocument();
+  });
+
+  it('should hide the automations tile and write buttons from a viewer', async () => {
+    const viewerPermissions = PermissionValues.filter((p) => p.endsWith(':read') && p !== 'automations:read');
+    renderWithProviders(<StartPage />, {
+      apiClient: client(busyOverrides()),
+      sessionAdapter: createAuthenticatedSessionAdapter({
+        id: 'viewer',
+        username: 'viewer',
+        email: null,
+        role: 'viewer',
+        permissions: viewerPermissions,
+      }),
+    });
+
+    expect(await screen.findByRole('link', { name: '2 did not reach the shop' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Needs signing in')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Automations' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in again' })).not.toBeInTheDocument();
+  });
+});
+
+describe('cumulativeRevenue', () => {
+  it('should sum UTC-hour buckets into the local day and stop at the given moment', () => {
+    const day = localDay(new Date(2026, 11, 14, 15, 30));
+    const hour = (h: number): string => new Date(day.start.getTime() + h * 3_600_000).toISOString();
+    const trend = [
+      { hour: new Date(day.start.getTime() - 3_600_000).toISOString(), revenue: 999, orderCount: 1 },
+      { hour: hour(1), revenue: 100, orderCount: 1 },
+      { hour: hour(3), revenue: 50, orderCount: 1 },
+      { hour: hour(16), revenue: 70, orderCount: 1 },
+    ];
+    const series = cumulativeRevenue(trend, day, new Date(day.start.getTime() + 15.5 * 3_600_000));
+    expect(series.points).toHaveLength(16);
+    expect(series.points[0]).toBe(0);
+    expect(series.points[1]).toBe(100);
+    expect(series.points[15]).toBe(150);
+  });
+});

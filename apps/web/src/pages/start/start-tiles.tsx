@@ -1,0 +1,299 @@
+/**
+ * Start page area tiles (#4553)
+ *
+ * Connections and sync, sales, catalogue and offers, automations. Each tile
+ * owns its reads (shared with the page through the query cache) and renders
+ * its own skeleton and retry.
+ *
+ * @module pages/start
+ */
+import { useMemo, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
+
+import type { useAnalyticsTrustQuery } from '../../features/analytics';
+import { useSalesAnalyticsQuery } from '../../features/analytics';
+import { useAllAutomationRulesQuery } from '../../features/automation';
+import type { Connection } from '../../features/connections';
+import type { useListingsCountQuery } from '../../features/listings';
+import { useListingChannelCounts } from '../../features/listings';
+import { resolvePlatformShortLabel } from '../../features/mappings';
+import { useProductsCountQuery } from '../../features/products';
+import { usePromotionsQuery } from '../../features/promotions';
+import type { useSyncJobsQuery } from '../../features/sync-jobs';
+import { usePermission } from '../../shared/auth/use-permission';
+import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
+import { usePlatforms } from '../../shared/plugins';
+import { cumulativeRevenue, localDay, seriesTotal, utcDaysCovering, type CumulativeSeries } from './start-page.lib';
+import { liveConnections, StartTile, tileState } from './start-tile';
+
+type TrustQuery = ReturnType<typeof useAnalyticsTrustQuery>;
+type JobsQuery = ReturnType<typeof useSyncJobsQuery>;
+type ListingsCountQuery = ReturnType<typeof useListingsCountQuery>;
+type ConnectionsQuery = { data?: Connection[]; isError: boolean; isPending: boolean; refetch: () => unknown };
+
+/* ---------- Połączenia i synchronizacja ---------- */
+
+export function ConnectionsTile({ trust, deadJobs }: { trust: TrustQuery; deadJobs: JobsQuery }): ReactElement {
+  const copy = useMessages('start').connections;
+  const format = useFormat();
+  const platforms = usePlatforms();
+  const canReauth = usePermission('connections:write');
+  const rows = (trust.data?.connections ?? []).filter((c) => c.connectionStatus !== 'archived');
+  const dead = deadJobs.data?.total ?? 0;
+
+  return (
+    <StartTile
+      className="start-conn-tile"
+      title={copy.title}
+      titleTo="/connections"
+      headingId="start-conn-title"
+      state={tileState(trust, deadJobs)}
+      onRetry={() => {
+        if (trust.isError) void trust.refetch();
+        if (deadJobs.isError) void deadJobs.refetch();
+      }}
+    >
+      <ul className="start-conns">
+        {rows.length === 0 ? <li className="start-conn start-quiet">{copy.empty}</li> : null}
+        {rows.map((row) => {
+          const broken = row.connectionStatus === 'needs_reauth' || row.connectionStatus === 'error';
+          const seen = row.lastOrderIngestedAt ?? row.lastPollAt;
+          const detail =
+            row.connectionStatus === 'disabled'
+              ? copy.disabled
+              : row.lastOrderIngestedAt
+                ? interpolate(copy.ordersAgo, { when: format.relativeTime(row.lastOrderIngestedAt) })
+                : seen
+                  ? interpolate(copy.checkedAgo, { when: format.relativeTime(seen) })
+                  : copy.noOrdersYet;
+          return (
+            <li key={row.connectionId} className="start-conn" data-tone={broken ? 'error' : undefined}>
+              <span className="start-conn__name">
+                {row.connectionName}
+                <span className="start-conn__kind">{resolvePlatformShortLabel(platforms, row.platformType)}</span>
+              </span>
+              {broken && canReauth ? (
+                <Link to={`/connections/${row.connectionId}`} className="button button--primary button--sm">
+                  {copy.reauth}
+                </Link>
+              ) : (
+                <span className="start-quiet">{broken ? copy.needsSignIn : detail}</span>
+              )}
+            </li>
+          );
+        })}
+        <li className="start-conn" data-tone={dead > 0 ? 'error' : undefined}>
+          <span className="start-conn__name">
+            {copy.jobs}
+            <span className="start-conn__kind">{copy.jobsKind}</span>
+          </span>
+          {dead > 0 ? (
+            <Link to="/jobs-logs?status=dead" className="button button--secondary button--sm">
+              {interpolate(copy.jobsCheck, { n: format.number(dead) })}
+            </Link>
+          ) : (
+            <span className="start-quiet">{copy.jobsAllPassed}</span>
+          )}
+        </li>
+      </ul>
+    </StartTile>
+  );
+}
+
+/* ---------- Sprzedaż ---------- */
+
+const CHART_WIDTH = 320;
+const CHART_HEIGHT = 96;
+
+function SalesChart({ today, lastWeek, label }: { today: CumulativeSeries; lastWeek: CumulativeSeries; label: string }): ReactElement {
+  const max = Math.max(seriesTotal(lastWeek), seriesTotal(today), 1);
+  const span = Math.max(today.hours, lastWeek.hours) - 1;
+  const x = (i: number): number => (i / span) * CHART_WIDTH;
+  const y = (v: number): number => CHART_HEIGHT - 4 - (v / max) * (CHART_HEIGHT - 12);
+  const line = (points: number[]): string => points.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const last = today.points.length - 1;
+  return (
+    <svg className="start-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="img" aria-label={label}>
+      <polyline className="start-chart__last" points={line(lastWeek.points)} />
+      <polyline className="start-chart__today" points={line(today.points)} />
+      {last >= 0 ? <circle className="start-chart__now" cx={x(last)} cy={y(today.points[last])} r="3.5" /> : null}
+    </svg>
+  );
+}
+
+export function SalesTile({ now }: { now: Date }): ReactElement {
+  const copy = useMessages('start').sales;
+  const format = useFormat();
+  const { bcp47 } = useLocale();
+  const today = useMemo(() => localDay(now), [now]);
+  const weekAgo = useMemo(() => localDay(now, 7), [now]);
+  const todayQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(today), granularity: 'hour' });
+  const weekAgoQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(weekAgo), granularity: 'hour' });
+
+  const todaySeries = cumulativeRevenue(todayQuery.data?.headline.hourlyTrend ?? [], today, now);
+  const weekAgoSeries = cumulativeRevenue(weekAgoQuery.data?.headline.hourlyTrend ?? [], weekAgo);
+  const atThisTime = cumulativeRevenue(
+    weekAgoQuery.data?.headline.hourlyTrend ?? [],
+    weekAgo,
+    new Date(weekAgo.start.getTime() + (now.getTime() - today.start.getTime())),
+  );
+  const currency = todayQuery.data?.headline.currency ?? weekAgoQuery.data?.headline.currency ?? undefined;
+  const todayAmount = format.money(seriesTotal(todaySeries), currency);
+  const lastWeekAmount = format.money(seriesTotal(atThisTime), currency);
+  const weekday = now.toLocaleDateString(bcp47, { weekday: 'long' });
+
+  return (
+    <StartTile
+      className="start-sales-tile"
+      title={copy.title}
+      titleTo="/analytics"
+      headingId="start-sales-title"
+      state={tileState(todayQuery, weekAgoQuery)}
+      onRetry={() => {
+        if (todayQuery.isError) void todayQuery.refetch();
+        if (weekAgoQuery.isError) void weekAgoQuery.refetch();
+      }}
+    >
+      <div className="start-sales">
+        <div className="start-sales__fig">
+          <span className="start-big">{todayAmount}</span>
+          <span className="start-quiet">{interpolate(copy.lastWeek, { amount: lastWeekAmount })}</span>
+        </div>
+        <SalesChart
+          today={todaySeries}
+          lastWeek={weekAgoSeries}
+          label={interpolate(copy.chartLabel, {
+            today: todayAmount,
+            time: format.time(now.toISOString()),
+            lastWeek: lastWeekAmount,
+          })}
+        />
+        <div className="start-legend" aria-hidden="true">
+          <span>
+            <i className="start-legend__today" />
+            {copy.legendToday}
+          </span>
+          <span>
+            <i className="start-legend__last" />
+            {interpolate(copy.legendLastWeek, { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1) })}
+          </span>
+        </div>
+      </div>
+    </StartTile>
+  );
+}
+
+/* ---------- Katalog i oferty ---------- */
+
+export function CatalogTile({ listings, connections }: { listings: ListingsCountQuery; connections: ConnectionsQuery }): ReactElement {
+  const copy = useMessages('start').catalog;
+  const plural = usePlural();
+  const format = useFormat();
+  const products = useProductsCountQuery();
+  const bundles = useProductsCountQuery({ bundles: 'only' });
+  const promotions = usePromotionsQuery();
+  const channelIds = useMemo(
+    () =>
+      liveConnections(connections.data ?? [])
+        .filter((c) => c.enabledCapabilities.includes('OfferManager'))
+        .map((c) => c.id),
+    [connections.data],
+  );
+  const channelCounts = useListingChannelCounts({}, channelIds);
+  const counts = [...channelCounts.values()];
+  // A channel count still loading or failed leaves the number of channels unknown, so it is left out rather than guessed.
+  const channels = connections.data && counts.every((n) => n !== undefined) ? counts.filter((n) => (n ?? 0) > 0).length : null;
+
+  const total = listings.data?.total ?? 0;
+  const invalid = listings.data?.lifecycleCounts?.Invalid ?? 0;
+  const activePromotions = (promotions.data ?? []).filter((p) => p.status === 'active').length;
+  const queries = [listings, products, bundles, promotions];
+
+  return (
+    <StartTile
+      className="start-cat-tile"
+      title={copy.title}
+      titleTo="/listings"
+      headingId="start-cat-title"
+      state={tileState(...queries)}
+      onRetry={() => {
+        for (const q of queries) if (q.isError) void q.refetch();
+      }}
+    >
+      <div className="start-figure">
+        <span className="start-big">{format.number(total)}</span>
+        <span className="start-quiet">
+          {channels !== null && channels > 0
+            ? plural(total, copy.offersIn, { channels: plural(channels, copy.channels) })
+            : plural(total, copy.offers)}
+        </span>
+      </div>
+      <ul className="start-links">
+        {invalid > 0 ? (
+          <li>
+            <Link to="/listings?tab=invalid" className="start-tonelink" data-tone="warning">
+              {plural(invalid, copy.invalid)}
+            </Link>
+          </li>
+        ) : null}
+        <li>
+          <Link to="/products" className="start-link">
+            {plural(products.data?.total ?? 0, copy.products)}
+          </Link>
+        </li>
+        <li>
+          <Link to="/products?bundles=only" className="start-link">
+            {plural(bundles.data?.total ?? 0, copy.bundles)}
+          </Link>
+        </li>
+        <li>
+          <Link to="/promotions" className="start-link">
+            {plural(activePromotions, copy.promotions)}
+          </Link>
+        </li>
+      </ul>
+    </StartTile>
+  );
+}
+
+/* ---------- Automatyzacje ---------- */
+
+export function AutomationsTile(): ReactElement | null {
+  const canRead = usePermission('automations:read');
+  return canRead ? <AutomationsTileBody /> : null;
+}
+
+function AutomationsTileBody(): ReactElement {
+  const copy = useMessages('start').automations;
+  const plural = usePlural();
+  const format = useFormat();
+  const rules = useAllAutomationRulesQuery();
+  const items = rules.data?.items ?? [];
+  const enabled = items.filter((rule) => rule.isActive).length;
+  const latest = items
+    .filter((rule) => rule.lastRun !== null)
+    .sort((a, b) => Date.parse(b.lastRun?.firedAt ?? '') - Date.parse(a.lastRun?.firedAt ?? ''))[0];
+  // An unreadable envelope reads as zero rules, which would be a false claim.
+  const state = rules.data?.envelopeUnreadable ? 'error' : tileState(rules);
+
+  return (
+    <StartTile
+      className="start-auto-tile"
+      title={copy.title}
+      titleTo="/automations"
+      headingId="start-auto-title"
+      state={state}
+      onRetry={() => void rules.refetch()}
+    >
+      <div className="start-figure">
+        <span className="start-big">{format.number(enabled)}</span>
+        <span className="start-quiet">{plural(enabled, copy.enabled)}</span>
+      </div>
+      <p className="start-quiet start-card__line">
+        {latest?.lastRun
+          ? interpolate(copy.lastRun, { name: latest.name, when: format.relativeTime(latest.lastRun.firedAt) })
+          : copy.neverRan}
+      </p>
+    </StartTile>
+  );
+}

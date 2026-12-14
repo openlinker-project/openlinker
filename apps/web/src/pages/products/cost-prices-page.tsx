@@ -468,7 +468,7 @@ export function CostPricesPage(): ReactElement {
               }
               action={
                 <>
-                  <Link className="button button--secondary" to="/">
+                  <Link className="button button--secondary" to="/analytics">
                     {copy.doneEmpty.openMargin}
                   </Link>{' '}
                   {unsoldMissing !== null && unsoldMissing > 0 ? (

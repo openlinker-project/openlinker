@@ -17,11 +17,6 @@ import { isCrumbHandle } from '../nav-registry.types';
 import { benchRoute } from './bench.route';
 import { buildCoreChildren } from './root.route';
 
-// `/` renders the analytics page and `/analytics` redirects to it until #4553
-// gives `/` a start page of its own; the shared route carries the Analytics
-// crumb, which is right for the page it renders.
-const PENDING_START_PAGE = new Set(['/', '/analytics']);
-
 const routes: RouteObject[] = [...buildCoreChildren(true), benchRoute];
 
 /** The route an absolute path lands on: static segments match exactly, `:param` any one. */
@@ -46,7 +41,7 @@ function resolve(candidates: RouteObject[], segments: string[]): RouteObject | u
 }
 
 describe('nav breadcrumb groups', () => {
-  const leaves = baseNavLeaves().filter(({ item }) => !PENDING_START_PAGE.has(item.to));
+  const leaves = baseNavLeaves();
 
   it('covers the sidebar', () => {
     expect(leaves.length).toBeGreaterThan(20);
