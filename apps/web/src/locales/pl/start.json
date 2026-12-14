@@ -58,18 +58,18 @@
   "connections": {
     "checkedAgo": "Sprawdzone {when}",
     "disabled": "Wyłączone",
-    "empty": "Żadne połączenie nie pobiera jeszcze zamówień.",
     "jobs": "Zadania w tle",
     "jobsAllPassed": "Wszystkie przeszły",
     "jobsCheck": "Sprawdź {n}",
     "jobsKind": "synchronizacja",
     "needsSignIn": "Wymaga logowania",
-    "noOrdersYet": "Jeszcze bez zamówień",
     "ordersAgo": "Zamówienia {when}",
     "reauth": "Zaloguj ponownie",
-    "title": "Połączenia i synchronizacja"
+    "title": "Połączenia i synchronizacja",
+    "working": "Działa"
   },
   "description": {
+    "asOf": "stan na {time}",
     "clear": "{date}. Nic nie czeka.",
     "date": "{date}.",
     "setup": {

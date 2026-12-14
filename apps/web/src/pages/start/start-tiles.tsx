@@ -11,7 +11,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { useAnalyticsTrustQuery } from '../../features/analytics';
-import { useSalesAnalyticsQuery } from '../../features/analytics';
+import { useAnalyticsSettingsQuery, useSalesAnalyticsQuery } from '../../features/analytics';
 import { useAllAutomationRulesQuery } from '../../features/automation';
 import type { Connection } from '../../features/connections';
 import type { useListingsCountQuery } from '../../features/listings';
@@ -32,7 +32,7 @@ import {
   utcDaysCovering,
   type CumulativeSeries,
 } from './start-page.lib';
-import { liveConnections, StartTile, tileState } from './start-tile';
+import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
 
 type TrustQuery = ReturnType<typeof useAnalyticsTrustQuery>;
 type JobsQuery = ReturnType<typeof useSyncJobsQuery>;
@@ -41,12 +41,22 @@ type ConnectionsQuery = { data?: Connection[]; isError: boolean; isPending: bool
 
 /* ---------- Połączenia i synchronizacja ---------- */
 
-export function ConnectionsTile({ trust, deadJobs }: { trust: TrustQuery; deadJobs: JobsQuery }): ReactElement {
+export function ConnectionsTile({
+  connections,
+  trust,
+  deadJobs,
+}: {
+  connections: ConnectionsQuery;
+  trust: TrustQuery;
+  deadJobs: JobsQuery;
+}): ReactElement {
   const copy = useMessages('start').connections;
   const format = useFormat();
   const platforms = usePlatforms();
   const canReauth = usePermission('connections:write');
-  const rows = (trust.data?.connections ?? []).filter((c) => c.connectionStatus !== 'archived');
+  const rows = liveConnections(connections.data ?? []);
+  // The trust read covers order sources only; it adds the last import or poll time where it has one.
+  const seenById = new Map((trust.data?.connections ?? []).map((c) => [c.connectionId, c]));
   const dead = deadJobs.data?.total ?? 0;
 
   return (
@@ -55,33 +65,34 @@ export function ConnectionsTile({ trust, deadJobs }: { trust: TrustQuery; deadJo
       title={copy.title}
       titleTo="/connections"
       headingId="start-conn-title"
-      state={tileState(trust, deadJobs)}
+      state={tileState(connections, trust, deadJobs)}
       onRetry={() => {
+        if (connections.isError) void connections.refetch();
         if (trust.isError) void trust.refetch();
         if (deadJobs.isError) void deadJobs.refetch();
       }}
     >
       <ul className="start-conns">
-        {rows.length === 0 ? <li className="start-conn start-quiet">{copy.empty}</li> : null}
         {rows.map((row) => {
-          const broken = row.connectionStatus === 'needs_reauth' || row.connectionStatus === 'error';
-          const seen = row.lastOrderIngestedAt ?? row.lastPollAt;
+          const broken = isBrokenConnection(row);
+          const trustRow = seenById.get(row.id);
+          const lastPoll = trustRow?.lastPollAt;
           const detail =
-            row.connectionStatus === 'disabled'
+            row.status === 'disabled'
               ? copy.disabled
-              : row.lastOrderIngestedAt
-                ? interpolate(copy.ordersAgo, { when: format.relativeTime(row.lastOrderIngestedAt) })
-                : seen
-                  ? interpolate(copy.checkedAgo, { when: format.relativeTime(seen) })
-                  : copy.noOrdersYet;
+              : trustRow?.lastOrderIngestedAt
+                ? interpolate(copy.ordersAgo, { when: format.relativeTime(trustRow.lastOrderIngestedAt) })
+                : lastPoll
+                  ? interpolate(copy.checkedAgo, { when: format.relativeTime(lastPoll) })
+                  : copy.working;
           return (
-            <li key={row.connectionId} className="start-conn" data-tone={broken ? 'error' : undefined}>
+            <li key={row.id} className="start-conn" data-tone={broken ? 'error' : undefined}>
               <span className="start-conn__name">
-                {row.connectionName}
+                {row.name}
                 <span className="start-conn__kind">{resolvePlatformShortLabel(platforms, row.platformType)}</span>
               </span>
               {broken && canReauth ? (
-                <Link to={`/connections/${row.connectionId}`} className="button button--primary button--sm">
+                <Link to={`/connections/${row.id}`} className="button button--primary button--sm">
                   {copy.reauth}
                 </Link>
               ) : (
@@ -164,7 +175,11 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
     weekAgo,
     new Date(weekAgo.start.getTime() + elapsedMs),
   );
-  const currency = todayQuery.data?.headline.currency ?? weekAgoQuery.data?.headline.currency ?? undefined;
+  const settings = useAnalyticsSettingsQuery();
+  // Both reads name no currency when no stamped order falls in their window; the
+  // system reporting currency (the settings' default rung) is what they would have named.
+  const reportingCurrency = settings.data?.displayCurrencySource === 'default' ? settings.data.displayCurrency : undefined;
+  const currency = todayQuery.data?.headline.currency ?? weekAgoQuery.data?.headline.currency ?? reportingCurrency;
   const todayAmount = format.money(seriesTotal(todaySeries), currency);
   const lastWeekAmount = format.money(atThisTime, currency);
   const weekday = now.toLocaleDateString(bcp47, { weekday: 'long' });

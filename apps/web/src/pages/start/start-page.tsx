@@ -26,7 +26,7 @@ import { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
 import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
 import { capitalize, localDay, localWeekStart } from './start-page.lib';
-import { liveConnections, StartTile, tileState } from './start-tile';
+import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
 import { AutomationsTile, CatalogTile, ConnectionsTile, SalesTile } from './start-tiles';
 import { useNow } from './use-now';
 import './start-page.css';
@@ -39,7 +39,9 @@ export function StartPage(): ReactElement {
   // Keyed on the local day, so the windows move at midnight and stay put in between.
   const dayStart = localDay(now).start.getTime();
   const today = useMemo(() => localDay(new Date(dayStart)), [dayStart]);
-  const dateText = capitalize(now.toLocaleDateString(bcp47, { weekday: 'long', day: 'numeric', month: 'long' }));
+  const format = useFormat();
+  const day = capitalize(now.toLocaleDateString(bcp47, { weekday: 'long', day: 'numeric', month: 'long' }));
+  const dateText = `${day}, ${interpolate(copy.description.asOf, { time: format.time(now.toISOString()) })}`;
 
   const connections = useConnectionsQuery();
   const pipeline = useOrderPipelineSummaryQuery({ from: today.start.toISOString(), to: today.end.toISOString() });
@@ -54,10 +56,8 @@ export function StartPage(): ReactElement {
   let description = interpolate(copy.description.date, { date: dateText });
   if (fresh) {
     description = plural(SETUP_STEPS.length - 1, copy.description.setup, { date: dateText });
-  } else if (pipeline.isSuccess && trust.isSuccess && deadJobs.isSuccess && listings.isSuccess) {
-    const brokenConnections = trust.data.connections.filter(
-      (c) => c.connectionStatus === 'needs_reauth' || c.connectionStatus === 'error',
-    ).length;
+  } else if (connections.isSuccess && pipeline.isSuccess && deadJobs.isSuccess && listings.isSuccess) {
+    const brokenConnections = liveConnections(connections.data).filter(isBrokenConnection).length;
     const urgent = (pipeline.data.failed > 0 ? 1 : 0) + brokenConnections + (deadJobs.data.total > 0 ? 1 : 0);
     const warnings = (pipeline.data.dueToday > 0 ? 1 : 0) + ((listings.data.lifecycleCounts?.Invalid ?? 0) > 0 ? 1 : 0);
     const tasks = urgent + warnings;
@@ -79,7 +79,7 @@ export function StartPage(): ReactElement {
       ) : (
         <div className="start-page">
           <OrdersCard pipeline={pipeline} now={now} />
-          <ConnectionsTile trust={trust} deadJobs={deadJobs} />
+          <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
           <SalesTile now={now} />
           <CatalogTile listings={listings} connections={connections} />
           <AutomationsTile />
