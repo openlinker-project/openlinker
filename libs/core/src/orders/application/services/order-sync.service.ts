@@ -81,6 +81,7 @@ import { IOrderHoldService } from '../interfaces/order-hold.service.interface';
 import {
   INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
   MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
+  buildUnroutedSaleWorkId,
   POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
   type IInventorySaleDecrementService,
   type IMasterAbsorbedReservationService,
@@ -894,7 +895,7 @@ export class OrderSyncService implements IOrderSyncService {
     try {
       const result = await this.saleDecrements.decrementForWork({
         orderId: request.order.id,
-        workId: `${kind}:${connectionId}`,
+        workId: buildUnroutedSaleWorkId(kind, connectionId),
         orderSourceConnectionId: request.sourceConnectionId,
         bundleLineOwners: [connectionId],
         onlyOwnerConnectionId: connectionId,

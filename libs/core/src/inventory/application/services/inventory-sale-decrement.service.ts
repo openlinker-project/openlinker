@@ -93,6 +93,7 @@ import {
   buildSaleDecrementIdempotencyKey,
   buildUnresolvedSaleDecrementKey,
   deriveSaleDecrementAttention,
+  isUnroutedSaleWorkId,
   resolveSaleDecrementOwner,
   saleDecrementPositionLockKey,
   SALE_DECREMENT_POSITION_LOCK_TTL_MS,
@@ -115,6 +116,14 @@ import type {
 
 /** An owner's adapter, or the reason it could not be built. */
 type AdapterResolution = { readonly adapter: InventoryMasterPort } | { readonly error: string };
+
+/** A row in one of these states took (or may have taken) the units out of the master. */
+const LOWERED_STATUSES: readonly InventorySaleDecrement['status'][] = [
+  'applied',
+  'deduplicated',
+  'pending',
+  'in_doubt',
+];
 
 @Injectable()
 export class InventorySaleDecrementService implements IInventorySaleDecrementService {
@@ -144,6 +153,22 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     // One adapter per owner per run: a two-master basket builds two, never one
     // per line.
     const adapters = new Map<string, Promise<AdapterResolution>>();
+    // An order can be lowered once while unrouted (OMS off: the storefront or
+    // a mirror destination) and later routed (OMS switched on, a re-route),
+    // or the other way round. Each path keys its own rows, so each must see
+    // what the OTHER already took out, or the same sale is lowered twice.
+    const crossPath = new Map<string, InventorySaleDecrement>();
+    const unrouted = isUnroutedSaleWorkId(input.workId);
+    for (const row of await this.decrements.findByOrderId(input.orderId)) {
+      if (
+        row.ownerConnectionId !== null &&
+        row.idempotencyKey.startsWith('sale:') &&
+        isUnroutedSaleWorkId(row.workId) !== unrouted &&
+        LOWERED_STATUSES.includes(row.status)
+      ) {
+        crossPath.set(`${row.ownerConnectionId}|${row.orderLineId}`, row);
+      }
+    }
     const outcomes: SaleDecrementLineOutcome[] = [];
     const holdCloseFailedLineIds: string[] = [];
 
@@ -159,7 +184,14 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
         );
         continue;
       }
-      const outcome = await this.decrementLine(input, line, positions, adapters, holdCloseFailedLineIds);
+      const outcome = await this.decrementLine(
+        input,
+        line,
+        positions,
+        adapters,
+        holdCloseFailedLineIds,
+        crossPath
+      );
       if (outcome !== null) {
         outcomes.push(outcome);
       }
@@ -187,7 +219,8 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     line: SaleDecrementLineInput,
     positions: readonly InventoryOwnerPosition[],
     adapters: Map<string, Promise<AdapterResolution>>,
-    holdCloseFailedLineIds: string[]
+    holdCloseFailedLineIds: string[],
+    crossPath: ReadonlyMap<string, InventorySaleDecrement>
   ): Promise<SaleDecrementLineOutcome | null> {
     const resolution = resolveSaleDecrementOwner(positions, {
       productId: line.productId,
@@ -227,6 +260,22 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
       owner,
       buildSaleDecrementIdempotencyKey(owner, input.workId, line.orderLineId)
     );
+
+    const loweredElsewhere = crossPath.get(`${owner}|${line.orderLineId}`);
+    if (loweredElsewhere !== undefined) {
+      await this.decrements.recordUnclaimed(ref, {
+        status: 'skipped',
+        reason: 'order-in-owner',
+        detail: isUnroutedSaleWorkId(loweredElsewhere.workId)
+          ? 'already lowered for this order before it was routed'
+          : 'already lowered for this order by its routed fulfilment work',
+      });
+      const row = await this.decrements.findByKey(ref.idempotencyKey);
+      if (!(await this.consumeHoldIfSettled(input.orderId, line.orderLineId, row))) {
+        holdCloseFailedLineIds.push(line.orderLineId);
+      }
+      return this.reportRow(line, row, false);
+    }
 
     const ownerIsSource = owner === input.orderSourceConnectionId;
     const bundleLineOwner = (input.bundleLineOwners ?? [input.orderSourceConnectionId]).includes(owner);

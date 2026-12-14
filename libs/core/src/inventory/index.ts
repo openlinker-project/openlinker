@@ -260,6 +260,8 @@ export {
   buildSaleDecrementIdempotencyKey,
   buildUnresolvedSaleDecrementKey,
   buildSaleReversalIdempotencyKey,
+  buildUnroutedSaleWorkId,
+  isUnroutedSaleWorkId,
   deriveSaleDecrementAttention,
   resolveSaleDecrementOwner,
   saleDecrementPositionLockKey,

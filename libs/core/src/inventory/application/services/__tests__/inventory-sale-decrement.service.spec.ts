@@ -488,6 +488,44 @@ describe('InventorySaleDecrementService', () => {
       expect(repository.rows.size).toBe(0);
     });
 
+    it('should not lower again in the routed work what the unrouted storefront path already lowered', async () => {
+      await service.decrementForWork(
+        input({ workId: 'storefront:conn-shop', orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+      shop().adjustInventory.mockClear();
+
+      const result = await service.decrementForWork(
+        input({ workId: 'w-routed', orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should not lower again on the unrouted path what a routed work already lowered', async () => {
+      await service.decrementForWork(input({ workId: 'w-routed', lines: [componentLine] }));
+      shop().adjustInventory.mockClear();
+
+      const result = await service.decrementForWork(
+        input({
+          workId: 'mirror:conn-shop',
+          bundleLineOwners: ['conn-shop'],
+          onlyOwnerConnectionId: 'conn-shop',
+          lines: [componentLine],
+        })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should still lower a line split across two routed works', async () => {
+      await service.decrementForWork(input({ workId: 'w-a', lines: [componentLine] }));
+      await service.decrementForWork(input({ workId: 'w-b', lines: [componentLine] }));
+
+      expect(shop().adjustInventory).toHaveBeenCalledTimes(2);
+    });
+
     it('should not ask the shop about a component of an order from another channel', async () => {
       const result = await service.decrementForWork(input({ lines: [componentLine] }));
 
