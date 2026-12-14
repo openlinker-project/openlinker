@@ -51,6 +51,7 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
           windowDate: input.window?.date ?? null,
           windowFrom: input.window?.from ?? null,
           windowTo: input.window?.to ?? null,
+          readyDate: input.readyDate,
           providerCommandId: null,
           providerPickupId: null,
           carrierPickupReference: null,
@@ -148,6 +149,7 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
           row.createdByUserId,
           row.createdAt,
           row.updatedAt,
+          row.readyDate,
         ),
     );
   }

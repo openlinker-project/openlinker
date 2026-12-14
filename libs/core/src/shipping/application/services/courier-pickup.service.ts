@@ -110,8 +110,10 @@ export class CourierPickupService implements ICourierPickupService {
     if (!isPickupScheduler(adapter)) {
       throw new PickupSchedulingNotSupportedException(input.connectionId);
     }
-    if (isPickupWindowProposer(adapter) && input.window === null) {
-      throw new InvalidPickupBatchException('this carrier needs a pickup window to be chosen');
+    // A carrier that proposes windows may still take a day alone when it gave
+    // none for it (InPost on Allegro); with neither there is nothing to ask for.
+    if (isPickupWindowProposer(adapter) && input.window === null && input.readyDate === null) {
+      throw new InvalidPickupBatchException('this carrier needs a pickup window or a day to be chosen');
     }
 
     const pickup = await this.pickups.create({
@@ -120,6 +122,7 @@ export class CourierPickupService implements ICourierPickupService {
       carrier: batch.carrier,
       shipmentIds: batch.shipments.map((s) => s.id),
       window: input.window,
+      readyDate: input.window ? null : input.readyDate,
       createdByUserId: input.actorUserId,
       createdAt: new Date(),
     });
@@ -134,7 +137,7 @@ export class CourierPickupService implements ICourierPickupService {
     if (!isPickupScheduler(adapter)) {
       throw new PickupSchedulingNotSupportedException(pickup.connectionId);
     }
-    return this.callCarrier(adapter, pickup, batch, pickup.window, null, ['failed']);
+    return this.callCarrier(adapter, pickup, batch, pickup.window, pickup.readyDate, ['failed']);
   }
 
   async refreshStatus(pickupId: string): Promise<CourierPickup> {

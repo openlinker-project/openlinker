@@ -16,6 +16,8 @@ export interface CreateCourierPickupInput {
   carrier: string | null;
   shipmentIds: readonly string[];
   window: PickupWindow | null;
+  /** `YYYY-MM-DD` asked for; null when the carrier picks the day. */
+  readyDate: string | null;
   createdByUserId: string | null;
   createdAt: Date;
 }

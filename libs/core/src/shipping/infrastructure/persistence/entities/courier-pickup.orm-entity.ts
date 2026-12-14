@@ -36,6 +36,9 @@ export class CourierPickupOrmEntity {
   windowTo!: string | null;
 
   @Column({ type: 'text', nullable: true })
+  readyDate!: string | null;
+
+  @Column({ type: 'text', nullable: true })
   providerCommandId!: string | null;
 
   @Column({ type: 'text', nullable: true })

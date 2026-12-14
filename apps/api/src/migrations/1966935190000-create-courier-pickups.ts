@@ -22,6 +22,7 @@ export class CreateCourierPickups1966935190000 implements MigrationInterface {
         "windowDate" text,
         "windowFrom" text,
         "windowTo" text,
+        "readyDate" text,
         "providerCommandId" text,
         "providerPickupId" text,
         "carrierPickupReference" text,

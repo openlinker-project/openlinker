@@ -41,7 +41,7 @@ class InMemoryPickups implements CourierPickupRepositoryPort {
   create(input: CreateCourierPickupInput): Promise<CourierPickup> {
     const pickup = new CourierPickup(
       input.id, input.connectionId, input.carrier, 'draft', input.shipmentIds, input.window,
-      null, null, null, null, null, input.createdByUserId, input.createdAt, input.createdAt,
+      null, null, null, null, null, input.createdByUserId, input.createdAt, input.createdAt, input.readyDate,
     );
     this.rows.set(input.id, pickup);
     return Promise.resolve(pickup);
@@ -65,7 +65,7 @@ class InMemoryPickups implements CourierPickupRepositoryPort {
         patch.carrierPickupReference !== undefined ? patch.carrierPickupReference : row.carrierPickupReference,
         patch.providerCode !== undefined ? patch.providerCode : row.providerCode,
         patch.errorMessage !== undefined ? patch.errorMessage : row.errorMessage,
-        row.createdByUserId, row.createdAt, new Date(),
+        row.createdByUserId, row.createdAt, new Date(), row.readyDate,
       ),
     );
     return Promise.resolve(true);
@@ -161,9 +161,29 @@ describe('CourierPickupService', () => {
     expect([...pickups.rows.values()][0]?.status).toBe('failed');
   });
 
-  it('should refuse a booking without a window on a carrier that proposes windows', async () => {
+  it('should refuse a booking with neither a window nor a day on a carrier that proposes windows', async () => {
     await expect(book(null)).rejects.toBeInstanceOf(InvalidPickupBatchException);
     expect(pickups.rows.size).toBe(0);
+  });
+
+  it('should book the day alone on a carrier that proposes windows but gave none for it', async () => {
+    const booked = await service.book({
+      connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null,
+    });
+
+    expect(booked.status).toBe('confirmed');
+    expect(adapter.bookPickup).toHaveBeenCalledWith(expect.objectContaining({ window: null, readyDate: '2026-12-16' }));
+  });
+
+  it('should ask for the same day when a day-only booking is sent again', async () => {
+    adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('allegro', 'api.http-503', 'down'));
+    const failed = await service.book({
+      connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null,
+    });
+
+    await service.retry(failed.id);
+
+    expect(adapter.bookPickup).toHaveBeenLastCalledWith(expect.objectContaining({ window: null, readyDate: '2026-12-16' }));
   });
 
   it('should book without a window on a carrier that picks the time itself', async () => {

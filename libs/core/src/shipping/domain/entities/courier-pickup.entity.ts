@@ -27,5 +27,10 @@ export class CourierPickup {
     public readonly createdByUserId: string | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    /**
+     * The day asked for when no window was chosen (a carrier that takes the
+     * day alone, like InPost on Allegro); kept so a retry asks for the same day.
+     */
+    public readonly readyDate: string | null = null,
   ) {}
 }
