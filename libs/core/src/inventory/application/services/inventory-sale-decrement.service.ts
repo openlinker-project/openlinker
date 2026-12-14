@@ -66,7 +66,11 @@ import {
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
-import { MasterProductNotFoundError } from '@openlinker/core/products';
+import {
+  BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
+  type IBundleMasterSyncService,
+  MasterProductNotFoundError,
+} from '@openlinker/core/products';
 import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { isRequestNotSentError } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
@@ -128,7 +132,9 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     @Inject(SYNC_LOCK_TOKEN)
     private readonly syncLock: SyncLockPort,
     @Inject(RESERVATION_SERVICE_TOKEN)
-    private readonly reservations: IReservationService
+    private readonly reservations: IReservationService,
+    @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
+    private readonly bundleMasters: IBundleMasterSyncService
   ) {}
 
   async decrementForWork(input: DecrementForWorkInput): Promise<DecrementForWorkResult> {
@@ -216,7 +222,24 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     );
 
     const ownerIsSource = owner === input.orderSourceConnectionId;
-    if (ownerIsSource || input.ownersHoldingOrder?.includes(owner)) {
+    const ownerHasOrder = ownerIsSource || input.ownersHoldingOrder?.includes(owner) === true;
+    let ownerLoweredLine = ownerHasOrder;
+    if (ownerHasOrder && line.bundleProductId !== undefined) {
+      // The shop sold the BUNDLE product. It took this component out only when
+      // it composes the bundle itself; a composition known only to OpenLinker
+      // left the component untouched there, so it is lowered here.
+      try {
+        ownerLoweredLine = await this.bundleMasters.isNativeBundleInMaster(line.bundleProductId, owner);
+      } catch (error) {
+        await this.decrements.recordUnclaimed(ref, {
+          status: 'retryable',
+          reason: 'adapter-unresolved',
+          detail: `could not read whether the shop composes bundle ${line.bundleProductId}: ${error instanceof Error ? error.message : String(error)}`,
+        });
+        return this.reportRow(line, await this.decrements.findByKey(ref.idempotencyKey), false);
+      }
+    }
+    if (ownerLoweredLine) {
       await this.decrements.recordUnclaimed(ref, {
         status: 'skipped',
         reason: ownerIsSource ? 'source-is-owner' : 'order-in-owner',

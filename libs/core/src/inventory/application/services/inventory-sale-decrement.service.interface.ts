@@ -33,6 +33,13 @@ export interface SaleDecrementLineInput {
    * free unit from a sold one. The decrement itself is identical.
    */
   readonly movementReason?: 'sale' | 'gift';
+  /**
+   * Set on a COMPONENT line of a bundle expanded by OpenLinker: the bundle's own
+   * product. A storefront sale of that bundle lowered the bundle product in the
+   * shop, not this component, so the source-is-owner skip applies only when the
+   * shop itself composes the bundle natively (it then took the components out).
+   */
+  readonly bundleProductId?: string;
 }
 
 export interface DecrementForWorkInput {
