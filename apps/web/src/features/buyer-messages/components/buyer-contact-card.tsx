@@ -423,9 +423,12 @@ function pickThread(threads: BuyerThread[]): BuyerThread | null {
 function MessageTypes({
   contact,
   channel,
+  panel,
 }: {
   contact: OrderBuyerContact;
   channel: string;
+  /** Where the channel keeps the messages it does not pass on. */
+  panel: string;
 }): ReactElement {
   const copy = useCopy();
   const { canWrite } = useCanWrite();
@@ -436,7 +439,10 @@ function MessageTypes({
   const send = useSendOrderMessageTypeMutation(contact.internalOrderId);
   const types = contact.messageTypes ?? [];
   const t = types.find((x) => x.id === typeId);
-  const ready = Boolean(t) && (!t?.needsCoverageDates || (start !== '' && end !== ''));
+  // OpenLinker sends no files to the channel, so a type that needs one is sent in the channel's panel.
+  const needsFile = (t?.files?.minCount ?? 0) > 0;
+  const ready = Boolean(t) && !needsFile && (!t?.needsCoverageDates || (start !== '' && end !== ''));
+  const typeName = (id: string): string => (copy.messageTypeNames as Record<string, string>)[id] ?? id;
   if (types.length === 0)
     return <p className="bm-quiet bm-small">{interpolate(copy.noMessageTypes, { channel })}</p>;
   return (
@@ -453,7 +459,7 @@ function MessageTypes({
         <option value="">{interpolate(copy.messageTypePlaceholder, { channel })}</option>
         {types.map((x) => (
           <option key={x.id} value={x.id}>
-            {x.id}
+            {typeName(x.id)}
           </option>
         ))}
       </Select>
@@ -490,6 +496,9 @@ function MessageTypes({
               />
             </label>
           </div>
+        )}
+        {needsFile && (
+          <p className="bm-quiet bm-small">{interpolate(copy.messageTypeNeedsFile, { panel })}</p>
         )}
         {!t && (
           <p className="bm-quiet bm-small">{interpolate(copy.messageTypeHint, { channel })}</p>
@@ -742,7 +751,7 @@ export function BuyerContactCard({
           {contact.failedParts.includes('messageTypes') ? (
             <p className="bm-error">{interpolate(copy.loadFailed, { channel })}</p>
           ) : (
-            <MessageTypes contact={contact} channel={channel} />
+            <MessageTypes contact={contact} channel={channel} panel={caps.messagesPanelName ?? channel} />
           )}
         </>
       ) : caps.reply === 'customer-note' ? (
