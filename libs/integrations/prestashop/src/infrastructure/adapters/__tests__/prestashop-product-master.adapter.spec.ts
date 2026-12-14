@@ -1343,6 +1343,22 @@ describe('PrestashopProductMasterAdapter', () => {
         );
       });
 
+      it('should create a product the storefront can put in a cart', async () => {
+        mockHttpClient.listResources = jest.fn().mockResolvedValue([]);
+        mockHttpClient.createResource = jest.fn().mockResolvedValue({ id: '77' });
+        const built = creator(1);
+        jest.spyOn(built, 'getProduct').mockResolvedValue({ id: 'ol_product_x' } as never);
+
+        await built.createProduct(input);
+
+        const calls = (mockHttpClient.createResource as jest.Mock).mock.calls as unknown[][];
+        expect(calls[0][1]).toMatchObject({
+          available_for_order: '1',
+          show_price: '1',
+          minimal_quantity: '1',
+        });
+      });
+
       it('should adopt the product that already carries the SKU instead of creating a second', async () => {
         mockHttpClient.listResources = jest.fn().mockResolvedValue([{ id: 5, reference: 'SET-1' }]);
         mockHttpClient.createResource = jest.fn();
