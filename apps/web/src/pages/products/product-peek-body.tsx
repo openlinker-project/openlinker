@@ -18,7 +18,7 @@ import { usePlatforms } from '../../shared/plugins';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
 import {
-  computeProductMargin,
+  resolveProductMargin,
   deriveStockStatus,
   STOCK_STATUS_BADGE_TONE,
   STOCK_STATUS_LABEL,
@@ -88,18 +88,8 @@ export function ProductPeekBody({ product }: { product: Product }): ReactElement
   const stockStatus = deriveStockStatus(sellable ?? 0);
 
   const taxRate = product.taxRate ?? variants[0]?.taxRate ?? null;
-  const currency = product.currency ?? undefined;
-  // Like the product page: a margin only when every variant carries one cost in the price currency.
-  const recorded = (costsQuery.data ?? []).filter((row) => row.netUnitCost !== null);
-  const amounts = new Set(recorded.map((row) => Number(row.netUnitCost)));
-  const costCurrencies = new Set(recorded.map((row) => row.costCurrency ?? product.currency));
-  const oneCost =
-    variants.length > 0 &&
-    recorded.length === variants.length &&
-    amounts.size === 1 &&
-    costCurrencies.size === 1 &&
-    (product.currency === null || [...costCurrencies][0] === product.currency);
-  const margin = oneCost ? computeProductMargin(product.price, taxRate, [...amounts][0] ?? null) : null;
+  // The same rule as the product page: one cost for every variant, in the price currency.
+  const margin = resolveProductMargin(product, variants, costsQuery.data ?? []);
 
   const connectionOf = (id: string): Connection | undefined => (connectionsQuery.data ?? []).find((c) => c.id === id);
   const refresh = useRefreshOfferPublicationStatusMutation(product.id);
@@ -154,7 +144,7 @@ export function ProductPeekBody({ product }: { product: Product }): ReactElement
             <dd className="tabular">
               {margin !== null ? (
                 <>
-                  {format.money(margin.amount, currency)}{' '}
+                  {format.money(margin.amount, margin.currency ?? undefined)}{' '}
                   <span className="product-peek-muted">({margin.percent}%)</span>
                 </>
               ) : (

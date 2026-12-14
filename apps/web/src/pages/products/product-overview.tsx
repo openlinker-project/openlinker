@@ -43,7 +43,7 @@ import { useVariantListingsQueries } from '../../features/listings';
 import type { OfferLifecycle } from '../../features/listings';
 import { ProductUsedInBundles } from '../../features/bundles/components/product-used-in-bundles';
 import {
-  computeProductMargin,
+  resolveProductMargin,
   useSetVariantCostMutation,
   useVariantCostsQuery,
 } from '../../features/products';
@@ -126,11 +126,9 @@ const COST_AMOUNT_RE = /^\d{1,8}(\.\d{1,2})?$/;
 function PriceMarginLine({
   product,
   variants,
-  taxRate,
 }: {
   product: Product;
   variants: readonly ProductVariant[];
-  taxRate: string | null;
 }): ReactElement | null {
   const copy = useMessages('products');
   const overview = copy.productDetailPage.overview;
@@ -197,7 +195,7 @@ function PriceMarginLine({
                 id="product-cost-input"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0,00"
+                placeholder={format.number(0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 value={draft}
                 aria-invalid={invalid ? true : undefined}
                 data-testid="product-cost-input"
@@ -232,21 +230,13 @@ function PriceMarginLine({
     );
   }
 
-  const amounts = new Set(recorded.map((row) => Number(row.netUnitCost)));
-  const costCurrencies = new Set(recorded.map((row) => row.costCurrency ?? currency));
-  const [onlyAmount] = [...amounts];
-  const [onlyCurrency] = [...costCurrencies];
-  const oneCostForAll =
-    recorded.length === variants.length && amounts.size === 1 && costCurrencies.size === 1;
-  // A cost in another currency than the price cannot be taken off it without a rate.
-  if (!oneCostForAll || (currency !== null && onlyCurrency !== currency)) return null;
-  const margin = computeProductMargin(product.price, taxRate, onlyAmount ?? null);
+  const margin = resolveProductMargin(product, variants, rows);
   if (margin === null) return null;
   return (
     <span className="pm-kpi__s pm-kpi__margin" data-testid="product-margin">
       {overview.marginLabel}{' '}
       <b className="mono tabular">
-        {format.money(margin.amount, currency ?? onlyCurrency ?? undefined)}
+        {format.money(margin.amount, margin.currency ?? undefined)}
       </b>
       <span className="mono tabular"> · {margin.percent}%</span>
     </span>
@@ -327,7 +317,7 @@ export function ProductOverview(props: ProductOverviewProps): ReactElement {
                   ? interpolate(copy.overview.vatSub, { rate: taxRate })
                   : copy.overview.noVatRate}
               </span>
-              <PriceMarginLine product={product} variants={variants} taxRate={taxRate} />
+              <PriceMarginLine product={product} variants={variants} />
             </div>
             <div className="pm-kpi">
               <span className="pm-kpi__l">{copy.kpis.listings}</span>
