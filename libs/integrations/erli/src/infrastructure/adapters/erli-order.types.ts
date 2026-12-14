@@ -126,6 +126,12 @@ export interface ErliOrder {
   /** Order grand total in INTEGER minor units (grosze). */
   totalPrice: number;
   comment?: string;
+  /**
+   * The buyer's returns (#3608): each with a reason code (`resign`, `itemDamaged`
+   * ...) and an optional comment. No id and no status: Erli reports only what
+   * the buyer filed.
+   */
+  returns?: ErliOrderReturn[];
   /** Status in the seller's own system (informational). */
   sellerStatus?: string;
   /** ISO-ish timestamps; created/updated fall back to ingestion time. */
@@ -133,4 +139,11 @@ export interface ErliOrder {
   updated?: string;
   /** When the buyer placed the order on Erli; omitted when absent. */
   purchasedAt?: string;
+}
+
+/** A buyer's return on an Erli order, as `GET /orders/{id}` carries it (#3608). */
+export interface ErliOrderReturn {
+  reason?: string;
+  comment?: string;
+  created?: string;
 }

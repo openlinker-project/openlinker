@@ -1045,3 +1045,34 @@ describe('ErliOrderSourceAdapter', () => {
     });
   });
 });
+
+describe('ErliOrderSourceAdapter - return comments (#3608)', () => {
+  it('should read the buyer comment and reason of each return', async () => {
+    const client = makeClient();
+    client.get.mockResolvedValue(
+      ok(
+        buildErliOrder({
+          returns: [
+            { reason: 'itemDamaged', comment: ' Pęknięta obudowa ', created: '2026-12-01T10:00:00Z' },
+            { reason: 'resign' },
+          ],
+        })
+      )
+    );
+    const comments = await new ErliOrderSourceAdapter(CONNECTION_ID, client).getBuyerReturnComments({
+      externalOrderId: 'order-1',
+    });
+    expect(comments).toEqual([
+      { text: 'Pęknięta obudowa', reason: 'itemDamaged', createdAt: '2026-12-01T10:00:00Z' },
+      { text: '', reason: 'resign', createdAt: null },
+    ]);
+  });
+
+  it('should answer no comments for an order without returns', async () => {
+    const client = makeClient();
+    client.get.mockResolvedValue(ok(buildErliOrder()));
+    await expect(
+      new ErliOrderSourceAdapter(CONNECTION_ID, client).getBuyerReturnComments({ externalOrderId: 'order-1' })
+    ).resolves.toEqual([]);
+  });
+});

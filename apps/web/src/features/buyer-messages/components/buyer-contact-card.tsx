@@ -772,12 +772,10 @@ export function BuyerContactCard({
         <div key={`${c.createdAt ?? ''}-${i}`} className="bm-quote">
           <span className="bm-eyebrow">
             {copy.returnComment}
-            {c.reason ? ` · ${c.reason}` : ''}
+            {c.reason ? ` · ${(copy.returnReasons as Record<string, string>)[c.reason] ?? c.reason}` : ''}
           </span>
-          <p lang="und">{c.text}</p>
-          {c.createdAt && (
-            <span className="bm-quiet bm-small tabular">{format.dateTime(c.createdAt)}</span>
-          )}
+          {c.text !== '' && <p lang="und">{c.text}</p>}
+          {c.createdAt && <span className="bm-quiet bm-small tabular">{format.dateTime(c.createdAt)}</span>}
         </div>
       ))}
     </section>
