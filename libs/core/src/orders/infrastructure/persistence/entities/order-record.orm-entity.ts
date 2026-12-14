@@ -484,6 +484,14 @@ export class OrderRecordOrmEntity {
   buyerNoteReadByUserId!: string | null;
 
   /**
+   * Unread buyer-message threads on this order (#3608). Denormalised; sole
+   * writer `setUnreadBuyerMessages`, called by the buyer-messages service.
+   * Never part of the ingestion upsert or `toOrm`.
+   */
+  @Column({ type: 'integer', default: 0 })
+  unreadBuyerMessages!: number;
+
+  /**
    * When a real note text replaced a different stored one (N-22). Set only by
    * the ingestion upsert's CASE clause; excluded from `toOrm`.
    */
