@@ -445,6 +445,49 @@ describe('InventorySaleDecrementService', () => {
       expect(result.retryableLineIds).toEqual(['line-1~c:ol_variant_1']);
     });
 
+    it('should lower a component in the destination the order was mirrored into (OMS off)', async () => {
+      const result = await service.decrementForWork(
+        input({
+          workId: 'mirror:conn-shop',
+          bundleLineOwners: ['conn-shop'],
+          onlyOwnerConnectionId: 'conn-shop',
+          lines: [componentLine],
+        })
+      );
+
+      expect(bundleMasters.isNativeBundleInMaster).toHaveBeenCalledWith('ol_product_bundle', 'conn-shop');
+      expect(result.lines[0]).toMatchObject({ status: 'applied' });
+    });
+
+    it('should keep the plain skip for a holder that is not a bundle-line owner (the mirror lowered it)', async () => {
+      const result = await service.decrementForWork(
+        input({ ownersHoldingOrder: ['conn-shop'], lines: [componentLine] })
+      );
+
+      expect(bundleMasters.isNativeBundleInMaster).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should keep an earlier decision instead of asking the shop again', async () => {
+      await service.decrementForWork(input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] }));
+      bundleMasters.isNativeBundleInMaster.mockClear();
+
+      await service.decrementForWork(input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] }));
+
+      expect(bundleMasters.isNativeBundleInMaster).not.toHaveBeenCalled();
+      expect(shop().adjustInventory).toHaveBeenCalledTimes(1);
+    });
+
+    it('should touch no line another connection owns when restricted to one owner', async () => {
+      const result = await service.decrementForWork(
+        input({ onlyOwnerConnectionId: 'conn-other', lines: [componentLine] })
+      );
+
+      expect(result.lines).toEqual([]);
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(repository.rows.size).toBe(0);
+    });
+
     it('should not ask the shop about a component of an order from another channel', async () => {
       const result = await service.decrementForWork(input({ lines: [componentLine] }));
 

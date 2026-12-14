@@ -79,10 +79,13 @@ import { ORDER_CREATE_LOCK_TTL_MS, orderCreateLockKey } from './order-create-loc
 import { IOrderRecordService } from '../interfaces/order-record.service.interface';
 import { IOrderHoldService } from '../interfaces/order-hold.service.interface';
 import {
+  INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
   MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
   POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
+  type IInventorySaleDecrementService,
   type IMasterAbsorbedReservationService,
   type IPostSaleInventoryRefreshService,
+  type SaleDecrementLineInput,
 } from '@openlinker/core/inventory';
 import { ORDER_HOLD_SERVICE_TOKEN, ORDER_RECORD_SERVICE_TOKEN } from '../../orders.tokens';
 
@@ -128,7 +131,9 @@ export class OrderSyncService implements IOrderSyncService {
     @Inject(MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN)
     private readonly masterAbsorbedReservations: IMasterAbsorbedReservationService,
     @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
-    private readonly retryClassifierRegistry: IRetryClassifierRegistry
+    private readonly retryClassifierRegistry: IRetryClassifierRegistry,
+    @Inject(INVENTORY_SALE_DECREMENT_SERVICE_TOKEN)
+    private readonly saleDecrements: IInventorySaleDecrementService
   ) {}
 
   async syncOrder(request: OrderSyncRequest): Promise<OrderSyncResult[]> {
@@ -143,6 +148,11 @@ export class OrderSyncService implements IOrderSyncService {
     this.logger.log(
       `Syncing order ${order.id} from source connection ${sourceConnectionId}${sourceEventId ? ` (event: ${sourceEventId})` : ''}`
     );
+
+    // A storefront that sold a bundle lowered the bundle product, never the
+    // components OpenLinker composed it from. First, and whatever the fan-out
+    // does next: an order with no destination still sold the units.
+    await this.lowerBundleComponents(request, sourceConnectionId, 'storefront');
 
     const requestedDestinations = request.destinationConnectionIds;
     const { destinations, unresolvedRequestedIds } = await this.resolveDestinations(
@@ -519,6 +529,9 @@ export class OrderSyncService implements IOrderSyncService {
     // Runs BEFORE the post-sale refresh is enqueued, so that refresh - whose
     // `setInventory` propagates the master's lowered number - can only ever
     // read an ATP where the absorbed hold is already gone.
+    // Before the absorbed-hold consume: a component the shop did NOT lower must
+    // move from its hold to the master in one step, not be released first.
+    await this.lowerBundleComponentsAtDestinations(request, settled);
     await this.consumeHoldsAbsorbedByDestinations(order, settled, physicalProductIds);
 
     // Best-effort post-sale close of the "it sold, so re-read the master and
@@ -837,6 +850,77 @@ export class OrderSyncService implements IOrderSyncService {
             `${error instanceof Error ? error.message : String(error)}`
         );
       }
+    }
+  }
+
+  /**
+   * Lower, in a destination that is also their product master, the components
+   * of a bundle whose composition only OpenLinker knows (OMS off; a routed
+   * order never reaches this service, its work does the same through #3453).
+   *
+   * The destination received the order with the BUNDLE line, so it lowered the
+   * bundle product and left the components untouched; their holds would then be
+   * consumed as "absorbed" and the components over-promised for good. The same
+   * sale decrement a routed order uses (#3453) lowers them instead: per-line
+   * claim before the write, never sent twice, hold consumed after, mirror and
+   * propagation. Keyed `mirror:{destination}`, so a re-ingestion replays and a
+   * failed line heals on the next one. A bundle the destination composes
+   * natively is skipped by the decrement itself (it took the components out).
+   *
+   * Best-effort, like the absorbed-hold consume beside it: the create is done.
+   */
+  private async lowerBundleComponentsAtDestinations(
+    request: OrderSyncRequest,
+    settled: ReadonlyArray<PromiseSettledResult<SettledDestination>>
+  ): Promise<void> {
+    for (const outcome of settled) {
+      if (outcome.status !== 'fulfilled' || !outcome.value.lowersStock) continue;
+      await this.lowerBundleComponents(request, outcome.value.connectionId, 'mirror');
+    }
+  }
+
+  /**
+   * One sale decrement for the bundle components `connectionId` owns, keyed
+   * `{kind}:{connectionId}` so a re-ingestion replays it instead of lowering
+   * twice. Never throws: the order is already taken.
+   */
+  private async lowerBundleComponents(
+    request: OrderSyncRequest,
+    connectionId: string,
+    kind: 'storefront' | 'mirror'
+  ): Promise<void> {
+    const lines = bundleComponentLines(request);
+    if (lines.length === 0) return;
+    try {
+      const result = await this.saleDecrements.decrementForWork({
+        orderId: request.order.id,
+        workId: `${kind}:${connectionId}`,
+        orderSourceConnectionId: request.sourceConnectionId,
+        bundleLineOwners: [connectionId],
+        onlyOwnerConnectionId: connectionId,
+        locationId: null,
+        lines,
+      });
+      if (result.lines.length === 0) return;
+      if (result.retryableLineIds.length > 0 || result.holdCloseFailedLineIds.length > 0) {
+        this.logger.warn(
+          `Bundle components of order ${request.order.id} not fully lowered in ${connectionId}: ` +
+            `retryable=[${result.retryableLineIds.join(',')}] ` +
+            `holdCloseFailed=[${result.holdCloseFailedLineIds.join(',')}]; the next re-ingestion retries`
+        );
+      }
+      await this.orderRecordService.markOmsAttention(
+        request.order.id,
+        'sale-decrement',
+        result.attention.kind === 'none'
+          ? { kind: 'none' }
+          : { kind: 'blocked', reason: 'stock-decrement-blocked', detail: result.attention.detail }
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not lower bundle components of order ${request.order.id} in ${connectionId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 
@@ -1267,4 +1351,28 @@ export class OrderSyncService implements IOrderSyncService {
     this.logger.warn(`Unknown order status: ${status}, defaulting to 'pending'`);
     return 'pending';
   }
+}
+
+/**
+ * The component lines of bundles OpenLinker expanded: a physical line whose
+ * parent is a commercial line of ANOTHER product. A multipack of the same
+ * product is the shop's own line and stays out.
+ */
+function bundleComponentLines(request: OrderSyncRequest): SaleDecrementLineInput[] {
+  const parents = new Map(request.order.items.map((item) => [item.id, item]));
+  const lines: SaleDecrementLineInput[] = [];
+  for (const item of request.physicalItems ?? []) {
+    if (item.parentLineId === undefined || item.quantity <= 0 || isUnmatchedProductId(item.productId)) continue;
+    const parent = parents.get(item.parentLineId);
+    if (parent === undefined || parent.productId === item.productId) continue;
+    lines.push({
+      orderLineId: item.id,
+      productId: item.productId,
+      productVariantId: item.variantId ?? null,
+      quantity: item.quantity,
+      bundleProductId: parent.productId,
+      ...(item.giftSlot === true ? { movementReason: 'gift' as const } : {}),
+    });
+  }
+  return lines;
 }

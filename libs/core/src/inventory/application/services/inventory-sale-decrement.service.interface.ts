@@ -57,6 +57,22 @@ export interface DecrementForWorkInput {
    * that master lowered its stock when it took the order (#4540).
    */
   readonly ownersHoldingOrder?: readonly string[];
+  /**
+   * Connections whose own stock moved for the COMMERCIAL line of this order - the
+   * storefront that sold it, or the destination the order was mirrored into.
+   * A bundle COMPONENT owned by one of them is lowered unless that connection
+   * composes the bundle natively (`bundleProductId`). Defaults to the order
+   * source. A holder in `ownersHoldingOrder` but not here keeps the plain skip:
+   * the path that mirrored the order into it already lowered its components.
+   */
+  readonly bundleLineOwners?: readonly string[];
+  /**
+   * When set, only lines this connection owns are touched; any other line
+   * (another owner, or no owner OpenLinker can name) is left alone, with no row
+   * and no outcome. The mirrored-order path (OMS off) uses it: the order was
+   * created in this one master, and only its own stock is OpenLinker's to lower.
+   */
+  readonly onlyOwnerConnectionId?: string;
   /** The work's OL location, used only to pick positions — never sent to an adapter. */
   readonly locationId: string | null;
   readonly lines: readonly SaleDecrementLineInput[];

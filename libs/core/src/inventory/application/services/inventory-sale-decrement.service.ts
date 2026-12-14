@@ -159,9 +159,10 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
         );
         continue;
       }
-      outcomes.push(
-        await this.decrementLine(input, line, positions, adapters, holdCloseFailedLineIds)
-      );
+      const outcome = await this.decrementLine(input, line, positions, adapters, holdCloseFailedLineIds);
+      if (outcome !== null) {
+        outcomes.push(outcome);
+      }
     }
 
     // #3479 shares this table for the sale REVERSAL its cancellation runs
@@ -187,12 +188,18 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     positions: readonly InventoryOwnerPosition[],
     adapters: Map<string, Promise<AdapterResolution>>,
     holdCloseFailedLineIds: string[]
-  ): Promise<SaleDecrementLineOutcome> {
+  ): Promise<SaleDecrementLineOutcome | null> {
     const resolution = resolveSaleDecrementOwner(positions, {
       productId: line.productId,
       productVariantId: line.productVariantId,
       locationId: input.locationId,
     });
+    if (
+      input.onlyOwnerConnectionId !== undefined &&
+      (resolution.kind === 'blocked' || resolution.ownerConnectionId !== input.onlyOwnerConnectionId)
+    ) {
+      return null;
+    }
 
     if (resolution.kind === 'blocked') {
       const ref = this.lineRef(
@@ -222,9 +229,17 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     );
 
     const ownerIsSource = owner === input.orderSourceConnectionId;
-    const ownerHasOrder = ownerIsSource || input.ownersHoldingOrder?.includes(owner) === true;
+    const bundleLineOwner = (input.bundleLineOwners ?? [input.orderSourceConnectionId]).includes(owner);
+    const ownerHasOrder =
+      ownerIsSource || bundleLineOwner || input.ownersHoldingOrder?.includes(owner) === true;
+    const askShop = bundleLineOwner && line.bundleProductId !== undefined;
     let ownerLoweredLine = ownerHasOrder;
-    if (ownerHasOrder && line.bundleProductId !== undefined) {
+    const prior = askShop ? await this.decrements.findByKey(ref.idempotencyKey) : null;
+    if (prior !== null && prior.status !== 'retryable') {
+      // Already decided on an earlier run (a re-ingestion, a job retry): keep
+      // that decision rather than asking the shop again.
+      ownerLoweredLine = prior.status === 'skipped';
+    } else if (askShop && line.bundleProductId !== undefined) {
       // The shop sold the BUNDLE product. It took this component out only when
       // it composes the bundle itself; a composition known only to OpenLinker
       // left the component untouched there, so it is lowered here.
