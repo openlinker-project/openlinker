@@ -1452,7 +1452,7 @@ describe('OrdersController', () => {
           from: '2026-08-13T00:00:00.000Z',
           to: '2026-08-13T00:00:00.000Z',
         })
-      ).rejects.toMatchObject({ status: 400 });
+      ).rejects.toMatchObject({ status: 400, response: { code: 'ORDER_PIPELINE_RANGE_INVALID' } });
       expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
     });
   });

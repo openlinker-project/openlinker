@@ -51,7 +51,9 @@ import type { StructuredError } from '../types/structured-error.types';
  * groups. Name a core group by its section key (`'sales'`, `'catalog'`,
  * `'warehouse'`, `'administration'`): the group's label follows the operator's
  * language, so the key is the spelling that matches in every language. The
- * English label (`'Sales'`) still matches too. A contribution is appended to
+ * English label (`'Sales'`) still matches too, and a section name from before
+ * #4551 (`'operations'`, `'diagnostics'`, `'platform'`, `'ai'`, any case) maps
+ * onto the group that absorbed it. A contribution is appended to
  * the group as a plain row, never into a submenu.
  * Tightening to a closed union is a follow-up if group sprawl becomes a
  * problem.

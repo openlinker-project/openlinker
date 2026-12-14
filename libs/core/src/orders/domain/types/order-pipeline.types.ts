@@ -8,7 +8,8 @@
  * The steps are mutually exclusive with a fixed precedence (failed, delivered,
  * shipped, packed, to pack, new), so a figure never counts one order twice.
  * They are NOT a partition: a `source_deleted` order that never shipped is in
- * no step, and so is a shipment whose fulfillment rollup is `failed`.
+ * no step. An order whose fulfillment rollup is `failed` has not shipped, so it
+ * stays in new, to pack or packed.
  *
  * @module libs/core/src/orders/domain/types
  */

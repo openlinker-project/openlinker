@@ -106,6 +106,12 @@ const MAX_SALES_ANALYTICS_RANGE_DAYS = 400;
 /** Hourly points stay readable (8 x 24 = 192) and cover "today vs the same weekday last week". */
 const MAX_HOURLY_RANGE_DAYS = 8;
 
+/**
+ * Slack on the hourly cap: a local-day range of 8 days is 8 d + 1 h in UTC when
+ * it spans a clock change, and the week after each change must still be served.
+ */
+const HOURLY_RANGE_SLACK_DAYS = 2 / 24;
+
 @ApiBearerAuth()
 @ApiTags('analytics')
 @Controller('analytics')
@@ -151,7 +157,7 @@ export class SalesAnalyticsController {
       throw analyticsRangeTooWide(rangeDays, MAX_SALES_ANALYTICS_RANGE_DAYS);
     }
     const hourly = !isCsv && query.granularity === 'hour';
-    if (hourly && rangeDays > MAX_HOURLY_RANGE_DAYS) {
+    if (hourly && rangeDays > MAX_HOURLY_RANGE_DAYS + HOURLY_RANGE_SLACK_DAYS) {
       throw analyticsRangeTooWide(rangeDays, MAX_HOURLY_RANGE_DAYS);
     }
 

@@ -3100,14 +3100,18 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.IS_MAPPING})`, 'failed')
       .where(OrderRecordRepository.hiddenScopePredicate(false))
       .andWhere('rec."cancelledAt" IS NULL')
-      // `createdAt` is a tz-less `timestamp` written in UTC; reading it as UTC
-      // keeps the bound independent of the session TimeZone.
-      .andWhere(`COALESCE(rec."placedAt", rec."createdAt" AT TIME ZONE 'UTC') >= :pipelineFrom`, {
-        pipelineFrom: filters.from,
-      })
-      .andWhere(`COALESCE(rec."placedAt", rec."createdAt" AT TIME ZONE 'UTC') < :pipelineTo`, {
-        pipelineTo: filters.to,
-      });
+      // Placement time, falling back to `createdAt` when the source sent none.
+      // Split into two bare-column arms so each can use its own index (a
+      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
+      // `timestamp` written in UTC, so the bound is converted to UTC instead of
+      // the column, which keeps it independent of the session TimeZone.
+      .andWhere(
+        `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
+          OR (rec."placedAt" IS NULL
+            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
+            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+        { pipelineFrom: filters.from, pipelineTo: filters.to }
+      );
 
     // Scoped by deadline, not placement, and kept apart so the deadline bound
     // can use its own index instead of riding on the placement scan.
