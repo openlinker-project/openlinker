@@ -309,6 +309,9 @@
 }
 .bm-row {
   width: 100%;
+  /* the global button rule fixes a one-line control height; a row holds three lines */
+  height: auto;
+  white-space: normal;
   display: grid;
   gap: 4px;
   padding: 10px 12px;
