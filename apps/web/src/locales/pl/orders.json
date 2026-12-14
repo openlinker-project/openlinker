@@ -1204,6 +1204,7 @@
     },
     "groups": {
       "exceptions": "Wyjątki",
+      "gifts": "Gratisy",
       "phase": "Etap",
       "shipment": "Przesyłka",
       "source": "Źródło i daty",
@@ -1319,6 +1320,13 @@
       "groupAria": "Tag",
       "none": "Bez tagów",
       "noneYet": "Nie ma jeszcze tagów."
+    },
+    "views": {
+      "blocked": "Zablokowane",
+      "buyerNote": "Z uwagą kupującego",
+      "late": "Spóźnione z wysyłką",
+      "openReturn": "Z otwartym zwrotem",
+      "packBench": "Na stanowisku pakowania"
     }
   },
   "listPage": {
@@ -1409,10 +1417,10 @@
     "export": "Eksportuj",
     "exportSelected": "Eksportuj ({count})",
     "eyebrow": "Operacje",
-    "freshness": "Zsynchronizowano {time}",
     "generateLabel": "Wygeneruj etykietę",
     "loadError": "Nie udało się wczytać zamówień",
     "loading": "Wczytywanie zamówień…",
+    "overdueBy": "Opóźnione o {hours} godz.",
     "refresh": "Odśwież",
     "retry": {
       "action": "Spróbuj ponownie",
@@ -1433,6 +1441,23 @@
       "unsorted": "{label}, sortuj"
     },
     "sourceFallback": "Źródło",
+    "statusWord": {
+      "detailsTitle": "Szczegóły statusu",
+      "inProgress": "W toku",
+      "phases": {
+        "amending": "Zmieniane",
+        "blocked": "Zablokowane",
+        "cancelled": "Anulowane",
+        "delivered": "Doręczone",
+        "fulfillment_failed": "Błąd",
+        "held": "Wstrzymane",
+        "in_transit": "Wysłane",
+        "ready": "Gotowe",
+        "vendor_authoritative": "Zewnętrzne"
+      },
+      "retryHint": "Ponawia wysyłkę zamówienia do sklepu. Jeśli powód się nie zmienił, błąd wróci.",
+      "triggerAria": "Status: {label}. Pokaż szczegóły"
+    },
     "syncNow": {
       "action": "Synchronizuj teraz",
       "menuLabel": "Pobierz zamówienia z",
@@ -2588,7 +2613,7 @@
       "submitted": "Przesłana"
     },
     "payment": {
-      "awaiting": "Czeka",
+      "awaiting": "Niezapłacono",
       "cod": "Pobranie",
       "paid": "Opłacone",
       "refunded": "Zwrócono"

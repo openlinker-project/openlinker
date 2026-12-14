@@ -1142,6 +1142,7 @@
     },
     "groups": {
       "exceptions": "Exceptions",
+      "gifts": "Gifts",
       "phase": "Stage",
       "shipment": "Shipment",
       "source": "Source & dates",
@@ -1245,6 +1246,13 @@
       "groupAria": "Tag",
       "none": "No tags",
       "noneYet": "No tags yet."
+    },
+    "views": {
+      "blocked": "Blocked",
+      "buyerNote": "With a buyer note",
+      "late": "Late to ship",
+      "openReturn": "With an open return",
+      "packBench": "At the packing station"
     }
   },
   "listPage": {
@@ -1331,10 +1339,10 @@
     "export": "Export",
     "exportSelected": "Export {count}",
     "eyebrow": "Operations",
-    "freshness": "Synced {time}",
     "generateLabel": "Generate label",
     "loadError": "Unable to load orders",
     "loading": "Loading orders…",
+    "overdueBy": "Late by {hours} h",
     "refresh": "Refresh",
     "retry": {
       "action": "Retry",
@@ -1355,6 +1363,23 @@
       "unsorted": "{label}, sort"
     },
     "sourceFallback": "Source",
+    "statusWord": {
+      "detailsTitle": "Status details",
+      "inProgress": "In progress",
+      "phases": {
+        "amending": "Changing",
+        "blocked": "Blocked",
+        "cancelled": "Cancelled",
+        "delivered": "Delivered",
+        "fulfillment_failed": "Failed",
+        "held": "On hold",
+        "in_transit": "Shipped",
+        "ready": "Ready",
+        "vendor_authoritative": "External"
+      },
+      "retryHint": "Sends the order to the shop again. If the cause has not changed, the error comes back.",
+      "triggerAria": "Status: {label}. Show details"
+    },
     "syncNow": {
       "action": "Sync now",
       "menuLabel": "Fetch orders from",
@@ -2460,7 +2485,7 @@
       "submitted": "Submitted"
     },
     "payment": {
-      "awaiting": "Awaiting",
+      "awaiting": "Unpaid",
       "cod": "COD",
       "paid": "Paid",
       "refunded": "Refunded"
