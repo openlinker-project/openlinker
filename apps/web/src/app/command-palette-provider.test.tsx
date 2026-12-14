@@ -361,4 +361,39 @@ describe('CommandPaletteProvider', () => {
       expect(screen.getByText('Sales documents')).toBeInTheDocument();
     });
   });
+
+  // #4551 - ⌘K lists the same entries as the sidebar, submenu pages included,
+  // each with the sidebar group it sits under.
+  describe('sidebar entries (#4551)', () => {
+    it('lists submenu pages under their sidebar group', async () => {
+      renderPalette(userWithRole('operator', ['automations:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      const failed = await screen.findByText('Failed orders');
+      expect(failed.closest('[role="option"]')).toHaveTextContent('Sales');
+      expect(screen.getByText('Gift cost')).toBeInTheDocument();
+      expect(screen.getByText('Automation log')).toBeInTheDocument();
+      expect(screen.getByText('Cost prices').closest('[role="option"]')).toHaveTextContent('Catalog');
+    });
+
+    it('leaves What’s new out, as the sidebar does', async () => {
+      renderPalette(userWithRole('admin', ['automations:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      await screen.findByText('Failed orders');
+      expect(screen.queryByText('News and notifications')).toBeNull();
+    });
+
+    it('keeps the admin areas out for a non-admin and lists them for an admin', async () => {
+      renderPalette(userWithRole('operator'));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      await screen.findByText('Failed orders');
+      expect(screen.queryByText('Users')).toBeNull();
+      expect(screen.queryByText('MCP tokens')).toBeNull();
+      cleanup();
+
+      renderPalette(userWithRole('admin'));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(await screen.findByText('Users')).toBeInTheDocument();
+      expect(screen.getByText('MCP tokens')).toBeInTheDocument();
+    });
+  });
 });

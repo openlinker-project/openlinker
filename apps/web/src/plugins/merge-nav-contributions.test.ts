@@ -78,7 +78,7 @@ describe('mergePluginNavContributions', () => {
     const snapshot = JSON.parse(JSON.stringify(groups)) as NavGroup[];
 
     mergePluginNavContributions(groups, [
-      { groupLabel: 'Operations', to: '/x', label: 'X' },
+      { groupLabel: 'Sales', to: '/x', label: 'X' },
     ]);
 
     expect(groups).toEqual(snapshot);
@@ -129,8 +129,8 @@ describe('mergePluginNavContributions', () => {
       return [
         {
           kind: 'live',
-          id: 'operations',
-          label: 'Operacje',
+          id: 'sales',
+          label: 'Sprzedaż',
           items: [{ to: '/', label: 'Analityka', end: true }],
         },
         {
@@ -148,28 +148,28 @@ describe('mergePluginNavContributions', () => {
 
     it('should append a contribution that names the group by its English label', () => {
       const result = mergePluginNavContributions(translatedGroups(), [
-        { groupLabel: 'Operations', to: '/x', label: 'X' },
+        { groupLabel: 'Sales', to: '/x', label: 'X' },
       ]);
 
       expect(result).toHaveLength(2);
-      expect(labelsOf(result, 'Operacje')).toEqual(['Analityka', 'X']);
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
     });
 
     it('should append a contribution that names the group by its section key', () => {
       const result = mergePluginNavContributions(translatedGroups(), [
-        { groupLabel: 'operations', to: '/x', label: 'X' },
+        { groupLabel: 'sales', to: '/x', label: 'X' },
       ]);
 
       expect(result).toHaveLength(2);
-      expect(labelsOf(result, 'Operacje')).toEqual(['Analityka', 'X']);
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
     });
 
     it('should append a contribution that names the group by its translated label', () => {
       const result = mergePluginNavContributions(translatedGroups(), [
-        { groupLabel: 'Operacje', to: '/x', label: 'X' },
+        { groupLabel: 'Sprzedaż', to: '/x', label: 'X' },
       ]);
 
-      expect(labelsOf(result, 'Operacje')).toEqual(['Analityka', 'X']);
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
     });
 
     it('should match a group with no section key by its label only', () => {

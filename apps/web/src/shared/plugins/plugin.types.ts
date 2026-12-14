@@ -48,10 +48,11 @@ import type { StructuredError } from '../types/structured-error.types';
  * that group; an unknown label creates a new group at the end of the sidebar.
  *
  * Soft contract: contributors should prefer matching one of the existing
- * groups. Name a core group by its section key (`'operations'`,
- * `'diagnostics'`, `'platform'`): the group's label follows the operator's
+ * groups. Name a core group by its section key (`'sales'`, `'catalog'`,
+ * `'warehouse'`, `'administration'`): the group's label follows the operator's
  * language, so the key is the spelling that matches in every language. The
- * English label (`'Operations'`) still matches too, for existing plugins.
+ * English label (`'Sales'`) still matches too. A contribution is appended to
+ * the group as a plain row, never into a submenu.
  * Tightening to a closed union is a follow-up if group sprawl becomes a
  * problem.
  *
