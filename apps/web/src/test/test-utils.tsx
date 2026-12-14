@@ -1481,6 +1481,12 @@ export function createMockApiClient(
       handOver: vi.fn().mockResolvedValue({ handover: null, shipments: [] }),
       listHandovers: vi.fn().mockResolvedValue([]),
       downloadHandoverProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      // No pickup booking unless a test supplies a carrier that allows it.
+      pickupCapabilities: vi.fn().mockResolvedValue({ canBook: false, proposesWindows: false, canCancel: false }),
+      listPickupWindows: vi.fn().mockResolvedValue([]),
+      bookPickup: vi.fn().mockRejectedValue(new Error('bookPickup not mocked')),
+      listPickups: vi.fn().mockResolvedValue([]),
+      pickupAction: vi.fn().mockRejectedValue(new Error('pickupAction not mocked')),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {

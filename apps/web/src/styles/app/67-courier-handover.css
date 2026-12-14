@@ -133,3 +133,53 @@
   width: 40%;
   height: 18px;
 }
+/* Courier pickup (#831): one line under the parcels, wraps on a phone. */
+.courier-pickup-line {
+  display: grid;
+  gap: var(--space-2);
+}
+.courier-pickup-line__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 0.84375rem;
+  font-variant-numeric: tabular-nums;
+}
+.courier-pickup-line__text {
+  flex: 1 1 180px;
+}
+.courier-pickup-line__row .button {
+  min-height: 44px;
+}
+.courier-pickup-panel {
+  display: grid;
+  gap: var(--space-5);
+}
+.courier-pickup-panel section {
+  display: grid;
+  gap: var(--space-2);
+}
+.courier-pickup-panel p {
+  margin: 0;
+}
+.courier-pickup-panel__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.courier-pickup-panel .pm-doccard {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.courier-pickup-panel__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.courier-pickup-panel__foot .button {
+  min-height: 44px;
+}

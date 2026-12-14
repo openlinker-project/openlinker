@@ -25,6 +25,8 @@ import {
   useCourierHandoversQuery,
   useHandoverProtocolDownload,
 } from '../hooks/use-courier-handover';
+import { useCourierPickupCapabilitiesQuery, useCourierPickupsQuery } from '../hooks/use-courier-pickup';
+import { CourierPickupLine, CourierPickupPanel, findCardPickup } from './courier-pickup';
 
 export interface CourierHandoverCardProps {
   connectionId: string;
@@ -61,6 +63,10 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const selected = props.shipments.filter((s) => !excluded.has(s.id));
   const today = startOfToday();
+  const capabilities = useCourierPickupCapabilitiesQuery(props.connectionId);
+  const pickups = useCourierPickupsQuery(props.connectionId, props.todaySince);
+  const pickup = findCardPickup(pickups.data, props.shipments.map((s) => s.id));
+  const [pickupPanel, setPickupPanel] = useState({ open: false, round: 0 });
 
   const toggle = (id: string): void =>
     setExcluded((prev) => {
@@ -130,6 +136,13 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
               );
             })}
           </ul>
+          <CourierPickupLine
+            capabilities={capabilities.data}
+            pickup={pickup}
+            selectedCount={selected.length}
+            readOnly={props.readOnly}
+            onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+          />
           <footer className="courier-handover-card__foot">
             <p className="muted-text">{copy.note}</p>
             <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
@@ -143,6 +156,20 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
             </ReadOnlyLock>
           </footer>
         </>
+      ) : null}
+
+      {capabilities.data?.canBook ? (
+        // Remounted per opening (`round`) so the day and window start fresh; kept mounted to animate out.
+        <CourierPickupPanel
+          key={pickupPanel.round}
+          open={pickupPanel.open}
+          onOpenChange={(open) => setPickupPanel((prev) => ({ ...prev, open }))}
+          connectionId={props.connectionId}
+          kicker={`${props.carrierLabel}, ${props.connectionName}`}
+          shipmentIds={selected.map((s) => s.id)}
+          capabilities={capabilities.data}
+          onBooked={() => setPickupPanel((prev) => ({ ...prev, open: false }))}
+        />
       ) : null}
 
       {props.showToday ? (

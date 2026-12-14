@@ -7,6 +7,12 @@ export const shipmentsQueryKeys = {
   summary: (filters?: ShipmentFilters) => ['shipments', 'summary', filters ?? {}] as const,
   courierHandovers: (connectionId: string, since: string) =>
     ['shipments', 'courier-handovers', connectionId, since] as const,
+  courierPickups: (connectionId: string, since: string) =>
+    ['shipments', 'courier-pickups', connectionId, since] as const,
+  courierPickupCapabilities: (connectionId: string) =>
+    ['shipments', 'courier-pickup-capabilities', connectionId] as const,
+  courierPickupWindows: (connectionId: string, shipmentIds: readonly string[], readyDate: string) =>
+    ['shipments', 'courier-pickup-windows', connectionId, [...shipmentIds], readyDate] as const,
   shippingServices: (connectionId: string) =>
     ['shipments', 'shipping-services', connectionId] as const,
 };

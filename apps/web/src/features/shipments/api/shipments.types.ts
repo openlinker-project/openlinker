@@ -539,3 +539,59 @@ export interface CourierHandoverResult {
   handover: CourierHandover | null;
   shipments: Array<{ shipmentId: string; outcome: HandoverShipmentOutcome; relayQueued: boolean }>;
 }
+
+/** What a connection's carrier lets OpenLinker do with a courier pickup (#831). */
+export interface CourierPickupCapabilities {
+  canBook: boolean;
+  /** False = the carrier picks the time itself; the booking goes without a window. */
+  proposesWindows: boolean;
+  canCancel: boolean;
+}
+
+/** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */
+export interface PickupWindow {
+  date: string;
+  from: string;
+  to: string;
+}
+
+export const COURIER_PICKUP_STATUS_VALUES = [
+  'draft',
+  'requested',
+  'confirmed',
+  'refused',
+  'cancelled',
+  'failed',
+] as const;
+export type CourierPickupStatus = (typeof COURIER_PICKUP_STATUS_VALUES)[number];
+
+/** A courier booked to collect one carrier account's parcels (#831). */
+export interface CourierPickup {
+  id: string;
+  connectionId: string;
+  carrier: string | null;
+  status: CourierPickupStatus;
+  shipmentIds: string[];
+  window: PickupWindow | null;
+  /** The number the courier company uses. */
+  carrierPickupReference: string | null;
+  providerCode: string | null;
+  /** The carrier's message for a refusal or failure. */
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PickupBatchInput {
+  connectionId: string;
+  shipmentIds: string[];
+  /** `YYYY-MM-DD`; omitted = the carrier's earliest day. */
+  readyDate?: string;
+}
+
+export interface BookCourierPickupInput extends PickupBatchInput {
+  /** Required when the carrier proposes windows. */
+  window?: PickupWindow;
+}
+
+export type CourierPickupAction = 'refresh' | 'retry' | 'cancel';

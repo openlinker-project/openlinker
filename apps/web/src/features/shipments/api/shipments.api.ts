@@ -8,16 +8,22 @@
  * @module apps/web/src/features/shipments/api
  */
 import type {
+  BookCourierPickupInput,
   BulkDispatchResult,
   CancelShipmentResult,
   BulkGenerateLabelsInput,
   CourierHandover,
   CourierHandoverResult,
+  CourierPickup,
+  CourierPickupAction,
+  CourierPickupCapabilities,
   CreateCourierHandoverInput,
   DispatchResult,
   GenerateLabelInput,
   NotifyDispatchedResult,
   PaginatedShipments,
+  PickupBatchInput,
+  PickupWindow,
   ShipmentFilters,
   ShipmentPagination,
   ShipmentSummary,
@@ -86,6 +92,23 @@ export interface ShipmentsApi {
 
   /** `GET /courier-handovers/:id/protocol` (#831) - the stored protocol bytes. */
   downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
+
+  /** `GET /courier-pickups/capabilities` (#831) - what the connection's carrier allows. */
+  pickupCapabilities: (connectionId: string) => Promise<CourierPickupCapabilities>;
+
+  /** `POST /courier-pickups/windows` (#831) - slots the carrier proposes for these
+   *  parcels; empty when the carrier picks the time itself. */
+  listPickupWindows: (input: PickupBatchInput) => Promise<PickupWindow[]>;
+
+  /** `POST /courier-pickups` (#831) - book a courier. A carrier refusal is a 200
+   *  with status `refused`; no carrier answer is status `failed`. */
+  bookPickup: (input: BookCourierPickupInput) => Promise<CourierPickup>;
+
+  /** `GET /courier-pickups` (#831) - a connection's pickups since `since`, newest first. */
+  listPickups: (connectionId: string, since?: string) => Promise<CourierPickup[]>;
+
+  /** `POST /courier-pickups/:id/{refresh|retry|cancel}` (#831). */
+  pickupAction: (pickupId: string, action: CourierPickupAction) => Promise<CourierPickup>;
 }
 
 interface ApiRequest {
@@ -188,6 +211,35 @@ export function createShipmentsApi(
     },
     downloadHandoverProtocol(handoverId): Promise<Blob> {
       return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol`);
+    },
+    pickupCapabilities(connectionId): Promise<CourierPickupCapabilities> {
+      const params = new URLSearchParams({ connectionId });
+      return request<CourierPickupCapabilities>(`/courier-pickups/capabilities?${params.toString()}`);
+    },
+    listPickupWindows(input): Promise<PickupWindow[]> {
+      return request<PickupWindow[]>('/courier-pickups/windows', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(input),
+      });
+    },
+    bookPickup(input): Promise<CourierPickup> {
+      return request<CourierPickup>('/courier-pickups', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(input),
+      });
+    },
+    listPickups(connectionId, since): Promise<CourierPickup[]> {
+      const params = new URLSearchParams({ connectionId });
+      if (since) params.set('since', since);
+      return request<CourierPickup[]>(`/courier-pickups?${params.toString()}`);
+    },
+    pickupAction(pickupId, action): Promise<CourierPickup> {
+      return request<CourierPickup>(`/courier-pickups/${encodeURIComponent(pickupId)}/${action}`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+      });
     },
   };
 }
