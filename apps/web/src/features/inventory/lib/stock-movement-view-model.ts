@@ -160,6 +160,8 @@ export function describeMovement(row: InventoryMovementRow, ctx: StockHistoryCon
       return interpolate(s.cancellationRestore, { ref });
     case 'return_restock':
       return interpolate(s.returnRestock, { ref });
+    case 'bundle_stock':
+      return interpolate(s.bundleStock, { master: ctx.masterName(row) });
     case 'manual_correction': {
       const who = row.actorName ?? s.someone;
       const why = operatorReasonText(row);
@@ -448,6 +450,14 @@ export function explainMovement(
           units,
         }),
         body: interpolate(e.bodies.manualCorrection, { master }),
+        lines,
+        footnote: confirmed,
+        attention: false,
+      };
+    case 'bundle_stock':
+      return {
+        title: interpolate(e.titles.bundleStock, { before, after }),
+        body: interpolate(e.bodies.bundleStock, { master }),
         lines,
         footnote: confirmed,
         attention: false,

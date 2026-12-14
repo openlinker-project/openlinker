@@ -686,6 +686,7 @@
     },
     "explain": {
       "bodies": {
+        "bundleStock": "Zestaw ma tyle sztuk, ile pozwalają jego składniki. OpenLinker wpisał tę liczbę do {master}, bo sklep nie zna składu zestawu.",
         "cancellationRestore": "OpenLinker oddał sztuki do {master}, żeby znów mogły się sprzedać.",
         "firstCount": "Pierwszy raz, gdy OpenLinker zobaczył ten produkt w {master}. Nie ma wcześniejszej liczby do porównania, więc historia zaczyna się tutaj.",
         "held": "Stan na magazynie się nie zmienił. OpenLinker nie oferuje tych sztuk w innych kanałach, dopóki zamówienie nie zostanie wysłane albo anulowane.",
@@ -699,6 +700,7 @@
         "shopChange": "{master} podał {after} na stanie, a OpenLinker miał {before}. To nie OpenLinker: produkt sprzedał się w sklepie albo ktoś go tam edytował."
       },
       "titles": {
+        "bundleStock": "Stan zestawu zmienił się z {before} na {after}",
         "cancellationRestore": "Zamówienie {ref} anulowano, {units} wraca",
         "firstCount": "Stan początkowy: {after}",
         "held": "{units} odłożone dla zamówienia {ref}",
@@ -865,6 +867,7 @@
       }
     },
     "sentences": {
+      "bundleStock": "OpenLinker ustawił stan zestawu w {master}",
       "cancellationRestore": "Wróciło po anulowaniu zamówienia {ref}",
       "consumed": "Zamówienie {ref} wysłane, rezerwacja zamknięta",
       "correctedBy": "Korekta: {who}",
@@ -947,6 +950,7 @@
     },
     "theShop": "sklep",
     "typeFilters": {
+      "bundleStock": "Stan zestawu ze składników",
       "cancellationRestore": "Przywrócenie po anulowaniu",
       "gift": "Prezent",
       "manualCorrection": "Korekta ręczna",
@@ -956,6 +960,7 @@
       "sale": "Sprzedaż (zamówienie OpenLinker)"
     },
     "types": {
+      "bundleStock": "Stan zestawu ze składników",
       "cancellationRestore": "Przywrócenie po anulowaniu",
       "gift": "Prezent",
       "manualCorrection": "Korekta ręczna",

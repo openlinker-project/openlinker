@@ -28,6 +28,8 @@ import {
   INVENTORY_SERVICE_TOKEN,
   IAvailabilityService,
   AVAILABILITY_SERVICE_TOKEN,
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  type IBundleStockWriteBackService,
 } from '@openlinker/core/inventory';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
@@ -92,7 +94,9 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
     @Inject(BUNDLE_DEFINITION_SERVICE_TOKEN)
     private readonly bundleDefinitions: IBundleDefinitionService,
     @Inject(LISTING_SALE_STATUS_SERVICE_TOKEN)
-    private readonly listingSaleStatus: IListingSaleStatusService
+    private readonly listingSaleStatus: IListingSaleStatusService,
+    @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
+    private readonly bundleStockWriteBack: IBundleStockWriteBackService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -340,6 +344,18 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       this.logger.log(
         `Enqueued ${offerMappings.length} offer + ${enqueuedShopCount} shop-product quantity update job(s) for product ${payload.productId}`
       );
+
+      // A bundle the shop sells under its own SKU keeps a stock row there that
+      // only OpenLinker can compute; set it to what the components allow. The
+      // write-back above skips the product master, so nothing else would.
+      // Best-effort: the service never throws.
+      if (payload.variantId && !variantIsStale) {
+        await this.bundleStockWriteBack.writeBack({
+          productId: payload.productId,
+          variantId: payload.variantId,
+          quantity: promisableQuantity,
+        });
+      }
 
       // #3931: a bundle is promised from its components, so a component write
       // moves every bundle that contains it. One reverse lookup, one propagation

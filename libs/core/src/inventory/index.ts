@@ -147,6 +147,12 @@ export {
   SaleDecrementLineInput,
   SaleDecrementLineOutcome,
 } from './application/services/inventory-sale-decrement.service.interface';
+export {
+  BundleStockWriteBackOutcomeValues,
+  type BundleStockWriteBackOutcome,
+  type BundleStockWriteBackInput,
+  type IBundleStockWriteBackService,
+} from './application/services/bundle-stock-write-back.service.interface';
 export { InventorySaleDecrementService } from './application/services/inventory-sale-decrement.service';
 export {
   IInventorySaleReversalService,

@@ -16,6 +16,7 @@ export const InventoryMovementReasonValues = [
   'return_restock',
   'manual_correction',
   'master_sync',
+  'bundle_stock',
 ] as const;
 export type InventoryMovementReason = (typeof InventoryMovementReasonValues)[number];
 

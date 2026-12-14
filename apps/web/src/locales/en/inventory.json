@@ -660,6 +660,7 @@
     },
     "explain": {
       "bodies": {
+        "bundleStock": "A bundle has as many units as its components allow. OpenLinker wrote that number to {master}, because the shop does not know what the bundle contains.",
         "cancellationRestore": "OpenLinker gave the units back to {master} so they can sell again.",
         "firstCount": "The first time OpenLinker saw this product in {master}. There is no earlier number to compare with, so its history starts here.",
         "held": "Stock on hand did not change. OpenLinker offers these units to no other channel until the order ships or is cancelled.",
@@ -673,6 +674,7 @@
         "shopChange": "{master} reported {after} on hand where OpenLinker had {before}. Nothing in OpenLinker caused this: it sold or was edited in the shop."
       },
       "titles": {
+        "bundleStock": "Bundle stock changed from {before} to {after}",
         "cancellationRestore": "Order {ref} was cancelled, {units} back",
         "firstCount": "Starting count: {after}",
         "held": "{units} set aside for order {ref}",
@@ -825,6 +827,7 @@
       }
     },
     "sentences": {
+      "bundleStock": "OpenLinker set the bundle stock in {master}",
       "cancellationRestore": "Back after order {ref} was cancelled",
       "consumed": "Order {ref} shipped, hold closed",
       "correctedBy": "Corrected by {who}",
@@ -907,6 +910,7 @@
     },
     "theShop": "the shop",
     "typeFilters": {
+      "bundleStock": "Bundle stock from components",
       "cancellationRestore": "Cancellation restore",
       "gift": "Gift",
       "manualCorrection": "Manual correction",
@@ -916,6 +920,7 @@
       "sale": "Sale (OpenLinker order)"
     },
     "types": {
+      "bundleStock": "Bundle stock from components",
       "cancellationRestore": "Cancellation restore",
       "gift": "Gift",
       "manualCorrection": "Manual correction",
