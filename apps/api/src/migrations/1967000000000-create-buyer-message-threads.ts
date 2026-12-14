@@ -19,8 +19,8 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateBuyerMessageThreads1966835210000 implements MigrationInterface {
-  name = 'CreateBuyerMessageThreads1966835210000';
+export class CreateBuyerMessageThreads1967000000000 implements MigrationInterface {
+  name = 'CreateBuyerMessageThreads1967000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
