@@ -233,8 +233,10 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const picked = windows.data?.find((w) => windowKey(w) === chosen) ?? null;
   const today = toLocalYmd(new Date());
   const description = plural(props.shipmentIds.length, t.description);
+  // No window on a loaded day: the carrier takes the day alone and sets the hour (InPost on Allegro).
+  const dayOnly = proposes && windows.isSuccess && windows.data.length === 0;
   const canSubmit =
-    props.shipmentIds.length > 0 && !book.isPending && (!proposes || picked !== null);
+    props.shipmentIds.length > 0 && !book.isPending && (!proposes || picked !== null || dayOnly);
 
   const submit = (): void => {
     book.mutate(

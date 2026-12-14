@@ -154,13 +154,32 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(panel).toHaveTextContent('The carrier sets the pickup time after the booking.');
     // No day to choose: the carrier takes no date either.
     expect(within(panel).queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(panel).toHaveTextContent('You cannot cancel this booking from OpenLinker');
+    expect(panel).toHaveTextContent('You cannot cancel this booking from OpenLinker.');
     fireEvent.click(within(panel).getByRole('button', { name: 'Book a courier' }));
 
     await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
     expect(bookPickup.mock.calls[0][0]).not.toHaveProperty('window');
     expect(bookPickup.mock.calls[0][0]).not.toHaveProperty('readyDate');
     expect(listPickupWindows).not.toHaveBeenCalled();
+  });
+
+  it('should book the day alone when the carrier gave no hours for it', async () => {
+    const listPickupWindows = vi.fn().mockResolvedValue([]);
+    const bookPickup = vi.fn().mockResolvedValue(pickup({ window: null }));
+    renderPage({}, { listPickupWindows, bookPickup });
+
+    fireEvent.click(
+      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+    );
+    const panel = await screen.findByRole('dialog');
+    expect(
+      await within(panel).findByText(/The carrier gave no hours for this day/)
+    ).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Book a courier' }));
+
+    await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
+    expect(bookPickup.mock.calls[0][0]).not.toHaveProperty('window');
+    expect(bookPickup.mock.calls[0][0]).toHaveProperty('readyDate');
   });
 
   it('should show a waiting booking, ask the carrier again and offer to cancel it', async () => {

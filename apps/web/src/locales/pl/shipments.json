@@ -107,8 +107,8 @@
           "other": "Kurier odbierze {n} paczki."
         },
         "hours": "Godziny",
-        "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera: przewoźnik nie daje takiej możliwości.",
-        "noWindows": "Przewoźnik nie ma wolnych godzin w tym dniu. Wybierz inny dzień.",
+        "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera.",
+        "noWindows": "Przewoźnik nie podał godzin na ten dzień. Możesz zamówić odbiór na ten dzień, a godzinę ustali przewoźnik.",
         "submit": "Zamów kuriera",
         "submitWhen": "Zamów kuriera: {when}",
         "submitting": "Zamawiam...",

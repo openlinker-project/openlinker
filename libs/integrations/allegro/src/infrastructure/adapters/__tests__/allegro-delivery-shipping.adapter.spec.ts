@@ -757,8 +757,19 @@ describe('AllegroDeliveryShippingAdapter', () => {
         expect(snapshot.ref.commandId).toEqual(expect.any(String));
       });
 
-      it('refuses a booking without a window before calling Allegro', async () => {
-        await expect(adapter.bookPickup(bookInput({ window: null }))).rejects.toMatchObject({
+      it('books the day alone when Allegro proposed no window (InPost)', async () => {
+        http.post.mockResolvedValue(ok({}));
+        http.get.mockResolvedValue(ok({ commandId: 'x', status: 'SUCCESS', pickupId: 'p-1' }));
+
+        const snapshot = await adapter.bookPickup(bookInput({ window: null, readyDate: '2026-12-16' }));
+
+        const body = http.post.mock.calls[0][1] as { input: { pickupTime: unknown } };
+        expect(body.input.pickupTime).toEqual({ date: '2026-12-16' });
+        expect(snapshot).toMatchObject({ status: 'confirmed', window: null });
+      });
+
+      it('refuses a booking with neither a window nor a day before calling Allegro', async () => {
+        await expect(adapter.bookPickup(bookInput({ window: null, readyDate: null }))).rejects.toMatchObject({
           providerCode: 'preflight.pickup-window-required',
         });
         expect(http.post).not.toHaveBeenCalled();

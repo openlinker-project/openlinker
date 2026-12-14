@@ -101,8 +101,8 @@
           "other": "The courier collects {n} parcels."
         },
         "hours": "Hours",
-        "noCancel": "You cannot cancel this booking from OpenLinker: the carrier does not allow it.",
-        "noWindows": "The carrier has no free hours on this day. Choose another day.",
+        "noCancel": "You cannot cancel this booking from OpenLinker.",
+        "noWindows": "The carrier gave no hours for this day. You can book a pickup for the day, and the carrier sets the hour.",
         "submit": "Book a courier",
         "submitWhen": "Book a courier: {when}",
         "submitting": "Booking...",

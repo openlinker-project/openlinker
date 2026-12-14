@@ -390,11 +390,15 @@ export class AllegroDeliveryShippingAdapter
    * poll ends comes back `requested` and the worker re-reads it.
    */
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
-    if (!input.window) {
+    // Allegro proposes no windows for some carriers (InPost) and then takes the
+    // date alone, assigning the nearest visit itself. A booking needs a window
+    // or a day; without either there is nothing to ask for.
+    const date = input.window?.date ?? input.readyDate;
+    if (!date) {
       throw new ShippingProviderRejectionException(
         'allegro',
         'preflight.pickup-window-required',
-        'Allegro books a courier only for one of the windows it proposed; choose a window first',
+        'Allegro books a courier for a proposed window or a chosen day; choose one first',
       );
     }
     const address = this.requirePickupAddress();
@@ -404,7 +408,7 @@ export class AllegroDeliveryShippingAdapter
       commandId,
       input: {
         shipmentIds: input.providerShipmentIds,
-        pickupTime: { date: window.date, minTime: window.from, maxTime: window.to },
+        pickupTime: window ? { date: window.date, minTime: window.from, maxTime: window.to } : { date },
         address,
       },
     };
