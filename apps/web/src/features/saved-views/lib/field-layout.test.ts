@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendNewFields,
+  defaultVisibleFieldIds,
   describeLayoutColumn,
   hideColumn,
   hideField,
@@ -93,6 +95,21 @@ describe('moves', () => {
     splitField(base, 'total.payment', 0);
     moveColumn(base, 0, 2);
     expect(base).toEqual(copy);
+  });
+});
+
+describe('new registry fields', () => {
+  it('should list the default-visible fields, without default-hidden parts', () => {
+    expect(defaultVisibleFieldIds(fields)).toEqual(['customer', 'total.amount', 'total.payment', 'total.created']);
+  });
+
+  it('should append fields unknown at save time as their own columns, and leave hidden ones hidden', () => {
+    const knownAtSave = new Set(['customer', 'total.amount', 'total.payment']);
+    expect(appendNewFields([['customer']], knownAtSave, defaultVisibleFieldIds(fields))).toEqual([
+      ['customer'],
+      ['total.created'],
+    ]);
+    expect(appendNewFields(base, known, defaultVisibleFieldIds(fields))).toBe(base);
   });
 });
 

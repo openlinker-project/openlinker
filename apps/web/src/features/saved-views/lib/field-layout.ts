@@ -105,6 +105,27 @@ export function sanitizeLayout(raw: unknown, knownIds: ReadonlySet<string>): Fie
   return result.length === 0 && named > 0 ? null : result;
 }
 
+/** Fields the list shows before anyone changes it: visible columns minus their default-hidden parts. */
+export function defaultVisibleFieldIds<Row>(fields: readonly LayoutField<Row>[]): string[] {
+  return fields.filter((field) => field.column.defaultVisible && !field.part?.defaultHidden).map((field) => field.id);
+}
+
+/**
+ * Appends, each as a column of its own at the end, the default-visible fields
+ * that did not exist when the layout was saved, so a field a registry gains
+ * later still shows for someone with a stored layout. A field the person hid
+ * was known at save time, so it stays hidden.
+ */
+export function appendNewFields(
+  layout: FieldLayout,
+  knownAtSave: ReadonlySet<string>,
+  defaultVisibleIds: readonly string[],
+): FieldLayout {
+  const placed = new Set(layout.flat());
+  const fresh = defaultVisibleIds.filter((id) => !knownAtSave.has(id) && !placed.has(id));
+  return fresh.length === 0 ? layout : [...layout, ...fresh.map((id) => [id])];
+}
+
 /** Stacks a field in column `column`, before `beforeId` (or last when it is absent). */
 export function moveFieldToColumn(layout: FieldLayout, id: string, column: number, beforeId: string | null = null): FieldLayout {
   if (column < 0 || column >= layout.length || id === beforeId) return layout;

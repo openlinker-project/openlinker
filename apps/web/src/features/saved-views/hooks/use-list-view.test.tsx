@@ -44,6 +44,9 @@ function Harness({ registry = testRegistry }: { registry?: typeof testRegistry }
       <button type="button" onClick={() => view.setColumns(['total'])}>
         drop-customer
       </button>
+      <button type="button" onClick={() => void view.dialogs.onCreate({ name: 'Fresh', scope: 'personal', asDefault: false })}>
+        save-as-fresh
+      </button>
       <ViewsBar {...view.viewsBar} />
       {view.editedBar ? <EditedBar {...view.editedBar} /> : null}
       {view.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
@@ -264,12 +267,20 @@ describe('useListView', () => {
   });
 
   describe('the personal column layout', () => {
-    const key = 'ol.saved-views.layout.user_1.orders';
+    const key = 'ol.saved-views.layout.user_1.orders.all';
+    const legacyKey = 'ol.saved-views.layout.user_1.orders';
+    const split = '[["customer"],["total.amount","total.payment"],["total.created"]]';
     const session = createAuthenticatedSessionAdapter;
 
     async function openPanel(): Promise<void> {
       await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
       await screen.findByRole('dialog', { name: 'Columns & sort' });
+    }
+
+    async function closePanel(): Promise<void> {
+      const [done] = screen.getAllByRole('button', { name: 'Done' });
+      if (done) await userEvent.click(done);
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Columns & sort' })).toBeNull());
     }
 
     it('should render the suggested layout until the operator changes it', async () => {
@@ -301,6 +312,54 @@ describe('useListView', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Restore suggested layout' }));
       await waitFor(() => expect(screen.getByTestId('headers')).toHaveTextContent('order,customer,total'));
       expect(window.localStorage.getItem(key)).toBeNull();
+    });
+
+    it('should keep a layout per view: another view shows its own suggested layout', async () => {
+      window.localStorage.removeItem(key);
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      await openPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Put Created beside, in its own column' }));
+      await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent(split));
+      await closePanel();
+
+      await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Gift orders/ }));
+      await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent('gift'));
+      expect(screen.getByTestId('layout')).toHaveTextContent('[["customer"],["total.amount","total.payment","total.created"]]');
+
+      await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^All orders/ }));
+      await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent(split));
+      window.localStorage.removeItem(key);
+    });
+
+    it('should read a layout stored under the old per-list key as the default view layout, once', async () => {
+      window.localStorage.removeItem(key);
+      window.localStorage.setItem(legacyKey, JSON.stringify([['total.created'], ['customer']]));
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent('[["total.created"],["customer"]]'));
+      expect(window.localStorage.getItem(legacyKey)).toBeNull();
+      expect(window.localStorage.getItem(key)).not.toBeNull();
+      window.localStorage.removeItem(key);
+    });
+
+    it('should give a view saved from the screen the layout on screen', async () => {
+      window.localStorage.removeItem(key);
+      const freshKey = 'ol.saved-views.layout.user_1.orders.fresh';
+      const create = vi.fn().mockResolvedValue(stored({ id: 'fresh', name: 'Fresh' }));
+      const apiClient = createMockApiClient({ savedViews: { list: vi.fn().mockResolvedValue([]), create } });
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session(), apiClient });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      await openPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Put Created beside, in its own column' }));
+      await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent(split));
+      await closePanel();
+      await userEvent.click(screen.getByRole('button', { name: 'save-as-fresh' }));
+      await waitFor(() => expect(create).toHaveBeenCalled());
+      await waitFor(() => expect(window.localStorage.getItem(freshKey)).toContain('"total.created"'));
+      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(freshKey);
     });
 
     it('should fall back to the suggested layout when the stored value is corrupt', async () => {

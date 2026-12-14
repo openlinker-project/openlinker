@@ -10,8 +10,8 @@
  *   <ViewsBar {...view.viewsBar} /> ... <ColumnsPanel {...view.columnsPanel} />
  *   <DataTable columns={view.toColumns()} ... />
  *
- * Columns render from the operator's personal field layout when they have one
- * (`usePersonalLayout`, #4557), else from the active view. A view still
+ * Columns render from the operator's personal field layout for the active view
+ * when they have one (`usePersonalLayout`, #4557), else from the view. A view still
  * carries filters, sort and its columns; the personal layout only overrides
  * how the columns render, and the view's columns stay its suggested layout.
  *
@@ -47,7 +47,7 @@ import type {
   ViewIssue,
   ViewSort,
 } from '../lib/saved-view.types';
-import { layoutFields, layoutFromDefinition, sameLayout, type FieldLayout } from '../lib/field-layout';
+import { defaultVisibleFieldIds, layoutFields, layoutFromDefinition, sameLayout, type FieldLayout } from '../lib/field-layout';
 import { toLayoutColumns } from '../lib/to-data-table-columns';
 import { filterEntries, resolveNonViewParams } from '../lib/view-query';
 import { uniqueCopyName } from '../lib/view-name';
@@ -196,6 +196,20 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     pending.current = null;
   }, [activeView.id, saved, rebase]);
 
+  // ---- personal field layout, kept per view ----
+  const fields = useMemo(() => layoutFields(registry), [registry]);
+  const fieldIds = useMemo(
+    () => ({ known: new Set(fields.map((field) => field.id)), defaultVisible: defaultVisibleFieldIds(fields) }),
+    [fields],
+  );
+  const personal = usePersonalLayout({
+    pageKey: registry.pageKey,
+    viewId: activeView.id,
+    ids: fieldIds,
+    // Only once views load is the default view known for sure; the old per-list layout becomes its layout.
+    migrateLegacy: loaded && activeView.id === defaultView.id,
+  });
+
   const isSavedView = activeView.scope !== 'system';
   const canEdit = activeView.scope === 'personal' || (activeView.scope === 'shared' && isAdmin);
 
@@ -266,8 +280,9 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
       try {
         const created = await server.create({ name, scope, definition: forStorage(registry, draft.current) });
         if (asDefault && scope === 'personal') await server.setDefault(created.id);
-        // The new view starts out exactly as the list looks now.
+        // The new view starts out exactly as the list looks now, the person's own layout included.
         pending.current = draft.current;
+        if (personal.layout) personal.copyTo(created.id, personal.layout);
         url.apply({ query: draft.current.query, sort: draft.current.sort }, created.id);
         setDialog(null);
         notify(interpolate(scope === 'shared' ? copy.toasts.savedViewShared : copy.toasts.savedView, { name }));
@@ -278,7 +293,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         return 'error';
       }
     },
-    [server, draft, registry, url, notify, copy.toasts, fail],
+    [server, draft, registry, url, notify, copy.toasts, fail, personal.layout, personal.copyTo],
   );
 
   const rename = useCallback<ViewDialogsProps['onRename']>(
@@ -380,9 +395,6 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
   );
 
   // ---- personal field layout ----
-  const fields = useMemo(() => layoutFields(registry), [registry]);
-  const fieldIds = useMemo(() => new Set(fields.map((field) => field.id)), [fields]);
-  const personal = usePersonalLayout(registry.pageKey, fieldIds);
   const suggested = useMemo(() => layoutFromDefinition(registry, draft.current), [registry, draft]);
   const layout = personal.layout ?? suggested;
   const { setLayout } = personal;
