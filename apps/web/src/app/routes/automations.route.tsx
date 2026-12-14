@@ -20,15 +20,15 @@ import type { RouteCrumbHandle } from '../nav-registry.types';
 import { giftRulesLegacyRedirects } from './promotions.route';
 
 const automationsIndexCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'automations' },
+  crumb: { group: 'automations', page: 'automations' },
 };
 
 const automationActivityCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'runLog' },
+  crumb: { group: 'automations', page: 'runLog' },
 };
 
 const automationTriggerCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'automationRules' },
+  crumb: { group: 'automations', page: 'automationRules' },
 };
 
 export const automationsRoute: RouteObject = {

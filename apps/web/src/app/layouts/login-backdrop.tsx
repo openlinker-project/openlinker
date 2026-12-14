@@ -25,6 +25,7 @@ import { Button, CommandPaletteTrigger, DataTable, PageLayout, StatusBadge } fro
 import type { StatusBadgeTone } from '@openlinker/ui';
 import { SidebarBrand, SidebarNav } from '../app-shell';
 import type { NavCounts } from '../hooks/use-nav-counts';
+import { buildNavGroups } from '../nav-registry';
 import type { NavGroup } from '../nav-registry.types';
 
 // The smallest panel the backdrop lays out; a larger screen gets a larger
@@ -80,44 +81,7 @@ const SCENE_EVERY_MS = 6500;
 const PLN_PER_EUR = 4.25;
 
 type BackdropCopy = ResolvedCopy<Messages['login']>['backdrop'];
-type NavKey = keyof BackdropCopy['nav'];
 type StatusKey = keyof BackdropCopy['status'];
-
-const NAV_LAYOUT: Array<{
-  label: NavKey;
-  items: Array<{ label: NavKey; to: string; end?: true; countKey?: keyof NavCounts }>;
-}> = [
-  {
-    label: 'operations',
-    items: [
-      { label: 'analytics', to: '/', end: true },
-      { label: 'insights', to: '/insights' },
-      { label: 'orders', to: '/orders', countKey: 'orders' },
-      { label: 'products', to: '/products' },
-      { label: 'customers', to: '/customers', countKey: 'customers' },
-      { label: 'listings', to: '/listings', countKey: 'listings' },
-      { label: 'shipments', to: '/shipments' },
-      { label: 'returns', to: '/returns' },
-      { label: 'salesDocuments', to: '/sales-documents' },
-    ],
-  },
-  {
-    label: 'diagnostics',
-    items: [
-      { label: 'jobs', to: '/jobs', countKey: 'jobsFailed' },
-      { label: 'webhooks', to: '/webhooks', countKey: 'webhooksFailed' },
-      { label: 'cursors', to: '/cursors' },
-    ],
-  },
-  {
-    label: 'platform',
-    items: [
-      { label: 'connections', to: '/connections', countKey: 'connections' },
-      { label: 'adapters', to: '/adapters' },
-      { label: 'settings', to: '/settings' },
-    ],
-  },
-];
 
 const NAV_COUNTS: NavCounts = {
   orders: 26,
@@ -126,7 +90,19 @@ const NAV_COUNTS: NavCounts = {
   jobsFailed: 0,
   webhooksFailed: 0,
   connections: 6,
+  failedOrders: 0,
+  dispatchRisk: 0,
 };
+
+// The menu an operator sees, from the real registry, so the preview follows
+// every change to it. Routing off: the demo shop has no fulfilment tasks.
+const PREVIEW_ACCESS = {
+  isAdmin: false,
+  demoMode: false,
+  role: 'operator',
+  permissions: ['automations:read'],
+  omsRouting: 'off',
+} as const;
 
 const KPIS = {
   revenue: { pln: 48210, delta: 0.124, trend: [31, 34, 33, 38, 41, 39, 44, 47] },
@@ -473,6 +449,7 @@ interface Scene {
 /** The three scenes in the active language, with amounts in its currency. */
 function useScenes(): { scenes: Record<SceneKey, Scene>; nav: NavGroup[]; copy: BackdropCopy } {
   const copy = useMessages('login').backdrop;
+  const appCopy = useMessages('app');
   const { locale } = useLocale();
   const format = useFormat();
   return useMemo(() => {
@@ -542,11 +519,7 @@ function useScenes(): { scenes: Record<SceneKey, Scene>; nav: NavGroup[]; copy: 
         trend: KPIS.cancelled.trend,
       },
     ];
-    const nav: NavGroup[] = NAV_LAYOUT.map((group) => ({
-      kind: 'live',
-      label: copy.nav[group.label],
-      items: group.items.map((item) => ({ ...item, label: copy.nav[item.label] })),
-    }));
+    const nav = buildNavGroups({ ...PREVIEW_ACCESS, copy: appCopy });
     const scenes: Record<SceneKey, Scene> = {
       analytics: {
         crumb: copy.nav.analytics,
@@ -681,7 +654,7 @@ function useScenes(): { scenes: Record<SceneKey, Scene>; nav: NavGroup[]; copy: 
       },
     };
     return { scenes, nav, copy };
-  }, [copy, locale, format]);
+  }, [copy, appCopy, locale, format]);
 }
 
 const TOUR = ['analytics', 'orders', 'shipments'] as const;

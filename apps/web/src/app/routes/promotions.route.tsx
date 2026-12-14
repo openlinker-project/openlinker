@@ -17,9 +17,9 @@ import type { ReactElement } from 'react';
 import { Navigate, useParams, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
-const listCrumb: RouteCrumbHandle = { crumb: { group: 'operations', page: 'promotions' } };
-const newCrumb: RouteCrumbHandle = { crumb: { group: 'operations', page: 'promotionNew' } };
-const detailCrumb: RouteCrumbHandle = { crumb: { group: 'operations', page: 'promotion' } };
+const listCrumb: RouteCrumbHandle = { crumb: { group: 'catalog', page: 'promotions' } };
+const newCrumb: RouteCrumbHandle = { crumb: { group: 'catalog', page: 'promotionNew' } };
+const detailCrumb: RouteCrumbHandle = { crumb: { group: 'catalog', page: 'promotion' } };
 
 function GiftRuleRedirect(): ReactElement {
   const { ruleId = '' } = useParams();

@@ -30,8 +30,8 @@ const englishSections = messagesIn('app', 'en').sections;
 /**
  * Whether a contribution's `groupLabel` names this group. A base group's label
  * follows the active language, so the label alone stops matching once an
- * operator picks Polish: the group's section key (`'operations'`) and its
- * English label (`'Operations'`, what existing plugins pass) both match too.
+ * operator picks Polish: the group's section key (`'sales'`) and its English
+ * label (`'Sales'`) both match too.
  */
 function matchesGroup(group: LiveNavGroup, groupLabel: string): boolean {
   if (group.label === groupLabel) return true;
