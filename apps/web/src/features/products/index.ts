@@ -37,12 +37,6 @@ export {
   PRODUCT_COUNT_PROBE_STALE_TIME_MS,
   type ProductCountProbe,
 } from './hooks/use-product-count-probes';
-export {
-  ProductAttentionSummary,
-  type ProductAttentionSummaryProps,
-  type ProductCostGap,
-  type ProductGapConnection,
-} from './components/product-attention-summary';
 export { deriveProductStaleness, type ProductStalenessView } from './lib/product-staleness';
 export {
   computeProductMargin,

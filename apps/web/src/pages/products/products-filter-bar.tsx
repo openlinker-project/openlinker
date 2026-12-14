@@ -17,7 +17,16 @@ import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterSection, In
 import type { ActiveFilterChip } from '@openlinker/ui';
 import { FilterGroup } from '../../shared/ui/filter-dropdown';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
-import type { ProductGapConnection, ProductStockFilter } from '../../features/products';
+import type { ProductStockFilter } from '../../features/products';
+
+/** A marketplace the "Unlisted on" filter offers, with how many products it misses. */
+export interface ProductGapConnection {
+  id: string;
+  name: string;
+  /** The platform's display name, e.g. "Allegro". */
+  platform: string;
+  count: number | undefined;
+}
 
 export type ProductTaxFilter = 'missing' | 'not-checked';
 

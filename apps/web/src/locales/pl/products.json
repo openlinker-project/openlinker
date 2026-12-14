@@ -1,13 +1,4 @@
 {
-  "costCoverageBanner": {
-    "bodyNetSales": "Ich sprzedaż netto wyniosła {amount} i nie jest wliczona do marży.",
-    "title": {
-      "few": "{n} warianty sprzedane w ostatnich {days} dniach nie mają ceny zakupu",
-      "many": "{n} wariantów sprzedanych w ostatnich {days} dniach nie ma ceny zakupu",
-      "one": "{n} wariant sprzedany w ostatnich {days} dniach nie ma ceny zakupu",
-      "other": "{n} wariantu sprzedanego w ostatnich {days} dniach nie ma ceny zakupu"
-    }
-  },
   "costPricesPage": {
     "amountError": "Wpisz 0 lub więcej, maks. 2 miejsca po przecinku.",
     "bulk": {
@@ -446,37 +437,6 @@
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
       "anyTax": "Dowolna",
-      "attention": {
-        "cost": {
-          "label": "Cena zakupu",
-          "setCostPrices": "Uzupełnij ceny zakupu",
-          "short": "bez ceny zakupu"
-        },
-        "gaps": {
-          "any": {
-            "desc": "Co najmniej jeden wariant nie jest wystawiony na marketplace, na którym sprzedajesz.",
-            "title": "Na dowolnym marketplace"
-          },
-          "label": "Braki w ofertach",
-          "on": {
-            "desc": "Ma wariant bez oferty na {platform}.",
-            "title": "Niewystawione na {name}"
-          },
-          "short": "braki w ofertach"
-        },
-        "tax": {
-          "label": "Stawka VAT",
-          "missing": {
-            "desc": "Sklep nie ma dla niego stawki VAT. Faktury dla tych produktów czekają.",
-            "title": "Brak"
-          },
-          "notChecked": {
-            "desc": "Stawki przychodzą ze zwykłą synchronizacją produktów. Uruchom ją, żeby sprawdzić.",
-            "title": "Niesprawdzone"
-          },
-          "short": "bez stawki VAT"
-        }
-      },
       "clearAll": "Wyczyść wszystko",
       "closeFilters": "Zamknij filtry",
       "filterGroupAria": "Filtry",
@@ -490,7 +450,6 @@
         "taxRate": "Stawka VAT"
       },
       "hideDeleted": "Ukryj produkty usunięte w źródle",
-      "needsLook": "Do sprawdzenia",
       "panelHint": "Wszystkie filtry listy produktów. Zmiany działają od razu.",
       "pills": {
         "anyMarketplace": "dowolny marketplace",

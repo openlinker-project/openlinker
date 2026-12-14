@@ -1,11 +1,4 @@
 {
-  "costCoverageBanner": {
-    "bodyNetSales": "They made {amount} of net sales, which is left out of margin.",
-    "title": {
-      "one": "{n} variant you sold in the last {days} days has no cost price",
-      "other": "{n} variants you sold in the last {days} days have no cost price"
-    }
-  },
   "costPricesPage": {
     "amountError": "Enter 0 or more, with up to 2 decimals.",
     "bulk": {
@@ -410,37 +403,6 @@
       "anyListing": "Any listing state",
       "anyStock": "Any stock",
       "anyTax": "Any",
-      "attention": {
-        "cost": {
-          "label": "Cost price",
-          "setCostPrices": "Set cost prices",
-          "short": "no cost price"
-        },
-        "gaps": {
-          "any": {
-            "desc": "At least one variant is not listed on a marketplace you sell on.",
-            "title": "On any marketplace"
-          },
-          "label": "Listing gaps",
-          "on": {
-            "desc": "Has a variant with no offer on {platform}.",
-            "title": "Unlisted on {name}"
-          },
-          "short": "listing gaps"
-        },
-        "tax": {
-          "label": "Tax rate",
-          "missing": {
-            "desc": "The shop has no VAT rate for it. Invoices for these products wait.",
-            "title": "Missing"
-          },
-          "notChecked": {
-            "desc": "Rates arrive with the ordinary product sync. Run one to find out.",
-            "title": "Never checked"
-          },
-          "short": "no tax rate"
-        }
-      },
       "clearAll": "Clear all",
       "closeFilters": "Close filters",
       "filterGroupAria": "Filters",
@@ -454,7 +416,6 @@
         "taxRate": "Tax rate"
       },
       "hideDeleted": "Hide products deleted at source",
-      "needsLook": "Needs a look",
       "panelHint": "Every filter for the products list. Changes apply at once.",
       "pills": {
         "anyMarketplace": "any marketplace",
