@@ -1,7 +1,7 @@
 /* sort-field: moved verbatim from the app stylesheet, original order kept. */
 /* A column built from several fields lists their sort labels one under another, the way
    the cell stacks its values (#4526); side by side they read as separate columns. */
-.sort-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 100%; }
+.sort-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
 .sort-stack--end { align-items: flex-end; }
 .sort-field,
 .sort-field:hover,
@@ -11,7 +11,7 @@
   align-items: center;
   gap: 3px;
   height: auto;
-  padding: 2px 0;
+  padding: 0;
   margin: 0;
   border: 0;
   border-radius: var(--radius-inner);
@@ -19,6 +19,11 @@
   box-shadow: none;
   cursor: pointer;
   font: 600 0.6875rem var(--font-mono);
+  /* The label shares a header row with plain text labels, so its box must be the
+     plain text's line box: no padding and the header's own line-height (the font
+     shorthand resets it to normal). Any extra height below the baseline lifts a
+     sortable label above a plain one (#4557). */
+  line-height: inherit;
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-muted);
@@ -35,7 +40,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  bottom: -3px;
   height: 2px;
   border-radius: 1px;
   background: var(--accent-primary);

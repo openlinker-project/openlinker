@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom';
+import { replace, type LoaderFunctionArgs, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const productsListCrumb: RouteCrumbHandle = {
@@ -20,12 +20,26 @@ const productDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'product' },
 };
 
+/**
+ * Old links filtered the products list with `?bundles=only`; bundles have their
+ * own page now (#4559). Replace keeps the dead URL out of history, and any other
+ * query params ride along.
+ */
+export function productsIndexLoader({ request }: Pick<LoaderFunctionArgs, 'request'>): Response | null {
+  const url = new URL(request.url);
+  if (url.searchParams.get('bundles') !== 'only') return null;
+  url.searchParams.delete('bundles');
+  const search = url.searchParams.toString();
+  return replace(`/products/bundles${search ? `?${search}` : ''}`);
+}
+
 export const productsRoute: RouteObject = {
   path: 'products',
   children: [
     {
       index: true,
       handle: productsListCrumb,
+      loader: productsIndexLoader,
       lazy: async () => {
         const { ProductsListPage } = await import('../../pages/products/products-list-page');
         return { Component: ProductsListPage };
