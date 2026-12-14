@@ -21,6 +21,7 @@
     "channels": "Channels",
     "order": "Order",
     "promotion": "Promotion",
+    "promotionFields": "Name and condition",
     "state": "State",
     "usage": "Usage"
   },
@@ -496,7 +497,6 @@
   "tabs": {
     "active": "Active",
     "all": "All",
-    "aria": "Promotion state",
     "draft": "Drafts",
     "ended": "Ended",
     "paused": "Paused",
@@ -552,6 +552,7 @@
   "toolbar": {
     "anyBenefit": "Any benefit",
     "anyChannel": "Any channel",
+    "anyStatus": "Any state",
     "benefit": "Benefit",
     "benefitGift": "Gift",
     "channel": "Channel",
@@ -561,6 +562,7 @@
       "one": "{n} result",
       "other": "{n} results"
     },
-    "search": "Search promotions"
+    "search": "Search promotions",
+    "status": "State"
   }
 }

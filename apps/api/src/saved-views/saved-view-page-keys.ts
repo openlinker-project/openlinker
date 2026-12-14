@@ -20,6 +20,7 @@ import { ListOfferMappingsQueryDto } from '../listings/http/dto/list-offer-mappi
 import { ListOrdersQueryDto } from '../orders/http/dto/list-orders-query.dto';
 import { ListSalesDocumentsQueryDto } from '../orders/http/dto/list-sales-documents-query.dto';
 import { ListProductsQueryDto } from '../products/http/dto/list-products-query.dto';
+import { ListPromotionsQueryDto } from '../promotions/http/dto/list-promotions-query.dto';
 import { ListReturnsQueryDto } from '../returns/dto/list-returns-query.dto';
 import { ListShipmentsQueryDto } from '../shipping/http/dto/list-shipments-query.dto';
 import { ListSyncJobsQueryDto } from '../sync/http/dto/list-sync-jobs-query.dto';
@@ -39,6 +40,7 @@ export const SAVED_VIEW_PAGES = {
   products: { queryDto: ListProductsQueryDto },
   listings: { queryDto: ListOfferMappingsQueryDto },
   orders: { queryDto: ListOrdersQueryDto },
+  promotions: { queryDto: ListPromotionsQueryDto },
 } as const satisfies Record<string, { queryDto: Type<object> }>;
 
 export type SavedViewPageKey = keyof typeof SAVED_VIEW_PAGES;
