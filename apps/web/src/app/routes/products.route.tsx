@@ -21,13 +21,16 @@ const productDetailCrumb: RouteCrumbHandle = {
 };
 
 /**
- * Old links filtered the products list with `?bundles=only`; bundles have their
+ * Old links filtered the products list with `?bundles=only` (or the older
+ * `?bundles=true`); bundles have their
  * own page now (#4559). Replace keeps the dead URL out of history, and any other
  * query params ride along.
  */
 export function productsIndexLoader({ request }: Pick<LoaderFunctionArgs, 'request'>): Response | null {
   const url = new URL(request.url);
-  if (url.searchParams.get('bundles') !== 'only') return null;
+  // Kept inline: importing the products list config here would pull the list engine into the route chunk.
+  const bundles = url.searchParams.get('bundles');
+  if (bundles !== 'only' && bundles !== 'true') return null;
   url.searchParams.delete('bundles');
   const search = url.searchParams.toString();
   return replace(`/products/bundles${search ? `?${search}` : ''}`);

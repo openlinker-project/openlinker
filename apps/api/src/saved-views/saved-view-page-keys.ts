@@ -38,6 +38,8 @@ export const SAVED_VIEW_PAGES = {
   invoices: { queryDto: ListInvoicesQueryDto },
   'sync-jobs': { queryDto: ListSyncJobsQueryDto },
   products: { queryDto: ListProductsQueryDto },
+  // The bundles page (#4559) is the products list scoped to bundles: same DTO, its own views.
+  bundles: { queryDto: ListProductsQueryDto },
   listings: { queryDto: ListOfferMappingsQueryDto },
   orders: { queryDto: ListOrdersQueryDto },
   promotions: { queryDto: ListPromotionsQueryDto },

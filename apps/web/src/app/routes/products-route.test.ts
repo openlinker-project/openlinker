@@ -11,6 +11,10 @@ describe('productsIndexLoader', () => {
     expect(response?.headers.get('X-Remix-Replace')).toBe('true');
   });
 
+  it('should redirect the older bundles=true spelling too', () => {
+    expect(load('/products?bundles=true&q=kawa')?.headers.get('Location')).toBe('/products/bundles?q=kawa');
+  });
+
   it('should drop the question mark when bundles was the only param', () => {
     expect(load('/products?bundles=only')?.headers.get('Location')).toBe('/products/bundles');
   });

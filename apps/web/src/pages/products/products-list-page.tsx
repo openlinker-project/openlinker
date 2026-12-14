@@ -467,6 +467,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   const registry = useMemo(
     () =>
       createProductsListRegistry({
+        scope,
         showTaxView: hasProductMaster,
         labels: {
           // Every row on the bundles page is a bundle, so the column says so.
@@ -694,6 +695,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
         },
       }),
     [
+      scope,
       hasProductMaster,
       isBundles,
       productColumnLabel,

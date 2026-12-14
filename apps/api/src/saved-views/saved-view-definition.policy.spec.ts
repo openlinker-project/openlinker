@@ -54,6 +54,14 @@ describe('SavedViewDefinitionPolicy', () => {
     });
   });
 
+  it('should validate a bundles view against the products list DTO', async () => {
+    const out = await policy.normalise('bundles', def('stock=out&search=leak'));
+    expect(out.query).toBe('stock=out');
+    await expect(policy.normalise('bundles', def('stock=bogus'))).rejects.toMatchObject({
+      field: 'definition.query',
+    });
+  });
+
   it('should refuse an unregistered page', async () => {
     await expect(policy.normalise('nope', def(''))).rejects.toBeInstanceOf(InvalidSavedViewError);
   });
@@ -72,7 +80,7 @@ describe('saved view page registry', () => {
     expect([...SAVED_VIEW_PAGE_KEYS].sort()).toEqual(
       [
         'customers', 'webhook-deliveries', 'shipments', 'sales-documents', 'returns',
-        'invoices', 'sync-jobs', 'products', 'listings', 'orders', 'promotions',
+        'invoices', 'sync-jobs', 'products', 'bundles', 'listings', 'orders', 'promotions',
       ].sort()
     );
   });
