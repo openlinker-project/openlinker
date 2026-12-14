@@ -72,6 +72,8 @@ export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
 // #2118 - which connections the operator declared as packing and shipping by themselves.
 export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
 export { OWN_SHOP_PACKING_ANCHOR, readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
+export { readTrackingNoticeMoment } from './lib/shipping-notice-moment';
+export type { TrackingNoticeMoment } from './lib/shipping-notice-moment';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,

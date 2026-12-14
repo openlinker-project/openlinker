@@ -12,6 +12,7 @@ import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { getPrestashopMessages, prestashopMessages } from './messages';
+import { PrestashopShippingNoticeEffect } from './components/prestashop-shipping-notice-effect';
 import { PrestashopConnectionActions } from './components/prestashop-connection-actions';
 import { PrestashopCredentialsPanel } from './components/prestashop-credentials-panel';
 import { PrestashopStructuredSection } from './components/prestashop-structured-section';
@@ -27,6 +28,8 @@ export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'PrestaShop',
+    // The status comes from the order status mapping, so the line links there (#4465).
+    shippingNoticeEffect: PrestashopShippingNoticeEffect,
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {

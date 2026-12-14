@@ -39,9 +39,9 @@ describe('tourReducer', () => {
 
 describe('tour choices', () => {
   it('should write a nested choice without losing the rest of the config', () => {
-    const spec = TOUR_CHOICES['inpost-notify-buyer'];
-    const next = applyChoice(spec, { a: 1, shipping: { other: true } }, 'notifyNow');
-    expect(next).toEqual({ a: 1, shipping: { other: true, notifyMarketplaceOnLabelPurchase: true } });
+    const spec = { path: ['shipping', 'flag'], choices: [{ id: 'on', value: true }] };
+    const next = applyChoice(spec, { a: 1, shipping: { other: true } }, 'on');
+    expect(next).toEqual({ a: 1, shipping: { other: true, flag: true } });
   });
 
   it('should read the pressed choice back, and none when unset', () => {

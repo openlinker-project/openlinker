@@ -34,6 +34,10 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Shopify',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getShopifyMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Shopify',
       // Getters, not values: the card is read at render, so the copy follows

@@ -89,6 +89,7 @@
     "setupCard": {
       "badge": "Klucz API",
       "description": "Połącz konto sprzedawcy Erli za pomocą klucza Shop API."
-    }
+    },
+    "shippingNoticeEffect": "Status „wysłane” i numer przesyłki"
   }
 }

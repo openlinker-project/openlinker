@@ -29,6 +29,12 @@ export interface ShoperOrderDefaults {
   readonly cancelledStatusId?: number;
   /** The status an `in-progress` writeback moves the order to; else the first active in-progress-type status. */
   readonly inProgressStatusId?: number;
+  /**
+   * The status a `dispatched` writeback moves the order to once its parcel is
+   * posted, forward only (#4465). Unset leaves the status to Shoper, which sets
+   * its own when it receives a sent parcel.
+   */
+  readonly dispatchedStatusId?: number;
 }
 
 export interface ShoperConnectionConfig {

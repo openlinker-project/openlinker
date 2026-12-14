@@ -46,11 +46,20 @@ export class OrderShippingNoticeEntryDto {
   errorDetail?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Only on `rejected`: the HTTP status when the channel refused access (401 or 403), read ' +
+      'from the stored answer. Returned to every role, unlike `errorDetail`, so the page can say ' +
+      'the channel refused access without showing the platform text (#4464).',
+  })
+  accessDeniedStatus?: number;
+
+  @ApiPropertyOptional({
     enum: OrderWritebackWarningValues,
     description:
       'Only on `ok`: the channel took the notice but still lacks part of it. carrier-not-mapped = the ' +
       'tracking number sits under a generic carrier with no tracking link (map the delivery method); ' +
-      'tracking-not-recorded = the status moved but the channel had nowhere to put the number.',
+      'tracking-not-recorded = the status moved but the channel had nowhere to put the number; ' +
+      'status-not-changed = the number landed but the configured shipped status could not be set.',
   })
   warning?: OrderWritebackWarning;
 }

@@ -11,9 +11,11 @@ import { writeTriggerModelForKind } from '../lib/resolve-trigger-model-for-kind'
 import { CatalogueModeValues, type CatalogueMode } from '../lib/catalogue-mode';
 import { schemaMessage } from '../lib/schema-message';
 import {
-  NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY,
   SHIPPING_CONFIG_KEY,
-} from '../lib/label-purchase-notification';
+  TRACKING_NOTICE_MOMENT_CONFIG_KEY,
+  TrackingNoticeMomentValues,
+  type TrackingNoticeMoment,
+} from '../lib/shipping-notice-moment';
 
 const msg = schemaMessage('editConnectionSchema');
 
@@ -431,8 +433,8 @@ export const editConnectionSchema = z
     paymentWriteback: z
       .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
       .optional(),
-    // "Tell the shop when a label is bought" (#4097) — carrier connections.
-    notifyOnLabelPurchase: z.boolean().optional(),
+    // When a sales channel gets the tracking number (#4465).
+    trackingNoticeMoment: z.enum(TrackingNoticeMomentValues).optional(),
     // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
     buyerDataRetention: z.custom<BuyerDataOverride | null>().optional(),
   });
@@ -621,11 +623,11 @@ export type StructuredConfigPatch = {
    */
   paymentWriteback?: { mode: 'mark-paid' | 'leave'; paidStateId: string };
   /**
-   * "Tell the shop when a label is bought" (#4097) — nested
-   * `config.shipping.notifyMarketplaceOnLabelPurchase`. Written as an explicit
-   * boolean; other keys in the `shipping` namespace are kept.
+   * When a sales channel gets the tracking number (#4465) — nested
+   * `config.shipping.trackingNoticeMoment`. Written as an explicit value; other
+   * keys in the `shipping` namespace are kept.
    */
-  notifyOnLabelPurchase?: boolean;
+  trackingNoticeMoment?: TrackingNoticeMoment;
   /**
    * Per-connection buyer data rules (#4289) - flat `config.buyerDataRetention`.
    * `null` inherits the general rules and is written as an explicit `null`, never
@@ -1047,12 +1049,12 @@ export function mergeStructuredIntoConfig(
       paidStateId: stateId.length === 0 ? null : stateId,
     };
   }
-  // "Tell the shop when a label is bought" (#4097). The flag lives inside the
-  // `shipping` namespace, which the shallow spread above would replace whole,
-  // so the namespace's other keys are carried over by hand. A namespace that
-  // is not a plain object reads as off in core and is replaced. Off is an
-  // explicit `false`, never a delete (see `rateLimit`).
-  if (structured.notifyOnLabelPurchase !== undefined) {
+  // When a sales channel gets the tracking number (#4465). The value lives
+  // inside the `shipping` namespace, which the shallow spread above would
+  // replace whole, so the namespace's other keys are carried over by hand. A
+  // namespace that is not a plain object reads as the default in core and is
+  // replaced. The default is written explicitly, never deleted (see `rateLimit`).
+  if (structured.trackingNoticeMoment !== undefined) {
     const existing = base[SHIPPING_CONFIG_KEY];
     const namespace =
       typeof existing === 'object' && existing !== null && !Array.isArray(existing)
@@ -1060,7 +1062,7 @@ export function mergeStructuredIntoConfig(
         : {};
     next[SHIPPING_CONFIG_KEY] = {
       ...namespace,
-      [NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY]: structured.notifyOnLabelPurchase === true,
+      [TRACKING_NOTICE_MOMENT_CONFIG_KEY]: structured.trackingNoticeMoment,
     };
   }
   if (structured.buyerDataRetention !== undefined) {
