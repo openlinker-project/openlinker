@@ -1,0 +1,88 @@
+/**
+ * Courier Pickup Types (#831)
+ *
+ * Carrier-neutral vocabulary for "zamów kuriera": one courier visit for a
+ * batch of one carrier account's parcels.
+ *
+ * `failed` is OUR call that got no carrier answer (timeout, 5xx): in doubt,
+ * never shown as a refusal. `refused` is the carrier's own "no".
+ *
+ * @module libs/core/src/shipping/domain/types
+ */
+
+export const CourierPickupStatusValues = [
+  'draft',
+  'requested',
+  'confirmed',
+  'refused',
+  'cancelled',
+  'failed',
+] as const;
+export type CourierPickupStatus = (typeof CourierPickupStatusValues)[number];
+
+export const COURIER_PICKUP_STATUS = {
+  Draft: 'draft',
+  Requested: 'requested',
+  Confirmed: 'confirmed',
+  Refused: 'refused',
+  Cancelled: 'cancelled',
+  Failed: 'failed',
+} as const satisfies Record<string, CourierPickupStatus>;
+
+/** Statuses that hold the parcels: a second booking for them is refused. */
+export const ActiveCourierPickupStatusValues = ['draft', 'requested', 'confirmed', 'failed'] as const;
+
+/** A window the courier may come in. Carrier-local date and times. */
+export interface PickupWindow {
+  /** `YYYY-MM-DD` */
+  date: string;
+  /** `HH:mm` */
+  from: string;
+  /** `HH:mm` */
+  to: string;
+}
+
+export interface PickupParcelSummary {
+  parcelCount: number;
+  /** Null when any parcel has no recorded weight. */
+  totalWeightGrams: number | null;
+}
+
+export interface ListPickupWindowsInput {
+  providerShipmentIds: readonly string[];
+  parcels: PickupParcelSummary;
+  /** `YYYY-MM-DD`; null = the carrier's earliest day. */
+  readyDate: string | null;
+}
+
+export interface BookPickupInput extends ListPickupWindowsInput {
+  /** Null on a carrier that picks the time itself (InPost). */
+  window: PickupWindow | null;
+  /**
+   * The OpenLinker pickup id, stable across retries. Adapters pass it as the
+   * carrier's command or client id where one exists, so a retry never books twice.
+   */
+  reference: string;
+}
+
+/** What the adapter needs to read the booking again. */
+export interface PickupProviderRef {
+  /** Allegro's async create-command id. */
+  commandId: string | null;
+  /** Allegro pickupId / InPost dispatch-order id. */
+  pickupId: string | null;
+}
+
+export interface PickupBookingSnapshot {
+  status: 'requested' | 'confirmed' | 'refused' | 'cancelled';
+  ref: PickupProviderRef;
+  /** The number the courier company uses, shown to the operator. */
+  carrierPickupReference: string | null;
+  /** What the carrier confirmed; null when it did not say. */
+  window: PickupWindow | null;
+  /** The carrier's text for an asynchronous refusal. */
+  refusalReason: string | null;
+}
+
+/** Delays (seconds) between status reads of a `requested` pickup; length = max attempts. */
+export const COURIER_PICKUP_POLL_DELAYS_SECONDS = [60, 300, 900, 1800, 3600] as const;

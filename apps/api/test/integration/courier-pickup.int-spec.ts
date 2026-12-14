@@ -1,0 +1,84 @@
+/**
+ * Courier pickup "one live pickup per parcel" against real Postgres (#831)
+ *
+ * The rule is the partial unique index on `courier_pickup_shipments`; a
+ * refused pickup must release its parcels for a rebook in the same
+ * transaction that refuses it.
+ *
+ * @module apps/api/test/integration
+ */
+import {
+  COURIER_PICKUP_REPOSITORY_TOKEN,
+  ShipmentAlreadyInPickupException,
+  type CourierPickup,
+  type CourierPickupStatus,
+} from '@openlinker/core/shipping';
+
+import {
+  getTestHarness,
+  resetTestHarness,
+  teardownTestHarness,
+  type IntegrationTestHarness,
+} from './setup';
+
+const CONNECTION_ID = '00000000-0000-0000-0000-000000000832';
+
+/** The slice of the repository this spec drives (the port type is intra-context). */
+interface PickupRepo {
+  create(input: {
+    id: string;
+    connectionId: string;
+    carrier: string | null;
+    shipmentIds: string[];
+    window: null;
+    createdByUserId: null;
+    createdAt: Date;
+  }): Promise<CourierPickup>;
+  transition(id: string, from: CourierPickupStatus[], patch: { status: CourierPickupStatus }): Promise<boolean>;
+}
+
+describe('Courier pickup claim (#831)', () => {
+  let harness: IntegrationTestHarness;
+  let repo: PickupRepo;
+
+  beforeAll(async () => {
+    harness = await getTestHarness();
+    repo = harness.getApp().get<PickupRepo>(COURIER_PICKUP_REPOSITORY_TOKEN, { strict: false });
+  });
+
+  afterEach(async () => {
+    await resetTestHarness();
+  });
+
+  afterAll(async () => {
+    await teardownTestHarness();
+  });
+
+  const create = (id: string, shipmentIds: string[]): Promise<CourierPickup> =>
+    repo.create({ id, connectionId: CONNECTION_ID, carrier: 'dpd', shipmentIds, window: null, createdByUserId: null, createdAt: new Date() });
+
+  it('should refuse a second live pickup for a parcel and name it', async () => {
+    await create('ol_courierpickup_a', ['s1', 's2']);
+
+    const second = create('ol_courierpickup_b', ['s2', 's3']);
+
+    await expect(second).rejects.toBeInstanceOf(ShipmentAlreadyInPickupException);
+    await expect(second).rejects.toMatchObject({ shipmentIds: ['s2'] });
+  });
+
+  it('should free the parcels of a refused pickup for a rebook', async () => {
+    await create('ol_courierpickup_a', ['s1']);
+    expect(await repo.transition('ol_courierpickup_a', ['draft'], { status: 'refused' })).toBe(true);
+
+    const rebook = await create('ol_courierpickup_b', ['s1']);
+
+    expect(rebook.shipmentIds).toEqual(['s1']);
+  });
+
+  it('should not move a pickup from a status it is no longer in', async () => {
+    await create('ol_courierpickup_a', ['s1']);
+    await repo.transition('ol_courierpickup_a', ['draft'], { status: 'confirmed' });
+
+    expect(await repo.transition('ol_courierpickup_a', ['draft'], { status: 'refused' })).toBe(false);
+  });
+});

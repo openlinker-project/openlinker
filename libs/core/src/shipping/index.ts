@@ -223,6 +223,39 @@ export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispa
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
 export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
 export { CourierHandover } from './domain/entities/courier-handover.entity';
+export { CourierPickup } from './domain/entities/courier-pickup.entity';
+export {
+  CourierPickupNotFoundException,
+  InvalidPickupBatchException,
+  PickupCancellationNotSupportedException,
+  PickupSchedulingNotSupportedException,
+  ShipmentAlreadyInPickupException,
+} from './domain/exceptions/courier-pickup.exceptions';
+export {
+  ActiveCourierPickupStatusValues,
+  COURIER_PICKUP_POLL_DELAYS_SECONDS,
+  COURIER_PICKUP_STATUS,
+  CourierPickupStatusValues,
+  type BookPickupInput,
+  type CourierPickupStatus,
+  type ListPickupWindowsInput,
+  type PickupBookingSnapshot,
+  type PickupParcelSummary,
+  type PickupProviderRef,
+  type PickupWindow,
+} from './domain/types/courier-pickup.types';
+export { isPickupScheduler, type PickupScheduler } from './domain/ports/capabilities/pickup-scheduler.capability';
+export {
+  isPickupWindowProposer,
+  type PickupWindowProposer,
+} from './domain/ports/capabilities/pickup-window-proposer.capability';
+export { isPickupCanceller, type PickupCanceller } from './domain/ports/capabilities/pickup-canceller.capability';
+export type {
+  BookCourierPickupInput,
+  ICourierPickupService,
+  PickupBatchInput,
+  PickupCapabilities,
+} from './application/interfaces/courier-pickup.service.interface';
 export {
   HandoverShipmentOutcomeValues,
   type HandoverShipmentOutcome,

@@ -43,6 +43,10 @@ export const KnownProviderRejectionCodeValues = [
   // Adapter pseudo-codes for malformed provider responses (the provider
   // didn't surface its own code, but the adapter knows what's wrong).
   'command.success-without-shipment-id',
+  // Courier pickup (#831). A carrier that proposes windows refuses a booking
+  // without one; `pickup.refused` is a carrier "no" that carried no code.
+  'preflight.pickup-window-required',
+  'pickup.refused',
 ] as const;
 
 /**

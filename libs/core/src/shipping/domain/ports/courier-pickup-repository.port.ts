@@ -1,0 +1,45 @@
+/**
+ * Courier Pickup Repository Port (#831)
+ *
+ * A parcel sits on at most one live pickup: the partial unique index on the
+ * join table refuses a second, and a refused or cancelled pickup releases
+ * its parcels for a rebook while keeping the history.
+ *
+ * @module libs/core/src/shipping/domain/ports
+ */
+import type { CourierPickup } from '../entities/courier-pickup.entity';
+import type { CourierPickupStatus, PickupWindow } from '../types/courier-pickup.types';
+
+export interface CreateCourierPickupInput {
+  id: string;
+  connectionId: string;
+  carrier: string | null;
+  shipmentIds: readonly string[];
+  window: PickupWindow | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+}
+
+export interface CourierPickupPatch {
+  status: CourierPickupStatus;
+  window?: PickupWindow | null;
+  providerCommandId?: string | null;
+  providerPickupId?: string | null;
+  carrierPickupReference?: string | null;
+  providerCode?: string | null;
+  errorMessage?: string | null;
+}
+
+export interface CourierPickupRepositoryPort {
+  /** One transaction. Throws `ShipmentAlreadyInPickupException` when a parcel is taken. */
+  create(input: CreateCourierPickupInput): Promise<CourierPickup>;
+  findById(id: string): Promise<CourierPickup | null>;
+  /** Newest first. */
+  listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]>;
+  /**
+   * Move a pickup only from one of `from`. `refused` and `cancelled` release
+   * its parcels in the same transaction. Returns false when another writer
+   * moved it first.
+   */
+  transition(id: string, from: readonly CourierPickupStatus[], patch: CourierPickupPatch): Promise<boolean>;
+}

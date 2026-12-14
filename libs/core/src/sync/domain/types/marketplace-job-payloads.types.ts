@@ -551,6 +551,19 @@ export interface ShippingShipmentNotifyDispatchedPayloadV1 {
 }
 
 /**
+ * shipping.courierPickup.statusPoll (#831)
+ *
+ * One rung of the status ladder for a `requested` courier pickup. The row id
+ * scopes the chain, so a rebook (a new row) never dedups against an old one.
+ */
+export interface ShippingCourierPickupStatusPollPayloadV1 {
+  schemaVersion: 1;
+  courierPickupId: string;
+  /** 1-based rung; the delay before it is `COURIER_PICKUP_POLL_DELAYS_SECONDS[attempt - 1]`. */
+  attempt: number;
+}
+
+/**
  * marketplace.fulfillment.statusSync (#834)
  *
  * Branch-1 (OMP-fulfilled) shipment status read-back. The handler pages OL

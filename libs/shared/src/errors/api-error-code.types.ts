@@ -339,6 +339,16 @@ export const ApiErrorCodeValues = [
   'HANDOVER_PROTOCOL_UNSUPPORTED',
   /** The courier handover does not exist or its carrier issued no protocol (#831). params: `handoverId`. */
   'COURIER_HANDOVER_PROTOCOL_NOT_FOUND',
+  /** No such courier pickup (#831). params: `pickupId`. */
+  'COURIER_PICKUP_NOT_FOUND',
+  /** The parcels cannot be one courier visit (#831). params: `reason`. */
+  'PICKUP_BATCH_INVALID',
+  /** The carrier cannot call a booked pickup off (#831). params: `connectionId`. */
+  'PICKUP_CANCELLATION_UNSUPPORTED',
+  /** The carrier connection cannot book a courier (#831). params: `connectionId`. */
+  'PICKUP_SCHEDULING_UNSUPPORTED',
+  /** A parcel already has a live courier pickup (#831). params: `shipmentIds`. */
+  'SHIPMENT_ALREADY_IN_PICKUP',
   /** The carrier rejected OpenLinker's stored credentials. params: `provider`, `connectionId` where known. */
   'SHIPPING_PROVIDER_AUTH_FAILED',
   /**

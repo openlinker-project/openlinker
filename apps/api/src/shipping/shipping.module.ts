@@ -25,6 +25,7 @@ import { OrdersModule } from '@openlinker/core/orders';
 import { IntegrationsModule } from '@openlinker/core/integrations';
 
 import { CourierHandoverController } from './http/courier-handover.controller';
+import { CourierPickupController } from './http/courier-pickup.controller';
 import { ShipmentController } from './http/shipment.controller';
 import { PickupPointController } from './http/pickup-point.controller';
 import { ShippingServicesController } from './http/shipping-services.controller';
@@ -35,6 +36,7 @@ import { ShippingServicesController } from './http/shipping-services.controller'
   controllers: [
     ShipmentController,
     CourierHandoverController,
+    CourierPickupController,
     PickupPointController,
     ShippingServicesController,
   ],
