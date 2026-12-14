@@ -47,6 +47,15 @@ export function ViewsBar(props: ViewsBarProps): ReactElement {
   const canEdit = (view: ListView): boolean =>
     view.scope === 'personal' || (view.scope === 'shared' && isAdmin);
   const groups = customViews ? GROUPS : GROUPS.slice(0, 1);
+  // The label stays "Views" (the approved mockup); the name and title say which view is open.
+  const activeName = views.find((view) => view.id === activeId)?.name ?? '';
+  const needsAttention = views.some((view) => view.tone === 'error' && (view.count ?? 0) > 0);
+  const triggerName = [
+    interpolate(copy.triggerWithActive, { name: activeName }),
+    needsAttention ? copy.triggerAttention : null,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   const close = (): void => {
     setOpen(false);
@@ -67,8 +76,9 @@ export function ViewsBar(props: ViewsBarProps): ReactElement {
         }}
       >
         <PopoverTrigger asChild>
-          <Button tone="ghost" className="button--sm">
+          <Button tone="ghost" className="button--sm" aria-label={triggerName} title={triggerName}>
             {copy.viewsButton}
+            {needsAttention ? <span className="sv-views__dot" aria-hidden="true" /> : null}
             <ViewIcon name="down" size={11} />
           </Button>
         </PopoverTrigger>

@@ -1,6 +1,10 @@
 {
   "columnsPanel": {
     "alwaysFirst": "zawsze pierwsza",
+    "announceColumnHidden": "Kolumna {position} ukryta",
+    "announceColumnMoved": "Kolumna przeniesiona na pozycję {position}",
+    "announceHidden": "Pole {name} ukryte",
+    "announceMoved": "Pole {name} przeniesione do kolumny {position}",
     "beside": "Obok",
     "besideLabel": "Postaw {name} obok, w osobnej kolumnie",
     "columnGroup": "Kolumna {position}",
@@ -150,6 +154,8 @@
     "rename": "Zmień nazwę",
     "saveNew": "Zapisz bieżące filtry jako nowy widok…",
     "shared": "Wspólne",
+    "triggerAttention": "W jednym z widoków coś wymaga uwagi",
+    "triggerWithActive": "Widoki, aktywny: {name}",
     "viewsButton": "Widoki"
   }
 }

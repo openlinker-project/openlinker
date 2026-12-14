@@ -46,8 +46,24 @@ describe('ViewsBar', () => {
   it('should render no view tabs, only the Views button', () => {
     renderWithProviders(<ViewsBar {...props()} />);
     expect(screen.queryByRole('group', { name: 'Views' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /All orders/ })).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('should keep the label "Views" but name the active view, and flag a view that needs attention', () => {
+    const { container } = renderWithProviders(<ViewsBar {...props({ activeId: 'late' })} />);
+    const trigger = screen.getByRole('button', {
+      name: 'Views, active: Late to ship. Something in one of the views needs attention',
+    });
+    expect(trigger).toHaveTextContent(/^Views$/);
+    expect(trigger).toHaveAttribute('title', 'Views, active: Late to ship. Something in one of the views needs attention');
+    expect(container.querySelector('.sv-views__dot')).not.toBeNull();
+  });
+
+  it('should show no attention dot when no error view has anything in it', () => {
+    const quiet = props().views.map((item) => (item.tone === 'error' ? { ...item, count: 0 } : item));
+    const { container } = renderWithProviders(<ViewsBar {...props({ views: quiet })} />);
+    expect(screen.getByRole('button', { name: 'Views, active: All orders' })).toBeInTheDocument();
+    expect(container.querySelector('.sv-views__dot')).toBeNull();
   });
 
   it('should list every view in the menu with its counter and mark the active one', async () => {

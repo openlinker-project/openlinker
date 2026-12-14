@@ -1,6 +1,10 @@
 {
   "columnsPanel": {
     "alwaysFirst": "always first",
+    "announceColumnHidden": "Column {position} hidden",
+    "announceColumnMoved": "Column moved to position {position}",
+    "announceHidden": "Field {name} hidden",
+    "announceMoved": "Field {name} moved to column {position}",
     "beside": "Beside",
     "besideLabel": "Put {name} beside, in its own column",
     "columnGroup": "Column {position}",
@@ -146,6 +150,8 @@
     "rename": "Rename",
     "saveNew": "Save current filters as new view…",
     "shared": "Shared",
+    "triggerAttention": "Something in one of the views needs attention",
+    "triggerWithActive": "Views, active: {name}",
     "viewsButton": "Views"
   }
 }

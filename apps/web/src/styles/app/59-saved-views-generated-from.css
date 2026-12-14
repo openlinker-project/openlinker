@@ -21,6 +21,7 @@
 
 /* ---- Views button: since #4557 views live only in this menu, no tab strip ---- */
 .sv-views { display: inline-flex; align-items: center; }
+.sv-views__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-error); flex: none; }
 .sv-edited-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-warning); flex: none; }
 
 /* ---- Views menu ---- */

@@ -1,6 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { FieldLayout } from '../lib/field-layout';
 import { testRegistry } from '../lib/saved-views.fixtures';
 import { renderWithProviders } from '../../../test/test-utils';
 import { ColumnsPanel, type ColumnsPanelProps } from './columns-panel';
@@ -38,7 +40,41 @@ async function open(overrides: Partial<ColumnsPanelProps> = {}): Promise<Columns
   return p;
 }
 
+function Stateful(): React.ReactElement {
+  const [layout, setLayout] = useState<FieldLayout>([['customer'], ['total.amount', 'total.payment']]);
+  return <ColumnsPanel {...props({ layout, onLayoutChange: setLayout })} />;
+}
+
 describe('ColumnsPanel', () => {
+  it('should keep focus on the moved field and announce where it went', async () => {
+    renderWithProviders(<Stateful />);
+    await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
+    await screen.findByRole('dialog');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Put Payment beside, in its own column' }));
+    expect(screen.getByRole('button', { name: 'Put Payment under Total' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('Field Payment moved to column 4');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Put Payment under Total' }));
+    expect(screen.getByRole('button', { name: 'Put Payment beside, in its own column' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide field Payment' }));
+    expect(screen.getByRole('button', { name: 'Show field Payment' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('Field Payment hidden');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show field Payment' }));
+    expect(screen.getByRole('button', { name: 'Put Payment under Total' })).toHaveFocus();
+  });
+
+  it('should keep focus on a moved column, on the arrow still usable at the edge', async () => {
+    renderWithProviders(<Stateful />);
+    await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
+    await screen.findByRole('dialog');
+    await userEvent.click(screen.getByRole('button', { name: 'Move column 2 right' }));
+    expect(screen.getByRole('button', { name: 'Move column 3 left' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('Column moved to position 3');
+  });
+
   it('should keep the sort select on top and change the sort', async () => {
     const p = await open();
     await userEvent.selectOptions(screen.getByLabelText('Sort'), 'total:desc');

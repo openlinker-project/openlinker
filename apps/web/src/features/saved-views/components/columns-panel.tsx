@@ -6,7 +6,9 @@
  * (a column without parts, or one part of a stacked column) can be dropped on
  * a column to stack it there, or between columns to give it a column of its
  * own. Every drag has a button: "Beside", "Under: <field>", hide, show, and
- * left / right / hide on a column.
+ * left / right / hide on a column. After a button, focus stays on the moved
+ * field (or column) and a polite live region says where it went, so a
+ * keyboard user never has to tab back in from the top.
  *
  * Drop gaps are always laid out at their full height and only change colour
  * while a drag is armed, so nothing jumps under the pointer mid-drag.
@@ -16,7 +18,7 @@
  *
  * @module apps/web/src/features/saved-views/components
  */
-import { Fragment, useRef, useState, type DragEvent, type HTMLAttributes, type ReactElement } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { usePlural } from '../../../shared/i18n/use-plural';
@@ -62,6 +64,8 @@ export interface ColumnsPanelProps {
 }
 
 type Drag = { kind: 'field'; id: string } | { kind: 'column'; index: number };
+/** What to focus once the new layout renders: a field's first control, or a column's arrow. */
+type FocusTarget = { id: string; act?: 'left' | 'right' };
 type DragSource = Pick<HTMLAttributes<HTMLElement>, 'draggable' | 'onDragStart' | 'onDragEnd'>;
 type DropTarget = Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>;
 
@@ -74,7 +78,27 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<FocusTarget | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const { layout, fields, onLayoutChange: change } = props;
+
+  useEffect(() => {
+    const target = focusAfter.current;
+    const root = layoutRef.current;
+    focusAfter.current = null;
+    if (!target || !root) return;
+    const enabled = (scope: Element | undefined, selector: string): HTMLElement | null =>
+      scope?.querySelector<HTMLElement>(`${selector}:not(:disabled)`) ?? null;
+    const byData = (attribute: 'columnKey' | 'fieldId'): HTMLElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLElement>(attribute === 'columnKey' ? '[data-column-key]' : '[data-field-id]')).find(
+        (element) => element.dataset[attribute] === target.id,
+      );
+    const column = target.act ? byData('columnKey') : undefined;
+    const element =
+      enabled(column, `[data-act="${target.act ?? ''}"]`) ?? enabled(column, '[data-act]') ?? enabled(byData('fieldId'), 'button');
+    element?.focus();
+  }, [layout]);
 
   const labelOf = (id: string): string => fields.find((field) => field.id === id)?.label ?? id;
   const shown = new Set(layout.flat());
@@ -120,6 +144,16 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
     },
   });
   const isField = (value: Drag): boolean => value.kind === 'field';
+
+  /** A keyboard (button) move: apply it, keep focus on what moved, and say where it went. */
+  const run = (next: FieldLayout, focus: FocusTarget, message: string): void => {
+    focusAfter.current = focus;
+    setAnnouncement(message);
+    change(next);
+  };
+  const positionOf = (next: FieldLayout, id: string): number => next.findIndex((ids) => ids.includes(id)) + 2;
+  const moveField = (next: FieldLayout, id: string): void =>
+    run(next, { id }, interpolate(copy.announceMoved, { name: labelOf(id), position: positionOf(next, id) }));
 
   const gap = (index: number): ReactElement => (
     <div
@@ -193,7 +227,10 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
           </div>
         ) : null}
 
-        <div className="sv-panel-sec">
+        <div className="sv-panel-sec" ref={layoutRef}>
+          <div className="sr-only" role="status" aria-live="polite">
+            {announcement}
+          </div>
           <div className="sv-fl-head">
             <span className="sv-field__label">{copy.layout}</span>
             <span className={cx('sv-fl-tag', !props.isSuggested && 'sv-fl-tag--own')}>
@@ -216,8 +253,10 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
             // The locked column is position 1, so the first free column is 2.
             const position = ci + 2;
             return (
-              <Fragment key={column.join('+')}>
+              // Keyed by its first field, not its whole content, so a move does not remount the column (and drop focus).
+              <Fragment key={column[0]}>
                 <div
+                  data-column-key={column[0]}
                   role="group"
                   aria-label={interpolate(copy.columnGroup, { position })}
                   className={cx(
@@ -240,7 +279,10 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                       disabled={ci === 0}
                       aria-label={interpolate(copy.columnLeft, { position })}
                       title={copy.left}
-                      onClick={() => change(moveColumn(layout, ci, ci - 1))}
+                      data-act="left"
+                      onClick={() =>
+                        run(moveColumn(layout, ci, ci - 1), { id: column[0], act: 'left' }, interpolate(copy.announceColumnMoved, { position: position - 1 }))
+                      }
                     >
                       <ViewIcon name="up" />
                     </button>
@@ -250,7 +292,10 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                       disabled={ci === layout.length - 1}
                       aria-label={interpolate(copy.columnRight, { position })}
                       title={copy.right}
-                      onClick={() => change(moveColumn(layout, ci, ci + 2))}
+                      data-act="right"
+                      onClick={() =>
+                        run(moveColumn(layout, ci, ci + 2), { id: column[0], act: 'right' }, interpolate(copy.announceColumnMoved, { position: position + 1 }))
+                      }
                     >
                       <ViewIcon name="down" />
                     </button>
@@ -259,7 +304,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                       className="sv-reset sv-icon-btn"
                       aria-label={interpolate(copy.hideColumn, { position })}
                       title={copy.hideColumnTitle}
-                      onClick={() => change(hideColumn(layout, ci))}
+                      onClick={() => run(hideColumn(layout, ci), { id: column[0] }, interpolate(copy.announceColumnHidden, { position }))}
                     >
                       <ViewIcon name="x" />
                     </button>
@@ -267,6 +312,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                   {column.map((id) => (
                     <div
                       key={id}
+                      data-field-id={id}
                       className={cx(
                         'sv-fl-field',
                         drag?.kind === 'field' && drag.id === id && 'sv-fl-field--dragging',
@@ -294,7 +340,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                             type="button"
                             className="sv-reset sv-fl-act"
                             aria-label={interpolate(copy.besideLabel, { name: labelOf(id) })}
-                            onClick={() => change(splitField(layout, id, ci + 1))}
+                            onClick={() => moveField(splitField(layout, id, ci + 1), id)}
                           >
                             {copy.beside}
                           </button>
@@ -303,7 +349,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                             type="button"
                             className="sv-reset sv-fl-act"
                             aria-label={interpolate(copy.underLabel, { name: labelOf(id), target: labelOf(layout[ci - 1][0]) })}
-                            onClick={() => change(mergeUp(layout, id))}
+                            onClick={() => moveField(mergeUp(layout, id), id)}
                           >
                             {interpolate(copy.under, { name: labelOf(layout[ci - 1][0]) })}
                           </button>
@@ -313,7 +359,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                           className="sv-reset sv-icon-btn"
                           aria-label={interpolate(copy.hideField, { name: labelOf(id) })}
                           title={copy.hideFieldTitle}
-                          onClick={() => change(hideField(layout, id))}
+                          onClick={() => run(hideField(layout, id), { id }, interpolate(copy.announceHidden, { name: labelOf(id) }))}
                         >
                           <ViewIcon name="x" size={12} />
                         </button>
@@ -330,7 +376,12 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
             <>
               <div className="sv-field__label sv-field__label--hidden">{copy.hiddenFields}</div>
               {hidden.map((field) => (
-                <div key={field.id} className="sv-fl-field sv-fl-field--off" {...dragProps({ kind: 'field', id: field.id })}>
+                <div
+                  key={field.id}
+                  data-field-id={field.id}
+                  className="sv-fl-field sv-fl-field--off"
+                  {...dragProps({ kind: 'field', id: field.id })}
+                >
                   <span className="sv-grip sv-fl-grip" aria-hidden="true">
                     <ViewIcon name="grip" />
                   </span>
@@ -340,7 +391,7 @@ export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
                       type="button"
                       className="sv-reset sv-fl-act"
                       aria-label={interpolate(copy.showLabel, { name: field.label })}
-                      onClick={() => change(showField(layout, field.id))}
+                      onClick={() => moveField(showField(layout, field.id), field.id)}
                     >
                       {copy.show}
                     </button>
