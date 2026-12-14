@@ -316,6 +316,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     async (view: ListView) => {
       try {
         await server.remove(view.id);
+        personal.forget(view.id);
         setDialog(null);
         const wasDefault = view.isDefault === true;
         if (view.id === activeView.id) {
@@ -335,7 +336,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         fail(error);
       }
     },
-    [server, activeView.id, systemViews, defaultView, registry, url, notify, copy.toasts, pageTitle, fail],
+    [server, activeView.id, systemViews, defaultView, registry, url, notify, copy.toasts, pageTitle, fail, personal.forget],
   );
 
   const duplicate = useCallback(
@@ -354,6 +355,8 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
           scope: 'personal',
           definition: forStorage(registry, definition),
         });
+        // Like save as new, the copy keeps the person's own layout of the source view.
+        personal.copyView(id, created.id);
         pending.current = definition;
         url.apply({ query: definition.query, sort: definition.sort }, created.id);
         notify(fromActive && draft.dirty ? copy.toasts.copiedWithChanges : copy.toasts.copied, lost
@@ -363,7 +366,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         fail(error);
       }
     },
-    [views, activeView, draft, registry, isSavedView, server, url, notify, copy, restore, fail],
+    [views, activeView, draft, registry, isSavedView, server, url, notify, copy, restore, fail, personal.copyView],
   );
 
   const setDefault = useCallback(

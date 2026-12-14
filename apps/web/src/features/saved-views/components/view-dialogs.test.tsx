@@ -33,6 +33,12 @@ describe('ViewDialogs', () => {
     expect(screen.getByText('5 columns')).toBeInTheDocument();
   });
 
+  it('should say the column layout is personal and not saved with a shared view', async () => {
+    renderWithProviders(<ViewDialogs {...props({ isAdmin: true })} />);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Everyone' }));
+    expect(screen.getByText(/The column layout is personal and is not saved with the view/)).toBeInTheDocument();
+  });
+
   it('should require a name', async () => {
     const p = props();
     renderWithProviders(<ViewDialogs {...p} />);

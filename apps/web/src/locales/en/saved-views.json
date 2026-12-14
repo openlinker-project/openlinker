@@ -93,6 +93,7 @@
       "taken": "A view with this name already exists."
     },
     "everyone": "Everyone",
+    "layoutNote": "The column layout is personal and is not saved with the view. Others see the view's own columns.",
     "nameLabel": "Name",
     "namePlaceholder": "e.g. Allegro, ready to pack",
     "onlyMe": "Only me",

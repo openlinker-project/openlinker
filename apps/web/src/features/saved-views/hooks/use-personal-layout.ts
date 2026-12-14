@@ -86,6 +86,24 @@ export function writePersonalLayout(key: string, layout: FieldLayout | null, kno
   }
 }
 
+/** Copies the stored value at `from` to `to` as it is; nothing stored means nothing to copy. */
+export function copyPersonalLayout(from: string, to: string): void {
+  try {
+    const raw = window.localStorage.getItem(from);
+    if (raw !== null) window.localStorage.setItem(to, raw);
+  } catch {
+    // The copy just opens with the suggested layout.
+  }
+}
+
+export function removePersonalLayout(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // A leftover key for a deleted view is harmless.
+  }
+}
+
 export interface UsePersonalLayoutOptions {
   pageKey: string;
   viewId: string;
@@ -99,6 +117,10 @@ export interface UsePersonalLayoutResult {
   setLayout: (layout: FieldLayout | null) => void;
   /** Stores `layout` as another view's own layout (a view saved from the current screen). */
   copyTo: (viewId: string, layout: FieldLayout) => void;
+  /** Gives `toViewId` the layout stored for `fromViewId` (a duplicated view). */
+  copyView: (fromViewId: string, toViewId: string) => void;
+  /** Drops the layout stored for a deleted view. */
+  forget: (viewId: string) => void;
 }
 
 export function usePersonalLayout({ pageKey, viewId, ids, migrateLegacy }: UsePersonalLayoutOptions): UsePersonalLayoutResult {
@@ -124,5 +146,10 @@ export function usePersonalLayout({ pageKey, viewId, ids, migrateLegacy }: UsePe
     (target: string, layout: FieldLayout) => writePersonalLayout(personalLayoutKey(userId, pageKey, target), layout, known),
     [userId, pageKey, known],
   );
-  return { layout: current.layout, setLayout, copyTo };
+  const copyView = useCallback(
+    (from: string, to: string) => copyPersonalLayout(personalLayoutKey(userId, pageKey, from), personalLayoutKey(userId, pageKey, to)),
+    [userId, pageKey],
+  );
+  const forget = useCallback((target: string) => removePersonalLayout(personalLayoutKey(userId, pageKey, target)), [userId, pageKey]);
+  return { layout: current.layout, setLayout, copyTo, copyView, forget };
 }

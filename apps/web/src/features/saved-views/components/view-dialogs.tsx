@@ -145,6 +145,8 @@ function SaveForm({
               {plural(props.summary.columnCount, copy.summary.columns, { n: props.summary.columnCount })}
             </span>
           </div>
+          {/* The free column layout is per person (localStorage), so a saved view never carries it. */}
+          <span className="sv-field__hint">{copy.layoutNote}</span>
         </>
       ) : null}
       <DialogFooter>

@@ -47,6 +47,18 @@ function Harness({ registry = testRegistry }: { registry?: typeof testRegistry }
       <button type="button" onClick={() => void view.dialogs.onCreate({ name: 'Fresh', scope: 'personal', asDefault: false })}>
         save-as-fresh
       </button>
+      <button type="button" onClick={() => view.viewsBar.onDuplicate('mine')}>
+        duplicate-mine
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          const mine = view.viewsBar.views.find((candidate) => candidate.id === 'mine');
+          if (mine) view.dialogs.onDelete(mine);
+        }}
+      >
+        delete-mine
+      </button>
       <ViewsBar {...view.viewsBar} />
       {view.editedBar ? <EditedBar {...view.editedBar} /> : null}
       {view.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
@@ -360,6 +372,37 @@ describe('useListView', () => {
       await waitFor(() => expect(window.localStorage.getItem(freshKey)).toContain('"total.created"'));
       window.localStorage.removeItem(key);
       window.localStorage.removeItem(freshKey);
+    });
+
+    it('should give a duplicated view the layout stored for its source', async () => {
+      const mineKey = 'ol.saved-views.layout.user_1.orders.mine';
+      const copyKey = 'ol.saved-views.layout.user_1.orders.copy';
+      window.localStorage.setItem(mineKey, JSON.stringify({ layout: [['total.created'], ['customer']], known: [] }));
+      const create = vi.fn().mockResolvedValue(stored({ id: 'copy', name: 'Mine (copy)' }));
+      const apiClient = createMockApiClient({
+        savedViews: { list: vi.fn().mockResolvedValue([stored({ id: 'mine', name: 'Mine' })]), create },
+      });
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session(), apiClient });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      await userEvent.click(screen.getByRole('button', { name: 'duplicate-mine' }));
+      await waitFor(() => expect(create).toHaveBeenCalled());
+      await waitFor(() => expect(window.localStorage.getItem(copyKey)).toBe(window.localStorage.getItem(mineKey)));
+      window.localStorage.removeItem(mineKey);
+      window.localStorage.removeItem(copyKey);
+    });
+
+    it('should drop the stored layout of a deleted view', async () => {
+      const mineKey = 'ol.saved-views.layout.user_1.orders.mine';
+      window.localStorage.setItem(mineKey, JSON.stringify({ layout: [['customer']], known: [] }));
+      const remove = vi.fn().mockResolvedValue(undefined);
+      const apiClient = createMockApiClient({
+        savedViews: { list: vi.fn().mockResolvedValue([stored({ id: 'mine', name: 'Mine' })]), remove },
+      });
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session(), apiClient });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      await userEvent.click(screen.getByRole('button', { name: 'delete-mine' }));
+      await waitFor(() => expect(remove).toHaveBeenCalledWith('mine'));
+      await waitFor(() => expect(window.localStorage.getItem(mineKey)).toBeNull());
     });
 
     it('should fall back to the suggested layout when the stored value is corrupt', async () => {

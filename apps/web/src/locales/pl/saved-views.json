@@ -95,6 +95,7 @@
       "taken": "Widok o tej nazwie już istnieje."
     },
     "everyone": "Wszyscy",
+    "layoutNote": "Układ kolumn jest osobisty i nie zapisuje się w widoku. Inni zobaczą kolumny widoku.",
     "nameLabel": "Nazwa",
     "namePlaceholder": "np. Allegro, gotowe do pakowania",
     "onlyMe": "Tylko ja",
