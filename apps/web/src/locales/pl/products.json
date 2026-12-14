@@ -367,32 +367,6 @@
     "viewerDescriptionClose": "Naciśnij Escape, aby zamknąć.",
     "viewerTitle": "Podgląd zdjęć: {name}"
   },
-  "productRowDetail": {
-    "columns": {
-      "listedOn": "Wystawiony w",
-      "stock": "Stan",
-      "variant": "Wariant"
-    },
-    "createOffer": "+ Utwórz ofertę",
-    "deletedAtSource": "Usunięty w źródle",
-    "ean": "EAN {ean}",
-    "identifiersHeading": "Identyfikatory",
-    "liveMarketplaceStatus": "Oferty w marketplace",
-    "loading": {
-      "message": "Pobieranie stanów wariantów…",
-      "title": "Wczytywanie wariantów"
-    },
-    "noVariants": "Nie znaleziono wariantów tego produktu.",
-    "reservedShort": "/ rez. {n}",
-    "showAllVariants": "Pokaż wszystkie warianty ({n})",
-    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
-    "stockError": "Nie udało się wczytać stanów",
-    "variantsError": {
-      "notFound": "Nie znaleziono produktu",
-      "title": "Nie udało się wczytać wariantów"
-    },
-    "variantsHeading": "Warianty i stany"
-  },
   "productSourceSection": {
     "alsoMappedOn": "Zmapowany także w",
     "empty": "Brak mapowania źródła",
@@ -560,23 +534,44 @@
     },
     "loading": "Wczytywanie produktów…",
     "peek": {
+      "available": "Dostępne",
+      "bundleComposition": "Skład zestawu",
+      "createdAt": "Utworzono",
       "description": "Stan magazynowy, oferty i warianty tego produktu. Strzałki w górę i w dół przechodzą między produktami.",
       "details": "Szczegóły",
       "detailsAria": "Otwórz szczegóły produktu {name}",
+      "ean": "EAN {ean}",
       "editContent": "Edytuj treść",
+      "externalId": "ID w źródle",
+      "grossPrice": "cena brutto",
+      "heldInOrders": "{n} czeka w zamówieniach",
+      "identifiers": "Identyfikatory",
+      "inBundleQuantity": "{n} szt. w zestawie",
+      "inBundles": "W zestawach",
       "kicker": "Produkt",
-      "listings": "Oferty",
       "loadError": "Nie udało się wczytać produktu",
       "loadingMessage": "Pobieranie stanów i ofert…",
       "loadingTitle": "Wczytywanie produktu",
+      "margin": "Marża",
+      "masterStock": "W sklepie głównym",
       "notFound": "Tego produktu nie ma już w katalogu.",
       "notFoundTitle": "Nie znaleziono produktu",
+      "offers": "Oferty",
+      "offersEmpty": "Ten produkt nie ma jeszcze żadnej oferty.",
+      "offersLoading": "Wczytuję oferty.",
       "openProduct": "Otwórz produkt",
+      "productId": "ID produktu",
       "retry": "Spróbuj ponownie",
-      "stateAria": "Stan produktu",
-      "stock": "Stan magazynowy",
+      "setCost": "Ustaw cenę zakupu",
+      "showAllVariants": "Pokaż wszystkie ({n})",
+      "showFewerVariants": "Pokaż mniej",
+      "stockUnknown": "OpenLinker nie zna stanu",
+      "syncedAt": "Ostatnia synchronizacja",
+      "taxMissing": "Sklep nie podał stawki",
       "taxRate": "Stawka VAT",
-      "taxSet": "Ustawiona"
+      "unit": "szt.",
+      "variantDeleted": "Usunięty w źródle",
+      "variants": "Warianty"
     },
     "price": {
       "currencyUnknown": "Nieznana waluta"

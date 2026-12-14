@@ -3,9 +3,9 @@
  *
  * What a products row opens (row click, the arrow column or a card): the shared
  * `PeekPanel` with the product name linking to its page, the SKU, origin and
- * variant count, then Open product / Edit content / + Publish, a Stock /
- * Listings / Tax rate state card and the content of the former expanded row
- * (variants and stock, live marketplace status, IDs). ↑ ↓ / j k walk the rows.
+ * variant count, the gross price, then Open product / Edit content / + Publish
+ * and the peek body (#4560): the photo with the stock, VAT and margin facts and
+ * the variants, bundles, offers and identifiers sections. ↑ ↓ / j k walk the rows.
  *
  * The page builds the cells (the same renderers the table uses), so the peek
  * and the row can never disagree about a product.
@@ -15,12 +15,9 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { renderRich, useMessages } from '../../shared/i18n';
-import { useWriteAccess } from '../../shared/auth/use-permission';
-import { useDemoMode } from '../../features/system';
-import { PeekPanel, PeekStateCard } from '../../shared/ui/peek-panel';
-import { StatusBadge } from '@openlinker/ui';
-import { ProductGallery } from '../../features/products/components/product-gallery';
+import { PeekPanel } from '../../shared/ui/peek-panel';
 import { productImagePath, VariantThumbnail, type Product } from '../../features/products';
+import { ProductPeekBody } from './product-peek-body';
 
 export interface ProductPeekView {
   product: Product;
@@ -29,15 +26,8 @@ export interface ProductPeekView {
   /** "3 variants"; null for a simple product. */
   variants: string | null;
   price: ReactNode;
-  stockBadge: ReactNode;
-  stock: ReactNode;
-  /** Per-connection listings; null leaves the row out. */
-  listings: ReactNode;
-  /** Tax rate state and the deleted-at-source flag; null when unknown. */
-  taxRate: ReactNode;
-  /** Present only when the operator may publish and a gap exists. */
+  /** Present only when the operator may publish and the product has no offer yet. */
   onPublish?: () => void;
-  detail: ReactNode;
 }
 
 export interface ProductPeekProps {
@@ -66,8 +56,6 @@ export function ProductPeek({
 }: ProductPeekProps): ReactElement {
   const page = useMessages('products').productsListPage;
   const copy = page.peek;
-  const bundleCopy = useMessages('bundles');
-  const bundleWrite = useWriteAccess('bundles:write', useDemoMode());
   const product = view?.product;
   return (
     <PeekPanel
@@ -119,7 +107,7 @@ export function ProductPeek({
         view ? (
           <>
             <span className="peek-panel__total tabular">{view.price}</span>
-            {view.stockBadge}
+            {view.product.price !== null ? <span className="product-peek-gross">{copy.grossPrice}</span> : null}
           </>
         ) : null
       }
@@ -133,35 +121,13 @@ export function ProductPeek({
             <Link className="button button--secondary button--sm" to={`/products/${product.id}?view=content`}>
               {copy.editContent}
             </Link>
-            {!product.bundle && bundleWrite.canWrite ? (
-              <Link
-                className="button button--ghost button--sm"
-                to={`/products/bundles/new?componentProduct=${encodeURIComponent(product.id)}`}
-                data-testid="peek-make-bundle"
-              >
-                {bundleCopy.list.makeBundle}
-              </Link>
-            ) : null}
             {view.onPublish ? (
               <button type="button" className="button button--secondary button--sm" onClick={view.onPublish}>
                 {page.row.publish}
               </button>
             ) : null}
           </div>
-          {/* The photos big enough to recognise the product, with the same
-              thumbnails and zoom as the product page (#4027 follow-up). */}
-          <div className="peek-panel__media">
-            <ProductGallery images={product.images ?? []} name={product.name} productId={product.id} />
-            <PeekStateCard
-              label={copy.stateAria}
-              rows={[
-                { label: copy.stock, value: view.stock },
-                ...(view.listings ? [{ label: copy.listings, value: view.listings }] : []),
-                ...(view.taxRate ? [{ label: copy.taxRate, value: view.taxRate }] : []),
-              ]}
-            />
-          </div>
-          {view.detail}
+          <ProductPeekBody product={product} />
         </>
       ) : (
         (placeholder ?? null)
@@ -170,24 +136,3 @@ export function ProductPeek({
   );
 }
 
-/** The tax-rate badge for a product, from the fields the list carries. */
-export function ProductTaxRateBadge({ product }: { product: Product }): ReactElement | null {
-  const copy = useMessages('products').productsListPage;
-  if (product.taxRate) {
-    return (
-      <StatusBadge tone="success" withDot compact>
-        {copy.peek.taxSet}
-      </StatusBadge>
-    );
-  }
-  if (product.taxRateReadAt === undefined) return null;
-  return product.taxRateReadAt === null ? (
-    <StatusBadge tone="neutral" withDot compact>
-      {copy.listFilters.tax.notChecked}
-    </StatusBadge>
-  ) : (
-    <StatusBadge tone="error" withDot compact>
-      {copy.listFilters.tax.missing}
-    </StatusBadge>
-  );
-}

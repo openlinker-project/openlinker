@@ -335,32 +335,6 @@
     "viewerDescriptionClose": "Press Escape to close.",
     "viewerTitle": "{name} photo viewer"
   },
-  "productRowDetail": {
-    "columns": {
-      "listedOn": "Listed on",
-      "stock": "Stock",
-      "variant": "Variant"
-    },
-    "createOffer": "+ Create offer",
-    "deletedAtSource": "Deleted at source",
-    "ean": "EAN {ean}",
-    "identifiersHeading": "Identifiers",
-    "liveMarketplaceStatus": "Marketplace offers",
-    "loading": {
-      "message": "Fetching variant stock...",
-      "title": "Loading variants"
-    },
-    "noVariants": "No variants found for this product.",
-    "reservedShort": "/ res {n}",
-    "showAllVariants": "Show all {n} variants",
-    "showFewerVariants": "Show first {n} variants",
-    "stockError": "Unable to load stock",
-    "variantsError": {
-      "notFound": "Product not found",
-      "title": "Unable to load variants"
-    },
-    "variantsHeading": "Variants & stock"
-  },
   "productSourceSection": {
     "alsoMappedOn": "Also mapped on",
     "empty": "No source mapping",
@@ -520,23 +494,44 @@
     },
     "loading": "Loading products…",
     "peek": {
+      "available": "Available",
+      "bundleComposition": "Bundle contents",
+      "createdAt": "Created",
       "description": "Stock, listings and variants for this product. Up and down arrows move between products.",
       "details": "Details",
       "detailsAria": "Open details for {name}",
+      "ean": "EAN {ean}",
       "editContent": "Edit content",
+      "externalId": "ID at source",
+      "grossPrice": "gross price",
+      "heldInOrders": "{n} held in orders",
+      "identifiers": "Identifiers",
+      "inBundleQuantity": "{n} pcs per bundle",
+      "inBundles": "In bundles",
       "kicker": "Product",
-      "listings": "Listings",
       "loadError": "Unable to load this product",
       "loadingMessage": "Fetching stock and listings…",
       "loadingTitle": "Loading product",
+      "margin": "Margin",
+      "masterStock": "In the main shop",
       "notFound": "This product is no longer in the catalogue.",
       "notFoundTitle": "Product not found",
+      "offers": "Offers",
+      "offersEmpty": "This product has no offers yet.",
+      "offersLoading": "Loading offers.",
       "openProduct": "Open product",
+      "productId": "Product ID",
       "retry": "Retry",
-      "stateAria": "Product state",
-      "stock": "Stock",
+      "setCost": "Set the purchase price",
+      "showAllVariants": "Show all ({n})",
+      "showFewerVariants": "Show fewer",
+      "stockUnknown": "OpenLinker does not know the stock",
+      "syncedAt": "Last sync",
+      "taxMissing": "The shop did not report a rate",
       "taxRate": "Tax rate",
-      "taxSet": "Set"
+      "unit": "pcs",
+      "variantDeleted": "Deleted at source",
+      "variants": "Variants"
     },
     "price": {
       "currencyUnknown": "Currency unknown"
