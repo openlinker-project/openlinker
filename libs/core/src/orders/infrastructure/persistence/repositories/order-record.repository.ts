@@ -5291,7 +5291,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.buyerDataRedactedAt ?? null,
       readShippingNotice(entity.shippingNotice),
       entity.isGiftOrder ?? false,
-      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null,
+      Number(entity.unreadBuyerMessages ?? 0)
     );
   }
 

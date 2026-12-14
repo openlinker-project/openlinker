@@ -605,7 +605,13 @@ export class OrderRecord {
      * source but the ones that state it. Never read as `false`. Written only
      * on the `'ready'` path, like {@link paymentMethod}. Appended LAST.
      */
-    public readonly buyerWantsInvoice: boolean | null = null
+    public readonly buyerWantsInvoice: boolean | null = null,
+    /**
+     * Unread buyer-message threads on this order (#3608). Denormalised; sole
+     * writer `setUnreadBuyerMessages` (buyer-messages service). Never read
+     * from a source and never written by ingestion. Appended LAST.
+     */
+    public readonly unreadBuyerMessages: number = 0
   ) {}
 
   /**

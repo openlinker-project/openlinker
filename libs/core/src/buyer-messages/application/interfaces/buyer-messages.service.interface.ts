@@ -24,6 +24,8 @@ export interface IBuyerMessagesService {
   requestCheck(connectionId: string): Promise<void>;
   inbox(query: BuyerInboxQuery): Promise<BuyerInboxPage>;
   capabilitiesFor(connectionId: string): Promise<BuyerContactCapabilities>;
+  /** Capabilities of every active order-source connection, for the inbox channel filter. */
+  allCapabilities(): Promise<BuyerContactCapabilities[]>;
   orderContact(internalOrderId: string): Promise<OrderBuyerContact>;
   /** Fetch the bodies from the channel and mark the thread read here and, where possible, in the channel. */
   openThread(threadId: string, userId: string | null): Promise<OpenedBuyerThread>;

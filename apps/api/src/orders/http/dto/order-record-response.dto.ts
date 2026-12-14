@@ -470,6 +470,13 @@ export class OrderRecordResponseDto {
 
   @ApiProperty({
     description:
+      'Unread buyer-message threads on this order (#3608). A denormalised count, so the list can mark and filter ' +
+      'orders without reading the threads. Never a health bucket (D22).',
+  })
+  unreadBuyerMessages!: number;
+
+  @ApiProperty({
+    description:
       'This order is a present (#4368): the pack bench shows a gift chip and prints a priceless packing slip. ' +
       'NOT the free-item gift line (`giftUnits`). False for every order that predates the flag.',
   })

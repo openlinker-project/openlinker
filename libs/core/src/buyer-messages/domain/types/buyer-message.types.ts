@@ -212,6 +212,7 @@ export interface BuyerInboxPage {
 /** What one connection's channel lets OpenLinker do with buyer messages. Codes only; copy is the frontend's. */
 export interface BuyerContactCapabilities {
   connectionId: string;
+  connectionName: string;
   platformType: string;
   /** The channel's threads are read and listed in the inbox. */
   readsThreads: boolean;

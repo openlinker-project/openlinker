@@ -58,6 +58,7 @@ import { FulfillmentApiModule } from './fulfillment/fulfillment-api.module';
 import { FulfillmentAuthorityApiModule } from './fulfillment-authority/fulfillment-authority.module';
 import { ReturnActionsApiModule } from './returns/return-actions.module';
 import { ReturnsReadApiModule } from './returns/returns-read.module';
+import { BuyerMessagesApiModule } from './buyer-messages/buyer-messages-api.module';
 import { AutomationApiModule } from './automation/automation-api.module';
 import { PromotionsApiModule } from './promotions/promotions-api.module';
 import { CurrencyApiModule } from './currency/currency.module';
@@ -139,6 +140,7 @@ import { RequestPriorityModule } from './http/request-priority.module';
     FulfillmentAuthorityApiModule, // /fulfillment-authority — who decides what + presets (#2353)
     ReturnActionsApiModule, // Every return WRITE: decline (#2333) plus the custody,
     // money and correction-proposal routes (#2376)
+    BuyerMessagesApiModule, // /buyer-messages - inbox, threads, replies, order contact card (#3608)
     ReturnsReadApiModule, // GET /returns[, /:id, /ingestion-availability] — returns reads (#2334)
     // /automations — rule CRUD, the closed vocabulary, the §5.6a dry run and the
     // per-rule fired log (#2363). Imports OrdersModule as well as AutomationModule:

@@ -192,6 +192,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
           : 'none';
     return {
       connectionId,
+      connectionName: connection.name,
       platformType: connection.platformType,
       readsThreads: !!adapter && isBuyerThreadReader(adapter),
       reply,
@@ -206,6 +207,17 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       accessMissing: !!accessMissing,
       lastCheckedAt: lastChecked || null,
     };
+  }
+
+  async allCapabilities(): Promise<BuyerContactCapabilities[]> {
+    const sources = await this.integrations.listCapabilityAdapters<OrderSourcePort>({
+      capability: 'OrderSource',
+      lazy: true,
+    });
+    const all = await Promise.all(
+      sources.map((s) => this.capabilitiesFor(s.connectionId).catch(() => null))
+    );
+    return all.filter((c): c is BuyerContactCapabilities => c !== null);
   }
 
   async orderContact(internalOrderId: string): Promise<OrderBuyerContact> {
