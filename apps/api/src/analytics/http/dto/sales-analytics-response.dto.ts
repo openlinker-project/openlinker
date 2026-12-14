@@ -308,7 +308,8 @@ export class SalesAnalyticsHeadlineDto {
     type: [HourlyTrendPointDto],
     description:
       'Present only when the request carried `granularity=hour` (#4552): one zero-filled point ' +
-      'per UTC hour of the range, every channel together. Absent otherwise.',
+      'per UTC hour of the range, not broken down per channel; filtered by `sourceConnectionId` ' +
+      'when given. Absent otherwise.',
   })
   hourlyTrend?: HourlyTrendPointDto[];
 

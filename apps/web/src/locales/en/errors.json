@@ -251,6 +251,7 @@
     "ORDER_NOT_FOUND": "This order no longer exists.",
     "ORDER_NOT_READY": "This order is not fully imported yet, so it cannot be edited.",
     "ORDER_PACKED": "This order is already packed, so it cannot be edited.",
+    "ORDER_PIPELINE_RANGE_INVALID": "The end of the date range must be later than its start.",
     "ORDER_SOURCE_ID_MISSING": "The order is missing its number from the sales channel, so it cannot be synced again.",
     "ORDER_SOURCE_NOT_ENABLED": "This connection does not import orders. Turn on order import for it first.",
     "ORDER_SYNC_BUSY": "The order poll of this connection is running. Retry in a moment.",

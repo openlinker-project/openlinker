@@ -563,11 +563,12 @@ export interface IOrderRecordService {
   ): Promise<SalesAndChannelAnalytics>;
 
   /**
-   * Zero-filled hourly revenue + order count over `[from, to)` (#4552), every
-   * connection together - the `granularity=hour` companion of the headline
-   * `trend`. Same population and current-era reporting currency as
-   * {@link getSalesAndChannelAnalytics}; UTC hour buckets. The caller bounds
-   * the range.
+   * Zero-filled hourly revenue + order count over `[from, to)` (#4552), not
+   * broken down per connection but filtered by `sourceConnectionId` when given -
+   * the `granularity=hour` companion of the headline `trend`. Same population
+   * and current-era reporting currency as {@link getSalesAndChannelAnalytics}.
+   * Buckets are whole UTC hours, so in a half-hour offset zone (+05:30) the
+   * first bucket starts before local midnight. The caller bounds the range.
    */
   getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]>;
 
