@@ -21,6 +21,7 @@
     "channels": "Kanały",
     "order": "Kolejność",
     "promotion": "Promocja",
+    "promotionFields": "Nazwa i warunek",
     "state": "Stan",
     "usage": "Wykorzystanie"
   },
@@ -493,7 +494,6 @@
   "tabs": {
     "active": "Aktywne",
     "all": "Wszystkie",
-    "aria": "Stan promocji",
     "draft": "Szkice",
     "ended": "Zakończone",
     "paused": "Wstrzymane",
@@ -549,6 +549,7 @@
   "toolbar": {
     "anyBenefit": "Każda korzyść",
     "anyChannel": "Każdy kanał",
+    "anyStatus": "Każdy stan",
     "benefit": "Korzyść",
     "benefitGift": "Gratis",
     "channel": "Kanał",
@@ -560,6 +561,7 @@
       "one": "{n} wynik",
       "other": "{n} wyniku"
     },
-    "search": "Szukaj promocji"
+    "search": "Szukaj promocji",
+    "status": "Stan"
   }
 }

@@ -1,25 +1,32 @@
 /**
  * PromotionsFilterBar (#3935, shared toolbar #4565)
  *
- * The shared `ListToolbar`: search (focused by `/`) and Filters, whose panel
- * holds Channel and Benefit, then the applied filters as pills. Status is not
- * here: the tabs own it. The result count and the "checked top to bottom" hint
- * sit under the table (the list has no pagination). Every value lives in the
- * URL; this only renders and calls back.
+ * The shared `ListToolbar`: search (focused by `/`), Filters (Status, Channel,
+ * Benefit), the Columns panel and the Views menu, then the applied filters as
+ * pills. The built-in views replaced the status tabs, so Status is a filter
+ * like any other. The result count and the "checked top to bottom" hint sit
+ * under the table (the list has no pagination). Every value lives in the URL;
+ * this only renders and calls back.
  *
  * @module apps/web/src/features/promotions/components
  */
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import { ActiveFilterChips, ListToolbar } from '@openlinker/ui';
 import type { ActiveFilterChip } from '@openlinker/ui';
 import { ListFilters, ListSearch, RadioFilterSection } from '../../../shared/ui/list-filters-panel';
+import { PromotionTabValues, type PromotionTab } from '../lib/promotion-view';
 
 export type PromotionBenefitFilter = 'gift';
 
 export interface PromotionsFilterBarProps {
   query: string;
   onQueryChange: (next: string) => void;
+  status: PromotionTab | null;
+  /** Promotions per status, counted over every promotion. */
+  statusCounts: Record<PromotionTab, number>;
+  totalCount: number;
+  onStatusChange: (next: PromotionTab | null) => void;
   channels: readonly { id: string; name: string; count: number }[];
   channelId: string | null;
   onChannelChange: (next: string | null) => void;
@@ -27,6 +34,9 @@ export interface PromotionsFilterBarProps {
   benefitCount: number;
   onBenefitChange: (next: PromotionBenefitFilter | null) => void;
   onClearAll: () => void;
+  /** The Columns panel and the Views menu, owned by the saved-views engine. */
+  columns: ReactNode;
+  views: ReactNode;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -42,6 +52,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function PromotionsFilterBar({
   query,
   onQueryChange,
+  status,
+  statusCounts,
+  totalCount,
+  onStatusChange,
   channels,
   channelId,
   onChannelChange,
@@ -49,6 +63,8 @@ export function PromotionsFilterBar({
   benefitCount,
   onBenefitChange,
   onClearAll,
+  columns,
+  views,
 }: PromotionsFilterBarProps): ReactElement {
   const copy = useMessages('promotions');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -66,6 +82,17 @@ export function PromotionsFilterBar({
   }, []);
 
   const chips: ActiveFilterChip[] = [];
+  if (status !== null) {
+    chips.push({
+      key: 'status',
+      label: copy.toolbar.status,
+      value: copy.tabs[status],
+      valueText: copy.tabs[status],
+      onRemove: () => {
+        onStatusChange(null);
+      },
+    });
+  }
   const channelName = channels.find((c) => c.id === channelId)?.name;
   if (channelId !== null && channelName !== undefined) {
     chips.push({
@@ -105,6 +132,15 @@ export function PromotionsFilterBar({
         }
         filters={
           <ListFilters activeCount={chips.length} onClearAll={onClearAll}>
+            <RadioFilterSection<PromotionTab>
+              title={copy.toolbar.status}
+              anyLabel={copy.toolbar.anyStatus}
+              anyCount={totalCount}
+              value={status}
+              options={PromotionTabValues.map((tab) => ({ value: tab, label: copy.tabs[tab], count: statusCounts[tab] }))}
+              onChange={onStatusChange}
+              defaultOpen
+            />
             <RadioFilterSection
               title={copy.toolbar.channel}
               anyLabel={copy.toolbar.anyChannel}
@@ -123,6 +159,8 @@ export function PromotionsFilterBar({
             />
           </ListFilters>
         }
+        columns={columns}
+        views={views}
       />
       <ActiveFilterChips chips={chips} onClearAll={onClearAll} onEmptyFocus={() => undefined} clearAllLabel={copy.toolbar.clear} />
     </div>
