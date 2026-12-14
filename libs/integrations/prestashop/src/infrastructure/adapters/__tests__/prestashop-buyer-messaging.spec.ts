@@ -10,6 +10,7 @@ import {
   PrestashopBuyerMessaging,
   type PrestashopBuyerReplyPort,
 } from '../prestashop-buyer-messaging';
+import { prestashopShopTimeToIso } from '../prestashop-shop-time';
 
 const thread = {
   id: 7,
@@ -149,5 +150,16 @@ describe('PrestashopBuyerMessaging', () => {
         files: [],
       })
     ).rejects.toBeInstanceOf(BuyerMessageRefusedError);
+  });
+});
+
+describe('prestashopShopTimeToIso', () => {
+  it("should read a wall-clock time in the shop's zone", () => {
+    expect(prestashopShopTimeToIso('2026-12-14 11:35:29', 'Europe/Warsaw')).toBe('2026-12-14T10:35:29.000Z');
+    expect(prestashopShopTimeToIso('2026-07-14 11:35:29', 'Europe/Warsaw')).toBe('2026-07-14T09:35:29.000Z');
+  });
+
+  it('should read the time as UTC when the zone is unknown', () => {
+    expect(prestashopShopTimeToIso('2026-12-14 11:35:29', null)).toBe('2026-12-14T11:35:29.000Z');
   });
 });

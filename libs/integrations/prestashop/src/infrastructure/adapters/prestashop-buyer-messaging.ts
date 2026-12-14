@@ -21,6 +21,7 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  */
 import { decodeHtmlNoteText } from '@openlinker/core/orders';
+import { prestashopShopTimeToIso } from './prestashop-shop-time';
 import {
   BuyerMessageRefusedError,
   BuyerMessagesAccessMissingError,
@@ -91,6 +92,7 @@ const REPLY_MAX_LENGTH = 5000;
 
 export class PrestashopBuyerMessaging {
   private readonly logger = new Logger(PrestashopBuyerMessaging.name);
+  private shopTimeZone: Promise<string | null> | null = null;
 
   constructor(
     private readonly connectionId: string,
@@ -135,14 +137,15 @@ export class PrestashopBuyerMessaging {
       throw new BuyerMessageRefusedError(
         `Customer thread ${ref.externalThreadId} no longer exists`
       );
-    const [messages, orderDates] = await Promise.all([
+    const [messages, orderDates, zone] = await Promise.all([
       this.readMessages([String(row.id)]),
       this.readOrderDates([row]),
+      this.timeZone(),
     ]);
     const own = this.conversation(row, messages, orderDates);
     return {
-      thread: this.toThread(row, own),
-      messages: own.map((m) => toMessage(m)),
+      thread: this.toThread(row, own, zone),
+      messages: own.map((m) => toMessage(m, zone)),
     };
   }
 
@@ -177,7 +180,7 @@ export class PrestashopBuyerMessaging {
       }
       return {
         externalMessageId: String(result.idCustomerMessage),
-        sentAt: result.dateAdd ? shopWallClockToIso(result.dateAdd) : null,
+        sentAt: result.dateAdd ? prestashopShopTimeToIso(result.dateAdd, await this.timeZone()) : null,
       };
     } catch (error) {
       if (error instanceof BuyerMessageRefusedError) throw error;
@@ -199,13 +202,14 @@ export class PrestashopBuyerMessaging {
 
   private async toThreads(rows: CustomerThreadRow[]): Promise<IncomingBuyerThread[]> {
     if (rows.length === 0) return [];
-    const [messages, orderDates] = await Promise.all([
+    const [messages, orderDates, zone] = await Promise.all([
       this.readMessages(rows.map((r) => String(r.id))),
       this.readOrderDates(rows),
+      this.timeZone(),
     ]);
     return rows.flatMap((row) => {
       const own = this.conversation(row, messages, orderDates);
-      return own.length === 0 ? [] : [this.toThread(row, own)];
+      return own.length === 0 ? [] : [this.toThread(row, own, zone)];
     });
   }
 
@@ -232,7 +236,25 @@ export class PrestashopBuyerMessaging {
     return own;
   }
 
-  private toThread(row: CustomerThreadRow, own: CustomerMessageRow[]): IncomingBuyerThread {
+  /** The shop's `PS_TIMEZONE`, read once; null when the key may not read it (times then read as UTC). */
+  private timeZone(): Promise<string | null> {
+    this.shopTimeZone ??= this.http
+      .listResources<{ value?: string }>(
+        'configurations',
+        { custom: { name: 'PS_TIMEZONE' }, display: '[value]' },
+        1,
+        0
+      )
+      .then((rows) => rows[0]?.value?.trim() || null)
+      .catch(() => null);
+    return this.shopTimeZone;
+  }
+
+  private toThread(
+    row: CustomerThreadRow,
+    own: CustomerMessageRow[],
+    zone: string | null
+  ): IncomingBuyerThread {
     const last = own[own.length - 1];
     const orderId = Number(row.id_order ?? 0) > 0 ? String(row.id_order) : null;
     const productId = Number(row.id_product ?? 0) > 0 ? String(row.id_product) : null;
@@ -243,7 +265,7 @@ export class PrestashopBuyerMessaging {
       offer: !orderId && productId ? { externalOfferId: productId, title: null } : null,
       subject: null,
       buyerLabel: row.email?.trim() || null,
-      lastMessageAt: last?.date_add ? shopWallClockToIso(last.date_add) : null,
+      lastMessageAt: last?.date_add ? prestashopShopTimeToIso(last.date_add, zone) : null,
       lastMessageAuthor: last ? (isBuyer(last) ? 'buyer' : 'seller') : null,
       lastMessagePreview: last
         ? decodeHtmlNoteText(last.message ?? '').slice(0, PREVIEW_LENGTH)
@@ -314,13 +336,13 @@ function isBuyer(m: CustomerMessageRow): boolean {
   return Number(m.id_employee ?? 0) === 0;
 }
 
-function toMessage(m: CustomerMessageRow): IncomingBuyerMessage {
+function toMessage(m: CustomerMessageRow, zone: string | null): IncomingBuyerMessage {
   const fileName = m.file_name?.trim();
   return {
     externalMessageId: String(m.id),
     author: isBuyer(m) ? 'buyer' : 'seller',
     text: decodeHtmlNoteText(m.message ?? ''),
-    createdAt: m.date_add ? shopWallClockToIso(m.date_add) : new Date(0).toISOString(),
+    createdAt: (m.date_add ? prestashopShopTimeToIso(m.date_add, zone) : null) ?? new Date(0).toISOString(),
     attachments: fileName ? [{ externalId: null, fileName, sizeBytes: null, mimeType: null }] : [],
   };
 }
@@ -346,11 +368,6 @@ function withinWindow(messageDate: string | undefined, orderDate: string): boole
   return !Number.isNaN(m) && !Number.isNaN(o) && m <= o + CHECKOUT_NOTE_WINDOW_MS;
 }
 
-/** The shop's wall clock, read as UTC: the timezone is unknown, the order of events is kept. */
-function shopWallClockToIso(value: string): string {
-  const parsed = parseWallClock(value);
-  return Number.isNaN(parsed) ? new Date(0).toISOString() : new Date(parsed).toISOString();
-}
 
 function toShopWallClock(epochMs: number): string {
   return new Date(epochMs).toISOString().slice(0, 19).replace('T', ' ');
