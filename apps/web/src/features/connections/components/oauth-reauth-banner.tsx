@@ -10,8 +10,8 @@
  *
  * @module features/connections/components
  */
-import type { ReactElement } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, ErrorIcon, InfoIcon, type AlertTone } from '@openlinker/ui';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -35,7 +35,14 @@ export function OAuthReauthBanner({ connection, tone = 'warning', title, body }:
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
   const copy = useMessages('connections').oauthReauth;
-  const returned = readOAuthReauthReturn(useLocation().state);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Read once, then drop it from history: a reload must not repeat an outcome that already happened.
+  const [returned] = useState(() => readOAuthReauthReturn(location.state));
+  useEffect(() => {
+    if (readOAuthReauthReturn(location.state) === null) return;
+    void navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+  }, [location, navigate]);
 
   if (!controls) return null;
   const params = { platform: controls.platformLabel };
