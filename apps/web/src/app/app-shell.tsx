@@ -48,6 +48,7 @@ import { NavIcon } from './nav-icons';
 import { useStoredList } from './hooks/use-stored-list';
 import { useNavCounts, type NavCounts } from './hooks/use-nav-counts';
 import { useScrollEdges } from './hooks/use-scroll-edges';
+import { useAnimatedDialogClose } from './hooks/use-animated-dialog-close';
 import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
@@ -1026,11 +1027,10 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
     [isAdmin, demoMode, permissions, role, omsRouting, copy],
   );
 
-  const closeDrawer = useCallback((): void => {
-    drawerRef.current?.close();
-  }, []);
+  // Matches --drawer-out on .shell-drawer.
+  const { close: closeDrawer, onCancel: onDrawerCancel } = useAnimatedDialogClose(drawerRef, 200);
 
-  const drawerBackdrop = useBackdropDismiss();
+  const drawerBackdrop = useBackdropDismiss(closeDrawer);
 
   const openDrawer = useCallback((): void => {
     drawerRef.current?.showModal();
@@ -1092,6 +1092,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           aria-label={copy.shell.mobileNavigation}
           onPointerDown={drawerBackdrop.onPointerDown}
           onClick={drawerBackdrop.onClick}
+          onCancel={onDrawerCancel}
         >
           <div className="shell-drawer__inner">
             <div className="shell-drawer__header">

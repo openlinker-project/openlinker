@@ -487,7 +487,7 @@ describe('AppShell', () => {
     expect(await within(mobileNav).findByText('Orders')).toBeInTheDocument();
   });
 
-  it('closes the drawer when the Close button is clicked', () => {
+  it('closes the drawer when the Close button is clicked', async () => {
     renderShell({ pathname: '/' });
 
     const drawer = getDrawer();
@@ -495,10 +495,26 @@ describe('AppShell', () => {
     expect(drawer.open).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
-    expect(drawer.open).toBe(false);
+    // The drawer stays open while it slides out (#4554), then closes.
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
   });
 
-  it('should close the drawer when the backdrop is pressed and released', () => {
+  it('should close the drawer with the same exit when Escape is pressed', async () => {
+    renderShell({ pathname: '/' });
+
+    const drawer = getDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    const cancel = new Event('cancel', { cancelable: true });
+    fireEvent(drawer, cancel);
+
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
+  });
+
+  it('should close the drawer when the backdrop is pressed and released', async () => {
     renderShell({ pathname: '/' });
     const drawer = getDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
@@ -507,7 +523,8 @@ describe('AppShell', () => {
     fireEvent.pointerDown(drawer, { clientX: 9999, clientY: 9999 });
     fireEvent.click(drawer, { clientX: 9999, clientY: 9999 });
 
-    expect(drawer.open).toBe(false);
+    expect(drawer).toHaveAttribute('data-closing');
+    await waitFor(() => expect(drawer.open).toBe(false));
   });
 
   it('should keep the drawer open when a click lands inside the panel', () => {
@@ -558,7 +575,7 @@ describe('AppShell', () => {
     expect(wrapper).not.toHaveAttribute('data-scroll-up');
   });
 
-  it('closes the drawer when the route changes externally', () => {
+  it('closes the drawer when the route changes externally', async () => {
     function Redirector({ to }: { to: string }): ReactElement {
       const navigate = useNavigate();
       return (
@@ -620,7 +637,7 @@ describe('AppShell', () => {
       fireEvent.click(screen.getByTestId('go'));
     });
 
-    expect(drawer.open).toBe(false);
+    await waitFor(() => expect(drawer.open).toBe(false));
   });
 
   describe('variant F submenus and pins (#4551)', () => {
