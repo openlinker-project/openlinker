@@ -10,6 +10,7 @@ import { createNoopSessionAdapter } from '../../shared/auth/noop-session-adapter
 import type { SessionAdapter } from '../../shared/auth/session-adapter';
 import { mockMobileViewport } from '../../test/viewport';
 import { ReturnsListPage } from './returns-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import { getMessages } from '../../shared/i18n';
 import type { ReturnListItem, ReturnListResult } from '../../features/returns';
 import type { Connection } from '../../features/connections/api/connections.types';
@@ -608,7 +609,7 @@ describe('ReturnsListPage', () => {
     it('should open on the All returns view with the server counters on the tabs', async () => {
       const { listFn } = setup({ list: withSegments() });
 
-      const all = await screen.findByRole('button', { name: 'All returns, 47' });
+      const all = await findViewItem('All returns, 47');
       expect(all).toHaveAttribute('aria-current', 'true');
       expect(screen.getByRole('button', { name: 'Needs receiving, 5' })).toBeInTheDocument();
       await waitFor(() => {
@@ -623,7 +624,7 @@ describe('ReturnsListPage', () => {
       const user = userEvent.setup();
       const { listFn } = setup({ list: withSegments() });
 
-      await user.click(await screen.findByRole('button', { name: 'Needs receiving, 5' }));
+      await pickView('Needs receiving, 5', user);
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -631,7 +632,7 @@ describe('ReturnsListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(screen.getByRole('button', { name: 'Needs receiving, 5' })).toHaveAttribute(
+      expect(await findViewItem('Needs receiving, 5', user)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -643,7 +644,7 @@ describe('ReturnsListPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: 'Source status' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Source status/ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Source status/ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -661,7 +662,7 @@ describe('ReturnsListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(await screen.findByRole('button', { name: 'Orphans, 3' })).toHaveAttribute(
+      expect(await findViewItem('Orphans, 3')).toHaveAttribute(
         'aria-current',
         'true',
       );

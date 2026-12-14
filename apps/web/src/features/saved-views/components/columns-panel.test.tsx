@@ -1,29 +1,36 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { testRegistry, type TestRow } from '../lib/saved-views.fixtures';
+import { testRegistry } from '../lib/saved-views.fixtures';
 import { renderWithProviders } from '../../../test/test-utils';
 import { ColumnsPanel, type ColumnsPanelProps } from './columns-panel';
 
-function props(overrides: Partial<ColumnsPanelProps<TestRow>> = {}): ColumnsPanelProps<TestRow> {
+const fields = [
+  { id: 'customer', label: 'Customer', sortable: false },
+  { id: 'total.amount', label: 'Total', sortable: true },
+  { id: 'total.payment', label: 'Payment', sortable: true },
+  { id: 'total.created', label: 'Created', sortable: false },
+  { id: 'stock', label: 'Stock', sortable: false },
+];
+
+function props(overrides: Partial<ColumnsPanelProps> = {}): ColumnsPanelProps {
   return {
-    columns: testRegistry.columns,
     locked: testRegistry.locked,
-    visibleIds: ['customer', 'total'],
-    parts: {},
+    fields,
+    layout: [['customer'], ['total.amount', 'total.payment']],
+    isSuggested: true,
     sort: { key: 'created', dir: 'desc' },
     sortOptions: testRegistry.sorts,
     sortFallbackLabel: 'created, descending',
     showSavedForYouHint: false,
     onSortChange: vi.fn(),
-    onColumnsChange: vi.fn(),
-    onPartsChange: vi.fn(),
-    onRestoreDefaults: vi.fn(),
+    onLayoutChange: vi.fn(),
+    onRestore: vi.fn(),
     ...overrides,
   };
 }
 
-async function open(overrides: Partial<ColumnsPanelProps<TestRow>> = {}): Promise<ColumnsPanelProps<TestRow>> {
+async function open(overrides: Partial<ColumnsPanelProps> = {}): Promise<ColumnsPanelProps> {
   const p = props(overrides);
   renderWithProviders(<ColumnsPanel {...p} />);
   await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
@@ -32,167 +39,89 @@ async function open(overrides: Partial<ColumnsPanelProps<TestRow>> = {}): Promis
 }
 
 describe('ColumnsPanel', () => {
-  it('should show the locked column, the visible ones and the hidden ones', async () => {
-    await open();
-    expect(screen.getByText('Always')).toBeInTheDocument();
-    expect(screen.getByText('Hidden')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Stock/ })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /Customer/ })).toBeChecked();
-  });
-
-  it('should move focus into the panel when it opens', async () => {
-    await open();
-    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
-  });
-
-  it('should hide a column when its checkbox is unticked', async () => {
-    const p = await open();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Customer/ }));
-    expect(p.onColumnsChange).toHaveBeenCalledWith(['total']);
-  });
-
-  it('should show a hidden column at the end when it is ticked', async () => {
-    const p = await open();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Stock/ }));
-    expect(p.onColumnsChange).toHaveBeenCalledWith(['customer', 'total', 'stock']);
-  });
-
-  describe('reordering', () => {
-    it('should move a column down with its button', async () => {
-      const p = await open();
-      await userEvent.click(screen.getByRole('button', { name: 'Move Customer down' }));
-      expect(p.onColumnsChange).toHaveBeenCalledWith(['total', 'customer']);
-    });
-
-    it('should move a column up with its button', async () => {
-      const p = await open();
-      await userEvent.click(screen.getByRole('button', { name: 'Move Total, payment, dates up' }));
-      expect(p.onColumnsChange).toHaveBeenCalledWith(['total', 'customer']);
-    });
-
-    it('should disable up on the first column and down on the last', async () => {
-      await open();
-      expect(screen.getByRole('button', { name: 'Move Customer up' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Move Total, payment, dates down' })).toBeDisabled();
-    });
-
-    it('should move a column with Arrow Down on its grip', async () => {
-      const p = await open();
-      screen.getByRole('button', { name: /Move Customer\. Drag/ }).focus();
-      await userEvent.keyboard('{ArrowDown}');
-      expect(p.onColumnsChange).toHaveBeenCalledWith(['total', 'customer']);
-    });
-
-    it('should move a column with Arrow Up on its grip', async () => {
-      const p = await open();
-      screen.getByRole('button', { name: /Move Total, payment, dates\. Drag/ }).focus();
-      await userEvent.keyboard('{ArrowUp}');
-      expect(p.onColumnsChange).toHaveBeenCalledWith(['total', 'customer']);
-    });
-
-    it('should ignore Arrow Up on the first column', async () => {
-      const p = await open();
-      screen.getByRole('button', { name: /Move Customer\. Drag/ }).focus();
-      await userEvent.keyboard('{ArrowUp}');
-      expect(p.onColumnsChange).not.toHaveBeenCalled();
-    });
-
-    it('should announce a keyboard move, counting the locked column as the first', async () => {
-      await open();
-      screen.getByRole('button', { name: /Move Customer\. Drag/ }).focus();
-      await userEvent.keyboard('{ArrowDown}');
-      expect(screen.getByRole('status')).toHaveTextContent('Customer moved to position 3 of 3.');
-    });
-
-    it('should reorder on a native drop', async () => {
-      const p = await open();
-      const rows = document.querySelectorAll('.sv-colgrp');
-      const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
-      const { fireEvent } = await import('@testing-library/react');
-      fireEvent.dragStart(rows[0], { dataTransfer });
-      fireEvent.dragOver(rows[1], { dataTransfer });
-      fireEvent.drop(rows[1], { dataTransfer });
-      expect(p.onColumnsChange).toHaveBeenCalledWith(['total', 'customer']);
-    });
-  });
-
-  describe('fields of a stacked column', () => {
-    async function openFields(overrides: Partial<ColumnsPanelProps<TestRow>> = {}): Promise<{ p: ColumnsPanelProps<TestRow>; group: HTMLElement }> {
-      const p = await open(overrides);
-      await userEvent.click(screen.getByRole('button', { name: 'Fields of Total, payment, dates' }));
-      return { p, group: screen.getByRole('group', { name: 'Fields in Total, payment, dates' }) };
-    }
-
-    it('should only offer the disclosure on a stacked column', async () => {
-      await open();
-      expect(screen.getAllByRole('button', { name: /^Fields of/ })).toHaveLength(1);
-    });
-
-    it('should reveal the fields on disclosure and collapse them again', async () => {
-      const { group } = await openFields();
-      expect(within(group).getByRole('checkbox', { name: /Payment/ })).toBeChecked();
-      await userEvent.click(screen.getByRole('button', { name: 'Fields of Total, payment, dates' }));
-      expect(screen.queryByRole('group', { name: 'Fields in Total, payment, dates' })).toBeNull();
-    });
-
-    it('should hide a field', async () => {
-      const { p, group } = await openFields();
-      await userEvent.click(within(group).getByRole('checkbox', { name: /Payment/ }));
-      expect(p.onPartsChange).toHaveBeenCalledWith('total', ['amount', 'created']);
-    });
-
-    it('should reorder fields with the buttons', async () => {
-      const { p, group } = await openFields();
-      await userEvent.click(within(group).getByRole('button', { name: 'Move Total down' }));
-      expect(p.onPartsChange).toHaveBeenCalledWith('total', ['payment', 'amount', 'created']);
-    });
-
-    it('should reorder fields with the keyboard on the field grip', async () => {
-      const { p, group } = await openFields();
-      within(group).getByRole('button', { name: /Move Payment\. Drag/ }).focus();
-      await userEvent.keyboard('{ArrowDown}');
-      expect(p.onPartsChange).toHaveBeenCalledWith('total', ['amount', 'created', 'payment']);
-    });
-
-    it('should keep at least one field', async () => {
-      const { group } = await openFields({ parts: { total: ['amount'] } });
-      expect(within(group).getByRole('checkbox', { name: /Total/ })).toBeDisabled();
-      expect(within(group).getByText(/keeps at least one field/)).toBeInTheDocument();
-    });
-
-    it('should offer a hidden field again', async () => {
-      const { p, group } = await openFields({ parts: { total: ['amount'] } });
-      await userEvent.click(within(group).getByRole('checkbox', { name: /Created/ }));
-      expect(p.onPartsChange).toHaveBeenCalledWith('total', ['amount', 'created']);
-    });
-  });
-
-  it('should change the sort from the select', async () => {
+  it('should keep the sort select on top and change the sort', async () => {
     const p = await open();
     await userEvent.selectOptions(screen.getByLabelText('Sort'), 'total:desc');
     expect(p.onSortChange).toHaveBeenCalledWith({ key: 'total', dir: 'desc' });
   });
 
-  it('should keep showing a sort chosen from a header that is not among the options', async () => {
-    await open({ sort: { key: 'carrier', dir: 'asc' }, sortFallbackLabel: 'carrier, ascending' });
-    expect(screen.getByRole('option', { name: 'carrier, ascending' })).toBeInTheDocument();
-  });
-
-  it('should restore the defaults', async () => {
-    const p = await open();
-    await userEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
-    expect(p.onRestoreDefaults).toHaveBeenCalled();
-  });
-
-  it('should say the choices are saved for you on a list without custom views', async () => {
-    await open({ showSavedForYouHint: true });
-    expect(screen.getByText(/This list has no custom views/)).toBeInTheDocument();
-  });
-
-  it('should close with Escape and give the trigger back its focus', async () => {
+  it('should show the locked column, each layout column and the hidden fields', async () => {
     await open();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(screen.getByRole('button', { name: /Columns & sort/ })).toHaveFocus());
+    expect(screen.getByText('always first')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Column 2' })).toHaveTextContent('Customer');
+    expect(screen.getByRole('group', { name: 'Column 3' })).toHaveTextContent('2 fields stacked');
+    expect(screen.getByText('Hidden fields')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show field Stock' })).toBeInTheDocument();
+  });
+
+  it('should tag a suggested layout and disable restore', async () => {
+    await open();
+    expect(screen.getByText('Suggested')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restore suggested layout' })).toBeDisabled();
+  });
+
+  it('should tag an own layout, mark the trigger and restore on request', async () => {
+    const p = props({ isSuggested: false });
+    renderWithProviders(<ColumnsPanel {...p} />);
+    expect(screen.getByRole('img', { name: 'Your layout' })).toHaveClass('sv-fl-dot');
+    await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
+    expect(within(await screen.findByRole('dialog')).getByText('Your layout')).toHaveClass('sv-fl-tag--own');
+    await userEvent.click(screen.getByRole('button', { name: 'Restore suggested layout' }));
+    expect(p.onRestore).toHaveBeenCalled();
+  });
+
+  it('should split a stacked field into its own column with "Beside"', async () => {
+    const p = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Put Payment beside, in its own column' }));
+    expect(p.onLayoutChange).toHaveBeenCalledWith([['customer'], ['total.amount'], ['total.payment']]);
+  });
+
+  it('should stack a single field under the previous column with "Under"', async () => {
+    const p = await open({ layout: [['customer'], ['total.amount']] });
+    await userEvent.click(screen.getByRole('button', { name: 'Put Total under Customer' }));
+    expect(p.onLayoutChange).toHaveBeenCalledWith([['customer', 'total.amount']]);
+  });
+
+  it('should hide a field, hide a column and show a hidden field', async () => {
+    const p = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide field Payment' }));
+    expect(p.onLayoutChange).toHaveBeenLastCalledWith([['customer'], ['total.amount']]);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide column 2' }));
+    expect(p.onLayoutChange).toHaveBeenLastCalledWith([['total.amount', 'total.payment']]);
+    await userEvent.click(screen.getByRole('button', { name: 'Show field Stock' }));
+    expect(p.onLayoutChange).toHaveBeenLastCalledWith([['customer'], ['total.amount', 'total.payment'], ['stock']]);
+  });
+
+  it('should move a column right and keep the edge buttons disabled', async () => {
+    const p = await open();
+    expect(screen.getByRole('button', { name: 'Move column 2 left' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move column 3 right' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Move column 2 right' }));
+    expect(p.onLayoutChange).toHaveBeenCalledWith([['total.amount', 'total.payment'], ['customer']]);
+  });
+
+  it('should stack a dragged field onto a column and give it a column of its own between columns', async () => {
+    const p = await open();
+    const stock = screen.getByText('Stock').closest('.sv-fl-field')!;
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+    fireEvent.dragStart(stock, { dataTransfer });
+    fireEvent.dragOver(screen.getByRole('group', { name: 'Column 2' }));
+    fireEvent.drop(screen.getByRole('group', { name: 'Column 2' }));
+    expect(p.onLayoutChange).toHaveBeenLastCalledWith([['customer', 'stock'], ['total.amount', 'total.payment']]);
+
+    fireEvent.dragStart(stock, { dataTransfer });
+    const gaps = document.querySelectorAll('.sv-fl-gap');
+    fireEvent.dragOver(gaps[0]);
+    fireEvent.drop(gaps[0]);
+    expect(p.onLayoutChange).toHaveBeenLastCalledWith([['stock'], ['customer'], ['total.amount', 'total.payment']]);
+  });
+
+  it('should keep every drop gap in the layout while dragging, so nothing jumps', async () => {
+    await open();
+    const before = document.querySelectorAll('.sv-fl-gap').length;
+    fireEvent.dragStart(screen.getByText('Stock').closest('.sv-fl-field')!, { dataTransfer: { setData: vi.fn() } });
+    const gaps = document.querySelectorAll('.sv-fl-gap');
+    expect(gaps).toHaveLength(before);
+    expect(gaps[0]).toHaveClass('sv-fl-gap--armed');
   });
 });

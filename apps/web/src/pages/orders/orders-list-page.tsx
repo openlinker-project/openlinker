@@ -1466,7 +1466,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const known = new Set<string>(ORDER_LIST_COLUMN_IDS);
     const ids = remembered.filter((id, index) => known.has(id) && remembered.indexOf(id) === index);
     if (ids.length === 0 || ids.join() === view.current.columns.join()) return;
-    view.columnsPanel.onColumnsChange(ids);
+    view.setColumns(ids);
   }, [view, viewReady]);
 
   const toViewColumns = view?.toColumns;

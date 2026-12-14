@@ -23,6 +23,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { CustomersListPage } from './customers-list-page';
+import { findViewItem } from '../../test/views-menu';
 import { shortenId } from '@openlinker/ui';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type {
@@ -648,8 +649,7 @@ describe('CustomersListPage', () => {
     it('should open on the built-in All customers view with the sort it implies', async () => {
       renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });
 
-      const strip = await screen.findByRole('group', { name: 'Views' });
-      expect(within(strip).getByRole('button', { name: 'All customers' })).toHaveAttribute('aria-current', 'true');
+      expect(await findViewItem(/^All customers/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('should drop a column from the table when the Columns panel hides it', async () => {
@@ -659,7 +659,7 @@ describe('CustomersListPage', () => {
       expect(within(table).getByRole('columnheader', { name: 'Customer ID' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: /Customer ID/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hide field Customer ID/ }));
 
       await waitFor(() => {
         expect(within(table).queryByRole('columnheader', { name: 'Customer ID' })).toBeNull();

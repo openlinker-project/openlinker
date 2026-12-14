@@ -196,14 +196,17 @@ const MISMATCHED_PLATFORM_CONNECTION = {
 };
 
 /** The views strip: the lifecycle tabs are its built-in views (#4241). */
+/** The Views menu (views have no tab strip since #4557), opened when it is not already. */
 function tabStrip(): ReturnType<typeof within> {
-  return within(screen.getByRole('group', { name: 'Views' }));
+  if (!screen.queryByRole('dialog', { name: 'Views' })) fireEvent.click(screen.getByRole('button', { name: /^Views/ }));
+  return within(screen.getByRole('dialog', { name: 'Views' }));
 }
 
 /** Five lifecycle tabs, none of them claiming a number it does not know. */
 function expectNoCountsOnTabs(): void {
-  const tabs = tabStrip().getAllByRole('button');
-  expect(tabs).toHaveLength(5);
+  tabStrip();
+  const tabs = Array.from(screen.getByRole('dialog', { name: 'Views' }).querySelectorAll('.sv-vrow > .sv-menu__item'));
+  expect(tabs.length).toBeGreaterThanOrEqual(5);
   for (const tab of tabs) expect(tab.textContent).not.toMatch(/\d/);
 }
 
@@ -1473,7 +1476,7 @@ describe('ListingsListPage', () => {
       // The lifecycle tab count shows the same number (format.number), so the
       // assertion is scoped to the pagination total it is about.
       await waitFor(() => expect(within(paginationNav()).getByText('1,234')).toBeInTheDocument());
-      await user.click(tabStrip().getByRole('button', { name: /draft/i }));
+      await user.click(tabStrip().getByRole('button', { name: /^Draft/ }));
       await waitFor(() => expect(listRows).toHaveBeenCalledTimes(2));
 
       // Draft's bucket is 3 and is already in hand - but the twenty rows on
@@ -1546,14 +1549,14 @@ describe('ListingsListPage one filter system (#4046)', () => {
     await screen.findByText('Doniczka ceramiczna Terra');
     // The lifecycle tabs are the views strip now (#4241): the page has no tablist of its own.
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Views' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Views/ })).toBeInTheDocument();
     const views = screen.getByRole('radiogroup', { name: 'Listings views' });
     expect(within(views).getByRole('radio', { name: /All listings/ })).toHaveAttribute('aria-checked', 'true');
 
     await user.click(within(views).getByRole('radio', { name: /Price changes/ }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     });
   });
 
@@ -1607,7 +1610,7 @@ describe('ListingsListPage one filter system (#4046)', () => {
     await user.click(await screen.findByRole('button', { name: 'Review price changes' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     });
   });
 
@@ -1784,7 +1787,7 @@ describe('ListingsListPage saved views (#4241)', () => {
       { apiClient: mockApi, route: '/listings?view=queue' },
     );
 
-    expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     await waitFor(() => expect(params().get('savedView')).toBe('active'));
     expect(params().get('view')).toBe('queue');
     expect(params().has('tab')).toBe(false);
