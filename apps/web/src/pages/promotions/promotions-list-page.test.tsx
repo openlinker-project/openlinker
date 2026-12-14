@@ -70,7 +70,7 @@ describe('PromotionsListPage', () => {
 
     expect(await screen.findByTestId('promotion-row-a')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
     const menu = await screen.findByRole('dialog', { name: 'Views' });
     expect(within(menu).getByRole('button', { name: 'All, 3' })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: 'Paused, 1' })).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('PromotionsListPage', () => {
 
     expect(await screen.findByTestId('promotion-row-b')).toBeInTheDocument();
     expect(screen.queryByTestId('promotion-row-a')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
     const menu = await screen.findByRole('dialog', { name: 'Views' });
     expect(within(menu).getByRole('button', { name: 'Paused, 1' })).toHaveAttribute('aria-current', 'true');
   });
@@ -91,7 +91,7 @@ describe('PromotionsListPage', () => {
     mount();
 
     await screen.findByTestId('promotion-row-a');
-    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Views' })).getByRole('button', { name: 'Drafts, 1' }));
 
     await waitFor(() => expect(screen.queryByTestId('promotion-row-a')).not.toBeInTheDocument());
