@@ -31,6 +31,7 @@ export interface ProductPeekView {
   price: ReactNode;
   stockBadge: ReactNode;
   stock: ReactNode;
+  /** Per-connection listings; null leaves the row out. */
   listings: ReactNode;
   /** Tax rate state and the deleted-at-source flag; null when unknown. */
   taxRate: ReactNode;
@@ -155,7 +156,7 @@ export function ProductPeek({
               label={copy.stateAria}
               rows={[
                 { label: copy.stock, value: view.stock },
-                { label: copy.listings, value: view.listings },
+                ...(view.listings ? [{ label: copy.listings, value: view.listings }] : []),
                 ...(view.taxRate ? [{ label: copy.taxRate, value: view.taxRate }] : []),
               ]}
             />

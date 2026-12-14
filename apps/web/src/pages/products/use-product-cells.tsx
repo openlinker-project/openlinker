@@ -61,6 +61,18 @@ export function formatPrice(
   );
 }
 
+/**
+ * Whether the row's "+ Publish" CTA shows (#4558): only for a product with no
+ * offer on any channel yet. One offer anywhere means the product is already
+ * out, and further channels are added from the product page. Needs the
+ * BE-enriched `variantCount` (older payloads render no CTA) and at least one
+ * OfferManager connection to publish to.
+ */
+export function needsFirstOffer(product: Product, offerManagerConnectionCount: number): boolean {
+  if ((product.variantCount ?? 0) === 0 || offerManagerConnectionCount === 0) return false;
+  return !(product.listingsCoverage ?? []).some((c) => c.listedVariants > 0);
+}
+
 export interface BuildProductPeekViewOptions {
   /** Present only when the operator may publish; the view decides when a gap exists. */
   onPublish?: (productId: string) => void;
@@ -137,22 +149,8 @@ export function useProductCells() {
     [platforms, connectionById]
   );
 
-  /**
-   * Row gap detection for the per-row CTA: any active OfferCreator connection
-   * covering fewer variants than the product has. Requires the BE-enriched
-   * `variantCount`; rows without it (older payloads) render no CTA.
-   */
   const hasListingGap = useCallback(
-    (product: Product): boolean => {
-      const variantCount = product.variantCount ?? 0;
-      if (variantCount === 0 || offerManagerConnections.length === 0) return false;
-      const listedByConnection = new Map(
-        (product.listingsCoverage ?? []).map((c) => [c.connectionId, c.listedVariants])
-      );
-      return offerManagerConnections.some(
-        (c) => (listedByConnection.get(c.id) ?? 0) < variantCount
-      );
-    },
+    (product: Product): boolean => needsFirstOffer(product, offerManagerConnections.length),
     [offerManagerConnections]
   );
 
@@ -385,7 +383,8 @@ export function useProductCells() {
       price: formatPrice(product.price, product.currency, copy.price.currencyUnknown, format),
       stockBadge: renderStockBadge(product),
       stock: renderStockCell(product),
-      listings: renderCoveragePills(product, 'accordion'),
+      // The peek's offers live in its own section (#4560); no per-connection row here.
+      listings: null,
       taxRate: (
         <>
           <ProductTaxRateBadge product={product} />
@@ -393,7 +392,7 @@ export function useProductCells() {
         </>
       ),
       onPublish:
-        onPublish && (hasListingGap(product) || hasShopDestination)
+        onPublish && hasListingGap(product)
           ? () => {
               onPublish(product.id);
             }
@@ -418,10 +417,8 @@ export function useProductCells() {
       format,
       renderStockBadge,
       renderStockCell,
-      renderCoveragePills,
       renderStalenessBadge,
       hasListingGap,
-      hasShopDestination,
       offerManagerConnections,
     ]
   );

@@ -624,10 +624,7 @@
     "emptyGuide": "Jak to działa?",
     "emptyMessage": "Zestaw to kilka produktów sprzedawanych razem jako jedna oferta, na przykład kawa i kubek. Stan liczymy ze składników.",
     "emptyTitle": "Nie masz jeszcze zestawów",
-    "filterAll": "Wszystkie",
     "filterBundles": "Zestawy",
-    "filterLabel": "Typ produktu",
-    "filterWithoutBundles": "Bez zestawów",
     "fromComponents": "ze składników",
     "fromComponentsTitle": "Liczone ze stanu składników. Zestaw sam nie ma stanu w sklepie.",
     "limitedBy": "ogranicza: {name}",
@@ -642,12 +639,6 @@
     "stockAria": "Dostępne zestawy: {n}, liczone ze składników, ogranicza: {limit}",
     "unknownReason": "{name}: nie znamy stanu produktu {component}, więc nie znamy też dostępności zestawu. Kanały mają ostatnią znaną ilość.",
     "unknownReasonGeneric": "{name}: nie znamy stanu jednego ze składników, więc nie znamy też dostępności zestawu. Kanały mają ostatnią znaną ilość.",
-    "usedInBundles": {
-      "few": "Składnik w {n} zestawach",
-      "many": "Składnik w {n} zestawach",
-      "one": "Składnik w {n} zestawie",
-      "other": "Składnik w {n} zestawu"
-    },
     "usedInEmpty": "Ten produkt nie jest jeszcze w żadnym zestawie. Zestaw to kilka produktów sprzedawanych razem jako jedna oferta.",
     "usedInIntro": "Ten produkt jest składnikiem zestawów. Zmiana jego stanu zmienia dostępność każdego z nich.",
     "usedInTitle": "W zestawach"

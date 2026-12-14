@@ -442,8 +442,6 @@
       "stock": "Stan",
       "unselectAll": "Odznacz wszystkie widoczne produkty"
     },
-    "costPrices": "Ceny zakupu",
-    "description": "Wyszukuj produkty, sprawdzaj stany i oferty w każdym kanale. Zaznacz do {max} produktów, aby utworzyć dla nich oferty naraz.",
     "empty": {
       "filtered": "Żaden produkt nie pasuje do bieżących filtrów.",
       "manageConnections": "Zarządzaj połączeniami",
@@ -457,12 +455,6 @@
     "eyebrow": "Operacje",
     "filters": {
       "clear": "Wyczyść filtry",
-      "results": {
-        "few": "{total} wyniki",
-        "many": "{total} wyników",
-        "one": "{total} wynik",
-        "other": "{total} wyniku"
-      },
       "searchLabel": "Szukaj produktów po nazwie lub SKU",
       "searchPlaceholder": "Szukaj po nazwie lub SKU…",
       "sourceLabel": "Filtruj po połączeniu źródłowym",
@@ -556,7 +548,7 @@
         "price": "Najwyższa cena",
         "sku": "SKU",
         "stock": "Najniższy stan",
-        "updatedAt": "Ostatnio zmienione"
+        "updatedAt": "Ostatnia synchronizacja"
       },
       "sortMenuAria": "Sortuj produkty",
       "statusTabsAria": "Produkty według stanu magazynowego",
@@ -564,8 +556,7 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
-      "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace",
-      "unlistedAnywhere": "Z brakami w ofertach"
+      "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",
     "peek": {
@@ -607,8 +598,8 @@
       }
     },
     "savedViews": {
-      "money": "Cena, aktualizacja, utworzenie",
-      "moneyUpdated": "Ostatnia aktualizacja",
+      "money": "Cena, synchronizacja, utworzenie",
+      "moneyUpdated": "Ostatnia synchronizacja",
       "productFields": "Nazwa, SKU",
       "sourceFields": "Połączenie, status",
       "views": {
@@ -621,7 +612,7 @@
       "price": "Cena",
       "sku": "SKU",
       "stock": "Stan",
-      "updatedAt": "Zmieniono"
+      "updatedAt": "Ostatnia synchronizacja"
     },
     "stock": {
       "bundleNone": "brak",

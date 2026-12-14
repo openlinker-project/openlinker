@@ -406,8 +406,6 @@
       "stock": "Stock",
       "unselectAll": "Unselect all visible products"
     },
-    "costPrices": "Cost prices",
-    "description": "Catalogue cockpit - search, stock health, and per-channel listings coverage. Select up to {max} products to bulk-create offers.",
     "empty": {
       "filtered": "No products match the current filters.",
       "manageConnections": "Manage connections",
@@ -421,10 +419,6 @@
     "eyebrow": "Operations",
     "filters": {
       "clear": "Clear filters",
-      "results": {
-        "one": "{total} result",
-        "other": "{total} results"
-      },
       "searchLabel": "Search products by name or SKU",
       "searchPlaceholder": "Search by name or SKU…",
       "sourceLabel": "Filter by source connection",
@@ -514,7 +508,7 @@
         "price": "Highest price",
         "sku": "SKU",
         "stock": "Lowest stock",
-        "updatedAt": "Recently updated"
+        "updatedAt": "Last sync"
       },
       "sortMenuAria": "Sort products",
       "statusTabsAria": "Products by stock",
@@ -522,8 +516,7 @@
         "missing": "Missing",
         "notChecked": "Never checked"
       },
-      "unlistedAnyMarketplace": "Unlisted on any marketplace",
-      "unlistedAnywhere": "Unlisted anywhere"
+      "unlistedAnyMarketplace": "Unlisted on any marketplace"
     },
     "loading": "Loading products…",
     "peek": {
@@ -563,8 +556,8 @@
       }
     },
     "savedViews": {
-      "money": "Price, updated, created",
-      "moneyUpdated": "Last update",
+      "money": "Price, last sync, created",
+      "moneyUpdated": "Last sync",
       "productFields": "Name, SKU",
       "sourceFields": "Connection, status",
       "views": {
@@ -577,7 +570,7 @@
       "price": "Price",
       "sku": "SKU",
       "stock": "Stock",
-      "updatedAt": "Updated"
+      "updatedAt": "Last sync"
     },
     "stock": {
       "bundleNone": "none",

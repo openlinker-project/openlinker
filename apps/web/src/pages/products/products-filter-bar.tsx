@@ -1,11 +1,11 @@
 /**
  * ProductsFilterBar (#4027)
  *
- * The products list's toolbar on the same system as the orders list (#4026):
- * search (`/`), one joined group Source / Listings / Tax rate / Filters (`F`),
- * the results count, the applied-filter pills and the Filters
- * side panel (bottom sheet on phones). Stock is not here: the status tabs own
- * it, so it is neither a pill nor cleared by Clear all.
+ * The products list's toolbar on the shared `ListToolbar` (#4558): search
+ * (`/`), Filters (`F`), then the caller's Columns & sort and Views. Every
+ * narrowing filter - stock, source, listings, tax rate, deleted at source -
+ * lives in the Filters side panel (bottom sheet on phones), shows as a pill and
+ * counts on the Filters button. No result count here: the pagination says it.
  *
  * Every value lives in the URL; this component only renders and calls back.
  *
@@ -13,22 +13,19 @@
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
-import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterSection, Input, SidePanel } from '@openlinker/ui';
+import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterSection, Input, ListToolbar, SidePanel } from '@openlinker/ui';
 import type { ActiveFilterChip } from '@openlinker/ui';
-import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
+import { FilterGroup } from '../../shared/ui/filter-dropdown';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
 import type { ProductGapConnection, ProductStockFilter } from '../../features/products';
 
 export type ProductTaxFilter = 'missing' | 'not-checked';
-
-export type ProductBundleView = 'only' | 'exclude';
 
 export interface ProductsFilterBarProps {
   searchInput: string;
   onSearchChange: (value: string) => void;
 
   sources: readonly { id: string; name: string }[];
-  sourceCounts: Readonly<Record<string, number | undefined>>;
   sourceConnectionId: string | undefined;
   onSourceChange: (id: string | null) => void;
 
@@ -52,16 +49,14 @@ export interface ProductsFilterBarProps {
   staleCount: number | undefined;
   onHideStaleChange: (value: boolean) => void;
 
-  /** #3624 - bundles view; no per-option count, the summary does not carry one. */
-  bundles: ProductBundleView | undefined;
-  onBundlesChange: (value: ProductBundleView | null) => void;
-
-  /** Exact total, or a floor while the total is still counted; `null` while unknown. */
+  /** Exact total, or a floor while the total is still counted; `null` while unknown. Labels the panel's Show button. */
   resultCount: { value: number; atLeast: boolean } | null;
-  /** Clears every filter except stock (the tabs own it). */
+  /** Clears every filter. */
   onClearAll: () => void;
-  /** Controls that belong at the end of the toolbar row, e.g. the saved views' Columns & sort. */
-  trailing?: ReactNode;
+  /** The saved views' Columns & sort trigger. */
+  columns?: ReactNode;
+  /** The saved views' Views menu. */
+  views?: ReactNode;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -79,7 +74,6 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     searchInput,
     onSearchChange,
     sources,
-    sourceCounts,
     sourceConnectionId,
     onSourceChange,
     allGapsValue,
@@ -98,16 +92,11 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     hideStale,
     staleCount,
     onHideStaleChange,
-    bundles,
-    onBundlesChange,
     resultCount,
     onClearAll,
   } = props;
   const page = useMessages('products').productsListPage;
   const COPY = page.listFilters;
-  const bundleCopy = useMessages('bundles').list;
-  const bundleLabel = (value: ProductBundleView): string =>
-    value === 'only' ? bundleCopy.filterBundles : bundleCopy.filterWithoutBundles;
   const plural = usePlural();
   const searchRef = useRef<HTMLInputElement>(null);
   const filtersRef = useRef<HTMLButtonElement>(null);
@@ -139,11 +128,15 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   const taxLabel = (value: ProductTaxFilter): string =>
     value === 'missing' ? COPY.tax.missing : COPY.tax.notChecked;
 
-  // Pills, in the order the controls sit. Stock is the tabs' job.
+  // Pills, in the order the panel sections sit.
   const chips: ActiveFilterChip[] = [];
   if (searchInput) {
     const text = `“${searchInput}”`;
     chips.push({ key: 'search', label: COPY.pills.search, value: text, valueText: text, onRemove: () => { onSearchChange(''); } });
+  }
+  if (stock) {
+    const text = page.filters.stockChips[stock];
+    chips.push({ key: 'stock', label: COPY.groups.stock, value: text, valueText: text, onRemove: () => { onStockChange(null); } });
   }
   if (sourceConnectionId) {
     const text = sourceName(sourceConnectionId);
@@ -157,10 +150,6 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     const text = taxLabel(taxValue);
     chips.push({ key: 'tax', label: COPY.pills.taxRate, value: text, valueText: text, onRemove: () => { onTaxRateStateChange(null); } });
   }
-  if (bundles) {
-    const text = bundleLabel(bundles);
-    chips.push({ key: 'bundles', label: bundleCopy.filterLabel, value: text, valueText: text, onRemove: () => { onBundlesChange(null); } });
-  }
   if (hideStale) {
     chips.push({
       key: 'hideStale',
@@ -170,17 +159,8 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
       onRemove: () => { onHideStaleChange(false); },
     });
   }
-  // Only what the joined group cannot show counts on the Filters button.
-  const filtersCount = hideStale ? 1 : 0;
-
-  const listingOptions = [
-    { value: allGapsValue, label: COPY.unlistedAnywhere, count: gapsCount },
-    ...gapConnections.map((c) => ({
-      value: c.id,
-      label: interpolate(page.filters.unlistedOn, { name: c.platform }),
-      count: c.count,
-    })),
-  ];
+  // Every filter the panel holds counts on its button; search has its own box.
+  const filtersCount = [stock, sourceConnectionId, unlistedOn, taxValue, hideStale].filter(Boolean).length;
 
   const summary = (value: string | null, none: string = COPY.sectionAny): { text: string; active: boolean } =>
     value ? { text: value, active: true } : { text: none, active: false };
@@ -312,32 +292,6 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     });
   }
   sections.push({
-    id: 'bundles',
-    title: bundleCopy.filterLabel,
-    summary: summary(bundles ? bundleLabel(bundles) : null),
-    body: (
-      <FilterChecks role="radiogroup" aria-label={bundleCopy.filterLabel}>
-        <FilterCheck
-          type="radio"
-          name="products-bundles"
-          label={bundleCopy.filterAll}
-          checked={!bundles}
-          onChange={() => { onBundlesChange(null); }}
-        />
-        {(['only', 'exclude'] as const).map((value) => (
-          <FilterCheck
-            key={value}
-            type="radio"
-            name="products-bundles"
-            label={bundleLabel(value)}
-            checked={bundles === value}
-            onChange={() => { onBundlesChange(value); }}
-          />
-        ))}
-      </FilterChecks>
-    ),
-  });
-  sections.push({
     id: 'deleted',
     title: COPY.groups.deleted,
     summary: summary(hideStale ? COPY.pills.hidden : null, COPY.sectionShown),
@@ -360,99 +314,56 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
 
   return (
     <div className="list-filters">
-      <div className="list-toolbar">
-        <div className="list-search">
-          <span className="list-search__glyph" aria-hidden="true">
-            ⌕
-          </span>
-          <Input
-            ref={searchRef}
-            type="search"
-            aria-label={page.filters.searchLabel}
-            data-testid="stock-list-search"
-            placeholder={page.filters.searchPlaceholder}
-            value={searchInput}
-            onChange={(e) => {
-              onSearchChange(e.target.value);
-            }}
-          />
-          <span className="button__shortcut list-search__kbd" aria-hidden="true">
-            /
-          </span>
-        </div>
-        <FilterGroup aria-label={COPY.filterGroupAria}>
-          <FilterDropdown
-            label={COPY.groups.source}
-            anyLabel={COPY.allConnections}
-            value={sourceConnectionId ?? null}
-            options={sources.map((c) => ({ value: c.id, label: c.name, count: sourceCounts[c.id] }))}
-            onChange={onSourceChange}
-          />
-          {gapConnections.length > 0 ? (
-            <FilterDropdown
-              label={COPY.groups.listings}
-              anyLabel={COPY.anyListing}
-              value={unlistedOn || null}
-              options={listingOptions}
-              onChange={(next) => {
-                onUnlistedOnChange(next ?? '');
+      <ListToolbar
+        search={
+          <div className="list-search">
+            <span className="list-search__glyph" aria-hidden="true">
+              ⌕
+            </span>
+            <Input
+              ref={searchRef}
+              type="search"
+              aria-label={page.filters.searchLabel}
+              data-testid="stock-list-search"
+              placeholder={page.filters.searchPlaceholder}
+              value={searchInput}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
               }}
             />
-          ) : null}
-          {showTax ? (
-            <FilterDropdown<ProductTaxFilter>
-              label={COPY.groups.taxRate}
-              anyLabel={COPY.anyTax}
-              value={taxValue}
-              options={[
-                { value: 'missing', label: COPY.tax.missing, count: taxMissingCount },
-                { value: 'not-checked', label: COPY.tax.notChecked, count: taxNotCheckedCount },
-              ]}
-              onChange={onTaxRateStateChange}
-            />
-          ) : null}
-          <FilterDropdown<ProductBundleView>
-            label={bundleCopy.filterLabel}
-            anyLabel={bundleCopy.filterAll}
-            value={bundles ?? null}
-            options={[
-              { value: 'only', label: bundleCopy.filterBundles },
-              { value: 'exclude', label: bundleCopy.filterWithoutBundles },
-            ]}
-            onChange={onBundlesChange}
-          />
-          <button
-            ref={filtersRef}
-            type="button"
-            className={['joined-filters__btn', filtersCount > 0 ? 'joined-filters__btn--on' : '']
-              .filter(Boolean)
-              .join(' ')}
-            data-testid="products-filter-toggle"
-            aria-haspopup="dialog"
-            aria-expanded={sheetOpen}
-            title={COPY.filtersTitle}
-            onClick={() => {
-              setSheetOpen(true);
-            }}
-          >
-            <span aria-hidden="true">{'≡'}</span>
-            {COPY.filters}
-            {filtersCount > 0 ? <span className="button__count">{filtersCount}</span> : null}
-            <span className="button__shortcut" aria-hidden="true">
-              F
+            <span className="button__shortcut list-search__kbd" aria-hidden="true">
+              /
             </span>
-          </button>
-        </FilterGroup>
-        <span className="list-toolbar__spacer" />
-        <span className="text-muted mono tabular list-results" aria-live="polite">
-          {resultCount === null
-            ? null
-            : plural(resultCount.value, page.filters.results, {
-                total: `${resultCount.value}${resultCount.atLeast ? '+' : ''}`,
-              })}
-        </span>
-        {props.trailing}
-      </div>
+          </div>
+        }
+        filters={
+          <FilterGroup aria-label={COPY.filterGroupAria}>
+            <button
+              ref={filtersRef}
+              type="button"
+              className={['joined-filters__btn', filtersCount > 0 ? 'joined-filters__btn--on' : '']
+                .filter(Boolean)
+                .join(' ')}
+              data-testid="products-filter-toggle"
+              aria-haspopup="dialog"
+              aria-expanded={sheetOpen}
+              title={COPY.filtersTitle}
+              onClick={() => {
+                setSheetOpen(true);
+              }}
+            >
+              <span aria-hidden="true">{'≡'}</span>
+              {COPY.filters}
+              {filtersCount > 0 ? <span className="button__count">{filtersCount}</span> : null}
+              <span className="button__shortcut" aria-hidden="true">
+                F
+              </span>
+            </button>
+          </FilterGroup>
+        }
+        columns={props.columns}
+        views={props.views}
+      />
 
       <ActiveFilterChips
         chips={chips}

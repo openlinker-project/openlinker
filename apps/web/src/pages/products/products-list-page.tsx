@@ -4,19 +4,20 @@
  * Operator cockpit for the master catalog, absorbing the removed /inventory
  * list's cross-catalog stock browsing. Same filter system as the orders list
  * (#4026, #4027):
- * - stock tabs (All / Out of stock / Low stock / Oversold) and "Needs a look"
- *   (listing gaps, no tax rate, no cost price), counted through
- *   `GET /products/count` (useProductCountProbes, #2947);
- * - a toolbar: debounced search, Source / Listings / Tax rate / Filters, the
- *   results count and a Sort menu, with the applied filters as pills - all
- *   URL-state-backed;
+ * - the shared list toolbar (#4558): debounced search, Filters (stock, source,
+ *   listings, tax rate, deleted at source - counted through
+ *   `GET /products/count`, useProductCountProbes, #2947), Columns & sort and
+ *   Views, with the applied filters as pills - all URL-state-backed;
  * - a server-sorted DataTable (sort/dir URL params, stacked sort headers) with
- *   aggregated stock, per-connection listings coverage pills and a per-row
- *   "+ Publish" CTA; a row click or the arrow column opens the product peek
+ *   aggregated stock, coverage pills for the channels the product is on and a
+ *   "+ Publish" CTA for a product on none; a row click or the arrow column opens the product peek
  *   (ProductPeek) with the per-variant listings breakdown;
  * - bulk selection of 1-100 products for batch offer creation (#739), with
  *   the capability-gated wizard launch (#1096) and write-access gate (#1704)
  *   carried over unchanged.
+ *
+ * Bundles are not listed here: `scope="bundles"` renders the same page scoped
+ * to bundles only (its own route, #4559); the default scope excludes them.
  *
  * Row identity follows the shared cells (#2092, epic #2086): the sub-line under
  * the product name is a labelled `SKU: <value>` (a bare mono string does not say
@@ -64,10 +65,8 @@ import {
 } from '../../features/saved-views';
 import {
   deriveStockStatus,
-  ProductAttentionSummary,
   STOCK_STATUS_BADGE_TONE,
   STOCK_STATUS_LABEL,
-  useCostCoverageQuery,
   useProductCountProbes,
   useProductRowsQuery,
   useProductsTotal,
@@ -86,7 +85,6 @@ import {
   useMessages,
   usePlural,
 } from '../../shared/i18n';
-import { useTrackMargin } from '../../features/analytics';
 import { ProductPeek, type ProductPeekView } from './product-peek';
 import { formatPrice, useProductCells } from './use-product-cells';
 import { ProductsFilterBar } from './products-filter-bar';
@@ -111,15 +109,22 @@ const PEEK_PARAM = 'peek';
 /** Maximum products an operator can bulk-list in one batch (BE-enforced ceiling). */
 export const BULK_SELECTION_CAP = 100;
 
-export function ProductsListPage(): ReactElement {
+/** Which products the page lists: the catalogue without bundles, or bundles only. */
+export type ProductsListScope = 'products' | 'bundles';
+
+export interface ProductsListPageProps {
+  scope?: ProductsListScope;
+}
+
+export function ProductsListPage({ scope = 'products' }: ProductsListPageProps): ReactElement {
   return (
     <BundleGuide>
-      <ProductsListPageBody />
+      <ProductsListPageBody scope={scope} />
     </BundleGuide>
   );
 }
 
-function ProductsListPageBody(): ReactElement {
+function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const platforms = usePlatforms();
@@ -134,12 +139,11 @@ function ProductsListPageBody(): ReactElement {
     unlistedOnParam,
     sourceConnectionId,
     hideFullyStale,
-    bundleView,
     sortField,
     sortDir,
     offset,
     searchInput,
-    filters,
+    filters: urlFilters,
     anyFilterActive,
     otherFilterActive,
     handleSearchChange,
@@ -147,6 +151,14 @@ function ProductsListPageBody(): ReactElement {
     setOffset,
     clearFilters,
   } = useProductsListFilters();
+  // The scope, not a URL filter, decides whether bundles are listed: they have their own page.
+  const isBundles = scope === 'bundles';
+  const bundleScope = isBundles ? 'only' : 'exclude';
+  const scoped = useCallback(
+    (f: ProductFilters | undefined): ProductFilters => ({ ...f, bundles: bundleScope }),
+    [bundleScope],
+  );
+  const filters = scoped(urlFilters);
   // #2356 — one read for the page. A failed read costs the notice, never the
   // list: the state is supplementary and losing a settings read must not cost
   // the operator their catalogue.
@@ -154,11 +166,6 @@ function ProductsListPageBody(): ReactElement {
   const availabilityUnknown = omsAttention.forReason('availability-unknown');
   const saleHoldCopy = useMessages('listings').salesChannels;
   const saleHoldAttention = useSaleHoldAttentionCountQuery();
-
-  // #3588 - margin reminders. Off means hidden, never degraded: cost snapshots
-  // keep being written, only the views and nudges go quiet.
-  const trackMargin = useTrackMargin();
-  const costCoverage = useCostCoverageQuery({ enabled: trackMargin });
 
   const bundleCopy = useMessages('bundles');
   const bundleWrite = useWriteAccess('bundles:write', useDemoMode());
@@ -186,7 +193,6 @@ function ProductsListPageBody(): ReactElement {
     connectionsQuery,
     offerManagerConnections,
     publishDestinations,
-    hasShopDestination,
     connectionById,
     originChipChannel,
     hasListingGap,
@@ -257,8 +263,8 @@ function ProductsListPageBody(): ReactElement {
   // entry with the unfiltered results count above. The gaps probe is disabled
   // with zero OfferCreator connections (its filter would be meaningless).
   const gapsFilters = useMemo<ProductFilters>(
-    () => ({ unlistedOn: offerCreatorIds }),
-    [offerCreatorIds],
+    () => scoped({ unlistedOn: offerCreatorIds }),
+    [scoped, offerCreatorIds],
   );
   // #2255 - two tax-rate probes, because the two states drive different
   // remedies and must never be added together. `missing` is the tile;
@@ -266,34 +272,25 @@ function ProductsListPageBody(): ReactElement {
   // day one. "Hidden at source" = all products minus what `hideFullyStale` keeps.
   const kpiProbes = useMemo<ProductCountProbe[]>(
     () => [
-      { filters: undefined },
-      { filters: { taxRateState: 'missing' }, enabled: hasProductMaster },
-      { filters: { taxRateState: 'not-checked' }, enabled: hasProductMaster },
-      { filters: { stock: 'out' } },
-      { filters: { stock: 'low' } },
-      { filters: { stock: 'oversold' } },
-      { filters: { hideFullyStale: true } },
+      { filters: scoped(undefined) },
+      { filters: scoped({ taxRateState: 'missing' }), enabled: hasProductMaster },
+      { filters: scoped({ taxRateState: 'not-checked' }), enabled: hasProductMaster },
+      { filters: scoped({ stock: 'out' }) },
+      { filters: scoped({ stock: 'low' }) },
+      { filters: scoped({ stock: 'oversold' }) },
+      { filters: scoped({ hideFullyStale: true }) },
       { filters: gapsFilters, enabled: offerCreatorIds.length > 0 },
     ],
-    [hasProductMaster, gapsFilters, offerCreatorIds.length],
+    [scoped, hasProductMaster, gapsFilters, offerCreatorIds.length],
   );
   const [allTotal, taxMissingCount, taxNotCheckedCount, outCount, lowCount, oversoldCount, keptTotal, gapsCount] =
     useProductCountProbes(kpiProbes);
 
-  const sourceProbes = useMemo<ProductCountProbe[]>(
-    () => activeConnections.map((c) => ({ filters: { connectionId: c.id } })),
-    [activeConnections],
-  );
-  const sourceProbeCounts = useProductCountProbes(sourceProbes);
   const gapProbes = useMemo<ProductCountProbe[]>(
-    () => offerManagerConnections.map((c) => ({ filters: { unlistedOn: [c.id] } })),
-    [offerManagerConnections],
+    () => offerManagerConnections.map((c) => ({ filters: scoped({ unlistedOn: [c.id] }) })),
+    [scoped, offerManagerConnections],
   );
   const gapProbeCounts = useProductCountProbes(gapProbes);
-  const sourceCounts = useMemo(
-    () => Object.fromEntries(activeConnections.map((c, i) => [c.id, sourceProbeCounts[i]])),
-    [activeConnections, sourceProbeCounts],
-  );
   const gapConnections = useMemo(
     () =>
       offerManagerConnections.map((c, i) => ({
@@ -562,11 +559,6 @@ function ProductsListPageBody(): ReactElement {
                         {bundleCopy.list.bundleMark}
                       </span>
                     ) : null}
-                    {(product.usedInBundlesCount ?? 0) > 0 ? (
-                      <span className="cx-tag cx-tag--quiet" data-testid={`product-used-in-bundles-${product.sku ?? product.id}`}>
-                        {plural(product.usedInBundlesCount ?? 0, bundleCopy.list.usedInBundles)}
-                      </span>
-                    ) : null}
                     {(product.variantCount ?? 0) > 1 ? (
                       <StatusBadge tone="neutral" compact>
                         {plural(product.variantCount ?? 0, copy.row.variantsBadge)}
@@ -669,7 +661,7 @@ function ProductsListPageBody(): ReactElement {
           listings: (product) => (
             <span className="products-cell-stack">
               {renderCoveragePills(product)}
-              {write.visible && (hasListingGap(product) || hasShopDestination) ? (
+              {write.visible && hasListingGap(product) ? (
                 <Button
                   tone="ghost"
                   className="button--sm products-row-cta"
@@ -719,7 +711,6 @@ function ProductsListPageBody(): ReactElement {
       originChipChannel,
       write.visible,
       hasListingGap,
-      hasShopDestination,
       handleCreateOffersForProduct,
       copy,
       format,
@@ -833,56 +824,37 @@ function ProductsListPageBody(): ReactElement {
         ? { value: offset + query.data.items.length, atLeast: true }
         : null;
 
-  const costGap =
-    !trackMargin || (costCoverage.data && costCoverage.data.soldVariantsWithoutCost <= 0)
-      ? null
-      : costCoverage.data
-        ? {
-            count: costCoverage.data.soldVariantsWithoutCost,
-            days: costCoverage.data.days,
-            netSales: costCoverage.data.netSalesWithoutCost,
-            currency: costCoverage.data.currency,
-          }
-        : undefined;
-
   return (
     <PageLayout
       eyebrow={copy.eyebrow}
-      title={copy.title}
-      description={interpolate(copy.description, { max: format.number(BULK_SELECTION_CAP) })}
+      title={isBundles ? bundleCopy.list.filterBundles : copy.title}
       actions={
         <>
           {/* `page-header__actions` stacks its children: sync sits under the button row. */}
-          <span className="page-header__actions--row">
-            <GuideButton label={bundleCopy.guide.trigger} />
-            {bundleWrite.canWrite ? (
-              <Link
-                className="button button--primary"
-                to="/products/bundles/new"
-                data-testid="bundle-list-new-bundle"
-              >
-                {bundleCopy.list.newBundle}
-              </Link>
-            ) : (
-              <span
-                className="button button--primary"
-                role="button"
-                aria-disabled="true"
-                tabIndex={0}
-                title={bundleCopy.form.viewOnlyReason}
-                data-testid="bundle-list-new-bundle"
-              >
-                {bundleCopy.list.newBundle}
-              </span>
-            )}
-            <Link
-              className="button button--secondary"
-              to="/products/cost-prices"
-              data-testid="products-open-cost-prices"
-            >
-              {copy.costPrices}
-            </Link>
-          </span>
+          {isBundles ? (
+            <span className="page-header__actions--row">
+              {bundleWrite.canWrite ? (
+                <Link
+                  className="button button--primary"
+                  to="/products/bundles/new"
+                  data-testid="bundle-list-new-bundle"
+                >
+                  {bundleCopy.list.newBundle}
+                </Link>
+              ) : (
+                <span
+                  className="button button--primary"
+                  role="button"
+                  aria-disabled="true"
+                  tabIndex={0}
+                  title={bundleCopy.form.viewOnlyReason}
+                  data-testid="bundle-list-new-bundle"
+                >
+                  {bundleCopy.list.newBundle}
+                </span>
+              )}
+            </span>
+          ) : null}
           <SyncNowAction
             connections={connectionsQuery.data ?? []}
             kind="products"
@@ -892,34 +864,11 @@ function ProductsListPageBody(): ReactElement {
         </>
       }
     >
-      {!bundleWrite.canWrite ? (
+      {isBundles && !bundleWrite.canWrite ? (
         <Alert tone="info" title={bundleCopy.list.readonlyTitle} data-testid="bundle-list-readonly-notice">
           {bundleCopy.list.readonlyNotice}
         </Alert>
       ) : null}
-
-      <ViewsBar {...view.viewsBar} />
-
-      {/* #4027 - "Needs a look", beside the views that replaced the stock tabs. */}
-      <div className="list-statusbar">
-        <ProductAttentionSummary
-          allGapsValue={gapsCsv}
-          gapsCount={gapsCount}
-          gapConnections={gapConnections}
-          unlistedOn={unlistedOnParam}
-          onUnlistedOnChange={(next) => {
-            setFilterParam('unlistedOn', next);
-          }}
-          showTax={hasProductMaster}
-          taxMissingCount={taxMissingCount}
-          taxNotCheckedCount={taxNotCheckedCount}
-          taxRateState={taxRateState}
-          onTaxRateStateChange={(next) => {
-            setFilterParam('taxRateState', next ?? '');
-          }}
-          costGap={costGap}
-        />
-      </div>
 
       {/*
         #2356 — A1-U (`availability-unknown`) renders on PRODUCT rows per its
@@ -966,7 +915,6 @@ function ProductsListPageBody(): ReactElement {
         searchInput={searchInput}
         onSearchChange={handleSearchChange}
         sources={activeConnections}
-        sourceCounts={sourceCounts}
         sourceConnectionId={sourceConnectionId}
         onSourceChange={(id) => {
           setFilterParam('connectionId', id ?? '');
@@ -995,15 +943,12 @@ function ProductsListPageBody(): ReactElement {
         onHideStaleChange={(next) => {
           setFilterParam('hideStale', next ? '1' : '');
         }}
-        bundles={bundleView}
-        onBundlesChange={(next) => {
-          setFilterParam('bundles', next ?? '');
-        }}
         resultCount={resultCount}
         onClearAll={() => {
-          clearFilters(true);
+          clearFilters();
         }}
-        trailing={<ColumnsPanel {...view.columnsPanel} />}
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
       />
 
       {view.editedBar ? (
@@ -1021,7 +966,7 @@ function ProductsListPageBody(): ReactElement {
           message={describeApiError(query.error, 'products')}
           action={<Button onClick={() => { void query.refetch(); }}>{copy.error.retry}</Button>}
         />
-      ) : items.length === 0 && bundleView === 'only' && !otherFilterActive ? (
+      ) : items.length === 0 && isBundles && !otherFilterActive ? (
         <EmptyState
           liveRegion="off"
           title={bundleCopy.list.emptyTitle}
@@ -1064,7 +1009,7 @@ function ProductsListPageBody(): ReactElement {
         />
       ) : (
         <>
-          {bundleView === 'only' && restockItems.length > 0 ? (
+          {isBundles && restockItems.length > 0 ? (
             <button
               type="button"
               className="ux-restock-chip"
@@ -1084,7 +1029,7 @@ function ProductsListPageBody(): ReactElement {
             tableTestId="stock-list-table"
             rowAttributes={(product) => ({ 'data-testid': `stock-list-row-${product.sku ?? product.id}` })}
             columns={columns}
-            rows={restockOnly && bundleView === 'only' ? restockItems : items}
+            rows={restockOnly && isBundles ? restockItems : items}
             rowKey={(product) => product.id}
             stickyLeftColumns={2}
             stickyRightColumns={1}
