@@ -78,6 +78,26 @@ describe('ShopifyController', () => {
   });
 
   describe('connect', () => {
+    it('should start a reauth with only the connection id, leaving the store to the stored config (#4568)', async () => {
+      await controller.connect({ redirectUri: STATE_DATA.redirectUri, connectionId: 'conn-1' });
+
+      expect(oauth.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId: 'conn-1',
+          initialConfig: {},
+          clientId: undefined,
+          clientSecret: undefined,
+        }),
+      );
+    });
+
+    it('should still check a store domain a reauth does send (#4568)', async () => {
+      await expect(
+        controller.connect({ storeDomain: 'not a shop', redirectUri: STATE_DATA.redirectUri, connectionId: 'conn-1' }),
+      ).rejects.toMatchObject({ response: { code: 'VALIDATION_FAILED' } });
+      expect(oauth.generateAuthorizationUrl).not.toHaveBeenCalled();
+    });
+
     it('should start the install with the normalised store as the config seed', async () => {
       await controller.connect({
         storeDomain: 'https://My-Shop.myshopify.com/',
