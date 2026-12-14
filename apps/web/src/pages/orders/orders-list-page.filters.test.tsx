@@ -255,6 +255,9 @@ describe('OrdersListPage filter bar', () => {
       });
       await screen.findByText('ALG-1');
 
+      // The mobile card shares the status popover with the table (#4562).
+      const user = userEvent.setup();
+      await user.click((await screen.findAllByRole('button', { name: /^Status: .*Show details$/ }))[0]);
       expect(await screen.findByTestId('order-hidden-badge')).toBeInTheDocument();
     } finally {
       viewport.restore();
