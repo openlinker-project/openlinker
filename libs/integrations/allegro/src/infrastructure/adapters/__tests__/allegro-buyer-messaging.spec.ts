@@ -18,7 +18,7 @@ function client(): jest.Mocked<IAllegroHttpClient> {
 describe('AllegroBuyerMessaging', () => {
   it('should stop the thread sweep at the first thread older than since and then move on to claims', async () => {
     const http = client();
-    http.get.mockImplementation(async (path: string) => {
+    http.get.mockImplementation((path: string) => {
       if (path === '/messaging/threads') {
         return ok({
           threads: [
@@ -58,7 +58,7 @@ describe('AllegroBuyerMessaging', () => {
 
   it('should treat a message with an offer and no order as a pre-sale question', async () => {
     const http = client();
-    http.get.mockImplementation(async (path: string) =>
+    http.get.mockImplementation((path: string) =>
       path === '/messaging/threads'
         ? (ok({ threads: [{ id: 't1', read: false, lastMessageDateTime: '2026-12-13T10:00:00Z' }] }) as never)
         : (ok({
@@ -93,7 +93,7 @@ describe('AllegroBuyerMessaging', () => {
       expect.objectContaining({ externalThreadId: 'issue:i1', kind: 'claim', unreadAtSource: true, closed: false }),
       expect.objectContaining({ externalThreadId: 'issue:i2', unreadAtSource: false, closed: true }),
     ]);
-    expect(out.threads[0]!.channelUrl).toBe('https://salescenter.allegro.pl/orders/o1');
+    expect(out.threads[0].channelUrl).toBe('https://salescenter.allegro.pl/orders/o1');
     expect(out.nextCursor).toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe('AllegroBuyerMessaging', () => {
 
   it('should declare and upload each file before posting a reply that references them', async () => {
     const http = client();
-    http.post.mockImplementation(async (path: string) =>
+    http.post.mockImplementation((path: string) =>
       path === '/messaging/message-attachments' ? (ok({ id: 'att-1' }) as never) : (ok({ id: 'm9', createdAt: '2026-12-13T11:00:00Z' }) as never)
     );
     http.putBinary.mockResolvedValue(ok({ id: 'att-1' }) as never);
