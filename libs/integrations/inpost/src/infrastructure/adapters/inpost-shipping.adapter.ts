@@ -1,8 +1,10 @@
 /**
  * InPost Shipping Adapter
  *
- * Implements the core `ShippingProviderManagerPort` plus the `ShipmentCanceller`
- * and `PickupPointFinder` sub-capabilities against the InPost ShipX REST API.
+ * Implements the core `ShippingProviderManagerPort` plus the `ShipmentCanceller`,
+ * `PickupPointFinder` and courier-pickup (`PickupScheduler`, `PickupCanceller`,
+ * #831) sub-capabilities against the InPost ShipX REST API. No
+ * `PickupWindowProposer`: InPost assigns the courier visit itself.
  * Thin orchestration only: it delegates wire translation to `inpost-shipx.mapper`
  * and HTTP/retry/error-mapping to `IInpostHttpClient`. Persistence + idempotency
  * are the caller's concern (the job layer) — this adapter just talks to ShipX.
@@ -31,9 +33,15 @@ import {
   type ShippingMethod,
   type PickupPoint,
   type FindPickupPointsQuery,
+  type PickupScheduler,
+  type PickupCanceller,
+  type BookPickupInput,
+  type PickupBookingSnapshot,
+  type PickupProviderRef,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
 import type {
+  ShipXDispatchOrder,
   ShipXPointsResponse,
   ShipXShipment,
   ShipXShipmentsResponse,
@@ -41,6 +49,9 @@ import type {
 import type { IInpostHttpClient } from '../http/inpost-http-client.interface';
 import {
   buildCreateShipmentRequest,
+  buildDispatchOrderRequest,
+  mapDispatchOrderStatus,
+  toPickupBookingSnapshot,
   buildPointsQuery,
   buildProtocolQuery,
   mapShipXStatus,
@@ -67,7 +78,9 @@ export class InpostShippingAdapter
     PickupPointFinder,
     LabelDocumentReader,
     DispatchProtocolReader,
-    ShipmentReferenceReconciler
+    ShipmentReferenceReconciler,
+    PickupScheduler,
+    PickupCanceller
 {
   private readonly logger = new Logger(InpostShippingAdapter.name);
 
@@ -190,6 +203,50 @@ export class InpostShippingAdapter
   }
 
   /**
+   * Order a courier for these shipments (#831): `POST .../dispatch_orders`.
+   * Not marked idempotent - ShipX has no idempotency key, so an ambiguous 5xx
+   * surfaces as `InpostAmbiguousWriteException` instead of a silent re-POST.
+   * Acceptance is asynchronous; a `new`/`sent` answer is read again by `getPickupStatus`.
+   */
+  async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
+    const order = await this.http.request<ShipXDispatchOrder>({
+      method: 'POST',
+      path: `/v1/organizations/${this.config.organizationId}/dispatch_orders`,
+      body: buildDispatchOrderRequest(input, this.config),
+    });
+    return this.toSnapshot(order);
+  }
+
+  async getPickupStatus(input: { ref: PickupProviderRef }): Promise<PickupBookingSnapshot> {
+    const order = await this.http.request<ShipXDispatchOrder>({
+      method: 'GET',
+      path: `/v1/dispatch_orders/${requirePickupId(input.ref)}`,
+    });
+    return this.toSnapshot(order);
+  }
+
+  async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
+    // ShipX deletes only while the order is `new`; past that it answers
+    // `invalid_status`, which the HTTP client raises as a
+    // ShippingProviderRejectionException carrying the carrier's message.
+    await this.http.request<void>({
+      method: 'DELETE',
+      path: `/v1/dispatch_orders/${requirePickupId(input.ref)}`,
+    });
+  }
+
+  private toSnapshot(order: ShipXDispatchOrder): PickupBookingSnapshot {
+    const status = mapDispatchOrderStatus(order.status);
+    if (status === null) {
+      this.logger.warn(
+        `Unknown ShipX dispatch order status '${order.status}' for dispatch order ${String(order.id)}; treating as requested`,
+      );
+      return toPickupBookingSnapshot(order, 'requested');
+    }
+    return toPickupBookingSnapshot(order, status);
+  }
+
+  /**
    * Find a shipment ShipX already holds under an OL-stamped reference (#1917).
    *
    * `reference` is free text on ShipX — it does NOT deduplicate at creation —
@@ -253,6 +310,17 @@ export class InpostShippingAdapter
       trackingNumber: match.tracking_number ?? null,
     };
   }
+}
+
+function requirePickupId(ref: PickupProviderRef): string {
+  if (!ref.pickupId) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-pickup-id',
+      'This courier pickup has no InPost dispatch order id to look up',
+    );
+  }
+  return ref.pickupId;
 }
 
 /** How soon a caller should ask again; ShipX confirms within seconds to ~a minute. */

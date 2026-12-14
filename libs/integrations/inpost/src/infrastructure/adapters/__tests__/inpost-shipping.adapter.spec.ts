@@ -10,6 +10,10 @@
 import {
   LabelNotReadyException,
   ShippingProviderRejectionException,
+  isPickupCanceller,
+  isPickupScheduler,
+  isPickupWindowProposer,
+  type BookPickupInput,
   type GenerateLabelCommand,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
@@ -66,7 +70,7 @@ const courierCmd: GenerateLabelCommand = {
   parcel: { dimensions: { length: 80, width: 360, height: 640 }, weightGrams: 2500 },
 };
 
-function makeAdapter(): {
+function makeAdapter(cfg: InpostConnectionConfig = config): {
   adapter: InpostShippingAdapter;
   request: jest.Mock;
   requestBinary: jest.Mock;
@@ -74,8 +78,16 @@ function makeAdapter(): {
   const request = jest.fn();
   const requestBinary = jest.fn();
   const http = { request, requestBinary } as unknown as IInpostHttpClient;
-  return { adapter: new InpostShippingAdapter(http, config), request, requestBinary };
+  return { adapter: new InpostShippingAdapter(http, cfg), request, requestBinary };
 }
+
+const pickupInput: BookPickupInput = {
+  providerShipmentIds: ['101', '102'],
+  parcels: { parcelCount: 2, totalWeightGrams: 3000 },
+  readyDate: null,
+  window: null,
+  reference: 'ol_courierpickup_1',
+};
 
 describe('InpostShippingAdapter', () => {
   describe('getSupportedMethods', () => {
@@ -490,6 +502,181 @@ describe('InpostShippingAdapter', () => {
       await expect(
         adapter.findShipmentByReference({ reference: 'ol_shipment_abc' }),
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('courier pickup (#831)', () => {
+    it('should advertise booking and cancelling but not window proposals', () => {
+      const { adapter } = makeAdapter();
+      expect(isPickupScheduler(adapter)).toBe(true);
+      expect(isPickupCanceller(adapter)).toBe(true);
+      expect(isPickupWindowProposer(adapter)).toBe(false);
+    });
+
+    it('should POST a dispatch order to the sender address with the OL reference in the comment', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({ id: 3223738, status: 'new' });
+
+      const result = await adapter.bookPickup({
+        ...pickupInput,
+        window: { date: '2026-12-15', from: '10:00', to: '14:00' },
+      });
+
+      expect(request).toHaveBeenCalledWith({
+        method: 'POST',
+        path: '/v1/organizations/org-123/dispatch_orders',
+        body: {
+          shipments: ['101', '102'],
+          comment: 'OpenLinker ol_courierpickup_1',
+          name: 'Shop',
+          phone: '321321321',
+          email: 'shop@example.com',
+          address: {
+            street: 'Czerniakowska',
+            building_number: '87A',
+            city: 'Warszawa',
+            post_code: '00-718',
+            country_code: 'PL',
+          },
+        },
+      });
+      expect(result).toEqual({
+        status: 'requested',
+        ref: { commandId: null, pickupId: '3223738' },
+        carrierPickupReference: null,
+        window: null,
+        refusalReason: null,
+      });
+    });
+
+    it.each([
+      ['new', 'requested'],
+      ['sent', 'requested'],
+      ['accepted', 'confirmed'],
+      ['done', 'confirmed'],
+      ['canceled', 'cancelled'],
+    ])('should map dispatch order status %s to %s', async (raw, expected) => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({ id: 5, status: raw, external_id: 2003222292 });
+
+      const result = await adapter.getPickupStatus({ ref: { commandId: null, pickupId: '5' } });
+
+      expect(request).toHaveBeenCalledWith({ method: 'GET', path: '/v1/dispatch_orders/5' });
+      expect(result.status).toBe(expected);
+      expect(result.carrierPickupReference).toBe('2003222292');
+      expect(result.refusalReason).toBeNull();
+    });
+
+    it('should map rejected to refused with the carrier reason from errors.details', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({
+        id: 5,
+        status: 'rejected',
+        errors: {
+          status: 400,
+          error: 'validation_failed',
+          message: 'There are some validation errors.',
+          details: 'Parcel (XXXXX) status should be Prepared, but is Sent.',
+        },
+      });
+
+      const result = await adapter.getPickupStatus({ ref: { commandId: null, pickupId: '5' } });
+
+      expect(result.status).toBe('refused');
+      expect(result.refusalReason).toBe('Parcel (XXXXX) status should be Prepared, but is Sent.');
+    });
+
+    it('should fall back to errors.message when a rejection has no details sentence', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({
+        id: 5,
+        status: 'rejected',
+        errors: { error: 'debt_collection', message: 'No funds' },
+      });
+
+      const result = await adapter.getPickupStatus({ ref: { commandId: null, pickupId: '5' } });
+
+      expect(result.refusalReason).toBe('No funds');
+    });
+
+    it('should treat an unknown dispatch order status as requested and warn', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({ id: 5, status: 'teleported' });
+
+      const result = await adapter.getPickupStatus({ ref: { commandId: null, pickupId: '5' } });
+
+      expect(result.status).toBe('requested');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("'teleported'"));
+      warn.mockRestore();
+    });
+
+    it('should refuse to book without a sender name and never call ShipX', async () => {
+      const { adapter, request } = makeAdapter({
+        ...config,
+        senderAddress: { ...config.senderAddress, name: '  ' },
+      });
+
+      await expect(adapter.bookPickup(pickupInput)).rejects.toMatchObject({
+        providerName: 'inpost',
+        providerCode: 'preflight.missing-sender-name',
+      });
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it('should let a ShipX booking refusal surface unchanged', async () => {
+      const { adapter, request } = makeAdapter();
+      const refusal = new ShippingProviderRejectionException(
+        'inpost',
+        'shipx.already_dispatched',
+        'already dispatched',
+      );
+      request.mockRejectedValue(refusal);
+
+      await expect(adapter.bookPickup(pickupInput)).rejects.toBe(refusal);
+    });
+
+    it('should DELETE the dispatch order to cancel', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue(undefined);
+
+      await adapter.cancelPickup({ ref: { commandId: null, pickupId: '5' } });
+
+      expect(request).toHaveBeenCalledWith({ method: 'DELETE', path: '/v1/dispatch_orders/5' });
+    });
+
+    it('should surface a too-late cancel as the carrier rejection with its message', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockRejectedValue(
+        new ShippingProviderRejectionException(
+          'inpost',
+          'shipx.invalid_status',
+          'Dispatch order is in status accepted',
+        ),
+      );
+
+      const error = await adapter
+        .cancelPickup({ ref: { commandId: null, pickupId: '5' } })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ShippingProviderRejectionException);
+      expect(error).toMatchObject({
+        providerCode: 'shipx.invalid_status',
+        message: 'Dispatch order is in status accepted',
+      });
+    });
+
+    it('should refuse a status read or cancel without a dispatch order id', async () => {
+      const { adapter, request } = makeAdapter();
+      const ref = { commandId: 'x', pickupId: null };
+
+      await expect(adapter.getPickupStatus({ ref })).rejects.toMatchObject({
+        providerCode: 'preflight.missing-pickup-id',
+      });
+      await expect(adapter.cancelPickup({ ref })).rejects.toMatchObject({
+        providerCode: 'preflight.missing-pickup-id',
+      });
+      expect(request).not.toHaveBeenCalled();
     });
   });
 });

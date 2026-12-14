@@ -171,3 +171,39 @@ export interface ShipXErrorBody {
   message?: string;
   details?: Record<string, readonly string[] | ReadonlyArray<Record<string, readonly string[]>>>;
 }
+
+/**
+ * Dispatch order ("zlecenie odbioru", #831) statuses, spelled as ShipX docs
+ * spell them (`canceled`, one `l`). Source: InPost docs, PL "Zlecenie odbioru"
+ * and EN [1.6.0] "Dispatch Order".
+ */
+export const ShipXDispatchOrderStatusValues = [
+  'new',
+  'sent',
+  'accepted',
+  'done',
+  'rejected',
+  'canceled',
+] as const;
+export type ShipXDispatchOrderStatus = (typeof ShipXDispatchOrderStatusValues)[number];
+
+/** `POST /v1/organizations/{org}/dispatch_orders` body. ShipX has no date or time field. */
+export interface ShipXCreateDispatchOrderRequest {
+  shipments: string[];
+  comment?: string;
+  /** Dispatch point name; required by ShipX. */
+  name: string;
+  phone: string;
+  email?: string;
+  address: ShipXAddress;
+}
+
+/** Dispatch order resource (create response and `GET /v1/dispatch_orders/{id}`). */
+export interface ShipXDispatchOrder {
+  id: number | string;
+  status: string;
+  /** The order number InPost shows; only present once ShipX processed the order. */
+  external_id?: number | string | null;
+  /** Set when `status` is `rejected`; the docs show `details` as a plain sentence. */
+  errors?: { status?: number; error?: string; message?: string; details?: unknown } | null;
+}
