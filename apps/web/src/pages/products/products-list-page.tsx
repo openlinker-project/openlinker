@@ -38,7 +38,6 @@ import {
 } from 'react';
 import { resolveSelectionBundle } from './selection-bundle';
 import { BundleGuide } from '../../features/bundles/components/bundle-guide';
-import { GuideButton } from '../../shared/ui/guide-drawer';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, SortField, SortStack, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
@@ -145,7 +144,6 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     searchInput,
     filters: urlFilters,
     anyFilterActive,
-    otherFilterActive,
     handleSearchChange,
     setFilterParam,
     setOffset,
@@ -176,8 +174,6 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   // link"). On submit click, the variant IDs are serialised into the wizard
   // route so the destination has the full list.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  // Page-scoped: lists the loaded bundles whose derived stock is 0 (#6 lane C).
-  const [restockOnly, setRestockOnly] = useState(false);
   // The product the peek shows (#4027); local UI state like the selection.
   // `?peek=<id>` opens it on arrival - an order line links here (#4026).
   const [peekId, setPeekId] = useState<string | null>(() => searchParams.get(PEEK_PARAM));
@@ -330,10 +326,6 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     [items, selectedIds]
   );
   const selectionBundleLink = selectionBundle.link;
-  const restockItems = useMemo(
-    () => items.filter((p) => p.bundle && p.availableToPromise === 0),
-    [items],
-  );
   const limitedByText = useCallback(
     (ref: { name: string | null; sku: string | null }): string =>
       interpolate(bundleCopy.list.limitedBy, { name: ref.name ?? ref.sku ?? '' }),
@@ -471,12 +463,14 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   );
 
 
+  const productColumnLabel = isBundles ? bundleCopy.list.columnBundle : copy.columns.product;
   const registry = useMemo(
     () =>
       createProductsListRegistry({
         showTaxView: hasProductMaster,
         labels: {
-          product: copy.columns.product,
+          // Every row on the bundles page is a bundle, so the column says so.
+          product: productColumnLabel,
           productFields: copy.savedViews.productFields,
           source: copy.columns.source,
           sourceFields: copy.savedViews.sourceFields,
@@ -503,7 +497,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
         lockedHeader: (context) => (
           <SortStack>
             {([
-              ['name', copy.columns.product],
+              ['name', productColumnLabel],
               ['sku', copy.sortOptions.sku],
             ] as const).map(([key, label]) => {
               const active = context.sort.key === key;
@@ -551,7 +545,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                     >
                       {product.name}
                     </Link>
-                    {product.bundle ? (
+                    {product.bundle && !isBundles ? (
                       <span className="cx-tag">
                         <svg className="pm-ico" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />
@@ -701,6 +695,8 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
       }),
     [
       hasProductMaster,
+      isBundles,
+      productColumnLabel,
       bundleCopy,
       limitedByText,
       renderStockCell,
@@ -854,13 +850,15 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                 </span>
               )}
             </span>
-          ) : null}
-          <SyncNowAction
-            connections={connectionsQuery.data ?? []}
-            kind="products"
-            copy={copy.syncNow}
-            testId="products-sync-now"
-          />
+          ) : (
+            // Bundles live in OpenLinker, so a shop sync has nothing to refresh on their page.
+            <SyncNowAction
+              connections={connectionsQuery.data ?? []}
+              kind="products"
+              copy={copy.syncNow}
+              testId="products-sync-now"
+            />
+          )}
         </>
       }
     >
@@ -966,7 +964,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
           message={describeApiError(query.error, 'products')}
           action={<Button onClick={() => { void query.refetch(); }}>{copy.error.retry}</Button>}
         />
-      ) : items.length === 0 && isBundles && !otherFilterActive ? (
+      ) : items.length === 0 && isBundles && !anyFilterActive ? (
         <EmptyState
           liveRegion="off"
           title={bundleCopy.list.emptyTitle}
@@ -978,7 +976,13 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                   {bundleCopy.list.emptyCreate}
                 </Link>
               ) : null}
-              <GuideButton label={bundleCopy.list.emptyGuide} />
+              <Link
+                className="button button--secondary"
+                to={`/help?from=${encodeURIComponent('/products/bundles')}`}
+                data-testid="bundle-list-empty-guide"
+              >
+                {bundleCopy.list.emptyGuide}
+              </Link>
             </span>
           }
         />
@@ -1009,27 +1013,13 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
         />
       ) : (
         <>
-          {isBundles && restockItems.length > 0 ? (
-            <button
-              type="button"
-              className="ux-restock-chip"
-              aria-pressed={restockOnly}
-              title={bundleCopy.list.restockChipHint}
-              data-testid="bundle-list-restock-chip"
-              onClick={() => {
-                setRestockOnly((v) => !v);
-              }}
-            >
-              {interpolate(bundleCopy.list.restockChip, { n: restockItems.length })}
-            </button>
-          ) : null}
           <DataTable
             caption={copy.tableCaption}
             className="products-table list-table--fixed list-table--peek"
             tableTestId="stock-list-table"
             rowAttributes={(product) => ({ 'data-testid': `stock-list-row-${product.sku ?? product.id}` })}
             columns={columns}
-            rows={restockOnly && isBundles ? restockItems : items}
+            rows={items}
             rowKey={(product) => product.id}
             stickyLeftColumns={2}
             stickyRightColumns={1}

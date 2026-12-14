@@ -1863,6 +1863,17 @@ describe('ProductsListPage', () => {
       expect(screen.getByTestId('bundle-list-new-bundle')).toHaveAttribute('href', '/products/bundles/new');
     });
 
+    it('should label the column Bundle and drop the per-row bundle tag and the sync action (#4559)', async () => {
+      mountBundles();
+      const table = await screen.findByTestId('stock-list-table');
+      expect(within(table).getByRole('button', { name: /^Bundle/ })).toBeInTheDocument();
+      expect(within(table).queryByRole('button', { name: /^Product/ })).toBeNull();
+      const row = screen.getByTestId('stock-list-row-ZES-PORANNY');
+      expect(row.querySelector('.cx-tag')).toBeNull();
+      expect(screen.queryByTestId('bundle-list-restock-chip')).toBeNull();
+      expect(screen.queryByTestId('products-sync-now')).toBeNull();
+    });
+
     it('should explain bundles and offer a first one when the bundle view is empty', async () => {
       const mockApi = createMockApiClient({
         products: {
@@ -1877,6 +1888,10 @@ describe('ProductsListPage', () => {
       });
       expect(await screen.findByText('You have no bundles yet')).toBeInTheDocument();
       expect(screen.getByTestId('bundle-list-empty-create')).toHaveAttribute('href', '/products/bundles/new');
+      expect(screen.getByTestId('bundle-list-empty-guide')).toHaveAttribute(
+        'href',
+        '/help?from=%2Fproducts%2Fbundles',
+      );
     });
 
     it('should show a viewer the same list with New bundle disabled and the reason on screen', async () => {

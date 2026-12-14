@@ -142,7 +142,6 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
       { key: 'taxRateState', parse: (raw) => ['missing', 'not-checked', 'known'].includes(raw) },
       { key: 'unlistedOn' },
       { key: 'connectionId' },
-      { key: 'bundles', parse: (raw) => ['only', 'exclude', 'true'].includes(raw) },
     ],
     sorts: PRODUCT_SORT_KEYS.map((key) => ({
       key,
