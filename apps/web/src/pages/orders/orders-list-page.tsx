@@ -23,10 +23,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
-import type { DataTableColumn, FactRow, StatusBadgeTone } from '@openlinker/ui';
+import type { DataTableColumn, FactRow } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useToast } from '../../shared/ui/toast-provider';
-import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
+import { formatShipBy } from '../../shared/format/format-ship-by';
 import {
   interpolate,
   useActiveLocale,
@@ -167,12 +167,16 @@ function isTakeoverRider(rider: OrderRecord['deliveryRider']): boolean {
   );
 }
 
-/** Map the neutral ship-by urgency level (#927) to a StatusBadge tone. */
-const SHIP_BY_TONE: Record<ShipByLevel, StatusBadgeTone> = {
-  ok: 'info',
-  soon: 'warning',
-  overdue: 'error',
-};
+/**
+ * Whole hours an overdue order is past its dispatch deadline, `null` unless late.
+ * The list shows no countdown (#4562): only a late order says so.
+ */
+function overdueHoursFor(order: OrderRecord): number | null {
+  const dueMs = order.dispatchByAt ? Date.parse(order.dispatchByAt) : Number.NaN;
+  return order.slaState === 'overdue' && Number.isFinite(dueMs)
+    ? Math.max(1, Math.round((Date.now() - dueMs) / 3_600_000))
+    : null;
+}
 
 /**
  * Buyer identity for the customer cell (#939). Prefers the shipping-address
@@ -741,13 +745,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderShipmentBadges = useCallback(
     (order: OrderRecord): ReactElement => {
       const f = fulfillmentBadge(order.fulfillmentState, orders);
-      // The deadline leaves the row (#4562); a late order says so, as a warning.
-      const due = order.dispatchByAt ?? null;
-      const dueMs = due ? Date.parse(due) : Number.NaN;
-      const overdueHours =
-        order.slaState === 'overdue' && Number.isFinite(dueMs)
-          ? Math.max(1, Math.round((Date.now() - dueMs) / 3_600_000))
-          : null;
+      const overdueHours = overdueHoursFor(order);
       // Mapping-aware delivery chip (#1793): outcome + rider stacked.
       const deliveryOutcome = deliveryOutcomeFor(order);
       const canGenerateLabel = labelHrefFor(order) !== undefined;
@@ -2140,15 +2138,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               // href exists, and nesting interactive content inside that anchor
               // is what bit Invoices (#2090).
               title: renderOrderIdentity,
+              // Same rules as the desktop row (#4562): no destination, only the placed date.
               subtitle: (order) => {
                 const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
-                const destPlatform = order.syncStatus[0]
-                  ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-                  : undefined;
-                const dest = channelLabel(destPlatform);
-                // Multi-destination indicator (#1713) — extra destinations beyond
-                // the first, mirroring the desktop order cell.
-                const extraDests = order.syncStatus.length > 1 ? order.syncStatus.length - 1 : 0;
+                const placedAt = parsedFor(order).placedAt;
                 return (
                   <span className="orders-card-sub">
                     {source ? (
@@ -2159,13 +2152,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                         channel={sourceChipChannel(order.sourceConnectionId, source)}
                       />
                     ) : null}
-                    {dest ? (
-                      <span className="text-muted orders-cell-sub">
-                        → {dest}
-                        {extraDests > 0 ? ` +${extraDests}` : ''}
-                      </span>
-                    ) : null}
-                    <TimeDisplay iso={order.createdAt} format="relative" />
+                    {placedAt ? <TimeDisplay iso={placedAt} format="relative" /> : null}
                   </span>
                 );
               },
@@ -2372,77 +2359,17 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                   </div>
                 );
               },
+              // The SAME status word + popover (Retry inside) as the desktop
+              // Status cell, and only the overdue warning, never a countdown (#4562).
               meta: (order) => {
-                const h = deriveOrderHealth(order, orders);
-                const shipBy = formatShipBy(order.dispatchByAt ?? null);
-                const sla = slaBadge(order.slaState, orders);
-                const fulfillment = fulfillmentBadge(order.fulfillmentState, orders);
-                const failed = order.syncStatus.find((s) => s.status === 'failed');
-                const isRetrying =
-                  retryMutation.isPending &&
-                  retryMutation.variables?.internalOrderId === order.internalOrderId;
+                const overdueHours = overdueHoursFor(order);
                 return (
                   <span className="data-table__badge-row">
-                    <StatusBadge tone={h.tone} withDot compact>
-                      {h.label}
-                    </StatusBadge>
-                    <OrderHiddenBadge
-                      hiddenAt={order.hiddenAt}
-                      personalDataErasedAt={order.personalDataErasedAt}
-                    />
-                    <OrderPhaseOrWaitingBadge order={order} compact />
-                    <OrderHoldBadge reason={order.activeHoldReason} compact />
-                    <OrderDestinationRoutingBadge
-                      reason={order.destinationRoutingBlockReason}
-                      sourceConnectionId={order.sourceConnectionId}
-                      display="neutral"
-                      compact
-                    />
-                    <OrderEditedBadge
-                      edited={order.editedInOpenLinker}
-                      needsAttention={order.editsNeedAttention}
-                      compact
-                    />
-                    <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
-                    <OrderPaymentMarker entries={order.paymentWriteback} />
-                    <StatusBadge tone={fulfillment.tone} withDot compact>
-                      {fulfillment.label}
-                    </StatusBadge>
-                    {sla ? (
-                      <StatusBadge tone={sla.tone} withDot compact>
-                        {sla.label}
+                    {renderStatusCell(order)}
+                    {overdueHours !== null ? (
+                      <StatusBadge tone="warning" withDot compact>
+                        {interpolate(copy.overdueBy, { hours: overdueHours })}
                       </StatusBadge>
-                    ) : shipBy ? (
-                      <StatusBadge tone={SHIP_BY_TONE[shipBy.level]} withDot compact>
-                        {order.dispatchByEstimated ? (
-                          <span
-                            className="text-muted"
-                            aria-label={copy.estimated.aria}
-                            title={copy.estimated.title}
-                          >
-                            {copy.estimated.mark}{' '}
-                          </span>
-                        ) : null}
-                        {shipBy.remaining}
-                      </StatusBadge>
-                    ) : null}
-                    {failed &&
-                    order.recordStatus !== 'awaiting_mapping' &&
-                    order.recordStatus !== 'source_deleted' &&
-                    retryWrite.visible ? (
-                      <ReadOnlyLock
-                        active={retryWrite.demoReadOnly}
-                        message={demoReadOnlyActionMessage()}
-                      >
-                        <Button
-                          tone="ghost"
-                          className="button--sm"
-                          disabled={isRetrying || retryWrite.demoReadOnly}
-                          onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
-                        >
-                          {isRetrying ? copy.retry.retrying : copy.retry.action}
-                        </Button>
-                      </ReadOnlyLock>
                     ) : null}
                   </span>
                 );

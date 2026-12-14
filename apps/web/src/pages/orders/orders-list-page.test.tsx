@@ -840,6 +840,41 @@ describe('OrdersListPage', () => {
     expect(within(lateRow).getByText('Late by 14 h')).toBeInTheDocument();
   });
 
+  it('should follow the desktop rules on the mobile card: one status word, overdue warning only, no Synced (#4562)', async () => {
+    const viewport = mockMobileViewport();
+    try {
+      const onTime: OrderRecord = {
+        ...syncedOrder,
+        internalOrderId: 'ol_order_sla',
+        orderSnapshot: { ...syncedOrder.orderSnapshot, orderNumber: 'ALG-SLA' },
+        dispatchByAt: '2030-01-01T00:00:00.000Z',
+        slaState: 'on_track',
+      };
+      const late: OrderRecord = {
+        ...syncedOrder,
+        internalOrderId: 'ol_order_late',
+        orderSnapshot: { ...syncedOrder.orderSnapshot, orderNumber: 'ALG-LATE' },
+        dispatchByAt: new Date(Date.now() - 14 * 3_600_000).toISOString(),
+        slaState: 'overdue',
+      };
+      const mockApi = createMockApiClient({
+        orders: { list: vi.fn().mockResolvedValue(paginated([onTime, late])) },
+        connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
+      });
+
+      const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+
+      await screen.findAllByText('ALG-SLA');
+      const [onTimeCard, lateCard] = Array.from(container.querySelectorAll<HTMLElement>('.data-table__card'));
+      expect(within(onTimeCard).queryByText(/left$/)).toBeNull();
+      expect(within(onTimeCard).queryByText('Synced')).toBeNull();
+      expect(within(onTimeCard).getAllByRole('button', { name: /^Status: .*Show details$/ })).toHaveLength(1);
+      expect(within(lateCard).getByText('Late by 14 h')).toBeInTheDocument();
+    } finally {
+      viewport.restore();
+    }
+  });
+
   it('should set the dueBefore filter when the breaching/overdue chip is clicked (#927)', async () => {
     const user = userEvent.setup();
     const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
@@ -1106,9 +1141,10 @@ describe('OrdersListPage', () => {
       });
     });
 
-    it('renders the mobile card Retry visible but disabled for a demo viewer', async () => {
+    it('renders the mobile card Retry, inside the status details, visible but disabled for a demo viewer', async () => {
       const viewport = mockMobileViewport();
       try {
+        const user = userEvent.setup();
         const mockApi = createMockApiClient({
           orders: { list: vi.fn().mockResolvedValue(paginated([failedOrder])) },
           connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
@@ -1121,8 +1157,12 @@ describe('OrdersListPage', () => {
         });
 
         await screen.findAllByText('ALG-FAIL');
-        const retryButton = await screen.findByRole('button', { name: 'Retry' });
-        expect(retryButton).toBeDisabled();
+        const card = document.querySelector('.data-table__card') as HTMLElement;
+        expect(within(card).queryByRole('button', { name: 'Retry' })).toBeNull();
+        const details = await openStatusDetails(user, card);
+        await vi.waitFor(() => {
+          expect(within(details).getByRole('button', { name: 'Retry' })).toBeDisabled();
+        });
       } finally {
         viewport.restore();
       }
@@ -2308,7 +2348,8 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
       expect(subtitle.querySelector('.connection-chip[data-channel="erli"] .connection-chip__reveal')?.textContent).toBe(
         'Erli'
       );
-      expect(within(subtitle).getByText('→ WooCommerce')).toBeInTheDocument();
+      // Same rule as the desktop row (#4562): no "→ destination" on the card.
+      expect(subtitle.textContent).not.toContain('→');
     } finally {
       viewport.restore();
     }
