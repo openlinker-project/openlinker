@@ -883,7 +883,7 @@ export class OrdersController {
     const from = query.from ? new Date(query.from) : undefined;
     const to = query.to ? new Date(query.to) : undefined;
     if (from && to && to.getTime() <= from.getTime()) {
-      throw codedHttpError(HttpStatus.BAD_REQUEST, 'ANALYTICS_RANGE_INVALID', 'to must be after from');
+      throw codedHttpError(HttpStatus.BAD_REQUEST, 'ORDER_PIPELINE_RANGE_INVALID', 'to must be after from');
     }
     return this.orderRecordService.getOrderPipelineSummary({ from, to });
   }

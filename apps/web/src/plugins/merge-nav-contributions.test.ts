@@ -183,6 +183,36 @@ describe('mergePluginNavContributions', () => {
     });
   });
 
+  describe('when a plugin names a section from before variant F', () => {
+    function currentGroups(): NavGroup[] {
+      return [
+        { kind: 'live', id: 'sales', label: 'Sprzedaż', items: [] },
+        { kind: 'live', id: 'administration', label: 'Administracja', items: [] },
+      ];
+    }
+
+    it.each([
+      ['operations', 'Sprzedaż'],
+      ['Operations', 'Sprzedaż'],
+      ['diagnostics', 'Administracja'],
+      ['Diagnostics', 'Administracja'],
+      ['platform', 'Administracja'],
+      ['Platform', 'Administracja'],
+      ['ai', 'Administracja'],
+      ['AI', 'Administracja'],
+      ['administration', 'Administracja'],
+      ['Administration', 'Administracja'],
+    ])('should append a %s contribution to the %s group', (groupLabel, target) => {
+      const result = mergePluginNavContributions(currentGroups(), [
+        { groupLabel, to: '/x', label: 'X' },
+      ]);
+
+      expect(result).toHaveLength(2);
+      const group = result.find((g) => g.label === target);
+      expect(group?.kind === 'live' && group.items.map((i) => i.label)).toEqual(['X']);
+    });
+  });
+
   it('defaults to non-admin when isAdmin is omitted', () => {
     const contributions: NavContribution[] = [
       { groupLabel: 'Platform', to: '/secret', label: 'Secret', requiresRole: 'admin' },

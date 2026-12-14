@@ -114,6 +114,10 @@ describe('Start page summary reads (#4552, integration)', () => {
       await seedOrder('ol_order_shipped', { fulfillmentState: 'dispatched', packedAt: IN_DAY });
       await seedOrder('ol_order_delivered', { fulfillmentState: 'delivered' });
       await seedOrder('ol_order_failed', { recordStatus: 'awaiting_mapping' });
+      // A failed shipment has not shipped: still new.
+      await seedOrder('ol_order_shipment_failed', { fulfillmentState: 'failed' });
+      // Deleted at the source and never shipped: in no step.
+      await seedOrder('ol_order_source_deleted', { recordStatus: 'source_deleted' });
       // Out of every step: cancelled, hidden, placed outside the window.
       await seedOrder('ol_order_cancelled', { cancelledAt: IN_DAY });
       await seedOrder('ol_order_hidden', { hiddenAt: IN_DAY });
@@ -123,6 +127,14 @@ describe('Start page summary reads (#4552, integration)', () => {
       });
       // No placedAt: falls back to the ingestion time, which is now - outside.
       await seedOrder('ol_order_no_placed_at', { placedAt: null });
+      // No placedAt, ingested inside the window (`createdAt` is a UTC `timestamp`): new.
+      await seedOrder('ol_order_no_placed_at_in_day', { placedAt: null });
+      await harness
+        .getDataSource()
+        .query(`UPDATE "order_records" SET "createdAt" = $1 WHERE "internalOrderId" = $2`, [
+          '2026-08-13 10:00:00',
+          'ol_order_no_placed_at_in_day',
+        ]);
       // Due today but already shipped, or due tomorrow: not dueToday.
       await seedOrder('ol_order_due_shipped', {
         fulfillmentState: 'dispatched',
@@ -138,7 +150,8 @@ describe('Start page summary reads (#4552, integration)', () => {
       });
 
       expect(summary).toEqual({
-        new: 2, // ol_order_new + ol_order_due_tomorrow
+        // ol_order_new, ol_order_due_tomorrow, ol_order_shipment_failed, ol_order_no_placed_at_in_day
+        new: 4,
         toPack: 1,
         packed: 1,
         shipped: 2, // ol_order_shipped + ol_order_due_shipped

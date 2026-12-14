@@ -62,8 +62,8 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
     section: 'start',
     headless: true,
     items: [
-      // `/` renders the analytics page until #4553 gives it a start page of
-      // its own, so it carries the analytics gate.
+      // The Start page (#4553) is built from reader-gated reads (pipeline,
+      // sales, sync jobs, trust), so it carries the same readers gate.
       { to: '/', page: 'start', icon: 'home', end: true, requiresRole: READERS },
       {
         kind: 'parent',

@@ -512,6 +512,23 @@ describe('SalesAnalyticsController', () => {
       }
     });
 
+    it('should serve an hourly 8-day local range that spans a clock change (8 d + 1 h)', async () => {
+      const orderRecordService = createHourlyOrderRecordService();
+      const controller = createController(
+        orderRecordService,
+        createDisplayCurrencyConversionService()
+      );
+
+      // Europe/Warsaw, Mon 19 Oct 00:00 (+02:00) to Mon 26 Oct 24:00 (+01:00).
+      await controller.getSalesAnalytics({
+        from: '2026-10-18T22:00:00.000Z',
+        to: '2026-10-26T23:00:00.000Z',
+        granularity: 'hour',
+      });
+
+      expect(orderRecordService.getHourlySalesTrend).toHaveBeenCalled();
+    });
+
     it('should refuse an hourly range longer than 8 days', async () => {
       const orderRecordService = createHourlyOrderRecordService();
       const controller = createController(

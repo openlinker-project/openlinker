@@ -10,11 +10,12 @@
  *
  * @module pages/start
  */
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { PageLayout } from '@openlinker/ui';
 import { useAnalyticsTrustQuery } from '../../features/analytics';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { useConnectionsQuery } from '../../features/connections';
 import { useCustomersCountQuery } from '../../features/customers';
 import { useListingsCountQuery } from '../../features/listings';
@@ -24,21 +25,20 @@ import { useSalesDocumentQueueSummaryQuery } from '../../features/sales-document
 import { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
 import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
-import { localDay, localWeekStart } from './start-page.lib';
+import { capitalize, localDay, localWeekStart } from './start-page.lib';
 import { liveConnections, StartTile, tileState } from './start-tile';
 import { AutomationsTile, CatalogTile, ConnectionsTile, SalesTile } from './start-tiles';
+import { useNow } from './use-now';
 import './start-page.css';
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function StartPage(): ReactElement {
   const copy = useMessages('start');
   const plural = usePlural();
   const { bcp47 } = useLocale();
-  const [now] = useState(() => new Date());
-  const today = useMemo(() => localDay(now), [now]);
+  const now = useNow(60_000);
+  // Keyed on the local day, so the windows move at midnight and stay put in between.
+  const dayStart = localDay(now).start.getTime();
+  const today = useMemo(() => localDay(new Date(dayStart)), [dayStart]);
   const dateText = capitalize(now.toLocaleDateString(bcp47, { weekday: 'long', day: 'numeric', month: 'long' }));
 
   const connections = useConnectionsQuery();
@@ -98,10 +98,15 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
   const plural = usePlural();
   const format = useFormat();
   const canPack = usePermission('bench:write');
-  const weekStart = useMemo(() => localWeekStart(now), [now]);
+  // The bench only exists with OMS routing on: same gate as its sidebar entry
+  // (bench:read + routing not off), so a routing-off install is sent to the orders list instead.
+  const canSeeBench = usePermission('bench:read');
+  const routing = useOmsRoutingState({ enabled: canSeeBench });
+  const benchOpen = canSeeBench && (routing === 'on' || routing === 'unreadable');
+  const weekStart = localWeekStart(now).toISOString();
   const returns = useReturnsQuery({}, { limit: 1, offset: 0 });
   const documents = useSalesDocumentQueueSummaryQuery();
-  const customers = useCustomersCountQuery({ createdFrom: weekStart.toISOString() });
+  const customers = useCustomersCountQuery({ createdFrom: weekStart });
 
   const data = pipeline.data;
   const total = data ? data.new + data.toPack + data.packed + data.shipped + data.delivered + data.failed : 0;
@@ -121,7 +126,7 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
         {
           key: 'toPack',
           count: data.toPack,
-          to: '/bench',
+          to: benchOpen ? '/bench' : '/orders',
           note:
             data.dueToday > 0 ? (
               <Link to="/orders/dispatch-risk" className="start-tonelink" data-tone="warning">
@@ -150,7 +155,7 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
       aside={
         <div className="start-orders__actions">
           <span className="start-quiet">{plural(total, copy.totalUntil, { time: format.time(now.toISOString()) })}</span>
-          {canPack && data && data.toPack > 0 ? (
+          {canPack && benchOpen && data && data.toPack > 0 ? (
             <Link to="/bench" className="button button--primary button--sm">
               {interpolate(copy.pack, { n: format.number(data.toPack) })}
             </Link>

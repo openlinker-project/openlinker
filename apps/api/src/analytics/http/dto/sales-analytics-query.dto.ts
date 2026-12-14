@@ -95,7 +95,8 @@ export class SalesAnalyticsQueryDto {
     description:
       "Trend granularity (#4552). 'day' (default) leaves the response unchanged. 'hour' additionally " +
       'returns `headline.hourlyTrend`, one zero-filled point per UTC hour of the range; the range ' +
-      'is then capped at 8 days. JSON only - ignored for CSV.',
+      'is then capped at 8 days (plus 2 hours, so a local week spanning a clock change still fits). ' +
+      'JSON only - ignored for CSV.',
     enum: SALES_ANALYTICS_GRANULARITY_VALUES,
     default: 'day',
   })

@@ -25,6 +25,7 @@ export type {
   DailyTrendPoint,
   DisplayCurrencyConversion,
   DisplayCurrencyRateBasis,
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAnalyticsHeadline,
   SalesAndChannelAnalytics,
