@@ -556,6 +556,10 @@ export interface ShoperOrderRow {
   readonly currency_id?: string | number | null;
   readonly email?: string | null;
   readonly notes_priv?: string | null;
+  /** The buyer's own remarks from checkout (#3608). Absent when the response does not carry the field. */
+  readonly notes?: string | null;
+  /** The shop's public note, shown to the buyer on the order page (#3608, verified by the spike, not live). */
+  readonly notes_pub?: string | null;
   readonly is_paid?: boolean | null;
   readonly is_cash_on_delivery?: boolean | null;
   readonly order_url?: string | null;
