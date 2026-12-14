@@ -94,8 +94,8 @@
   border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
   padding-right: var(--space-4);
 }
-.start-pipe__link:hover { background: var(--bg-strong); }
-.start-pipe__link:active { transform: scale(0.99); }
+.start-pipe__link:not(.start-pipe__link--static):hover { background: var(--bg-strong); }
+.start-pipe__link:not(.start-pipe__link--static):active { transform: scale(0.99); }
 .start-page .start-pipe__link:focus-visible { outline: none; background: var(--bg-strong); box-shadow: inset 0 -3px 0 var(--accent-focus); }
 .start-pipe__label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .start-pipe__note { padding: 0 var(--space-3); min-width: 0; }

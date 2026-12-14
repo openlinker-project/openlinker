@@ -168,17 +168,22 @@ describe('StartPage', () => {
     expect(within(orders).queryByText(/^0$/)).not.toBeInTheDocument();
   });
 
-  it('should send "To pack" to the orders list and hide Pack when OMS routing is off', async () => {
+  it('should render "To pack" without a link and hide Pack when OMS routing is off', async () => {
     const routingOff = { rows: [{ question: 'sourcing', state: 'default' }], attention: {}, presets: [], applied: null };
+    const getStatus = vi.fn().mockResolvedValue(routingOff);
     renderWithProviders(<StartPage />, {
       apiClient: client({
         ...busyOverrides(),
-        fulfillmentAuthority: { getStatus: vi.fn().mockResolvedValue(routingOff) },
+        fulfillmentAuthority: { getStatus },
       } as Overrides),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await waitFor(() => expect(screen.getByText('To pack').closest('a')).toHaveAttribute('href', '/orders'));
+    await waitFor(() => expect(screen.getByText('To pack')).toBeInTheDocument());
+    await waitFor(() => expect(getStatus).toHaveBeenCalled());
+    // Let the routing answer settle before asserting the stage stayed unlinked.
+    await screen.findByText(/orders by/);
+    expect(screen.getByText('To pack').closest('a')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
   });
 

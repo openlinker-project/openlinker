@@ -110,7 +110,7 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
 
   const data = pipeline.data;
   const total = data ? data.new + data.toPack + data.packed + data.shipped + data.delivered + data.failed : 0;
-  const stages: { key: keyof typeof copy.stages; count: number; to: string; note?: ReactNode }[] = data
+  const stages: { key: keyof typeof copy.stages; count: number; to: string | null; note?: ReactNode }[] = data
     ? [
         {
           key: 'new',
@@ -126,7 +126,8 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
         {
           key: 'toPack',
           count: data.toPack,
-          to: benchOpen ? '/bench' : '/orders',
+          // Without the bench the stage is always 0, so it links nowhere rather than to an unrelated list.
+          to: benchOpen ? '/bench' : null,
           note:
             data.dueToday > 0 ? (
               <Link to="/orders/dispatch-risk" className="start-tonelink" data-tone="warning">
@@ -166,10 +167,17 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
       <ol className="start-pipe">
         {stages.map((stage) => (
           <li key={stage.key} className="start-pipe__stage">
-            <Link to={stage.to} className="start-pipe__link">
-              <span className="start-pipe__label">{copy.stages[stage.key]}</span>
-              <span className="start-big">{format.number(stage.count)}</span>
-            </Link>
+            {stage.to ? (
+              <Link to={stage.to} className="start-pipe__link">
+                <span className="start-pipe__label">{copy.stages[stage.key]}</span>
+                <span className="start-big">{format.number(stage.count)}</span>
+              </Link>
+            ) : (
+              <span className="start-pipe__link start-pipe__link--static">
+                <span className="start-pipe__label">{copy.stages[stage.key]}</span>
+                <span className="start-big">{format.number(stage.count)}</span>
+              </span>
+            )}
             <span className="start-pipe__note">{stage.note}</span>
           </li>
         ))}
