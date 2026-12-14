@@ -66,6 +66,11 @@ describe('deriveOrderStatusWord', () => {
       tone: 'error',
       source: 'health',
     });
+    expect(deriveOrderStatusWord(undefined, dispatch, copy)).toEqual({
+      label: 'Do wysłania',
+      tone: 'info',
+      source: 'health',
+    });
   });
 
   it('never headlines a successful sync', () => {

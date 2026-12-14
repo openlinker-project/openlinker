@@ -5,7 +5,8 @@
  * phase (error tone, e.g. blocked / fulfillment failed) speaks first. Next, a
  * problem health (anything but synced / awaiting dispatch) outranks a quiet
  * phase, so a failed sync is never hidden behind "Ready". Otherwise the phase
- * speaks, then the row reads "in progress". Every other badge opens in the
+ * speaks; with no phase, a health that is news (not a successful sync), then
+ * "in progress". Every other badge opens in the
  * status popover.
  *
  * `source` records where the word came from, so the popover can leave that
@@ -40,6 +41,8 @@ export function deriveOrderStatusWord(
   if (phase && phaseTone === 'error') return { label: copy.phases[phase], tone: 'error', source: 'phase' };
   if (isProblemHealth(health)) return { label: health.label, tone: health.tone, source: 'health' };
   if (phase && phaseTone) return { label: copy.phases[phase], tone: phaseTone, source: 'phase' };
+  // No phase: any health that is news speaks (a successful sync is not news).
+  if (health.key !== 'synced') return { label: health.label, tone: health.tone, source: 'health' };
   return { label: copy.inProgress, tone: 'neutral', source: 'fallback' };
 }
 
