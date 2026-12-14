@@ -1409,11 +1409,6 @@
         "title": "W tym widoku nic nie czeka w OpenLinker"
       }
     },
-    "estimated": {
-      "aria": "Szacowany",
-      "mark": "szac.",
-      "title": "Szacunek OpenLinker - termin niepotwierdzony przez marketplace"
-    },
     "export": "Eksportuj",
     "exportSelected": "Eksportuj ({count})",
     "eyebrow": "Operacje",

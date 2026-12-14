@@ -1331,11 +1331,6 @@
         "title": "Nothing is waiting in OpenLinker in this view"
       }
     },
-    "estimated": {
-      "aria": "Estimated",
-      "mark": "est.",
-      "title": "OpenLinker estimate - not a marketplace-confirmed deadline"
-    },
     "export": "Export",
     "exportSelected": "Export {count}",
     "eyebrow": "Operations",
