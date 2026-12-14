@@ -107,7 +107,8 @@
   },
   "plugin": {
     "setupCardBadge": "Marketplace",
-    "setupCardDescription": "Sell on Amazon: import orders, link and publish listings, keep stock and prices in sync."
+    "setupCardDescription": "Sell on Amazon: import orders, link and publish listings, keep stock and prices in sync.",
+    "shippingNoticeEffect": "Shipment confirmation with the tracking number"
   },
   "setup": {
     "accountNotice": {

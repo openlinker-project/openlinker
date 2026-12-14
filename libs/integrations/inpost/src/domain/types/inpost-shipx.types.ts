@@ -171,3 +171,14 @@ export interface ShipXErrorBody {
   message?: string;
   details?: Record<string, readonly string[] | ReadonlyArray<Record<string, readonly string[]>>>;
 }
+
+/**
+ * `GET /v1/organizations/{id}` - only the fields the connection test reads
+ * (#4459). With a valid token ShipX ignores the path id and answers the
+ * token's own organization, so `id` is what the test compares.
+ */
+export interface ShipXOrganization {
+  id?: number | string;
+  /** ShipX service codes enabled for the organization; absent on some accounts. */
+  services?: readonly string[];
+}

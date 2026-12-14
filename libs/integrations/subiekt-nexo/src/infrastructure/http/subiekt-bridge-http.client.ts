@@ -135,6 +135,18 @@ interface BridgeInvoiceStatusData {
   status?: string;
 }
 
+/**
+ * What the bridge's anonymous `GET /health` reports. Every field is optional:
+ * an older bridge omits them, and a missing field means "not reported", never
+ * a healthy or broken value.
+ */
+export interface SubiektBridgeHealth {
+  /** 'valid' | 'invalid' */
+  sferaSession?: string;
+  /** 'reachable' | 'down' */
+  subiekt?: string;
+}
+
 /** Options for the HTTP client. */
 export interface SubiektBridgeHttpClientOptions {
   /** Optional bridge token — never logged. */
@@ -300,6 +312,30 @@ export class SubiektBridgeHttpClient implements SubiektBridgeClient {
     }
   }
 
+  /**
+   * The bridge's anonymous `/health` report: whether the Sfera session is
+   * logged in and whether Subiekt's database answers (#4459). The bank-accounts
+   * probe above reads SQL directly and never touches the Sfera session, so an
+   * expired licence or a failed operator login passes it; only this report
+   * shows them.
+   *
+   * `/health` is NOT enveloped, so it bypasses the envelope unwrap. Resolves
+   * `null` when the bridge answers 4xx or a body that is not an object (an older
+   * bridge without the report); rejects like any other call on transport
+   * failure or 5xx, so a broken bridge is never read as a healthy one.
+   */
+  async readHealth(): Promise<SubiektBridgeHealth | null> {
+    try {
+      const body = await this.request<unknown>('GET', SUBIEKT_BRIDGE_ENDPOINTS.health, undefined, false);
+      return typeof body === 'object' && body !== null ? (body as SubiektBridgeHealth) : null;
+    } catch (error: unknown) {
+      if (error instanceof SubiektRejectedError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   // --- transport internals ----------------------------------------------------
 
   private buildHeaders(hasBody: boolean): Record<string, string> {
@@ -331,6 +367,7 @@ export class SubiektBridgeHttpClient implements SubiektBridgeClient {
     method: 'GET' | 'POST' | 'PUT',
     path: string,
     body: unknown,
+    unwrapEnvelope = true,
   ): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
@@ -411,6 +448,9 @@ export class SubiektBridgeHttpClient implements SubiektBridgeClient {
     // 2xx — the bridge wraps EVERY response in `{ success, data, error }`. Unwrap
     // it: a `success: false` envelope (e.g. a 200/422 validation result) is a
     // terminal business rejection carrying `error.reason`; otherwise return `data`.
+    if (!unwrapEnvelope) {
+      return (await response.json()) as T;
+    }
     const envelope = (await response.json()) as BridgeResponseEnvelope<T>;
     if (!envelope.success || envelope.data === null) {
       const reason =

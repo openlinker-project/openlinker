@@ -28,7 +28,7 @@ describe('buildShippingNoticeRows', () => {
     ).toEqual([{ connectionId: 'chan', role: 'source', state: null }]);
   });
 
-  it('should let stored entries replace the derived rows, source first', () => {
+  it('should give a derived row its stored outcome, source first', () => {
     const rows = buildShippingNoticeRows({
       sourceConnectionId: 'chan',
       syncStatus: sync,
@@ -109,5 +109,69 @@ describe('isPastShippingNoticeClose', () => {
     expect(isPastShippingNoticeClose({ packedAt: null, fulfillmentState: 'not-shipped' })).toBe(false);
     expect(isPastShippingNoticeClose({ fulfillmentState: 'failed' })).toBe(false);
     expect(isPastShippingNoticeClose({})).toBe(false);
+  });
+});
+
+describe('buildShippingNoticeRows with per-channel moments (#4465)', () => {
+  it('should keep derived rows next to stored ones, so a waiting copy still shows', () => {
+    const rows = buildShippingNoticeRows({
+      sourceConnectionId: 'chan',
+      syncStatus: sync,
+      shippingNotice: [{ connectionId: 'chan', role: 'source', state: 'ok', at: '2026-11-30T10:00:00.000Z' }],
+      onHandoverConnectionIds: new Set(['shop']),
+      labelAwaitingHandover: true,
+    });
+    expect(rows.map((r) => [r.connectionId, r.state])).toEqual([
+      ['chan', 'ok'],
+      ['shop', 'awaiting-handover'],
+    ]);
+  });
+
+  it('should not say waiting once the parcel is posted, or for a channel told at the label', () => {
+    const base = { sourceConnectionId: 'chan', syncStatus: sync, shippingNotice: [] };
+    expect(
+      buildShippingNoticeRows({ ...base, onHandoverConnectionIds: new Set(['chan']), labelAwaitingHandover: false }),
+    ).toEqual([
+      { connectionId: 'chan', role: 'source', state: null },
+      { connectionId: 'shop', role: 'mirror', state: null },
+    ]);
+    expect(
+      buildShippingNoticeRows({ ...base, onHandoverConnectionIds: new Set(['chan']), labelAwaitingHandover: true })
+        .map((r) => r.state),
+    ).toEqual(['awaiting-handover', null]);
+  });
+
+  it('should let a stored outcome win over waiting', () => {
+    const rows = buildShippingNoticeRows({
+      sourceConnectionId: 'chan',
+      syncStatus: [],
+      shippingNotice: [{ connectionId: 'chan', role: 'source', state: 'pending', at: '2026-11-30T10:00:00.000Z' }],
+      onHandoverConnectionIds: new Set(['chan']),
+      labelAwaitingHandover: true,
+      now: Date.parse('2026-11-30T10:00:30.000Z'),
+    });
+    expect(rows.map((r) => r.state)).toEqual(['pending']);
+  });
+
+  it('should keep a stored outcome for a connection the page no longer derives', () => {
+    const rows = buildShippingNoticeRows({
+      sourceConnectionId: 'chan',
+      syncStatus: [],
+      shippingNotice: [{ connectionId: 'gone', role: 'mirror', state: 'ok', at: '2026-11-30T10:00:00.000Z' }],
+    });
+    expect(rows.map((r) => r.connectionId)).toEqual(['chan', 'gone']);
+  });
+});
+
+describe('shouldShowShippingNotice while a channel waits for the handover (#4465)', () => {
+  it('should show after the box closed when a channel still waits', () => {
+    expect(
+      shouldShowShippingNotice({
+        hasStoredOutcome: false,
+        awaitingHandover: true,
+        fulfilmentOwnedByDestination: false,
+        pastClose: true,
+      }),
+    ).toBe(true);
   });
 });

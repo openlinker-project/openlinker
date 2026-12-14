@@ -371,6 +371,23 @@ describe('InventorySaleDecrementService', () => {
     expect(result.attention).toEqual({ kind: 'none' });
   });
 
+  it("should skip a line whose master already holds the order, and lower the others' (#4540)", async () => {
+    const result = await service.decrementForWork(input({ ownersHoldingOrder: ['conn-shop'] }));
+
+    expect(shop().adjustInventory).not.toHaveBeenCalled();
+    expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    expect(result.attention).toEqual({ kind: 'none' });
+  });
+
+  it('should still lower a line whose master does not hold the order (#4540)', async () => {
+    shop().adjustInventory.mockResolvedValue(adjusted(4));
+
+    const result = await service.decrementForWork(input({ ownersHoldingOrder: ['conn-other'] }));
+
+    expect(shop().adjustInventory).toHaveBeenCalled();
+    expect(result.lines[0]).toMatchObject({ status: 'applied' });
+  });
+
   it("should skip and persist the reason when the order came from the line's own master", async () => {
     const result = await service.decrementForWork(input({ orderSourceConnectionId: 'conn-shop' }));
 

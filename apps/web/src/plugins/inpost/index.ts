@@ -17,7 +17,6 @@ import { definePlugin } from '../define-plugin';
 import { getInpostMessages, inpostMessages } from './messages';
 import { InpostCredentialsPanel } from './components/inpost-credentials-panel';
 import { InpostStructuredSection } from './components/inpost-structured-section';
-import { inpostConnectionConfig } from './inpost-connection-config';
 import { InpostShipmentDetailsSection } from './components/inpost-shipment-details-section';
 import { InpostConnectionActions } from './components/inpost-connection-actions';
 import { inpostSetupRoute } from './inpost-setup.route';
@@ -31,6 +30,8 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'InPost',
+    // InPost reports `taken_by_courier`, so a shop on the handover moment needs no click (#4465).
+    reportsCarrierPickup: true,
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {
@@ -47,7 +48,6 @@ export const inpostPlugin: OpenLinkerPlugin = definePlugin({
       return getInpostMessages().settings.sectionTitle;
     },
     StructuredConfigSection: InpostStructuredSection,
-    connectionConfig: inpostConnectionConfig,
     CredentialsPanel: InpostCredentialsPanel,
     ConnectionActions: InpostConnectionActions,
     shipmentDetailsSection: InpostShipmentDetailsSection,

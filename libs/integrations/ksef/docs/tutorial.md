@@ -63,18 +63,19 @@ then click **Generuj token**.
 ![Token list + Generuj token button](./assets/p6-ksef-portal-token-list.png)
 
 Give the token a description and check **wystawianie faktur** (invoice issuance)
-under permissions, then submit.
+and **przeglądanie faktur** (invoice viewing) under permissions, then submit. The
+screenshot below predates the second one; check both.
 
 ![Generate-token form — description filled, "wystawianie faktur" checked](./assets/p7-ksef-portal-generate-token-form.png)
 
-> 🔒 **Least privilege - important.** Check **only** "wystawianie faktur". KSeF
-> tokens are permission-scoped at generation time, and KSeF exposes no API for
-> OpenLinker to inspect a token's granted scope, so this is enforced by how you
-> generate the token, not by OL. A token with broader grants (read, introspection,
-> administration) works identically but needlessly widens blast radius if leaked.
-> If a token is missing the issuance permission, OL surfaces a distinct
-> permission-denied error (not a generic auth failure) so you can tell the two
-> apart.
+> 🔒 **Least privilege - important.** Check **only** "wystawianie faktur" and
+> "przeglądanie faktur". OpenLinker issues invoices with the first and, after a
+> crash or an offline period, looks up what KSeF already holds with the second.
+> KSeF fixes a token's permissions when it is generated, so a missing one needs a
+> new token. **Test connection** reads the token's own permission list and fails,
+> naming each missing permission, before the first invoice does. A token with
+> broader grants (introspection, administration) works identically but needlessly
+> widens blast radius if leaked.
 
 Click **Odśwież** (refresh) once the request finishes processing. The token value
 is shown **only this once**.

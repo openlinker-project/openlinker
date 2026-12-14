@@ -47,6 +47,10 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
       return getSubiektGtMessages().plugin.documentRouteNote;
     },
     displayName: 'Subiekt GT (Sfera GT bridge)',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getSubiektGtMessages().plugin.shippingNoticeEffect;
+    },
     // The bridge is how it is reached, not what it is: the chip face says the platform.
     shortLabel: 'Subiekt GT',
     // Getters, not values: the card is read at render, so the copy follows

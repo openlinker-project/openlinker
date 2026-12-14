@@ -103,6 +103,18 @@ export interface ISyncJobsService {
   findLastSucceededJob(connectionId: string, jobType: JobType): Promise<SyncJob | null>;
 
   /**
+   * The newest queued or running job of a type on a connection whose payload
+   * carries `payloadKey` = `value` (#4458). A miss is "probably not", never a
+   * guarantee: a job still in the stream has no row yet.
+   */
+  findActiveJobByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null>;
+
+  /**
    * Find the registered scheduler task for a platform + job type, but only
    * when it is currently *enabled* (respects `enabledEnvVar` /
    * `enabledDefault` — the same runtime enablement check `SchedulerService`

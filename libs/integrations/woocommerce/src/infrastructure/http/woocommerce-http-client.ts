@@ -39,6 +39,9 @@ import { WooCommerceNetworkException } from '../../domain/exceptions/woocommerce
 import { WooCommerceHttpResponseException } from './woocommerce-http-response.exception';
 import { WooCommerceAmbiguousWriteException } from '../../domain/exceptions/woocommerce-ambiguous-write.exception';
 import { isUrlSsrfSafe } from './woocommerce-url-safety';
+import { missingPermissionErrorText } from '@openlinker/core/integrations';
+import { WooCommerceMissingPermissionException } from '../../domain/exceptions/woocommerce-missing-permission.exception';
+import { findWooCommercePermissionForPath } from '../../domain/types/woocommerce-required-permissions.types';
 
 const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxRetries: 3,
@@ -184,16 +187,33 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
           return (await response.json()) as T;
         }
 
-        // Never retry auth errors or not-found
+        // Read the machine-readable WC error code (e.g. product_invalid_sku)
+        // so adapters can map known codes to domain exceptions.
+        const envelope = await this.readErrorEnvelope(response);
+        const errorCode = envelope.code;
+
+        // Never retry auth errors or not-found. A refused permission is told
+        // apart from a bad key by the body code (#4459), so it never reaches the
+        // auth-failure classifier and never flags the connection needs_reauth.
         if (response.status === 401 || response.status === 403) {
+          if (isPermissionRefusal(response.status, envelope)) {
+            const permission = findWooCommercePermissionForPath(url);
+            throw new WooCommerceMissingPermissionException(
+              missingPermissionErrorText(
+                permission,
+                `WooCommerce refused ${method} (HTTP ${response.status} ${errorCode ?? ''})`.trim() +
+                  (envelope.message ? `: ${envelope.message}` : ''),
+              ),
+              permission.code,
+              method === 'GET' ? 'read' : 'write',
+              response.status,
+              errorCode,
+            );
+          }
           throw new WooCommerceUnauthorizedException(
             `WooCommerce authentication failed (HTTP ${response.status})`,
           );
         }
-
-        // Read the machine-readable WC error code (e.g. product_invalid_sku)
-        // so adapters can map known codes to domain exceptions.
-        const errorCode = await this.extractErrorCode(response);
 
         if (response.status === 404) {
           throw new WooCommerceHttpResponseException(
@@ -237,6 +257,7 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
       } catch (err) {
         if (
           err instanceof WooCommerceUnauthorizedException ||
+          err instanceof WooCommerceMissingPermissionException ||
           err instanceof WooCommerceHttpResponseException ||
           err instanceof WooCommerceNetworkException ||
           err instanceof WooCommerceAmbiguousWriteException
@@ -338,25 +359,24 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
   }
 
   /**
-   * Reads the WC REST error envelope `{ code, message, data }` and returns the
-   * machine-readable `code`. Best-effort: a non-JSON or bodyless error response
-   * yields `undefined` rather than throwing.
+   * Reads the WC REST error envelope `{ code, message, data }`. Best-effort: a
+   * non-JSON or bodyless error response yields an empty envelope rather than
+   * throwing.
    */
-  private async extractErrorCode(response: Response): Promise<string | undefined> {
+  private async readErrorEnvelope(response: Response): Promise<WooCommerceErrorEnvelope> {
     try {
       const parsed: unknown = await response.json();
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        'code' in parsed &&
-        typeof (parsed as { code: unknown }).code === 'string'
-      ) {
-        return (parsed as { code: string }).code;
+      if (typeof parsed === 'object' && parsed !== null) {
+        const { code, message } = parsed as { code?: unknown; message?: unknown };
+        return {
+          code: typeof code === 'string' ? code : undefined,
+          message: typeof message === 'string' ? message : undefined,
+        };
       }
     } catch {
-      // Non-JSON / empty body — no code to extract.
+      // Non-JSON / empty body - no code to extract.
     }
-    return undefined;
+    return {};
   }
 
   private buildAuthHeader(): string {
@@ -366,4 +386,25 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+}
+
+interface WooCommerceErrorEnvelope {
+  code?: string;
+  message?: string;
+}
+
+/**
+ * True when a 401/403 means "the key works but may not do this" (#4459):
+ * - `woocommerce_rest_authentication_error` "...does not have read/write
+ *   permissions": the key's own permission level;
+ * - 403 `woocommerce_rest_cannot_*`: the WordPress user behind the key lacks
+ *   the capability. The same code with 401 means no user was authenticated,
+ *   i.e. an unknown key, so it stays an auth failure.
+ * Anything else (e.g. "Consumer secret is invalid", an empty body) is a bad key.
+ */
+function isPermissionRefusal(status: number, envelope: WooCommerceErrorEnvelope): boolean {
+  if (envelope.code === 'woocommerce_rest_authentication_error') {
+    return /does not have \w+ permissions/i.test(envelope.message ?? '');
+  }
+  return status === 403 && (envelope.code?.startsWith('woocommerce_rest_cannot_') ?? false);
 }

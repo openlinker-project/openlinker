@@ -14,10 +14,14 @@ export interface IOrderShippingNoticeService {
   /** The relay is about to write to these connections: show "sending". */
   markPending(internalOrderId: string, connectionIds: readonly string[]): Promise<void>;
 
-  /** Store what each target answered. */
+  /**
+   * Store what each target answered. `withoutTracking` marks the `ok` entries
+   * of a notice that carried no tracking number (#4465).
+   */
   recordResults(
     internalOrderId: string,
-    targets: readonly OrderLifecycleRelayTargetResult[]
+    targets: readonly OrderLifecycleRelayTargetResult[],
+    options?: { withoutTracking?: boolean }
   ): Promise<void>;
 
   /** Every participant failed transiently and the relay claim was released: the sweep will retry. */

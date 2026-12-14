@@ -110,7 +110,9 @@ export class OrderLifecycleRelayService implements IOrderLifecycleRelayService {
       results.push(await this.writeToTarget(input, target.connectionId, target.externalId));
     }
     if (recordNotice) {
-      await this.shippingNotice.recordResults(input.internalOrderId, results);
+      await this.shippingNotice.recordResults(input.internalOrderId, results, {
+        withoutTracking: input.event.type === 'dispatched' && !input.event.trackingNumber,
+      });
     }
     return { targets: results };
   }

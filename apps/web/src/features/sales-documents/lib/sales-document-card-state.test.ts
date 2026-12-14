@@ -47,12 +47,48 @@ const FOR_STAGE: Record<SalesDocumentCardStage, Partial<SalesDocumentCardInput>>
   batch: { kind: 'none', status: 'absent', blockReason: 'trigger-model-batched' },
   request: { kind: 'none', status: 'absent', blockReason: 'trigger-model-manual' },
   unknown: { kind: 'unknown', status: 'unrecognised' },
+  unmatched: { kind: 'none', status: 'absent', unmatched: 'awaiting' },
+  checking: { kind: 'none', status: 'absent', unmatched: 'checking' },
 };
 
 const ids = (over: Partial<SalesDocumentCardInput>): string[] =>
   resolveSalesDocumentCardState(input(over)).actions.map((a) => a.id);
 
 describe('resolveSalesDocumentCardState', () => {
+  describe('a line with no catalogue product (#4461)', () => {
+    it('should state the product as the reason and offer the two ways out', () => {
+      const state = resolveSalesDocumentCardState(
+        input({ kind: 'unknown', status: 'absent', unmatched: 'awaiting', role: 'admin' }),
+      );
+      expect(state.stage).toBe('unmatched');
+      expect(state.facts.why).toBe('unmatched');
+      expect(state.actions.map((a) => a.id)).toEqual(['matchProduct', 'processWithoutProduct']);
+    });
+
+    it('should never say no rule matches for an order waiting for a product', () => {
+      const state = resolveSalesDocumentCardState(
+        input({ kind: 'none', status: 'absent', unmatched: 'awaiting' }),
+      );
+      expect(state.facts.why).not.toBe('no-rule');
+    });
+
+    it('should give a read-only role the state without the actions', () => {
+      expect(ids({ kind: 'none', status: 'absent', unmatched: 'awaiting', role: 'viewer' })).toEqual([]);
+    });
+
+    it('should offer the undo while no document exists, and not once one does', () => {
+      expect(
+        ids({ kind: 'invoice', status: 'absent', blockReason: 'trigger-model-manual', unmatched: 'accepted' }),
+      ).toContain('undoWithoutProduct');
+      expect(ids({ kind: 'invoice', status: 'issued', unmatched: 'accepted' })).not.toContain(
+        'undoWithoutProduct',
+      );
+      expect(ids({ kind: 'invoice', status: 'issuing', unmatched: 'accepted' })).not.toContain(
+        'undoWithoutProduct',
+      );
+    });
+  });
+
   it.each(SalesDocumentCardStageValues)('should reach the %s stage from its own input', (stage) => {
     expect(resolveSalesDocumentCardState(input(FOR_STAGE[stage])).stage).toBe(stage);
   });

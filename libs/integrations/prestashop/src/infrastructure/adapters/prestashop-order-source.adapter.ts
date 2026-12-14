@@ -92,6 +92,7 @@ import { PrestashopOrderFeedCapabilityCache } from '../provisioners/prestashop-o
 import {
   PrestashopApiException,
   PrestashopAuthenticationException,
+  PrestashopPermissionDeniedException,
   PrestashopResourceNotFoundException,
 } from '@openlinker/integrations-prestashop';
 import { minorUnitExponentFor } from '@openlinker/core/sales-documents';
@@ -1359,11 +1360,14 @@ interface PrestashopCustomerMessage {
 /**
  * Is this failure "the webservice key may not read the thread resources"?
  * PrestaShop answers a resource a key has no permission for with 401 (surfaced
- * as an authentication exception) or 403; a shop without the resource answers
+ * as a permission-denied exception since #4459) or 403; a shop without the resource answers
  * 404. All three mean "cannot say", not "no note".
  */
 function isThreadResourceInaccessible(error: unknown): boolean {
-  if (error instanceof PrestashopAuthenticationException) {
+  if (
+    error instanceof PrestashopAuthenticationException ||
+    error instanceof PrestashopPermissionDeniedException
+  ) {
     return true;
   }
   if (error instanceof PrestashopResourceNotFoundException) {

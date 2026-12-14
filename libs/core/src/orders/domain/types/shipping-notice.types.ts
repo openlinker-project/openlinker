@@ -9,6 +9,9 @@
  * all-or-nothing on `fulfillment_works.dispatchRelayedAt`, so the per-
  * participant half of #861 is untouched. Read by the order detail and by the
  * pack bench, which maps the same record rather than keeping a second store.
+ * One extra reader (#4465): a handover notice skips a channel this record shows
+ * as already told at label time. A skip, never a claim - a missing or stale
+ * entry only means that channel is told again, which is the old behaviour.
  *
  * Pure coercion beside its type (the `*.types.ts` pure-rule exception).
  *
@@ -38,6 +41,11 @@ export interface ShippingNoticeEntry {
   detail?: string;
   /** `ok` only: what the channel still lacks (#4448); shown to every role. */
   warning?: OrderWritebackWarning;
+  /**
+   * `ok` only: the notice carried no tracking number (#4465), so a later
+   * handover notice that has one tells this channel again.
+   */
+  withoutTracking?: true;
 }
 
 /** Keyed by connection id. */
@@ -73,6 +81,7 @@ export function readShippingNotice(raw: unknown): ShippingNotice {
       at: typeof v.at === 'string' ? v.at : new Date(0).toISOString(),
       ...(typeof v.detail === 'string' ? { detail: truncateShippingNoticeDetail(v.detail) } : {}),
       ...(isWarning(v.warning) ? { warning: v.warning } : {}),
+      ...(v.withoutTracking === true ? { withoutTracking: true as const } : {}),
     };
   }
   return out;
