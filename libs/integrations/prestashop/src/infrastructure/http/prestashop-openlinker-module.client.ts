@@ -22,6 +22,7 @@
  * @see apps/prestashop-module/openlinker/classes/HmacRequestVerifier.php (PHP receiver)
  * @see apps/prestashop-module/openlinker/controllers/front/cartshipping.php (cartshipping endpoint)
  */
+import type { PrestashopBuyerReplyPort } from '../adapters/prestashop-buyer-messaging';
 import { createHmac } from 'crypto';
 
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
@@ -52,6 +53,9 @@ const CARTSHIPPING_PATH = '/index.php?fc=module&module=openlinker&controller=car
 
 /** Order-import endpoint (validateOrder path, ADR-016 / #905). Same wire-contract shape as cartshipping. */
 const IMPORTORDER_PATH = '/index.php?fc=module&module=openlinker&controller=importorder';
+
+/** Buyer reply endpoint (#3608, module 1.12.0). Same wire-contract shape as cartshipping. */
+const BUYERMESSAGE_PATH = '/index.php?fc=module&module=openlinker&controller=buyermessage';
 
 /**
  * How much of a rejected body reaches the log.
@@ -207,7 +211,9 @@ export async function probeOpenLinkerModule(
  */
 const observedFeatures = new Map<string, Set<string>>();
 
-export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerModuleClient {
+export class PrestashopOpenLinkerModuleClient
+  implements IPrestashopOpenLinkerModuleClient, PrestashopBuyerReplyPort
+{
   private readonly logger = new Logger(PrestashopOpenLinkerModuleClient.name);
 
   /**
@@ -254,6 +260,41 @@ export class PrestashopOpenLinkerModuleClient implements IPrestashopOpenLinkerMo
         `idCart=${input.idCart} status=${response.status} reason=${failure} body=${snippet}`
     );
     throw new PrestashopOlModuleException(this.connectionId, input.idCart, response.status, failure);
+  }
+
+  /**
+   * Answer a buyer in a customer thread (#3608): the module writes the reply as
+   * a shop employee and sends the shop's own reply email. The module answers
+   * `mail_sent: false` when the reply is saved but the mail failed.
+   *
+   * @throws PrestashopOlModuleException carrying the module's reason
+   *         (`thread-not-found`, `no-employee`, `http-404` on a module older than 1.12.0 ...)
+   */
+  async postBuyerMessage(input: {
+    idCustomerThread: number;
+    message: string;
+  }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }> {
+    const body = JSON.stringify({ id_customer_thread: input.idCustomerThread, message: input.message });
+    const response = await this.signedPost(BUYERMESSAGE_PATH, body, input.idCustomerThread);
+    const { envelope, snippet } = await this.readEnvelope(response);
+    const failure = this.failureReason(response, envelope);
+    if (failure !== null || envelope === null) {
+      this.logger.warn(
+        `OpenLinker module: buyermessage failed connection=${this.connectionId} ` +
+          `thread=${input.idCustomerThread} status=${response.status} reason=${failure ?? 'no-envelope'} body=${snippet}`
+      );
+      throw new PrestashopOlModuleException(
+        this.connectionId,
+        input.idCustomerThread,
+        response.status,
+        failure ?? 'non-json-module-response'
+      );
+    }
+    return {
+      idCustomerMessage: Number(envelope.id_customer_message),
+      dateAdd: typeof envelope.date_add === 'string' ? envelope.date_add : null,
+      mailSent: envelope.mail_sent === true,
+    };
   }
 
   supportsLinePrices(): boolean {
