@@ -44,6 +44,12 @@ export interface DecrementForWorkInput {
    * stock, and lowering it again would count one sale twice.
    */
   readonly orderSourceConnectionId: string;
+  /**
+   * Product masters the order was already created in before it was routed. A
+   * line one of them owns is skipped for the same reason as the source's own:
+   * that master lowered its stock when it took the order (#4540).
+   */
+  readonly ownersHoldingOrder?: readonly string[];
   /** The work's OL location, used only to pick positions — never sent to an adapter. */
   readonly locationId: string | null;
   readonly lines: readonly SaleDecrementLineInput[];

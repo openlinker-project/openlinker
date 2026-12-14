@@ -44,6 +44,8 @@ export {
   SalesDocumentUnresolvedReasonValues,
 } from './api/orders.types';
 export type { ParsedOrderItem, ParsedOrderTotals, PaymentMethod } from './api/order-snapshot.schema';
+// #4463 - read by the fulfilment feature's tasks panel ("send to packing").
+export type { SendOrderToPackingResult } from './api/order-bulk-actions.types';
 export type {
   OrderRecord,
   // #3557 - the retry-routing result, read by the fulfilment feature's routing panel.

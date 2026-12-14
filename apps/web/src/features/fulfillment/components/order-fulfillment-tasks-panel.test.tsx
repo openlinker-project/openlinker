@@ -22,7 +22,11 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { OrderFulfillmentTasksPanel, type OwnShopSkipNotice } from './order-fulfillment-tasks-panel';
+import {
+  OrderFulfillmentTasksPanel,
+  type OrderRoutingFacts,
+  type OwnShopSkipNotice,
+} from './order-fulfillment-tasks-panel';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
@@ -96,19 +100,24 @@ function renderPanel(
     listByOrder?: ReturnType<typeof vi.fn>;
     hideWhenEmpty?: boolean;
     ownShopSkip?: OwnShopSkipNotice | null;
+    routing?: OrderRoutingFacts;
+    sendToPacking?: ReturnType<typeof vi.fn>;
   } = {}
 ): ReturnType<typeof renderWithProviders> & {
   applyAction: ReturnType<typeof vi.fn>;
   listByOrder: ReturnType<typeof vi.fn>;
+  sendToPacking: ReturnType<typeof vi.fn>;
 } {
   const applyAction = opts.applyAction ?? vi.fn().mockResolvedValue(tasks[0] ?? task());
   const listByOrder =
     opts.listByOrder ??
     vi.fn().mockResolvedValue({ works: tasks, total: tasks.length, limit: 50, offset: 0 });
 
+  const sendToPacking = opts.sendToPacking ?? vi.fn();
   const api = createMockApiClient({
     system: { getConfig: vi.fn().mockResolvedValue({ demoMode: false }) },
     fulfillment: { listByOrder, applyAction } as never,
+    orders: { sendToPacking } as never,
   });
 
   const utils = renderWithProviders(
@@ -116,6 +125,7 @@ function renderPanel(
       internalOrderId={ORDER_ID}
       hideWhenEmpty={opts.hideWhenEmpty}
       ownShopSkip={opts.ownShopSkip}
+      routing={opts.routing}
     />,
     {
       apiClient: api,
@@ -123,7 +133,7 @@ function renderPanel(
     }
   );
 
-  return { ...utils, applyAction, listByOrder };
+  return { ...utils, applyAction, listByOrder, sendToPacking };
 }
 
 /** Every enabled button currently rendered, by label. */
@@ -147,15 +157,25 @@ describe('OrderFulfillmentTasksPanel - an order from the operator\'s own shop (#
       'No fulfilment tasks: you pack this order in the My Shoper panel.'
     );
     expect(screen.queryByText(/check the order's shipping address/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/You now pack this shop's orders in OpenLinker/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
   });
 
-  it('should note that later orders reach the bench once the shop is no longer marked', async () => {
+  // #4463 - the setting changed, so the order can be sent to packing from here.
+  it('should say why the order is not on the bench and offer to send it once the shop is no longer marked', async () => {
     renderPanel([], { ownShopSkip: { ...skip, stillMarked: false } });
 
     expect(
-      await screen.findByText(/You now pack this shop's orders in OpenLinker/)
+      await screen.findByText("It arrived while you packed My Shoper orders in the shop's own panel.")
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send to packing' })).toBeEnabled();
+  });
+
+  it('should link to the setting while the shop is still marked', async () => {
+    renderPanel([], { ownShopSkip: { ...skip, changeHref: '/connections/c1#packing' } });
+
+    expect(
+      await screen.findByRole('link', { name: 'Change it in the connection settings' })
+    ).toHaveAttribute('href', '/connections/c1#packing');
   });
 
   it('should name no shop while connections are unknown', async () => {
@@ -500,10 +520,10 @@ describe('OrderFulfillmentTasksPanel (#2411)', () => {
   });
 
   describe('unknown is never reported as none', () => {
-    it('should say the order has no fulfilment tasks only on a SETTLED, successful read', async () => {
+    it('should say the order is not on the bench only on a SETTLED, successful read', async () => {
       renderPanel([]);
 
-      expect(await screen.findByText(/No fulfilment tasks/)).toBeInTheDocument();
+      expect(await screen.findByText('This order is not on the pack bench.')).toBeInTheDocument();
     });
 
     it('should report a failed read as an error with a Retry, never as "no tasks"', async () => {
@@ -511,7 +531,7 @@ describe('OrderFulfillmentTasksPanel (#2411)', () => {
       renderPanel([], { listByOrder });
 
       expect(await screen.findByText(/Could not load/)).toBeInTheDocument();
-      expect(screen.queryByText(/No fulfilment tasks/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/not on the pack bench/)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     });
 
@@ -520,15 +540,14 @@ describe('OrderFulfillmentTasksPanel (#2411)', () => {
       renderPanel([], { listByOrder });
 
       expect(screen.getByText(/Loading fulfilment tasks/)).toBeInTheDocument();
-      expect(screen.queryByText(/No fulfilment tasks/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/not on the pack bench/)).not.toBeInTheDocument();
     });
 
-    it('should point at the shipping address and sourcing rules when routing is on and nothing was routed', async () => {
+    it('should say the order arrived before packing was on when nothing was routed', async () => {
       renderPanel([]);
 
-      expect(
-        await screen.findByText(/check the order.s shipping address and the sourcing rules/)
-      ).toBeInTheDocument();
+      expect(await screen.findByText('It arrived before you turned packing on.')).toBeInTheDocument();
+      expect(screen.queryByText(/check the order.s shipping address/)).not.toBeInTheDocument();
     });
   });
 
@@ -681,5 +700,133 @@ describe('OrderFulfillmentTasksPanel (#2411)', () => {
       // with a 2xx and silently lose what the operator typed.
       expect(applyAction.mock.calls[0]?.[2]).not.toHaveProperty('note');
     });
+  });
+});
+
+describe('OrderFulfillmentTasksPanel - send to packing (#4463)', () => {
+  it('should route the order and show where it went', async () => {
+    const listByOrder = vi
+      .fn()
+      .mockResolvedValueOnce({ works: [], total: 0, limit: 50, offset: 0 })
+      .mockResolvedValue({
+        works: [task({ locationName: 'Main warehouse' } as Partial<FulfillmentTask>)],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      });
+    const sendToPacking = vi
+      .fn()
+      .mockResolvedValue({ orderId: ORDER_ID, outcome: 'routed', workIds: ['ol_work_1'] });
+    renderPanel([], { listByOrder, sendToPacking });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to packing' }));
+
+    expect(sendToPacking).toHaveBeenCalledWith(ORDER_ID, {});
+    expect(await screen.findByText(/Sent to packing at Main warehouse\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the pack bench' })).toHaveAttribute('href', '/bench');
+  });
+
+  it('should keep the button and say so when the request fails', async () => {
+    const sendToPacking = vi.fn().mockRejectedValue(new ApiError('boom', 500, {}));
+    renderPanel([], { sendToPacking });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to packing' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not send it. Try again.');
+    expect(screen.getByRole('button', { name: 'Send to packing' })).toBeEnabled();
+  });
+
+  it('should say the order waits for stock when the plan carries an unfulfillable line', async () => {
+    const sendToPacking = vi.fn().mockResolvedValue({
+      orderId: ORDER_ID,
+      outcome: 'held',
+      reason: 'routing-refused',
+      detail: 'plan-carries-unfulfillable: no stock',
+    });
+    renderPanel([], { sendToPacking });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to packing' }));
+
+    expect(await screen.findByText('Waiting for stock')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
+  });
+
+  it('should name why a skipped order was not sent', async () => {
+    const sendToPacking = vi.fn().mockResolvedValue({
+      orderId: ORDER_ID,
+      outcome: 'skipped',
+      reason: 'shipped-by-other-system',
+    });
+    renderPanel([], { sendToPacking });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to packing' }));
+
+    expect(
+      await screen.findByText('You do not pack this order here: another system ships it.')
+    ).toBeInTheDocument();
+  });
+
+  it('should let the operator take over an order the shop already has, after a confirm', async () => {
+    const sendToPacking = vi
+      .fn()
+      .mockResolvedValueOnce({
+        orderId: ORDER_ID,
+        outcome: 'skipped',
+        reason: 'mirrored-before-routing',
+      })
+      .mockResolvedValueOnce({ orderId: ORDER_ID, outcome: 'routed', workIds: ['w1'] });
+    renderPanel([], { sendToPacking });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Send to packing' }));
+    expect(
+      await screen.findByText('Not sent: this order is already in your shop, so it is packed there.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Send it anyway' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('do not pack it in the shop');
+    await user.click(within(dialog).getByRole('button', { name: 'Send to packing' }));
+
+    await waitFor(() => {
+      expect(sendToPacking).toHaveBeenLastCalledWith(ORDER_ID, { takeOverFromShop: true });
+    });
+    expect(await screen.findByText(/Sent to packing/)).toBeInTheDocument();
+  });
+
+  it('should offer the take-over for a skip recorded at ingestion', async () => {
+    renderPanel([], {
+      routing: { shipped: false, blockReason: null, skipReason: 'mirrored-before-routing' },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Send it anyway' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
+  });
+
+  it('should offer no button for an order that already shipped', async () => {
+    renderPanel([], { routing: { shipped: true, blockReason: null, skipReason: null } });
+
+    expect(
+      await screen.findByText('This order has already shipped. There is nothing to pack.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
+  });
+
+  it('should offer no button while routing holds the order', async () => {
+    renderPanel([], {
+      routing: { shipped: false, blockReason: 'routing-no-shipping-address', skipReason: null },
+    });
+
+    expect(await screen.findByText(/waiting in OpenLinker for a warehouse/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
+  });
+
+  it('should tell a read-only user who can send it instead of showing the button', async () => {
+    renderPanel([], { user: VIEWER });
+
+    expect(
+      await screen.findByText('Someone who can edit orders can send it to packing.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to packing' })).not.toBeInTheDocument();
   });
 });
