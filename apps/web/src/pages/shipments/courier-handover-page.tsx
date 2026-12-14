@@ -8,7 +8,7 @@
  *
  * @module apps/web/src/pages/shipments
  */
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, PageLayout } from '@openlinker/ui';
 import { usePermission } from '../../shared/auth/use-permission';
@@ -47,6 +47,7 @@ export function CourierHandoverPage(): ReactElement {
   const connections = useConnectionsQuery();
   const [done, setDone] = useState<ReadonlyMap<string, DoneCard>>(new Map());
   const [todaySince] = useState(startOfTodayIso);
+  const cardOrder = useRef<string[]>([]);
 
   const groups = useMemo(() => {
     const current = groupAwaitingHandover(query.data?.items ?? []);
@@ -55,7 +56,13 @@ export function CourierHandoverPage(): ReactElement {
     const finished = [...done.values()]
       .filter((d) => !keys.has(d.group.key))
       .map((d) => ({ ...d.group, shipments: [] }));
-    return [...current, ...finished];
+    // Cards keep the place they first had: a finished card must not jump to
+    // the end of the grid under the operator's pointer.
+    for (const group of current) {
+      if (!cardOrder.current.includes(group.key)) cardOrder.current.push(group.key);
+    }
+    const rank = (key: string): number => cardOrder.current.indexOf(key);
+    return [...current, ...finished].sort((a, b) => rank(a.key) - rank(b.key));
   }, [query.data, done]);
 
   const connectionName = (id: string): string => connections.data?.find((c) => c.id === id)?.name ?? id;

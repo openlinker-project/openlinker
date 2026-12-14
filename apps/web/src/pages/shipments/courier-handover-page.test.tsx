@@ -107,6 +107,23 @@ describe('CourierHandoverPage', () => {
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
   });
 
+  it('should keep a finished card in its place when its parcels leave the list', async () => {
+    const remaining = [ITEMS[2]];
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ items: ITEMS, total: ITEMS.length, limit: 100, offset: 0 })
+      .mockResolvedValue({ items: remaining, total: remaining.length, limit: 100, offset: 0 });
+    renderPage({ list, handOver: vi.fn().mockResolvedValue(handed(['a', 'b'], true)) });
+
+    const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Hand to courier (2)' }));
+    await within(card).findByTestId('courier-handover-done');
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+
+    const names = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+    expect(names.indexOf('DPD, Allegro shop')).toBeLessThan(names.indexOf('InPost, Allegro shop'));
+  });
+
   it('should say when the carrier issues no protocol and name the skipped parcels', async () => {
     const result = handed(['c'], false);
     result.shipments.push({ shipmentId: 'x', outcome: 'already-handed-over', relayQueued: false });
