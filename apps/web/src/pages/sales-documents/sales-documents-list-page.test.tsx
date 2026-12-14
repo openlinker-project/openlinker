@@ -14,6 +14,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../test/test-utils';
 import { SalesDocumentsListPage } from './sales-documents-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type { SalesDocumentListApi } from '../../features/sales-documents/api/sales-document-list.api';
 import type {
   PaginatedSalesDocuments,
@@ -374,8 +375,7 @@ describe('SalesDocumentsListPage', () => {
       const list = vi.fn().mockResolvedValue({ items: [makeItem()], nextCursor: null });
       renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents' });
 
-      const strip = await screen.findByRole('group', { name: 'Views' });
-      expect(within(strip).getByRole('button', { name: 'All documents' })).toHaveAttribute('aria-current', 'true');
+      expect(await findViewItem(/^All documents/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('should filter by kind when the Invoices view is picked', async () => {
@@ -383,7 +383,7 @@ describe('SalesDocumentsListPage', () => {
       renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents' });
 
       await screen.findByText('order_1');
-      fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+      await pickView(/^Invoices/);
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'invoice' }), expect.anything());
@@ -401,7 +401,7 @@ describe('SalesDocumentsListPage', () => {
         expect(list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ cursor: 'cursor-2' }));
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+      await pickView(/^Invoices/);
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
           expect.objectContaining({ kind: 'invoice' }),
@@ -417,7 +417,7 @@ describe('SalesDocumentsListPage', () => {
       const table = await screen.findByRole('table');
       expect(within(table).getByRole('columnheader', { name: 'Kind' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: /Kind/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hide field Kind/ }));
       await waitFor(() => {
         expect(within(table).queryByRole('columnheader', { name: 'Kind' })).toBeNull();
       });

@@ -39,7 +39,9 @@ function Harness({ registry = testRegistry }: { registry?: typeof testRegistry }
       <output data-testid="columns">{view.current.columns.join(',')}</output>
       <output data-testid="sort">{`${view.sort.key}:${view.sort.dir}`}</output>
       <output data-testid="ready">{String(view.isReady)}</output>
-      <button type="button" onClick={() => view.columnsPanel.onColumnsChange(['total'])}>
+      <output data-testid="layout">{JSON.stringify(view.layout)}</output>
+      <output data-testid="headers">{view.toColumns().map((column) => column.id).join(',')}</output>
+      <button type="button" onClick={() => view.setColumns(['total'])}>
         drop-customer
       </button>
       <ViewsBar {...view.viewsBar} />
@@ -187,7 +189,8 @@ describe('useListView', () => {
       await setup();
       await userEvent.click(screen.getByRole('button', { name: 'drop-customer' }));
       await screen.findByRole('group', { name: 'Unsaved view changes' });
-      await userEvent.click(screen.getByRole('button', { name: /^All orders/ }));
+      await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^All orders/ }));
       expect(await screen.findByText('Discarded your changes to “Allegro”.')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent('mine'));
@@ -257,6 +260,55 @@ describe('useListView', () => {
       renderWithProviders(<Harness registry={sortless} />, { route: '/orders?sort=old:asc' });
       await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  describe('the personal column layout', () => {
+    const key = 'ol.saved-views.layout.user_1.orders';
+    const session = createAuthenticatedSessionAdapter;
+
+    async function openPanel(): Promise<void> {
+      await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
+      await screen.findByRole('dialog', { name: 'Columns & sort' });
+    }
+
+    it('should render the suggested layout until the operator changes it', async () => {
+      window.localStorage.removeItem(key);
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      expect(screen.getByTestId('layout')).toHaveTextContent('[["customer"],["total.amount","total.payment","total.created"]]');
+      expect(screen.getByTestId('headers')).toHaveTextContent('order,customer,total');
+    });
+
+    it('should split a field out, keep it across a reload and restore the suggested layout', async () => {
+      window.localStorage.removeItem(key);
+      const first = renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      await openPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Put Created beside, in its own column' }));
+      await waitFor(() =>
+        expect(screen.getByTestId('headers')).toHaveTextContent('order,customer,layout:total.amount+total.payment,layout:total.created'),
+      );
+      // The view itself is untouched: no Edited bar for a display preference.
+      expect(screen.queryByRole('group', { name: 'Unsaved view changes' })).toBeNull();
+      first.unmount();
+
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() =>
+        expect(screen.getByTestId('layout')).toHaveTextContent('[["customer"],["total.amount","total.payment"],["total.created"]]'),
+      );
+      await openPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Restore suggested layout' }));
+      await waitFor(() => expect(screen.getByTestId('headers')).toHaveTextContent('order,customer,total'));
+      expect(window.localStorage.getItem(key)).toBeNull();
+    });
+
+    it('should fall back to the suggested layout when the stored value is corrupt', async () => {
+      window.localStorage.setItem(key, '{not json');
+      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
+      await waitFor(() => expect(screen.getByTestId('ready')).toHaveTextContent('true'));
+      expect(screen.getByTestId('layout')).toHaveTextContent('[["customer"],["total.amount","total.payment","total.created"]]');
+      window.localStorage.removeItem(key);
     });
   });
 });

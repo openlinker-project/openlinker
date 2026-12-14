@@ -5,6 +5,7 @@ import { renderWithProviders, createMockApiClient } from '../../test/test-utils'
 import { ApiError } from '../../shared/api/api-error';
 import { getMessages } from '../../shared/i18n';
 import { SyncJobsPage } from './sync-jobs-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type {
   PaginatedSyncJobs,
   SyncJobFilters,
@@ -430,7 +431,7 @@ describe('SyncJobsPage', () => {
     it('should open on the All jobs view', async () => {
       setup();
 
-      expect(await screen.findByRole('button', { name: 'All jobs' })).toHaveAttribute(
+      expect(await findViewItem(/^All jobs/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -440,7 +441,7 @@ describe('SyncJobsPage', () => {
       const user = userEvent.setup();
       const list = setup();
 
-      await user.click(await screen.findByRole('button', { name: 'Failed' }));
+      await pickView(/^Failed/, user);
 
       await waitFor(() => {
         const lastCall = list.mock.calls.at(-1) as [SyncJobFilters, SyncJobPagination];
@@ -456,7 +457,7 @@ describe('SyncJobsPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: /Last error/ })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Last error/ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Last error/ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {

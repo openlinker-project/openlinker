@@ -8,6 +8,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../test/test-utils';
 import { ProductsListPage } from './products-list-page';
+import { findViewItem, openViewsMenu, pickView } from '../../test/views-menu';
 import type { PaginatedProducts } from '../../features/products/api/products.types';
 import type * as DemoModule from '../../features/demo';
 import { getMessages } from '../../shared/i18n';
@@ -531,9 +532,9 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    const tab = screen.getByRole('button', { name: /^Out of stock/ });
-    expect(tab).not.toHaveAttribute('aria-current');
-    await user.click(tab);
+    const item = await findViewItem(/^Out of stock/, user);
+    expect(item).not.toHaveAttribute('aria-current');
+    await user.click(item);
 
     // URL state is asserted through its observable effect: the refetch with
     // the stock filter (MemoryRouter keeps window.location untouched).
@@ -544,7 +545,7 @@ describe('ProductsListPage', () => {
         expect.anything(),
       );
     });
-    expect(screen.getByRole('button', { name: /^Out of stock/ })).toHaveAttribute('aria-current', 'true');
+    expect(await findViewItem(/^Out of stock/, user)).toHaveAttribute('aria-current', 'true');
   });
 
   it('renders the stock views and the tax-rate view with probe counts, Oversold included', async () => {
@@ -555,8 +556,9 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    const tabs = within(screen.getByRole('group', { name: 'Views' })).getAllByRole('button');
-    expect(tabs.map((t) => t.textContent?.replace(/\d+/g, '').trim())).toEqual([
+    const menu = await openViewsMenu();
+    const names = Array.from(menu.querySelectorAll('.sv-menu__name'), (node) => node.textContent);
+    expect(names.slice(0, 5)).toEqual([
       'All products',
       'Out of stock',
       'Low stock',
@@ -564,7 +566,7 @@ describe('ProductsListPage', () => {
       'No tax rate',
     ]);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
+      expect(within(menu).getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
     });
   });
 
@@ -578,8 +580,9 @@ describe('ProductsListPage', () => {
 
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
+    const menu = await openViewsMenu();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
+      expect(within(menu).getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
     });
     expect(count).toHaveBeenCalledWith(
       expect.objectContaining({ stock: 'oversold' }),
@@ -769,7 +772,7 @@ describe('ProductsListPage', () => {
       expect(last?.hideFullyStale).toBeUndefined();
     });
     expect(screen.queryByText('Deleted at source')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Low stock/ })).toHaveAttribute('aria-current', 'true');
+    expect(await findViewItem(/^Low stock/, user)).toHaveAttribute('aria-current', 'true');
   });
 
   it('has no Sort menu: the Product header SKU button writes sort=sku asc', async () => {
@@ -1586,7 +1589,7 @@ describe('ProductsListPage', () => {
 
       renderWithProviders(<ProductsListPage />, { apiClient: mockApi, route: '/products?offset=100' });
 
-      expect(await screen.findByRole('button', { name: /^All products/ })).toBeInTheDocument();
+      expect(await findViewItem(/^All products/)).toBeInTheDocument();
       expect(screen.queryByText(/100\+/)).not.toBeInTheDocument();
     });
   });
@@ -1602,7 +1605,7 @@ describe('ProductsListPage', () => {
       renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
       await screen.findByText('Test Product');
-      expect(screen.getByRole('button', { name: /^All products/ })).toHaveAttribute(
+      expect(await findViewItem(/^All products/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -1648,7 +1651,7 @@ describe('ProductsListPage', () => {
       await screen.findByText('Test Product');
       expect(screen.getByRole('columnheader', { name: 'Listings' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Listings/ }));
+      await user.click(await screen.findByRole('button', { name: 'Hide field Listings' }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -1668,7 +1671,7 @@ describe('ProductsListPage', () => {
       await user.click(screen.getByRole('checkbox', { name: 'Select Test Product' }));
       expect(screen.getByRole('checkbox', { name: 'Unselect Test Product' })).toBeChecked();
 
-      await user.click(screen.getByRole('button', { name: /^Low stock/ }));
+      await pickView(/^Low stock/, user);
 
       await waitFor(() => {
         expect(screen.getByRole('checkbox', { name: 'Select Test Product' })).not.toBeChecked();

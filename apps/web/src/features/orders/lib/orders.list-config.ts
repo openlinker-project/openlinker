@@ -339,8 +339,6 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
     })),
     defaultSort: { key: DEFAULT_ORDER_SORT, dir: DEFAULT_ORDER_SORT_DIR[DEFAULT_ORDER_SORT] },
     systemViews: ordersSystemViews(input.viewNames),
-    pinned: Object.values(ORDER_VIEW_IDS),
-    lockedViewIds: [ORDER_VIEW_IDS.all, ORDER_VIEW_IDS.needsAttention],
     extraNonViewParams: ORDERS_NON_VIEW_PARAMS,
     sortCodec: ORDER_SORT_CODEC,
     storedQuery: ORDER_STORED_QUERY_CODEC,

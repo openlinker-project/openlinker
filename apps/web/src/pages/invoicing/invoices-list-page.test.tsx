@@ -20,6 +20,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { InvoicesListPage } from './invoices-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type { InvoicingApi } from '../../features/invoicing/api/invoicing.api';
 import type { InvoiceRecord, PaginatedInvoices } from '../../features/invoicing/api/invoicing.types';
 import type { Connection } from '../../features/connections/api/connections.types';
@@ -942,7 +943,7 @@ describe('InvoicesListPage', () => {
       const list = vi.fn().mockResolvedValue(rows());
       renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
-      expect(await screen.findByRole('button', { name: 'All invoices' })).toHaveAttribute(
+      expect(await findViewItem(/^All invoices/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -954,7 +955,7 @@ describe('InvoicesListPage', () => {
       const list = vi.fn().mockResolvedValue(rows());
       renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
-      await user.click(await screen.findByRole('button', { name: 'Rejected by regulator' }));
+      await pickView(/^Rejected by regulator/, user);
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
@@ -962,7 +963,7 @@ describe('InvoicesListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(screen.getByRole('button', { name: 'Rejected by regulator' })).toHaveAttribute(
+      expect(await findViewItem(/^Rejected by regulator/, user)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -981,7 +982,7 @@ describe('InvoicesListPage', () => {
           offset: 0,
         });
       });
-      expect(await screen.findByRole('button', { name: 'Failed' })).toHaveAttribute(
+      expect(await findViewItem(/^Failed/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -994,7 +995,7 @@ describe('InvoicesListPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: 'Clearance ref.' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Clearance ref\./ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Clearance ref\./ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -1011,7 +1012,7 @@ describe('InvoicesListPage', () => {
       await user.click((await screen.findAllByRole('checkbox', { name: 'Select invoice' }))[0]);
       expect((await screen.findAllByRole('checkbox', { name: 'Select invoice' }))[0]).toBeChecked();
 
-      await user.click(screen.getByRole('button', { name: 'Failed' }));
+      await pickView(/^Failed/, user);
 
       await waitFor(() => {
         expect(screen.getAllByRole('checkbox', { name: 'Select invoice' })[0]).not.toBeChecked();

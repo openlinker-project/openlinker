@@ -151,8 +151,6 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
     })),
     defaultSort: { key: DEFAULT_PRODUCT_SORT, dir: DEFAULT_PRODUCT_SORT_DIR[DEFAULT_PRODUCT_SORT] },
     systemViews: productsSystemViews(input.viewNames, input.showTaxView),
-    pinned: Object.values(PRODUCT_VIEW_IDS),
-    lockedViewIds: [PRODUCT_VIEW_IDS.all, PRODUCT_VIEW_IDS.out],
     extraNonViewParams: PRODUCTS_NON_VIEW_PARAMS,
   };
 }

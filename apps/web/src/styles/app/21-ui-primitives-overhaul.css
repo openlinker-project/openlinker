@@ -517,7 +517,6 @@
 }
 /* Listings (#4241): the saved-views strip sits where the status tabs did, so it carries the one rule. */
 .list-statusbar--views { border-bottom: 1px solid var(--border-subtle); }
-.list-statusbar--views .sv-strip { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
 .status-tabs-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .status-tabs-scroll::-webkit-scrollbar { display: none; }
 .status-tabs { position: relative; display: flex; gap: 2px; min-width: max-content; }
@@ -766,15 +765,7 @@
   font-size: 0.75rem;
 }
 
-.list-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
 .list-toolbar .list-search { flex: 0 1 420px; min-width: 200px; }
-.list-toolbar__spacer { flex: 1; }
 .list-toolbar .list-results { margin-left: 0; }
 .joined-filters {
   display: inline-flex;
