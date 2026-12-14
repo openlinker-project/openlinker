@@ -596,7 +596,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                     </span>
                   ) : null}
                   {/* #3624 - a bundle row says what limits it; its composition opens
-                      with the row (ProductRowDetail). */}
+                      in the peek (ProductPeekBody). */}
                   {product.bundle?.limitedBy ? (
                     <span
                       className="products-cell-sub products-limit-line"
