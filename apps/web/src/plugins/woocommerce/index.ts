@@ -31,6 +31,10 @@ export const woocommercePlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'WooCommerce',
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getWoocommerceMessages().plugin.shippingNoticeEffect;
+    },
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
     setupCard: {

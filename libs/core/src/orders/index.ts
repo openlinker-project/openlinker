@@ -18,6 +18,8 @@ export type { DestinationOptionsReader } from './domain/ports/capabilities/desti
 export { isDestinationOptionsReader } from './domain/ports/capabilities/destination-options-reader.capability';
 export type { SourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
 export { isSourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
+export type { NativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
+export { isNativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
 export type { PlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 export { isPlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 // Destination post-create fulfillment update (#858). Retained for order
@@ -1110,6 +1112,15 @@ export type { IOrderHoldProjectionReconcileService } from './application/interfa
 export type { HoldProjectionReconcileResult } from './domain/types/order-hold-projection.types';
 export { OrderHoldsModule } from './order-holds.module';
 export * from './domain/types/order-discount-split.types';
+export * from './domain/types/unmatched-line-acceptance.types';
+export type {
+  IOrderUnmatchedLinesService,
+  AcceptUnmatchedLinesInput,
+  MatchUnmatchedOfferInput,
+  MatchUnmatchedOfferResult,
+  UnmatchedLinesResumeResult,
+} from './application/interfaces/order-unmatched-lines.service.interface';
+export * from './domain/exceptions/unmatched-line.exceptions';
 
 // Automatic buyer emails, opt-in per connection (#3554).
 export { BuyerEmailDelivery } from './domain/entities/buyer-email-delivery.entity';

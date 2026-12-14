@@ -73,6 +73,7 @@ describe('OrderIngestionService', () => {
   let orderSyncService: jest.Mocked<IOrderSyncService>;
   let orderRecordService: jest.Mocked<IOrderRecordService>;
   let orderGifts: { applyGiftRules: jest.Mock };
+  let lineAcceptances: { findByOrderId: jest.Mock };
   let orderSource: jest.Mocked<OrderSourcePort>;
   let orderItemRefResolver: jest.Mocked<IOrderItemRefResolverService>;
   let customerIdentityResolver: jest.Mocked<ICustomerIdentityResolverService>;
@@ -260,6 +261,7 @@ describe('OrderIngestionService', () => {
       findConfirmedMultipacks: jest.fn().mockResolvedValue([]),
     };
     bundleDocuments = { resolveForDocuments: jest.fn().mockResolvedValue(undefined) };
+    lineAcceptances = { findByOrderId: jest.fn().mockResolvedValue([]) };
     orderGifts = {
       applyGiftRules: jest
         .fn()
@@ -299,7 +301,9 @@ describe('OrderIngestionService', () => {
       sourceAmendmentEffects as unknown as IOrderSourceAmendmentEffectsService,
       paymentWriteback as unknown as IPaymentWritebackService,
       // #3938: no gift rules in these tests unless one overrides the mock.
-      orderGifts as never
+      orderGifts as never,
+      // #4461: no operator line acceptances unless a test seeds one.
+      lineAcceptances as never
     );
   });
 
@@ -3255,6 +3259,97 @@ describe('OrderIngestionService', () => {
           service.syncOrderFromSource(connectionId, externalOrderId)
         ).resolves.toEqual([]);
 
+        expect(orderRecordService.markItemResolutionFailure).toHaveBeenCalledWith(
+          'ol_order_item_test',
+          { status: 'awaiting_mapping', reason: 'no mapping offer-a' }
+        );
+        expect(orderRecordService.persistOrder).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('operator accepts a line without a product (#4461)', () => {
+      const missing = (externalId: string): ItemResolutionResult => ({
+        resolved: false,
+        productRef: { type: 'offer', externalId },
+        reason: `no mapping ${externalId}`,
+        kind: 'missing_mapping' as const,
+      });
+      const accepted = (lineId: string, taxRate: string | null): unknown => ({
+        internalOrderId: 'ol_order_item_test',
+        lineId,
+        taxRate,
+        acceptedByUserId: null,
+        acceptedAt: new Date(),
+      });
+
+      beforeEach(() => {
+        connections.get.mockResolvedValue({ id: connectionId, config: {} } as never);
+        // Same source connection, or the destination-echo guard skips the order.
+        orderRecordService.getOrderRecord.mockResolvedValue({
+          internalOrderId: 'ol_order_item_test',
+          sourceConnectionId: connectionId,
+          recordStatus: 'awaiting_mapping',
+          syncStatus: [],
+        } as never);
+      });
+
+      it('accepts only the line the operator accepted, with the operator rate when the channel has none', async () => {
+        lineAcceptances.findByOrderId.mockResolvedValue([accepted('item-1', '8'), accepted('item-2', null)]);
+        orderSource.getOrder.mockResolvedValue({
+          ...incomingWithItems,
+          items: [
+            { ...incomingWithItems.items[0], taxRate: undefined },
+            { ...incomingWithItems.items[1], taxRate: '23' },
+          ],
+        });
+        orderItemRefResolver.tryResolve
+          .mockResolvedValueOnce(missing('offer-a'))
+          .mockResolvedValueOnce(missing('offer-b'));
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(orderRecordService.markItemResolutionFailure).not.toHaveBeenCalled();
+        const items = orderRecordService.persistOrder.mock.calls[0][0].items;
+        expect(items[0]).toEqual(
+          expect.objectContaining({
+            productId: `unmatched:${connectionId}:offer-a`,
+            taxRate: '8',
+            taxSource: 'operator',
+          })
+        );
+        expect(items[1]).toEqual(
+          expect.objectContaining({
+            productId: `unmatched:${connectionId}:offer-b`,
+            taxRate: '23',
+            taxSource: 'channel',
+          })
+        );
+      });
+
+      it('keeps the order awaiting_mapping when another unmatched line was not accepted', async () => {
+        lineAcceptances.findByOrderId.mockResolvedValue([accepted('item-1', '23')]);
+        orderItemRefResolver.tryResolve
+          .mockResolvedValueOnce(missing('offer-a'))
+          .mockResolvedValueOnce(missing('offer-b'));
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(orderRecordService.markItemResolutionFailure).toHaveBeenCalledWith(
+          'ol_order_item_test',
+          { status: 'awaiting_mapping', reason: 'no mapping offer-b' }
+        );
+        expect(orderRecordService.persistOrder).not.toHaveBeenCalled();
+      });
+
+      it('treats a failed acceptance read as nothing accepted', async () => {
+        lineAcceptances.findByOrderId.mockRejectedValue(new Error('db down'));
+        orderItemRefResolver.tryResolve
+          .mockResolvedValueOnce(missing('offer-a'))
+          .mockResolvedValueOnce(missing('offer-b'));
+
+        await service.syncOrderFromSource(connectionId, externalOrderId);
+
+        expect(lineAcceptances.findByOrderId).toHaveBeenCalledWith('ol_order_item_test');
         expect(orderRecordService.markItemResolutionFailure).toHaveBeenCalledWith(
           'ol_order_item_test',
           { status: 'awaiting_mapping', reason: 'no mapping offer-a' }

@@ -21,6 +21,35 @@ import type { Shipment } from '../../domain/entities/shipment.entity';
 import type { GenerateLabelCommand } from '../../domain/types/generate-label.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
+import type { ShipmentLabelReason } from '../../domain/types/shipment-label-reason.types';
+
+/**
+ * One more label for an order that already has one (#4467).
+ *
+ * Present = the per-order "this order is already shipping" short-circuit is
+ * deliberately bypassed: the caller asked for a SECOND carrier shipment.
+ */
+export interface AdditionalLabelRequest {
+  readonly reason: ShipmentLabelReason;
+  /**
+   * Required for `replacement`: the live label to cancel at the carrier first.
+   * May also name a label an earlier replacement already cancelled whose new
+   * label was not bought: the retry then skips the cancel (#4467 review).
+   */
+  readonly replacesShipmentId?: string;
+  /**
+   * The carrier connection to buy the label from. Omitted = the connection of
+   * the label being replaced, or for a second parcel the routed one.
+   */
+  readonly connectionId?: string;
+  /**
+   * For a replacement: buy the new label even when the carrier does not cancel
+   * the old one (InPost refuses once a label exists; DPD cannot cancel at all).
+   * The old label is then marked superseded and stays at the carrier. Without
+   * it a refused cancel buys nothing and the caller is asked first.
+   */
+  readonly proceedIfNotCancelled?: boolean;
+}
 
 export type ShipmentDispatchInput = {
   /** Order source connection (the routing rule's scope). */
@@ -55,6 +84,8 @@ export type ShipmentDispatchInput = {
    * See `FulfillmentWorkDispatchConflictException`.
    */
   fulfillmentWorkId?: string;
+  /** Add one more label instead of returning the order's existing one (#4467). */
+  additionalLabel?: AdditionalLabelRequest;
   // `deliveryMethodId` is omitted: the seam resolves the provider delivery
   // method from `sourceDeliveryMethodId` (#833 ADR-012), never the caller.
   // `shippingMethod` is omitted from the command pick and re-declared optional

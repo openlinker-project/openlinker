@@ -58,6 +58,10 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
         return getAllegroMessages().plugin.orderReference.hint;
       },
     },
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getAllegroMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Allegro',
       // Getters, not values: the card is read at render, so the copy follows

@@ -279,10 +279,26 @@ a.kpi-card:hover .kpi-card__icon {
 .kpi-card::before {
   content: '';
   position: absolute;
-  inset: 0 auto auto 0;
-  width: 100%;
+  /* Stops short of the rounded corners, so the line never pokes out past the curve (#4530). */
+  inset: 0 var(--space-4) auto var(--space-4);
   height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent-primary) 60%, transparent), transparent);
-  opacity: 0.4;
+  /* A faint hairline with a slightly brighter glint drifting in its middle third. The glint layer is
+     200% wide with its peak at 50%, so background-position p puts the peak at (1 - p) of the line. */
+  background:
+    linear-gradient(90deg, transparent 40%, color-mix(in oklab, var(--accent-primary) 38%, transparent) 50%, transparent 60%) 30% 0 / 200% 100% no-repeat,
+    linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent-primary) 22%, transparent), transparent);
+  /* One sweep there and back after the card appears, then still: an endless loop would repaint
+     every KPI on every dashboard for as long as the page stays open. */
+  animation: kpi-card-glint 8s cubic-bezier(0.45, 0, 0.55, 1) 2 alternate both;
   pointer-events: none;
+}
+/* Neighbouring cards start at different points so they never move in lockstep. */
+.kpi-card:nth-child(3n + 2)::before { animation-delay: -2.7s; }
+.kpi-card:nth-child(3n + 3)::before { animation-delay: -5.4s; }
+@keyframes kpi-card-glint {
+  from { background-position: 30% 0, 0 0; }
+  to { background-position: 70% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card::before { animation: none; background-position: 50% 0, 0 0; }
 }
