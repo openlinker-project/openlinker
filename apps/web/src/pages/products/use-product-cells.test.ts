@@ -26,7 +26,12 @@ describe('needsFirstOffer (#4558)', () => {
     ).toBe(false);
   });
 
-  it('should not ask to publish without an OfferManager connection or a known variant count', () => {
+  it('should ask to publish when the only destinations are shops', () => {
+    // The caller counts every publish destination, marketplace or shop; one shop is enough.
+    expect(needsFirstOffer(product({}), 1)).toBe(true);
+  });
+
+  it('should not ask to publish without any destination or a known variant count', () => {
     expect(needsFirstOffer(product({}), 0)).toBe(false);
     expect(needsFirstOffer(product({ variantCount: 0 }), 1)).toBe(false);
     expect(needsFirstOffer(product({ variantCount: undefined }), 1)).toBe(false);

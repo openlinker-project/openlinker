@@ -65,10 +65,11 @@ export function formatPrice(
  * offer on any channel yet. One offer anywhere means the product is already
  * out, and further channels are added from the product page. Needs the
  * BE-enriched `variantCount` (older payloads render no CTA) and at least one
- * OfferManager connection to publish to.
+ * publish destination of any kind: a marketplace (OfferCreator) or a shop
+ * (ProductPublisher), so a shop-only install can publish too.
  */
-export function needsFirstOffer(product: Product, offerManagerConnectionCount: number): boolean {
-  if ((product.variantCount ?? 0) === 0 || offerManagerConnectionCount === 0) return false;
+export function needsFirstOffer(product: Product, publishDestinationCount: number): boolean {
+  if ((product.variantCount ?? 0) === 0 || publishDestinationCount === 0) return false;
   return !(product.listingsCoverage ?? []).some((c) => c.listedVariants > 0);
 }
 
@@ -101,9 +102,10 @@ export function useProductCells() {
 
   // Unified publish targets (#1828): offer marketplaces (OfferCreator) OR
   // online shops (ProductPublisher), capability-driven. Drives the publish
-  // CTAs + picker. The gaps KPI / "Unlisted on" chips / per-row gap detection
-  // stay keyed to the marketplace `offerManagerConnections` subset above -
-  // "gap" is a narrower, offer-specific concept. The coverage PILLS, however,
+  // CTAs + picker, and the row's first-publish CTA (#4558): with no listing
+  // anywhere, a shop counts as a place to publish just like a marketplace. The
+  // gaps KPI / "Unlisted on" chips stay keyed to the marketplace
+  // `offerManagerConnections` subset above. The coverage PILLS, however,
   // answer "is this published anywhere" and must include shop destinations
   // too (#1838 follow-up fix - a product published to a WooCommerce
   // connection previously rendered no pill at all).
@@ -149,8 +151,8 @@ export function useProductCells() {
   );
 
   const hasListingGap = useCallback(
-    (product: Product): boolean => needsFirstOffer(product, offerManagerConnections.length),
-    [offerManagerConnections]
+    (product: Product): boolean => needsFirstOffer(product, publishDestinations.length),
+    [publishDestinations]
   );
 
   const renderStockCell = useCallback(
