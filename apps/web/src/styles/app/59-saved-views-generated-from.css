@@ -188,7 +188,8 @@
 .sv-fl-gap--armed span { opacity: 1; }
 .sv-fl-gap--over::before { background: var(--accent-primary); }
 .sv-fl-gap--over span { color: var(--text-primary); }
-.sv-cellpart + .sv-cellpart { margin-top: 2px; }
+/* Same 4px step a whole registry column uses between its stacked fields, so a personal layout reads the same. */
+.sv-cellpart + .sv-cellpart { margin-top: 4px; }
 
 /* ---- save dialog ---- */
 .sv-dialog-form { display: grid; gap: 1rem; }
