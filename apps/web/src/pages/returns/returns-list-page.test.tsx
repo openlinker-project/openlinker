@@ -152,11 +152,16 @@ function setup(options: SetupOptions = {}): SetupResult {
   return { ...result, listFn, availabilityFn };
 }
 
+/** The bucket and source filters live in the Filters panel (#4565). */
+async function openFilters(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+}
+
 describe('ReturnsListPage', () => {
   afterEach(cleanup);
 
   describe('the two totals', () => {
-    it('should render the bucket-less counts on the chips, not the bucket-applied total', async () => {
+    it('should render the bucket-less counts in the filter, not the bucket-applied total', async () => {
       // The whole point of the split: with `bucket=orphan` active the server's
       // `total` is 3, but the chips must keep describing the full scope — a chip
       // fed from `total` would show the Matched bucket as empty when it is not.
@@ -169,11 +174,10 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      expect(await screen.findByRole('button', { name: /All \(47\)/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Orphan \(3\)/ })).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: /Matched to an order \(44\)/ }),
-      ).toBeInTheDocument();
+      await openFilters();
+      expect(await screen.findByRole('radio', { name: /All\s*47/ })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: /Orphan\s*3/ })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /Matched to an order\s*44/ })).toBeInTheDocument();
     });
 
     it('should paginate against the bucket-applied total, not the bucket-less counts', async () => {
@@ -192,16 +196,17 @@ describe('ReturnsListPage', () => {
       expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     });
 
-    it('should render the chips without numbers when the counts are unreadable', async () => {
+    it('should render the bucket choices without numbers when the counts are unreadable', async () => {
       // Better a chip with no number than a fabricated one: the alternative is
       // an invented partition rendered as authoritative.
       setup({
         list: { ...listResult({ items: [makeReturn()], total: 1 }), counts: null },
       });
 
-      expect(await screen.findByRole('button', { name: 'All' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Orphan' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Matched to an order' })).toBeInTheDocument();
+      await openFilters();
+      expect(await screen.findByRole('radio', { name: 'All' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Orphan' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Matched to an order' })).toBeInTheDocument();
     });
 
     it('should enable Next while the bucket-applied total exceeds the page', async () => {
@@ -491,7 +496,8 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      await user.click(await screen.findByRole('button', { name: /Orphan \(3\)/ }));
+      await user.click(await screen.findByRole('button', { name: 'Filters' }));
+      await user.click(await screen.findByRole('radio', { name: /Orphan\s*3/ }));
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -511,7 +517,8 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+      await openFilters();
+      await user.click(await screen.findByRole('button', { name: 'Clear all' }));
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -535,9 +542,9 @@ describe('ReturnsListPage', () => {
     it('should offer the source connections as a filter', async () => {
       setup({ connections: [makeConnection({ id: 'conn_1', name: 'Allegro Main' })] });
 
-      const select = await screen.findByLabelText('Filter by source connection');
-      expect(select).toBeInTheDocument();
-      expect(await screen.findByRole('option', { name: 'Allegro Main' })).toBeInTheDocument();
+      await openFilters();
+      await userEvent.click(within(await screen.findByRole('dialog')).getByText('Source'));
+      expect(await screen.findByRole('radio', { name: 'Allegro Main' })).toBeInTheDocument();
     });
   });
 

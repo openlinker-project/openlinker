@@ -159,16 +159,13 @@ function createListingsMockApiClient(
   });
 }
 
-/** Opens the Channel dropdown (#4046) and returns its option labels, the "any" choice first. */
+/** Opens the Filters panel (#4565) and returns the Channel choices, the "any" choice first. */
 async function openChannelOptions(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
-  const group = screen.getByRole('group', { name: 'Filters' });
-  await user.click(within(group).getByRole('button', { name: /^Channel/ }));
-  await waitFor(() => {
-    expect(document.querySelector('.choice-pop__opt')).not.toBeNull();
-  });
-  return [...document.querySelectorAll('.choice-pop__opt')].map(
-    (button) => button.textContent?.replace(/\d+$/, '') ?? '',
-  );
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  const group = await screen.findByRole('radiogroup', { name: 'Channel' });
+  return within(group)
+    .getAllByRole('radio')
+    .map((radio) => radio.closest('label')?.querySelector('.filter-check__label')?.textContent ?? '');
 }
 
 function oneRow(overrides: Partial<OfferMapping>): PaginatedOfferMappings {
@@ -1253,7 +1250,7 @@ describe('ListingsListPage', () => {
     };
     const TWO_CONNECTIONS = [SECOND_CONNECTION, MISMATCHED_PLATFORM_CONNECTION];
 
-    it('renders the channel dropdown with connection names for OfferManager-capable connections only, from one shared connections read', async () => {
+    it('renders the channel filter with connection names for OfferManager-capable connections only, from one shared connections read', async () => {
       const user = userEvent.setup();
       const connectionsList = vi.fn().mockResolvedValue(TWO_CONNECTIONS);
       const mockApi = createListingsMockApiClient({
@@ -1308,7 +1305,7 @@ describe('ListingsListPage', () => {
 
       await screen.findByText('Doniczka ceramiczna Terra');
       await openChannelOptions(user);
-      await user.click(screen.getByRole('button', { name: /^Erli Demo/ }));
+      await user.click(screen.getByRole('radio', { name: /^Erli Demo/ }));
 
       await vi.waitFor(() => {
         const [filters] = list.mock.calls.filter((call) => call[1] !== undefined).at(-1) ?? [];
@@ -1316,8 +1313,8 @@ describe('ListingsListPage', () => {
           'conn_allegro_1',
         );
       });
-      // The applied choice reads back on the button and as a pill.
-      expect(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: /Channel.*Erli Demo/ })).toBeInTheDocument();
+      // The applied choice reads back as checked and as a pill.
+      expect(screen.getByRole('radio', { name: /^Erli Demo/ })).toBeChecked();
     });
 
     it('no longer renders the pre-#2030 raw connection-id text input', async () => {
@@ -1662,7 +1659,7 @@ describe('ListingsListPage one filter system (#4046)', () => {
     });
   });
 
-  it('shows per-channel counts in the Channel dropdown', async () => {
+  it('shows per-channel counts in the Channel filter', async () => {
     const user = userEvent.setup();
     const count = vi.fn((filters?: { connectionId?: string; includeLifecycleCounts?: boolean }) =>
       Promise.resolve(
@@ -1678,9 +1675,9 @@ describe('ListingsListPage one filter system (#4046)', () => {
     renderWithProviders(<ListingsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Doniczka ceramiczna Terra');
-    await user.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: /^Channel/ }));
+    await openChannelOptions(user);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Allegro/ })).toHaveTextContent('17');
+      expect(screen.getByRole('radio', { name: /^Allegro/ }).closest('label')).toHaveTextContent('17');
     });
   });
 });

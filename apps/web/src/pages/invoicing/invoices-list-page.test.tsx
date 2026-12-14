@@ -81,6 +81,12 @@ function mockApi(
   });
 }
 
+/** Every invoice filter lives in the Filters panel (#4565); `section` expands a collapsed one. */
+async function openFilters(user: ReturnType<typeof userEvent.setup>, section?: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  if (section) await user.click(within(await screen.findByRole('dialog')).getByText(section));
+}
+
 describe('InvoicesListPage', () => {
   afterEach(() => {
     cleanup();
@@ -192,10 +198,8 @@ describe('InvoicesListPage', () => {
     expect(rowLink).toBeDefined();
 
     // Status filter still drives the query.
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by status/i }),
-      'failed',
-    );
+    await openFilters(user);
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Status' })).getByRole('radio', { name: 'Failed' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ status: 'failed' });
@@ -623,10 +627,8 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by regulatory status/i }),
-      'rejected',
-    );
+    await openFilters(user, 'Regulatory status');
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Regulatory status' })).getByRole('radio', { name: 'Rejected' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ regulatoryStatus: 'rejected' });
@@ -642,11 +644,9 @@ describe('InvoicesListPage', () => {
       route: '/invoices',
     });
 
-    await screen.findByRole('option', { name: 'PrestaShop Main' });
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by connection/i }),
-      connection.id,
-    );
+    await screen.findByText('No invoices found');
+    await openFilters(user, 'Connection');
+    await user.click(await screen.findByRole('radio', { name: 'PrestaShop Main' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ connectionId: connection.id });
@@ -659,10 +659,8 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by buyer tax id/i }),
-      'with',
-    );
+    await openFilters(user, 'Buyer tax ID');
+    await user.click(screen.getByRole('radio', { name: 'With tax ID' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ taxId: 'with' });
@@ -857,11 +855,12 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    const select = screen.getByTestId('invoices-filter-regulatory');
+    await openFilters(userEvent.setup(), 'Regulatory status');
+    const group = screen.getByRole('radiogroup', { name: 'Regulatory status' });
     // Fallback label (#1585 F7): "N/A" for not-applicable.
-    expect(within(select).getByRole('option', { name: 'N/A' })).toBeInTheDocument();
-    expect(within(select).queryByRole('option', { name: 'Clearing' })).toBeNull();
-    expect(within(select).getAllByRole('option')).toHaveLength(6); // "All" + 5 values
+    expect(within(group).getByRole('radio', { name: 'N/A' })).toBeInTheDocument();
+    expect(within(group).queryByRole('radio', { name: 'Clearing' })).toBeNull();
+    expect(within(group).getAllByRole('radio')).toHaveLength(6); // "All" + 5 values
   });
 
   it('renders the awaiting-submission chip with a count and an elapsed-age phrase, never an ETA (#3194)', async () => {
@@ -885,6 +884,7 @@ describe('InvoicesListPage', () => {
     const list = vi.fn().mockResolvedValue(makeEnvelope({ items: [awaiting], total: 1 }));
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     expect(chip.textContent).toContain('Awaiting submission');
     expect(chip.textContent).toContain('1');
@@ -900,6 +900,7 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('order_1');
+    await openFilters(userEvent.setup());
     expect(screen.queryByTestId('invoices-chip-awaiting')).toBeNull();
   });
 
@@ -909,6 +910,7 @@ describe('InvoicesListPage', () => {
     const list = vi.fn().mockResolvedValue(makeEnvelope({ items: [awaiting], total: 1 }));
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     await user.click(chip);
 
@@ -928,6 +930,7 @@ describe('InvoicesListPage', () => {
       route: '/invoices?regulatoryStatus=pending-submission',
     });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     expect(chip.textContent).toContain('0');

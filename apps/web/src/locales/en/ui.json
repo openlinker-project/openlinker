@@ -227,6 +227,13 @@
     "current": "Language: {name}",
     "label": "Language"
   },
+  "listFilters": {
+    "clearAll": "Clear all",
+    "close": "Close filters",
+    "filters": "Filters",
+    "panelHint": "Filters apply as you change them and stay in the address bar.",
+    "showResults": "Show results"
+  },
   "overflowList": {
     "more": "+{count} more",
     "moreAria": "Show all {total}",
