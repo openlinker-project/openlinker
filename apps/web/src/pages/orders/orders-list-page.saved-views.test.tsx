@@ -148,7 +148,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByText('NUM-ol_1');
     await waitFor(() => expect(params().get('view')).toBe('all'));
-    expect(params().get('sort')).toBe('createdAt');
+    expect(params().get('sort')).toBe('placedAt');
     expect(params().get('dir')).toBe('desc');
     expect((await viewMenu()).getByRole('button', { name: /^All orders/ })).toHaveAttribute('aria-current', 'true');
   });
@@ -162,6 +162,20 @@ describe('OrdersListPage saved views (#4241)', () => {
     expect(menu.getByRole('button', { name: /^Awaiting dispatch/ })).toHaveTextContent('40');
     expect(menu.getByRole('button', { name: /^All orders/ })).toHaveTextContent('120');
     expect(screen.queryByRole('tab', { name: /Needs attention/ })).toBeNull();
+    // A successful sync gets no view (#4562).
+    expect(menu.queryByRole('button', { name: /^Synced/ })).toBeNull();
+  });
+
+  it('should offer the shortcuts that replaced the "Needs a look" row as views (#4562)', async () => {
+    const user = userEvent.setup();
+    const { list } = setup();
+
+    await screen.findByText('NUM-ol_1');
+    await settle();
+    await pickView(/^Late to ship/, user);
+
+    await waitFor(() => expect(params().get('slaState')).toBe('overdue'));
+    await waitFor(() => expect(lastFilters(list)).toMatchObject({ slaState: 'overdue' }));
   });
 
   it('should write the filter, the view and the sort as sort + dir when a view is picked', async () => {
@@ -182,14 +196,14 @@ describe('OrdersListPage saved views (#4241)', () => {
   });
 
   it('should keep a bookmark with sort and dir as the list reads it', async () => {
-    const { list } = setup({ route: '/orders?sort=total&dir=asc&health=synced' });
+    const { list } = setup({ route: '/orders?sort=total&dir=asc&health=needs_attention' });
 
     await screen.findByText('NUM-ol_1');
-    await waitFor(() => expect(lastFilters(list)).toMatchObject({ health: 'synced', sort: 'total', dir: 'asc' }));
+    await waitFor(() => expect(lastFilters(list)).toMatchObject({ health: 'needs_attention', sort: 'total', dir: 'asc' }));
     expect(params().get('sort')).toBe('total');
     expect(params().get('dir')).toBe('asc');
     // A deep link naming no view is shown against the built-in view that says the same filters.
-    expect((await viewMenu()).getByRole('button', { name: /^Synced/ })).toHaveAttribute('aria-current', 'true');
+    expect((await viewMenu()).getByRole('button', { name: /^Needs attention/ })).toHaveAttribute('aria-current', 'true');
   });
 
   it('should drop the offset when a view is picked', async () => {
@@ -251,7 +265,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_1' }));
     expect(await screen.findByTestId('orders-bulk-bar')).toBeInTheDocument();
 
-    await pickView(/^Synced/, user);
+    await pickView(/^Needs attention/, user);
 
     await waitFor(() => expect(screen.queryByTestId('orders-bulk-bar')).toBeNull());
   });
