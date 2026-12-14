@@ -67,7 +67,8 @@ const orderItemSchema = z.object({
    * best-effort provenance, never a confirmed shop/channel read. Render it
    * as "estimated from catalogue", distinct from both other sources.
    */
-  taxSource: z.enum(['shop', 'channel', 'backfill']).nullish(),
+  // `'operator'` (#4461): picked by an operator for a line with no catalogue product.
+  taxSource: z.enum(['shop', 'channel', 'backfill', 'operator']).nullish(),
   taxRateReadAt: z.string().nullish(),
   taxRateChannel: z.string().nullish(),
   /**

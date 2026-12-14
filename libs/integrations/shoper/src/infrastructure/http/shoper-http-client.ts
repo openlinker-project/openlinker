@@ -37,6 +37,7 @@ import { RateLimitAbortedError, RateLimitTimeoutError } from '@openlinker/shared
 import { buildShoperApiUrl } from '../../domain/policies/shoper-base-url.policy';
 import { ShoperApiError } from '../../domain/exceptions/shoper-api.error';
 import { ShoperNetworkError } from '../../domain/exceptions/shoper-network.error';
+import { shoperAreaOfPath } from '../../shoper.constants';
 import type { ShoperErrorBody } from '../../domain/types/shoper-api.types';
 
 /** Per-attempt timeout. */
@@ -143,7 +144,12 @@ export class ShoperHttpClient {
 
     if (response.status < 200 || response.status >= 300) {
       const errorBody = parseJson<ShoperErrorBody>(text);
-      throw new ShoperApiError(response.status, errorBody?.error, errorBody?.error_description);
+      throw new ShoperApiError(
+        response.status,
+        errorBody?.error,
+        errorBody?.error_description,
+        response.status === 403 && errorBody?.error === 'insufficient_scope' ? (shoperAreaOfPath(path) ?? undefined) : undefined,
+      );
     }
 
     // A 2xx whose body is empty or not JSON is NOT an answer: a parked domain or

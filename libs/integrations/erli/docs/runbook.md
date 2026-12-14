@@ -82,6 +82,7 @@ Read these before relying on the integration in production.
 | **Offer create fails: "requires at least one valid public https image URL"** | Master product has no public `https` image. Add one, or pass `overrides.imageUrls` via the API. |
 | **Offer create fails: "supply overrides.categoryId"** | No automatic category match and no override. Supply a category or rely on the shop-source category fallback. |
 | **Test connection fails (401)** | Invalid/expired API key. Regenerate it in the Erli seller panel and update the connection credentials. |
+| **Test connection reports missing scopes, or a job fails with 403 `SAI-12`** | The key works but lacks a scope. Add the named scope to the key in the Erli seller panel (or generate a key with it). The connection is not flagged for re-authentication; re-entering the same key does not help. |
 | **No orders arriving** | Confirm the inbox-poll scheduler is enabled (`OL_ERLI_ORDERS_POLL_SCHEDULER_ENABLED=true`); confirm webhooks are installed and `callbackBaseUrl` is reachable. |
 | **Order ingests but doesn't reach PrestaShop ("Customer ID is required")** | The buyer email could not be resolved to a customer. Confirm customer identity resolution is configured (the Erli order carries a buyer email and no buyer id). |
 | **PS order-create fails: "Country … not found / not active"** | The buyer's destination country is not enabled in PrestaShop. Activate it under PrestaShop → International → Locations → Countries (Erli sells in Poland → enable Poland). |

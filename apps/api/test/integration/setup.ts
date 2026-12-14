@@ -223,6 +223,8 @@ const harness = createIntegrationTestHarness({
     // Truncate explicitly or a signal from one case still holds the
     // (sourceConnectionId, externalOrderId) slot in the next.
     'order_cancellation_signals',
+    // order_unmatched_line_acceptances (#4461) - same no-FK shape as above.
+    'order_unmatched_line_acceptances',
     // order_column_presets (#3530), order_notes / order_note_revisions
     // (#3531), order_tags / order_tag_assignments (#3532), order_exports
     // (#3534) — no FK to order_records or users (the same

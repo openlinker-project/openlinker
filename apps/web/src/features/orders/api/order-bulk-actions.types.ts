@@ -13,6 +13,12 @@ import type { OrderCancelReason } from './order-cancel.types';
 /** The backend's per-request cap on every bulk order action. */
 export const BULK_ORDER_ACTION_MAX = 100;
 
+/**
+ * The backend's lower cap for bulk send-to-packing, which routes every order
+ * inside the request. The API client splits a larger selection into batches.
+ */
+export const SEND_TO_PACKING_BULK_MAX = 25;
+
 export interface BulkCancelOrdersRequest {
   orderIds: string[];
   reason: OrderCancelReason;
@@ -97,4 +103,42 @@ export interface BulkRemoveOrderTagResult {
   notTagged: number;
   failed: number;
   results: BulkOrderTagRowResult[];
+}
+
+/**
+ * What sending an already-ingested order to packing did (#4463). The same row
+ * shape answers the single-order action and the bulk one.
+ */
+export const SendOrderToPackingOutcomeValues = [
+  'routed',
+  'already-routed',
+  'held',
+  'skipped',
+  'refused',
+  'not-found',
+  'failed',
+] as const;
+export type SendOrderToPackingOutcome = (typeof SendOrderToPackingOutcomeValues)[number];
+
+export interface SendOrderToPackingResult {
+  orderId: string;
+  outcome: SendOrderToPackingOutcome;
+  /** Machine reason for `held` (fulfilment block), `skipped` (skip reason) and `refused`. */
+  reason?: string;
+  detail?: string | null;
+  workIds?: string[];
+  /** Where a `routed` order's work went; empty when no location could be read. */
+  locationNames?: string[];
+}
+
+export interface BulkSendOrdersToPackingResult {
+  total: number;
+  routed: number;
+  alreadyRouted: number;
+  held: number;
+  skipped: number;
+  refused: number;
+  notFound: number;
+  failed: number;
+  results: SendOrderToPackingResult[];
 }

@@ -4,7 +4,8 @@
     "setupCard": {
       "badge": "Mostek Sfera GT",
       "description": "Połącz Subiekt GT przez mostek OpenLinker na komputerze z Windows: odczytuj katalog produktów i stany magazynowe, przyjmuj zamówienia oraz wystawiaj faktury i paragony wraz z dokumentem wydania z magazynu."
-    }
+    },
+    "shippingNoticeEffect": "Status „Wysłane” z numerem przesyłki"
   },
   "subiektCapabilityDescriptors": {
     "regulatoryTransmissionTracking": {

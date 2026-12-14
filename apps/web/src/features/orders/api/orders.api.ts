@@ -17,6 +17,8 @@ import type {
   SourceChangeResult,
   RetryOrderDestinationResult,
   RetryOrderRoutingResult,
+  UnmatchedLinesResult,
+  UnmatchedLinesWriteResult,
   PaymentWritebackRetryResult,
   PaymentWritebackHandledResult,
   RetryShippingNoticeTrackingResult,
@@ -47,11 +49,14 @@ import type {
   ConfirmOrderChangeResult,
   OrderChangeView,
 } from './order-cancel.types';
-import type {
-  BulkBuyerNoteReadResult,
-  BulkCancelOrdersRequest,
-  BulkCancelOrdersResult,
-  BulkRemoveOrderTagResult,
+import {
+  SEND_TO_PACKING_BULK_MAX,
+  type BulkBuyerNoteReadResult,
+  type BulkCancelOrdersRequest,
+  type BulkCancelOrdersResult,
+  type BulkRemoveOrderTagResult,
+  type BulkSendOrdersToPackingResult,
+  type SendOrderToPackingResult,
 } from './order-bulk-actions.types';
 import type { OrderRefundRecord, RecordOrderRefundRequest } from './order-refund.types';
 import type {
@@ -94,6 +99,33 @@ export interface OrdersApi {
    * outcome shows on the order itself. 409 carries a `code` naming why not.
    */
   retryRouting: (internalOrderId: string) => Promise<RetryOrderRoutingResult>;
+  /**
+   * Route an order that never reached the pack bench, through the same path
+   * ingestion uses (#4463). Every outcome is a 200 body naming what happened.
+   */
+  sendToPacking: (
+    internalOrderId: string,
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<SendOrderToPackingResult>;
+  /** The same, for many orders; per-row outcomes, never all-or-nothing (#4463). */
+  bulkSendToPacking: (
+    orderIds: string[],
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<BulkSendOrdersToPackingResult>;
+  /** Lines with no catalogue product, and the lines processed without one (#4461). */
+  getUnmatchedLines: (internalOrderId: string) => Promise<UnmatchedLinesResult>;
+  /** Match an unmatched line's offer to a catalogue product (#4461). */
+  matchUnmatchedOffer: (
+    internalOrderId: string,
+    input: { lineId: string; variantId: string },
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Process unmatched lines without a catalogue product (#4461). */
+  acceptUnmatchedLines: (
+    internalOrderId: string,
+    lines: { lineId: string; taxRate: string | null }[],
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Undo processing without a product, while no sales document exists (#4461). */
+  undoUnmatchedAcceptance: (internalOrderId: string) => Promise<UnmatchedLinesWriteResult>;
   /** Send the order's tracking number again to the channels that did not take it (#4464). */
   retryShippingNoticeTracking: (internalOrderId: string) => Promise<RetryShippingNoticeTrackingResult>;
   /** Queue the payment writes again for these orders (#3963). */
@@ -437,11 +469,89 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         body: JSON.stringify({ internalOrderIds }),
       });
     },
+    getUnmatchedLines(internalOrderId): Promise<UnmatchedLinesResult> {
+      return request<UnmatchedLinesResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines`,
+      );
+    },
+    matchUnmatchedOffer(internalOrderId, input): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/match`,
+        { method: 'POST', body: JSON.stringify(input) },
+      );
+    },
+    acceptUnmatchedLines(internalOrderId, lines): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'POST', body: JSON.stringify({ lines }) },
+      );
+    },
+    undoUnmatchedAcceptance(internalOrderId): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'DELETE' },
+      );
+    },
     retryRouting(internalOrderId): Promise<RetryOrderRoutingResult> {
       return request<RetryOrderRoutingResult>(
         `/orders/${encodeURIComponent(internalOrderId)}/retry-routing`,
         { method: 'POST' },
       );
+    },
+    sendToPacking(internalOrderId, options = {}): Promise<SendOrderToPackingResult> {
+      return request<SendOrderToPackingResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/send-to-packing`,
+        { method: 'POST', body: JSON.stringify(options) },
+      );
+    },
+    async bulkSendToPacking(orderIds, options = {}): Promise<BulkSendOrdersToPackingResult> {
+      // The backend routes every order inside the request, so it takes small
+      // batches; send them one after another and answer with one merged result.
+      const ids = [...new Set(orderIds)];
+      const merged: BulkSendOrdersToPackingResult = {
+        total: 0,
+        routed: 0,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: [],
+      };
+      for (let start = 0; start < ids.length; start += SEND_TO_PACKING_BULK_MAX) {
+        let part: BulkSendOrdersToPackingResult;
+        try {
+          part = await request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
+            method: 'POST',
+            body: JSON.stringify({
+              orderIds: ids.slice(start, start + SEND_TO_PACKING_BULK_MAX),
+              ...options,
+            }),
+          });
+        } catch (error) {
+          // Nothing sent yet: the request failed as a whole. Otherwise earlier
+          // batches already went to packing, so report them and fail only the rest.
+          if (start === 0) throw error;
+          const rest = ids.slice(start);
+          merged.total += rest.length;
+          merged.failed += rest.length;
+          merged.results.push(
+            ...rest.map((orderId) => ({ orderId, outcome: 'failed' as const, reason: 'not-sent' })),
+          );
+          break;
+        }
+        merged.total += part.total;
+        merged.routed += part.routed;
+        merged.alreadyRouted += part.alreadyRouted;
+        merged.held += part.held;
+        merged.skipped += part.skipped;
+        merged.refused += part.refused;
+        merged.notFound += part.notFound;
+        merged.failed += part.failed;
+        merged.results.push(...part.results);
+      }
+      return merged;
     },
     markPacked(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(`/orders/${encodeURIComponent(internalOrderId)}/packed`, {

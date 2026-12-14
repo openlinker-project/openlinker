@@ -44,6 +44,8 @@ declare module '../../shared/plugins/plugin.types' {
     shoperCancelledStatusId?: string;
     /** `config.defaults.inProgressStatusId`. */
     shoperInProgressStatusId?: string;
+    /** `config.defaults.dispatchedStatusId` (#4465), set from the shipping-notice section. */
+    shoperDispatchedStatusId?: string;
   }
 }
 
@@ -57,7 +59,15 @@ export const SHOPER_DEFAULT_FIELDS = [
   { field: 'shoperInProgressStatusId', key: 'inProgressStatusId' },
 ] as const;
 
-type ShoperDefaultField = (typeof SHOPER_DEFAULT_FIELDS)[number]['field'];
+/**
+ * Ids set outside the order-defaults fold: the status a posted parcel moves the
+ * order to (#4465), picked in the connection's shipping-notice section.
+ */
+export const SHOPER_NOTICE_FIELDS = [{ field: 'shoperDispatchedStatusId', key: 'dispatchedStatusId' }] as const;
+
+const ALL_FIELDS = [...SHOPER_DEFAULT_FIELDS, ...SHOPER_NOTICE_FIELDS];
+
+type ShoperDefaultField = (typeof ALL_FIELDS)[number]['field'];
 
 function positiveIntegerField(field: ShoperDefaultField): z.ZodTypeAny {
   return z
@@ -80,6 +90,7 @@ const shoperSchemaShape: ConnectionConfigContribution['schemaShape'] = {
   shoperParcelShippingId: positiveIntegerField('shoperParcelShippingId'),
   shoperCancelledStatusId: positiveIntegerField('shoperCancelledStatusId'),
   shoperInProgressStatusId: positiveIntegerField('shoperInProgressStatusId'),
+  shoperDispatchedStatusId: positiveIntegerField('shoperDispatchedStatusId'),
 };
 
 function readDefaultsBag(config: Record<string, unknown>): Record<string, unknown> {
@@ -93,7 +104,7 @@ function applyShoperConfig(
   config: Record<string, unknown>,
   patch: Record<string, unknown>,
 ): Record<string, unknown> {
-  const touched = SHOPER_DEFAULT_FIELDS.filter(
+  const touched = ALL_FIELDS.filter(
     ({ field }) => readOptionalConfigString(patch, field) !== undefined,
   );
   if (touched.length === 0) {
@@ -121,7 +132,7 @@ export const shoperConnectionConfig: ConnectionConfigContribution = {
         ? String(value)
         : readConfigString(defaults, key);
     };
-    return Object.fromEntries(SHOPER_DEFAULT_FIELDS.map(({ field, key }) => [field, read(key)]));
+    return Object.fromEntries(ALL_FIELDS.map(({ field, key }) => [field, read(key)]));
   },
   applyToConfig: applyShoperConfig,
 };

@@ -20,6 +20,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
+import { SEND_ORDER_TO_PACKING_SERVICE_TOKEN } from '../application/interfaces/send-order-to-packing.service.interface';
 import {
   ORDER_RECORD_REPOSITORY_TOKEN,
   ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
@@ -109,6 +110,7 @@ describe('OrdersController', () => {
   let holdService: jest.Mocked<IOrderHoldService>;
   let provisioningResume: jest.Mocked<IOrderProvisioningResumeService>;
   let routingRetry: { retryRouting: jest.Mock; rerouteHeldOrdersForVariant: jest.Mock };
+  const mockSendToPacking = { send: jest.fn() };
   let salesDocumentView: jest.Mocked<ISalesDocumentViewService>;
   let testFixtureService: jest.Mocked<IOrderTestFixtureService>;
   let fulfillmentWork: jest.Mocked<IFulfillmentWorkQueryService>;
@@ -370,6 +372,10 @@ describe('OrdersController', () => {
         {
           provide: ORDER_ROUTING_RETRY_SERVICE_TOKEN,
           useValue: mockRoutingRetry,
+        },
+        {
+          provide: SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+          useValue: mockSendToPacking,
         },
         {
           provide: DELIVERY_RIDER_SERVICE_TOKEN,
@@ -3235,6 +3241,62 @@ describe('OrdersController', () => {
       routingRetry.retryRouting.mockResolvedValue({ status: 'enqueue-failed' });
 
       await expect(controller.retryRouting('ol_order_001')).rejects.toMatchObject({ status: 503 });
+    });
+  });
+
+  describe('sendToPacking (#4463)', () => {
+    const USER = { id: 'user-1', username: 'op', role: 'operator' } as never;
+
+    it('should return the outcome as a 200 body', async () => {
+      mockSendToPacking.send.mockResolvedValue({
+        status: 'routed',
+        workIds: ['w1'],
+        locationNames: ['Main warehouse'],
+      });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'routed',
+        workIds: ['w1'],
+        locationNames: ['Main warehouse'],
+      });
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: false,
+        actorUserId: 'user-1',
+      });
+    });
+
+    it('should pass the operator\'s take-over of a shop order through', async () => {
+      mockSendToPacking.send.mockResolvedValue({ status: 'already-routed' });
+
+      await controller.sendToPacking('ol_order_001', USER, { takeOverFromShop: true });
+
+      // Who took it over is recorded with the override.
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: true,
+        actorUserId: 'user-1',
+      });
+    });
+
+    it('should answer a refusal with its reason, not an error', async () => {
+      mockSendToPacking.send.mockResolvedValue({
+        status: 'refused',
+        reason: 'order-shipped',
+      });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'refused',
+        reason: 'order-shipped',
+      });
+    });
+
+    it('should answer 404 for an unknown order', async () => {
+      mockSendToPacking.send.mockResolvedValue({ status: 'order-not-found' });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
   });
 
