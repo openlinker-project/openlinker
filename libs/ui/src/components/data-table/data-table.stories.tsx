@@ -2,7 +2,7 @@
  * DataTable stories. Seeded from the .design-sync previews (real operator copy).
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { DataTable, EntityLabel, StatusBadge } from '../../index';
+import { DataTable, EntityLabel, SortField, SortStack, StaticSortLabel, StatusBadge } from '../../index';
 
 /**
  * Ported from the cockpit list-page reference at /dev/ui
@@ -63,6 +63,41 @@ const EmptyRender = () => (
   />
 );
 
+/**
+ * A header row mixing plain text, sort buttons and static labels, left and right
+ * aligned. Every label has to sit on one baseline (#4557); the saved-views lists
+ * build exactly this mix.
+ */
+const noop = () => {};
+const MIXED_COLUMNS = [
+  {
+    id: 'order',
+    header: <SortField label="Order" active dir="asc" onClick={noop} ariaLabel="Order, sorted ascending" />,
+    cell: (row: (typeof ORDERS)[number]) => <EntityLabel id={row.internalId} name={row.externalId} />,
+  },
+  { id: 'channel', header: 'Channel', cell: (row: (typeof ORDERS)[number]) => row.channel },
+  {
+    id: 'buyer',
+    header: <StaticSortLabel label="Buyer" />,
+    cell: (row: (typeof ORDERS)[number]) => row.buyer,
+  },
+  {
+    id: 'total',
+    align: 'right' as const,
+    header: (
+      <SortStack end>
+        <SortField label="Total" active={false} dir="asc" onClick={noop} ariaLabel="Total, sort" />
+      </SortStack>
+    ),
+    cell: (row: (typeof ORDERS)[number]) => <span style={mono}>{row.total}</span>,
+  },
+  { id: 'createdAt', align: 'right' as const, header: 'Created', cell: (row: (typeof ORDERS)[number]) => row.createdAt },
+];
+
+const MixedHeadersRender = () => (
+  <DataTable caption="Recent orders" columns={MIXED_COLUMNS} rows={ORDERS} rowKey={(row) => row.id} />
+);
+
 const meta: Meta = {
   title: 'Components/DataTable',
   component: DataTable,
@@ -74,3 +109,4 @@ type Story = StoryObj;
 
 export const OrdersCockpit: Story = { render: () => <OrdersCockpitRender /> };
 export const Empty: Story = { render: () => <EmptyRender /> };
+export const MixedHeaders: Story = { render: () => <MixedHeadersRender /> };
