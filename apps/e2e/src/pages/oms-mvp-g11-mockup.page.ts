@@ -131,6 +131,8 @@ export const MOCKUP_ONLY: Record<string, string> = {
   'export-dismiss': 'the live export starts a browser download; there is no toast to dismiss',
   'export-csv-sample': 'file preview is a design annotation',
   'settings-margin-tracking-save': 'the live toggle saves on change, there is no Save button',
+  'products-filter-no-cost': 'the products list carries no cost reminder since #4558; the work list is reached from Insights and the analytics coverage banner',
+  'products-open-cost-prices': 'the "Cost prices" header button left the products list in #4558; the work list is reached from Insights and the analytics coverage banner',
 };
 
 export class OmsMvpG11MockupPage extends OmsMvpG03MockupPage {}
