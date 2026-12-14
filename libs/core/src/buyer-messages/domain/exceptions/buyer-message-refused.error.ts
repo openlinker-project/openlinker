@@ -25,3 +25,12 @@ export class BuyerMessagesAccessMissingError extends Error {
     Error.captureStackTrace(this, this.constructor);
   }
 }
+
+/** No thread has this id, or the order behind a request does not exist. */
+export class BuyerMessageThreadNotFoundError extends Error {
+  constructor(public readonly threadId: string) {
+    super(`Buyer message thread not found: ${threadId}`);
+    this.name = 'BuyerMessageThreadNotFoundError';
+    Error.captureStackTrace(this, this.constructor);
+  }
+}

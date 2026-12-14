@@ -10,6 +10,9 @@ const failedOrdersCrumb: RouteCrumbHandle = {
 const dispatchRiskCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'dispatchRisk' },
 };
+const buyerMessagesCrumb: RouteCrumbHandle = {
+  crumb: { group: 'operations', page: 'buyerMessages' },
+};
 const orderDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'order' },
 };
@@ -41,6 +44,15 @@ export const ordersRoute: RouteObject = {
       lazy: async () => {
         const { DispatchRiskPage } = await import('../../pages/orders/dispatch-risk-page');
         return { Component: DispatchRiskPage };
+      },
+    },
+    {
+      // Ahead of `:internalOrderId` for the same reason as `dispatch-risk`.
+      path: 'messages',
+      handle: buyerMessagesCrumb,
+      lazy: async () => {
+        const { BuyerMessagesPage } = await import('../../pages/orders/buyer-messages-page');
+        return { Component: BuyerMessagesPage };
       },
     },
     {

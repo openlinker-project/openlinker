@@ -1,0 +1,73 @@
+/**
+ * Buyer-message writes (#3609): reply, Amazon message type, customer note,
+ * check now. Each refreshes what it changed.
+ *
+ * @module apps/web/src/features/buyer-messages/hooks
+ */
+import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { useApiClient } from '../../../app/api/api-client-provider';
+import { buyerMessagesQueryKeys } from '../api/buyer-messages.query-keys';
+import type { BuyerThread } from '../api/buyer-messages.types';
+
+export function useReplyToBuyerMutation(
+  threadId: string,
+  internalOrderId: string | null
+): UseMutationResult<BuyerThread, Error, { text: string; files: File[] }> {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => api.buyerMessages.reply(threadId, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: buyerMessagesQueryKeys.thread(threadId) });
+      await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
+      if (internalOrderId) {
+        await queryClient.invalidateQueries({
+          queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+}
+
+export function useSendOrderMessageTypeMutation(
+  internalOrderId: string
+): UseMutationResult<
+  void,
+  Error,
+  {
+    typeId: string;
+    text: string | null;
+    files: File[];
+    coverage: { startDate: string; endDate: string } | null;
+  }
+> {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => api.buyerMessages.sendMessageType(internalOrderId, input),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
+      }),
+  });
+}
+
+export function useWriteCustomerNoteMutation(
+  internalOrderId: string
+): UseMutationResult<void, Error, string> {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (text) => api.buyerMessages.writeCustomerNote(internalOrderId, text),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
+      }),
+  });
+}
+
+export function useCheckBuyerMessagesMutation(): UseMutationResult<void, Error, string> {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (connectionId) => api.buyerMessages.checkNow(connectionId) });
+}

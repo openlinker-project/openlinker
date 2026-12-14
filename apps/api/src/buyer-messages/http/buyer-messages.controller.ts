@@ -14,19 +14,16 @@
  */
 import {
   Body,
-  ConflictException,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Inject,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
   Query,
-  UnprocessableEntityException,
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
@@ -35,6 +32,7 @@ import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '
 import {
   BUYER_MESSAGES_SERVICE_TOKEN,
   BuyerMessageRefusedError,
+  BuyerMessageThreadNotFoundError,
   BuyerMessagesAccessMissingError,
   type BuyerContactCapabilities,
   type BuyerReplyFile,
@@ -42,6 +40,7 @@ import {
 } from '@openlinker/core/buyer-messages';
 
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { CodedHttpException } from '../../common/errors/coded-http.exception';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import {
@@ -148,7 +147,7 @@ export class BuyerMessagesController {
   @ApiOperation({ summary: 'Reply in a thread, with files where the channel takes them' })
   @ApiResponse({
     status: 422,
-    description: "The channel refused the reply; `channelReason` is the channel's own text.",
+    description: "BUYER_MESSAGE_REFUSED: the channel refused the reply; `providerMessage` is the channel's own text.",
   })
   async reply(
     @Param('threadId', ParseUUIDPipe) threadId: string,
@@ -211,20 +210,29 @@ export class BuyerMessagesController {
       return await run();
     } catch (error) {
       if (error instanceof BuyerMessageRefusedError) {
-        throw new UnprocessableEntityException({
-          code: 'BUYER_MESSAGE_REFUSED',
-          message: error.message,
-          channelReason: error.channelReason,
-        });
+        throw new CodedHttpException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'BUYER_MESSAGE_REFUSED',
+          error.message,
+          undefined,
+          { providerMessage: error.channelReason }
+        );
       }
       if (error instanceof BuyerMessagesAccessMissingError) {
-        throw new ConflictException({
-          code: 'BUYER_MESSAGES_ACCESS_MISSING',
-          message: error.message,
-        });
+        throw new CodedHttpException(
+          HttpStatus.CONFLICT,
+          'BUYER_MESSAGES_ACCESS_MISSING',
+          error.message,
+          { connectionId: error.connectionId }
+        );
       }
-      if (error instanceof Error && /not found/i.test(error.message)) {
-        throw new NotFoundException(error.message);
+      if (error instanceof BuyerMessageThreadNotFoundError) {
+        throw new CodedHttpException(
+          HttpStatus.NOT_FOUND,
+          'BUYER_MESSAGE_THREAD_NOT_FOUND',
+          error.message,
+          { threadId: error.threadId }
+        );
       }
       throw error;
     }

@@ -27,6 +27,7 @@
  *
  * @module pages/orders
  */
+import { OrderBuyerMessageHint } from '../../features/buyer-messages';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
@@ -1009,8 +1010,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           const parsed = parsedFor(order);
           const name = customerName(parsed);
           if (!name) {
-            return order.hasBuyerNote === true ? (
-              <OrderBuyerNoteHint hasBuyerNote={order.hasBuyerNote} preview={order.buyerNotePreview} />
+            return order.hasBuyerNote === true || (order.unreadBuyerMessages ?? 0) > 0 ? (
+              <span className="orders-cell-stack">
+                <OrderBuyerNoteHint hasBuyerNote={order.hasBuyerNote} preview={order.buyerNotePreview} />
+                <OrderBuyerMessageHint unread={order.unreadBuyerMessages} />
+              </span>
             ) : (
               <span className="text-muted">—</span>
             );
@@ -1021,6 +1025,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               <span>{name}</span>
               {city ? <span className="text-muted orders-cell-sub">{city}</span> : null}
               <OrderBuyerNoteHint hasBuyerNote={order.hasBuyerNote} preview={order.buyerNotePreview} />
+              <OrderBuyerMessageHint unread={order.unreadBuyerMessages} />
             </span>
           );
         },
@@ -1281,9 +1286,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             ) : null;
           },
           customerNote: (order) =>
-            order.hasBuyerNote === true ? (
+            order.hasBuyerNote === true || (order.unreadBuyerMessages ?? 0) > 0 ? (
               <span className="orders-cell-stack">
                 <OrderBuyerNoteHint hasBuyerNote={order.hasBuyerNote} preview={order.buyerNotePreview} />
+                <OrderBuyerMessageHint unread={order.unreadBuyerMessages} />
               </span>
             ) : null,
           channelSource: (order) => {
@@ -2359,7 +2365,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                       </div>
                       <div>
                         <dt>{copy.cardFacts.customer}</dt>
-                        <dd>{cust ?? '—'}</dd>
+                        <dd>
+                          {cust ?? '—'}
+                          <OrderBuyerMessageHint unread={order.unreadBuyerMessages} />
+                        </dd>
                       </div>
                       {order.hasBuyerNote === true ? (
                         <div className="orders-card-facts__wide">

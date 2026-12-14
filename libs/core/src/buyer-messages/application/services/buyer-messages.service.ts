@@ -49,7 +49,10 @@ import { getEnvBoolean } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 
 import { BUYER_MESSAGE_THREAD_REPOSITORY_TOKEN } from '../../buyer-messages.tokens';
-import { BuyerMessagesAccessMissingError } from '../../domain/exceptions/buyer-message-refused.error';
+import {
+  BuyerMessageThreadNotFoundError,
+  BuyerMessagesAccessMissingError,
+} from '../../domain/exceptions/buyer-message-refused.error';
 import type { BuyerMessageThreadRepositoryPort } from '../../domain/ports/buyer-message-thread-repository.port';
 import type {
   BuyerContactCapabilities,
@@ -399,7 +402,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
 
   private async requireThread(threadId: string): Promise<BuyerThreadRecord> {
     const record = await this.threads.findById(threadId);
-    if (!record) throw new Error(`Buyer message thread not found: ${threadId}`);
+    if (!record) throw new BuyerMessageThreadNotFoundError(threadId);
     return record;
   }
 

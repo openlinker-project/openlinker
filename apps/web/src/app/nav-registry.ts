@@ -56,6 +56,12 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
         countKey: 'orders',
         requiresRole: ['admin', 'operator', 'viewer'],
       },
+      // Buyer messages (#3609); every read is `@Roles('admin', 'operator', 'viewer')`.
+      {
+        to: '/orders/messages',
+        page: 'buyerMessages',
+        requiresRole: ['admin', 'operator', 'viewer'],
+      },
       { to: '/products', page: 'products' },
       // Read-only history (#3568); the read is `@Roles('admin', 'operator', 'viewer')`,
       // so a `packer` would 403 on the first request.
