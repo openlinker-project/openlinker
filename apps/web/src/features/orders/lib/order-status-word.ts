@@ -1,10 +1,12 @@
 /**
  * Order status word (#4562)
  *
- * The orders list shows ONE word per order in its Status column, taken from the
- * lifecycle phase. Only when the order carries no phase does health speak (and
- * only a health that is news - a successful sync is not), otherwise the row
- * reads "in progress". Every other badge opens in the status popover.
+ * The orders list shows ONE word per order in its Status column. A blocking
+ * phase (error tone, e.g. blocked / fulfillment failed) speaks first. Next, a
+ * problem health (anything but synced / awaiting dispatch) outranks a quiet
+ * phase, so a failed sync is never hidden behind "Ready". Otherwise the phase
+ * speaks, then the row reads "in progress". Every other badge opens in the
+ * status popover.
  *
  * `source` records where the word came from, so the popover can leave that
  * badge out: the details never repeat the headline.
@@ -34,9 +36,15 @@ export function deriveOrderStatusWord(
   health: Pick<OrderHealthView, 'key' | 'label' | 'tone'>,
   copy: OrderStatusWordCopy,
 ): OrderStatusWord {
-  if (phase) return { label: copy.phases[phase], tone: ORDER_LIFECYCLE_PHASE_TONE[phase], source: 'phase' };
-  if (health.key !== 'synced') return { label: health.label, tone: health.tone, source: 'health' };
+  const phaseTone = phase ? ORDER_LIFECYCLE_PHASE_TONE[phase] : undefined;
+  if (phase && phaseTone === 'error') return { label: copy.phases[phase], tone: 'error', source: 'phase' };
+  if (isProblemHealth(health)) return { label: health.label, tone: health.tone, source: 'health' };
+  if (phase && phaseTone) return { label: copy.phases[phase], tone: phaseTone, source: 'phase' };
   return { label: copy.inProgress, tone: 'neutral', source: 'fallback' };
+}
+
+function isProblemHealth(health: Pick<OrderHealthView, 'key' | 'tone'>): boolean {
+  return health.key !== 'synced' && health.key !== 'awaiting_dispatch' && (health.tone === 'error' || health.tone === 'warning');
 }
 
 /** Which badges the popover hides so it never says the headline word twice. */

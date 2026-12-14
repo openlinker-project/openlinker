@@ -21,16 +21,43 @@ const copy = {
   inProgress: 'W toku',
 };
 const synced = { key: 'synced' as const, label: 'Zsynchronizowano', tone: 'success' as const };
+const dispatch = { key: 'awaiting_dispatch' as const, label: 'Do wysłania', tone: 'info' as const };
+const mapping = { key: 'awaiting_mapping' as const, label: 'Czeka na mapowanie', tone: 'warning' as const };
 const failing = { key: 'needs_attention' as const, label: 'Wymaga uwagi', tone: 'error' as const };
 
 describe('deriveOrderStatusWord', () => {
-  it('takes the word from the phase whenever there is one, whatever the health', () => {
+  it('takes the word from the phase when the health is not a problem', () => {
     for (const phase of OrderLifecyclePhaseValues) {
-      const word = deriveOrderStatusWord(phase, failing, copy);
+      const word = deriveOrderStatusWord(phase, synced, copy);
       expect(word.label).toBe(copy.phases[phase]);
       expect(word.source).toBe('phase');
     }
-    expect(deriveOrderStatusWord('blocked', synced, copy).tone).toBe('error');
+    expect(deriveOrderStatusWord('ready', dispatch, copy).source).toBe('phase');
+  });
+
+  it('lets a problem health outrank a quiet phase', () => {
+    for (const phase of ['ready', 'in_transit', 'delivered', 'cancelled', 'held'] as const) {
+      expect(deriveOrderStatusWord(phase, failing, copy)).toEqual({
+        label: 'Wymaga uwagi',
+        tone: 'error',
+        source: 'health',
+      });
+    }
+    expect(deriveOrderStatusWord('ready', mapping, copy)).toEqual({
+      label: 'Czeka na mapowanie',
+      tone: 'warning',
+      source: 'health',
+    });
+  });
+
+  it('keeps a blocking phase word, read as an error', () => {
+    for (const phase of ['blocked', 'fulfillment_failed'] as const) {
+      expect(deriveOrderStatusWord(phase, failing, copy)).toEqual({
+        label: copy.phases[phase],
+        tone: 'error',
+        source: 'phase',
+      });
+    }
   });
 
   it('falls back to a health that is news when the order has no phase', () => {

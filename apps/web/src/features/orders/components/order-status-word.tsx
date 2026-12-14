@@ -9,7 +9,7 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, SyntheticEvent } from 'react';
 import { Popover, PopoverContent, PopoverTrigger, StatusBadge } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { OrderStatusWord as OrderStatusWordValue } from '../lib/order-status-word';
@@ -20,6 +20,12 @@ export interface OrderStatusWordProps {
   /** The retry button, only for a row that can be retried. */
   retry?: ReactNode;
 }
+
+// The content renders in a portal, yet React events still bubble through the
+// React tree to the row, whose click opens the order peek.
+const stopRowActivation = (event: SyntheticEvent): void => {
+  event.stopPropagation();
+};
 
 export function OrderStatusWord({ word, details, retry }: OrderStatusWordProps): ReactElement {
   const copy = useMessages('orders').listPage.statusWord;
@@ -37,7 +43,14 @@ export function OrderStatusWord({ word, details, retry }: OrderStatusWordProps):
           <span className="order-status-word__caret" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent animated align="start" className="order-status-pop">
+      <PopoverContent
+        animated
+        align="start"
+        className="order-status-pop"
+        onClick={stopRowActivation}
+        onPointerDown={stopRowActivation}
+        onKeyDown={stopRowActivation}
+      >
         <span className="order-status-pop__title">{copy.detailsTitle}</span>
         <div className="order-status-pop__badges">{details}</div>
         {retry ? (
