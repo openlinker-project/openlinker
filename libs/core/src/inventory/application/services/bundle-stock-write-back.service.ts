@@ -43,7 +43,12 @@ import {
   type IBundleDefinitionService,
   type IBundleMasterSyncService,
 } from '@openlinker/core/products';
-import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
+import {
+  SYNC_JOB_QUEUE_TOKEN,
+  SYNC_LOCK_TOKEN,
+  type SyncJobQueuePort,
+  type SyncLockPort,
+} from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
 
 import { InventoryItem } from '../../domain/entities/inventory-item.entity';
@@ -56,6 +61,7 @@ import {
 } from '../../domain/types/inventory-sale-decrement.types';
 import { INVENTORY_REPOSITORY_TOKEN, INVENTORY_SERVICE_TOKEN } from '../../inventory.tokens';
 import { IInventoryService } from './inventory.service.interface';
+import { SYSTEM_CONNECTION_ID } from './inventory.service';
 import type {
   BundleStockWriteBackInput,
   BundleStockWriteBackOutcome,
@@ -78,8 +84,30 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
     @Inject(BUNDLE_DEFINITION_SERVICE_TOKEN)
     private readonly bundles: IBundleDefinitionService,
     @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
-    private readonly bundleMasters: IBundleMasterSyncService
+    private readonly bundleMasters: IBundleMasterSyncService,
+    @Inject(SYNC_JOB_QUEUE_TOKEN)
+    private readonly jobQueue: SyncJobQueuePort
   ) {}
+
+  async requestRepublish(input: {
+    productId: string;
+    variantId: string;
+    changeRef: string;
+  }): Promise<void> {
+    try {
+      await this.jobQueue.enqueue({
+        type: 'inventory.propagateToMarketplaces',
+        connectionId: SYSTEM_CONNECTION_ID,
+        payload: { productId: input.productId, variantId: input.variantId },
+        options: { dedupeKey: `bundle:republish:${input.variantId}:${input.changeRef}` },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `bundle_republish_enqueue_failed variant=${input.variantId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
 
   async writeBack(input: BundleStockWriteBackInput): Promise<BundleStockWriteBackOutcome> {
     try {

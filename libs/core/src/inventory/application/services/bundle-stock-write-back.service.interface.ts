@@ -36,4 +36,13 @@ export interface BundleStockWriteBackInput {
 export interface IBundleStockWriteBackService {
   /** Never throws: the propagation it runs in must not fail for it. */
   writeBack(input: BundleStockWriteBackInput): Promise<BundleStockWriteBackOutcome>;
+
+  /**
+   * Queue one propagation of the bundle after its composition changed, so its
+   * channels and its own shop get the number the new composition allows now,
+   * not at the next component stock change (which can be days away for a slow
+   * mover). `changeRef` makes the job key unique per change (a definition
+   * version, or a retirement). Best-effort: logs, never throws.
+   */
+  requestRepublish(input: { productId: string; variantId: string; changeRef: string }): Promise<void>;
 }

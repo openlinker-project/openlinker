@@ -1,6 +1,6 @@
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IBundleDefinitionService, IBundleMasterSyncService } from '@openlinker/core/products';
-import type { SyncLockPort } from '@openlinker/core/sync';
+import type { SyncJobQueuePort, SyncLockPort } from '@openlinker/core/sync';
 
 import type { InventoryItem } from '../../../domain/entities/inventory-item.entity';
 import type { InventoryRepositoryPort } from '../../../domain/ports/inventory-repository.port';
@@ -26,6 +26,7 @@ describe('BundleStockWriteBackService', () => {
   let bundles: { get: jest.Mock };
   let bundleMasters: { isNativeBundleInMaster: jest.Mock };
   let syncLock: { acquire: jest.Mock; release: jest.Mock };
+  let jobQueue: { enqueue: jest.Mock };
   let service: BundleStockWriteBackService;
 
   const input = { productId: 'ol_product_set', variantId: 'ol_variant_set', quantity: 93 };
@@ -41,6 +42,7 @@ describe('BundleStockWriteBackService', () => {
     inventoryService = { setInventory: jest.fn().mockResolvedValue(undefined) };
     bundles = { get: jest.fn().mockResolvedValue({ variantId: 'ol_variant_set', components: [], version: 1 }) };
     bundleMasters = { isNativeBundleInMaster: jest.fn().mockResolvedValue(false) };
+    jobQueue = { enqueue: jest.fn().mockResolvedValue('job-1') };
     syncLock = { acquire: jest.fn().mockResolvedValue('t'), release: jest.fn().mockResolvedValue(true) };
     service = new BundleStockWriteBackService(
       { findLiveOwnerPositions: jest.fn(() => Promise.resolve(positions)) } as unknown as InventoryRepositoryPort,
@@ -48,7 +50,8 @@ describe('BundleStockWriteBackService', () => {
       { getCapabilityAdapter: jest.fn().mockResolvedValue(adapter) } as unknown as IIntegrationsService,
       syncLock as unknown as SyncLockPort,
       bundles as unknown as IBundleDefinitionService,
-      bundleMasters as unknown as IBundleMasterSyncService
+      bundleMasters as unknown as IBundleMasterSyncService,
+      jobQueue as unknown as SyncJobQueuePort
     );
   });
 
@@ -114,5 +117,23 @@ describe('BundleStockWriteBackService', () => {
 
     await expect(service.writeBack(input)).resolves.toBe('contended');
     expect(adapter.listInventory).not.toHaveBeenCalled();
+  });
+
+  it('should queue one bundle propagation keyed on the composition change', async () => {
+    await service.requestRepublish({ productId: 'p', variantId: 'v', changeRef: 'v3' });
+
+    expect(jobQueue.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'inventory.propagateToMarketplaces',
+        payload: { productId: 'p', variantId: 'v' },
+        options: { dedupeKey: 'bundle:republish:v:v3' },
+      })
+    );
+  });
+
+  it('should not throw when the queue is down', async () => {
+    jobQueue.enqueue.mockRejectedValue(new Error('redis down'));
+
+    await expect(service.requestRepublish({ productId: 'p', variantId: 'v', changeRef: 'v3' })).resolves.toBeUndefined();
   });
 });

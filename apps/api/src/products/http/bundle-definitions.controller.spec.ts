@@ -23,6 +23,7 @@ describe('BundleDefinitionsController (#3607)', () => {
   const inventoryQuery = { getAvailabilityByVariantIds: jest.fn() };
   const availability = { getPromisableQuantities: jest.fn() };
   const masterSync = { findBundleReadingMaster: jest.fn() };
+  const bundleStock = { requestRepublish: jest.fn() };
   const controller = new BundleDefinitionsController(
     bundles as never,
     inventoryQuery as never,
@@ -30,7 +31,8 @@ describe('BundleDefinitionsController (#3607)', () => {
     products as never,
     orderRecords as never,
     provisioningResume as never,
-    masterSync as never
+    masterSync as never,
+    bundleStock as never
   );
 
   beforeEach(() => {
@@ -122,6 +124,27 @@ describe('BundleDefinitionsController (#3607)', () => {
       components: [{ variantId: 'v-a', quantity: 3 }],
     });
     expect(result.releasedOrders).toBe(2);
+  });
+
+  it('should republish the bundle once per composition change', async () => {
+    bundles.create.mockResolvedValue({ variantId: 'v-set', version: 1, components: [] });
+    bundles.update.mockResolvedValue({ variantId: 'v-set', version: 2, components: [] });
+    provisioningResume.resumeMultipackHeldOrders.mockResolvedValue({ held: 0, enqueued: 0, notResumed: 0 });
+    products.getVariantsByIds.mockResolvedValue([{ id: 'v-set', productId: 'p-set' }]);
+
+    await controller.create({ variantId: 'v-set', components: [{ variantId: 'v-a', quantity: 1 }] });
+    await controller.update('v-set', { components: [{ variantId: 'v-a', quantity: 2 }] });
+
+    expect(bundleStock.requestRepublish).toHaveBeenNthCalledWith(1, {
+      productId: 'p-set',
+      variantId: 'v-set',
+      changeRef: 'v1',
+    });
+    expect(bundleStock.requestRepublish).toHaveBeenNthCalledWith(2, {
+      productId: 'p-set',
+      variantId: 'v-set',
+      changeRef: 'v2',
+    });
   });
 
   it('should not release orders when the create is refused', async () => {

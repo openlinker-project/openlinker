@@ -48,8 +48,10 @@ import {
 } from '@openlinker/core/products';
 import {
   AVAILABILITY_SERVICE_TOKEN,
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
   INVENTORY_QUERY_SERVICE_TOKEN,
   type IAvailabilityService,
+  type IBundleStockWriteBackService,
   type IInventoryQueryService,
 } from '@openlinker/core/inventory';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -130,7 +132,9 @@ export class BundleDefinitionsController {
     @Inject(ORDER_PROVISIONING_RESUME_SERVICE_TOKEN)
     private readonly provisioningResume: IOrderProvisioningResumeService,
     @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
-    private readonly masterSync: IBundleMasterSyncService
+    private readonly masterSync: IBundleMasterSyncService,
+    @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
+    private readonly bundleStock: IBundleStockWriteBackService
   ) {}
 
   /** Name, SKU and gross price per variant, in one batched read (never per row). */
@@ -203,6 +207,7 @@ export class BundleDefinitionsController {
     } catch (error) {
       return mapError(error);
     }
+    await this.republish(created.variantId, `v${created.version}`);
     // #3624: orders held because a multipack had no bundle are sent through
     // ingestion again now, not at their next retry backoff. Never fails the
     // create - the definition is already saved.
@@ -437,7 +442,9 @@ export class BundleDefinitionsController {
   @ApiResponse({ status: 200, type: BundleDefinitionResponseDto })
   async syncFromMaster(@Param('variantId') variantId: string): Promise<BundleDefinitionResponseDto> {
     try {
-      return toDto(await this.masterSync.syncFromMaster(variantId));
+      const synced = await this.masterSync.syncFromMaster(variantId);
+      await this.republish(variantId, `v${synced.version}`);
+      return toDto(synced);
     } catch (error) {
       return mapError(error);
     }
@@ -455,7 +462,9 @@ export class BundleDefinitionsController {
     @Body() body: UpdateBundleDefinitionRequestDto
   ): Promise<BundleDefinitionResponseDto> {
     try {
-      return toDto(await this.bundles.update(variantId, body.components));
+      const updated = await this.bundles.update(variantId, body.components);
+      await this.republish(variantId, `v${updated.version}`);
+      return toDto(updated);
     } catch (error) {
       return mapError(error);
     }
@@ -472,5 +481,17 @@ export class BundleDefinitionsController {
     } catch (error) {
       mapError(error);
     }
+    await this.republish(variantId, `retired:${Date.now()}`);
+  }
+
+  /**
+   * A composition change moves the number the bundle may be sold at. Without
+   * this its channels and its own shop keep the old number until a component's
+   * stock happens to change. Best-effort: the write is already saved.
+   */
+  private async republish(variantId: string, changeRef: string): Promise<void> {
+    const [variant] = await this.products.getVariantsByIds([variantId]).catch(() => []);
+    if (variant === undefined) return;
+    await this.bundleStock.requestRepublish({ productId: variant.productId, variantId, changeRef });
   }
 }
