@@ -31,7 +31,7 @@ export class BuyerMessageThreadRepository implements BuyerMessageThreadRepositor
 
   async upsertFromSource(i: BuyerThreadRecordInput): Promise<BuyerThreadRecord> {
     // A thread the operator opened after its last message stays read whatever the channel says.
-    const rows: BuyerMessageThreadOrmEntity[] = await this.orm.query(
+    const rows = (await this.orm.query(
       `INSERT INTO "buyer_message_threads" (
          "connectionId","externalThreadId","kind","internalOrderId","externalOrderId","offerExternalId","offerTitle",
          "subject","buyerLabel","lastMessageAt","lastMessageAuthor","lastMessagePreview","unread","claimStatus",
@@ -75,8 +75,8 @@ export class BuyerMessageThreadRepository implements BuyerMessageThreadRepositor
         i.closed,
         i.channelUrl,
       ]
-    );
-    return this.toDomain(rows[0]!);
+    )) as BuyerMessageThreadOrmEntity[];
+    return this.toDomain(rows[0]);
   }
 
   async findById(id: string): Promise<BuyerThreadRecord | null> {

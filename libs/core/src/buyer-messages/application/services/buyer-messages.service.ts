@@ -53,7 +53,7 @@ import {
   BuyerMessageThreadNotFoundError,
   BuyerMessagesAccessMissingError,
 } from '../../domain/exceptions/buyer-message-refused.error';
-import type { BuyerMessageThreadRepositoryPort } from '../../domain/ports/buyer-message-thread-repository.port';
+import { BuyerMessageThreadRepositoryPort } from '../../domain/ports/buyer-message-thread-repository.port';
 import type {
   BuyerContactCapabilities,
   BuyerInboxPage,
