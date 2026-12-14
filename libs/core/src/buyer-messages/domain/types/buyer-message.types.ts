@@ -124,6 +124,17 @@ export interface BuyerReplyResult {
   externalMessageId: string | null;
   /** The channel's instant; null when it reports none. */
   sentAt: string | null;
+  /**
+   * False when the channel saved the reply but did not email the buyer, so the
+   * buyer sees it only in their account. Absent when the channel does not say.
+   */
+  buyerEmailed?: boolean;
+}
+
+/** A sent reply and whether the channel emailed it to the buyer (null: the channel does not say). */
+export interface BuyerReplyOutcome {
+  thread: BuyerThreadRecord;
+  buyerEmailed: boolean | null;
 }
 
 /** One message type a channel allows for one order (Amazon `getMessagingActionsForOrder`). */

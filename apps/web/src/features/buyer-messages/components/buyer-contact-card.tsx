@@ -223,6 +223,12 @@ function Composer({
             })}
       </p>
     );
+  } else if (reply.data?.buyerEmailed === false && text === '' && files.length === 0) {
+    foot = (
+      <p className="bm-warning" role="status">
+        {interpolate(copy.buyerNotEmailed, { channel })}
+      </p>
+    );
   } else if (!canWrite) {
     foot = <p className="bm-quiet bm-small">{copy.viewer}</p>;
   } else {

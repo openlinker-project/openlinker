@@ -7,12 +7,12 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { buyerMessagesQueryKeys } from '../api/buyer-messages.query-keys';
-import type { BuyerThread } from '../api/buyer-messages.types';
+import type { BuyerReplyResponse } from '../api/buyer-messages.types';
 
 export function useReplyToBuyerMutation(
   threadId: string,
   internalOrderId: string | null
-): UseMutationResult<BuyerThread, Error, { text: string; files: File[] }> {
+): UseMutationResult<BuyerReplyResponse, Error, { text: string; files: File[] }> {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({

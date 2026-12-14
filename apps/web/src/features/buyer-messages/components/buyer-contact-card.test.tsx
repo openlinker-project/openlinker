@@ -120,6 +120,16 @@ describe('BuyerContactCard (#3609)', () => {
     );
   });
 
+  it('should say the buyer got no email when the channel saved the reply without mailing it', async () => {
+    const reply = vi.fn().mockResolvedValue({ ...thread, buyerEmailed: false });
+    render(contact({ threads: [thread] }), { reply });
+
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'Tak, dopiszę.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('did not email the buyer');
+  });
+
   it("should keep the text and show the channel's own reason when the reply is refused", async () => {
     const reply = vi
       .fn()

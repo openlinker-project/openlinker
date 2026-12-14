@@ -60,6 +60,7 @@ import type {
   BuyerInboxQuery,
   BuyerPollResult,
   BuyerReplyFile,
+  BuyerReplyOutcome,
   BuyerThreadRecord,
   IncomingBuyerThread,
   OpenedBuyerThread,
@@ -327,7 +328,7 @@ export class BuyerMessagesService implements IBuyerMessagesService {
     threadId: string,
     input: { text: string; files: BuyerReplyFile[] },
     _userId: string
-  ): Promise<BuyerThreadRecord> {
+  ): Promise<BuyerReplyOutcome> {
     const record = await this.requireThread(threadId);
     const adapter = await this.sourceAdapter(record.connectionId);
     if (!adapter || !isBuyerMessageSender(adapter)) {
@@ -348,7 +349,10 @@ export class BuyerMessagesService implements IBuyerMessagesService {
       sent.sentAt ? new Date(sent.sentAt) : new Date()
     );
     if (record.internalOrderId) await this.refreshOrderUnread(record.internalOrderId);
-    return (await this.threads.findById(record.id)) ?? record;
+    return {
+      thread: (await this.threads.findById(record.id)) ?? record,
+      buyerEmailed: sent.buyerEmailed ?? null,
+    };
   }
 
   async sendOrderMessageType(

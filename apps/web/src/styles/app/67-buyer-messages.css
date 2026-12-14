@@ -69,6 +69,12 @@
   line-height: 1.45;
   color: var(--status-error);
 }
+.bm-warning {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--status-warning);
+}
 .bm-limit {
   margin: 0;
   padding: var(--space-2) 10px;

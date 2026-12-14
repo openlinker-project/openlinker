@@ -181,6 +181,7 @@ export class PrestashopBuyerMessaging {
       return {
         externalMessageId: String(result.idCustomerMessage),
         sentAt: result.dateAdd ? prestashopShopTimeToIso(result.dateAdd, await this.timeZone()) : null,
+        buyerEmailed: result.mailSent,
       };
     } catch (error) {
       if (error instanceof BuyerMessageRefusedError) throw error;

@@ -6,6 +6,7 @@
     "badgeNew": "Nowa wiadomość",
     "bodiesNotStored": "Treść pobrana z {channel} przy otwarciu. OpenLinker jej nie zapisuje, bo w tej instalacji zapis danych osobowych jest wyłączony.",
     "buyer": "Kupujący",
+    "buyerNotEmailed": "Odpowiedź jest w {channel}, ale sklep nie wysłał kupującemu maila. Kupujący zobaczy ją po zalogowaniu na swoje konto w sklepie.",
     "checkNow": "Sprawdź teraz",
     "checkQueued": "Sprawdzam",
     "checkedAt": "Sprawdzono o {time}",

@@ -155,9 +155,11 @@ export class BuyerMessagesController {
     @UploadedFiles() files: UploadedFile[] | undefined,
     @CurrentUser() user: AuthenticatedUser
   ): Promise<unknown> {
-    return this.mapErrors(() =>
+    const outcome = await this.mapErrors(() =>
       this.service.reply(threadId, { text: body.text, files: this.toFiles(files) }, user.id)
     );
+    // The thread plus whether the channel emailed the buyer (false: only in their account).
+    return { ...outcome.thread, buyerEmailed: outcome.buyerEmailed };
   }
 
   @Roles('admin', 'operator')

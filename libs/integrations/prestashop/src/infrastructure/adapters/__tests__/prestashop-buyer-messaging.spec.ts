@@ -133,7 +133,26 @@ describe('PrestashopBuyerMessaging', () => {
       idCustomerThread: 7,
       message: 'Jutro',
     });
-    expect(result).toEqual({ externalMessageId: '9', sentAt: '2026-12-02T09:10:00.000Z' });
+    expect(result).toEqual({
+      externalMessageId: '9',
+      sentAt: '2026-12-02T09:10:00.000Z',
+      buyerEmailed: true,
+    });
+  });
+
+  it('should report that the buyer was not emailed when the shop saved the reply but sent no mail', async () => {
+    const replies: PrestashopBuyerReplyPort = {
+      postBuyerMessage: jest
+        .fn()
+        .mockResolvedValue({ idCustomerMessage: 10, dateAdd: null, mailSent: false }),
+    };
+    const result = await new PrestashopBuyerMessaging('c1', client(), replies).replyToBuyer({
+      externalThreadId: '7',
+      kind: 'conversation',
+      text: 'Jutro',
+      files: [],
+    });
+    expect(result.buyerEmailed).toBe(false);
   });
 
   it('should refuse a reply when the module is older than 1.12.0', async () => {

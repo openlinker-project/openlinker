@@ -8,7 +8,7 @@ import type {
   BuyerContactCapabilities,
   BuyerInboxPage,
   BuyerInboxParams,
-  BuyerThread,
+  BuyerReplyResponse,
   OpenedBuyerThread,
   OrderBuyerContact,
 } from './buyer-messages.types';
@@ -18,7 +18,7 @@ export interface BuyerMessagesApi {
   connections: () => Promise<BuyerContactCapabilities[]>;
   orderContact: (internalOrderId: string) => Promise<OrderBuyerContact>;
   openThread: (threadId: string) => Promise<OpenedBuyerThread>;
-  reply: (threadId: string, input: { text: string; files: File[] }) => Promise<BuyerThread>;
+  reply: (threadId: string, input: { text: string; files: File[] }) => Promise<BuyerReplyResponse>;
   sendMessageType: (
     internalOrderId: string,
     input: {
@@ -52,11 +52,11 @@ export function createBuyerMessagesApi(request: ApiRequest): BuyerMessagesApi {
     openThread(threadId): Promise<OpenedBuyerThread> {
       return request<OpenedBuyerThread>(`/buyer-messages/threads/${enc(threadId)}`);
     },
-    reply(threadId, input): Promise<BuyerThread> {
+    reply(threadId, input): Promise<BuyerReplyResponse> {
       const body = new FormData();
       body.set('text', input.text);
       for (const f of input.files) body.append('files', f, f.name);
-      return request<BuyerThread>(`/buyer-messages/threads/${enc(threadId)}/reply`, {
+      return request<BuyerReplyResponse>(`/buyer-messages/threads/${enc(threadId)}/reply`, {
         method: 'POST',
         body,
       });

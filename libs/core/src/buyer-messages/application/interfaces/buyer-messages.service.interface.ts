@@ -4,12 +4,12 @@
  * @module libs/core/src/buyer-messages/application/interfaces
  */
 import type {
+  BuyerReplyOutcome,
   BuyerContactCapabilities,
   BuyerInboxPage,
   BuyerInboxQuery,
   BuyerPollResult,
   BuyerReplyFile,
-  BuyerThreadRecord,
   OpenedBuyerThread,
   OrderBuyerContact,
 } from '../../domain/types/buyer-message.types';
@@ -33,7 +33,7 @@ export interface IBuyerMessagesService {
     threadId: string,
     input: { text: string; files: BuyerReplyFile[] },
     userId: string
-  ): Promise<BuyerThreadRecord>;
+  ): Promise<BuyerReplyOutcome>;
   sendOrderMessageType(
     internalOrderId: string,
     input: {

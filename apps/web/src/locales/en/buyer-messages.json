@@ -6,6 +6,7 @@
     "badgeNew": "New message",
     "bodiesNotStored": "Fetched from {channel} when opened. OpenLinker does not store it, because storing personal data is off in this installation.",
     "buyer": "Buyer",
+    "buyerNotEmailed": "The reply is in {channel}, but the shop did not email the buyer. The buyer sees it after signing in to their account in the shop.",
     "checkNow": "Check now",
     "checkQueued": "Checking",
     "checkedAt": "Checked at {time}",

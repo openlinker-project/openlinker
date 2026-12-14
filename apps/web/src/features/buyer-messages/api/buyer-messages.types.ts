@@ -117,3 +117,6 @@ export interface BuyerInboxParams {
   limit?: number;
   offset?: number;
 }
+
+/** A sent reply: the thread, and false in `buyerEmailed` when the channel did not email the buyer. */
+export type BuyerReplyResponse = BuyerThread & { buyerEmailed: boolean | null };
