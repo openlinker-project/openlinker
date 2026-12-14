@@ -156,7 +156,11 @@ export class SalesDocumentBatchService implements ISalesDocumentBatchService {
   }
 
   async getQueueSummary(): Promise<SalesDocumentQueueSummary> {
-    const byConnection = await this.runs.countQueueByConnection();
+    const [queued, live] = await Promise.all([this.runs.countQueueByConnection(), this.connections.list()]);
+    // Orders queued for a connection that was archived or deleted can never be issued from
+    // this screen, so they would inflate a number nobody can act on.
+    const liveIds = new Set(live.map((connection) => connection.id));
+    const byConnection = queued.filter((row) => liveIds.has(row.connectionId));
     return {
       waiting: byConnection.reduce((sum, row) => sum + row.waiting, 0),
       byConnection,

@@ -28,7 +28,7 @@ export class SalesDocumentQueueSummaryController {
 
   @Get('queue-summary')
   @Roles('admin', 'operator', 'viewer')
-  @ApiOperation({ summary: 'Documents waiting for a batch run, across every connection' })
+  @ApiOperation({ summary: 'Documents waiting for a batch run, across every live (non-archived) connection' })
   @ApiResponse({ status: 200, type: SalesDocumentQueueSummaryDto })
   getQueueSummary(): Promise<SalesDocumentQueueSummaryDto> {
     return this.batches.getQueueSummary();

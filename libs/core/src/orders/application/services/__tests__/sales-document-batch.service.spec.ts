@@ -63,7 +63,7 @@ const entry = (orderId: string): SalesDocumentBatchQueueEntry => ({
 
 describe('SalesDocumentBatchService', () => {
   let runs: jest.Mocked<SalesDocumentBatchRunRepositoryPort>;
-  let connections: { get: jest.Mock };
+  let connections: { get: jest.Mock; list: jest.Mock };
   let trigger: { onOrderTransition: jest.Mock };
   let orderRecords: { getOrderRecord: jest.Mock; markSalesDocumentBlock: jest.Mock };
   let views: { getForOrders: jest.Mock };
@@ -89,6 +89,7 @@ describe('SalesDocumentBatchService', () => {
     };
     connections = {
       get: jest.fn().mockResolvedValue({ id: CONNECTION, status: 'active' } as Connection),
+      list: jest.fn().mockResolvedValue([]),
     };
     trigger = { onOrderTransition: jest.fn() };
     orderRecords = {
@@ -429,6 +430,7 @@ describe('SalesDocumentBatchService', () => {
 
   describe('getQueueSummary (#4552)', () => {
     it('should total every connection queue from the one aggregate read', async () => {
+      connections.list.mockResolvedValue([{ id: 'conn-a' }, { id: 'conn-b' }] as Connection[]);
       runs.countQueueByConnection.mockResolvedValue([
         { connectionId: 'conn-b', waiting: 5 },
         { connectionId: 'conn-a', waiting: 2 },
@@ -442,6 +444,19 @@ describe('SalesDocumentBatchService', () => {
         ],
       });
       expect(runs.countQueue).not.toHaveBeenCalled();
+    });
+
+    it('should leave out connections that were archived or deleted', async () => {
+      connections.list.mockResolvedValue([{ id: 'conn-live' }] as Connection[]);
+      runs.countQueueByConnection.mockResolvedValue([
+        { connectionId: 'conn-gone', waiting: 9 },
+        { connectionId: 'conn-live', waiting: 2 },
+      ]);
+
+      await expect(service.getQueueSummary()).resolves.toEqual({
+        waiting: 2,
+        byConnection: [{ connectionId: 'conn-live', waiting: 2 }],
+      });
     });
 
     it('should report zero when nothing is queued', async () => {

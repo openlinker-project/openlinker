@@ -262,6 +262,8 @@ describe('Start page summary reads (#4552, integration)', () => {
     };
 
     it('should sum every connection queue in one read, largest first', async () => {
+      await createTestConnection(harness.getDataSource(), { id: CONNECTION_A, name: 'Queue A' });
+      await createTestConnection(harness.getDataSource(), { id: CONNECTION_B, name: 'Queue B' });
       await queueOrder('ol_order_q1', CONNECTION_A, 'invoice');
       await queueOrder('ol_order_q2', CONNECTION_B, 'invoice');
       await queueOrder('ol_order_q3', CONNECTION_B, 'fiscal-receipt');
@@ -277,6 +279,27 @@ describe('Start page summary reads (#4552, integration)', () => {
           { connectionId: CONNECTION_B, waiting: 2 },
           { connectionId: CONNECTION_A, waiting: 1 },
         ],
+      });
+    });
+
+    it('should leave out a connection that was archived', async () => {
+      await createTestConnection(harness.getDataSource(), { id: CONNECTION_A, name: 'Queue A' });
+      await createTestConnection(harness.getDataSource(), {
+        id: CONNECTION_B,
+        name: 'Queue B',
+        status: 'archived',
+      });
+      await queueOrder('ol_order_q4', CONNECTION_A, 'invoice');
+      await queueOrder('ol_order_q5', CONNECTION_B, 'invoice');
+
+      const summary = await harness
+        .getApp()
+        .get<ISalesDocumentBatchService>(SALES_DOCUMENT_BATCH_SERVICE_TOKEN)
+        .getQueueSummary();
+
+      expect(summary).toEqual({
+        waiting: 1,
+        byConnection: [{ connectionId: CONNECTION_A, waiting: 1 }],
       });
     });
   });
