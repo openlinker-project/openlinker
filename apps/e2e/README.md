@@ -185,6 +185,7 @@ dashboard checkpoints).
 | `lifecycle` | Order-lifecycle idempotency, cross-channel stock propagation + oversell safety, stale-variant pruning (#1574). | Yes (real PS stock; pruning is destructive, opt-in) | No |
 | `access-control` | Demo mode, registration, RBAC, and UI-reflection checks. | Yes - registers real accounts (deleted on teardown) | No |
 | `buyer-data` | Buyer data retention rules (#4289): general settings, new-connection wizard, connection edit. | Yes (turns the global setting on, then off) | No |
+| `catalog-cleanup` | Catalog and orders cleanup (#4566): list toolbar order on every list, Views menu, personal field layout, products Filters panel and publish rule, bundles list, product peek and page, orders status popover and views, Help page, sandbox-free connection chip. Needs `E2E_DATABASE_URL` on a disposable stack. | Yes (seeds a sandbox connection, an offer mapping and two orders, makes one product a bundle; all removed after) | No |
 | `analytics` | `/analytics` mockup-parity: real page vs. the repo-committed mockup, state by state (#2482). | Yes (seeds orders, temporarily flips the reporting currency) | No |
 
 > ⚠️ **Every project except `smoke`/`setup` mutates the stack** (publishes

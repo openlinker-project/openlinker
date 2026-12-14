@@ -24,6 +24,35 @@ export class ProductsListPage {
     await expect(this.page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
   }
 
+  /** `/products/bundles` (#4559): the same list in the bundles scope. */
+  async gotoBundles(): Promise<void> {
+    await this.page.goto('/products/bundles');
+    await expect(this.page.getByRole('heading', { name: 'Bundles', exact: true })).toBeVisible();
+  }
+
+  /** A product row by SKU (falls back to the product id when the SKU is null). */
+  row(skuOrId: string): Locator {
+    return this.page.getByTestId(`stock-list-row-${skuOrId}`);
+  }
+
+  /** The row's "+ Publish" button (#4558): only for a product with no offer on any channel. */
+  publishCta(skuOrId: string): Locator {
+    return this.row(skuOrId).getByRole('button', { name: '+ Publish', exact: true });
+  }
+
+  /** The row's listing pills: one per channel the product has an offer on. */
+  coveragePills(skuOrId: string): Locator {
+    return this.row(skuOrId).locator('.coverage-pill');
+  }
+
+  /** Opens the product peek straight from the URL (`?peek=<productId>`). */
+  async openPeek(productId: string): Promise<Locator> {
+    await this.page.goto(`/products?peek=${encodeURIComponent(productId)}`);
+    const peek = this.page.locator('.product-peek');
+    await expect(peek).toBeVisible();
+    return peek;
+  }
+
   /**
    * The page's own search box (`products-list-page.tsx:855`). Named in full so
    * it can never collide with the publish picker's `aria-label="Search products"`
