@@ -63,6 +63,7 @@
     "replyLabel": "Odpowiedź",
     "retry": "Spróbuj ponownie",
     "returnComment": "Komentarz do zwrotu",
+    "returnFiled": "Zwrot",
     "returnReasons": {
       "deliveryQuality": "Uszkodzony w transporcie",
       "doesNotFit": "Nie pasuje",

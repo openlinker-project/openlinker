@@ -780,7 +780,7 @@ export function BuyerContactCard({
       {(contact.returnComments ?? []).map((c, i) => (
         <div key={`${c.createdAt ?? ''}-${i}`} className="bm-quote">
           <span className="bm-eyebrow">
-            {copy.returnComment}
+            {c.text !== '' ? copy.returnComment : copy.returnFiled}
             {c.reason ? ` · ${(copy.returnReasons as Record<string, string>)[c.reason] ?? c.reason}` : ''}
           </span>
           {c.text !== '' && <p lang="und">{c.text}</p>}

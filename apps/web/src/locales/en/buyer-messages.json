@@ -63,6 +63,7 @@
     "replyLabel": "Reply",
     "retry": "Try again",
     "returnComment": "Return comment",
+    "returnFiled": "Return",
     "returnReasons": {
       "deliveryQuality": "Damaged in transport",
       "doesNotFit": "Does not fit",
