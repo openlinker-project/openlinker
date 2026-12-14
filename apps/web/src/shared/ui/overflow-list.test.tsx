@@ -38,7 +38,7 @@ describe('OverflowChips', () => {
 describe('CollapsibleList', () => {
   it('should show the item count in the summary', () => {
     renderWithProviders(<CollapsibleList title="Connections" items={items(4)} />);
-    expect(screen.getByText('Connections').closest('summary')).toHaveTextContent('4');
+    expect(screen.getByText('Connections').closest('button')).toHaveTextContent('4');
   });
 
   it('should offer search only past the shared threshold', () => {

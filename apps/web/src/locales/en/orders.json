@@ -702,6 +702,34 @@
     "title": "Awaiting mapping"
   },
   "generateLabelForm": {
+    "additional": {
+      "buyAnyway": "Buy the new one anyway",
+      "buyAnywayBody": "You can buy the new label anyway. The old one stays with the carrier and is marked replaced; cancel it in the carrier's panel if needed.",
+      "carrierLabel": "Carrier",
+      "carrierPointHint": "The parcel goes to a pickup point, so only connections of the same network are listed.",
+      "carrierSame": "{name} (same as label {number})",
+      "heading": "Add another label",
+      "oldCancelled": "The old label {number} is already cancelled and its replacement was not bought. Try again: the old label is not cancelled twice.",
+      "reasonLabel": "What this label is for",
+      "reasons": {
+        "replacement": "Replacement",
+        "second-parcel": "Second parcel"
+      },
+      "refused": {
+        "connection-not-a-carrier": "The selected connection does not issue labels.",
+        "no-existing-label": "The order has no label yet. Use “Generate label”.",
+        "replaced-label-not-found": "This label can no longer be replaced: it is cancelled or delivered.",
+        "replacement-not-supported": "This carrier does not let OpenLinker cancel labels."
+      },
+      "replaceTargetLabel": "Label to replace",
+      "replaceTargetOption": "{number} ({status})",
+      "replacementNote": "The old label is cancelled at the carrier first, then a new one is generated. If the carrier refuses, you are asked whether to buy the new one anyway.",
+      "retryReplacementNote": "Label {number} is already cancelled at the carrier, but its replacement was not bought. Only the new label is generated now.",
+      "secondParcelNote": "The new parcel ships next to the first one. Label {number} stays as it is, and the sales channel keeps its number.",
+      "submitReplace": "Cancel old and generate new",
+      "submitRetryReplace": "Generate replacement",
+      "submitSecond": "Generate label"
+    },
     "cancel": "Cancel",
     "cod": {
       "amountAria": "COD amount to collect",
@@ -1664,6 +1692,7 @@
       "label": "Next step",
       "onHold": "On hold: {reason}",
       "open": "Open {tab}",
+      "productsUnmatched": "A product in this order is not matched",
       "readyToShip": "Ready to ship",
       "shipByOverdue": "The ship-by date has passed",
       "shipmentFailed": "The shipment failed",
@@ -1671,6 +1700,7 @@
         "document-blocked": "Document needs attention",
         "failed-destinations": "Destination failed",
         "on-hold": "On hold",
+        "products-unmatched": "Product not matched",
         "ready-to-ship": "Ready to ship",
         "ship-by-overdue": "Past ship-by date",
         "shipment-failed": "Shipment failed"
@@ -2374,6 +2404,7 @@
       "conflictDetail": "shop {shopRate}, channel {channelRate}",
       "fromBackfill": "estimated from catalogue",
       "fromChannel": "from the channel",
+      "fromOperator": "picked by an operator",
       "fromShop": "from the shop",
       "missing": "No tax rate",
       "missingHint": "set it in the shop",
@@ -2537,6 +2568,19 @@
       "payment": "Payment",
       "pickupPoint": "Pickup point",
       "tracking": "Tracking"
+    },
+    "labels": {
+      "addButton": "Add another label",
+      "addPrompt": "Second parcel or a replacement?",
+      "download": "PDF",
+      "downloadAria": "Download label {number}",
+      "downloadFailed": "Could not download the label file",
+      "first": "First parcel",
+      "listTitle": "Labels of this order",
+      "replacedBy": "Replaced by {number}",
+      "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
+      "replacement": "Replacement for {number}",
+      "secondParcel": "Second parcel · number kept in OpenLinker only"
     },
     "loadError": {
       "retry": "Retry",
@@ -3294,24 +3338,49 @@
     "trackOn": "Track shipment on {carrier} (opens in new tab)"
   },
   "shippingNotice": {
+    "fineAwaitingHandover": "The courier already has the parcel and the carrier has not reported it? Click \"Mark dispatched\".",
     "fineMirrorRejected": "The shop did not accept the shipping notice. The parcel is packed. Change the status in the shop by hand.",
     "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
     "leadAfter": "The shipping notice is being sent. No action needed.",
+    "leadAwaitingHandover": "Each channel gets the tracking number at the moment set in its own settings. A channel set to \"when the parcel is handed over\" gets it once the parcel is posted.",
     "leadBefore": "When the box closes, a shipping notice goes automatically to:",
+    "leadMirrorRejected": "The shop did not accept the shipping notice. The parcel is fine.",
+    "leadSourceRejected": "The sales channel did not accept the shipping notice. The parcel is fine.",
     "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
+    "pickOtherStatus": "Choose another status",
+    "retry": {
+      "automatic": "OpenLinker also retries on its own when it syncs the shipment, for about a day after the first refusal.",
+      "body": "Fix the cause in the sales channel or change the status there by hand, then send the number again.",
+      "bodyAccess": "The most common cause: the API user has no permission to manage orders. Check it in the sales channel, then send the number again.",
+      "checkConnection": "Check the connection",
+      "head": "The sales channel did not accept the shipping notice.",
+      "headAccess": "The sales channel refused access ({status}).",
+      "headAccessStill": "The sales channel still refuses access ({status}).",
+      "headStill": "The sales channel still does not accept the shipping notice.",
+      "nothingOwed": "There is no number to send again. If the parcel has not been handed over yet, dispatch it in the Label card.",
+      "requestError": "Could not ask for the resend. Try again.",
+      "response": "Channel response",
+      "send": "Send the number again",
+      "sending": "Sending…",
+      "stillAt": "The attempt at {time} got the same answer.",
+      "viewer": "An administrator or operator can send it again."
+    },
     "roleMirror": "status \"Shipped\" on the order copy in the shop",
     "roleSource": "status \"Shipped\", with the tracking number if there is a label",
     "states": {
+      "awaiting-handover": "waiting for the parcel to be posted",
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",
       "retry": "could not reach it · retries automatically",
       "stale": "no answer recorded · status unknown",
+      "statusNotChanged": "number in, status unchanged",
       "unsupported": "does not accept shipping notices"
     },
     "title": "Shipping notice",
     "warnings": {
       "carrier-not-mapped": "The tracking number is on the order, but with no carrier and no tracking link, because this delivery method has no carrier mapped. Map it in the connection's mappings.",
+      "status-not-changed": "The channel got the tracking number but did not change the status. The chosen status may have been deleted in the shop.",
       "tracking-not-recorded": "The status changed, but the order has nowhere to keep the tracking number. Enter it in the shop by hand."
     }
   },
@@ -3384,5 +3453,52 @@
       "one": "Short stock on {n} item",
       "other": "Short stock on {n} items"
     }
+  },
+  "unmatched": {
+    "cancel": "Cancel",
+    "channelFallback": "the sales channel",
+    "lineBadge": "Not matched",
+    "lineBadgeAccepted": "No catalogue product",
+    "lineMatch": "Match product",
+    "match": {
+      "chosen": "Chosen:",
+      "description": "{channel}, offer {offer}",
+      "descriptionNoOffer": "Pick a catalogue product for this line.",
+      "done": "Checking the order. The page refreshes by itself.",
+      "doneOthers": {
+        "one": "Checking this order and {n} other from this offer. The page refreshes by itself.",
+        "other": "Checking this order and {n} others from this offer. The page refreshes by itself."
+      },
+      "doneTitle": "Product matched",
+      "note": "OpenLinker remembers this for the offer: later orders from it go straight to this product. Orders waiting on this offer are checked right after you save.",
+      "searchLabel": "Search the catalogue",
+      "searchPlaceholder": "Name, SKU or EAN",
+      "submit": "Match and check",
+      "submitting": "Saving…",
+      "title": "Match the offer to a product"
+    },
+    "process": {
+      "description": "The line stays as {channel} sent it. No match is needed.",
+      "done": "Checking the order. The page refreshes by itself.",
+      "doneTitle": "Order processed without a product",
+      "effectDocument": "The sales document uses the name, price and VAT rate shown here.",
+      "effectShop": "The order does not go to a shop that does not have this product.",
+      "effectShopMixed": "The destination shop reports an error: it does not take an order with a line missing.",
+      "effectStock": "Stock does not change.",
+      "effectUndo": "You can undo this until the document exists.",
+      "lineMeta": "Offer {offer} · {quantity} pcs",
+      "lineMetaNoOffer": "{quantity} pcs",
+      "rateExempt": "exempt (zw)",
+      "rateFromChannel": "From the {channel} order.",
+      "rateLabel": "VAT rate",
+      "rateMissing": "{channel} reported no rate for this line. Pick the one you sell this product at.",
+      "ratePlaceholder": "Pick a rate",
+      "submit": "Process order",
+      "submitting": "Saving…",
+      "title": "Process without a catalogue product?"
+    },
+    "processWithout": "Process without product",
+    "undoDone": "The order is waiting for a product match again. The page refreshes by itself.",
+    "undoDoneTitle": "Decision undone"
   }
 }

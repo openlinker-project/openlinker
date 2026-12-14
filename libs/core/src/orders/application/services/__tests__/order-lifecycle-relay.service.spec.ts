@@ -513,9 +513,24 @@ describe('OrderLifecycleRelayService', () => {
       });
 
       expect(notice.markPending).toHaveBeenCalledWith('ol_order_1', ['ps-conn']);
-      expect(notice.recordResults).toHaveBeenCalledWith('ol_order_1', [
-        expect.objectContaining({ connectionId: 'ps-conn', outcome: 'applied' }),
-      ]);
+      expect(notice.recordResults).toHaveBeenCalledWith(
+        'ol_order_1',
+        [expect.objectContaining({ connectionId: 'ps-conn', outcome: 'applied' })],
+        { withoutTracking: true }
+      );
+    });
+
+    it('should not flag the notice as without tracking when it carried a number (#4465)', async () => {
+      await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        recordShippingNotice: true,
+        event: { type: 'dispatched', trackingNumber: 'WB-1' },
+      });
+
+      expect(notice.recordResults).toHaveBeenCalledWith('ol_order_1', expect.any(Array), {
+        withoutTracking: false,
+      });
     });
 
     it('should record nothing without the flag', async () => {
