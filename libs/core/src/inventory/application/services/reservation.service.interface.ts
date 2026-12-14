@@ -148,4 +148,17 @@ export interface IReservationService {
    * `atpEffect` and `expiresAt` are carried over untouched.
    */
   narrowForOrder(input: NarrowForOrderInput): Promise<NarrowForOrderResult>;
+
+  /**
+   * Make an order's held reservations count against available-to-promise
+   * because OpenLinker now executes it (#4463): `diagnostic` -> `published`,
+   * never the other way. Returns how many holds changed, and the order lines
+   * that hold anything at all, so a caller reserves only the lines that do not:
+   * a line already held on a position that has since gone stale would
+   * otherwise get a second hold on its live position. See
+   * `ReservationRepositoryPort.promoteHeldToPublished`.
+   */
+  promoteToPublishedForOrder(
+    orderRecordId: string
+  ): Promise<{ promoted: number; heldOrderLineIds: readonly string[] }>;
 }
