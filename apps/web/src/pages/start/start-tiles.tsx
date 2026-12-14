@@ -23,13 +23,21 @@ import type { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
 import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
-import { cumulativeRevenue, localDay, seriesTotal, utcDaysCovering, type CumulativeSeries } from './start-page.lib';
+import {
+  capitalize,
+  cumulativeRevenue,
+  localDay,
+  revenueUntil,
+  seriesTotal,
+  utcDaysCovering,
+  type CumulativeSeries,
+} from './start-page.lib';
 import { liveConnections, StartTile, tileState } from './start-tile';
 
 type TrustQuery = ReturnType<typeof useAnalyticsTrustQuery>;
 type JobsQuery = ReturnType<typeof useSyncJobsQuery>;
 type ListingsCountQuery = ReturnType<typeof useListingsCountQuery>;
-type ConnectionsQuery = { data?: Connection[]; isError: boolean; isPending: boolean; refetch: () => unknown };
+type ConnectionsQuery = { data?: Connection[]; isError: boolean; isPending: boolean; error?: unknown; refetch: () => unknown };
 
 /* ---------- Połączenia i synchronizacja ---------- */
 
@@ -105,18 +113,35 @@ export function ConnectionsTile({ trust, deadJobs }: { trust: TrustQuery; deadJo
 const CHART_WIDTH = 320;
 const CHART_HEIGHT = 96;
 
-function SalesChart({ today, lastWeek, label }: { today: CumulativeSeries; lastWeek: CumulativeSeries; label: string }): ReactElement {
+interface SalesChartProps {
+  today: CumulativeSeries;
+  lastWeek: CumulativeSeries;
+  /** Hours since local midnight, where today's line ends. */
+  nowHour: number;
+  label: string;
+}
+
+/** `points[i]` is the total at the END of hour i, so it sits at `x(i + 1)` after a zero at midnight; today ends at now. */
+function SalesChart({ today, lastWeek, nowHour, label }: SalesChartProps): ReactElement {
   const max = Math.max(seriesTotal(lastWeek), seriesTotal(today), 1);
-  const span = Math.max(today.hours, lastWeek.hours) - 1;
-  const x = (i: number): number => (i / span) * CHART_WIDTH;
+  const span = Math.max(today.hours, lastWeek.hours);
+  const x = (hour: number): number => (hour / span) * CHART_WIDTH;
   const y = (v: number): number => CHART_HEIGHT - 4 - (v / max) * (CHART_HEIGHT - 12);
-  const line = (points: number[]): string => points.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const last = today.points.length - 1;
+  const coords = (points: number[], endAt?: number): Array<[number, number]> => [
+    [x(0), y(0)],
+    ...points.map((v, i): [number, number] => [
+      x(endAt !== undefined && i === points.length - 1 ? Math.min(i + 1, endAt) : i + 1),
+      y(v),
+    ]),
+  ];
+  const line = (pairs: Array<[number, number]>): string => pairs.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+  const todayCoords = coords(today.points, nowHour);
+  const dot = today.points.length > 0 ? todayCoords[todayCoords.length - 1] : null;
   return (
     <svg className="start-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="img" aria-label={label}>
-      <polyline className="start-chart__last" points={line(lastWeek.points)} />
-      <polyline className="start-chart__today" points={line(today.points)} />
-      {last >= 0 ? <circle className="start-chart__now" cx={x(last)} cy={y(today.points[last])} r="3.5" /> : null}
+      <polyline className="start-chart__last" points={line(coords(lastWeek.points))} />
+      <polyline className="start-chart__today" points={line(todayCoords)} />
+      {dot ? <circle className="start-chart__now" cx={dot[0]} cy={dot[1]} r="3.5" /> : null}
     </svg>
   );
 }
@@ -125,21 +150,23 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
   const copy = useMessages('start').sales;
   const format = useFormat();
   const { bcp47 } = useLocale();
-  const today = useMemo(() => localDay(now), [now]);
-  const weekAgo = useMemo(() => localDay(now, 7), [now]);
+  const dayStart = localDay(now).start.getTime();
+  const today = useMemo(() => localDay(new Date(dayStart)), [dayStart]);
+  const weekAgo = useMemo(() => localDay(new Date(dayStart), 7), [dayStart]);
   const todayQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(today), granularity: 'hour' });
   const weekAgoQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(weekAgo), granularity: 'hour' });
 
   const todaySeries = cumulativeRevenue(todayQuery.data?.headline.hourlyTrend ?? [], today, now);
   const weekAgoSeries = cumulativeRevenue(weekAgoQuery.data?.headline.hourlyTrend ?? [], weekAgo);
-  const atThisTime = cumulativeRevenue(
+  const elapsedMs = now.getTime() - today.start.getTime();
+  const atThisTime = revenueUntil(
     weekAgoQuery.data?.headline.hourlyTrend ?? [],
     weekAgo,
-    new Date(weekAgo.start.getTime() + (now.getTime() - today.start.getTime())),
+    new Date(weekAgo.start.getTime() + elapsedMs),
   );
   const currency = todayQuery.data?.headline.currency ?? weekAgoQuery.data?.headline.currency ?? undefined;
   const todayAmount = format.money(seriesTotal(todaySeries), currency);
-  const lastWeekAmount = format.money(seriesTotal(atThisTime), currency);
+  const lastWeekAmount = format.money(atThisTime, currency);
   const weekday = now.toLocaleDateString(bcp47, { weekday: 'long' });
 
   return (
@@ -162,6 +189,7 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
         <SalesChart
           today={todaySeries}
           lastWeek={weekAgoSeries}
+          nowHour={elapsedMs / 3_600_000}
           label={interpolate(copy.chartLabel, {
             today: todayAmount,
             time: format.time(now.toISOString()),
@@ -175,7 +203,7 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
           </span>
           <span>
             <i className="start-legend__last" />
-            {interpolate(copy.legendLastWeek, { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1) })}
+            {interpolate(copy.legendLastWeek, { weekday: capitalize(weekday) })}
           </span>
         </div>
       </div>
@@ -184,6 +212,8 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
 }
 
 /* ---------- Katalog i oferty ---------- */
+
+const ACTIVE_ONLY = { lifecycle: 'Active' } as const;
 
 export function CatalogTile({ listings, connections }: { listings: ListingsCountQuery; connections: ConnectionsQuery }): ReactElement {
   const copy = useMessages('start').catalog;
@@ -199,12 +229,13 @@ export function CatalogTile({ listings, connections }: { listings: ListingsCount
         .map((c) => c.id),
     [connections.data],
   );
-  const channelCounts = useListingChannelCounts({}, channelIds);
+  const channelCounts = useListingChannelCounts(ACTIVE_ONLY, channelIds);
   const counts = [...channelCounts.values()];
   // A channel count still loading or failed leaves the number of channels unknown, so it is left out rather than guessed.
   const channels = connections.data && counts.every((n) => n !== undefined) ? counts.filter((n) => (n ?? 0) > 0).length : null;
 
-  const total = listings.data?.total ?? 0;
+  // Live offers only: an ended, draft or unsynced offer is not on sale in a channel.
+  const total = listings.data?.lifecycleCounts?.Active ?? 0;
   const invalid = listings.data?.lifecycleCounts?.Invalid ?? 0;
   const activePromotions = (promotions.data ?? []).filter((p) => p.status === 'active').length;
   const queries = [listings, products, bundles, promotions];

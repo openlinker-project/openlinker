@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../shared/api/api-error';
 import { PermissionValues } from '../../shared/auth/session.types';
@@ -9,7 +9,7 @@ import {
   createMockApiClient,
   renderWithProviders,
 } from '../../test/test-utils';
-import { cumulativeRevenue, localDay } from './start-page.lib';
+import { cumulativeRevenue, localDay, revenueUntil } from './start-page.lib';
 import { StartPage } from './start-page';
 
 type Overrides = Parameters<typeof createMockApiClient>[0];
@@ -119,7 +119,96 @@ describe('StartPage', () => {
     expect(within(catalog).queryByText(/^0/)).not.toBeInTheDocument();
 
     await userEvent.click(within(catalog).getByRole('button', { name: 'Try again' }));
+    // The retry button unmounts; focus stays in the tile on its heading link.
+    expect(within(catalog).getByRole('link', { name: 'Catalogue and offers' })).toHaveFocus();
     expect(await within(catalog).findByRole('link', { name: '40 products' })).toBeInTheDocument();
+  });
+
+  it('should show a 403 as a fact about the role, with no retry', async () => {
+    renderWithProviders(<StartPage />, {
+      apiClient: client({ products: { count: vi.fn().mockRejectedValue(new ApiError('no', 403, null)) } } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const catalog = (await screen.findByRole('link', { name: 'Catalogue and offers' })).closest('section');
+    if (!catalog) throw new Error('catalogue tile missing');
+    expect(await within(catalog).findByText('Your role cannot see this.')).toBeInTheDocument();
+    expect(within(catalog).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('should show a retry and no zero when the orders read fails, and keep the summary to the date', async () => {
+    renderWithProviders(<StartPage />, {
+      apiClient: client({
+        orders: { pipelineSummary: vi.fn().mockRejectedValue(new ApiError('boom', 500, null)) },
+      } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const orders = (await screen.findByRole('link', { name: "Today's orders" })).closest('section');
+    if (!orders) throw new Error('orders tile missing');
+    expect(await within(orders).findByText('Could not load this.')).toBeInTheDocument();
+    expect(within(orders).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(within(orders).queryByText(/^0$/)).not.toBeInTheDocument();
+    expect(within(orders).queryByText(/orders? by/)).not.toBeInTheDocument();
+    // Every other read answered, but "nothing is waiting" from a failed read would be false.
+    await screen.findByText('All passed');
+    expect(screen.queryByText(/Nothing is waiting|to do/)).not.toBeInTheDocument();
+  });
+
+  it('should show a skeleton while the orders read is loading', async () => {
+    renderWithProviders(<StartPage />, {
+      apiClient: client({ orders: { pipelineSummary: vi.fn(() => new Promise(() => undefined)) } } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    const orders = (await screen.findByRole('link', { name: "Today's orders" })).closest('section');
+    if (!orders) throw new Error('orders tile missing');
+    expect(orders).toHaveAttribute('aria-busy', 'true');
+    expect(within(orders).getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    expect(within(orders).queryByText(/^0$/)).not.toBeInTheDocument();
+  });
+
+  it('should send "To pack" to the orders list and hide Pack when OMS routing is off', async () => {
+    const routingOff = { rows: [{ question: 'sourcing', state: 'default' }], attention: {}, presets: [], applied: null };
+    renderWithProviders(<StartPage />, {
+      apiClient: client({
+        ...busyOverrides(),
+        fulfillmentAuthority: { getStatus: vi.fn().mockResolvedValue(routingOff) },
+      } as Overrides),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    await waitFor(() => expect(screen.getByText('To pack').closest('a')).toHaveAttribute('href', '/orders'));
+    expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
+  });
+
+  it('should move the "by" time and roll the day over at midnight on a page left open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-14T23:58:30Z') });
+    const apiClient = client(busyOverrides());
+    renderWithProviders(<StartPage />, { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() });
+
+    const label = await screen.findByText(/92 orders by/);
+    const before = label.textContent;
+    expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
+      from: '2026-12-14T00:00:00.000Z',
+      to: '2026-12-15T00:00:00.000Z',
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText(/92 orders by/).textContent).not.toBe(before);
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    await waitFor(() =>
+      expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
+        from: '2026-12-15T00:00:00.000Z',
+        to: '2026-12-16T00:00:00.000Z',
+      }),
+    );
+    expect(apiClient.analytics.getSales).toHaveBeenCalledWith(expect.objectContaining({ from: '2026-12-15', to: '2026-12-15' }));
   });
 
   it('should replace the page with the first steps on a new install', async () => {
@@ -153,6 +242,63 @@ describe('StartPage', () => {
     expect(screen.queryByRole('link', { name: 'Automations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in again' })).not.toBeInTheDocument();
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('StartPage in Europe/Warsaw', () => {
+  const originalTz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'Europe/Warsaw';
+  });
+  afterAll(() => {
+    process.env.TZ = originalTz;
+  });
+
+  async function windowsAt(instant: string): Promise<ReturnType<typeof createMockApiClient>> {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(instant) });
+    const apiClient = client();
+    renderWithProviders(<StartPage />, { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() });
+    await waitFor(() => expect(apiClient.orders.pipelineSummary).toHaveBeenCalled());
+    await waitFor(() => expect(apiClient.analytics.getSales).toHaveBeenCalledTimes(2));
+    return apiClient;
+  }
+
+  it('should send the local day, not the UTC day, to the pipeline and sales reads', async () => {
+    const apiClient = await windowsAt('2026-12-14T09:00:00Z');
+    expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
+      from: '2026-12-13T23:00:00.000Z',
+      to: '2026-12-14T23:00:00.000Z',
+    });
+    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-12-13', to: '2026-12-14', granularity: 'hour' });
+    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-12-06', to: '2026-12-07', granularity: 'hour' });
+  });
+
+  it('should send a 23-hour window on the spring clock change', async () => {
+    const apiClient = await windowsAt('2026-03-29T10:00:00Z');
+    expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
+      from: '2026-03-28T23:00:00.000Z',
+      to: '2026-03-29T22:00:00.000Z',
+    });
+    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-03-28', to: '2026-03-29', granularity: 'hour' });
+    expect(cumulativeRevenue([], localDay(new Date())).hours).toBe(23);
+  });
+});
+
+describe('revenueUntil', () => {
+  it('should prorate the hour that holds the cut-off, so last week does not get the rest of that hour', () => {
+    const day = localDay(new Date(2026, 11, 7, 12));
+    const hour = (h: number): string => new Date(day.start.getTime() + h * 3_600_000).toISOString();
+    const trend = [
+      { hour: hour(1), revenue: 100, orderCount: 1 },
+      { hour: hour(13), revenue: 120, orderCount: 1 },
+      { hour: hour(14), revenue: 500, orderCount: 1 },
+    ];
+    expect(revenueUntil(trend, day, new Date(day.start.getTime() + 13.25 * 3_600_000))).toBeCloseTo(130);
+    expect(revenueUntil(trend, day, day.end)).toBe(720);
   });
 });
 

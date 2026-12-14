@@ -22,12 +22,12 @@
       "other": "{n} offers with an error"
     },
     "offers": {
-      "one": "offer",
-      "other": "offers"
+      "one": "active offer",
+      "other": "active offers"
     },
     "offersIn": {
-      "one": "offer {channels}",
-      "other": "offers {channels}"
+      "one": "active offer {channels}",
+      "other": "active offers {channels}"
     },
     "products": {
       "one": "{n} product",
@@ -140,6 +140,7 @@
     "title": "First steps"
   },
   "tile": {
+    "denied": "Your role cannot see this.",
     "error": "Could not load this.",
     "loading": "Loading",
     "retry": "Try again"

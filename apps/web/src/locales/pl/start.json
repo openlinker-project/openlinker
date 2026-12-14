@@ -30,16 +30,16 @@
       "other": "{n} oferty z błędem"
     },
     "offers": {
-      "few": "oferty",
-      "many": "ofert",
-      "one": "oferta",
-      "other": "oferty"
+      "few": "aktywne oferty",
+      "many": "aktywnych ofert",
+      "one": "aktywna oferta",
+      "other": "aktywnej oferty"
     },
     "offersIn": {
-      "few": "oferty {channels}",
-      "many": "ofert {channels}",
-      "one": "oferta {channels}",
-      "other": "oferty {channels}"
+      "few": "aktywne oferty {channels}",
+      "many": "aktywnych ofert {channels}",
+      "one": "aktywna oferta {channels}",
+      "other": "aktywnej oferty {channels}"
     },
     "products": {
       "few": "{n} produkty",
@@ -170,6 +170,7 @@
     "title": "Pierwsze kroki"
   },
   "tile": {
+    "denied": "Twoja rola nie widzi tych danych.",
     "error": "Nie udało się wczytać.",
     "loading": "Wczytywanie",
     "retry": "Spróbuj ponownie"

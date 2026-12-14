@@ -523,7 +523,7 @@ function useScenes(): { scenes: Record<SceneKey, Scene>; nav: NavGroup[]; copy: 
     const scenes: Record<SceneKey, Scene> = {
       analytics: {
         crumb: copy.nav.analytics,
-        to: '/',
+        to: '/analytics',
         render: () => (
           <PageLayout
             eyebrow={copy.nav.operations}
