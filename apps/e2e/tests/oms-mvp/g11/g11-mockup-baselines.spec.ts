@@ -279,16 +279,18 @@ test.describe('G11 live parity with the mockup states @g11', () => {
   // ── M30 ────────────────────────────────────────────────────────────────
 
   test('M30 products-banner', async ({ openAs }) => {
+    // #4558 took every cost reminder off the products list; the coverage
+    // banner lives on /analytics (see 'M30 analytics'). The live side asserts
+    // the products list carries none of the mockup's reminders, and records
+    // each mockup id as an expected difference.
     const page = await openAs('admin');
     await page.goto('/products');
-    await expect(page.getByTestId('cost-coverage-banner')).toBeVisible();
-    await expectLive(page, 'products-banner', [
-      'cost-coverage-banner',
-      'cost-coverage-banner-open',
-      'cost-coverage-banner-dismiss',
-      'products-filter-no-cost',
-      'products-open-cost-prices',
-    ]);
+    await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
+    await expect(page.getByTestId('cost-coverage-banner')).toHaveCount(0);
+    await expectLive(page, 'products-banner', ['products-filter-no-cost', 'products-open-cost-prices']);
+    for (const id of ['products-filter-no-cost', 'products-open-cost-prices']) {
+      await expect(page.getByTestId(id), id).toHaveCount(0);
+    }
     await shoot(page, 'm30-products-banner');
   });
 

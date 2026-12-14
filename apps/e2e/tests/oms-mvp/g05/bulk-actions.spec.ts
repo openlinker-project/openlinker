@@ -22,7 +22,9 @@ import { G05_ORDER_IDS, clearG05Seed, seedBuyerNoteOrders } from '../../../src/s
 
 async function selectSeededOrders(page: Page): Promise<void> {
   await page.goto('/orders?search=e2e-g05-bulk');
-  for (const orderId of G05_ORDER_IDS) {
+  // Bottom row first: the floating bulk bar appears with the first selection
+  // and, on a 720 px viewport, sits over the last row of a short list.
+  for (const orderId of [...G05_ORDER_IDS].reverse()) {
     await page.getByLabel(`Select ${orderId}`).check({ timeout: 15_000 });
   }
   await expect(page.getByTestId('orders-bulk-bar')).toBeVisible();
