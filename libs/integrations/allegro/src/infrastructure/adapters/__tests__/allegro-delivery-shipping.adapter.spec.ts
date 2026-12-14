@@ -11,6 +11,10 @@ import {
   DispatchProtocolNotSupportedException,
   ShippingProviderRejectionException,
   isDispatchProtocolReader,
+  isPickupCanceller,
+  isPickupScheduler,
+  isPickupWindowProposer,
+  type BookPickupInput,
   type GenerateLabelCommand,
   type ShippingMethod,
 } from '@openlinker/core/shipping';
@@ -29,6 +33,8 @@ import { AllegroDeliveryShippingAdapter } from '../allegro-delivery-shipping.ada
 
 const CREATE_PATH = '/shipment-management/shipments/create-commands';
 const CANCEL_PATH = '/shipment-management/shipments/cancel-commands';
+const PROPOSALS_PATH = '/shipment-management/pickup-proposals';
+const PICKUP_PATH = '/shipment-management/pickups/create-commands';
 
 function ok<T>(data: T, headers: Record<string, string> = {}): AllegroHttpResponse<T> {
   return { data, status: 200, headers };
@@ -541,6 +547,273 @@ describe('AllegroDeliveryShippingAdapter', () => {
         name: 'ShippingProviderRejectionException',
         providerName: 'allegro',
         providerCode: 'api.http-404',
+      });
+    });
+  });
+
+  describe('courier pickup (#831)', () => {
+    const SENDER_ADDRESS = {
+      name: 'Sklep',
+      email: 'sklep@sklep.pl',
+      phone: '+48123123123',
+      street: 'ul. Testowa 3',
+      postalCode: '02-222',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    };
+    const WINDOW = { date: '2026-12-15', from: '10:00', to: '14:00' };
+
+    function bookInput(overrides: Partial<BookPickupInput> = {}): BookPickupInput {
+      return {
+        providerShipmentIds: ['s1', 's2'],
+        parcels: { parcelCount: 2, totalWeightGrams: 2000 },
+        readyDate: null,
+        window: WINDOW,
+        reference: 'ol_pickup_1',
+        ...overrides,
+      };
+    }
+
+    it('is a scheduler and a window proposer, but cannot cancel', () => {
+      expect(isPickupScheduler(adapter)).toBe(true);
+      expect(isPickupWindowProposer(adapter)).toBe(true);
+      expect(isPickupCanceller(adapter)).toBe(false);
+    });
+
+    describe('listPickupWindows', () => {
+      it('returns only the windows offered for every shipment, sorted', async () => {
+        http.post.mockResolvedValue(
+          ok([
+            {
+              proposals: [
+                {
+                  shipmentId: 's1',
+                  pickupTimes: [
+                    { date: '2026-12-16', minTime: '09:00', maxTime: '12:00' },
+                    { date: '2026-12-15', minTime: '10:00', maxTime: '14:00' },
+                    { date: '2026-12-15', minTime: '14:00', maxTime: '18:00' },
+                  ],
+                },
+                {
+                  shipmentId: 's2',
+                  pickupTimes: [
+                    { date: '2026-12-15', minTime: '10:00', maxTime: '14:00' },
+                    { date: '2026-12-16', minTime: '09:00', maxTime: '12:00' },
+                  ],
+                },
+              ],
+            },
+          ]),
+        );
+
+        const windows = await adapter.listPickupWindows({
+          providerShipmentIds: ['s1', 's2'],
+          parcels: { parcelCount: 2, totalWeightGrams: null },
+          readyDate: '2026-12-15',
+        });
+
+        expect(windows).toEqual([
+          { date: '2026-12-15', from: '10:00', to: '14:00' },
+          { date: '2026-12-16', from: '09:00', to: '12:00' },
+        ]);
+        expect(http.post).toHaveBeenCalledWith(PROPOSALS_PATH, {
+          shipmentIds: ['s1', 's2'],
+          readyDate: '2026-12-15',
+          address: SENDER_ADDRESS,
+        });
+      });
+
+      it('returns nothing when one shipment has no proposals', async () => {
+        http.post.mockResolvedValue(
+          ok([
+            {
+              proposals: [
+                { shipmentId: 's1', pickupTimes: [{ date: '2026-12-15', minTime: '10:00', maxTime: '14:00' }] },
+              ],
+            },
+          ]),
+        );
+
+        await expect(
+          adapter.listPickupWindows({
+            providerShipmentIds: ['s1', 's2'],
+            parcels: { parcelCount: 2, totalWeightGrams: null },
+            readyDate: null,
+          }),
+        ).resolves.toEqual([]);
+        expect(http.post.mock.calls[0]?.[1]).not.toHaveProperty('readyDate');
+      });
+
+      it('refuses before calling Allegro when the connection has no sender address', async () => {
+        const bare = new AllegroDeliveryShippingAdapter('conn-allegro', http, {
+          config: {},
+        } as unknown as Connection);
+
+        await expect(
+          bare.listPickupWindows({
+            providerShipmentIds: ['s1'],
+            parcels: { parcelCount: 1, totalWeightGrams: null },
+            readyDate: null,
+          }),
+        ).rejects.toMatchObject({ providerCode: 'preflight.missing-sender-address' });
+        expect(http.post).not.toHaveBeenCalled();
+      });
+
+      it('maps an API failure to api.http-<status>', async () => {
+        http.post.mockRejectedValue(new AllegroApiException('Bad', 400));
+
+        await expect(
+          adapter.listPickupWindows({
+            providerShipmentIds: ['s1'],
+            parcels: { parcelCount: 1, totalWeightGrams: null },
+            readyDate: null,
+          }),
+        ).rejects.toMatchObject({ providerCode: 'api.http-400' });
+      });
+    });
+
+    describe('bookPickup', () => {
+      it('confirms on SUCCESS with the pickup ids and the requested window', async () => {
+        http.post.mockResolvedValue(ok({}));
+        http.get.mockResolvedValue(
+          ok({ commandId: 'x', status: 'SUCCESS', pickupId: 'pk-1', carrierPickupId: 'AD123' }),
+        );
+
+        const snapshot = await adapter.bookPickup(bookInput());
+
+        const commandId = (http.post.mock.calls[0]?.[1] as { commandId: string }).commandId;
+        expect(http.post).toHaveBeenCalledWith(PICKUP_PATH, {
+          commandId,
+          input: {
+            shipmentIds: ['s1', 's2'],
+            pickupTime: { date: '2026-12-15', minTime: '10:00', maxTime: '14:00' },
+            address: SENDER_ADDRESS,
+          },
+        });
+        expect(http.get).toHaveBeenCalledWith(`${PICKUP_PATH}/${commandId}`);
+        expect(snapshot).toEqual({
+          status: 'confirmed',
+          ref: { commandId, pickupId: 'pk-1' },
+          carrierPickupReference: 'AD123',
+          window: WINDOW,
+          refusalReason: null,
+        });
+      });
+
+      it('derives the same command id from the same reference', async () => {
+        http.post.mockResolvedValue(ok({}));
+        http.get.mockResolvedValue(ok({ commandId: 'x', status: 'SUCCESS' }));
+
+        await adapter.bookPickup(bookInput());
+        await adapter.bookPickup(bookInput());
+        await adapter.bookPickup(bookInput({ reference: 'ol_pickup_2' }));
+
+        const ids = http.post.mock.calls.map((c) => (c[1] as { commandId: string }).commandId);
+        expect(ids[0]).toBe(ids[1]);
+        expect(ids[2]).not.toBe(ids[0]);
+      });
+
+      it('follows the existing command on COMMAND_EXISTS instead of booking again', async () => {
+        http.post.mockRejectedValue(
+          new AllegroApiException('exists', 400, undefined, PICKUP_PATH, [{ code: 'COMMAND_EXISTS', message: 'exists' }]),
+        );
+        http.get.mockResolvedValue(
+          ok({ commandId: 'x', status: 'SUCCESS', pickupId: 'pk-1', carrierPickupId: 'AD123' }),
+        );
+
+        const snapshot = await adapter.bookPickup(bookInput());
+
+        expect(http.post).toHaveBeenCalledTimes(1);
+        expect(snapshot.status).toBe('confirmed');
+      });
+
+      it('returns refused with the carrier message on ERROR', async () => {
+        http.post.mockResolvedValue(ok({}));
+        http.get.mockResolvedValue(
+          ok({
+            commandId: 'x',
+            status: 'ERROR',
+            errors: [{ code: 'PICKUP_NOT_AVAILABLE', userMessage: 'Kurier nie przyjedzie w tym terminie' }],
+          }),
+        );
+
+        const snapshot = await adapter.bookPickup(bookInput());
+
+        expect(snapshot).toMatchObject({
+          status: 'refused',
+          ref: { pickupId: null },
+          refusalReason: 'Kurier nie przyjedzie w tym terminie',
+        });
+      });
+
+      it('returns requested, not an exception, when the command is still running', async () => {
+        http.post.mockResolvedValue(ok({}));
+        http.get.mockResolvedValue(ok({ commandId: 'x', status: 'IN_PROGRESS' }));
+
+        const snapshot = await adapter.bookPickup(bookInput());
+
+        expect(http.get).toHaveBeenCalledTimes(3);
+        expect(snapshot).toMatchObject({ status: 'requested', ref: { pickupId: null } });
+        expect(snapshot.ref.commandId).toEqual(expect.any(String));
+      });
+
+      it('refuses a booking without a window before calling Allegro', async () => {
+        await expect(adapter.bookPickup(bookInput({ window: null }))).rejects.toMatchObject({
+          providerCode: 'preflight.pickup-window-required',
+        });
+        expect(http.post).not.toHaveBeenCalled();
+      });
+
+      it('maps a 5xx on submit to api.http-503', async () => {
+        http.post.mockRejectedValue(new AllegroApiException('down', 503));
+
+        await expect(adapter.bookPickup(bookInput())).rejects.toBeInstanceOf(
+          ShippingProviderRejectionException,
+        );
+        await expect(adapter.bookPickup(bookInput())).rejects.toMatchObject({
+          providerCode: 'api.http-503',
+        });
+      });
+    });
+
+    describe('getPickupStatus', () => {
+      it('re-reads the command and maps SUCCESS', async () => {
+        http.get.mockResolvedValue(
+          ok({ commandId: 'cmd-1', status: 'SUCCESS', pickupId: 'pk-1', carrierPickupId: 'AD123' }),
+        );
+
+        const snapshot = await adapter.getPickupStatus({ ref: { commandId: 'cmd-1', pickupId: null } });
+
+        expect(http.get).toHaveBeenCalledWith(`${PICKUP_PATH}/cmd-1`);
+        expect(snapshot).toEqual({
+          status: 'confirmed',
+          ref: { commandId: 'cmd-1', pickupId: 'pk-1' },
+          carrierPickupReference: 'AD123',
+          window: null,
+          refusalReason: null,
+        });
+      });
+
+      it('maps IN_PROGRESS to requested and ERROR to refused', async () => {
+        http.get.mockResolvedValueOnce(ok({ commandId: 'cmd-1', status: 'IN_PROGRESS' }));
+        http.get.mockResolvedValueOnce(
+          ok({ commandId: 'cmd-1', status: 'ERROR', errors: [{ message: 'no courier' }] }),
+        );
+        const ref = { commandId: 'cmd-1', pickupId: null };
+
+        await expect(adapter.getPickupStatus({ ref })).resolves.toMatchObject({ status: 'requested' });
+        await expect(adapter.getPickupStatus({ ref })).resolves.toMatchObject({
+          status: 'refused',
+          refusalReason: 'no courier',
+        });
+      });
+
+      it('maps a read failure to api.http-<status>', async () => {
+        http.get.mockRejectedValue(new AllegroApiException('nf', 404));
+
+        await expect(
+          adapter.getPickupStatus({ ref: { commandId: 'cmd-1', pickupId: null } }),
+        ).rejects.toMatchObject({ providerCode: 'api.http-404' });
       });
     });
   });

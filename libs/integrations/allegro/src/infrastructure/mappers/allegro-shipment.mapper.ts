@@ -136,21 +136,10 @@ export function buildCreateShipmentInput(
     ...(cmd.paczkomatId ? { point: cmd.paczkomatId } : {}),
   };
 
-  const senderParty: AllegroShipmentParty = {
-    ...(sender.name ? { name: sender.name } : {}),
-    ...(sender.company ? { company: sender.company } : {}),
-    email: sender.email,
-    phone: sender.phone,
-    street: `${sender.address.street} ${sender.address.buildingNumber}`.trim(),
-    postalCode: sender.address.postCode,
-    city: sender.address.city,
-    countryCode: sender.address.countryCode,
-  };
-
   return {
     deliveryMethodId: cmd.deliveryMethodId,
     receiver,
-    sender: senderParty,
+    sender: toAllegroSenderParty(sender),
     referenceNumber: cmd.shipmentId,
     packages: [
       {
@@ -162,6 +151,20 @@ export function buildCreateShipmentInput(
       },
     ],
     labelFormat: ALLEGRO_SHIPMENT_LABEL_FORMAT,
+  };
+}
+
+/** The connection sender as an Allegro `AddressDto`; also the courier pickup address (#831). */
+export function toAllegroSenderParty(sender: AllegroSenderContact): AllegroShipmentParty {
+  return {
+    ...(sender.name ? { name: sender.name } : {}),
+    ...(sender.company ? { company: sender.company } : {}),
+    email: sender.email,
+    phone: sender.phone,
+    street: `${sender.address.street} ${sender.address.buildingNumber}`.trim(),
+    postalCode: sender.address.postCode,
+    city: sender.address.city,
+    countryCode: sender.address.countryCode,
   };
 }
 
