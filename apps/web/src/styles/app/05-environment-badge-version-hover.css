@@ -719,10 +719,11 @@
  * The same floating box the desktop sidebar uses: 8px clear of the screen
  * edges, rounded, bordered. It slides in from the left edge while the scrim
  * fades, then the menu groups settle in one after another; closing plays the
- * slide in reverse. Pure CSS: `@starting-style` gives the open state a start
- * point and `allow-discrete` keeps the dialog on screen while it leaves, so
- * the existing showModal()/close() calls need no change. Browsers without
- * either feature simply open and close without the animation. */
+ * slide in reverse. `@starting-style` gives the open state a start point. The
+ * close is driven by `data-closing`, set while the dialog is still open, and
+ * close() runs after --drawer-out (useAnimatedDialogClose): Safari and Firefox
+ * do not transition `overlay`, so `allow-discrete` alone made the menu vanish
+ * there (#4554). */
 .shell-drawer {
   --drawer-gap: 8px;
   --drawer-in: 280ms;
@@ -763,6 +764,14 @@
   }
 }
 
+.shell-drawer[open][data-closing] {
+  opacity: 0;
+  transform: translateX(calc(-100% - 2 * var(--drawer-gap)));
+  transition:
+    transform var(--drawer-out) var(--ease-standard),
+    opacity var(--drawer-out) var(--ease-standard);
+}
+
 .shell-drawer::backdrop {
   background: var(--overlay-scrim);
   opacity: 0;
@@ -786,6 +795,11 @@
   }
 }
 
+.shell-drawer[open][data-closing]::backdrop {
+  opacity: 0;
+  transition: opacity var(--drawer-out) var(--ease-standard);
+}
+
 /* The menu groups follow the box in, a beat apart, so the eye lands on the
    first group first. Short and without overshoot: this is a work tool. */
 .shell-drawer[open] .shell-nav__group {
@@ -796,6 +810,7 @@
 .shell-drawer[open] .shell-nav__group:nth-child(3) { animation-delay: 80ms; }
 .shell-drawer[open] .shell-nav__group:nth-child(4) { animation-delay: 120ms; }
 .shell-drawer[open] .shell-nav__group:nth-child(n + 5) { animation-delay: 160ms; }
+.shell-drawer[open][data-closing] .shell-nav__group { animation: none; }
 
 @keyframes shell-drawer-group-in {
   from { opacity: 0; transform: translateX(-8px); }
