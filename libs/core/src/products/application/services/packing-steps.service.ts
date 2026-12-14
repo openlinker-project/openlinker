@@ -20,8 +20,8 @@ import {
   PRODUCT_REPOSITORY_TOKEN,
   PRODUCT_VARIANT_REPOSITORY_TOKEN,
 } from '../../products.tokens';
-import type { ProductRepositoryPort } from '../../domain/ports/product-repository.port';
-import type { ProductVariantRepositoryPort } from '../../domain/ports/product-variant-repository.port';
+import { ProductRepositoryPort } from '../../domain/ports/product-repository.port';
+import { ProductVariantRepositoryPort } from '../../domain/ports/product-variant-repository.port';
 import type { IPackingStepsService } from './packing-steps.service.interface';
 
 @Injectable()

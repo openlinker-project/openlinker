@@ -26,3 +26,13 @@ const RULES: readonly [ErrorRemedy, RegExp][] = [
 export function errorRemedyOf(message: string): ErrorRemedy | null {
   return RULES.find(([, pattern]) => pattern.test(message))?.[0] ?? null;
 }
+
+/**
+ * The permission a runtime error names, when an adapter wrote it in core's
+ * `missingPermissionErrorText` form (#4459): "Missing permission: <label> (<code>)".
+ * Mirrors core's `parseMissingPermissionErrorText`; apps/web cannot import core (#591).
+ */
+export function missingPermissionOf(message: string): { label: string; code: string } | null {
+  const m = /Missing permission: (.+?) \(([^()]+)\)/.exec(message);
+  return m === null ? null : { label: m[1], code: m[2] };
+}

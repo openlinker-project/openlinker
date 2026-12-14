@@ -23,18 +23,28 @@
  * fails the https guard surfaces as a FAILED result naming the fix, never as
  * an unhandled 500.
  *
+ * Permissions (#4459): inFakt API keys carry no scopes and inFakt exposes no
+ * endpoint for a key's permissions or the account's KSeF status, so the probe
+ * can only prove the key works and may read clients. Everything else goes to
+ * `unchecked`: the key's permissions always, and the KSeF lane when Invoicing
+ * is enabled, since KSeF sending shows only at the first `send_to_ksef`.
+ *
  * @module libs/integrations/infakt/src/infrastructure/adapters
  * @see {@link ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
-import { InfaktHttpClient } from '../http/infakt-http-client';
+import { INFAKT_RESOURCE_LABELS, InfaktHttpClient } from '../http/infakt-http-client';
 import { InfaktApiError } from '../../domain/exceptions/infakt-api.error';
 import { InfaktConfigException } from '../../domain/exceptions/infakt-config.exception';
 import {
@@ -44,6 +54,23 @@ import {
 import type { InfaktCredentials, InfaktConnectionConfig } from '../../domain/types/infakt-connection.types';
 
 const INFAKT_CONNECTION_PROBE_PATH = 'clients.json';
+
+/**
+ * The only permission a read-only probe can check: the key may read clients
+ * (the probe itself). Every other resource needs a write to prove.
+ */
+export const INFAKT_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  { code: 'clients', label: INFAKT_RESOURCE_LABELS.clients, access: 'read', capabilities: [] },
+];
+
+function infaktUnchecked(enabledCapabilities: readonly string[] | undefined): UncheckedPermission[] {
+  const invoicing =
+    enabledCapabilities === undefined || enabledCapabilities.length === 0 || enabledCapabilities.includes('Invoicing');
+  return [
+    { kind: 'key-permissions' },
+    ...(invoicing ? [{ kind: 'document-lane' as const, label: 'KSeF' }] : []),
+  ];
+}
 
 export class InfaktConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(InfaktConnectionTesterAdapter.name);
@@ -82,16 +109,33 @@ export class InfaktConnectionTesterAdapter implements ConnectionTesterPort {
         fetchImpl,
       );
 
-      await client.get(INFAKT_CONNECTION_PROBE_PATH, { limit: '1' });
+      let status = 200;
+      try {
+        await client.get(INFAKT_CONNECTION_PROBE_PATH, { limit: '1' });
+      } catch (error) {
+        // 403: the key reached inFakt but may not read clients. Anything else
+        // is not a permission finding and fails the test as before.
+        if (!(error instanceof InfaktApiError) || error.statusCode !== 403) throw error;
+        status = 403;
+      }
 
-      return {
-        success: true,
-        status: 200,
-        // GET /clients.json requires auth, so a 2xx confirms both reachability
-        // and a valid credential.
-        message: 'Connection reachable and credentials accepted',
-        latencyMs: Date.now() - startedAt,
-      };
+      const report = buildPermissionReport(
+        INFAKT_REQUIRED_PERMISSIONS,
+        connection.enabledCapabilities,
+        () => status !== 403,
+        infaktUnchecked(connection.enabledCapabilities),
+      );
+      return withPermissionReport(
+        {
+          success: true,
+          status,
+          // GET /clients.json requires auth, so a 2xx confirms both reachability
+          // and a valid credential.
+          message: 'Connection reachable and credentials accepted',
+          latencyMs: Date.now() - startedAt,
+        },
+        report,
+      );
     } catch (error) {
       return this.toFailure(error, Date.now() - startedAt);
     }
@@ -102,6 +146,19 @@ export class InfaktConnectionTesterAdapter implements ConnectionTesterPort {
     // SEPARATE field that may echo back submitted data and must never reach
     // the operator-facing result.
     if (error instanceof InfaktApiError) {
+      if (error.statusCode === 401) {
+        return { success: false, status: 401, outcome: 'unauthorized', message: error.message, latencyMs };
+      }
+      if (error.statusCode === 402) {
+        // 402 Payment Required: most likely the account's plan has no API access (unverified, no sandbox).
+        return {
+          success: false,
+          status: 402,
+          outcome: 'misconfigured',
+          message: 'Infakt refused API access (HTTP 402): the inFakt plan may not include API access',
+          latencyMs,
+        };
+      }
       return { success: false, status: error.statusCode, message: error.message, latencyMs };
     }
     // A misconfigured connection is an operator-fixable state, not an internal

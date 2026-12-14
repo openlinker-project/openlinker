@@ -16,7 +16,11 @@ import { SubiektConnectionTesterAdapter } from '../subiekt-connection-tester.ada
 import { subiektAdapterManifest } from '../../../subiekt-plugin';
 
 function makeConnection(
-  overrides: Partial<{ config: Record<string, unknown>; credentialsRef: string }> = {},
+  overrides: Partial<{
+    config: Record<string, unknown>;
+    credentialsRef: string;
+    capabilities: string[];
+  }> = {},
 ): Connection {
   return new Connection(
     'conn-1',
@@ -28,7 +32,7 @@ function makeConnection(
     new Date(),
     new Date(),
     'subiekt.gt.v1',
-    ['Invoicing'],
+    overrides.capabilities ?? ['Invoicing'],
   );
 }
 
@@ -38,6 +42,25 @@ function jsonResponse(status: number, body: unknown): Response {
     headers: { get: (): string | null => null },
     json: (): Promise<unknown> => Promise.resolve(body),
   } as unknown as Response;
+}
+
+function envelope(data: unknown): Response {
+  return jsonResponse(200, { success: true, data, error: null });
+}
+
+/** A fetch mock answering by path; an unlisted path answers 404 with no body. */
+function routes(map: Record<string, Response>): (url: string) => Promise<Response> {
+  return (url: string) => {
+    const path = new URL(url).pathname;
+    return Promise.resolve(
+      map[path] ??
+        ({
+          status: 404,
+          headers: { get: (): string | null => null },
+          json: (): Promise<unknown> => Promise.reject(new Error('empty')),
+        } as unknown as Response),
+    );
+  };
 }
 
 describe('SubiektConnectionTesterAdapter', () => {
@@ -271,5 +294,156 @@ describe('SubiektConnectionTesterAdapter', () => {
 
     expect(result.success).toBe(false);
     expect(result.message).not.toContain('HTTP 401');
+  });
+
+  // --- permissions (#4459) ----------------------------------------------------
+
+  describe('permission report', () => {
+    const resolver = { get: jest.fn() } as unknown as CredentialsResolverPort;
+    const bankAccounts = (): Response => envelope({ accounts: [] });
+
+    it('should pass with the Sfera operator rights unchecked when the bridge works', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true, sferaRecycleCount: 0 }),
+        }),
+      );
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+      expect(result.permissions?.unchecked).toEqual([
+        { kind: 'operator-rights', label: 'Licencja Sfery i operator' },
+      ]);
+      // bank-accounts + health; no warehouse read without stockMagazynId.
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const [, init] of fetchMock.mock.calls as [string, { method: string }][]) {
+        expect(init.method).toBe('GET');
+      }
+    });
+
+    it('should fail with missing-permissions naming sfera-session when the bridge reports an invalid session', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true, sferaSession: 'invalid' }),
+        }),
+      );
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing).toEqual([
+        {
+          code: 'sfera-session',
+          label: 'Sesja Sfery (licencja lub logowanie operatora)',
+          access: 'write',
+          capability: 'Invoicing',
+        },
+      ]);
+    });
+
+    it('should not require a Sfera session when only OrderSource is enabled', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true, sferaSession: 'invalid' }),
+        }),
+      );
+
+      const result = await tester.test(makeConnection({ capabilities: ['OrderSource'] }), resolver);
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({ missing: [], optional: [], unchecked: [] });
+    });
+
+    it('should keep the previous failure and skip the permission reads when credentials are rejected', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': jsonResponse(401, {
+            success: false,
+            data: null,
+            error: { code: 'unauthorized', reason: 'bad or missing bridge token' },
+          }),
+        }),
+      );
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBeUndefined();
+      expect(result.permissions).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fail the whole test, not report a permission, when /health answers 5xx', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': jsonResponse(503, {}),
+        }),
+      );
+
+      const result = await tester.test(makeConnection(), resolver);
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBeUndefined();
+      expect(result.permissions).toBeUndefined();
+    });
+
+    it('should fail misconfigured naming the id when stockMagazynId is not a Subiekt warehouse', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true }),
+          '/api/warehouses': envelope({ warehouses: [{ id: 1, symbol: 'MAG', nazwa: 'Glowny' }] }),
+        }),
+      );
+
+      const result = await tester.test(
+        makeConnection({ config: { bridgeBaseUrl: 'http://192.168.1.10:5000', stockMagazynId: 7 } }),
+        resolver,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('misconfigured');
+      expect(result.message).toContain('stockMagazynId 7');
+    });
+
+    it('should pass when stockMagazynId names an existing warehouse', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true }),
+          '/api/warehouses': envelope({ warehouses: [{ id: 7, symbol: 'MAP', nazwa: null }] }),
+        }),
+      );
+
+      const result = await tester.test(
+        makeConnection({ config: { bridgeBaseUrl: 'http://192.168.1.10:5000', stockMagazynId: 7 } }),
+        resolver,
+      );
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should not fail on stockMagazynId when the bridge predates /api/warehouses', async () => {
+      fetchMock.mockImplementation(
+        routes({
+          '/api/bank-accounts': bankAccounts(),
+          '/health': envelope({ ok: true }),
+        }),
+      );
+
+      const result = await tester.test(
+        makeConnection({ config: { bridgeBaseUrl: 'http://192.168.1.10:5000', stockMagazynId: 7 } }),
+        resolver,
+      );
+
+      expect(result.success).toBe(true);
+    });
   });
 });

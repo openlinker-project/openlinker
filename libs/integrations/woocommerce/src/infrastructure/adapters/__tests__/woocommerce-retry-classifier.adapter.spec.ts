@@ -7,6 +7,7 @@ import { WooCommerceRetryClassifierAdapter } from '../woocommerce-retry-classifi
 import { WooCommerceOrderCreateAmbiguousException } from '../../../domain/exceptions/woocommerce-order-create-ambiguous.exception';
 import { WooCommerceAmbiguousWriteException } from '../../../domain/exceptions/woocommerce-ambiguous-write.exception';
 import { WooCommerceNetworkException } from '../../../domain/exceptions/woocommerce-network.exception';
+import { WooCommerceMissingPermissionException } from '../../../domain/exceptions/woocommerce-missing-permission.exception';
 import { WooCommerceHttpResponseException } from '../../http/woocommerce-http-response.exception';
 
 describe('WooCommerceRetryClassifierAdapter', () => {
@@ -31,6 +32,12 @@ describe('WooCommerceRetryClassifierAdapter', () => {
       classifier.isNonRetryable(
         new WooCommerceAmbiguousWriteException('network error', 'POST', '/wp-json/wc/v3/orders'),
       ),
+    ).toBe(true);
+  });
+
+  it('should classify WooCommerceMissingPermissionException as non-retryable when a permission is refused (#4459)', () => {
+    expect(
+      classifier.isNonRetryable(new WooCommerceMissingPermissionException('refused', 'orders', 'read', 403)),
     ).toBe(true);
   });
 

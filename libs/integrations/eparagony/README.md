@@ -135,7 +135,7 @@ found it unenforced on GET requests, so a connection without it still works.
 | `paymentForm` | one of the vendor's Polish payment-form labels (optional, default `Przelew`) | Purely descriptive; the vendor rejects a document whose declared payment amount ≠ the sale value regardless of the label |
 | `paymentName` | string (optional) | Free-text payment descriptor (card scheme, PSP) |
 | `statusPollTimeoutMs` | number (optional) | Bounded by the adapter to stay inside core's supported provider round-trip ceiling |
-| `fiscalDeviceUniqueNumber` | string (optional) | **Diagnostic only** — used by "Test connection" to report device liveness. Never sent on a document |
+| `fiscalDeviceUniqueNumber` | string (optional) | **Diagnostic only** - used by "Test connection" to report device liveness (needs the `printer_get` scope, requested only then). Never sent on a document |
 | `apiBaseUrl` / `authBaseUrl` | https URL (optional) | Overrides for either host; intended for testing |
 | `merchantTIN` | string (optional, **required to issue an invoice**) | Seller NIP. Validated by the vendor against the taxpayer registered on the eparagony account, **not by checksum** — a wrong value fails every invoice on the connection, not one order. Connection config, never order data |
 | `merchantName` | string (optional, required to issue an invoice) | Seller legal name stamped on the invoice |

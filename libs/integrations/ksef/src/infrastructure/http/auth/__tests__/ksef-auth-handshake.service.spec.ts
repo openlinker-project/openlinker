@@ -92,7 +92,7 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH', timestamp: '2026-06-23T12:00:00.000Z' }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-1')))
-      .seed('GET', '/auth/REF-1', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-1', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok(tokens(expSeconds)));
 
     const service = new KsefAuthHandshakeService('conn-1', http, encryptorStub());
@@ -108,13 +108,13 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH', timestamp: '2026-06-23T12:00:00.000Z' }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-A')))
-      .seed('GET', '/auth/REF-A', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-A', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok(tokens(expSeconds)));
 
     const service = new KsefAuthHandshakeService('conn-1', http, encryptorStub());
     await service.authenticate(MATERIAL);
 
-    const poll = http.calls.find((c) => c.method === 'GET' && c.path === '/auth/REF-A');
+    const poll = http.calls.find((c) => c.method === 'GET' && c.path === '/auth/rev2/REF-A');
     const redeem = http.calls.find((c) => c.method === 'POST' && c.path === '/auth/token/redeem');
     expect(poll?.options?.headers?.Authorization).toBe('Bearer AUTH-TKN');
     expect(redeem?.options?.headers?.Authorization).toBe('Bearer AUTH-TKN');
@@ -127,7 +127,7 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH', timestamp: '2026-06-23T12:00:00.000Z' }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-2')))
-      .seed('GET', '/auth/REF-2', ok(status(450)));
+      .seed('GET', '/auth/rev2/REF-2', ok(status(450)));
 
     const service = new KsefAuthHandshakeService('conn-1', http, encryptorStub());
     await expect(service.authenticate(MATERIAL)).rejects.toBeInstanceOf(KsefAuthenticationException);
@@ -154,7 +154,7 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH', timestamp: '2026-06-23T12:00:00.000Z' }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-3')))
-      .seed('GET', '/auth/REF-3', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-3', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok({}));
     const service = new KsefAuthHandshakeService('conn-1', http, encryptorStub());
     await expect(service.authenticate(MATERIAL)).rejects.toBeInstanceOf(KsefAuthenticationException);
@@ -168,7 +168,7 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH-9', timestamp }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-4')))
-      .seed('GET', '/auth/REF-4', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-4', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok(tokens(expSeconds)));
 
     const encryptor = encryptorStub();
@@ -188,7 +188,7 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH-9', timestamp: '2026-06-23T12:00:00.000Z', timestampMs: 1_750_680_000_000 }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-6')))
-      .seed('GET', '/auth/REF-6', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-6', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok(tokens(expSeconds)));
 
     const encryptor = encryptorStub();
@@ -232,7 +232,7 @@ describe('KsefAuthHandshakeService', () => {
         if (url.endsWith('/auth/ksef-token')) {
           return Promise.resolve(jsonResponse(200, initResult('REF-401')));
         }
-        if (url.endsWith('/auth/REF-401')) {
+        if (url.endsWith('/auth/rev2/REF-401')) {
           return Promise.resolve(jsonResponse(200, status(200)));
         }
         if (url.endsWith('/auth/token/redeem')) {
@@ -273,13 +273,13 @@ describe('KsefAuthHandshakeService', () => {
     http
       .seed('POST', '/auth/challenge', ok({ challenge: 'CH', timestamp: '2026-06-23T12:00:00.000Z' }))
       .seed('POST', '/auth/ksef-token', ok(initResult('REF-5')))
-      .seed('GET', '/auth/REF-5', ok(status(200)))
+      .seed('GET', '/auth/rev2/REF-5', ok(status(200)))
       .seed('POST', '/auth/token/redeem', ok(tokens(expSeconds)));
 
     const service = new KsefAuthHandshakeService('conn-1', http, encryptorStub());
     const result = await service.authenticate(MATERIAL);
     expect(result.refreshToken).toContain('.');
-    expect(http.calls.some((c) => c.method === 'GET' && c.path === '/auth/REF-5')).toBe(true);
+    expect(http.calls.some((c) => c.method === 'GET' && c.path === '/auth/rev2/REF-5')).toBe(true);
     expect(http.calls.some((c) => c.method === 'POST' && c.path === '/auth/token/redeem')).toBe(true);
   });
 });

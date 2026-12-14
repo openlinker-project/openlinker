@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorRemedyOf } from './error-remedy';
+import { errorRemedyOf, missingPermissionOf } from './error-remedy';
 
 describe('errorRemedyOf', () => {
   it('should point at the token when the platform answered 401', () => {
@@ -34,5 +34,18 @@ describe('errorRemedyOf', () => {
   it('should read the common status phrasings', () => {
     expect(errorRemedyOf('Request failed with status code 502')).toBe('unavailable');
     expect(errorRemedyOf('HTTP/1.1 504 Gateway Timeout')).toBe('unavailable');
+  });
+});
+
+describe('missingPermissionOf', () => {
+  it('should read the label and code when the error names a withheld permission', () => {
+    expect(missingPermissionOf('Job failed: Missing permission: Płatności (payments). Shoper API returned HTTP 403')).toEqual({
+      label: 'Płatności',
+      code: 'payments',
+    });
+  });
+
+  it('should return null when the error names no permission', () => {
+    expect(missingPermissionOf('Shoper API returned HTTP 403: insufficient_scope')).toBeNull();
   });
 });

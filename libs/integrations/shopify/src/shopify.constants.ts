@@ -38,10 +38,10 @@ export const SHOPIFY_DEFAULT_RATE_LIMIT: NonNullable<AdapterMetadata['defaultRat
 };
 
 /**
- * Admin API scopes the planned capabilities use. Requested on an OAuth
- * install and checked by the connection tester, because Shopify refuses a
- * field the token has no scope for (`ACCESS_DENIED`) only on the first job
- * that needs it.
+ * Admin API scopes the capabilities use. Requested on an OAuth install and
+ * checked by the connection tester (scoped there per capability, see
+ * `SHOPIFY_REQUIRED_PERMISSIONS`), because Shopify refuses a field the token
+ * has no scope for (`ACCESS_DENIED`) only on the first job that needs it.
  */
 export const SHOPIFY_REQUIRED_SCOPES = [
   'read_products',
@@ -51,6 +51,10 @@ export const SHOPIFY_REQUIRED_SCOPES = [
   'read_locations',
   'read_orders',
   'write_orders',
+  // The order source reads `customer { id }` on every order (ORDER_FIELDS).
+  'read_customers',
+  // The order processor edits an order's delivery (orderEditBegin / Commit, #4195).
+  'write_order_edits',
   'read_returns',
   'write_returns',
   'read_merchant_managed_fulfillment_orders',
@@ -60,10 +64,9 @@ export const SHOPIFY_REQUIRED_SCOPES = [
 /**
  * Scopes the product publisher needs (#3979): publishing a product makes it
  * visible on a sales channel (`publishablePublish`), and without them a
- * published product stays unlisted on the Online Store. Requested at install
- * and REQUIRED by the connection test only when the connection has Product
- * publisher enabled; on any other connection a missing one is a warning, since
- * nothing there publishes.
+ * published product stays unlisted on the Online Store. Requested at install,
+ * but not required by the OAuth exchange: only a connection with Product
+ * publisher needs them.
  */
 export const SHOPIFY_PUBLISHER_SCOPES = ['read_publications', 'write_publications'] as const;
 
@@ -90,20 +93,12 @@ export const SHOPIFY_PUBLISHER_SCOPES = ['read_publications', 'write_publication
  */
 export const SHOPIFY_OPTIONAL_SCOPES = ['write_draft_orders', 'read_shipping', 'read_all_orders'] as const;
 
-/**
- * What each scope that is not strictly required switches off when it is
- * missing, for the connection test. The publisher scopes appear here for a
- * connection without Product publisher, where they are only a warning.
- */
-export const SHOPIFY_OPTIONAL_SCOPE_EFFECTS: Readonly<
-  Record<(typeof SHOPIFY_OPTIONAL_SCOPES)[number] | (typeof SHOPIFY_PUBLISHER_SCOPES)[number], string>
-> = {
+/** What each optional scope switches off when it is missing, for the connection test's message. */
+export const SHOPIFY_OPTIONAL_SCOPE_EFFECTS: Readonly<Record<(typeof SHOPIFY_OPTIONAL_SCOPES)[number], string>> = {
   write_draft_orders: 'product tax rates are not read, and a store whose prices exclude tax reports no prices',
   read_shipping: 'delivery methods are offered only as seen on recent orders',
   read_all_orders:
     'orders placed more than 60 days ago cannot be read, so an old order is reported as not found',
-  read_publications: 'products published to the store would stay off the Online Store',
-  write_publications: 'products published to the store would stay off the Online Store',
 };
 
 /**
