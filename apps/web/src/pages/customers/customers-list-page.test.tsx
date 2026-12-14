@@ -211,6 +211,23 @@ describe('CustomersListPage', () => {
     expect(await screen.findByRole('link', { name: 'Browse orders' })).toBeInTheDocument();
   });
 
+  it('filters by last source connection from the Filters panel (#4565)', async () => {
+    const user = userEvent.setup();
+    const api = mockApi();
+    renderWithProviders(<CustomersListPage />, { apiClient: api });
+    await screen.findByText('Jane Smith');
+
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(await screen.findByRole('radio', { name: /Allegro Main/ }));
+
+    await waitFor(() => {
+      expect(api.customers.listRows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lastSourceConnectionId: ALLEGRO_CONNECTION_ID }),
+        expect.anything(),
+      );
+    });
+  });
+
   describe('#2093 — name-first column set and the shared Connection cell', () => {
     it('renders exactly the four columns, in order', async () => {
       renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });

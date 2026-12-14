@@ -557,7 +557,6 @@
     "channel": "Channel",
     "checkedInOrder": "Checked from top to bottom",
     "clear": "Clear filter",
-    "filtersAria": "Filters",
     "results": {
       "one": "{n} result",
       "other": "{n} results"

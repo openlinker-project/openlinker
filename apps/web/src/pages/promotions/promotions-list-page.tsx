@@ -11,7 +11,7 @@
  */
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useMessages } from '../../shared/i18n';
+import { useMessages, usePlural } from '../../shared/i18n';
 import { Alert, Button, ConfirmDialog, ErrorState, PageLayout } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -62,6 +62,7 @@ export function PromotionsListPage(): ReactElement {
 
 function PromotionsListContent(): ReactElement {
   const copy = useMessages('promotions');
+  const plural = usePlural();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
@@ -258,7 +259,6 @@ function PromotionsListContent(): ReactElement {
             onBenefitChange={(next) => {
               setParam('benefit', next);
             }}
-            resultCount={shown.length}
             onClearAll={clearAll}
           />
           {writeError !== null ? (
@@ -333,6 +333,15 @@ function PromotionsListContent(): ReactElement {
               onDelete={setPendingDelete}
             />
           )}
+          {shown.length > 0 ? (
+            // No pagination on this list, so the count lives here, not in the toolbar.
+            <div className="pagination">
+              <span className="text-muted" aria-live="polite">
+                {plural(shown.length, copy.toolbar.results)}
+              </span>
+              <span className="pm-hint">{copy.toolbar.checkedInOrder}</span>
+            </div>
+          ) : null}
         </>
       )}
       <PromotionPeek

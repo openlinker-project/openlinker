@@ -98,6 +98,17 @@ describe('PromotionsListPage', () => {
     expect(screen.queryByRole('button', { name: /Move up/ })).not.toBeInTheDocument();
   });
 
+  it('should keep the channel filter in the Filters panel and the count under the list (#4565)', async () => {
+    mount();
+
+    await screen.findByTestId('promotion-row-a');
+    expect(screen.getByText('3 results')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const channel = await screen.findByRole('radiogroup', { name: 'Channel' });
+    expect(within(channel).getByRole('radio', { name: 'Any channel' })).toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Benefit' })).toBeInTheDocument();
+  });
+
   it('should show the empty state with a way to start when there are no promotions', async () => {
     mount('/promotions', { list: vi.fn().mockResolvedValue([]) });
 

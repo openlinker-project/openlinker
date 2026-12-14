@@ -243,6 +243,13 @@
     "current": "Język: {name}",
     "label": "Język"
   },
+  "listFilters": {
+    "clearAll": "Wyczyść wszystko",
+    "close": "Zamknij filtry",
+    "filters": "Filtry",
+    "panelHint": "Filtry działają od razu i zostają w adresie strony.",
+    "showResults": "Pokaż wyniki"
+  },
   "overflowList": {
     "more": "+{count} więcej",
     "moreAria": "Pokaż wszystkie ({total})",

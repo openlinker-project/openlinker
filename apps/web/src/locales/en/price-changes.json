@@ -160,7 +160,6 @@
       "connectionLabel": "Connection",
       "decreases": "↓ Decreases",
       "directionLabel": "Price change",
-      "filterGroupAria": "Filters",
       "increases": "↑ Increases",
       "pillConnection": "Connection",
       "pillDirection": "Price change",

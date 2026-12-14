@@ -35,10 +35,10 @@
     "filters": {
       "allConnections": "Wszystkie połączenia",
       "allStatuses": "Wszystkie statusy",
-      "connection": "Filtruj według połączenia",
+      "connectionSection": "Połączenie",
       "provider": "Filtruj według dostawcy",
       "providerPlaceholder": "Dostawca",
-      "status": "Filtruj według statusu"
+      "statusSection": "Status"
     },
     "pagination": {
       "next": "Dalej",

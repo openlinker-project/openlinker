@@ -135,7 +135,7 @@ describe('WebhookDeliveriesPage', () => {
     expect(await screen.findByText('PrestaShop Main', {}, { timeout: 5000 })).toBeInTheDocument();
   }, 15000);
 
-  it('filters deliveries by the selected connection when changing the dropdown', async () => {
+  it('filters deliveries by the connection picked in the Filters panel', async () => {
     const user = userEvent.setup();
     const connection = makeConnection();
     const listMock = vi.fn().mockResolvedValue({ items: [sampleDelivery], total: 1 });
@@ -146,11 +146,9 @@ describe('WebhookDeliveriesPage', () => {
 
     renderWithProviders(<WebhookDeliveriesPage />, { apiClient: mockApi });
 
-    await screen.findByRole('option', { name: 'PrestaShop Main' });
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by connection/i }),
-      connection.id,
-    );
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(within(await screen.findByRole('dialog')).getByText('Connection'));
+    await user.click(await screen.findByRole('radio', { name: 'PrestaShop Main' }));
 
     await waitFor(() => {
       const lastCall = listMock.mock.calls.at(-1);

@@ -214,13 +214,12 @@ describe('ShipmentsPage filter system (#4044)', () => {
     });
   });
 
-  it('should show option counts in the Processor dropdown and filter by it', async () => {
+  it('should show option counts in the Processor section of the Filters panel and filter by it', async () => {
     const { list } = setup();
-    const filters = await screen.findByRole('group', { name: 'Filters' });
-    fireEvent.click(within(filters).getByRole('button', { name: /Processor/ }));
-    const carrier = await screen.findByRole('button', { name: /Carrier/ });
+    fireEvent.click(await screen.findByTestId('shipments-filter-toggle'));
+    const carrier = await screen.findByRole('radio', { name: /Carrier/ });
     await waitFor(() => {
-      expect(carrier).toHaveTextContent('33');
+      expect(carrier.closest('label')).toHaveTextContent('33');
     });
     fireEvent.click(carrier);
     await waitFor(() => {
@@ -230,12 +229,12 @@ describe('ShipmentsPage filter system (#4044)', () => {
 
   it('should keep Method visible and explain why it is locked while a processor is set', async () => {
     setup({ route: '/shipments?processor=omp' });
-    const filters = await screen.findByRole('group', { name: 'Filters' });
-    fireEvent.click(within(filters).getByRole('button', { name: /^Method/ }));
+    fireEvent.click(await screen.findByTestId('shipments-filter-toggle'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByText('Method'));
     expect(
       await screen.findByText('A processor already picks the method. Clear Processor to choose one.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Kurier/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /^Kurier/ })).toBeDisabled();
   });
 
   it('should show applied pills and keep the status tab when Clear all is used', async () => {
