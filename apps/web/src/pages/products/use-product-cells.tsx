@@ -37,8 +37,7 @@ import { deriveAtpStatus } from '../../features/inventory';
 import { deriveProductStaleness } from '../../features/products/lib/product-staleness';
 import { interpolate, useFormat, useMessages, usePlural, type Formatters } from '../../shared/i18n';
 import { ListingsCoveragePills } from './listings-coverage-pills';
-import { ProductRowDetail } from './product-row-detail';
-import { ProductTaxRateBadge, type ProductPeekView } from './product-peek';
+import type { ProductPeekView } from './product-peek';
 
 // When currency is missing, the raw amount is shown muted with a hover-reveal
 // rather than silently emitting a bare decimal — explicit ambiguity is safer.
@@ -76,7 +75,7 @@ export function needsFirstOffer(product: Product, offerManagerConnectionCount: n
 export interface BuildProductPeekViewOptions {
   /** Present only when the operator may publish; the view decides when a gap exists. */
   onPublish?: (productId: string) => void;
-  /** Whether the peek's "+ Create offer" CTAs render (write access, incl. demo read-only). */
+  /** Write access, incl. demo read-only; kept on the contract, the peek gates on `onPublish`. */
   canCreateOffers: boolean;
 }
 
@@ -365,7 +364,7 @@ export function useProductCells() {
   const buildPeekView = useCallback(
     (
       product: Product,
-      { onPublish, canCreateOffers }: BuildProductPeekViewOptions
+      { onPublish }: BuildProductPeekViewOptions
     ): ProductPeekView => ({
       product,
       source: product.externalIds?.[0] ? (
@@ -381,32 +380,12 @@ export function useProductCells() {
           ? plural(product.variantCount ?? 0, copy.row.variantsBadge)
           : null,
       price: formatPrice(product.price, product.currency, copy.price.currencyUnknown, format),
-      stockBadge: renderStockBadge(product),
-      stock: renderStockCell(product),
-      // The peek's offers live in its own section (#4560); no per-connection row here.
-      listings: null,
-      taxRate: (
-        <>
-          <ProductTaxRateBadge product={product} />
-          {renderStalenessBadge(product)}
-        </>
-      ),
       onPublish:
         onPublish && hasListingGap(product)
           ? () => {
               onPublish(product.id);
             }
           : undefined,
-      detail: (
-        <ProductRowDetail
-          product={product}
-          connections={offerManagerConnections}
-          canCreateOffers={canCreateOffers}
-          onCreateOffers={(productId) => {
-            onPublish?.(productId);
-          }}
-        />
-      ),
     }),
     [
       connectionById,
@@ -415,11 +394,7 @@ export function useProductCells() {
       plural,
       copy,
       format,
-      renderStockBadge,
-      renderStockCell,
-      renderStalenessBadge,
       hasListingGap,
-      offerManagerConnections,
     ]
   );
 
