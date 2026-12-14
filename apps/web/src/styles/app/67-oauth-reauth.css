@@ -1,0 +1,58 @@
+/* ── One-click OAuth re-authentication (#4569) ──
+   The banner keeps one reserved last line for whatever happened (another
+   account, a cancelled login, a failed start), so a state change never adds a
+   second banner or moves the page. */
+.oauth-reauth__body { display: block; }
+.oauth-reauth__foot { display: block; min-height: 1.5em; margin-top: var(--space-2); font-size: 0.875rem; }
+.oauth-reauth__outcome { display: inline-flex; align-items: flex-start; gap: var(--space-1); }
+.oauth-reauth__outcome svg { flex: none; margin-top: 2px; }
+.oauth-reauth__outcome--muted,
+.oauth-reauth__outcome--info { color: var(--text-secondary); }
+.oauth-reauth__outcome--error { color: var(--status-error-fg); font-weight: 550; }
+
+.oauth-reauth__rotate,
+.oauth-reauth__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 160ms ease;
+}
+.oauth-reauth__rotate:hover,
+.oauth-reauth__link:hover { text-decoration-color: currentColor; }
+.oauth-reauth__rotate:focus-visible,
+.oauth-reauth__link:focus-visible { outline: none; border-radius: var(--radius-inner); box-shadow: var(--shadow-focus); }
+.oauth-reauth__rotate:disabled,
+.oauth-reauth__link:disabled { cursor: default; opacity: 0.6; }
+.oauth-reauth__inline-error { color: var(--status-error-fg); }
+
+.oauth-reauth__start { min-width: 15rem; justify-content: center; gap: var(--space-2); }
+.oauth-reauth__spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: oauth-reauth-spin 0.8s linear infinite;
+}
+@keyframes oauth-reauth-spin { to { transform: rotate(360deg); } }
+
+.oauth-reauth-dialog { max-width: 520px; }
+.oauth-reauth-dialog__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
+.oauth-reauth-dialog__form > * { min-width: 0; }
+.oauth-reauth-dialog__redirect { display: grid; gap: var(--space-1); font-size: 0.875rem; color: var(--text-secondary); }
+.oauth-reauth-dialog__redirect button,
+.oauth-reauth-dialog__redirect code { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+
+@media (max-width: 640px) {
+  .oauth-reauth__start { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oauth-reauth__spinner { animation: none; }
+}

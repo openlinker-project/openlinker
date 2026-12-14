@@ -12,6 +12,7 @@ import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
+import { OAuthReauthBanner } from '../../features/connections/components/oauth-reauth-banner';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
@@ -99,8 +100,9 @@ function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
  * Re-authentication banner (#819).
  *
  * Shown when a connection has been auto-flagged `needs_reauth` after a terminal
- * credential rejection (the scheduler has paused syncing against it). For OAuth
- * platforms it links to the setup wizard in re-auth mode (`?reauth={id}`),
+ * credential rejection (the scheduler has paused syncing against it). A platform
+ * with `oauthReauth` starts its provider login in one click (#4569); another OAuth
+ * platform links to the setup wizard in re-auth mode (`?reauth={id}`),
  * which rotates credentials in place and clears the flag. Non-OAuth platforms
  * fall back to editing the connection's credentials: the link opens the
  * plugin's credentials panel with the caret in it (#4447), under the plugin's
@@ -112,6 +114,8 @@ function ReauthRequiredBanner({ connection }: { connection: Connection }): React
   const copy = useMessages('connections').connectionDetailPage;
 
   if (connection.status !== 'needs_reauth') return null;
+  // One click to the provider login, no wizard (#4569).
+  if (platform?.oauthReauth) return <OAuthReauthBanner connection={connection} />;
 
   const platformLabel = resolvePlatformLabel(platforms, connection);
   const oauthReauthTo =
@@ -195,6 +199,17 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
   const copy = useMessages('connections').connectionDetailPage;
 
   if (connection.status !== 'disabled' || !hasMissingCredentials(connection)) return null;
+  // Nothing is stored after an archive, so the one-click start asks for the app credentials (#4569).
+  if (platform?.oauthReauth) {
+    return (
+      <OAuthReauthBanner
+        connection={connection}
+        tone="info"
+        title={copy.credentialsBanner.title}
+        body={copy.credentialsBanner.body}
+      />
+    );
+  }
 
   const oauthReauthTo =
     platform?.requiresExternalAuthRedirect && platform.setupCard?.to

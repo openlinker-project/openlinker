@@ -14,6 +14,7 @@ import {
   IsOptional,
   IsUrl,
   IsUUID,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -27,21 +28,23 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
  * should redirect to for OAuth consent.
  */
 export class AllegroOAuthConnectDto {
-  @ApiProperty({
-    description: 'Allegro OAuth client ID',
+  @ApiPropertyOptional({
+    description: 'Allegro OAuth client ID. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.',
     example: 'your-client-id',
   })
+  @ValidateIf((dto: AllegroOAuthConnectDto) => !dto.connectionId || dto.clientId !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientId!: string;
+  clientId?: string;
 
-  @ApiProperty({
-    description: 'Allegro OAuth client secret',
+  @ApiPropertyOptional({
+    description: 'Allegro OAuth client secret. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.',
     example: 'your-client-secret',
   })
+  @ValidateIf((dto: AllegroOAuthConnectDto) => !dto.connectionId || dto.clientSecret !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientSecret!: string;
+  clientSecret?: string;
 
   @ApiProperty({
     description: 'OAuth redirect URI (must match Allegro app configuration)',
@@ -53,7 +56,9 @@ export class AllegroOAuthConnectDto {
   redirectUri!: string;
 
   @ApiPropertyOptional({
-    description: 'Allegro environment (sandbox or production)',
+    description:
+      'Allegro environment (sandbox or production). Defaults to sandbox for a new connection; ' +
+      'a re-authentication without it uses the environment stored on the connection.',
     example: 'sandbox',
   })
   @IsString()

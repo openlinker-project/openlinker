@@ -80,6 +80,31 @@ export interface NavContribution {
   requiresRole?: GroupRoleGate;
 }
 
+/** Input of {@link PlatformOAuthReauth.start}. */
+export interface OAuthReauthStartInput {
+  connectionId: string;
+  /** Where the provider sends the operator back: the origin plus `callbackPath`. */
+  redirectUri: string;
+  /** Only when the operator typed new app credentials; omitted, the stored pair is used. */
+  clientId?: string;
+  clientSecret?: string;
+}
+
+/**
+ * One-click OAuth re-authentication of a platform's connections (#4569). The
+ * host owns the button, the pending state and the app-credentials dialog; the
+ * plugin only says where its provider returns and how to ask its own API for
+ * the login URL, so no host code branches on a platform name.
+ */
+export interface PlatformOAuthReauth {
+  /** The front-end route the provider redirects back to, e.g. `/integrations/allegro/connect/callback`. */
+  callbackPath: string;
+  start: (
+    api: Partial<PluginApiNamespaces>,
+    input: OAuthReauthStartInput,
+  ) => Promise<{ authorizationUrl: string }>;
+}
+
 /**
  * Factory called once at `createApiClient` composition time. Receives the
  * core `request` function (already wrapped with auth + error normalisation)
@@ -920,6 +945,14 @@ export interface PlatformContribution {
    * `setupCard.description`). Omitted, the generic "Update credentials" is used.
    */
   reauthActionLabel?: string;
+  /**
+   * Connection-detail: one-click re-authentication of an OAuth connection
+   * (#4569). When set, "log in again" starts the provider login straight from
+   * the connection page instead of opening the setup wizard; the server reuses
+   * the app credentials stored on the connection (#4568). Omitted, the
+   * platform keeps the `requiresExternalAuthRedirect` wizard path.
+   */
+  oauthReauth?: PlatformOAuthReauth;
   /**
    * Sync dialog, "One order": how this platform names the id to paste, an
    * example, and where to find it (#4458). Resolved in the operator's language

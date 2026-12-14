@@ -146,13 +146,17 @@ export class ShopifyController {
   async connect(@Body() dto: ShopifyOAuthConnectDto): Promise<{ authorizationUrl: string; state: string }> {
     // The whole seed is checked now, not after the merchant approved the app:
     // the same parser refuses it again when the callback creates the connection.
+    // A reauth that names no store keeps the connection's own (#4568): the
+    // service lays the (empty) seed over the stored config, so there is nothing
+    // to parse here and nothing new can be written.
+    const reauthFromStored = Boolean(dto.connectionId) && dto.storeDomain === undefined;
     const seed: Record<string, unknown> = {
       storeDomain: dto.storeDomain,
       ...(dto.apiVersion ? { apiVersion: dto.apiVersion } : {}),
       ...(dto.locationId ? { locationId: dto.locationId } : {}),
     };
-    const parsed = parseShopifyConfig(seed);
-    if (!parsed.ok) {
+    const parsed = reauthFromStored ? null : parseShopifyConfig(seed);
+    if (parsed && !parsed.ok) {
       // Same envelope a config save answers with (VALIDATION_FAILED + fields).
       throw new BadRequestException(
         toConfigShapeErrorBody(
@@ -193,20 +197,20 @@ export class ShopifyController {
         );
       }
     }
-    const storeDomain = parsed.config.storeDomain;
+    const storeDomain = parsed?.ok ? parsed.config.storeDomain : undefined;
     return this.oauthService.generateAuthorizationUrl({
       adapterKey: SHOPIFY_ADAPTER_KEY,
       platformType: SHOPIFY_PLATFORM_TYPE,
       clientId: dto.clientId,
       clientSecret: dto.clientSecret,
       redirectUri: dto.redirectUri,
-      connectionName: dto.connectionName || `Shopify ${storeDomain}`,
+      connectionName: dto.connectionName || `Shopify ${storeDomain ?? ''}`.trim(),
       connectionId: dto.connectionId,
       ...(dto.enabledCapabilities ? { enabledCapabilities: dto.enabledCapabilities } : {}),
       ...(orderSyncStart ? { orderSyncStart } : {}),
       // A reauth rotates credentials only, so the config seed is used to reach
       // the store and is not written over the connection's config (#3911).
-      initialConfig: { ...seed, storeDomain },
+      initialConfig: storeDomain ? { ...seed, storeDomain } : {},
     });
   }
 

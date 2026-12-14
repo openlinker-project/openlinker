@@ -10,7 +10,15 @@ import {
   renderWithProviders,
   sampleConnection,
 } from '../../test/test-utils';
+import { ApiError } from '../../shared/api/api-error';
+import { redirectToProvider } from '../../features/connections/lib/oauth-reauth-return';
+import type * as OAuthReauthReturnModule from '../../features/connections/lib/oauth-reauth-return';
 import { ConnectionDetailPage } from './connection-detail-page';
+
+vi.mock('../../features/connections/lib/oauth-reauth-return', async (importOriginal) => ({
+  ...(await importOriginal<typeof OAuthReauthReturnModule>()),
+  redirectToProvider: vi.fn(),
+}));
 
 const viewerSessionAdapter = createAuthenticatedSessionAdapter({
   id: 'demo-viewer',
@@ -553,14 +561,82 @@ describe('ConnectionDetailPage', () => {
   });
 
   describe('ReauthRequiredBanner (#819)', () => {
-    it('shows the re-auth banner with an OAuth re-auth link when status is needs_reauth', async () => {
+    function renderReauth(
+      connection: Connection,
+      apiClient: ReturnType<typeof createMockApiClient>,
+      options: { routeState?: unknown; sessionAdapter?: ReturnType<typeof createAuthenticatedSessionAdapter> } = {},
+    ): void {
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient,
+          route: `/connections/${connection.id}`,
+          routeState: options.routeState,
+          sessionAdapter: options.sessionAdapter ?? createAuthenticatedSessionAdapter(),
+        },
+      );
+    }
+
+    it('should start the Allegro login in one click when status is needs_reauth (#4569)', async () => {
       const connection = makeAllegro({ status: 'needs_reauth' });
       const apiClient = apiClientForBanner(connection, []);
-      await renderDetailPage(connection, apiClient);
+      renderReauth(connection, apiClient);
 
-      expect(await screen.findByText('Re-authentication required')).toBeInTheDocument();
-      const link = screen.getByRole('link', { name: /re-authenticate/i });
-      expect(link).toHaveAttribute('href', `/connections/new/allegro?reauth=${ALLEGRO_UUID}`);
+      expect(await screen.findByText('Allegro needs you to sign in again')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /re-authenticate/i })).toBeNull();
+      await userEvent.click(await screen.findByRole('button', { name: 'Sign in to Allegro again' }));
+
+      await waitFor(() => expect(redirectToProvider).toHaveBeenCalledWith('https://example.com/oauth'));
+      expect(apiClient.allegro.startOAuth).toHaveBeenCalledWith({
+        connectionId: ALLEGRO_UUID,
+        redirectUri: `${window.location.origin}/integrations/allegro/connect/callback`,
+      });
+      expect(sessionStorage.getItem('openlinker.oauthReauth')).toContain(ALLEGRO_UUID);
+    });
+
+    it('should ask for the app credentials only when the server has none stored (#4569)', async () => {
+      const connection = makeAllegro({ status: 'needs_reauth' });
+      const apiClient = apiClientForBanner(connection, []);
+      vi.mocked(apiClient.allegro.startOAuth)
+        .mockRejectedValueOnce(
+          new ApiError('missing', 400, { code: 'REAUTH_APP_CREDENTIALS_MISSING' }),
+        )
+        .mockResolvedValueOnce({ authorizationUrl: 'https://example.com/oauth2', state: 's' });
+      renderReauth(connection, apiClient);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Sign in to Allegro again' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Allegro app credentials are missing')).toBeInTheDocument();
+      await userEvent.type(within(dialog).getByLabelText('Client ID'), 'new-id');
+      await userEvent.type(within(dialog).getByLabelText('Client Secret'), 'new-secret');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Allegro' }));
+
+      await waitFor(() => expect(redirectToProvider).toHaveBeenCalledWith('https://example.com/oauth2'));
+      expect(apiClient.allegro.startOAuth).toHaveBeenLastCalledWith(
+        expect.objectContaining({ connectionId: ALLEGRO_UUID, clientId: 'new-id', clientSecret: 'new-secret' }),
+      );
+    });
+
+    it('should show the outcome of a login for another account in the banner (#4569)', async () => {
+      const connection = makeAllegro({ status: 'needs_reauth' });
+      renderReauth(connection, apiClientForBanner(connection, []), {
+        routeState: { oauthReauth: { outcome: 'account-mismatch' } },
+      });
+
+      expect(await screen.findByText(/That was a different Allegro account/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
+    });
+
+    it('should show who can sign in again instead of the button to a read-only role (#4569)', async () => {
+      const connection = makeAllegro({ status: 'needs_reauth' });
+      renderReauth(connection, apiClientForBanner(connection, []), {
+        sessionAdapter: viewerSessionAdapter,
+      });
+
+      expect(await screen.findByText(/someone who can edit connections can sign in again/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sign in to Allegro again' })).toBeNull();
     });
 
     it('sends a token platform to the edit page under its own label, with the credentials panel requested (#4447)', async () => {
@@ -625,8 +701,7 @@ describe('ConnectionDetailPage', () => {
       await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('Credentials needed')).toBeInTheDocument();
-      const link = await screen.findByRole('link', { name: 'Re-authenticate' });
-      expect(link.getAttribute('href')).toContain(`reauth=${connection.id}`);
+      expect(await screen.findByRole('button', { name: 'Sign in to Allegro again' })).toBeInTheDocument();
       expect(screen.queryByText('Syncing is paused')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Enable connection' })).toBeNull();
     });

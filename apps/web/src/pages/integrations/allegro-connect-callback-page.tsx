@@ -7,6 +7,10 @@ import { TargetShopRow } from '../../features/connections/components/wizard-crea
 import { ShippingNextStep } from '../../features/connections/components/shipping-next-step';
 import { useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import {
+  useOAuthReauthReturn,
+  type OAuthCallbackResult,
+} from '../../features/connections/hooks/use-oauth-reauth-return';
 
 function isOAuthStateInvalidError(error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
@@ -28,7 +32,26 @@ export function AllegroConnectCallbackPage(): ReactElement {
   const callbackState = useHandleAllegroCallback(code, state);
   const copy = useMessages('allegro-core').allegroConnectCallbackPage;
 
+  // A one-click re-authentication returns to its connection instead (#4569).
+  const reauthResult: OAuthCallbackResult = oauthError
+    ? { status: 'cancelled' }
+    : callbackState.status === 'success'
+      ? { status: 'success' }
+      : callbackState.status === 'error'
+        ? {
+            status: 'error',
+            code: callbackState.error instanceof ApiError ? callbackState.error.code : undefined,
+            message: describeApiError(callbackState.error, 'allegro-core'),
+          }
+        : !code || !state
+          ? { status: 'error', message: copy.invalid.message }
+          : { status: 'pending' };
+  const isReauth = useOAuthReauthReturn('allegro', 'Allegro', reauthResult);
+
   function renderContent(): ReactElement {
+    if (isReauth) {
+      return <LoadingState title={copy.pending.title} message={copy.pending.message} />;
+    }
     if (oauthError) {
       return (
         <ErrorState
