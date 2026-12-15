@@ -31,6 +31,11 @@ import type {
 import type { IReturnsService } from '@openlinker/core/returns';
 import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { MailerPort } from '@openlinker/core/users';
+import {
+  resolveBuyerEmailMailbox,
+  type BuyerEmailMailboxResolution,
+  type ConnectionPort,
+} from '@openlinker/core/identifier-mapping';
 
 import {
   BUYER_EMAIL_FALLBACK_OVERRIDES,
@@ -143,6 +148,25 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       to = buyerEmail;
     }
 
+    // #4472: an email to the buyer leaves from the mailbox the rule picked for
+    // the order's connection, else that connection's default; never a guess.
+    let mailboxId: string | undefined;
+    if (recipient.kind === 'buyer') {
+      const mailbox = await this.resolveBuyerMailbox(input, record?.sourceConnectionId ?? null);
+      if (mailbox.kind !== 'mailbox') {
+        return {
+          ...step,
+          status: 'nothing-to-do',
+          reasonCode: mailbox.kind === 'off' ? 'email-mailbox-off' : 'email-no-mailbox',
+          detail:
+            mailbox.kind === 'off'
+              ? "This rule is set not to send this email for the order's connection."
+              : "No mailbox is set for the order's connection in this rule, so nothing was sent.",
+        };
+      }
+      mailboxId = mailbox.mailboxId;
+    }
+
     // `{order.source}` is deliberately absent from the resolvable set — see
     // `AUTOMATION_MERGE_FIELDS`. An operator who types it gets it back verbatim,
     // which reads as "not supported" rather than as a fact about their order.
@@ -153,6 +177,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
         to,
         subject: renderAutomationTemplate(subject, context),
         text: renderAutomationTemplate(body, context),
+        ...(mailboxId ? { mailboxId } : {}),
       });
       return { ...step, status: 'done', detail: `To ${to}` };
     } catch (error) {
@@ -169,6 +194,30 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
         report: { attributedTo: AUTOMATION_MAILER_REPORTER, message },
       };
     }
+  }
+
+  private async resolveBuyerMailbox(
+    input: AutomationActionExecutionInput,
+    connectionId: string | null
+  ): Promise<BuyerEmailMailboxResolution> {
+    if (input.action.action !== 'send-email' || connectionId === null) return { kind: 'missing' };
+    const connections = this.delegates.resolve<ConnectionPort>({
+      barrel: '@openlinker/core/identifier-mapping',
+      tokenName: 'CONNECTION_PORT_TOKEN',
+    });
+    let config = null;
+    try {
+      config = connections ? (await connections.get(connectionId)).config : null;
+    } catch (error) {
+      this.logger.warn(
+        `Could not read connection ${connectionId} for the email sender: ${String(error)}`
+      );
+    }
+    return resolveBuyerEmailMailbox({
+      senders: input.action.senders,
+      connectionId,
+      connectionConfig: config,
+    });
   }
 
   /**
@@ -225,6 +274,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       recipient: record.buyerEmail,
       subject: renderAutomationTemplate(input.action.subject, context, BUYER_EMAIL_FALLBACK_OVERRIDES),
       text: renderAutomationTemplate(input.action.body, context, BUYER_EMAIL_FALLBACK_OVERRIDES),
+      ...(input.action.senders ? { senders: input.action.senders } : {}),
     });
     return this.toStepResult(step, result);
   }

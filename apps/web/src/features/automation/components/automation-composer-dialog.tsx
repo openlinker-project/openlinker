@@ -33,6 +33,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, SidePanel } from '@openlinker/ui';
 import { useConnectionsQuery, type Connection } from '../../connections';
+import { takesOrders } from '../../mailboxes';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
 import {
@@ -217,6 +218,8 @@ export function AutomationComposerDialog({
           ? {
               ...fromRule,
               name: interpolate(copy.copySuffix, { name: source.name }),
+              // A copy is not the seeded rule: only one rule may carry a template's wording.
+              actions: fromRule.actions.map((action) => ({ ...action, buyerEmailTemplate: '' })),
               isActive: false,
               moneyAcknowledged: false,
               effectiveFrom: today(),
@@ -242,6 +245,7 @@ export function AutomationComposerDialog({
 
   const carriers = selectCarrierConnections(connectionsQuery.data ?? []);
   const allConnections = connectionsQuery.data ?? [];
+  const orderSources = allConnections.filter(takesOrders);
   const allRules = rulesQuery.data?.items ?? [];
 
   // An action this build cannot classify is NOT treated as irreversible:
@@ -448,6 +452,7 @@ export function AutomationComposerDialog({
                   legalActions={legalActions}
                   vocabulary={vocabulary}
                   carriers={carriers}
+                  orderSources={orderSources}
                   autoDispatchOn={lookup.autoDispatchOn}
                   errors={formState.errors.actions}
                   register={register}

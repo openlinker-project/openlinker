@@ -97,6 +97,9 @@ export const AutomationStepReasonCodeValues = [
   'email-suppressed',
   'email-bounced',
   'email-failed',
+  // #4472: no mailbox for the order's connection / the rule chose not to send.
+  'email-no-mailbox',
+  'email-mailbox-off',
 ] as const;
 export type AutomationStepReasonCode = (typeof AutomationStepReasonCodeValues)[number];
 

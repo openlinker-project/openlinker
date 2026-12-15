@@ -39,6 +39,8 @@ import {
   buyerEmailChannelKindOf,
   isSingleEmailAddress,
   readBuyerEmailTemplateSender,
+  readBuyerEmailsDefaultMailbox,
+  resolveBuyerEmailMailbox,
   type Connection,
   type ConnectionPort,
 } from '@openlinker/core/identifier-mapping';
@@ -112,6 +114,19 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
       return this.suppress(base, decision.reason, input.recipient ?? null);
     }
 
+    const mailbox = resolveBuyerEmailMailbox({
+      senders: input.senders,
+      connectionId: input.connectionId,
+      connectionConfig: connection.config,
+    });
+    if (mailbox.kind !== 'mailbox') {
+      return this.suppress(
+        base,
+        mailbox.kind === 'off' ? 'mailbox-off' : 'no-mailbox',
+        input.recipient ?? null
+      );
+    }
+
     const mailer = this.resolveMailer();
     if (mailer === null) {
       return { status: 'failed', message: 'No email sender is configured in this process.' };
@@ -121,7 +136,11 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
     const to = input.recipient as string;
     let claim: BuyerEmailDelivery | null;
     try {
-      claim = await this.repository.claimSend({ ...base, recipient: this.storable(to) });
+      claim = await this.repository.claimSend({
+        ...base,
+        recipient: this.storable(to),
+        mailboxId: mailbox.mailboxId,
+      });
     } catch (error) {
       return { status: 'failed', message: `The send could not be claimed: ${describe(error)}` };
     }
@@ -134,7 +153,7 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
         to,
         subject: input.subject,
         text: input.text,
-        ...(decision.fromAddress ? { from: decision.fromAddress } : {}),
+        mailboxId: mailbox.mailboxId,
         ...(decision.replyTo ? { replyTo: decision.replyTo } : {}),
       });
     } catch (error) {
@@ -196,6 +215,14 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
     // Not `readBuyerEmailsConfig`: that reads an opted-out connection as having
     // no templates, and a test send is what an operator does before opting in.
     const sender = readBuyerEmailTemplateSender(connection.config, input.templateKey);
+    const mailboxId = readBuyerEmailsDefaultMailbox(connection.config);
+    if (mailboxId === null) {
+      return {
+        status: 'refused',
+        reason: 'no-mailbox',
+        message: 'This connection has no default mailbox. Set one on the connection page.',
+      };
+    }
     const mailer = this.resolveMailer();
     if (mailer === null) {
       return { status: 'failed', message: 'No email sender is configured in this process.' };
@@ -205,7 +232,7 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
         to: input.to,
         subject: input.subject,
         text: input.text,
-        ...(sender.fromAddress ? { from: sender.fromAddress } : {}),
+        mailboxId,
         ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
       });
       this.logger.log(

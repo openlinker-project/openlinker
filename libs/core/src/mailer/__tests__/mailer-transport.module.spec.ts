@@ -10,7 +10,7 @@ import { Test } from '@nestjs/testing';
 import { MAILER_TOKEN, type MailerPort } from '@openlinker/core/users';
 import { DbBackedMailerAdapter } from '../infrastructure/adapters/db-backed-mailer.adapter';
 import { MailerTransportModule } from '../mailer-transport.module';
-import { MAILER_SETTINGS_SERVICE_TOKEN } from '../mailer.tokens';
+import { MAILBOX_SERVICE_TOKEN, MAILER_SETTINGS_SERVICE_TOKEN } from '../mailer.tokens';
 
 describe('MailerTransportModule binding', () => {
   it('should resolve MAILER_TOKEN to the DB-backed adapter that reads settings per send', async () => {
@@ -31,6 +31,11 @@ describe('MailerTransportModule binding', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         { provide: MAILER_SETTINGS_SERVICE_TOKEN, useValue: { resolveTransportConfig } },
+        // #4472: no mailbox is chosen for account emails, so the settings decide.
+        {
+          provide: MAILBOX_SERVICE_TOKEN,
+          useValue: { resolveAccountTransport: jest.fn().mockResolvedValue(null) },
+        },
         ...declared,
       ],
     }).compile();

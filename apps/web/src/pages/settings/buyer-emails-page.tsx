@@ -90,9 +90,6 @@ function ConnectionSettings({
             <tr>
               <th scope="col">{COPY.templateHeader}</th>
               <th scope="col">{COPY.statusHeader}</th>
-              <th scope="col" className="data-table__cell--hide-below-768">
-                {COPY.senderHeader}
-              </th>
               <th scope="col" className="data-table__cell--right">
                 <span className="sr-only">{COPY.edit}</span>
               </th>
@@ -118,11 +115,6 @@ function ConnectionSettings({
                         {on ? COPY.statusInactiveBecauseMaster : COPY.statusOff}
                       </StatusBadge>
                     )}
-                  </td>
-                  <td className="data-table__cell--hide-below-768">
-                    <span className="mono-text">
-                      {templateSettings?.fromAddress ?? COPY.defaultSender}
-                    </span>
                   </td>
                   <td className="data-table__cell--right">
                     <Link

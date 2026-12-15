@@ -18,7 +18,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import { createTransport } from 'nodemailer';
 import { IMailerSettingsService } from '../../application/services/mailer-settings.service.interface';
-import { MAILER_SETTINGS_SERVICE_TOKEN } from '../../mailer.tokens';
+import { IMailboxService } from '../../application/services/mailbox.service.interface';
+import { MailboxNotFoundException } from '../../domain/exceptions/mailbox-not-found.exception';
+import type { ResolvedMailboxTransport } from '../../domain/types/mailbox.types';
+import { MAILBOX_SERVICE_TOKEN, MAILER_SETTINGS_SERVICE_TOKEN } from '../../mailer.tokens';
 import type { EmailMessage, MailerPort } from '@openlinker/core/users';
 import { ConsoleMailerAdapter } from './console-mailer.adapter';
 import { SmtpMailerAdapter, type SmtpTransport } from './smtp-mailer.adapter';
@@ -29,10 +32,23 @@ export class DbBackedMailerAdapter implements MailerPort {
 
   constructor(
     @Inject(MAILER_SETTINGS_SERVICE_TOKEN)
-    private readonly settings: IMailerSettingsService
+    private readonly settings: IMailerSettingsService,
+    @Inject(MAILBOX_SERVICE_TOKEN)
+    private readonly mailboxes: IMailboxService
   ) {}
 
   async sendEmail(message: EmailMessage): Promise<void> {
+    // A named mailbox that no longer exists must not fall back to another one:
+    // that would send a buyer email from an address nobody chose (#4472).
+    if (message.mailboxId !== undefined) {
+      const mailbox = await this.mailboxes.resolveTransport(message.mailboxId);
+      if (!mailbox) throw new MailboxNotFoundException(message.mailboxId);
+      return this.sendThroughMailbox(mailbox, message);
+    }
+
+    const account = await this.mailboxes.resolveAccountTransport();
+    if (account) return this.sendThroughMailbox(account, message);
+
     const config = await this.settings.resolveTransportConfig();
 
     if (config.transport !== 'smtp' || !config.smtpHost) {
@@ -57,5 +73,29 @@ export class DbBackedMailerAdapter implements MailerPort {
       `[mail] route host=${config.smtpHost} port=${config.smtpPort} secure=${config.smtpSecure}`
     );
     await adapter.sendEmail(message);
+  }
+
+  private async sendThroughMailbox(
+    mailbox: ResolvedMailboxTransport,
+    message: EmailMessage
+  ): Promise<void> {
+    const transporter = createTransport({
+      host: mailbox.smtpHost,
+      port: mailbox.smtpPort,
+      secure: mailbox.smtpSecure,
+      // An empty login is the mailbox migrated from an auth-less relay (#4472).
+      auth: mailbox.smtpUser
+        ? { user: mailbox.smtpUser, pass: mailbox.smtpPassword ?? undefined }
+        : undefined,
+    });
+    const adapter = new SmtpMailerAdapter(transporter as unknown as SmtpTransport, mailbox.from);
+    this.logger.debug(`[mail] route mailbox=${mailbox.mailboxId} host=${mailbox.smtpHost}`);
+    // The From belongs to the mailbox; a caller's own `from` would be rewritten
+    // or refused by the provider, so it is dropped here.
+    await adapter.sendEmail({
+      ...message,
+      from: undefined,
+      replyTo: message.replyTo ?? mailbox.replyTo ?? undefined,
+    });
   }
 }

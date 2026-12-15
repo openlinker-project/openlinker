@@ -9,7 +9,7 @@ const CODES = [
   'skipped-after-failure', 'unknown-action', 'unexpected-error', 'action-unavailable', 'relay-unavailable',
   'relay-not-for-return', 'relay-no-participant', 'relay-none-accepted', 'relay-failed', 'email-wrong-step',
   'email-no-sender', 'email-no-buyer-address', 'email-buyer-emails-unavailable', 'email-order-unreadable',
-  'email-suppressed', 'email-bounced', 'email-failed',
+  'email-suppressed', 'email-bounced', 'email-failed', 'email-no-mailbox', 'email-mailbox-off',
 ];
 
 function step(overrides: Partial<AutomationStepResult>): AutomationStepResult {

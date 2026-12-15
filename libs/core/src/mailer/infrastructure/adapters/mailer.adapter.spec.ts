@@ -5,6 +5,9 @@
  */
 import { Logger } from '@openlinker/shared/logging';
 import type { IMailerSettingsService } from '../../application/services/mailer-settings.service.interface';
+import type { IMailboxService } from '../../application/services/mailbox.service.interface';
+import { MailboxNotFoundException } from '../../domain/exceptions/mailbox-not-found.exception';
+import type { ResolvedMailboxTransport } from '../../domain/types/mailbox.types';
 import { ConsoleMailerAdapter } from './console-mailer.adapter';
 import { SmtpMailerAdapter, type SmtpTransport } from './smtp-mailer.adapter';
 import { DbBackedMailerAdapter } from './db-backed-mailer.adapter';
@@ -151,6 +154,69 @@ describe('DbBackedMailerAdapter', () => {
     resolveTransportConfig: jest.fn().mockResolvedValue(resolved),
   });
 
+  const noMailboxes = (): IMailboxService =>
+    ({
+      resolveTransport: jest.fn().mockResolvedValue(null),
+      resolveAccountTransport: jest.fn().mockResolvedValue(null),
+    }) as unknown as IMailboxService;
+
+  const mailboxTransport: ResolvedMailboxTransport = {
+    mailboxId: 'mb-1',
+    smtpHost: 'smtp.gmail.com',
+    smtpPort: 587,
+    smtpSecure: false,
+    smtpUser: 'shop@a.example',
+    smtpPassword: 'app-pass',
+    from: '"Shop A" <shop@a.example>',
+    replyTo: null,
+  };
+
+  it('sends a message naming a mailbox through that mailbox, with its From (#4472)', async () => {
+    const mailboxes = noMailboxes();
+    (mailboxes.resolveTransport as jest.Mock).mockResolvedValue(mailboxTransport);
+    const adapter = new DbBackedMailerAdapter(
+      buildSettings({
+        transport: 'console',
+        smtpHost: null,
+        smtpPort: 587,
+        smtpSecure: false,
+        smtpUser: null,
+        smtpPassword: null,
+        fromAddress: 'no-reply@openlinker.local',
+      }),
+      mailboxes
+    );
+
+    await adapter.sendEmail({ to: 'b@x.com', subject: 'S', text: 'T', from: 'x@y.z', mailboxId: 'mb-1' });
+
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'smtp.gmail.com', auth: { user: 'shop@a.example', pass: 'app-pass' } })
+    );
+    expect(sendMailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '"Shop A" <shop@a.example>', to: 'b@x.com' })
+    );
+  });
+
+  it('refuses a message naming a mailbox that no longer exists instead of falling back (#4472)', async () => {
+    const adapter = new DbBackedMailerAdapter(
+      buildSettings({
+        transport: 'console',
+        smtpHost: null,
+        smtpPort: 587,
+        smtpSecure: false,
+        smtpUser: null,
+        smtpPassword: null,
+        fromAddress: 'no-reply@openlinker.local',
+      }),
+      noMailboxes()
+    );
+
+    await expect(
+      adapter.sendEmail({ to: 'b@x.com', subject: 'S', text: 'T', mailboxId: 'gone' })
+    ).rejects.toBeInstanceOf(MailboxNotFoundException);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     sendMailMock.mockClear();
     createTransportMock.mockClear();
@@ -167,7 +233,7 @@ describe('DbBackedMailerAdapter', () => {
       fromAddress: 'no-reply@openlinker.local',
     });
     const consoleSpy = jest.spyOn(ConsoleMailerAdapter.prototype, 'sendEmail');
-    const adapter = new DbBackedMailerAdapter(settings);
+    const adapter = new DbBackedMailerAdapter(settings, noMailboxes());
 
     await adapter.sendEmail({ to: 'a@b.com', subject: 'Hi', text: 'Body' });
 
@@ -186,7 +252,7 @@ describe('DbBackedMailerAdapter', () => {
       smtpPassword: null,
       fromAddress: 'no-reply@openlinker.local',
     });
-    const adapter = new DbBackedMailerAdapter(settings);
+    const adapter = new DbBackedMailerAdapter(settings, noMailboxes());
 
     await expect(
       adapter.sendEmail({ to: 'a@b.com', subject: 'Hi', text: 'Body' })
@@ -204,7 +270,7 @@ describe('DbBackedMailerAdapter', () => {
       smtpPassword: 'pass',
       fromAddress: 'no-reply@openlinker.local',
     });
-    const adapter = new DbBackedMailerAdapter(settings);
+    const adapter = new DbBackedMailerAdapter(settings, noMailboxes());
 
     await adapter.sendEmail({ to: 'a@b.com', subject: 'Hi', text: 'Body' });
 
@@ -233,7 +299,7 @@ describe('DbBackedMailerAdapter', () => {
       smtpPassword: null,
       fromAddress: 'no-reply@openlinker.local',
     });
-    const adapter = new DbBackedMailerAdapter(settings);
+    const adapter = new DbBackedMailerAdapter(settings, noMailboxes());
 
     await adapter.sendEmail({ to: 'a@b.com', subject: 'Hi', text: 'Body' });
 

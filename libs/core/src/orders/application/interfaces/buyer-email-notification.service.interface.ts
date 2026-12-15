@@ -28,6 +28,11 @@ export interface SendBuyerEmailInput {
   recipient: string | null | undefined;
   subject: string;
   text: string;
+  /**
+   * The rule step's per-connection mailbox picks (#4472). Absent = the
+   * connection's default mailbox for every connection.
+   */
+  senders?: Readonly<Record<string, string>>;
 }
 
 /**

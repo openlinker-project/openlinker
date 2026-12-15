@@ -40,6 +40,11 @@ import type {
   DocumentEmailFailureReason,
   DocumentEmailSentVia,
 } from '@openlinker/core/sales-documents';
+import {
+  CONNECTION_PORT_TOKEN,
+  readBuyerEmailsDefaultMailbox,
+  type ConnectionPort,
+} from '@openlinker/core/identifier-mapping';
 import { MAILER_TOKEN } from '@openlinker/core/users';
 import type { MailerPort } from '@openlinker/core/users';
 import {
@@ -81,6 +86,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     @Inject(INTEGRATIONS_SERVICE_TOKEN) private readonly integrations: IIntegrationsService,
     @Inject(DOCUMENT_EMAIL_DELIVERY_SERVICE_TOKEN)
     private readonly deliveries: IDocumentEmailDeliveryService,
+    @Inject(CONNECTION_PORT_TOKEN) private readonly connections: ConnectionPort,
     private readonly moduleRef: ModuleRef
   ) {}
 
@@ -157,6 +163,8 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
 
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, recipient.address, 'mailer-unavailable');
+    const mailboxId = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailboxId === null) return this.fail(ctx, null, recipient.address, 'no-mailbox');
 
     const composed = composeReceiptEmail({
       locale: input.locale ?? DEFAULT_LOCALE,
@@ -168,6 +176,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     });
     return this.deliver(ctx, mailer, 'openlinker', recipient.address, {
       to: recipient.address,
+      mailboxId,
       ...composed,
     });
   }
@@ -239,6 +248,9 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
   ): Promise<OrderDocumentEmailResult> {
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, address, 'mailer-unavailable');
+    const order = await this.orderRecords.getOrderRecord(ctx.internalOrderId);
+    const mailboxId = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailboxId === null) return this.fail(ctx, null, address, 'no-mailbox');
 
     const attachment = await this.attachments.resolveAttachment(record.id);
     if (attachment === null) return this.fail(ctx, null, address, 'no-document');
@@ -253,6 +265,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     });
     return this.deliver(ctx, mailer, 'openlinker', address, {
       to: address,
+      mailboxId,
       ...composed,
       ...(attachment.state === 'pdf'
         ? {
@@ -289,6 +302,19 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
 
   private describeError(error: unknown): string {
     return scrubEmailAddresses(error instanceof Error ? error.message : String(error));
+  }
+
+  /** #4472: a document email leaves from the order connection's default mailbox. */
+  private async defaultMailbox(connectionId: string | null): Promise<string | null> {
+    if (connectionId === null) return null;
+    try {
+      return readBuyerEmailsDefaultMailbox((await this.connections.get(connectionId)).config);
+    } catch (error) {
+      this.logger.warn(
+        `Could not read connection ${connectionId} for the mailbox: ${this.describeError(error)}`
+      );
+      return null;
+    }
   }
 
   private resolveMailer(): MailerPort | null {

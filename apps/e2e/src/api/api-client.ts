@@ -19,6 +19,9 @@ import type {
   AutomationRuleView,
   AutomationRuleWriteInput,
   BuyerEmailDeliveryView,
+  MailboxListView,
+  MailboxView,
+  MailboxWriteInput,
   DocumentEmailDeliveryView,
   AnalyticsCoverageView,
   AnalyticsRangeQuery,
@@ -499,6 +502,24 @@ export class ApiClient {
       this.request<AutomationRuleView>(`/automations/${ruleId}`, {
         method: 'PUT',
         body: JSON.stringify(body),
+      }),
+  };
+
+  // ── Mailboxes (#4472) ─────────────────────────────────────────────────
+  mailboxes = {
+    /** `GET /mailer/mailboxes` — every mailbox, what uses it, and the account-email pick. */
+    list: (): Promise<MailboxListView> => this.request<MailboxListView>('/mailer/mailboxes'),
+    /** `POST /mailer/mailboxes` — add one; the password is stored encrypted. */
+    create: (input: MailboxWriteInput): Promise<MailboxView> =>
+      this.request<MailboxView>('/mailer/mailboxes', { method: 'POST', body: JSON.stringify(input) }),
+    /** `DELETE /mailer/mailboxes/:id` — refused with 409 while anything sends from it. */
+    remove: (mailboxId: string): Promise<void> =>
+      this.request<void>(`/mailer/mailboxes/${mailboxId}`, { method: 'DELETE' }),
+    /** `PUT /mailer/account-mailbox` — the mailbox for OpenLinker account emails. */
+    setAccount: (mailboxId: string | null): Promise<{ accountMailboxId: string | null }> =>
+      this.request<{ accountMailboxId: string | null }>('/mailer/account-mailbox', {
+        method: 'PUT',
+        body: JSON.stringify({ mailboxId }),
       }),
   };
 

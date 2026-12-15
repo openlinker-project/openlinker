@@ -2,7 +2,7 @@
  * Buyer Emails Config Helpers (#3555)
  *
  * Pure reads and writes over the two places #3554 keeps buyer-email state:
- * the connection's `config.buyerEmails` (opt-in, per-template switch, sender)
+ * the connection's `config.buyerEmails` (opt-in, per-template switch, reply-to, default mailbox)
  * and the seeded automation rule per template (subject, body). Mirrors the
  * backend's `readBuyerEmailsConfig` and channel rule so the page offers only
  * what the server would accept.
@@ -50,12 +50,15 @@ export function readBuyerEmailsSettings(config: Record<string, unknown>): BuyerE
       if (!isBuyerEmailTemplate(key) || !isRecord(value)) continue;
       templates[key] = {
         enabled: value.enabled === true,
-        ...(typeof value.fromAddress === 'string' ? { fromAddress: value.fromAddress } : {}),
         ...(typeof value.replyTo === 'string' ? { replyTo: value.replyTo } : {}),
       };
     }
   }
-  return { enabled: isRecord(raw) && raw.enabled === true, templates };
+  return {
+    enabled: isRecord(raw) && raw.enabled === true,
+    templates,
+    ...(isRecord(raw) && typeof raw.mailboxId === 'string' ? { mailboxId: raw.mailboxId } : {}),
+  };
 }
 
 /** The connection config with `buyerEmails` replaced; every other key untouched. */
@@ -73,7 +76,6 @@ export function withTemplateSettings(
 ): BuyerEmailsSettings {
   const cleaned: BuyerEmailTemplateSettings = {
     enabled: next.enabled,
-    ...(next.fromAddress?.trim() ? { fromAddress: next.fromAddress.trim() } : {}),
     ...(next.replyTo?.trim() ? { replyTo: next.replyTo.trim() } : {}),
   };
   return { ...settings, templates: { ...settings.templates, [template]: cleaned } };

@@ -30,6 +30,8 @@ export const BUYER_EMAIL_SUPPRESSION_MESSAGE = {
     'A marketplace connection does not send this email; the shop sends it.',
   'no-buyer-address': 'No buyer email address is stored for this order.',
   'already-sent': 'This email was already sent, or is being sent, for this subject.',
+  'no-mailbox': "No mailbox is set for this order's connection in this rule, so nothing was sent.",
+  'mailbox-off': "This rule is set not to send this email for this order's connection.",
 } as const satisfies Record<BuyerEmailSuppressionReason, string>;
 
 export type { BuyerEmailChannelKind };
@@ -42,7 +44,7 @@ export interface BuyerEmailGateInput {
 }
 
 export type BuyerEmailGateDecision =
-  | { decision: 'send'; fromAddress?: string; replyTo?: string }
+  | { decision: 'send'; replyTo?: string }
   | { decision: 'suppressed'; reason: BuyerEmailSuppressionReason };
 
 export function decideBuyerEmail(input: BuyerEmailGateInput): BuyerEmailGateDecision {
@@ -65,7 +67,6 @@ export function decideBuyerEmail(input: BuyerEmailGateInput): BuyerEmailGateDeci
   }
   return {
     decision: 'send',
-    ...(template.fromAddress ? { fromAddress: template.fromAddress } : {}),
     ...(template.replyTo ? { replyTo: template.replyTo } : {}),
   };
 }

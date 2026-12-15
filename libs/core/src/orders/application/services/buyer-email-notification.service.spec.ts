@@ -17,9 +17,13 @@ const connection = (config: Record<string, unknown>, enabledCapabilities: string
 const optedIn = {
   buyerEmails: {
     enabled: true,
+    mailboxId: 'mb-default',
     templates: { shipped: { enabled: true, replyTo: 'help@shop.pl' } },
   },
 };
+
+/** A connection that has a default mailbox and nothing else configured (#4472). */
+const withMailbox = { buyerEmails: { enabled: false, templates: {}, mailboxId: 'mb-default' } };
 
 describe('BuyerEmailNotificationService', () => {
   let repository: jest.Mocked<BuyerEmailDeliveryRepositoryPort>;
@@ -186,13 +190,23 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
     );
   });
 
-  it('should send with the template sender even when the connection has not opted in', async () => {
+  it('should refuse a test when the connection has no default mailbox (#4472)', async () => {
+    connections.get.mockResolvedValue(connection({}, ['ProductMaster']));
+
+    const result = await service.sendTest(testInput);
+
+    expect(result).toMatchObject({ status: 'refused', reason: 'no-mailbox' });
+    expect(mailer.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('should send through the connection default mailbox even when the connection has not opted in', async () => {
     connections.get.mockResolvedValue(
       connection(
         {
           buyerEmails: {
             enabled: false,
-            templates: { shipped: { enabled: false, fromAddress: 'shop@x.pl' } },
+            mailboxId: 'mb-default',
+            templates: { shipped: { enabled: false, replyTo: 'help@x.pl' } },
           },
         },
         ['ProductMaster']
@@ -203,7 +217,7 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
 
     expect(result).toEqual({ status: 'sent' });
     expect(mailer.sendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'me@shop.pl', from: 'shop@x.pl' })
+      expect.objectContaining({ to: 'me@shop.pl', mailboxId: 'mb-default', replyTo: 'help@x.pl' })
     );
     expect(repository.claimSend).not.toHaveBeenCalled();
     expect(repository.recordSuppression).not.toHaveBeenCalled();
@@ -225,7 +239,7 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
   });
 
   it('should refuse order-confirmed on a marketplace connection, without sending', async () => {
-    connections.get.mockResolvedValue(connection({}, ['OfferManager', 'OrderSource']));
+    connections.get.mockResolvedValue(connection(withMailbox, ['OfferManager', 'OrderSource']));
 
     const result = await service.sendTest({ ...testInput, templateKey: 'order-confirmed' });
 
@@ -241,7 +255,7 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
   });
 
   it('should answer failed without the transport message when the send throws', async () => {
-    connections.get.mockResolvedValue(connection({}, ['ProductMaster']));
+    connections.get.mockResolvedValue(connection(withMailbox, ['ProductMaster']));
     mailer.sendEmail.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:587'));
 
     const result = await service.sendTest(testInput);
@@ -264,7 +278,7 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
   });
 
   it('should count the test-send limit per actor', async () => {
-    connections.get.mockResolvedValue(connection({}, ['ProductMaster']));
+    connections.get.mockResolvedValue(connection(withMailbox, ['ProductMaster']));
     for (let i = 0; i < BUYER_EMAIL_TEST_SEND_LIMIT; i += 1) {
       await service.sendTest(testInput);
     }

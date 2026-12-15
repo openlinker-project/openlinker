@@ -102,6 +102,12 @@ export class BuyerEmailsController {
             result.message,
             { templateKey: dto.templateKey }
           );
+        case 'no-mailbox':
+          throw codedHttpError(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            'BUYER_EMAIL_NO_MAILBOX',
+            result.message
+          );
         default: {
           // A reason this controller does not map must never fall through to
           // `sent`: the email was refused, so answering 200 would be a lie.

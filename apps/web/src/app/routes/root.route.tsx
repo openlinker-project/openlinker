@@ -62,6 +62,7 @@ import { salesDocumentsChannelRoutes } from './sales-documents-channel.route';
 import { sourcingRulesRoute } from './sourcing-rules.route';
 import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
+import { mailboxesRoute } from './mailboxes.route';
 import { whoDecidesRoute } from './who-decides.route';
 import { whatsNewRoute } from './whats-new.route';
 import { helpRoute } from './help.route';
@@ -123,6 +124,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     ...(omsRoutingUiEnabled ? [sourcingRulesRoute] : []),
     omsOnboardingRoute,
     packingRulesRoute,
+    mailboxesRoute,
     whoDecidesRoute,
     whatsNewRoute,
     helpRoute,

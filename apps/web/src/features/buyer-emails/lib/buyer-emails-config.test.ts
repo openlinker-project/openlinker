@@ -62,13 +62,25 @@ describe('buyer emails config helpers (#3555)', () => {
     expect(next).toEqual({ baseUrl: 'x', buyerEmails: { enabled: true, templates: {} } });
   });
 
-  it('should trim senders and drop empty ones', () => {
+  it('should trim the reply-to and drop an empty one', () => {
     const next = withTemplateSettings({ enabled: true, templates: {} }, 'shipped', {
       enabled: true,
-      fromAddress: '  shop@x.pl ',
-      replyTo: '   ',
+      replyTo: '  shop@x.pl ',
     });
-    expect(next.templates.shipped).toEqual({ enabled: true, fromAddress: 'shop@x.pl' });
+    expect(next.templates.shipped).toEqual({ enabled: true, replyTo: 'shop@x.pl' });
+    expect(
+      withTemplateSettings({ enabled: true, templates: {} }, 'shipped', { enabled: true, replyTo: '   ' }).templates.shipped,
+    ).toEqual({ enabled: true });
+  });
+
+  it('should keep the default mailbox through a read and a write (#4472)', () => {
+    const config = { buyerEmails: { enabled: true, templates: {}, mailboxId: 'mb-1' } };
+    const settings = readBuyerEmailsSettings(config);
+    expect(withBuyerEmailsSettings(config, { ...settings, enabled: false }).buyerEmails).toEqual({
+      enabled: false,
+      templates: {},
+      mailboxId: 'mb-1',
+    });
   });
 
   it('should read OfferManager without ProductMaster as a marketplace, and hide order-confirmed there', () => {

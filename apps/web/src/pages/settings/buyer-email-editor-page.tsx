@@ -85,7 +85,6 @@ function EditorForm({
     defaultValues: {
       // A template with no rule cannot send, so it is never shown as switched on.
       enabled: wordingEditable && current?.enabled === true,
-      fromAddress: current?.fromAddress ?? '',
       replyTo: current?.replyTo ?? '',
       subject: wording.subject,
       body: wording.body,
@@ -104,7 +103,7 @@ function EditorForm({
   const subject = useWatch({ control: form.control, name: 'subject' }) ?? '';
   const body = useWatch({ control: form.control, name: 'body' }) ?? '';
   const { errors, dirtyFields } = form.formState;
-  const senderUnsaved = dirtyFields.fromAddress === true || dirtyFields.replyTo === true;
+  const senderUnsaved = dirtyFields.replyTo === true;
   const bodyField = form.register('body');
 
   function insertVariable(field: string): void {
@@ -126,7 +125,6 @@ function EditorForm({
         template,
         settings: {
           enabled: wordingEditable && values.enabled === true,
-          fromAddress: values.fromAddress,
           replyTo: values.replyTo,
         },
         rule,
@@ -142,7 +140,6 @@ function EditorForm({
           // the sender on screen IS the saved one: stop treating it as unsaved,
           // or the test send stays blocked behind a "save first" that is false.
           if (error.stage === 'wording') {
-            form.resetField('fromAddress', { defaultValue: values.fromAddress });
             form.resetField('replyTo', { defaultValue: values.replyTo });
           }
           // eslint-disable-next-line no-restricted-syntax -- BuyerEmailSaveError, whose message the save hook built from translated copy
@@ -196,19 +193,6 @@ function EditorForm({
           <span>{COPY.enabledLabel}</span>
         </label>
 
-        <FormField
-          label={COPY.fromLabel}
-          name="fromAddress"
-          description={COPY.fromHint}
-          error={errors.fromAddress?.message}
-        >
-          <Input
-            type="email"
-            {...form.register('fromAddress')}
-            invalid={Boolean(errors.fromAddress)}
-            data-testid="buyer-email-from"
-          />
-        </FormField>
         <FormField label={COPY.replyToLabel} name="replyTo" error={errors.replyTo?.message}>
           <Input
             type="email"
