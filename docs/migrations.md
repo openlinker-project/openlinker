@@ -118,6 +118,8 @@ A plugin shipping its own ORM entities (e.g. Allegro's `AllegroQuantityCommandOr
 
    The two lists are checked for equality by `scripts/check-migration-timestamps.mjs` — drift fails `pnpm lint`.
 
+   The directory must be `<package>/src/migrations`, compiled to `<package>/dist/migrations`: the migrate image runs the compiled `.js` files and ships no `src`. The package's `dist` must also be COPY-ed into the `production` stage of the `Dockerfile`, or the image skips its migrations and `migration:run` still exits 0. The same script fails `pnpm lint` on either mistake, and `plugin-migrations.ts` throws on load for a directory with another name.
+
 4. **Generate a fresh timestamp** (manual — `migration:generate` against the aggregated data-source emits into `apps/api/src/migrations/` by default; either run it from there and move the file, or hand-author the migration). Verify with `pnpm --filter @openlinker/api migration:show` that TypeORM lists your new migration alongside core.
 
 **Why two files at the host layer:**
@@ -258,6 +260,26 @@ Or using TypeORM CLI with compiled DataSource:
 node node_modules/.bin/typeorm migration:run \
   -d apps/api/dist/apps/api/src/database/data-source.js
 ```
+
+### Inside the Docker image
+
+The `production` image (the one the api runs from) carries everything the
+migrations need. The Dockerfile's `migrate` stage is that image plus this
+command as its `CMD`, so it shares every layer with the api; the demo compose
+and the CD workflows run migrations from it. The command, if you run it in the
+api image by hand:
+
+```bash
+node apps/api/node_modules/typeorm/cli.js migration:run \
+  -d apps/api/dist/apps/api/src/database/data-source.js
+```
+
+It applies the same migrations, core and plugin, as the ts-node path and
+yields the same schema and data (checked against an empty database, a v0.22.0
+database and copies of three local databases with data, #4585).
+
+Plugin-owned migrations are read from each plugin's `dist/migrations` in
+compiled mode (`apps/api/src/plugin-migrations.ts`); the image ships no `src`.
 
 ### Migration Execution Order
 
