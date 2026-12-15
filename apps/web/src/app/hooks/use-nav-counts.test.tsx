@@ -1,7 +1,9 @@
+import type { ReactElement } from 'react';
 import { waitFor, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
-import { useNavCounts, type NavCounts } from './use-nav-counts';
+import { useOrderRowsQuery } from '../../features/orders/hooks/use-orders-query';
+import { NAV_COUNT_RESYNC_MIN_AGE_MS, useNavCounts, type NavCounts } from './use-nav-counts';
 
 function Probe({ onCounts }: { onCounts: (counts: NavCounts) => void }): null {
   const counts = useNavCounts();
@@ -9,8 +11,31 @@ function Probe({ onCounts }: { onCounts: (counts: NavCounts) => void }): null {
   return null;
 }
 
+function OrdersListRead(): null {
+  useOrderRowsQuery({ sort: 'placedAt', dir: 'desc' }, { limit: 50, offset: 0 });
+  return null;
+}
+
+function SidebarWithList({
+  showList,
+  onCounts,
+}: {
+  showList: boolean;
+  onCounts: (counts: NavCounts) => void;
+}): ReactElement {
+  return (
+    <>
+      <Probe onCounts={onCounts} />
+      {showList ? <OrdersListRead /> : null}
+    </>
+  );
+}
+
 describe('useNavCounts', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('returns null for every count while queries are loading', () => {
     const snapshots: NavCounts[] = [];
@@ -103,5 +128,57 @@ describe('useNavCounts', () => {
 
     await waitFor(() => expect(ordersList).toHaveBeenCalled());
     expect(ordersList).toHaveBeenCalledWith(undefined, { limit: 1 });
+  });
+
+  it('shows the new orders total once the orders list loads after an import', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const start = Date.UTC(2026, 11, 14, 16, 0, 0);
+    now.mockReturnValue(start);
+
+    const snapshots: NavCounts[] = [];
+    const ordersList = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [], total: 0, limit: 1, offset: 0 })
+      .mockResolvedValue({ items: [], total: 71, limit: 1, offset: 0 });
+    const listRows = vi.fn().mockResolvedValue({ items: [], limit: 50, offset: 0 });
+    const apiClient = createMockApiClient({ orders: { list: ordersList, listRows } });
+    const onCounts = (c: NavCounts): void => {
+      snapshots.push(c);
+    };
+
+    const { rerender } = renderWithProviders(
+      <SidebarWithList showList={false} onCounts={onCounts} />,
+      { apiClient }
+    );
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(0));
+
+    now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
+    rerender(<SidebarWithList showList onCounts={onCounts} />);
+
+    await waitFor(() => expect(listRows).toHaveBeenCalled());
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(71));
+    expect(ordersList).toHaveBeenCalledTimes(2);
+    expect(ordersList).toHaveBeenLastCalledWith(undefined, { limit: 1 });
+  });
+
+  it('does not refetch a probe that is younger than the resync floor', async () => {
+    const snapshots: NavCounts[] = [];
+    const ordersList = vi.fn().mockResolvedValue({ items: [], total: 3, limit: 1, offset: 0 });
+    const listRows = vi.fn().mockResolvedValue({ items: [], limit: 50, offset: 0 });
+    const apiClient = createMockApiClient({ orders: { list: ordersList, listRows } });
+    const onCounts = (c: NavCounts): void => {
+      snapshots.push(c);
+    };
+
+    const { rerender } = renderWithProviders(
+      <SidebarWithList showList={false} onCounts={onCounts} />,
+      { apiClient }
+    );
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(3));
+
+    rerender(<SidebarWithList showList onCounts={onCounts} />);
+    await waitFor(() => expect(listRows).toHaveBeenCalled());
+
+    expect(ordersList).toHaveBeenCalledTimes(1);
   });
 });
