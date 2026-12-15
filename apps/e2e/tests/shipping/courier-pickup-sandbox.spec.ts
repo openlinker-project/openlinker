@@ -323,8 +323,6 @@ async function dispatch(api: ApiClient, order: OrderRecord, connectionId: string
           recipient: {
             ...buildCourierRecipient(order),
             phone: platformType === 'allegro' ? `+48${RECIPIENT_PHONE}` : RECIPIENT_PHONE,
-            // Furgonetka refuses a receiver name with anything but letters ("notAlpha").
-            ...(platformType === 'furgonetka' ? { name: 'Jan Kowalski' } : {}),
           },
           parcel: { ...SYNTHETIC_COURIER_PARCEL },
         };
