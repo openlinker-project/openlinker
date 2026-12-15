@@ -552,10 +552,14 @@ export class AllegroDeliveryShippingAdapter
    */
   private toRejected(error: unknown, context: string): Error {
     if (error instanceof AllegroApiException) {
+      // Allegro's own words (`userMessage`, Polish) are what the operator can act
+      // on; without them the label form only said "Allegro API error (400)".
+      const errors = error.allegroErrors;
       return new ShippingProviderRejectionException(
         'allegro',
-        `api.http-${error.statusCode ?? 'unknown'}`,
-        `Failed to ${context}: ${error.message}`,
+        firstAllegroErrorCode(errors) ?? `api.http-${error.statusCode ?? 'unknown'}`,
+        errors?.length ? `Failed to ${context}: ${formatCommandErrors(errors)}` : `Failed to ${context}: ${error.message}`,
+        errors?.length ? { errors } : undefined,
       );
     }
     return error instanceof Error ? error : new Error(String(error));

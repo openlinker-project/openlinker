@@ -20,6 +20,7 @@ import {
   listMissingAllegroSenderFields,
   readAllegroSender,
   toGenerateLabelResult,
+  toAllegroPhone,
 } from '../allegro-shipment.mapper';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -397,5 +398,22 @@ describe('listMissingAllegroSenderFields', () => {
 
   it('puts the missing fields into the preflight message', () => {
     expect(() => buildCreateShipmentInput(makeCommand(), null, ['phone'])).toThrow(/missing: phone/);
+  });
+});
+
+describe('toAllegroPhone', () => {
+  it.each([
+    ['500600700', 'PL', '+48500600700'],
+    ['500 600 700', 'PL', '+48500600700'],
+    ['48500600700', 'PL', '+48500600700'],
+    ['0048500600700', 'PL', '+48500600700'],
+    ['+48 500-600-700', 'PL', '+48500600700'],
+    ['777888999', 'CZ', '+420777888999'],
+  ])('should give %s in %s the international prefix Allegro Delivery requires', (raw, country, expected) => {
+    expect(toAllegroPhone(raw, country)).toBe(expected);
+  });
+
+  it('should leave a number from a country it has no prefix for as written', () => {
+    expect(toAllegroPhone('0711 123456', 'DE')).toBe('0711 123456');
   });
 });

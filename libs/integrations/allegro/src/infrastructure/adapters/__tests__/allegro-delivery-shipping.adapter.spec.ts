@@ -286,6 +286,24 @@ describe('AllegroDeliveryShippingAdapter', () => {
       });
     });
 
+    it("carries Allegro's own message and code when the 4xx names them", async () => {
+      http.post.mockRejectedValue(
+        new AllegroApiException('Allegro API error (400): /shipment-management', 400, '{}', '/shipment-management', [
+          {
+            code: 'VALIDATION_ERROR',
+            message: 'phone invalid',
+            userMessage: 'Numer telefonu musi zawierać prefiks międzynarodowy',
+          },
+        ]),
+      );
+
+      await expect(adapter.generateLabel(makeCommand())).rejects.toMatchObject({
+        name: 'ShippingProviderRejectionException',
+        providerCode: 'VALIDATION_ERROR',
+        message: expect.stringContaining('Numer telefonu musi zawierać prefiks międzynarodowy'),
+      });
+    });
+
     it('wraps an Allegro 5xx API failure on create as api.http-500 (#885)', async () => {
       http.post.mockRejectedValue(
         new AllegroApiException('Service Unavailable', 503),
