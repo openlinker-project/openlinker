@@ -555,6 +555,10 @@
       "message": "Pobieranie skonfigurowanych mapowań tego połączenia.",
       "title": "Wczytywanie mapowań"
     },
+    "noCatalogue": {
+      "description": "Skonfiguruj, jak są wysyłane zamówienia {source} i jak dostawa wygląda na dokumentach sprzedaży.",
+      "unavailable": "To połączenie działa bez katalogu produktów, więc statusy zamówień, przewoźnicy, płatności i reguły atrybutów nie mają się do czego mapować. <link>Powiąż katalog</link>, aby z nich korzystać."
+    },
     "noSource": {
       "description": "Z {name} nie jest jeszcze powiązany żaden obsługiwany marketplace.",
       "goToConnections": "Przejdź do połączeń",

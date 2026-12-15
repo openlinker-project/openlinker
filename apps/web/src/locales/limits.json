@@ -928,6 +928,7 @@
   "mappings:categoryMappings.viewAll": 14,
   "mappings:categoryMappings.viewUnmapped": 16,
   "mappings:mappingPairingBar.configure": 15,
+  "mappings:mappingPairingBar.noCatalogue": 16,
   "mappings:mappingPairingBar.notLinked": 16,
   "mappings:mappingPanel.add": 16,
   "mappings:mappingPanel.remove": 10,
