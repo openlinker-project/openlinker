@@ -589,9 +589,9 @@ describe('BundleForm (#3624)', () => {
     });
     expect(screen.queryByTestId('bundle-form-save')).toBeNull();
     expect(screen.queryByTestId('bundle-form-component-search')).toBeNull();
-    expect(screen.getByRole('link', { name: /products/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /bundles/i })).toHaveAttribute(
       'href',
-      '/products?bundles=only'
+      '/products/bundles'
     );
   });
 

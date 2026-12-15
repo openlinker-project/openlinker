@@ -593,6 +593,19 @@ export class ApiClient {
       this.request<Paginated<ProductVariant>>(`/products/${productId}/variants`),
   };
 
+  // ── Bundle definitions (#4559) ───────────────────────────────────────────
+  bundleDefinitions = {
+    /** Make `variantId` a bundle of `components` (`POST /bundle-definitions`). */
+    create: (variantId: string, components: { variantId: string; quantity: number }[]): Promise<unknown> =>
+      this.request<unknown>('/bundle-definitions', {
+        method: 'POST',
+        body: JSON.stringify({ variantId, components }),
+      }),
+    /** Retire the bundle definition of `variantId`; the variant is a plain product again. */
+    remove: (variantId: string): Promise<void> =>
+      this.request<void>(`/bundle-definitions/${variantId}`, { method: 'DELETE' }),
+  };
+
   // ── Content (per-product, per-channel descriptions) ─────────────────────
   content = {
     /**

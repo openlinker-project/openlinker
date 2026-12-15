@@ -1784,7 +1784,6 @@
       "statusRead": "status read",
       "updated": "Updated"
     },
-    "description": "Everything you sell on connected channels, and what state it is in right now.",
     "empty": {
       "clearFilters": "Clear filters",
       "connectChannel": "Connect a channel",
@@ -1891,11 +1890,6 @@
       "allChannels": "All channels",
       "channel": "Channel",
       "clearAll": "Clear all",
-      "filterGroupAria": "Filters",
-      "results": {
-        "one": "{total} result",
-        "other": "{total} results"
-      },
       "searchAriaLabel": "Search listings by product name, SKU, EAN or external ID",
       "searchPlaceholder": "Product name, SKU, EAN or external ID"
     },

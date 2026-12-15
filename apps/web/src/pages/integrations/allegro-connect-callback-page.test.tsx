@@ -1,4 +1,6 @@
 import { cleanup, screen } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
 import { ApiError } from '../../shared/api/api-error';
@@ -8,7 +10,76 @@ import { AllegroConnectCallbackPage } from './allegro-connect-callback-page';
 const CALLBACK_ROUTE = '/integrations/allegro/connect/callback';
 
 describe('AllegroConnectCallbackPage', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+  });
+
+  describe('one-click re-authentication (#4569)', () => {
+    function ConnectionProbe(): ReactElement {
+      const location = useLocation();
+      return <output data-testid="landed">{`${location.pathname} ${JSON.stringify(location.state)}`}</output>;
+    }
+    const reauthedClient = (): ReturnType<typeof createMockApiClient> =>
+      createMockApiClient({
+        allegro: {
+          handleCallback: vi.fn().mockResolvedValue({ message: 'ok', connectionId: 'conn-7', connectionName: 'Allegro' }),
+        },
+      });
+    function renderReauthCallback(query: string, apiClient = reauthedClient(), rememberedState = 'csrf_state'): void {
+      sessionStorage.setItem(
+        'openlinker.oauthReauth',
+        JSON.stringify({ connectionId: 'conn-7', platformType: 'allegro', state: rememberedState }),
+      );
+      renderWithProviders(
+        <Routes>
+          <Route path={CALLBACK_ROUTE} element={<AllegroConnectCallbackPage />} />
+          <Route path="/connections/:connectionId" element={<ConnectionProbe />} />
+        </Routes>,
+        { apiClient, route: `${CALLBACK_ROUTE}${query}` },
+      );
+    }
+
+    it('should return to the connection after a successful login, not show the created screen', async () => {
+      renderReauthCallback('?code=auth_code&state=csrf_state');
+
+      expect(await screen.findByTestId('landed')).toHaveTextContent('/connections/conn-7');
+      expect(screen.queryByRole('heading', { name: 'Connection created' })).toBeNull();
+      expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull();
+    });
+
+    it('should carry a login for another account back to the connection banner', async () => {
+      const apiClient = createMockApiClient({
+        allegro: {
+          handleCallback: vi.fn().mockRejectedValue(new ApiError('other', 400, { code: 'OAUTH_ACCOUNT_MISMATCH' })),
+        },
+      });
+      renderReauthCallback('?code=auth_code&state=csrf_state', apiClient);
+
+      expect(await screen.findByTestId('landed')).toHaveTextContent('/connections/conn-7 {"oauthReauth":{"outcome":"account-mismatch"}}');
+    });
+
+    it('should report a cancelled login on the connection, not start the wizard over', async () => {
+      renderReauthCallback('?error=access_denied&state=csrf_state');
+
+      expect(await screen.findByTestId('landed')).toHaveTextContent('{"oauthReauth":{"outcome":"cancelled"}}');
+    });
+    it('should show the created screen when a stale entry belongs to another login', async () => {
+      renderReauthCallback('?code=auth_code&state=csrf_state', createMockApiClient(), 'abandoned_state');
+
+      expect(await screen.findByRole('heading', { name: 'Connection created' })).toBeInTheDocument();
+      expect(screen.getByText('conn_allegro_1')).toBeInTheDocument();
+      expect(screen.queryByTestId('landed')).toBeNull();
+    });
+
+    it('should show the created screen when the API signed in another connection', async () => {
+      renderReauthCallback('?code=auth_code&state=csrf_state', createMockApiClient());
+
+      expect(await screen.findByRole('heading', { name: 'Connection created' })).toBeInTheDocument();
+      expect(screen.queryByTestId('landed')).toBeNull();
+      expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull();
+    });
+  });
 
   it('shows error state when Allegro returns ?error param', () => {
     renderWithProviders(<AllegroConnectCallbackPage />, {

@@ -153,6 +153,7 @@ describe('Orders handled in OpenLinker (#3482, integration)', () => {
             destinationConnectionId: `22222222-2222-4222-8222-22222222222${i}`,
             status,
           })) as never,
+          destinationRoutingBlockReason: fixture.destinationRoutingBlockReason ?? null,
         });
         if (fixture.liveWork) await seedWork(id);
       }

@@ -29,7 +29,6 @@ import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import {
   ConnectionCell,
-  readConnectionEnvironment,
   useConnectionsQuery,
   type Connection,
 } from '../../features/connections';
@@ -310,7 +309,6 @@ export function InventoryLocationsPage(): ReactElement {
                       platformType: connection.platformType,
                       label: resolvePlatformLabel(platforms, connection.platformType),
                       shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-                      environment: readConnectionEnvironment(connection.config),
                     }
                   : undefined
               }

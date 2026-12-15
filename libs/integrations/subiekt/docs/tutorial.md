@@ -161,8 +161,8 @@ Click **Connect Subiekt**. OpenLinker creates the connection record:
 
 ![Connection created — success state with Test connection button](./assets/12-ol-subiekt-created.png)
 
-Click **Test connection** — OpenLinker calls `GET /health` on the bridge and
-shows the result inline.
+Click **Test connection** - OpenLinker calls an authorized bridge route
+(`GET /api/bank-accounts`), then `GET /health`, and shows the result inline.
 
 ![Test connection result — bridge healthy, sferaSession valid](./assets/13-ol-test-ok.png)
 

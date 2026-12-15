@@ -11,6 +11,7 @@ import { PrestashopApiException } from '../../../domain/exceptions/prestashop-ap
 import { PrestashopOlModuleException } from '../../../domain/exceptions/prestashop-ol-module.exception';
 import { PrestashopAuthenticationException } from '../../../domain/exceptions/prestashop-authentication.exception';
 import { PrestashopAmbiguousWriteException } from '../../../domain/exceptions/prestashop-ambiguous-write.exception';
+import { PrestashopPermissionDeniedException } from '../../../domain/exceptions/prestashop-permission-denied.exception';
 
 describe('PrestashopRetryClassifierAdapter', () => {
   const classifier = new PrestashopRetryClassifierAdapter();
@@ -26,6 +27,14 @@ describe('PrestashopRetryClassifierAdapter', () => {
       classifier.isNonRetryable(
         new PrestashopCurrencyUnknownException('Currency EUR unknown in PrestaShop', 'EUR')
       )
+    ).toBe(true);
+  });
+
+  it('should classify a resource the key may not use as non-retryable', () => {
+    expect(
+      classifier.isNonRetryable(
+        new PrestashopPermissionDeniedException('not allowed', 'countries', 'GET', 401),
+      ),
     ).toBe(true);
   });
 

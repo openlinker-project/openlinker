@@ -29,6 +29,20 @@ export interface DailyTrendPoint {
 }
 
 /**
+ * One UTC hour of the opt-in hourly trend (#4552, `granularity: 'hour'`).
+ * Same population and currency as {@link DailyTrendPoint}.
+ */
+export interface HourlyTrendPoint {
+  /** ISO instant the UTC hour starts */
+  hour: string;
+  revenue: number;
+  orderCount: number;
+}
+
+/** Mirrors `SalesAnalyticsQueryDto.granularity` (BE). */
+export type SalesAnalyticsGranularity = 'day' | 'hour';
+
+/**
  * Sales-query vocabulary for ADR-064's two conversion modes — distinct from
  * the Analytics Settings `RateBasis` (`'current' | 'order-date'`,
  * `analytics-settings.types.ts`), which is a saved operator preference, not
@@ -119,6 +133,8 @@ export interface SalesAnalyticsHeadline {
   /** The one native currency `unconvertedValue` is expressed in; `null` when that set mixes currencies (or `unconvertedCount` is `0`). */
   unconvertedCurrency: string | null;
   trend: DailyTrendPoint[];
+  /** Present only when the request asked for `granularity: 'hour'` (#4552); zero-filled per UTC hour. */
+  hourlyTrend?: HourlyTrendPoint[];
   /**
    * VAT-exclusive counterpart of `revenue` (net-sales tax-rate epic) — this
    * is the metrics spec's **NOV** (Net Order Value), not yet its **Net
@@ -193,4 +209,6 @@ export interface SalesAnalyticsFilters {
   displayCurrency?: string;
   /** Required together with `displayCurrency`; ignored when `displayCurrency` is absent. */
   rateBasis?: DisplayCurrencyRateBasis;
+  /** `'hour'` adds `headline.hourlyTrend`; the range must then span at most 8 days (#4552). */
+  granularity?: SalesAnalyticsGranularity;
 }

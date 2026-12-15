@@ -207,3 +207,14 @@ export interface ShipXDispatchOrder {
   /** Set when `status` is `rejected`; the docs show `details` as a plain sentence. */
   errors?: { status?: number; error?: string; message?: string; details?: unknown } | null;
 }
+
+/**
+ * `GET /v1/organizations/{id}` - only the fields the connection test reads
+ * (#4459). With a valid token ShipX ignores the path id and answers the
+ * token's own organization, so `id` is what the test compares.
+ */
+export interface ShipXOrganization {
+  id?: number | string;
+  /** ShipX service codes enabled for the organization; absent on some accounts. */
+  services?: readonly string[];
+}

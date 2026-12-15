@@ -10,6 +10,11 @@
  *   <ViewsBar {...view.viewsBar} /> ... <ColumnsPanel {...view.columnsPanel} />
  *   <DataTable columns={view.toColumns()} ... />
  *
+ * Columns render from the operator's personal field layout for the active view
+ * when they have one (`usePersonalLayout`, #4557), else from the view. A view still
+ * carries filters, sort and its columns; the personal layout only overrides
+ * how the columns render, and the view's columns stay its suggested layout.
+ *
  * It owns NO rows. Fetching stays with the page's own TanStack Query hook,
  * keyed on the filters the URL carries; this hook only decides what the list
  * should look like and writes the address.
@@ -42,11 +47,12 @@ import type {
   ViewIssue,
   ViewSort,
 } from '../lib/saved-view.types';
-import { toDataTableColumns } from '../lib/to-data-table-columns';
+import { defaultVisibleFieldIds, layoutFields, layoutFromDefinition, sameLayout, type FieldLayout } from '../lib/field-layout';
+import { toLayoutColumns } from '../lib/to-data-table-columns';
 import { filterEntries, resolveNonViewParams } from '../lib/view-query';
 import { uniqueCopyName } from '../lib/view-name';
 import type { ListRegistry } from '../lib/view-registry.types';
-import { MAX_PINNED_VIEWS, usePinnedViews } from './use-pinned-views';
+import { usePersonalLayout } from './use-personal-layout';
 import { isNameTakenError, isRevisionConflict, useSavedViews } from './use-saved-views';
 import { useViewDraft } from './use-view-draft';
 import { useViewUrlState } from './use-view-url-state';
@@ -55,7 +61,7 @@ export interface UseListViewOptions<Row> {
   registry: ListRegistry<Row>;
   /** The list's name, used in toasts and the "open by default" checkbox. */
   pageTitle: string;
-  /** Counters for the built-in tabs, keyed by system view id. Absent means no number. */
+  /** Counters for the built-in views in the Views menu, keyed by system view id. Absent means no number. */
   counts?: Record<string, number | undefined>;
   /** Words a filter query for the save summary. Defaults to `key: value`. */
   describeFilters?: (query: string) => string[];
@@ -70,15 +76,19 @@ export interface ListViewState<Row> {
   sort: ViewSort;
   /** Draft changes against the active view. */
   isEdited: boolean;
-  /** Columns for `DataTable`, in view order, with headers wired to sorting. */
+  /** Columns for `DataTable`, from the personal layout (else the view), with headers wired to sorting. */
   toColumns: () => DataTableColumn<Row>[];
+  /** The layout `toColumns` renders: field ids per column, after the locked one. */
+  layout: FieldLayout;
   setSort: (key: string) => void;
+  /** Sets the view's own columns (an edit of the view, not of the personal layout). */
+  setColumns: (ids: string[]) => void;
   viewsBar: ViewsBarProps;
   /** `null` while the list matches its view (and always on a list with built-in views only). */
   editedBar: EditedBarProps | null;
   /** `null` when the active view has nothing missing, or the operator dismissed it. */
   repairBanner: RepairBannerProps | null;
-  columnsPanel: ColumnsPanelProps<Row>;
+  columnsPanel: ColumnsPanelProps;
   dialogs: ViewDialogsProps;
 }
 
@@ -186,23 +196,20 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     pending.current = null;
   }, [activeView.id, saved, rebase]);
 
+  // ---- personal field layout, kept per view ----
+  const fields = useMemo(() => layoutFields(registry), [registry]);
+  const fieldIds = useMemo(
+    () => ({ known: new Set(fields.map((field) => field.id)), defaultVisible: defaultVisibleFieldIds(fields) }),
+    [fields],
+  );
+  const personal = usePersonalLayout({
+    pageKey: registry.pageKey,
+    viewId: activeView.id,
+    ids: fieldIds,
+  });
+
   const isSavedView = activeView.scope !== 'system';
   const canEdit = activeView.scope === 'personal' || (activeView.scope === 'shared' && isAdmin);
-
-  // ---- strip ----
-  const lockedIds = useMemo(
-    () => registry.lockedViewIds ?? systemViews.slice(0, 2).map((view) => view.id),
-    [registry.lockedViewIds, systemViews],
-  );
-  const { pinned, setPinned } = usePinnedViews(
-    registry.pageKey,
-    registry.pinned ?? systemViews.slice(0, MAX_PINNED_VIEWS).map((view) => view.id),
-  );
-  const pinnedIds = useMemo(() => pinned.filter((id) => views.some((view) => view.id === id)), [pinned, views]);
-  const tabs = useMemo(() => {
-    const ids = pinnedIds.includes(activeView.id) ? pinnedIds : pinnedIds.concat(activeView.id);
-    return ids.map((id) => views.find((view) => view.id === id)).filter((view): view is ListView => !!view);
-  }, [pinnedIds, activeView.id, views]);
 
   const notify = useCallback(
     (description: string, action?: { label: string; onClick: () => void }) =>
@@ -266,43 +273,17 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     }
   }, [isSavedView, canEdit, server, activeView, draft, registry, notify, copy.toasts, fail]);
 
-  const autoPin = useCallback(
-    (id: string): { list: string[]; note: string } => {
-      let list = pinnedIds.slice();
-      let note = '';
-      if (list.length >= MAX_PINNED_VIEWS) {
-        const out = list.find(
-          (pin) =>
-            !lockedIds.includes(pin) &&
-            pin !== activeView.id &&
-            views.some((view) => view.id === pin && view.scope !== 'system'),
-        );
-        if (out) {
-          list = list.filter((pin) => pin !== out);
-          const outName = views.find((view) => view.id === out)?.name ?? '';
-          note = ` ${interpolate(copy.toasts.replacedPin, { name: outName })}`;
-        }
-      }
-      if (list.length < MAX_PINNED_VIEWS) list.push(id);
-      return { list, note };
-    },
-    [pinnedIds, lockedIds, activeView.id, views, copy.toasts],
-  );
-
   const create = useCallback<ViewDialogsProps['onCreate']>(
     async ({ name, scope, asDefault }) => {
       try {
         const created = await server.create({ name, scope, definition: forStorage(registry, draft.current) });
         if (asDefault && scope === 'personal') await server.setDefault(created.id);
-        const pin = autoPin(created.id);
-        setPinned(pin.list);
-        // The new view starts out exactly as the list looks now.
+        // The new view starts out exactly as the list looks now, the person's own layout included.
         pending.current = draft.current;
+        if (personal.layout) personal.copyTo(created.id, personal.layout);
         url.apply({ query: draft.current.query, sort: draft.current.sort }, created.id);
         setDialog(null);
-        notify(
-          interpolate(scope === 'shared' ? copy.toasts.savedViewShared : copy.toasts.savedView, { name }) + pin.note,
-        );
+        notify(interpolate(scope === 'shared' ? copy.toasts.savedViewShared : copy.toasts.savedView, { name }));
         return 'ok';
       } catch (error) {
         if (isNameTakenError(error)) return 'taken';
@@ -310,7 +291,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         return 'error';
       }
     },
-    [server, draft, registry, autoPin, setPinned, url, notify, copy.toasts, fail],
+    [server, draft, registry, url, notify, copy.toasts, fail, personal.layout, personal.copyTo],
   );
 
   const rename = useCallback<ViewDialogsProps['onRename']>(
@@ -333,8 +314,8 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     async (view: ListView) => {
       try {
         await server.remove(view.id);
+        personal.forget(view.id);
         setDialog(null);
-        setPinned(pinnedIds.filter((id) => id !== view.id));
         const wasDefault = view.isDefault === true;
         if (view.id === activeView.id) {
           const fallback = wasDefault ? (systemViews[0]) : defaultView;
@@ -353,7 +334,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         fail(error);
       }
     },
-    [server, setPinned, pinnedIds, activeView.id, systemViews, defaultView, registry, url, notify, copy.toasts, pageTitle, fail],
+    [server, activeView.id, systemViews, defaultView, registry, url, notify, copy.toasts, pageTitle, fail, personal.forget],
   );
 
   const duplicate = useCallback(
@@ -372,6 +353,8 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
           scope: 'personal',
           definition: forStorage(registry, definition),
         });
+        // Like save as new, the copy keeps the person's own layout of the source view.
+        personal.copyView(id, created.id);
         pending.current = definition;
         url.apply({ query: definition.query, sort: definition.sort }, created.id);
         notify(fromActive && draft.dirty ? copy.toasts.copiedWithChanges : copy.toasts.copied, lost
@@ -381,7 +364,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         fail(error);
       }
     },
-    [views, activeView, draft, registry, isSavedView, server, url, notify, copy, restore, fail],
+    [views, activeView, draft, registry, isSavedView, server, url, notify, copy, restore, fail, personal.copyView],
   );
 
   const setDefault = useCallback(
@@ -399,20 +382,6 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     [views, server, notify, copy.toasts, pageTitle, fail],
   );
 
-  const togglePin = useCallback(
-    (id: string) => {
-      if (lockedIds.includes(id) && pinnedIds.includes(id)) {
-        notify(copy.toasts.lockedPin);
-        return;
-      }
-      if (pinnedIds.includes(id)) setPinned(pinnedIds.filter((pin) => pin !== id));
-      else if (pinnedIds.length >= MAX_PINNED_VIEWS) {
-        notify(interpolate(copy.toasts.pinFull, { max: MAX_PINNED_VIEWS }));
-      } else setPinned(pinnedIds.concat(id));
-    },
-    [lockedIds, pinnedIds, setPinned, notify, copy.toasts],
-  );
-
   const setSortKey = useCallback(
     (key: string) => {
       const sort = draft.current.sort as ViewSort;
@@ -426,10 +395,20 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     [draft, registry.sorts, url],
   );
 
+  // ---- personal field layout ----
+  const suggested = useMemo(() => layoutFromDefinition(registry, draft.current), [registry, draft]);
+  const layout = personal.layout ?? suggested;
+  const { setLayout } = personal;
+  // Arriving back at the suggested layout clears the personal one, so it follows the view again.
+  const changeLayout = useCallback(
+    (next: FieldLayout) => setLayout(sameLayout(next, suggested) ? null : next),
+    [setLayout, suggested],
+  );
+
   const sort = draft.current.sort as ViewSort;
   const toColumns = useCallback(
     () =>
-      toDataTableColumns(registry, draft.current, {
+      toLayoutColumns(registry, layout, {
         sort,
         onSort: setSortKey,
         sortLabel: (label, active, dir) =>
@@ -437,7 +416,7 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
             ? interpolate(dir === 'asc' ? copy.sortField.ascending : copy.sortField.descending, { label })
             : interpolate(copy.sortField.sortable, { label }),
       }),
-    [registry, draft, sort, setSortKey, copy.sortField],
+    [registry, layout, sort, setSortKey, copy.sortField],
   );
 
   const issueLines = useMemo(
@@ -452,7 +431,6 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         describeFilters?.(draft.current.query) ??
         filterEntries(draft.current.query, resolveNonViewParams(registry)).map(([key, value]) => `${key}: ${value}`),
       sortLabel: sortLabelOf(registry, sort),
-      columnCount: draft.current.columns.length + 1,
     }),
     [describeFilters, draft, registry, sort],
   );
@@ -464,18 +442,16 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     sort,
     isEdited: draft.dirty,
     toColumns,
+    layout,
     setSort: setSortKey,
+    setColumns: draft.setColumns,
     viewsBar: {
-      tabs,
       activeId: activeView.id,
       views,
-      pinnedIds,
-      lockedIds,
       defaultId: defaultView.id,
       isAdmin,
       customViews,
       onSelect: select,
-      onPin: togglePin,
       onSetDefault: (id) => void setDefault(id),
       onDuplicate: (id) => void duplicate(id),
       onRename: (id) => {
@@ -510,21 +486,17 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
           }
         : null,
     columnsPanel: {
-      columns: registry.columns,
       locked: registry.locked,
-      visibleIds: draft.current.columns,
-      parts: draft.current.parts,
+      fields: fields.map((field) => ({ id: field.id, label: field.label, sortable: Boolean(field.sort) })),
+      layout,
+      isSuggested: personal.layout === null || sameLayout(personal.layout, suggested),
       sort,
       sortOptions: registry.sorts,
       sortFallbackLabel: sortLabelOf(registry, sort),
       showSavedForYouHint: !customViews,
       onSortChange: url.setSort,
-      onColumnsChange: draft.setColumns,
-      onPartsChange: draft.setPartsFor,
-      onRestoreDefaults: () => {
-        draft.restoreColumnDefaults();
-        if (sortable) url.setSort(registry.defaultSort);
-      },
+      onLayoutChange: changeLayout,
+      onRestore: () => setLayout(null),
     },
     dialogs: {
       dialog,

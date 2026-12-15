@@ -22,15 +22,41 @@ creation.
 3. Click **Add new webservice key**
 4. Fill in the key form:
    - **Description**: e.g. `OpenLinker`
-   - **Permissions**: this is a per-resource checkbox grid. At minimum:
-     - Tick the **View (GET)** column header to grant read on all resources —
-       OpenLinker reads products, combinations, stock, orders, customers,
-       addresses, carriers, categories, currencies, and more.
-     - Also tick **Modify (PUT)** and **Add (POST)** on the **Configurations**
-       row specifically. OpenLinker writes to `ps_configuration` when you
-       click **Configure webhooks** later (Step 6) — without this, that
-       button will fail.
+   - **Permissions**: this is a per-resource checkbox grid. The simplest setup
+     is to tick the **View (GET)** column header (read on every resource) and
+     then the write boxes from the table below. Only the rows for the
+     capabilities you enable on the connection are needed.
 5. Save and copy the generated key — shown in full only once
+
+**Test connection** reads the key's grid (`GET /api`) and names every box below
+that your enabled capabilities need and the key lacks, in one run.
+
+| Resource | View (GET) | Modify (PUT) | Add (POST) | Delete (DELETE) | Needed for |
+|---|---|---|---|---|---|
+| `configurations` | ✓ | ✓ | ✓ | | Every connection reads it. PUT/POST: **Configure webhooks** (Step 6); without them the shop is only polled |
+| `currencies` | ✓ | | | | Every connection |
+| `products` | ✓ | ✓ | ✓ | | Read: product master, inventory, order creation, publishing. POST: product master, publishing. PUT: publishing |
+| `combinations` | ✓ | | | | Product master |
+| `stock_availables` | ✓ | ✓ | | | Read: inventory, order creation, publishing. PUT: inventory, publishing |
+| `categories` | ✓ | | ✓ | | Read: product master, publishing. POST: publishing, category provisioning |
+| `product_options`, `product_option_values` | ✓ | | | | Product master |
+| `product_features`, `product_feature_values` | ✓ | | ✓ | | Read: product master, publishing. POST: publishing |
+| `images` | | | ✓ | | Publishing (product photos) |
+| `countries` | ✓ | | | | Product master, order source, order creation, publishing |
+| `taxes`, `tax_rules`, `tax_rule_groups` | ✓ | | | | Product master, order creation, publishing |
+| `orders`, `order_states` | ✓ | | | | Order source, order creation |
+| `order_details`, `cart_rules` | ✓ | | | | Order source |
+| `customer_threads`, `customer_messages` | ✓ | | | | Order source (order notes; optional, orders arrive without notes otherwise) |
+| `customers`, `addresses` | ✓ | | ✓ | | Read: order source, order creation. POST: order creation |
+| `carts` | | | ✓ | | Order creation |
+| `carriers` | ✓ | | | | Order creation |
+| `order_carriers` | ✓ | ✓ | | | Order creation (tracking numbers) |
+| `order_histories` | ✓ | | ✓ | | Order creation (status changes) |
+| `specific_prices` | | | ✓ | ✓ | Order creation (pins the marketplace price on the cart, then removes it) |
+
+Order creation also needs the OpenLinker PrestaShop module installed (§5).
+Its endpoints are signed with a shared secret, not the API key, so **Test
+connection** cannot check them; the first imported order does.
 
 ![PrestaShop webservice key permission grid — View ticked on all resources](./assets/01-webservice-key-permissions.png)
 
@@ -507,7 +533,8 @@ and **Stock** resources (§1).
 | Symptom | Cause | Fix |
 |---|---|---|
 | "Configure webhooks" fails | Webservice key is missing **Modify (PUT)** / **Add (POST)** permission on **Configurations** | Edit the key's permissions in PS Admin → Advanced Parameters → Webservice and retry |
-| Test connection fails, but the key looks right | Webservice is disabled, or the key lacks **View (GET)** on a resource OL needs (products, orders, customers, carriers, categories, currencies, …) | Re-check the permission grid — tick the **View** column header to grant read on everything |
+| Test connection reports missing permissions | The key is valid but its grid lacks a box an enabled capability needs | Tick each resource and method the result names (see the table in §1) and test again |
+| Test connection fails, but the key looks right | Webservice is disabled, or the address does not point at the shop | Check the webservice toggle and the base URL |
 | Choosing "From a date" fails with "does not allow filtering orders by `date_upd`" | The shop's webservice refuses `date_upd` as a filter field, so a date position cannot be found | Choose "New orders only" or "All orders" instead |
 | Orders fail with "no shipping methods available" | OpenLinker's cart-build step for that order didn't complete before order creation, so no shipping-cost sidecar row exists for the cart | Check the worker logs for the failed order's `marketplace.order.sync` job; the OL Dynamic carrier fails closed rather than silently charging zero |
 | Carrier picked is unexpected / wrong shipping charge on some orders | No explicit shipping-method mapping and no fallback carrier set, and the OL module isn't installed | Install the OL Dynamic Carrier module (§5), or set an explicit fallback carrier (§2) |

@@ -17,7 +17,6 @@ import { interpolate, useMessages } from '../../../shared/i18n';
 import { Alert, Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, PageLayout, StatusBadge } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SaveButton, useSaveButtonState } from '../../../shared/ui/save-button';
-import { GuideButton } from '../../../shared/ui/guide-drawer';
 import { useConnectionsQuery } from '../../connections';
 import type { Promotion } from '../api/promotions.types';
 import { formToWriteInput, type PromotionFormValues } from '../lib/promotion-form';
@@ -133,7 +132,6 @@ export function PromotionComposer({
   const actions = (
     <ReadOnlyLock active={!canWrite} message={copy.detail.readOnly}>
       <span className="pm-actions">
-        <GuideButton label={copy.page.guideButton} />
         {isDraft ? (
           <Button
             tone="secondary"

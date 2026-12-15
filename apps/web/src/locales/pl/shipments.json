@@ -631,7 +631,6 @@
       "processor": "Realizacja",
       "status": "Status"
     },
-    "description": "Przesyłki ze wszystkich zamówień. Filtruj je według statusu, metody, połączenia lub daty.",
     "empty": {
       "clearFilters": "Wyczyść filtry",
       "filtered": "Żadna przesyłka nie pasuje do bieżących filtrów.",
@@ -660,7 +659,6 @@
       "clearAll": "Wyczyść wszystko",
       "closeFilters": "Zamknij filtry",
       "connection": "Połączenie",
-      "filterGroupAria": "Filtry",
       "filters": "Filtry",
       "filtersTitle": "Wszystkie filtry (F)",
       "from": "Od",
@@ -670,7 +668,7 @@
       },
       "method": "Metoda",
       "methodLocked": "Realizacja już wyznacza metodę. Wyczyść Realizację, aby wybrać metodę.",
-      "panelHint": "Numer przesyłki i data utworzenia. Status, realizacja, metoda i połączenie są nad listą.",
+      "panelHint": "Filtry działają od razu i zostają w adresie strony. Status wybierasz w Widokach.",
       "pills": {
         "connection": "Połączenie",
         "created": "Utworzono",
@@ -683,12 +681,6 @@
         "tracking": "Numer przesyłki"
       },
       "processor": "Realizacja",
-      "results": {
-        "few": "{total} wyniki",
-        "many": "{total} wyników",
-        "one": "{total} wynik",
-        "other": "{total} wyniku"
-      },
       "sectionAny": "Dowolne",
       "showShipments": {
         "few": "Pokaż {n} przesyłki",

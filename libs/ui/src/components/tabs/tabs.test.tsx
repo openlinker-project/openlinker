@@ -25,4 +25,26 @@ describe('Tabs (Radix wrapper)', () => {
     await user.click(screen.getByText('Payload'));
     expect(screen.getByText('Payload body')).toBeInTheDocument();
   });
+
+  it('does not open a disabled tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tabs defaultValue="summary">
+        <TabsList>
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+          <TabsTrigger value="payload" disabled>
+            Payload
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="summary">Summary body</TabsContent>
+        <TabsContent value="payload">Payload body</TabsContent>
+      </Tabs>,
+    );
+
+    const payload = screen.getByRole('tab', { name: 'Payload' });
+    expect(payload).toBeDisabled();
+    await user.click(payload);
+    expect(screen.getByText('Summary body')).toBeInTheDocument();
+    expect(screen.queryByText('Payload body')).toBeNull();
+  });
 });

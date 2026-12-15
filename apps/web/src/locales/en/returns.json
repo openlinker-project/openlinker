@@ -274,11 +274,10 @@
       "all": "All",
       "allSources": "All sources",
       "attributed": "Matched to an order",
-      "bucketGroupLabel": "Filter by attribution",
+      "bucketSection": "Order match",
       "clear": "Clear filters",
       "orphan": "Orphan",
-      "sourceLabel": "Filter by source connection",
-      "withCount": "{label} ({count})"
+      "sourceSection": "Source"
     },
     "orphan": {
       "badge": "Orphan",

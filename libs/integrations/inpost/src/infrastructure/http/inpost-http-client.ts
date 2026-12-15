@@ -4,8 +4,8 @@
  * Native-`fetch` transport for the ShipX REST API (mirrors `AllegroHttpClient`
  * — the established in-tree precedent; no axios). Attaches the static Bearer
  * API token, applies a jittered retry loop, enforces a request timeout, and
- * maps ShipX error bodies to domain exceptions. Non-retryable `4xx` (401/403
- * → unauthorized, other → `ShippingProviderRejectionException`) throw
+ * maps ShipX error bodies to domain exceptions. Non-retryable `4xx` (401 →
+ * unauthorized, 403 → forbidden, other → `ShippingProviderRejectionException`) throw
  * immediately; retryable failures that exhaust the budget surface as
  * `InpostNetworkException`.
  *
@@ -27,6 +27,7 @@ import type { FetchLike } from '@openlinker/shared/http';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import type { ShipXErrorBody } from '../../domain/types/inpost-shipx.types';
 import { InpostUnauthorizedException } from '../../domain/exceptions/inpost-unauthorized.exception';
+import { InpostForbiddenException } from '../../domain/exceptions/inpost-forbidden.exception';
 import { InpostNetworkException } from '../../domain/exceptions/inpost-network.exception';
 import { InpostAmbiguousWriteException } from '../../domain/exceptions/inpost-ambiguous-write.exception';
 import type {
@@ -209,7 +210,12 @@ export class InpostHttpClient implements IInpostHttpClient {
     const message =
       errorBody?.message ?? `ShipX ${options.method} ${options.path} failed (${response.status})`;
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 403) {
+      // A valid token without access to this resource: kept distinct from a
+      // bad token so it does not flag the connection for re-auth (#4459).
+      throw new InpostForbiddenException(message);
+    }
+    if (response.status === 401) {
       throw new InpostUnauthorizedException(message);
     }
     if (response.status === 429) {

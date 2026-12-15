@@ -22,16 +22,12 @@ function props(overrides: Partial<ViewsBarProps> = {}): ViewsBarProps {
     view('mine', 'My gifts', 'personal'),
   ];
   return {
-    tabs: views.slice(0, 2),
     activeId: 'all',
     views,
-    pinnedIds: ['all', 'attention'],
-    lockedIds: ['all'],
     defaultId: 'all',
     isAdmin: false,
     customViews: true,
     onSelect: vi.fn(),
-    onPin: vi.fn(),
     onSetDefault: vi.fn(),
     onDuplicate: vi.fn(),
     onRename: vi.fn(),
@@ -41,37 +37,63 @@ function props(overrides: Partial<ViewsBarProps> = {}): ViewsBarProps {
   };
 }
 
+async function openMenu(): Promise<HTMLElement> {
+  await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
+  return screen.findByRole('dialog', { name: 'Views' });
+}
+
 describe('ViewsBar', () => {
-  it('should mark the active tab and show counters on tabs that have one', () => {
+  it('should render no view tabs, only the Views button', () => {
     renderWithProviders(<ViewsBar {...props()} />);
-    expect(screen.getByRole('button', { name: 'All orders, 285' })).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByRole('button', { name: 'Needs attention, 46' })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('group', { name: 'Views' })).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
-  it('should colour a non-zero error counter and leave a zero one quiet', () => {
+  it('should keep the label "Views" but name the active view, and flag a view that needs attention', () => {
+    const { container } = renderWithProviders(<ViewsBar {...props({ activeId: 'late' })} />);
+    const trigger = screen.getByRole('button', {
+      name: 'Views, active: Late to ship. Something in one of the views needs attention',
+    });
+    expect(trigger).toHaveTextContent(/^Views$/);
+    expect(trigger).toHaveAttribute('title', 'Views, active: Late to ship. Something in one of the views needs attention');
+    expect(container.querySelector('.sv-views__dot')).not.toBeNull();
+  });
+
+  it('should show no attention dot when no error view has anything in it', () => {
+    const quiet = props().views.map((item) => (item.tone === 'error' ? { ...item, count: 0 } : item));
+    const { container } = renderWithProviders(<ViewsBar {...props({ views: quiet })} />);
+    expect(screen.getByRole('button', { name: 'Views, active: All orders' })).toBeInTheDocument();
+    expect(container.querySelector('.sv-views__dot')).toBeNull();
+  });
+
+  it('should list every view in the menu with its counter and mark the active one', async () => {
+    renderWithProviders(<ViewsBar {...props()} />);
+    const menu = await openMenu();
+    expect(within(menu).getByRole('button', { name: 'All orders, 285' })).toHaveAttribute('aria-current', 'true');
+    expect(within(menu).getByRole('button', { name: 'Needs attention, 46' })).not.toHaveAttribute('aria-current');
+    expect(within(menu).getByText('46')).toHaveClass('sv-menu__count--err');
+    expect(within(menu).getByText('My gifts')).toBeInTheDocument();
+  });
+
+  it('should colour a non-zero error counter and leave a zero one quiet', async () => {
     const views = [view('attention', 'Needs attention', 'system', { count: 0, tone: 'error' })];
-    renderWithProviders(<ViewsBar {...props({ tabs: views, views })} />);
-    expect(screen.getByText('0')).not.toHaveClass('sv-tab__count--err');
+    renderWithProviders(<ViewsBar {...props({ views })} />);
+    const menu = await openMenu();
+    expect(within(menu).getByText('0')).not.toHaveClass('sv-menu__count--err');
   });
 
-  it('should select a view when its tab is clicked but not the active one', async () => {
+  it('should select a view from the menu', async () => {
     const onSelect = vi.fn();
     renderWithProviders(<ViewsBar {...props({ onSelect })} />);
-    await userEvent.click(screen.getByRole('button', { name: 'All orders, 285' }));
-    expect(onSelect).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Needs attention, 46' }));
+    const menu = await openMenu();
+    await userEvent.click(within(menu).getByRole('button', { name: 'Needs attention, 46' }));
     expect(onSelect).toHaveBeenCalledWith('attention');
   });
 
   it('should render the Views button on a list with a single built-in view', () => {
     const only = [view('all', 'All customers', 'system')];
-    renderWithProviders(<ViewsBar {...props({ tabs: only, views: only, pinnedIds: ['all'], customViews: false })} />);
+    renderWithProviders(<ViewsBar {...props({ views: only, customViews: false })} />);
     expect(screen.getByRole('button', { name: /^Views/ })).toBeInTheDocument();
-  });
-
-  it('should show how many views are not in the strip', () => {
-    renderWithProviders(<ViewsBar {...props()} />);
-    expect(screen.getByRole('button', { name: /^Views/ })).toHaveTextContent('2');
   });
 
   it('should group the menu into built-in, shared and mine', async () => {
@@ -86,7 +108,7 @@ describe('ViewsBar', () => {
 
   it('should offer only the built-in group, with no per-view menu, on a list without custom views', async () => {
     const only = [view('all', 'All customers', 'system')];
-    renderWithProviders(<ViewsBar {...props({ tabs: only, views: only, customViews: false })} />);
+    renderWithProviders(<ViewsBar {...props({ views: only, customViews: false })} />);
     await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
     const menu = await screen.findByRole('dialog', { name: 'Views' });
     expect(within(menu).queryByText('Shared')).toBeNull();
@@ -130,12 +152,12 @@ describe('ViewsBar', () => {
     });
   });
 
-  it('should not offer to unpin a view that always stays in the strip', async () => {
+  it('should not offer pinning any more', async () => {
     renderWithProviders(<ViewsBar {...props()} />);
-    await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Actions for All orders' }));
-    const menu = screen.getByRole('menu', { name: 'All orders' });
-    expect(within(menu).queryByRole('menuitem', { name: 'Unpin from strip' })).toBeNull();
+    await openMenu();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for My gifts' }));
+    const menu = screen.getByRole('menu', { name: 'My gifts' });
+    expect(within(menu).queryByRole('menuitem', { name: /strip/ })).toBeNull();
   });
 
   it('should close only the row menu on the first Escape and the whole menu on the second', async () => {

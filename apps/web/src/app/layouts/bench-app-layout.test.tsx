@@ -29,7 +29,7 @@ import { LocaleProvider } from '../../shared/i18n';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 import { createAuthenticatedSessionAdapter, createMockApiClient } from '../../test/test-utils';
 
-const benchCrumb: RouteCrumbHandle = { crumb: { group: 'operations', page: 'packBench' } };
+const benchCrumb: RouteCrumbHandle = { crumb: { group: 'warehouse', page: 'packBench' } };
 
 const PACKER: SessionUser = {
   id: 'user_packer',

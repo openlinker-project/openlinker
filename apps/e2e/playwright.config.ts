@@ -58,6 +58,11 @@
  *   - `orders`       - orders list/detail UI coverage (#2148). Read-only:
  *                      every spec narrows with URL params that cannot match and
  *                      asserts on copy and URL state. `retries: 1`.
+ *   - `catalog-cleanup` - catalog and orders cleanup (#4566): list toolbar,
+ *                      Views menu, field layout, products/bundles lists, peek,
+ *                      product page, orders status popover, Help, connection
+ *                      chip. Mutating (Postgres seed, one bundle definition,
+ *                      both removed after); `retries: 0`.
  *   - `perf`         - resolve-step latency + progress measurement for the bulk
  *                      publish wizard (#2205). Every OL route the wizard touches
  *                      is stubbed in-test, so it needs no seeded catalogue and
@@ -267,6 +272,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Sidebar and Start page (#4555). Touches only this browser's own
+      // localStorage, so a retry is harmless.
+      name: 'navigation',
+      testMatch: /navigation\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Furgonetka broker against its live sandbox (#4502). `retries: 0`: every
       // case buys or cancels a real sandbox label.
       name: 'furgonetka',
@@ -343,6 +357,21 @@ export default defineConfig({
       name: 'orders',
       testMatch: /orders\/.*\.spec\.ts/,
       retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Catalog and orders cleanup (#4566, epic #4556): list toolbar, Views
+      // menu, personal field layout, products Filters panel and publish rule,
+      // bundles list, product peek and page, orders status popover and views,
+      // the Help page and the sandbox-free connection chip. MUTATING: seeds a
+      // sandbox marketplace connection, an offer mapping and two orders in
+      // Postgres (`support/catalog-cleanup-seed.ts`) and makes one product a
+      // bundle through the API, all removed again in `afterAll`/`finally`.
+      // `retries: 0`: a retry would re-seed mid-assertion.
+      name: 'catalog-cleanup',
+      testMatch: /catalog-cleanup\/.*\.spec\.ts/,
+      retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },

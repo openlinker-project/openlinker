@@ -15,7 +15,8 @@ import { plugins } from '../../plugins';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { AuthenticatedAppLayout } from '../layouts/authenticated-app-layout';
 import { adaptersRoute } from './adapters.route';
-import { analyticsIndexRoute, analyticsLegacyRedirectRoute } from './analytics.route';
+import { analyticsRoute } from './analytics.route';
+import { startIndexRoute } from './start.route';
 import { giftReportRoute } from './gift-report.route';
 import { connectionDetailRoute } from './connection-detail.route';
 import { connectionCategoryMappingsRoute } from './connection-category-mappings.route';
@@ -64,6 +65,7 @@ import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
 import { whoDecidesRoute } from './who-decides.route';
 import { whatsNewRoute } from './whats-new.route';
+import { helpRoute } from './help.route';
 import { settingsRoute } from './settings.route';
 import { shipmentsRoute } from './shipments.route';
 import { courierHandoverRoute } from './courier-handover.route';
@@ -78,8 +80,8 @@ import { webhookDeliveriesRoute } from './webhook-deliveries.route';
  */
 export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
   return [
-    analyticsIndexRoute,
-    analyticsLegacyRedirectRoute,
+    startIndexRoute,
+    analyticsRoute,
     giftReportRoute,
     insightsRoute,
     ordersRoute,
@@ -126,6 +128,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     packingRulesRoute,
     whoDecidesRoute,
     whatsNewRoute,
+    helpRoute,
     promptTemplatesListRoute,
     promptTemplateDetailRoute,
     promptTemplatesLegacyListRedirectRoute,

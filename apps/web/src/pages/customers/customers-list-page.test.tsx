@@ -23,6 +23,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { CustomersListPage } from './customers-list-page';
+import { findViewItem } from '../../test/views-menu';
 import { shortenId } from '@openlinker/ui';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type {
@@ -208,6 +209,23 @@ describe('CustomersListPage', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(await screen.findByRole('link', { name: 'Browse orders' })).toBeInTheDocument();
+  });
+
+  it('filters by last source connection from the Filters panel (#4565)', async () => {
+    const user = userEvent.setup();
+    const api = mockApi();
+    renderWithProviders(<CustomersListPage />, { apiClient: api });
+    await screen.findByText('Jane Smith');
+
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(await screen.findByRole('radio', { name: /Allegro Main/ }));
+
+    await waitFor(() => {
+      expect(api.customers.listRows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lastSourceConnectionId: ALLEGRO_CONNECTION_ID }),
+        expect.anything(),
+      );
+    });
   });
 
   describe('#2093 — name-first column set and the shared Connection cell', () => {
@@ -648,8 +666,7 @@ describe('CustomersListPage', () => {
     it('should open on the built-in All customers view with the sort it implies', async () => {
       renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });
 
-      const strip = await screen.findByRole('group', { name: 'Views' });
-      expect(within(strip).getByRole('button', { name: 'All customers' })).toHaveAttribute('aria-current', 'true');
+      expect(await findViewItem(/^All customers/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('should drop a column from the table when the Columns panel hides it', async () => {
@@ -659,7 +676,7 @@ describe('CustomersListPage', () => {
       expect(within(table).getByRole('columnheader', { name: 'Customer ID' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: /Customer ID/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hide field Customer ID/ }));
 
       await waitFor(() => {
         expect(within(table).queryByRole('columnheader', { name: 'Customer ID' })).toBeNull();

@@ -10,6 +10,7 @@
 import { Logger } from '@openlinker/shared/logging';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { InpostUnauthorizedException } from '../../../domain/exceptions/inpost-unauthorized.exception';
+import { InpostForbiddenException } from '../../../domain/exceptions/inpost-forbidden.exception';
 import { InpostNetworkException } from '../../../domain/exceptions/inpost-network.exception';
 import { InpostAmbiguousWriteException } from '../../../domain/exceptions/inpost-ambiguous-write.exception';
 import { InpostHttpClient } from '../inpost-http-client';
@@ -119,6 +120,29 @@ describe('InpostHttpClient', () => {
       InpostUnauthorizedException,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should map 403 to InpostForbiddenException, not a plain unauthorized, without retrying (#4459)', async () => {
+    fetchMock.mockResolvedValue(
+      fakeResponse({
+        ok: false,
+        status: 403,
+        body: '{"error":"access_forbidden","message":"Access forbidden for this token"}',
+      }),
+    );
+
+    await expect(client.request({ method: 'GET', path: '/v1/x' })).rejects.toBeInstanceOf(
+      InpostForbiddenException,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not map 401 to InpostForbiddenException when the token is rejected (#4459)', async () => {
+    fetchMock.mockResolvedValue(fakeResponse({ ok: false, status: 401, body: '{"error":"token_invalid"}' }));
+
+    await expect(client.request({ method: 'GET', path: '/v1/x' })).rejects.not.toBeInstanceOf(
+      InpostForbiddenException,
+    );
   });
 
   it('should map other 4xx to ShippingProviderRejectionException with fieldErrors, no retry (#885)', async () => {

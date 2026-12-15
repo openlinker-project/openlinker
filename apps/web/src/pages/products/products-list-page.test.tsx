@@ -8,6 +8,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../test/test-utils';
 import { ProductsListPage } from './products-list-page';
+import { findViewItem, openViewsMenu, pickView } from '../../test/views-menu';
 import type { PaginatedProducts } from '../../features/products/api/products.types';
 import type * as DemoModule from '../../features/demo';
 import { getMessages } from '../../shared/i18n';
@@ -531,9 +532,9 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    const tab = screen.getByRole('button', { name: /^Out of stock/ });
-    expect(tab).not.toHaveAttribute('aria-current');
-    await user.click(tab);
+    const item = await findViewItem(/^Out of stock/, user);
+    expect(item).not.toHaveAttribute('aria-current');
+    await user.click(item);
 
     // URL state is asserted through its observable effect: the refetch with
     // the stock filter (MemoryRouter keeps window.location untouched).
@@ -544,7 +545,7 @@ describe('ProductsListPage', () => {
         expect.anything(),
       );
     });
-    expect(screen.getByRole('button', { name: /^Out of stock/ })).toHaveAttribute('aria-current', 'true');
+    expect(await findViewItem(/^Out of stock/, user)).toHaveAttribute('aria-current', 'true');
   });
 
   it('renders the stock views and the tax-rate view with probe counts, Oversold included', async () => {
@@ -555,8 +556,9 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    const tabs = within(screen.getByRole('group', { name: 'Views' })).getAllByRole('button');
-    expect(tabs.map((t) => t.textContent?.replace(/\d+/g, '').trim())).toEqual([
+    const menu = await openViewsMenu();
+    const names = Array.from(menu.querySelectorAll('.sv-menu__name'), (node) => node.textContent);
+    expect(names.slice(0, 5)).toEqual([
       'All products',
       'Out of stock',
       'Low stock',
@@ -564,7 +566,7 @@ describe('ProductsListPage', () => {
       'No tax rate',
     ]);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
+      expect(within(menu).getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
     });
   });
 
@@ -578,8 +580,9 @@ describe('ProductsListPage', () => {
 
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
+    const menu = await openViewsMenu();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
+      expect(within(menu).getByRole('button', { name: /^Oversold/ })).toHaveTextContent('2');
     });
     expect(count).toHaveBeenCalledWith(
       expect.objectContaining({ stock: 'oversold' }),
@@ -592,9 +595,29 @@ describe('ProductsListPage', () => {
     expect(list.mock.calls.some(([, pagination]) => pagination?.limit === 1)).toBe(false);
   });
 
-  // ── Needs a look (#4027) ────────────────────────────────────────────
+  // ── Header and toolbar (#4558) ─────────────────────────────────────
 
-  it('leaves listing gaps out of Needs a look when no OfferCreator connection exists', async () => {
+  it('shows the title alone: no description, no Needs a look row, no guide button, and keeps the Cost prices link', async () => {
+    const mockApi = createMockApiClient({
+      products: { list: vi.fn().mockResolvedValue(sampleProducts) },
+      connections: { list: vi.fn().mockResolvedValue([allegroConnection]) },
+    });
+
+    renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
+
+    await screen.findByText('Test Product');
+    expect(screen.getByRole('heading', { level: 2, name: 'Products' })).toBeInTheDocument();
+    expect(screen.queryByText(/Catalogue cockpit/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /listing gaps/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('products-open-cost-prices')).toHaveAttribute('href', '/products/cost-prices');
+    expect(screen.queryByRole('button', { name: 'How does it work?' })).not.toBeInTheDocument();
+    // The former dropdowns moved into the Filters panel; the count lives in the pagination.
+    expect(screen.queryByRole('button', { name: /^Listings/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+ results?$/)).not.toBeInTheDocument();
+  });
+
+  it('leaves the listings filter out of the panel when no OfferCreator connection exists', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const mockApi = createMockApiClient({
       products: { list: vi.fn().mockResolvedValue(sampleProducts) },
       connections: { list: vi.fn().mockResolvedValue([]) },
@@ -603,7 +626,29 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    expect(screen.queryByRole('button', { name: /listing gaps/ })).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('products-filter-toggle'));
+    expect(screen.queryByRole('radio', { name: 'Unlisted on any marketplace' })).not.toBeInTheDocument();
+  });
+
+  it('the stock filter in the panel writes stock=out and counts on the Filters button', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const list = vi.fn().mockResolvedValue(sampleProducts);
+    const mockApi = createMockApiClient({ products: { list } });
+
+    renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
+
+    await screen.findByText('Test Product');
+    await user.click(screen.getByTestId('products-filter-toggle'));
+    await user.click(await screen.findByRole('radio', { name: /^Out of stock/ }));
+
+    await waitFor(() => {
+      expect(list).toHaveBeenCalledWith(
+        expect.objectContaining({ stock: 'out' }),
+        PAGE,
+        expect.anything(),
+      );
+    });
+    expect(screen.getByTestId('products-filter-toggle')).toHaveTextContent('1');
   });
 
   it('"On any marketplace" toggles unlistedOn with all OfferCreator connection ids', async () => {
@@ -617,8 +662,8 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    await user.click(await screen.findByRole('button', { name: /listing gaps/ }));
-    await user.click(await screen.findByRole('button', { name: /On any marketplace/ }));
+    await user.click(screen.getByTestId('products-filter-toggle'));
+    await user.click(await screen.findByRole('radio', { name: /^Unlisted on any marketplace/ }));
 
     await waitFor(() => {
       expect(list).toHaveBeenCalledWith(
@@ -647,8 +692,8 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    await user.click(await screen.findByRole('button', { name: /no tax rate/ }));
-    await user.click(await screen.findByRole('button', { name: /Never checked/ }));
+    await user.click(screen.getByTestId('products-filter-toggle'));
+    await user.click(await screen.findByRole('radio', { name: /^Never checked/ }));
 
     await waitFor(() => {
       expect(list).toHaveBeenCalledWith(
@@ -724,7 +769,7 @@ describe('ProductsListPage', () => {
     expect(screen.getByRole('checkbox', { name: /Hide products deleted at source/ })).toBeChecked();
   });
 
-  it('the Listings dropdown writes a single connection id', async () => {
+  it('the Listings filter writes a single connection id', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const list = vi.fn().mockResolvedValue(sampleProducts);
     const mockApi = createMockApiClient({
@@ -735,8 +780,8 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    await user.click(await screen.findByRole('button', { name: /^Listings/ }));
-    await user.click(await screen.findByRole('button', { name: /^Unlisted on Allegro/ }));
+    await user.click(screen.getByTestId('products-filter-toggle'));
+    await user.click(await screen.findByRole('radio', { name: /^Unlisted on My Allegro/ }));
 
     await waitFor(() => {
       expect(list).toHaveBeenCalledWith(
@@ -747,7 +792,7 @@ describe('ProductsListPage', () => {
     });
   });
 
-  it('shows applied filters as pills and Clear all keeps the stock tab', async () => {
+  it('shows applied filters, stock included, as pills and Clear all clears them all', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const list = vi.fn().mockResolvedValue(sampleProducts);
     const mockApi = createMockApiClient({ products: { list } });
@@ -759,17 +804,16 @@ describe('ProductsListPage', () => {
 
     await screen.findByText('Test Product');
     expect(screen.getByText('Deleted at source')).toBeInTheDocument();
+    expect(screen.getByTestId('products-filter-toggle')).toHaveTextContent('2');
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
 
-    // The table query refetches without hideFullyStale and still on the Low stock tab.
     await waitFor(() => {
       const tableCalls = list.mock.calls.filter(([, pagination, sort]) => pagination?.limit === PAGE.limit && sort !== undefined);
       const last = tableCalls[tableCalls.length - 1]?.[0] as Record<string, unknown> | undefined;
-      expect(last).toMatchObject({ stock: 'low' });
+      expect(last?.stock).toBeUndefined();
       expect(last?.hideFullyStale).toBeUndefined();
     });
     expect(screen.queryByText('Deleted at source')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Low stock/ })).toHaveAttribute('aria-current', 'true');
   });
 
   it('has no Sort menu: the Product header SKU button writes sort=sku asc', async () => {
@@ -1033,10 +1077,15 @@ describe('ProductsListPage', () => {
 
   // ── Per-row "+ Create offers" CTA (#1720) ───────────────────────────
 
-  it('row CTA deep-links the single product to the wizard when a listing gap exists', async () => {
+  it('row CTA deep-links the single product to the wizard when it has no offer anywhere', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // The first product has no offer on any channel; the second has one on Allegro.
+    const unlisted: PaginatedProducts = {
+      ...sampleProducts,
+      items: [{ ...sampleProducts.items[0], listingsCoverage: [] }, sampleProducts.items[1]],
+    };
     const mockApi = createMockApiClient({
-      products: { list: vi.fn().mockResolvedValue(sampleProducts) },
+      products: { list: vi.fn().mockResolvedValue(unlisted) },
       connections: { list: vi.fn().mockResolvedValue([allegroConnection]) },
     });
 
@@ -1046,8 +1095,7 @@ describe('ProductsListPage', () => {
     });
 
     await screen.findByText('Test Product');
-    // Only the first product has a gap (1 of 2 variants listed on Allegro);
-    // the second is fully covered (1/1), so exactly one row CTA renders.
+    // A product already on one channel gets further channels from its page, not the row.
     const ctas = await screen.findAllByRole('button', { name: '+ Publish' });
     expect(ctas).toHaveLength(1);
     await user.click(ctas[0]);
@@ -1549,7 +1597,7 @@ describe('ProductsListPage', () => {
       renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
       expect(await screen.findByText('Test Product')).toBeInTheDocument();
-      expect(screen.getAllByText(/^1\+ results?$/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Showing 1/).length).toBeGreaterThan(0);
     });
 
     it('keeps the placeholder when the count FAILS, and never renders it as 0', async () => {
@@ -1565,7 +1613,7 @@ describe('ProductsListPage', () => {
       expect(await screen.findByText('Test Product')).toBeInTheDocument();
       // A failed read must not become a positive claim that nothing matched.
       expect(await screen.findByTitle(/could not be loaded/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/^1\+ results?$/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Showing 1/).length).toBeGreaterThan(0);
     });
   });
 
@@ -1586,7 +1634,7 @@ describe('ProductsListPage', () => {
 
       renderWithProviders(<ProductsListPage />, { apiClient: mockApi, route: '/products?offset=100' });
 
-      expect(await screen.findByRole('button', { name: /^All products/ })).toBeInTheDocument();
+      expect(await findViewItem(/^All products/)).toBeInTheDocument();
       expect(screen.queryByText(/100\+/)).not.toBeInTheDocument();
     });
   });
@@ -1602,7 +1650,7 @@ describe('ProductsListPage', () => {
       renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
       await screen.findByText('Test Product');
-      expect(screen.getByRole('button', { name: /^All products/ })).toHaveAttribute(
+      expect(await findViewItem(/^All products/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -1648,7 +1696,7 @@ describe('ProductsListPage', () => {
       await screen.findByText('Test Product');
       expect(screen.getByRole('columnheader', { name: 'Listings' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Listings/ }));
+      await user.click(await screen.findByRole('button', { name: 'Hide field Listings' }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -1668,7 +1716,7 @@ describe('ProductsListPage', () => {
       await user.click(screen.getByRole('checkbox', { name: 'Select Test Product' }));
       expect(screen.getByRole('checkbox', { name: 'Unselect Test Product' })).toBeChecked();
 
-      await user.click(screen.getByRole('button', { name: /^Low stock/ }));
+      await pickView(/^Low stock/, user);
 
       await waitFor(() => {
         expect(screen.getByRole('checkbox', { name: 'Select Test Product' })).not.toBeChecked();
@@ -1737,7 +1785,10 @@ describe('ProductsListPage', () => {
       offset: 0,
     };
 
-    function mountBundles(route = '/products'): ReturnType<typeof createMockApiClient> {
+    function mountBundles(
+      route = '/products',
+      scope: 'products' | 'bundles' = 'bundles',
+    ): ReturnType<typeof createMockApiClient> {
       const mockApi = createMockApiClient({
         products: {
           list: vi.fn().mockResolvedValue(bundlePage),
@@ -1745,7 +1796,7 @@ describe('ProductsListPage', () => {
           count: vi.fn().mockResolvedValue({ total: 3 }),
         },
       });
-      renderWithProviders(<ProductsListPage />, {
+      renderWithProviders(<ProductsListPage scope={scope} />, {
         apiClient: mockApi,
         route,
         sessionAdapter: createAuthenticatedSessionAdapter(),
@@ -1753,10 +1804,10 @@ describe('ProductsListPage', () => {
       return mockApi;
     }
 
-    it('should say how many bundles a component product is part of', async () => {
-      mountBundles();
-      expect(await screen.findByTestId('product-used-in-bundles-KAW-250-ETI')).toBeInTheDocument();
-      expect(screen.queryByTestId('product-used-in-bundles-ZES-PORANNY')).not.toBeInTheDocument();
+    it('should not tag a component product with the bundles it is part of (#4558)', async () => {
+      mountBundles('/products', 'products');
+      expect(await screen.findByText('Kawa ziarnista')).toBeInTheDocument();
+      expect(screen.queryByTestId('product-used-in-bundles-KAW-250-ETI')).not.toBeInTheDocument();
     });
 
     it('should mark a bundle, show its availability and name the component that limits it', async () => {
@@ -1783,25 +1834,8 @@ describe('ProductsListPage', () => {
       expect(screen.queryByTestId('bundle-list-available-ZES-PARZENIE')).toBeNull();
     });
 
-    it('should ask for bundles only when the Bundles filter is chosen', async () => {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      const mockApi = mountBundles();
-      await user.click(await screen.findByRole('button', { name: 'Product type' }));
-      await user.click(await screen.findByRole('button', { name: 'Bundles' }));
-      await waitFor(() => {
-        expect(mockApi.products.listRows).toHaveBeenCalledWith(
-          expect.objectContaining({ bundles: 'only' }),
-          expect.anything(),
-          expect.anything(),
-        );
-      });
-    });
-
-    it('should ask for everything except bundles when Without bundles is chosen', async () => {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      const mockApi = mountBundles();
-      await user.click(await screen.findByRole('button', { name: 'Product type' }));
-      await user.click(await screen.findByRole('button', { name: 'Without bundles' }));
+    it('should list everything except bundles on the products page, whatever the URL says', async () => {
+      const mockApi = mountBundles('/products?bundles=only', 'products');
       await waitFor(() => {
         expect(mockApi.products.listRows).toHaveBeenCalledWith(
           expect.objectContaining({ bundles: 'exclude' }),
@@ -1809,6 +1843,35 @@ describe('ProductsListPage', () => {
           expect.anything(),
         );
       });
+      expect(mockApi.products.listRows).not.toHaveBeenCalledWith(
+        expect.objectContaining({ bundles: 'only' }),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(screen.queryByTestId('bundle-list-new-bundle')).not.toBeInTheDocument();
+    });
+
+    it('should list bundles only in the bundles scope', async () => {
+      const mockApi = mountBundles();
+      await waitFor(() => {
+        expect(mockApi.products.listRows).toHaveBeenCalledWith(
+          expect.objectContaining({ bundles: 'only' }),
+          expect.anything(),
+          expect.anything(),
+        );
+      });
+      expect(screen.getByTestId('bundle-list-new-bundle')).toHaveAttribute('href', '/products/bundles/new');
+    });
+
+    it('should label the column Bundle and drop the per-row bundle tag and the sync action (#4559)', async () => {
+      mountBundles();
+      const table = await screen.findByTestId('stock-list-table');
+      expect(within(table).getByRole('button', { name: /^Bundle/ })).toBeInTheDocument();
+      expect(within(table).queryByRole('button', { name: /^Product/ })).toBeNull();
+      const row = screen.getByTestId('stock-list-row-ZES-PORANNY');
+      expect(row.querySelector('.cx-tag')).toBeNull();
+      expect(screen.queryByTestId('bundle-list-restock-chip')).toBeNull();
+      expect(screen.queryByTestId('products-sync-now')).toBeNull();
     });
 
     it('should explain bundles and offer a first one when the bundle view is empty', async () => {
@@ -1819,24 +1882,16 @@ describe('ProductsListPage', () => {
           count: vi.fn().mockResolvedValue({ total: 0 }),
         },
       });
-      renderWithProviders(<ProductsListPage />, {
+      renderWithProviders(<ProductsListPage scope="bundles" />, {
         apiClient: mockApi,
-        route: '/products?bundles=only',
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
       expect(await screen.findByText('You have no bundles yet')).toBeInTheDocument();
       expect(screen.getByTestId('bundle-list-empty-create')).toHaveAttribute('href', '/products/bundles/new');
-    });
-
-    it('should read the legacy bundles=true link as the Bundles view', async () => {
-      const mockApi = mountBundles('/products?bundles=true');
-      await waitFor(() => {
-        expect(mockApi.products.listRows).toHaveBeenCalledWith(
-          expect.objectContaining({ bundles: 'only' }),
-          expect.anything(),
-          expect.anything(),
-        );
-      });
+      expect(screen.getByTestId('bundle-list-empty-guide')).toHaveAttribute(
+        'href',
+        '/help?from=%2Fproducts%2Fbundles',
+      );
     });
 
     it('should show a viewer the same list with New bundle disabled and the reason on screen', async () => {
@@ -1847,7 +1902,7 @@ describe('ProductsListPage', () => {
           count: vi.fn().mockResolvedValue({ total: 3 }),
         },
       });
-      renderWithProviders(<ProductsListPage />, {
+      renderWithProviders(<ProductsListPage scope="bundles" />, {
         apiClient: mockApi,
         sessionAdapter: createAuthenticatedSessionAdapter({
           id: 'u',

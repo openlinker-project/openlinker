@@ -149,6 +149,10 @@ export interface Product {
    * payload predates the field.
    */
   availableToPromise?: number | null;
+  /** The bundle summary on the LIST read; null for a plain product (#3569). */
+  bundle?: { variantId: string } | null;
+  /** Per-connection listed-variant counts, on the LIST read (#1720). */
+  listingsCoverage?: { connectionId: string; listedVariants: number }[];
   /** Only on the DETAIL read (`GET /products/:id`), never on the list. */
   variants?: ProductVariant[];
   /**
