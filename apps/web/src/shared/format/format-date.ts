@@ -46,7 +46,7 @@ export function formatWeekday(iso: string, locale?: SupportedLocale): string {
   return formatWith(iso, { weekday: 'long' }, locale);
 }
 
-/** Weekday, day and month with no year ("Saturday, March 28", "sobota, 28 marca"). */
+/** Weekday, day and month with no year ("Saturday 28 March", "sobota, 28 marca"). */
 export function formatLongDate(iso: string, locale?: SupportedLocale): string {
   return formatWith(iso, { weekday: 'long', day: 'numeric', month: 'long' }, locale);
 }

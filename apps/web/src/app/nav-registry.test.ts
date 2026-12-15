@@ -157,7 +157,11 @@ describe('buildNavGroups', () => {
       for (const title of ADMIN_AREAS) expect(titles).not.toContain(title);
       expect(findParent(groups, 'settings')).toBeUndefined();
       const admin = groups.find((g) => g.label === 'Administration');
-      const settings = admin?.kind === 'live' ? admin.items.at(-1) : undefined;
+      // Settings is a plain row; Help (#4563) follows it as the group's last entry.
+      const settings =
+        admin?.kind === 'live'
+          ? admin.items.find((item) => 'to' in item && item.to === '/settings')
+          : undefined;
       expect(settings).toMatchObject({ label: 'Settings', to: '/settings', icon: 'settings' });
     });
 

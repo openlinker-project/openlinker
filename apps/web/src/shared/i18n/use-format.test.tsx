@@ -56,7 +56,7 @@ describe('useFormat', () => {
     expect(pl.weekday('2026-03-28T12:00:00.000Z')).toBe('sobota');
     expect(pl.longDate('2026-03-28T12:00:00.000Z')).toBe('sobota, 28 marca');
     expect(en.weekday('2026-03-28T12:00:00.000Z')).toBe('Saturday');
-    expect(en.longDate('2026-03-28T12:00:00.000Z')).toBe('Saturday, March 28');
+    expect(en.longDate('2026-03-28T12:00:00.000Z')).toBe('Saturday 28 March');
   });
 });
 

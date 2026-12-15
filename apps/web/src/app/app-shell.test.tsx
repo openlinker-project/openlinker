@@ -131,6 +131,12 @@ describe('activeNavTarget', () => {
     expect(activeNavTarget('/plugin/sub', targets)).toBeUndefined();
     expect(activeNavTarget('/', targets)).toBe('/');
   });
+
+  it('should light Bundles, not Products, on a bundle detail page (#4559)', () => {
+    const targets = [{ to: '/products' }, { to: '/products/bundles' }];
+    expect(activeNavTarget('/products/bundles/123', targets)).toBe('/products/bundles');
+    expect(activeNavTarget('/products/123', targets)).toBe('/products');
+  });
 });
 
 describe('AppShell', () => {
