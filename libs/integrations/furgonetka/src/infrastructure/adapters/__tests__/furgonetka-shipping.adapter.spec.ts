@@ -408,4 +408,188 @@ describe('FurgonetkaShippingAdapter', () => {
       expect(bodies['POST /points/map']).toMatchObject({ filters: { services: ['inpost'] } });
     });
   });
+
+  // Courier pickup (#831). Shapes from the official OpenAPI; nothing here ran
+  // against api.sandbox.furgonetka.pl.
+  describe('courier pickup', () => {
+    it('takes a day-only booking', () => {
+      expect(new FurgonetkaShippingAdapter(fakeHttp({}).http, config).acceptsDayOnlyPickup()).toBe(true);
+    });
+
+    const PICKUP_ID = 'ol_courierpickup_1';
+    const PICKUP_UUID = deriveFurgonetkaCommandUuid(`furgonetka-pickup:${PICKUP_ID}`);
+    const PICKUP_PATH = `/pickup-commands/${PICKUP_UUID}`;
+    const WINDOW = { date: '2026-12-16', from: '10:00', to: '13:00' };
+    const proposals = {
+      packages: [
+        {
+          package_id: '101',
+          proposals: [
+            { date: '2026-12-16', min_time: '10:00', max_time: '13:00', available: true, hash: 'h1' },
+            { date: '2026-12-16', min_time: '13:00', max_time: '16:00', available: true, hash: 'h2' },
+            { date: '2026-12-17', min_time: '09:00', max_time: '12:00', available: false, hash: 'h3' },
+          ],
+        },
+        {
+          package_id: '102',
+          proposals: [
+            { date: '2026-12-16', min_time: '10:00:00', max_time: '13:00:00', available: true, hash: 'h1' },
+            { date: '2026-12-17', min_time: '09:00', max_time: '12:00', available: true, hash: 'h3' },
+          ],
+        },
+      ],
+    };
+    const bookInput = {
+      providerShipmentIds: ['101', '102'],
+      parcels: { parcelCount: 2, totalWeightGrams: 3000 },
+      readyDate: null,
+      window: WINDOW,
+      reference: PICKUP_ID,
+    };
+    const confirmed = { status: 'successful', errors: [], pickup_details: [{ pickup_id: 'NR123', package_ids: [101, 102] }] };
+
+    it('should list only windows available for every package', async () => {
+      const { http, bodies } = fakeHttp({ 'POST /packages/pickup-date-proposals': proposals });
+      const adapter = new FurgonetkaShippingAdapter(http, config, noWait);
+
+      const windows = await adapter.listPickupWindows({ ...bookInput, readyDate: '2026-12-16' });
+
+      expect(windows).toEqual([WINDOW]);
+      expect(bodies['POST /packages/pickup-date-proposals']).toEqual({
+        packages: [{ id: '101' }, { id: '102' }],
+        ready_date: '2026-12-16',
+      });
+    });
+
+    it('should book the window with its hash and confirm it', async () => {
+      const { http, bodies } = fakeHttp({
+        'POST /packages/pickup-date-proposals': proposals,
+        [`PUT ${PICKUP_PATH}`]: { uuid: PICKUP_UUID },
+        [`GET ${PICKUP_PATH}`]: confirmed,
+      });
+      const snapshot = await new FurgonetkaShippingAdapter(http, config, noWait).bookPickup(bookInput);
+
+      expect(bodies[`PUT ${PICKUP_PATH}`]).toEqual({
+        packages: [{ id: '101' }, { id: '102' }],
+        pickup_date: { date: '2026-12-16', min_time: '10:00', max_time: '13:00', hash: 'h1' },
+      });
+      expect(snapshot).toEqual({
+        status: 'confirmed',
+        ref: { commandId: PICKUP_UUID, pickupId: 'NR123' },
+        carrierPickupReference: 'NR123',
+        window: WINDOW,
+        refusalReason: null,
+      });
+    });
+
+    it('should stay requested while the command is still running when the inline poll ends', async () => {
+      const { http } = fakeHttp({
+        'POST /packages/pickup-date-proposals': proposals,
+        [`PUT ${PICKUP_PATH}`]: { uuid: PICKUP_UUID },
+        [`GET ${PICKUP_PATH}`]: { status: 'running', errors: [] },
+      });
+      const adapter = new FurgonetkaShippingAdapter(http, config, { ...noWait, commandBudgetMs: 0 });
+
+      const snapshot = await adapter.bookPickup(bookInput);
+
+      expect(snapshot.status).toBe('requested');
+      expect(snapshot.ref.commandId).toBe(PICKUP_UUID);
+    });
+
+    it('should report a carrier refusal with Furgonetka\'s own message', async () => {
+      const { http } = fakeHttp({
+        'POST /packages/pickup-date-proposals': proposals,
+        [`PUT ${PICKUP_PATH}`]: { uuid: PICKUP_UUID },
+        [`GET ${PICKUP_PATH}`]: {
+          status: 'error',
+          errors: [{ code: 'carrierValidationError', path: '/pickup_date', message: 'Kurier nie dojeżdża w tym terminie.' }],
+        },
+      });
+      const snapshot = await new FurgonetkaShippingAdapter(http, config, noWait).bookPickup(bookInput);
+
+      expect(snapshot.status).toBe('refused');
+      expect(snapshot.refusalReason).toContain('Kurier nie dojeżdża w tym terminie.');
+    });
+
+    it('should follow the first command on a retry instead of booking again', async () => {
+      const { http, calls } = fakeHttp({
+        'POST /packages/pickup-date-proposals': proposals,
+        [`PUT ${PICKUP_PATH}`]: commandExists,
+        [`GET ${PICKUP_PATH}`]: confirmed,
+      });
+      const snapshot = await new FurgonetkaShippingAdapter(http, config, noWait).bookPickup(bookInput);
+
+      expect(snapshot.status).toBe('confirmed');
+      expect(calls.filter((c) => c.startsWith('PUT'))).toEqual([`PUT ${PICKUP_PATH}`]);
+    });
+
+    it('should follow an existing command when the booked window is no longer offered', async () => {
+      const { http, calls } = fakeHttp({
+        'POST /packages/pickup-date-proposals': { packages: [] },
+        [`GET ${PICKUP_PATH}`]: confirmed,
+      });
+      const snapshot = await new FurgonetkaShippingAdapter(http, config, noWait).bookPickup(bookInput);
+
+      expect(snapshot.status).toBe('confirmed');
+      expect(calls.some((c) => c.startsWith('PUT'))).toBe(false);
+    });
+
+    it('should refuse a window that is not offered when no command exists', async () => {
+      const { http, calls } = fakeHttp({
+        'POST /packages/pickup-date-proposals': proposals,
+        [`GET ${PICKUP_PATH}`]: new FurgonetkaApiException(404, [], 'not found'),
+      });
+      const adapter = new FurgonetkaShippingAdapter(http, config, noWait);
+
+      expect(await rejectionCode(adapter.bookPickup({ ...bookInput, window: { date: '2026-12-18', from: '08:00', to: '10:00' } }))).toBe(
+        'pickup.refused',
+      );
+      expect(calls.some((c) => c.startsWith('PUT'))).toBe(false);
+    });
+
+    it('should book the day alone without a window, and refuse with neither', async () => {
+      const { http, bodies } = fakeHttp({
+        [`PUT ${PICKUP_PATH}`]: { uuid: PICKUP_UUID },
+        [`GET ${PICKUP_PATH}`]: confirmed,
+      });
+      const adapter = new FurgonetkaShippingAdapter(http, config, noWait);
+
+      await adapter.bookPickup({ ...bookInput, window: null, readyDate: '2026-12-16' });
+      expect(bodies[`PUT ${PICKUP_PATH}`]).toEqual({
+        packages: [{ id: '101' }, { id: '102' }],
+        pickup_date: { date: '2026-12-16' },
+      });
+      expect(await rejectionCode(adapter.bookPickup({ ...bookInput, window: null }))).toBe(
+        'preflight.pickup-window-required',
+      );
+    });
+
+    it('should read the command again for the status', async () => {
+      const { http } = fakeHttp({ [`GET ${PICKUP_PATH}`]: confirmed });
+      const snapshot = await new FurgonetkaShippingAdapter(http, config).getPickupStatus({
+        ref: { commandId: PICKUP_UUID, pickupId: null },
+      });
+
+      expect(snapshot.status).toBe('confirmed');
+      expect(snapshot.carrierPickupReference).toBe('NR123');
+    });
+
+    it('should cancel by deleting the command, and turn a late cancel into a refusal', async () => {
+      const ok = fakeHttp({ [`DELETE ${PICKUP_PATH}`]: undefined });
+      await new FurgonetkaShippingAdapter(ok.http, config).cancelPickup({ ref: { commandId: PICKUP_UUID, pickupId: 'NR123' } });
+      expect(ok.calls).toEqual([`DELETE ${PICKUP_PATH}`]);
+
+      const late = fakeHttp({
+        [`DELETE ${PICKUP_PATH}`]: new FurgonetkaApiException(
+          400,
+          [{ path: '/uuid', message: 'Nie można anulować podjazdu.', details: '', code: '' }],
+          'refused',
+        ),
+      });
+      const adapter = new FurgonetkaShippingAdapter(late.http, config);
+      expect(await rejectionCode(adapter.cancelPickup({ ref: { commandId: PICKUP_UUID, pickupId: null } }))).toBe(
+        'api.http-400',
+      );
+    });
+  });
 });

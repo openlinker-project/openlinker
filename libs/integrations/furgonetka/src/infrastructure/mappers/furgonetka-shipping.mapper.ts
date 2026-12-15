@@ -27,8 +27,10 @@ import {
   type FindPickupPointsQuery,
   type GenerateLabelCommand,
   type GenerateLabelResult,
+  type PickupBookingSnapshot,
   type PickupPoint,
   type PickupPointOpeningHours,
+  type PickupWindow,
   type ShipmentAddress,
   type ShipmentRecipient,
   type ShipmentStatus,
@@ -49,6 +51,8 @@ import type {
   FurgonetkaCreatePackageRequest,
   FurgonetkaPackage,
   FurgonetkaPartyRequest,
+  FurgonetkaPickupCommand,
+  FurgonetkaPickupDateProposalsResponse,
   FurgonetkaPoint,
   FurgonetkaPointsMapRequest,
   FurgonetkaTrackingEvent,
@@ -473,4 +477,73 @@ export function toPickupPoint(point: FurgonetkaPoint): PickupPoint {
     pointType: isMachine ? PICKUP_POINT_TYPE.Automat : PICKUP_POINT_TYPE.PartnerPoint,
     ...(type.length > 0 ? { type } : {}),
   };
+}
+
+/** `YYYY-MM-DD HH:mm HH:mm`; Furgonetka may send `HH:mm:ss`, so times are cut to `HH:mm`. */
+export function pickupWindowKey(date: string, from: string, to: string): string {
+  return `${date} ${from.slice(0, 5)} ${to.slice(0, 5)}`;
+}
+
+function parsePickupWindowKey(key: string): PickupWindow {
+  const [date, from, to] = key.split(' ');
+  return { date, from, to };
+}
+
+/**
+ * The available proposals offered for EVERY package, keyed by
+ * `pickupWindowKey`, each with the hash the booking sends back ('' when the
+ * slot carried none). A slot without a date or times is dropped: a
+ * `PickupWindow` needs all three.
+ */
+export function toPickupProposalHashes(reply: FurgonetkaPickupDateProposalsResponse | null): Map<string, string> {
+  const groups = (reply?.packages ?? []).map((group) => {
+    const slots = new Map<string, string>();
+    for (const slot of group.proposals ?? []) {
+      if (slot.available === true && slot.date && slot.min_time && slot.max_time) {
+        slots.set(pickupWindowKey(slot.date, slot.min_time, slot.max_time), slot.hash ?? '');
+      }
+    }
+    return slots;
+  });
+  const [first, ...rest] = groups;
+  if (!first) {
+    return new Map();
+  }
+  return new Map([...first].filter(([key]) => rest.every((slots) => slots.has(key))));
+}
+
+export function toPickupWindows(hashes: Map<string, string>): PickupWindow[] {
+  return [...hashes.keys()].sort().map(parsePickupWindowKey);
+}
+
+/**
+ * A pickup command as the neutral booking. `pickup_details[].pickup_id` is the
+ * carrier's pickup number; a command not terminal yet is `requested`.
+ * `partial_success` books some packages, so the courier is coming: confirmed.
+ */
+export function toPickupBookingSnapshot(
+  uuid: string,
+  command: FurgonetkaPickupCommand,
+  window: PickupWindow | null,
+): PickupBookingSnapshot {
+  const ids = [
+    ...new Set((command.pickup_details ?? []).map((d) => d.pickup_id).filter((id): id is string => !!id)),
+  ];
+  const base = {
+    ref: { commandId: uuid, pickupId: ids[0] ?? null },
+    carrierPickupReference: ids.length > 0 ? ids.join(', ') : null,
+    window,
+    refusalReason: null,
+  };
+  switch (command.status) {
+    case 'successful':
+    case 'partial_success':
+      return { ...base, status: 'confirmed' };
+    case 'error':
+      return { ...base, status: 'refused', refusalReason: toCommandRejection(command, 'book the courier').message };
+    case 'cancelled':
+      return { ...base, status: 'cancelled' };
+    default:
+      return { ...base, status: 'requested' };
+  }
 }
