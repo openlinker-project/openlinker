@@ -1,7 +1,7 @@
 {
   "account": {
     "aria": "Mailbox for OpenLinker account emails",
-    "description": "Address confirmation, password reset and team invitations.",
+    "description": "Address confirmation and password reset.",
     "noneDescription": "OpenLinker account emails are not sent.",
     "noneTitle": "Not chosen",
     "notWorking": "{name}. Cannot sign in right now.",

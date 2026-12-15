@@ -1,7 +1,7 @@
 {
   "account": {
     "aria": "Skrzynka dla e-maili kont OpenLinker",
-    "description": "Potwierdzenie adresu, zmiana hasła i zaproszenia do zespołu.",
+    "description": "Potwierdzenie adresu i zmiana hasła.",
     "noneDescription": "E-maile kont OpenLinker nie wychodzą.",
     "noneTitle": "Nie wybrano",
     "notWorking": "{name}. Teraz nie loguje się.",
