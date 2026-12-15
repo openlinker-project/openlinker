@@ -203,7 +203,10 @@ export const ORDER_HEALTH_FIXTURES: readonly OrderHealthFixture[] = [
     expected: 'awaiting_dispatch',
   },
   // Only the "nothing to copy it to" fact counts: an order that still owes a
-  // copy, or that a router decided about, keeps its old bucket.
+  // copy, or that a router decided about, keeps its old bucket. A router's
+  // "fulfilled some other way" has nothing to wait for either, but whether it
+  // reads as synced is a separate decision about routed orders, not part of
+  // #4578, so it is pinned here until that is made.
   {
     name: 'a destination exists but is switched off, order dispatched',
     recordStatus: 'ready',

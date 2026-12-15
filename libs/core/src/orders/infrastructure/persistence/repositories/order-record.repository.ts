@@ -2464,6 +2464,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   private static readonly IS_HANDLED_IN_OPENLINKER =
     `EXISTS (SELECT 1 FROM "fulfillment_works" fw WHERE fw."orderId" = rec."internalOrderId" ` +
     `AND fw."status" IN (${OrderRecordRepository.sqlInList(PackingFlowFulfillmentWorkStatusValues)}))`;
+  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
+    'no-destination-configured';
+  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   /**
    * The `synced` side of the health partition (#3482, #4578).
    *
@@ -2488,9 +2491,6 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * the same reading `LIFECYCLE_FULFILLMENT` applies, and is what makes the NULL
    * case fall into the residual bucket where the FE row already shows it.
    */
-  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
-    'no-destination-configured';
-  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   private static readonly IS_SYNCED_HEALTH =
     `(${OrderRecordRepository.HAS_SYNCED} OR ((${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
     `OR ${OrderRecordRepository.HAS_NO_DESTINATION_CONFIGURED}) ` +
