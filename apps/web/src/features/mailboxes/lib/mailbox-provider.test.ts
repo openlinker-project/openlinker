@@ -10,19 +10,19 @@ import {
 describe('inferMailboxProvider', () => {
   it('should recognise every preset host whatever its case and whitespace', () => {
     expect(inferMailboxProvider('smtp.gmail.com')).toBe('gmail');
-    expect(inferMailboxProvider(' SMTP.Office365.com ')).toBe('microsoft');
-    expect(inferMailboxProvider('ssl0.ovh.net')).toBe('ovh');
+    expect(inferMailboxProvider(' SMTP.Gmail.com ')).toBe('gmail');
   });
 
   it('should read any other host as another server', () => {
     expect(inferMailboxProvider('mail.ogrod24.pl')).toBe('other');
+    expect(inferMailboxProvider('smtp.office365.com')).toBe('other');
     expect(inferMailboxProvider('')).toBe('other');
   });
 });
 
 describe('presetOf', () => {
-  it('should give OVH implicit TLS on 465 and nothing for another server', () => {
-    expect(presetOf('ovh')).toMatchObject({ port: 465, secure: true });
+  it('should give Gmail its server and nothing for another server', () => {
+    expect(presetOf('gmail')).toMatchObject({ host: 'smtp.gmail.com', port: 587, secure: false });
     expect(presetOf('other')).toBeNull();
   });
 });

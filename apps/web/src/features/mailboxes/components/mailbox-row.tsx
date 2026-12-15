@@ -38,8 +38,8 @@ export function useMailboxErrorText(): (mailbox: MailboxView) => string | null {
     if (code === null) return interpolate(copy.row.testFailed, { error: mailbox.lastTestError });
     const provider = inferMailboxProvider(mailbox.smtpHost);
     const refused = interpolate(copy.row.loginRefused, { code });
-    return provider === 'gmail' || provider === 'microsoft'
-      ? `${refused} ${interpolate(copy.row.appPasswordNeeded, { vendor: provider === 'gmail' ? 'Gmail' : 'Microsoft' })}`
+    return provider === 'gmail'
+      ? `${refused} ${interpolate(copy.row.appPasswordNeeded, { vendor: 'Gmail' })}`
       : refused;
   };
 }

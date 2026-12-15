@@ -1,16 +1,17 @@
 /**
  * Mailbox Providers (#4472)
  *
- * Adding a mailbox starts from where it lives: for the three common providers
- * the server and port are known, so the operator types only the address and
- * the password. Editing an existing mailbox infers the provider back from its
+ * Adding a mailbox starts from where it lives. Gmail is the one preset: its
+ * server and port are checked, so the operator types only the address and the
+ * app password. Anything else is "another server", typed in by hand - a preset
+ * we had not verified would fill in a server the operator then trusts. Editing an existing mailbox infers the provider back from its
  * host, so the panel opens on the same choice it was saved with.
  *
  * @module apps/web/src/features/mailboxes/lib
  */
 import type { MailboxView } from '../api/mailboxes.types';
 
-export const MAILBOX_PROVIDER_VALUES = ['gmail', 'microsoft', 'ovh', 'other'] as const;
+export const MAILBOX_PROVIDER_VALUES = ['gmail', 'other'] as const;
 export type MailboxProvider = (typeof MAILBOX_PROVIDER_VALUES)[number];
 
 export interface MailboxProviderPreset {
@@ -23,8 +24,6 @@ export interface MailboxProviderPreset {
 
 export const MAILBOX_PROVIDER_PRESETS: Record<Exclude<MailboxProvider, 'other'>, MailboxProviderPreset> = {
   gmail: { host: 'smtp.gmail.com', port: 587, secure: false, appPassword: true },
-  microsoft: { host: 'smtp.office365.com', port: 587, secure: false, appPassword: true },
-  ovh: { host: 'ssl0.ovh.net', port: 465, secure: true, appPassword: false },
 };
 
 export function presetOf(provider: MailboxProvider): MailboxProviderPreset | null {
@@ -34,10 +33,7 @@ export function presetOf(provider: MailboxProvider): MailboxProviderPreset | nul
 /** The provider a saved host belongs to; any host not a preset reads as "other server". */
 export function inferMailboxProvider(host: string): MailboxProvider {
   const normalized = host.trim().toLowerCase();
-  for (const provider of ['gmail', 'microsoft', 'ovh'] as const) {
-    if (MAILBOX_PROVIDER_PRESETS[provider].host === normalized) return provider;
-  }
-  return 'other';
+  return MAILBOX_PROVIDER_PRESETS.gmail.host === normalized ? 'gmail' : 'other';
 }
 
 /** Port 465 speaks TLS from the first byte; anything else starts plain and upgrades. */

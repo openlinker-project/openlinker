@@ -2,7 +2,7 @@
  * Add / edit mailbox panel (#4472)
  *
  * Adding starts from the provider, so the server and port fill themselves in;
- * "Other server" shows host, port and login. Gmail and Microsoft ask for an
+ * "Other server" shows host, port and login. Gmail asks for an
  * app password and say a normal password will not work. Saving always sends a
  * test to the signed-in operator; a failed test keeps the mailbox and says
  * why, and a second save updates the mailbox the first one created.
@@ -22,7 +22,7 @@ import { useSaveMailboxMutation } from '../hooks/use-save-mailbox-mutation';
 import { buildMailboxFormSchema, toMailboxFormValues, toMailboxInput, type MailboxFormValues } from '../lib/mailbox-form';
 import { MAILBOX_PROVIDER_VALUES, presetOf, readLoginRefusalCode, type MailboxProvider } from '../lib/mailbox-provider';
 
-const BRAND: Partial<Record<MailboxProvider, string>> = { gmail: 'Gmail', microsoft: 'Microsoft' };
+const BRAND: Partial<Record<MailboxProvider, string>> = { gmail: 'Gmail' };
 
 interface MailboxPanelProps {
   /** The mailbox being edited; null adds a new one. */
@@ -51,7 +51,7 @@ export function MailboxPanel({ mailbox, onClose }: MailboxPanelProps): ReactElem
   });
   const provider = useWatch({ control: form.control, name: 'provider' });
   const preset = presetOf(provider);
-  const vendor = provider === 'gmail' || provider === 'microsoft' ? copy.vendors[provider] : '';
+  const vendor = provider === 'gmail' ? copy.vendors.gmail : '';
   const { errors } = form.formState;
 
   const failed = result?.status === 'failed' ? result : null;

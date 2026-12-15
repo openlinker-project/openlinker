@@ -23,7 +23,6 @@ describe('toMailboxInput', () => {
       smtpUser: 'obsluga@ogrod24.pl',
       password: 'abcd efgh',
     });
-    expect(toMailboxInput({ ...base, provider: 'ovh' })).toMatchObject({ smtpHost: 'ssl0.ovh.net', smtpPort: 465, smtpSecure: true });
   });
 
   it('should send what was typed for another server, with TLS from port 465', () => {
@@ -40,11 +39,11 @@ describe('toMailboxInput', () => {
 describe('toMailboxFormValues', () => {
   it('should open an edit on the provider its host belongs to', () => {
     const values = toMailboxFormValues({
-      id: 'mb', fromAddress: 'a@b.pl', fromName: 'A', replyTo: null, smtpHost: 'smtp.office365.com', smtpPort: 587,
+      id: 'mb', fromAddress: 'a@b.pl', fromName: 'A', replyTo: null, smtpHost: 'smtp.gmail.com', smtpPort: 587,
       smtpSecure: false, smtpUser: 'a@b.pl', passwordConfigured: true, lastTestAt: null, lastTestError: null,
       usage: { account: false, connections: [], rules: [] },
     });
-    expect(values.provider).toBe('microsoft');
+    expect(values.provider).toBe('gmail');
     expect(values.password).toBe('');
   });
 });

@@ -91,9 +91,7 @@
     "portLabel": "Port",
     "providers": {
       "gmail": "Gmail lub Google Workspace",
-      "microsoft": "Microsoft 365 lub Outlook",
-      "other": "Inny serwer",
-      "ovh": "OVH"
+      "other": "Inny serwer"
     },
     "required": "To pole jest wymagane.",
     "saveAndTest": "Zapisz i wyślij test",
@@ -108,8 +106,7 @@
     "userHint": "Zwykle to sam adres e-mail.",
     "userLabel": "Login",
     "vendors": {
-      "gmail": "Google",
-      "microsoft": "Microsoft"
+      "gmail": "Google"
     },
     "where": "Gdzie jest ta skrzynka",
     "willTest": "Po zapisaniu wyślemy e-mail testowy na {email}."
