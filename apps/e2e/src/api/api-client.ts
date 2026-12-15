@@ -116,6 +116,12 @@ import type {
   SalesDocumentBatchRun,
   SalesDocumentBatchRunDetail,
   OrderSyncStartInput,
+  CourierHandover,
+  CourierHandoverResult,
+  CourierPickup,
+  PickupCapabilities,
+  PickupWindow,
+  PickupWindowsAnswer,
 } from './api.types';
 
 const API_VERSION_PREFIX = '/v1';
@@ -1105,6 +1111,42 @@ export class ApiClient {
      */
     generateProtocol: (shipmentIds: string[]): Promise<RawResponse> =>
       this.requestRawPost('/shipments/bulk/protocol', { shipmentIds }),
+  };
+
+  // ── Courier pickup + handover (#831) ───────────────────────────────────
+  courierPickups = {
+    capabilities: (connectionId: string, carrier?: string): Promise<PickupCapabilities> =>
+      this.request<PickupCapabilities>(`/courier-pickups/capabilities${buildQuery({ connectionId, carrier })}`),
+    windows: (input: { connectionId: string; shipmentIds: string[]; readyDate?: string }): Promise<PickupWindowsAnswer> =>
+      this.request<PickupWindowsAnswer>('/courier-pickups/windows', { method: 'POST', body: JSON.stringify(input) }),
+    /** Books a REAL courier visit at the carrier (mutating). */
+    book: (input: {
+      connectionId: string;
+      shipmentIds: string[];
+      readyDate?: string;
+      window?: PickupWindow;
+    }): Promise<CourierPickup> =>
+      this.request<CourierPickup>('/courier-pickups', { method: 'POST', body: JSON.stringify(input) }),
+    list: (connectionId: string, since?: string): Promise<CourierPickup[]> =>
+      this.request<CourierPickup[]>(`/courier-pickups${buildQuery({ connectionId, since })}`),
+    refresh: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/refresh`, { method: 'POST' }),
+    cancel: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/cancel`, { method: 'POST' }),
+    missed: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/missed`, { method: 'POST' }),
+  };
+
+  courierHandovers = {
+    /** Claims the parcels, stores the carrier protocol, relays "sent" (mutating). */
+    create: (connectionId: string, shipmentIds: string[]): Promise<CourierHandoverResult> =>
+      this.request<CourierHandoverResult>('/courier-handovers', {
+        method: 'POST',
+        body: JSON.stringify({ connectionId, shipmentIds }),
+      }),
+    list: (connectionId: string, since?: string): Promise<CourierHandover[]> =>
+      this.request<CourierHandover[]>(`/courier-handovers${buildQuery({ connectionId, since })}`),
+    protocol: (id: string): Promise<RawResponse> => this.requestRaw(`/courier-handovers/${id}/protocol`),
   };
 
   // ── Pickup points ───────────────────────────────────────────────────────
