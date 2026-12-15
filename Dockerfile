@@ -163,22 +163,24 @@ EXPOSE 3000
 # Start application
 CMD ["node", "apps/api/dist/apps/api/src/main.js"]
 
-# Migrate stage - the one-shot database migration runner. It adds no files to
-# `production`, so it shares every layer with the api image and costs no extra
-# disk. It runs the compiled migrations, including the plugin-owned ones
-# (apps/api/src/plugin-migrations.ts), so no source tree or dev dependency is
-# needed. Kept as a named target so deployments can keep an
+# Migrate stage - the one-shot database migration runner. It adds only a
+# rewritten package.json to `production`, so it shares every other layer with
+# the api image and costs almost no extra disk. It runs the compiled
+# migrations, including the plugin-owned ones (apps/api/src/plugin-migrations.ts),
+# so no source tree or dev dependency is needed. Kept as a named target so deployments can keep an
 # `openlinker-migrate` image name.
 FROM production AS migrate
 
-# The migration command is the ENTRYPOINT, not the CMD, so a compose file that
-# still overrides `command:` with the old `pnpm ... migration:run` (written for
-# the base-stage image, which had sources, bash and dev dependencies) cannot
-# replace it. Arguments passed that way are ignored and reported in one line.
-# shortcut: a deployment that removed its `command:` override no longer needs
-# this; drop it once every compose file in use has.
-ENTRYPOINT ["sh", "-c", "if [ \"$#\" -gt 0 ]; then echo \"migrate: ignoring the command override: $*\" >&2; fi; exec node apps/api/node_modules/typeorm/cli.js migration:run -d apps/api/dist/apps/api/src/database/data-source.js", "migrate"]
-CMD []
+# Deployments written for the old base-stage image run `pnpm --filter
+# @openlinker/api migration:run`, as a compose `command:` or `entrypoint:`.
+# That script needs ts-node, bash and the source tree, none of which this image
+# has, so it is pointed at the compiled migrations instead: the old command and
+# the CMD below then run the same thing. Every other command is left alone.
+# The CMD paths are absolute so a compose `working_dir:` cannot break them.
+# shortcut: drop this once no compose file in use runs the pnpm script.
+RUN node -e "const fs=require('fs');const f='apps/api/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.scripts['migration:run']='node node_modules/typeorm/cli.js migration:run -d dist/apps/api/src/database/data-source.js';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\\n')"
+
+CMD ["node", "/app/apps/api/node_modules/typeorm/cli.js", "migration:run", "-d", "/app/apps/api/dist/apps/api/src/database/data-source.js"]
 
 # Worker stage — extends the production layer set (same libs dist + node_modules)
 # with the worker's own compiled output and entrypoint. The worker exposes no
