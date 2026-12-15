@@ -114,44 +114,26 @@ function useDuration(): (ms: number) => string {
   };
 }
 
-interface TicketWhenProps {
-  pickup: CourierPickup;
-  now: Date;
-}
-
-/**
- * The booked courier as the operator reads it across the room: the day in
- * words, the window set large, and how long until it opens. The window is the
- * one fact on the card worth that size, so nothing else here competes with it.
- */
-function TicketWhen({ pickup, now }: TicketWhenProps): ReactElement {
-  const copy = useMessages('shipments').courierHandover.pickup;
-  const dayWord = useDayWord();
-  const duration = useDuration();
-  const w = pickup.window;
-  if (!w) {
-    return <span className="handover-ticket__window handover-ticket__window--none">{copy.noWindowWhen}</span>;
-  }
-  const dayText = dayWord(w.date, now);
-  const start = pickupWindowStart(pickup);
-  const end = pickupWindowEnd(pickup);
-  let countdown: string | null = null;
-  if (pickup.status === 'confirmed' && start && end) {
-    if (now < start) countdown = interpolate(copy.ticket.in, { duration: duration(start.getTime() - now.getTime()) });
-    else if (now <= end) countdown = interpolate(copy.ticket.now, { to: w.to });
-  }
-  return (
-    <>
-      <span className="handover-ticket__day">{dayText}</span>
-      <span className="handover-ticket__window">
-        {w.from}-{w.to}
-      </span>
-      {countdown ? <span className="handover-ticket__countdown">{countdown}</span> : null}
-    </>
-  );
-}
-
 type ConfirmKind = 'cancel' | 'abandon' | 'missed';
+
+/** The booking as the courier screen lays it out: one large line, what follows it, and its facts. */
+export interface PickupParts {
+  /** The one large line: when the courier comes, or why it does not. */
+  title: string;
+  /** Under it: how long until the window, or the carrier's reason. */
+  sub: ReactElement | null;
+  /** The booking's state in words and colour. */
+  badge: ReactElement | null;
+  /** Facts for the side card: the booking number, when it was booked, what the carrier allows. */
+  details: ReactElement | null;
+  /** Actions the state allows; the first one is the one to take. */
+  actions: ReactElement | null;
+  /** Calling the courier off, kept apart from booking so it is never hit by mistake. */
+  cancel: ReactElement | null;
+  error: ReactElement | null;
+  /** True when the operator must act now: a refusal, no answer, a missed courier. */
+  attention: boolean;
+}
 
 interface PickupLineProps {
   capabilities: CourierPickupCapabilities | undefined;
@@ -164,28 +146,32 @@ interface PickupLineProps {
   totalCount: number;
   readOnly: boolean;
   onBook: () => void;
-  /** Lays the parts out inside the card. */
-  children: (parts: {
-    /** The state of the booking: the pickup ticket, or why there is none. */
-    status: ReactElement;
-    /** Actions the state allows; the first one is the one to take. */
-    actions: ReactElement | null;
-    /** Calling the courier off, kept apart from booking so it is never hit by mistake. */
-    cancel: ReactElement | null;
-    error: ReactElement | null;
-  }) => ReactElement;
+  children: (parts: PickupParts) => ReactElement;
 }
 
 export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
   const t = copy.pickup;
   const when = useWhen();
+  const dayWord = useDayWord();
+  const duration = useDuration();
   const format = useFormat();
   const now = useNow(60_000);
   const action = useCourierPickupActionMutation();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const caps = props.capabilities;
-  if (!caps) return props.children({ status: <span />, actions: null, cancel: null, error: null });
+  if (!caps) {
+    return props.children({
+      title: '',
+      sub: null,
+      badge: null,
+      details: null,
+      actions: null,
+      cancel: null,
+      error: null,
+      attention: false,
+    });
+  }
 
   const lock = (button: ReactElement): ReactElement => (
     <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
@@ -205,11 +191,11 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
         {label}
       </Button>
     );
-  const ask = (kind: ConfirmKind, label: string, tone: 'secondary' | 'danger'): ReactElement =>
+  const ask = (kind: ConfirmKind, label: string, danger: boolean): ReactElement =>
     lock(
       <Button
-        tone={tone === 'danger' ? 'ghost' : tone}
-        className={tone === 'danger' ? 'handover-cancel-button' : undefined}
+        tone={danger ? 'ghost' : 'secondary'}
+        className={danger ? 'handover-cancel-button' : undefined}
         disabled={props.readOnly || action.isPending}
         onClick={() => setConfirm(kind)}
       >
@@ -228,130 +214,139 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const cancellable =
     caps.canCancel &&
     (pickup?.status === 'requested' || (pickup?.status === 'confirmed' && caps.canCancelConfirmed));
-  const reference = pickup?.carrierPickupReference ? (
-    <span className="handover-ticket__meta handover-ticket__reference">
-      <span className="muted-text">{t.ticket.reference}</span>
-      <CopyableId id={pickup.carrierPickupReference} copyLabel={t.ticket.copyReference} />
-    </span>
+  const windowLine = (p: CourierPickup): string =>
+    p.window ? `${dayWord(p.window.date, now)}, ${p.window.from}-${p.window.to}` : t.noWindowWhen;
+  const countdown = (p: CourierPickup): string | null => {
+    const start = pickupWindowStart(p);
+    const end = pickupWindowEnd(p);
+    if (!start || !end || !p.window) return null;
+    if (now < start) return interpolate(t.ticket.in, { duration: duration(start.getTime() - now.getTime()) });
+    if (now <= end) return interpolate(t.ticket.now, { to: p.window.to });
+    return null;
+  };
+  const facts = pickup ? (
+    <dl className="courier-facts">
+      {pickup.carrierPickupReference ? (
+        <div>
+          <dt>{t.ticket.reference}</dt>
+          <dd>
+            <CopyableId id={pickup.carrierPickupReference} copyLabel={t.ticket.copyReference} />
+          </dd>
+        </div>
+      ) : null}
+      <div>
+        <dt>{t.ticket.bookedLabel}</dt>
+        <dd>{format.dateTime(pickup.createdAt)}</dd>
+      </div>
+      {pickup.window ? (
+        <div>
+          <dt>{t.ticket.windowLabel}</dt>
+          <dd>{when(pickup.window)}</dd>
+        </div>
+      ) : null}
+    </dl>
   ) : null;
-  const booked = pickup ? (
-    <span className="handover-ticket__meta muted-text">
-      {interpolate(t.ticket.booked, { when: format.dateTime(pickup.createdAt) })}
-    </span>
-  ) : null;
+  const badgeOf = (tone: 'success' | 'error' | 'warning' | 'info', label: string, pulse = false): ReactElement => (
+    <StatusBadge tone={tone} withDot pulse={pulse}>
+      {label}
+    </StatusBadge>
+  );
 
-  let status: ReactElement;
-  let actions: ReactElement | null = null;
-  let cancel: ReactElement | null = null;
+  let parts: Omit<PickupParts, 'error' | 'cancel'> & { cancel: ReactElement | null };
   if (!pickup) {
-    status = (
-      <>
-        <span className="handover-ticket__state">{t.notBooked}</span>
-        <span className="muted-text">{caps.canBook ? t.notBookedHint : t.cannotBook}</span>
-      </>
-    );
-    actions = caps.canBook && props.parcelCount > 0 ? bookButton(t.book, 'primary') : null;
+    parts = {
+      title: caps.canBook ? t.ticket.titleNone : t.cannotBook,
+      sub: <span>{caps.canBook ? t.notBookedHint : t.ticket.subCannotBook}</span>,
+      badge: null,
+      details: null,
+      actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.book, 'primary') : null,
+      cancel: null,
+      attention: false,
+    };
   } else if (pickup.status === 'confirmed') {
     const over = props.coveredCount > 0 && pickupTimeIsOver(pickup, now);
-    status = (
-      <>
-        <StatusBadge tone="success" withDot>
-          {t.confirmed}
-        </StatusBadge>
-        <TicketWhen pickup={pickup} now={now} />
-        {over ? <span className="handover-step__warn">{t.timeOver}</span> : null}
-        {reference}
-        {booked}
-        {caps.canCancel && !caps.canCancelConfirmed ? (
-          <span className="muted-text">{t.cancelAtCarrier}</span>
-        ) : null}
-      </>
-    );
-    if (over) actions = ask('missed', t.action.missed, 'secondary');
+    const left = countdown(pickup);
+    parts = {
+      title: windowLine(pickup),
+      sub: over ? (
+        <span className="courier-stage__warn">{t.timeOver}</span>
+      ) : left ? (
+        <span className="courier-stage__go">{left}</span>
+      ) : null,
+      badge: badgeOf('success', t.confirmed),
+      details: (
+        <>
+          {facts}
+          {caps.canCancel && !caps.canCancelConfirmed ? (
+            <p className="courier-side__note">{t.cancelAtCarrier}</p>
+          ) : null}
+        </>
+      ),
+      actions: over ? ask('missed', t.action.missed, false) : null,
+      cancel: null,
+      attention: over,
+    };
   } else if (pickup.status === 'refused') {
-    status = (
-      <>
-        <StatusBadge tone="error" withDot>
-          {t.refused}
-        </StatusBadge>
-        <span className="handover-ticket__state">
-          {interpolate(t.ticket.refusedBy, { carrier: props.carrierLabel })}
-        </span>
-        <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />
-      </>
-    );
-    actions = caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null;
+    parts = {
+      title: interpolate(t.ticket.refusedBy, { carrier: props.carrierLabel }),
+      sub: <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />,
+      badge: badgeOf('error', t.refused),
+      details: facts,
+      actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null,
+      cancel: null,
+      attention: true,
+    };
   } else if (pickup.status === 'missed') {
-    status = (
-      <>
-        <StatusBadge tone="warning" withDot>
-          {t.missed}
-        </StatusBadge>
-        <span className="handover-ticket__state">{when(pickup.window) ?? t.noWindowWhen}</span>
-        <span className="muted-text">{t.missedText}</span>
-      </>
-    );
-    actions = caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null;
+    parts = {
+      title: t.missed,
+      sub: <span>{t.missedText}</span>,
+      badge: badgeOf('warning', t.ticket.badgeMissed),
+      details: facts,
+      actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null,
+      cancel: null,
+      attention: true,
+    };
   } else if (pickup.status === 'failed') {
-    status = (
-      <>
-        <StatusBadge tone="warning" withDot>
-          {t.failed}
-        </StatusBadge>
-        <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />
-      </>
-    );
-    actions = act('retry', t.action.retry, 'primary');
-    cancel = ask('abandon', t.action.abandon, 'danger');
+    parts = {
+      title: t.ticket.titleFailed,
+      sub: <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />,
+      badge: badgeOf('warning', t.failed),
+      details: facts,
+      actions: act('retry', t.action.retry, 'primary'),
+      cancel: ask('abandon', t.action.abandon, true),
+      attention: true,
+    };
   } else {
     // `requested`, and `draft` for the moment before the carrier was called.
-    status = (
-      <>
-        <StatusBadge tone="info" withDot pulse>
-          {t.requested}
-        </StatusBadge>
-        <TicketWhen pickup={pickup} now={now} />
-        <span className="muted-text">{t.ticket.waitingAnswer}</span>
-        {booked}
-      </>
-    );
-    actions = pickup.status === 'requested' ? act('refresh', t.action.refresh) : null;
+    parts = {
+      title: t.ticket.titleRequested,
+      sub: <span>{interpolate(t.requestedWhen, { when: when(pickup.window) ?? t.noWindowWhen })}</span>,
+      badge: badgeOf('info', t.requested, true),
+      details: facts,
+      actions: pickup.status === 'requested' ? act('refresh', t.action.refresh) : null,
+      cancel: null,
+      attention: false,
+    };
   }
   const live = pickup !== null && pickup.status !== 'refused' && pickup.status !== 'missed';
-  if (live && props.coveredCount < props.totalCount && props.parcelCount > 0) {
-    status = (
+  if (live && props.coveredCount < props.totalCount && props.parcelCount > 0 && caps.canBook) {
+    const rest = bookButton(interpolate(t.bookRest, { n: String(props.parcelCount) }));
+    parts.actions = parts.actions ? (
       <>
-        {status}
-        <span className="muted-text">
-          {interpolate(t.covers, { n: String(props.coveredCount), of: String(props.totalCount) })}
-        </span>
+        {parts.actions}
+        {rest}
       </>
+    ) : (
+      rest
     );
-    if (caps.canBook) {
-      const rest = bookButton(interpolate(t.bookRest, { n: String(props.parcelCount) }));
-      actions = actions ? (
-        <>
-          {actions}
-          {rest}
-        </>
-      ) : (
-        rest
-      );
-    }
   }
-  if (cancellable) cancel = ask('cancel', t.action.cancel, 'danger');
+  if (cancellable) parts.cancel = ask('cancel', t.action.cancel, true);
 
   const dialog = pickup ? confirmCopy(t, confirm, props.carrierLabel, when(pickup.window)) : null;
   return (
     <>
       {props.children({
-        status: (
-          <div className="handover-ticket" data-testid="courier-pickup-line">
-            {status}
-          </div>
-        ),
-        actions,
-        cancel,
+        ...parts,
         error: action.error ? (
           <Alert tone="error" title={t.actionFailed}>
             {describeApiError(action.error)}

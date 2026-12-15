@@ -10,17 +10,16 @@
  *
  * @module features/shipments/components
  */
-import { useState, type ReactElement } from 'react';
+import { useState, type FormEvent, type ReactElement } from 'react';
 import {
   AbsentValue,
   Alert,
   Button,
   CopyableId,
-  Fold,
   PlatformChip,
-  StageRail,
   StatusBadge,
 } from '@openlinker/ui';
+import { BenchIcon } from '../../bench';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
@@ -73,6 +72,8 @@ export interface CourierHandoverCardProps {
   onHandoverOpenChange?: (open: boolean) => void;
   /** Codes of the other cards' parcels, to tell a parcel scanned at the wrong courier. */
   foreignCodes?: ReadonlyMap<string, string>;
+  /** On a phone, the way back to the list of carrier accounts. */
+  onBack?: () => void;
 }
 
 const SKIPPED_OUTCOMES: readonly Exclude<HandoverShipmentOutcome, 'handed-over'>[] = [
@@ -113,7 +114,8 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   const [ownHandover, setOwnHandover] = useState({ open: false, round: 0 });
   const [dropOffPanel, setDropOffPanel] = useState({ open: false, round: 0 });
   const [handoverRound, setHandoverRound] = useState(0);
-  const [dropOffList, setDropOffList] = useState(false);
+  const [scanned, setScanned] = useState('');
+  const [pendingCode, setPendingCode] = useState<string | undefined>(undefined);
   const handoverOpen = props.handoverOpen ?? ownHandover.open;
   const setHandoverOpen = (open: boolean): void => {
     if (open) setHandoverRound((r) => r + 1);
@@ -155,148 +157,215 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   // Where the card stands: booking, then handing over, then the protocol.
   const stage = props.result?.handover ? (props.result.handover.hasProtocol ? 3 : 2) : courierExpected ? 1 : 0;
 
+  const scanToHandover = (e: FormEvent): void => {
+    e.preventDefault();
+    if (!scanned.trim() || parcels.length === 0 || props.readOnly) return;
+    setPendingCode(scanned);
+    setScanned('');
+    setHandoverOpen(true);
+  };
+  const handedOut = props.result?.shipments.filter((s) => s.outcome === 'handed-over').length ?? 0;
+  const total = parcels.length + handedOut;
+
   return (
     <section
       id={props.anchorId}
-      className={problem ? 'handover-manifest handover-manifest--attention' : 'handover-manifest'}
+      className={problem ? 'courier-view courier-view--attention' : 'courier-view'}
       aria-label={kicker}
     >
-      <header className="handover-manifest__head">
-        <h2 className="handover-manifest__identity">
-          <PlatformChip platform={props.carrier} name={props.carrierLabel} />
-          <span className="handover-manifest__account muted-text" title={props.connectionName}>
-            {props.connectionName}
-          </span>
-        </h2>
-        {parcels.length > 0 ? (
-          <span className="handover-manifest__summary">
-            <strong>{plural(parcels.length, copy.summary)}</strong>
-            {weighed.length > 0 ? <span className="muted-text">{kg(grams)}</span> : null}
-          </span>
-        ) : null}
-      </header>
-
-      {courierCard ? (
-        <>
-          <div className="handover-manifest__rail">
-            <StageRail
-              ariaLabel={copy.steps.label}
-              steps={[
-                { key: 'pickup', label: copy.steps.pickup },
-                { key: 'handover', label: copy.steps.handover },
-                { key: 'protocol', label: copy.steps.protocol },
-              ]}
-              at={stage}
-              stop={pickup?.status === 'refused' && stage === 0 ? { tone: 'err', label: copy.pickup.refused } : undefined}
-            />
-          </div>
-          <div className="handover-body">
-            <CourierPickupLine
-              capabilities={capabilities.data}
-              pickup={pickup}
-              carrierLabel={props.carrierLabel}
-              parcelCount={uncovered.length}
-              coveredCount={coveredCount}
-              totalCount={parcels.length}
-              readOnly={props.readOnly}
-              onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-            >
-              {({ status, actions, cancel, error }) => (
-                <div className="handover-body__ticket">
-                  {status}
-                  {actions ? <div className="handover-body__buttons">{actions}</div> : null}
-                  {error}
-                  {cancel ? <div className="handover-body__cancel">{cancel}</div> : null}
-                </div>
-              )}
-            </CourierPickupLine>
-
-            <div className="handover-body__actions">
-              <div className="handover-body__action">
-                <span className="handover-body__action-label">{copy.steps.handover}</span>
+      <CourierPickupLine
+        capabilities={capabilities.data}
+        pickup={pickup}
+        carrierLabel={props.carrierLabel}
+        parcelCount={uncovered.length}
+        coveredCount={coveredCount}
+        totalCount={parcels.length}
+        readOnly={props.readOnly}
+        onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+      >
+        {(ticket) => (
+          <div className="courier-view__parts" data-testid={courierCard ? 'courier-pickup-line' : undefined}>
+            <div className="courier-stage" data-testid={courierCard ? undefined : 'handover-dropoff'}>
+              <div className="courier-stage__crumbs">
+                {props.onBack ? (
+                  <button type="button" className="courier-stage__back" onClick={props.onBack}>
+                    <BenchIcon.Back size={16} />
+                    {copy.rail.back}
+                  </button>
+                ) : null}
+                <PlatformChip platform={props.carrier} name={props.carrierLabel} />
+                <span className="courier-stage__account" title={props.connectionName}>
+                  {props.connectionName}
+                </span>
                 {parcels.length > 0 ? (
-                  <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                    <Button
-                      tone={courierExpected ? 'primary' : 'secondary'}
-                      disabled={props.readOnly}
-                      onClick={() => setHandoverOpen(true)}
-                    >
-                      {interpolate(copy.handover.openCount, { n: String(parcels.length) })}
-                    </Button>
-                  </ReadOnlyLock>
-                ) : (
-                  <span className="muted-text">{allHandedOver ? copy.handover.allDone : copy.handover.none}</span>
-                )}
+                  <span className="courier-stage__count">
+                    {plural(parcels.length, copy.summary)}
+                    {weighed.length > 0 ? <span>{kg(grams)}</span> : null}
+                  </span>
+                ) : null}
               </div>
-              <div className="handover-body__action">
-                <span className="handover-body__action-label">{copy.steps.protocol}</span>
+
+              {courierCard ? (
+                <>
+                  <h2 className="courier-stage__title">{ticket.title || copy.dropOff.title}</h2>
+                  {ticket.sub ? <div className="courier-stage__sub">{ticket.sub}</div> : null}
+                  {coveredCount > 0 && uncovered.length > 0 ? (
+                    <p className="courier-stage__sub">
+                      {interpolate(copy.pickup.covers, {
+                        n: String(coveredCount),
+                        of: String(parcels.length),
+                      })}
+                    </p>
+                  ) : null}
+                  <div className="courier-stage__actions">
+                    {parcels.length > 0 ? (
+                      <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+                        <Button
+                          tone={courierExpected || !ticket.actions ? 'primary' : 'secondary'}
+                          disabled={props.readOnly}
+                          onClick={() => setHandoverOpen(true)}
+                        >
+                          {interpolate(copy.handover.openCount, { n: String(parcels.length) })}
+                        </Button>
+                      </ReadOnlyLock>
+                    ) : null}
+                    {ticket.actions}
+                  </div>
+                  {ticket.error}
+                  {parcels.length > 0 ? (
+                    <form className="courier-scanline" onSubmit={scanToHandover}>
+                      <BenchIcon.Keyboard size={16} />
+                      <input
+                        className="courier-scanline__input"
+                        value={scanned}
+                        onChange={(e) => setScanned(e.target.value)}
+                        placeholder={copy.scanLine.placeholder}
+                        aria-label={copy.scanLine.label}
+                        disabled={props.readOnly}
+                      />
+                      <kbd className="courier-scanline__key">{copy.scanLine.key}</kbd>
+                    </form>
+                  ) : allHandedOver ? (
+                    <p className="courier-stage__done">{copy.handover.allDone}</p>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <h2 className="courier-stage__title">{copy.dropOff.title}</h2>
+                  <div className="courier-stage__sub">{plural(dropOff.length, copy.dropOff.text)}</div>
+                  <div className="courier-stage__actions">
+                    <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+                      <Button
+                        tone="primary"
+                        disabled={props.readOnly}
+                        onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+                      >
+                        {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
+                      </Button>
+                    </ReadOnlyLock>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="courier-list">
+              {parcels.length > 0 ? (
+                <ManifestTable
+                  shipments={parcels}
+                  groups={
+                    coveredCount > 0 && uncovered.length > 0
+                      ? {
+                          covered,
+                          coveredTitle: interpolate(copy.manifest.groupCovered, {
+                            when: (pickup && when(pickup.window)) ?? copy.pickup.noWindowWhen,
+                            n: String(coveredCount),
+                          }),
+                          uncoveredTitle: interpolate(copy.manifest.groupUncovered, {
+                            n: String(uncovered.length),
+                          }),
+                        }
+                      : null
+                  }
+                />
+              ) : null}
+              {dropOff.length > 0 ? (
+                courierCard ? (
+                  <div className="courier-stage__dropoff" data-testid="handover-dropoff">
+                    <div>
+                      <h3>{copy.dropOff.title}</h3>
+                      <p>{plural(dropOff.length, copy.dropOff.text)}</p>
+                    </div>
+                    <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+                      <Button
+                        tone="secondary"
+                        disabled={props.readOnly}
+                        onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+                      >
+                        {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
+                      </Button>
+                    </ReadOnlyLock>
+                  </div>
+                ) : (
+                  <ManifestTable shipments={dropOff} groups={null} locker />
+                )
+              ) : null}
+            </div>
+
+            <aside className="courier-side" aria-label={copy.side.label}>
+              {courierCard ? (
+                <div className="courier-side__block">
+                  <div className="courier-side__head">
+                    <h3>{copy.side.progress}</h3>
+                    <span className="courier-side__count">
+                      <b>{handedOut}</b> / {total} {copy.side.handedOut}
+                    </span>
+                  </div>
+                  <ol className="courier-segments" aria-label={copy.steps.label}>
+                    {[copy.steps.pickup, copy.steps.handover, copy.steps.protocol].map((label, i) => (
+                      <li key={label} className={i < stage ? 'is-done' : i === stage ? 'is-now' : undefined}>
+                        <span>{label}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
+
+              {courierCard ? (
+                <div className="courier-doc">
+                  <div className="courier-doc__head">
+                    <BenchIcon.Truck size={18} />
+                    <h3>{copy.side.courier}</h3>
+                    {ticket.badge}
+                  </div>
+                  {ticket.details ?? <p className="courier-side__note">{copy.side.noBooking}</p>}
+                  {ticket.cancel ? <div className="courier-doc__foot">{ticket.cancel}</div> : null}
+                </div>
+              ) : null}
+
+              <div className="courier-doc">
+                <div className="courier-doc__head">
+                  <BenchIcon.Note size={18} />
+                  <h3>{copy.steps.protocol}</h3>
+                </div>
                 {props.result ? (
                   <HandoverDone result={props.result} protocol={protocol} />
-                ) : issuesProtocol === false ? (
-                  <span className="muted-text">{copy.done.noProtocol}</span>
+                ) : issuesProtocol === false || !courierCard ? (
+                  <p className="courier-side__note">{copy.done.noProtocol}</p>
                 ) : (
                   <>
+                    <p className="courier-side__note">
+                      {issuesProtocol === null ? copy.protocol.maybe : copy.protocol.before}
+                    </p>
                     <Button tone="secondary" disabled>
                       {copy.done.download}
                     </Button>
-                    <span className="muted-text">
-                      {issuesProtocol === null ? copy.protocol.maybe : copy.protocol.before}
-                    </span>
                   </>
                 )}
               </div>
-            </div>
+            </aside>
           </div>
-        </>
-      ) : null}
-
-      {dropOff.length > 0 ? (
-        <div className="handover-dropoff" data-testid="handover-dropoff">
-          <div className="handover-dropoff__text">
-            <span className="handover-ticket__state">{copy.dropOff.title}</span>
-            <span className="muted-text">{plural(dropOff.length, copy.dropOff.text)}</span>
-          </div>
-          <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-            <Button
-              tone="secondary"
-              disabled={props.readOnly}
-              onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-            >
-              {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
-            </Button>
-          </ReadOnlyLock>
-          <div className="handover-dropoff__list">
-            <Fold
-              title={copy.dropOff.listTitle}
-              summary={plural(dropOff.length, copy.summary)}
-              open={dropOffList}
-              onOpenChange={setDropOffList}
-            >
-              <ManifestTable shipments={dropOff} groups={null} locker />
-            </Fold>
-          </div>
-        </div>
-      ) : null}
-
-      {parcels.length > 0 ? (
-        <ManifestTable
-          shipments={parcels}
-          groups={
-            coveredCount > 0 && uncovered.length > 0
-              ? {
-                  covered,
-                  coveredTitle: interpolate(copy.manifest.groupCovered, {
-                    when: (pickup && when(pickup.window)) ?? copy.pickup.noWindowWhen,
-                    n: String(coveredCount),
-                  }),
-                  uncoveredTitle: interpolate(copy.manifest.groupUncovered, {
-                    n: String(uncovered.length),
-                  }),
-                }
-              : null
-          }
-        />
-      ) : null}
+        )}
+      </CourierPickupLine>
 
       {capabilities.data?.canBook ? (
         <CourierPickupPanel
@@ -330,11 +399,15 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
         <CourierHandoverPanel
           key={`handover-${handoverRound}`}
           open={handoverOpen}
-          onOpenChange={setHandoverOpen}
+          onOpenChange={(open) => {
+            if (!open) setPendingCode(undefined);
+            setHandoverOpen(open);
+          }}
           connectionId={props.connectionId}
           kicker={kicker}
           parcels={parcels}
           foreignCodes={props.foreignCodes}
+          initialCode={pendingCode}
           onResult={onResult}
         />
       ) : null}

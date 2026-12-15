@@ -29,33 +29,6 @@
       "label": "Courier today"
     },
     "carrierUnknown": "Carrier not known yet",
-    "daySummary": {
-      "attention": "Needs attention",
-      "attentionPickups": {
-        "few": "{n} pickup problems",
-        "many": "{n} pickup problems",
-        "one": "{n} pickup problem",
-        "other": "{n} pickup problems"
-      },
-      "attentionStale": {
-        "few": "{n} parcels from before today",
-        "many": "{n} parcels from before today",
-        "one": "{n} parcel from before today",
-        "other": "{n} parcels from before today"
-      },
-      "dropOff": "To a locker",
-      "dropOffHint": "You drop these off yourself.",
-      "next": "Next courier",
-      "nextNoWindow": "the carrier sets the time",
-      "nextNone": "Not booked",
-      "nextNoneHint": "Book a pickup on the carrier card.",
-      "nextWhen": "{carrier}, {day}",
-      "unknown": "Not known",
-      "waiting": "Waiting for a courier",
-      "waitingAllBooked": "{kg}, all with a booked pickup",
-      "waitingNotBooked": "{kg}, without a booked pickup: {n}"
-    },
-    "descriptionToday": "Today is {date}. Book a courier, and when it arrives, confirm the handover.",
     "done": {
       "badge": "Handed over",
       "badgeNothing": "Not handed over",
@@ -101,7 +74,6 @@
     "emptyAction": "Go to orders",
     "emptyMessage": "A parcel shows up here once you generate a courier label for it.",
     "emptyTitle": "Nothing waits for the courier",
-    "eyebrow": "Shipments",
     "failedTitle": "Unable to hand the parcels over",
     "handover": {
       "allDone": "Every parcel from this card is handed over.",
@@ -255,7 +227,9 @@
       "requested": "Waiting for the carrier",
       "requestedWhen": "Booking for {when}.",
       "ticket": {
+        "badgeMissed": "Missed",
         "booked": "Booked {when}",
+        "bookedLabel": "Ordered",
         "copyReference": "Copy booking number",
         "hours": "{h} h",
         "hoursMinutes": "{h} h {m} min",
@@ -264,7 +238,12 @@
         "now": "The courier may come now, until {to}",
         "reference": "Booking no.",
         "refusedBy": "{carrier} refused the booking",
-        "waitingAnswer": "Waiting for the carrier to confirm."
+        "subCannotBook": "This carrier takes bookings only in its own panel.",
+        "titleFailed": "The carrier did not answer",
+        "titleNone": "No courier booked",
+        "titleRequested": "Waiting for confirmation",
+        "waitingAnswer": "Waiting for the carrier to confirm.",
+        "windowLabel": "Window"
       },
       "timeOver": "The pickup time has passed and the parcels are still waiting."
     },
@@ -285,8 +264,39 @@
       "retrying": "Asking the carrier...",
       "stillLater": "The carrier has no protocol yet. Try again later."
     },
+    "rail": {
+      "back": "List",
+      "empty": "Nothing is waiting for a courier.",
+      "handed": "Handed over",
+      "label": "Carrier accounts",
+      "state": {
+        "booked": "Courier booked",
+        "done": "All handed over",
+        "failed": "No answer",
+        "lockers": "To a locker",
+        "missed": "Courier did not come",
+        "none": "No courier",
+        "refused": "Carrier refused",
+        "requested": "Awaiting confirmation"
+      },
+      "toPickup": "To pick up",
+      "today": "today",
+      "tomorrow": "tomorrow"
+    },
     "readOnly": "Your role can only view shipments.",
     "refusedTitle": "The carrier did not issue the protocol",
+    "scanLine": {
+      "key": "Enter",
+      "label": "Tracking number to hand over",
+      "placeholder": "Scan or type a tracking number"
+    },
+    "side": {
+      "courier": "Courier",
+      "handedOut": "handed over",
+      "label": "Pickup and documents",
+      "noBooking": "No pickup booked.",
+      "progress": "Parcels"
+    },
     "steps": {
       "handover": "Handover",
       "label": "Pickup progress",

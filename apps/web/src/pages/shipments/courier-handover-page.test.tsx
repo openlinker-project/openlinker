@@ -123,12 +123,26 @@ function stubDownload(): ReturnType<typeof vi.fn> {
   return vi.fn().mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
 }
 
+/** The rail's rows, in the order the page lists the carrier accounts. */
+function railRows(): HTMLElement[] {
+  return within(screen.getByRole('navigation', { name: 'Carrier accounts' })).getAllByRole('button');
+}
+
+/** Opens a carrier account from the rail, as the operator clicks its row. */
+async function openAccount(carrier: string, name: string): Promise<HTMLElement> {
+  await screen.findByRole('navigation', { name: 'Carrier accounts' });
+  const row = railRows().find((r) => r.textContent?.includes(carrier));
+  if (!row) throw new Error(`No rail row for ${carrier}`);
+  fireEvent.click(row);
+  return screen.findByRole('region', { name });
+}
+
 describe('CourierHandoverPage', () => {
   it('should show one card per connection and carrier with its three steps', async () => {
     renderPage({});
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    expect(screen.getByRole('region', { name: 'InPost, Allegro shop' })).toBeInTheDocument();
+    expect(railRows().some((r) => r.textContent?.includes('InPost'))).toBe(true);
     const steps = within(card).getByRole('list', { name: 'Pickup progress' });
     expect(within(steps).getByText('Pickup')).toBeInTheDocument();
     expect(within(steps).getByText('Handover')).toBeInTheDocument();
@@ -227,7 +241,7 @@ describe('CourierHandoverPage', () => {
       handOver,
     });
 
-    const card = await screen.findByRole('region', { name: 'InPost, Allegro shop' });
+    const card = await openAccount('InPost', 'InPost, Allegro shop');
     const dropOff = await within(card).findByTestId('handover-dropoff');
     expect(dropOff).toHaveTextContent('You put 1 parcel in a locker yourself. No courier comes for it.');
     expect(
@@ -251,6 +265,7 @@ describe('CourierHandoverPage', () => {
       retryHandoverProtocol,
     });
 
+    fireEvent.click(await screen.findByRole('tab', { name: /^Handed over/ }));
     const today = await screen.findByRole('region', { name: 'Handed over today' });
     expect(await within(today).findByText('Protocol not ready yet')).toBeInTheDocument();
     fireEvent.click(within(today).getByRole('button', { name: 'Check again' }));
@@ -297,8 +312,8 @@ describe('CourierHandoverPage', () => {
     expect(
       await within(card).findByText('Every parcel from this card is handed over.')
     ).toBeInTheDocument();
-    const names = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
-    expect(names.indexOf('DPD, Allegro shop')).toBeLessThan(names.indexOf('InPost, Allegro shop'));
+    const rows = railRows().map((r) => r.textContent ?? '');
+    expect(rows.findIndex((r) => r.includes('DPD'))).toBeLessThan(rows.findIndex((r) => r.includes('InPost')));
   });
 
   it('should say when the carrier issues no protocol and name the skipped parcels', async () => {
@@ -306,7 +321,7 @@ describe('CourierHandoverPage', () => {
     result.shipments.push({ shipmentId: 'x', outcome: 'already-handed-over', relayQueued: false });
     renderPage({ handOver: vi.fn().mockResolvedValue(result) });
 
-    const card = await screen.findByRole('region', { name: 'InPost, Allegro shop' });
+    const card = await openAccount('InPost', 'InPost, Allegro shop');
     await handOverFrom(card, ['#c'], 'Hand over 1 parcel');
 
     const done = await within(card).findByTestId('courier-handover-done');

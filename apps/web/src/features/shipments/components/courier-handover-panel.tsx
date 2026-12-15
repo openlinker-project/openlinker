@@ -8,7 +8,7 @@
  *
  * @module features/shipments/components
  */
-import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { AbsentValue, Alert, Button, FormField, Input, SidePanel } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -29,6 +29,8 @@ interface CourierHandoverPanelProps {
   mode?: 'courier' | 'dropOff';
   /** Codes of the OTHER carriers' parcels (normalized, see `codesOf`) to the carrier's label. */
   foreignCodes?: ReadonlyMap<string, string>;
+  /** A code scanned on the page before the panel opened: read as if scanned here. */
+  initialCode?: string;
 }
 
 /** The answer to the last read: shown first, the sound only follows it. */
@@ -103,6 +105,13 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
     playScanSound('wrong-item');
     if (carrier !== undefined) buzz([80, 60, 80]);
   };
+
+  // The panel is remounted per opening, so the page's scan is read exactly once.
+  const firstCode = useRef(props.initialCode);
+  useEffect(() => {
+    if (firstCode.current) read(firstCode.current);
+    firstCode.current = undefined;
+  }, []);
 
   const onScan = (e: FormEvent): void => {
     e.preventDefault();

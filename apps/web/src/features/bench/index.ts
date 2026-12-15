@@ -108,3 +108,6 @@ export { useBenchKeymap } from './hooks/use-bench-keymap';
 // The order page mounts the same Change size dialog on its label card, pointed at the shipment-scoped route.
 export { BenchChangeParcelDialog } from './components/bench-change-parcel-dialog';
 export type { BenchLabelReplaceResult } from './api/bench-parcel.types';
+
+/** The bench's hand-drawn icon set, so the courier screen speaks the same visual language (#831). */
+export { BenchIcon } from './components/bench-icons';

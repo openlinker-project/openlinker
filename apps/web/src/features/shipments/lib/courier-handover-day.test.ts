@@ -4,7 +4,6 @@ import {
   cardHasProblem,
   daysWaiting,
   handoverUrgency,
-  summarizeHandoverDay,
   type CardFacts,
 } from './courier-handover-day';
 
@@ -50,17 +49,4 @@ describe('courier handover day', () => {
     expect(cardHasProblem(over, NOW)).toBe(true);
   });
 
-  it('should sum the day the way the cards count it, with the soonest courier still to come', () => {
-    const early = pickup({ id: 'early', window: { date: '2026-12-15', from: '15:00', to: '18:00' } });
-    const summary = summarizeHandoverDay(
-      [
-        card({ courierParcels: [parcel('a'), parcel('b', '2026-12-12T09:00:00', 500)], pickup: pickup({}), uncoveredCount: 1 }),
-        card({ pickup: early, uncoveredCount: 0 }),
-        card({ courierParcels: [], dropOffParcels: [parcel('d1'), parcel('d2')], uncoveredCount: 0 }),
-      ],
-      NOW
-    );
-    expect(summary).toMatchObject({ waiting: 3, waitingGrams: 2500, notBooked: 1, stale: 1, dropOff: 2, problems: 0 });
-    expect(summary.nextPickup?.id).toBe('early');
-  });
 });

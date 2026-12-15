@@ -10,16 +10,21 @@
  * @module apps/web/src/pages/shipments
  */
 import { useMemo, useRef, useState, type ReactElement } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, PageLayout } from '@openlinker/ui';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../shared/i18n';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { CourierHandoverCard } from '../../features/shipments/components/courier-handover-card';
 import { CourierHandoversToday } from '../../features/shipments/components/courier-handovers-today';
-import { CourierHandoverSummary } from '../../features/shipments/components/courier-handover-summary';
+import {
+  CourierHandoverRail,
+  type RailAccount,
+  type RailTab,
+} from '../../features/shipments/components/courier-handover-rail';
+import { useCourierHandoversQueries } from '../../features/shipments/hooks/use-courier-handover';
 import { findCardPickup } from '../../features/shipments/components/courier-pickup';
 import { codesOf } from '../../features/shipments/lib/handover-codes';
 import {
@@ -29,7 +34,6 @@ import {
 import {
   handoverUrgency,
   LIVE_PICKUP,
-  summarizeHandoverDay,
   type CardFacts,
 } from '../../features/shipments/lib/courier-handover-day';
 import {
@@ -74,8 +78,20 @@ export function CourierHandoverPage(): ReactElement {
   const [done, setDone] = useState<ReadonlyMap<string, DoneCard>>(new Map());
   const [todaySince] = useState(startOfTodayIso);
   const [handoverFor, setHandoverFor] = useState<string | null>(null);
-  const format = useFormat();
   const plural = usePlural();
+  const [params, setParams] = useSearchParams();
+  const chosenKey = params.get('konto');
+  const tab: RailTab = params.get('widok') === 'przekazane' ? 'handed' : 'waiting';
+  const setParam = (name: string, value: string | null): void =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === null) next.delete(name);
+        else next.set(name, value);
+        return next;
+      },
+      { replace: true }
+    );
   const cardOrder = useRef<string[]>([]);
 
   const rawGroups = useMemo(() => {
@@ -99,8 +115,6 @@ export function CourierHandoverPage(): ReactElement {
   const capabilityQueries = useCourierPickupCapabilitiesQueries(rawGroups);
   const settled =
     pickupQueries.every((q) => !q.isPending) && capabilityQueries.every((q) => !q.isPending);
-  const known =
-    settled && pickupQueries.every((q) => !q.isError) && capabilityQueries.every((q) => !q.isError);
 
   // What each card holds, by the rules the cards themselves count with.
   const facts = new Map<string, CardFacts>();
@@ -132,16 +146,8 @@ export function CourierHandoverPage(): ReactElement {
   }
   const rank = (key: string): number => cardOrder.current.indexOf(key);
   const groups = [...rawGroups].sort((a, b) => rank(a.key) - rank(b.key));
-  const summary = summarizeHandoverDay([...facts.values()]);
-  const problemGroup = groups.find((g) => {
-    const f = facts.get(g.key);
-    return f ? handoverUrgency(f) === 0 : false;
-  });
   const carrierLabelOf = (carrier: string | null): string =>
     getCarrierDisplayName(carrier) ?? copy.carrierUnknown;
-  const nextGroup = summary.nextPickup
-    ? groups.find((g) => facts.get(g.key)?.pickup?.id === summary.nextPickup?.id)
-    : undefined;
 
   // Every card's parcel codes, so a parcel scanned at the wrong courier is named, not just unknown.
   const codeOwner = new Map<string, { key: string; label: string }>();
@@ -175,22 +181,34 @@ export function CourierHandoverPage(): ReactElement {
   const connectionName = (id: string): string =>
     connections.data?.find((c) => c.id === id)?.name ?? id;
 
-  let body: ReactElement;
+  const accounts: RailAccount[] = groups.map((g) => ({
+    key: g.key,
+    carrier: g.carrier,
+    carrierLabel: carrierLabelOf(g.carrier),
+    connectionName: connectionName(g.connectionId),
+    facts: facts.get(g.key) as CardFacts,
+    done: g.shipments.length === 0,
+  }));
+  const selected = groups.find((g) => g.key === chosenKey) ?? groups[0] ?? null;
+  const todayHandovers = useCourierHandoversQueries(
+    carrierConnections.map((c) => c.id),
+    todaySince
+  );
+  const handedCount = todayHandovers.every((q) => q.isSuccess)
+    ? todayHandovers.reduce((sum, q) => sum + (q.data ?? []).reduce((n, h) => n + h.shipmentIds.length, 0), 0)
+    : null;
+
+  let main: ReactElement;
   if (query.isLoading || (rawGroups.length > 0 && !settled)) {
-    body = (
-      <div className="handover-manifests" aria-busy="true" data-testid="courier-handover-loading">
-        {[0, 1].map((i) => (
-          <section key={i} className="handover-manifest handover-manifest--skeleton">
-            <span />
-            <span />
-            <span />
-            <span />
-          </section>
-        ))}
+    main = (
+      <div className="courier-view courier-view--skeleton" aria-busy="true" data-testid="courier-handover-loading">
+        <span />
+        <span />
+        <span />
       </div>
     );
   } else if (query.isError) {
-    body = (
+    main = (
       <ErrorState
         title={copy.loadError}
         message={describeApiError(query.error)}
@@ -201,54 +219,75 @@ export function CourierHandoverPage(): ReactElement {
         }
       />
     );
-  } else if (groups.length === 0) {
-    body = (
-      <EmptyState
-        title={copy.emptyTitle}
-        message={copy.emptyMessage}
-        action={
-          <Link className="button button--secondary" to="/orders">
-            {copy.emptyAction}
-          </Link>
-        }
-      />
+  } else if (tab === 'handed') {
+    main = <CourierHandoversToday connections={carrierConnections} />;
+  } else if (!selected) {
+    main = (
+      <div className="courier-empty">
+        <EmptyState
+          title={copy.emptyTitle}
+          message={copy.emptyMessage}
+          action={
+            <Link className="button button--secondary" to="/orders">
+              {copy.emptyAction}
+            </Link>
+          }
+        />
+      </div>
     );
   } else {
-    body = (
-      <>
-        <CourierHandoverSummary
-          summary={summary}
-          known={known}
-          nextCarrier={nextGroup ? carrierLabelOf(nextGroup.carrier) : null}
-          problemAnchor={problemGroup ? cardAnchor(problemGroup.key) : null}
-        />
-        <div className="handover-manifests">
-          {groups.map((group) => (
-            <CourierHandoverCard
-              key={group.key}
-              anchorId={cardAnchor(group.key)}
-              handoverOpen={handoverFor === group.key}
-              onHandoverOpenChange={(open) => setHandoverFor(open ? group.key : null)}
-              foreignCodes={handoverFor === group.key ? foreignCodesOf(group.key) : undefined}
-              connectionId={group.connectionId}
-              connectionName={connectionName(group.connectionId)}
-              carrier={group.carrier}
-              carrierLabel={carrierLabelOf(group.carrier)}
-              shipments={group.shipments}
-              result={done.get(group.key)?.result ?? null}
-              onResult={(result) =>
-                setDone((prev) =>
-                  new Map(prev).set(handoverGroupKey(group.connectionId, group.carrier), {
-                    group,
-                    result,
-                  })
-                )
-              }
-              todaySince={todaySince}
-              readOnly={!canWrite}
-            />
-          ))}
-        </div>
+    const group = selected;
+    main = (
+      <CourierHandoverCard
+        key={group.key}
+        anchorId={cardAnchor(group.key)}
+        handoverOpen={handoverFor === group.key}
+        onHandoverOpenChange={(open) => setHandoverFor(open ? group.key : null)}
+        foreignCodes={handoverFor === group.key ? foreignCodesOf(group.key) : undefined}
+        connectionId={group.connectionId}
+        connectionName={connectionName(group.connectionId)}
+        carrier={group.carrier}
+        carrierLabel={carrierLabelOf(group.carrier)}
+        shipments={group.shipments}
+        result={done.get(group.key)?.result ?? null}
+        onResult={(result) =>
+          setDone((prev) =>
+            new Map(prev).set(handoverGroupKey(group.connectionId, group.carrier), { group, result })
+          )
+        }
+        todaySince={todaySince}
+        readOnly={!canWrite}
+        onBack={() => setParam('konto', null)}
+      />
+    );
+  }
+
+  const detail = chosenKey !== null || tab === 'handed';
+  return (
+    <PageLayout title={copy.title}>
+      <div
+        className={[
+          'courier-bench',
+          detail ? 'is-detail' : '',
+          canWrite && atDoor.length > 0 ? 'has-door' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <aside className="courier-bench__rail">
+          <CourierHandoverRail
+            accounts={accounts}
+            selectedKey={tab === 'waiting' ? (selected?.key ?? null) : null}
+            onSelect={(key) => {
+              setParam('widok', null);
+              setParam('konto', key);
+            }}
+            tab={tab}
+            onTabChange={(next) => setParam('widok', next === 'handed' ? 'przekazane' : null)}
+            handedCount={handedCount}
+          />
+        </aside>
+        <main className="courier-bench__main">{main}</main>
         {canWrite && atDoor.length > 0 ? (
           <div className="courier-at-door" role="region" aria-label={copy.atDoor.label}>
             {atDoor.slice(0, 2).map((g) => {
@@ -263,7 +302,13 @@ export function CourierHandoverPage(): ReactElement {
                       {w ? `, ${w.from}-${w.to}` : null}
                     </span>
                   </span>
-                  <Button tone="primary" onClick={() => setHandoverFor(g.key)}>
+                  <Button
+                    tone="primary"
+                    onClick={() => {
+                      setParam('konto', g.key);
+                      setHandoverFor(g.key);
+                    }}
+                  >
                     {copy.handover.open}
                   </Button>
                 </div>
@@ -271,34 +316,15 @@ export function CourierHandoverPage(): ReactElement {
             })}
           </div>
         ) : null}
-        {query.data && query.data.total > query.data.items.length ? (
-          <p className="muted-text">
-            {interpolate(copy.truncated, {
-              n: String(query.data.items.length),
-              total: String(query.data.total),
-            })}
-          </p>
-        ) : null}
-      </>
-    );
-  }
-
-  return (
-    <PageLayout
-      eyebrow={copy.eyebrow}
-      title={copy.title}
-      description={interpolate(copy.descriptionToday, { date: format.longDate(todaySince) })}
-    >
-      <div
-        className={
-          canWrite && atDoor.length > 0 ? 'courier-handover courier-handover--at-door' : 'courier-handover'
-        }
-      >
-        {body}
-        {!query.isLoading && !query.isError ? (
-          <CourierHandoversToday connections={carrierConnections} />
-        ) : null}
       </div>
+      {query.data && query.data.total > query.data.items.length ? (
+        <p className="muted-text">
+          {interpolate(copy.truncated, {
+            n: String(query.data.items.length),
+            total: String(query.data.total),
+          })}
+        </p>
+      ) : null}
     </PageLayout>
   );
 }

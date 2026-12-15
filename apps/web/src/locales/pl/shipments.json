@@ -29,33 +29,6 @@
       "label": "Kurier dziś"
     },
     "carrierUnknown": "Przewoźnik nieustalony",
-    "daySummary": {
-      "attention": "Wymaga uwagi",
-      "attentionPickups": {
-        "few": "{n} problemy z odbiorem",
-        "many": "{n} problemów z odbiorem",
-        "one": "{n} problem z odbiorem",
-        "other": "{n} problemu z odbiorem"
-      },
-      "attentionStale": {
-        "few": "{n} paczki sprzed dziś",
-        "many": "{n} paczek sprzed dziś",
-        "one": "{n} paczka sprzed dziś",
-        "other": "{n} paczki sprzed dziś"
-      },
-      "dropOff": "Do paczkomatu",
-      "dropOffHint": "Nadajesz sam, bez kuriera.",
-      "next": "Najbliższy kurier",
-      "nextNoWindow": "godzinę poda przewoźnik",
-      "nextNone": "Nie zamówiony",
-      "nextNoneHint": "Zamów odbiór w karcie przewoźnika.",
-      "nextWhen": "{carrier}, {day}",
-      "unknown": "Nie wiadomo",
-      "waiting": "Czeka na kuriera",
-      "waitingAllBooked": "{kg}, wszystkie z zamówionym odbiorem",
-      "waitingNotBooked": "{kg}, bez zamówionego odbioru: {n}"
-    },
-    "descriptionToday": "Dziś {date}. Zamów kuriera, a gdy przyjedzie, potwierdź przekazanie paczek.",
     "done": {
       "badge": "Przekazane",
       "badgeNothing": "Nie przekazano",
@@ -103,7 +76,6 @@
     "emptyAction": "Przejdź do zamówień",
     "emptyMessage": "Paczka pojawi się tu, gdy wygenerujesz dla niej etykietę kurierską.",
     "emptyTitle": "Nic nie czeka na kuriera",
-    "eyebrow": "Przesyłki",
     "failedTitle": "Nie udało się przekazać paczek",
     "handover": {
       "allDone": "Wszystko z tej karty jest przekazane.",
@@ -261,7 +233,9 @@
       "requested": "Czeka na przewoźnika",
       "requestedWhen": "Zlecenie na {when}.",
       "ticket": {
+        "badgeMissed": "Nieodebrany",
         "booked": "Zamówiony {when}",
+        "bookedLabel": "Zlecono",
         "copyReference": "Kopiuj numer zlecenia",
         "hours": "{h} h",
         "hoursMinutes": "{h} h {m} min",
@@ -270,7 +244,12 @@
         "now": "Kurier może być już teraz, do {to}",
         "reference": "Nr zlecenia",
         "refusedBy": "{carrier} odrzucił zlecenie",
-        "waitingAnswer": "Czekamy na potwierdzenie przewoźnika."
+        "subCannotBook": "Ten przewoźnik przyjmuje zlecenia tylko w swoim panelu.",
+        "titleFailed": "Przewoźnik nie odpowiedział",
+        "titleNone": "Kurier nie jest zamówiony",
+        "titleRequested": "Czekamy na potwierdzenie",
+        "waitingAnswer": "Czekamy na potwierdzenie przewoźnika.",
+        "windowLabel": "Termin"
       },
       "timeOver": "Termin odbioru minął, a paczki nadal czekają."
     },
@@ -291,8 +270,39 @@
       "retrying": "Pytam przewoźnika...",
       "stillLater": "Przewoźnik jeszcze nie ma protokołu. Spróbuj później."
     },
+    "rail": {
+      "back": "Lista",
+      "empty": "Nic nie czeka na kuriera.",
+      "handed": "Przekazane",
+      "label": "Konta przewoźników",
+      "state": {
+        "booked": "Kurier zamówiony",
+        "done": "Wszystko przekazane",
+        "failed": "Brak odpowiedzi",
+        "lockers": "Do paczkomatu",
+        "missed": "Kurier nie przyjechał",
+        "none": "Bez kuriera",
+        "refused": "Odmowa przewoźnika",
+        "requested": "Czeka na potwierdzenie"
+      },
+      "toPickup": "Do odbioru",
+      "today": "dziś",
+      "tomorrow": "jutro"
+    },
     "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
     "refusedTitle": "Przewoźnik nie wydał protokołu",
+    "scanLine": {
+      "key": "Enter",
+      "label": "Numer przesyłki do przekazania",
+      "placeholder": "Zeskanuj albo wpisz numer przesyłki"
+    },
+    "side": {
+      "courier": "Kurier",
+      "handedOut": "przekazane",
+      "label": "Odbiór i dokumenty",
+      "noBooking": "Bez zamówionego odbioru.",
+      "progress": "Paczki"
+    },
     "steps": {
       "handover": "Przekazanie",
       "label": "Postęp odbioru",

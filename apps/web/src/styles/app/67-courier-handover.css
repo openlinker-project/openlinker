@@ -1,196 +1,484 @@
-/* Hallmark · redesign: full · shape: app screen · theme: OpenLinker design system (locked) · signature: the pickup ticket, its window set large */
-/* Hallmark · critique: led by the day, not by the form; one primary per card; the window is the only large type; the rail, not numbers, carries the order */
-/* Hallmark · waive 9 · PageLayout renders the eyebrow on every page · the app's own shell, kept by the redesign */
+/* Hallmark · redesign: full · shape: app screen · theme: OpenLinker design system (locked), the pack bench's language · signature: the courier's window set large on the stage */
+/* Hallmark · critique: a list beside one account, like the bench queue beside one parcel; one large line per screen; numbers in mono; panels, never cards in cards */
 /* Hallmark · waive 26b · buttons come from @openlinker/ui Button, whose stylesheet owns :active and :disabled · each screen reuses those states rather than restyling them */
 /*
-   Courier handover (#831): the day summary, then one full-width card per
-   carrier account. A card reads left to right: the booked courier as a ticket
-   (the day, the window set large, how long until it opens), then the column of
-   actions in the order they happen (hand over, then the protocol). Below, the
-   parcels as the protocol lists them, grouped by whether the booking covers
-   them. On a phone the card is one column and a bar at the bottom opens the
-   handover for the courier due today. */
-.courier-handover {
+   Courier handover (#831), laid out like the pack bench: the carrier accounts
+   on the left as the bench lists parcels, one account on the stage in the
+   middle (no card, on the light: what the courier is, set large, then the act,
+   the scan line and the parcels), and on the right the panels with the state
+   of the pickup and its documents. On a phone the list and the account are two
+   steps, and a bar at the bottom opens the handover for the courier due today. */
+.courier-bench {
   display: grid;
-  gap: var(--space-6);
-  min-height: 360px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
 }
-/* Grid children size to their content by default; a long account name must not widen the page. */
-.courier-handover > *,
-.handover-today > *,
-.handover-today__day > * {
+.courier-bench > * {
   min-width: 0;
 }
-.handover-manifests {
-  display: grid;
-  gap: var(--space-5);
-}
-.handover-manifest {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-5) var(--space-6);
-  background: var(--bg-surface-elevated);
+.courier-bench__rail {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
 }
-/* A card the operator must act on: a refusal, no answer, a missed courier. */
-.handover-manifest--attention {
-  border-color: var(--status-error-border);
-  box-shadow: inset 3px 0 0 var(--status-error-strong), var(--shadow-xs);
+
+/* The rail: the bench queue's head, tabs and rows. */
+.courier-rail__head {
+  display: grid;
+  gap: 12px;
+  padding: 16px 16px 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
-.handover-manifest__head {
+.courier-rail__date {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-rail__tabs {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: 20px;
 }
-.handover-manifest__identity {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+.courier-rail__tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.courier-rail__tab small {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.courier-rail__tab.is-on {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--accent-primary);
+}
+.courier-rail__tab:focus-visible,
+.courier-row:focus-visible,
+.courier-stage__back:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.courier-rail__list {
+  display: grid;
+  gap: 2px;
   margin: 0;
-  font-size: 1rem;
+  padding: 8px;
+  list-style: none;
+}
+.courier-rail__empty {
+  margin: 0;
+  padding: 20px 16px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.courier-rail__tab,
+.courier-row,
+.courier-stage__back {
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  font-weight: inherit;
+  white-space: normal;
+  letter-spacing: inherit;
+}
+.courier-rail__tab:hover,
+.courier-stage__back:hover {
+  background: none;
+  color: var(--text-primary);
+}
+.courier-stage__back:hover {
+  border-color: transparent;
+}
+.courier-row:hover {
+  color: inherit;
+}
+.courier-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.courier-row:hover {
+  background: var(--bg-surface-hover);
+}
+.courier-row.is-open {
+  background: var(--bg-selected);
+}
+.courier-row__bar {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 var(--radius-kbd) var(--radius-kbd) 0;
+  background: var(--ink);
+}
+.courier-row__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.courier-row__1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.courier-row__2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.courier-row__3 {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.courier-row__3.is-ok {
+  color: var(--status-success-fg);
+}
+.courier-row__3.is-soon {
+  color: var(--status-warning-fg);
+}
+.courier-row__3.is-bad {
+  color: var(--status-error-fg);
   font-weight: 600;
 }
-.handover-manifest__account {
+.courier-row__due {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  min-width: 40px;
+  padding-top: 2px;
+}
+.courier-row__due b {
+  font: 600 13px/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.courier-row__due small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.courier-row__due.is-late b,
+.courier-row__due.is-late small {
+  color: var(--status-error-fg);
+}
+
+/* One account: the stage on the light, the panels beside it. */
+.courier-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas: 'stage side' 'list side';
+  column-gap: 20px;
+  align-items: start;
+}
+/* The pickup's parts wrapper only groups them for tests and readers; the view's grid lays them out. */
+.courier-view__parts {
+  display: contents;
+}
+.courier-list {
+  grid-area: list;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 0 8px 24px;
+}
+.courier-stage {
+  grid-area: stage;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 8px 8px 20px;
+}
+.courier-stage__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.courier-stage__back {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.courier-stage__account {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 400;
+  font-size: 14px;
+  color: var(--text-secondary);
 }
-.handover-manifest__summary {
+.courier-stage__count {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: 0.9375rem;
+  gap: 12px;
+  margin-left: auto;
+  font: 500 13px var(--font-mono);
   font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
-.handover-manifest__rail {
-  max-width: 34rem;
+/* The one large line on the screen: when the courier comes, or why it does not. */
+.courier-stage__title {
+  margin: 8px 0 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
-
-/* The ticket beside its actions. */
-.handover-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
-  gap: var(--space-5);
-  padding: var(--space-4) var(--space-5);
+.courier-stage__sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+.courier-stage__go {
+  font-weight: 600;
+  color: var(--status-success-fg);
+}
+.courier-stage__warn {
+  font-weight: 600;
+  color: var(--status-warning-fg);
+}
+.courier-stage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.courier-stage__actions .button {
+  min-height: 44px;
+}
+.courier-stage__done {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+/* The bench's scan line: type or scan, Enter hands over. */
+.courier-scanline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  margin-top: 8px;
+  padding: 0 8px 0 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control-lg);
   background: var(--bg-surface);
+  color: var(--text-muted);
 }
-.handover-body__ticket {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
+.courier-scanline:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--shadow-focus);
+}
+.courier-scanline__input {
+  flex: 1;
   min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  outline: none;
 }
-.handover-body__buttons {
+.courier-scanline__key {
+  padding: 2px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-kbd);
+  font: 500 11px var(--font-mono);
+  color: var(--text-secondary);
+}
+.courier-stage__dropoff {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
 }
-.handover-body__buttons .button,
-.handover-body__action .button {
-  min-height: 44px;
+.courier-stage__dropoff h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
 }
-/* Calling the courier off sits apart from booking, so it is never the button next to it. */
-.handover-body__cancel {
-  margin-top: var(--space-2);
-  padding-top: var(--space-3);
+.courier-stage__dropoff p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* The panels beside the stage, each its own surface, as the bench's box column. */
+.courier-side {
+  grid-area: side;
+  grid-row: 1 / span 2;
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.courier-side__block,
+.courier-doc {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+}
+.courier-side__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.courier-side__head h3,
+.courier-doc__head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.courier-side__count {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-side__count b {
+  font: 600 15px var(--font-mono);
+  color: var(--text-primary);
+}
+.courier-segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.courier-segments li {
+  display: grid;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.courier-segments li::before {
+  content: '';
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-default);
+}
+.courier-segments li.is-done::before {
+  background: var(--ink);
+}
+.courier-segments li.is-now::before {
+  background: var(--accent-primary);
+}
+.courier-segments li.is-now {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+/* Only the step at hand is named under the bar; three names do not fit a narrow panel. */
+.courier-segments li:not(.is-now) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.courier-doc__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+.courier-doc__head h3 {
+  color: var(--text-primary);
+}
+.courier-doc__head .status-badge {
+  margin-left: auto;
+}
+.courier-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.courier-facts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.courier-facts dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-facts dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.courier-side__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-doc__foot {
+  padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
 }
 .handover-cancel-button.button {
   color: var(--status-error-fg);
-}
-.handover-body__actions {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  padding-left: var(--space-5);
-  border-left: 1px solid var(--border-subtle);
-}
-.handover-body__action {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  font-size: 0.875rem;
-}
-.handover-body__action-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.handover-ticket {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-.handover-ticket__day {
-  margin-top: var(--space-1);
-  font-size: 0.9375rem;
-  font-weight: 560;
-  color: var(--text-secondary);
-}
-/* The one large figure on the card: when the courier comes. */
-.handover-ticket__window {
-  font-size: 1.875rem;
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  overflow-wrap: break-word;
-  min-width: 0;
-}
-.handover-ticket__window--none {
-  font-size: 1rem;
-  font-weight: 560;
-}
-.handover-ticket__countdown {
-  font-weight: 560;
-  color: var(--status-success-fg);
-}
-.handover-ticket__state {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-.handover-ticket__meta {
-  font-size: 0.8125rem;
-}
-.handover-ticket__reference {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-/* Parcels the seller drops off at a locker: no courier, no protocol. */
-.handover-dropoff {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control-lg);
-  background: var(--bg-surface);
-}
-.handover-dropoff__text {
-  display: grid;
-  gap: var(--space-1);
-  font-size: 0.875rem;
-}
-.handover-dropoff__list {
-  grid-column: 1 / -1;
 }
 
 /* A carrier's own message may be a long unbroken token (XML paths); it must wrap, never spill. */
@@ -209,7 +497,7 @@
   outline-offset: 2px;
 }
 
-/* What the handover answered, in the protocol slot. */
+/* What the handover answered, in the protocol panel. */
 .handover-step__body {
   display: grid;
   justify-items: start;
@@ -238,34 +526,36 @@
   font-weight: 560;
 }
 
+/* The parcels, as the protocol lists them. */
 .handover-manifest__table {
   width: 100%;
+  margin-top: 8px;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
 }
 .handover-manifest__table th,
 .handover-manifest__table td {
-  padding: var(--space-2) var(--space-3);
+  padding: 8px 12px;
   text-align: left;
   vertical-align: middle;
 }
 .handover-manifest__table thead th {
-  font-size: 0.8125rem;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   border-bottom: 1px solid var(--border-default);
 }
 .handover-manifest__table tbody tr {
-  height: 52px;
+  height: 60px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .handover-manifest__group th {
-  padding-top: var(--space-4);
-  font-size: 0.8125rem;
+  padding-top: 20px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 .handover-manifest__table tbody tr.handover-manifest__group {
   height: auto;
@@ -273,25 +563,30 @@
 }
 .handover-manifest__table tfoot th,
 .handover-manifest__table tfoot td {
-  padding-top: var(--space-3);
+  padding-top: 12px;
   font-weight: 600;
   border-top: 1px solid var(--border-default);
 }
 .handover-manifest__col-waybill {
-  width: 15rem;
+  width: 15.5rem;
 }
 .handover-manifest__col-age {
-  width: 6.5rem;
+  width: 5rem;
 }
 .handover-manifest__col-num {
-  width: 7rem;
+  width: 5rem;
 }
 .handover-manifest__col-print {
-  width: 6.5rem;
+  width: 5.5rem;
+}
+.handover-manifest__waybill {
+  overflow: hidden;
 }
 .handover-manifest__num {
   text-align: right !important;
   white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
 }
 .handover-manifest__order {
   display: grid;
@@ -303,17 +598,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
+  font-size: 12.5px;
 }
 .handover-manifest__waybill-line {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: 4px 8px;
   min-width: 0;
 }
 .handover-manifest__track {
-  font-size: 0.8125rem;
+  font-size: 12.5px;
   color: var(--text-link);
 }
 .handover-manifest__track:focus-visible {
@@ -322,6 +617,7 @@
 }
 .handover-manifest__age {
   white-space: nowrap;
+  font-size: 12.5px;
   color: var(--text-secondary);
 }
 .handover-manifest__age--old {
@@ -337,11 +633,32 @@
 }
 .handover-manifest__note {
   display: block;
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
   font-weight: 400;
 }
-.handover-summary {
-  margin: 0;
+
+.courier-empty {
+  padding: 24px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+}
+.courier-view--skeleton {
+  display: grid;
+  gap: 16px;
+  padding: 16px 8px;
+}
+.courier-view--skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+.courier-view--skeleton span:first-child {
+  width: 40%;
+  height: 30px;
 }
 
 /* The courier due today, one tap away on a phone. */
@@ -349,46 +666,54 @@
   display: none;
 }
 
-.handover-manifest--skeleton {
-  min-height: 260px;
-  align-content: start;
+/* Beside the app's own sidebar the panels have no room at the stage's side: they sit under the act, before the parcels. */
+@media (max-width: 1600px) {
+  .courier-bench {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  .courier-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'stage' 'side' 'list';
+    row-gap: 4px;
+  }
+  .courier-side {
+    position: static;
+    grid-row: auto;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    padding: 0 8px 16px;
+  }
 }
-.handover-manifest--skeleton span {
-  display: block;
-  height: 14px;
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-muted);
-}
-.handover-manifest--skeleton span:first-child {
-  width: 30%;
-  height: 18px;
+@media (max-width: 900px) {
+  .courier-bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .courier-bench__rail {
+    position: static;
+    max-height: none;
+  }
+  .courier-bench.is-detail .courier-bench__rail,
+  .courier-bench:not(.is-detail) .courier-bench__main {
+    display: none;
+  }
+  .courier-stage__back {
+    display: inline-flex;
+  }
 }
 @media (max-width: 720px) {
-  .handover-manifest {
-    padding: var(--space-4);
+  .courier-side {
+    grid-auto-flow: row;
   }
-  .handover-body {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-4);
+  .courier-stage {
+    padding: 4px 2px 16px;
   }
-  .handover-body__actions {
-    padding: var(--space-4) 0 0;
-    border-left: none;
-    border-top: 1px solid var(--border-subtle);
+  .courier-stage__title {
+    font-size: 26px;
   }
-  .handover-body__action,
-  .handover-body__action > *,
-  .handover-body__action .button,
-  .handover-body__buttons > *,
-  .handover-body__buttons .button {
-    width: 100%;
-  }
-  .handover-body__buttons > * {
-    flex: 1 1 auto;
-  }
-  .handover-dropoff {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-4);
+  .courier-stage__actions > *,
+  .courier-stage__actions .button {
+    flex: 1 1 100%;
   }
   .handover-manifest__table,
   .handover-manifest__table tbody,
@@ -413,6 +738,14 @@
   }
   .handover-manifest__table tfoot tr {
     grid-template-areas: 'label weight' 'label cod';
+    border-top: 1px solid var(--border-default);
+  }
+  .handover-manifest__table tfoot th,
+  .handover-manifest__table tfoot td {
+    border-top: 0;
+  }
+  .courier-stage__count {
+    display: none;
   }
   .handover-manifest__table td,
   .handover-manifest__table th {
@@ -440,7 +773,7 @@
   .handover-manifest__total {
     grid-area: label;
   }
-  .courier-handover--at-door {
+  .courier-bench.has-door {
     padding-bottom: 7.5rem;
   }
   .courier-at-door {
@@ -469,6 +802,11 @@
   }
   .courier-at-door__row .button {
     min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courier-row {
+    transition: none;
   }
 }
 
@@ -701,7 +1039,7 @@ details.courier-pickup-panel__summary li {
 .handover-today {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-6);
+  margin-top: 0;
 }
 .handover-today__head {
   display: flex;
