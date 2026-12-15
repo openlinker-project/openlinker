@@ -102,10 +102,10 @@
       "other": "Klienci: {n} nowego w tym tygodniu"
     },
     "dueToday": {
-      "few": "{n} z terminem nadania dziś",
-      "many": "{n} z terminem nadania dziś",
-      "one": "{n} z terminem nadania dziś",
-      "other": "{n} z terminem nadania dziś"
+      "few": "Ryzyko nadania: {n} z terminem dziś",
+      "many": "Ryzyko nadania: {n} z terminem dziś",
+      "one": "Ryzyko nadania: {n} z terminem dziś",
+      "other": "Ryzyko nadania: {n} z terminem dziś"
     },
     "failed": {
       "few": "{n} nie trafiły do sklepu",

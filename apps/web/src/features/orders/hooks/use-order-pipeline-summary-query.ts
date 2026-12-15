@@ -14,11 +14,13 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 
 export function useOrderPipelineSummaryQuery(
   filters?: OrderPipelineSummaryFilters,
+  options?: { refetchInterval?: number | false },
 ): UseQueryResult<OrderPipelineSummary> {
   const apiClient = useApiClient();
 
   return useQuery({
     queryKey: ordersQueryKeys.pipelineSummary(filters),
     queryFn: () => apiClient.orders.pipelineSummary(filters),
+    ...options,
   });
 }

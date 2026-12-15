@@ -90,12 +90,17 @@ const DEFAULT_PINS: readonly string[] = ['/bench', '/orders/failed'];
 /**
  * The entry the address belongs to: the longest `to` that is the path or a
  * parent of it, so `/orders/123` lights Orders while `/orders/failed` lights
- * Failed alone. `/` only matches itself, or it would match everything.
+ * Failed alone. An `end` entry (and `/`, which would match everything) only
+ * matches its own path, as `NavLink end` did.
  */
-export function activeNavTarget(pathname: string, targets: readonly string[]): string | undefined {
+export function activeNavTarget(
+  pathname: string,
+  targets: readonly { to: string; end?: boolean }[]
+): string | undefined {
   let best: string | undefined;
-  for (const to of targets) {
-    const matches = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
+  for (const { to, end } of targets) {
+    const exact = end === true || to === '/';
+    const matches = exact ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
     if (matches && (best === undefined || to.length > best.length)) best = to;
   }
   return best;
@@ -137,7 +142,7 @@ export function SidebarNav({
     activeTo ??
     activeNavTarget(
       location.pathname,
-      usable.map(({ item }) => item.to)
+      usable.map(({ item }) => item)
     );
   const activeParentId = usable.find(({ item }) => item.to === current)?.parentId;
 

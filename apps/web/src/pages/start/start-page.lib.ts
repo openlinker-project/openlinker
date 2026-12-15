@@ -12,6 +12,9 @@ import type { HourlyTrendPoint } from '../../features/analytics';
 
 const HOUR_MS = 3_600_000;
 
+/** The clock and the time-bound reads tick together, so a shown time never runs ahead of its counts. */
+export const START_REFRESH_MS = 60_000;
+
 export interface LocalDay {
   /** Local midnight that starts the day. */
   start: Date;

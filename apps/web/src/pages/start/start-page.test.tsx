@@ -84,7 +84,7 @@ describe('StartPage', () => {
     const pack = await screen.findByRole('link', { name: 'Pack 17' });
     expect(pack).toHaveAttribute('href', '/bench');
     expect(screen.getByRole('link', { name: '2 did not reach the shop' })).toHaveAttribute('href', '/orders/failed');
-    expect(screen.getByRole('link', { name: '4 due to ship today' })).toHaveAttribute('href', '/orders/dispatch-risk');
+    expect(screen.getByRole('link', { name: 'Dispatch risk: 4 due today' })).toHaveAttribute('href', '/orders/dispatch-risk');
     expect(screen.getByText(/92 orders by/)).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/connections/conn-1');
     expect(screen.getByRole('link', { name: 'Check 3' })).toHaveAttribute('href', '/jobs-logs?status=dead');
@@ -239,22 +239,33 @@ describe('StartPage', () => {
     expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
   });
 
-  it('should move the "by" time and roll the day over at midnight on a page left open', async () => {
+  it('should refetch the counts with the clock and roll the day over at midnight on a page left open', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-14T23:58:30Z') });
     const apiClient = client(busyOverrides());
     renderWithProviders(<StartPage />, { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() });
 
     const label = await screen.findByText(/92 orders by/);
     const before = label.textContent;
+    expect(apiClient.orders.pipelineSummary).toHaveBeenCalledTimes(1);
     expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
       from: '2026-12-14T00:00:00.000Z',
       to: '2026-12-15T00:00:00.000Z',
     });
+    const salesCalls = vi.mocked(apiClient.analytics.getSales).mock.calls.length;
+    const jobsCalls = vi.mocked(apiClient.syncJobs.list).mock.calls.length;
 
+    // Same day, one tick later: the counts are read again and the "by" time is the time of that read.
     await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
-    expect(screen.getByText(/92 orders by/).textContent).not.toBe(before);
+    await waitFor(() => expect(apiClient.orders.pipelineSummary).toHaveBeenCalledTimes(2));
+    expect(apiClient.orders.pipelineSummary).toHaveBeenLastCalledWith({
+      from: '2026-12-14T00:00:00.000Z',
+      to: '2026-12-15T00:00:00.000Z',
+    });
+    expect(vi.mocked(apiClient.analytics.getSales).mock.calls.length).toBeGreaterThan(salesCalls);
+    expect(vi.mocked(apiClient.syncJobs.list).mock.calls.length).toBeGreaterThan(jobsCalls);
+    await waitFor(() => expect(screen.getByText(/92 orders by/).textContent).not.toBe(before));
 
     await act(async () => {
       vi.advanceTimersByTime(60_000);

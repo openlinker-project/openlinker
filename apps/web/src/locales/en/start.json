@@ -78,8 +78,8 @@
       "other": "Customers: {n} new this week"
     },
     "dueToday": {
-      "one": "{n} due to ship today",
-      "other": "{n} due to ship today"
+      "one": "Dispatch risk: {n} due today",
+      "other": "Dispatch risk: {n} due today"
     },
     "failed": {
       "one": "{n} did not reach the shop",

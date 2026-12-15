@@ -24,8 +24,8 @@ import { useReturnsQuery } from '../../features/returns';
 import { useSalesDocumentQueueSummaryQuery } from '../../features/sales-documents';
 import { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
-import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
-import { capitalize, localDay, localWeekStart } from './start-page.lib';
+import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
+import { capitalize, localDay, localWeekStart, START_REFRESH_MS } from './start-page.lib';
 import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
 import { AutomationsTile, CatalogTile, ConnectionsTile, SalesTile } from './start-tiles';
 import { useNow } from './use-now';
@@ -34,20 +34,25 @@ import './start-page.css';
 export function StartPage(): ReactElement {
   const copy = useMessages('start');
   const plural = usePlural();
-  const { bcp47 } = useLocale();
-  const now = useNow(60_000);
+  const now = useNow(START_REFRESH_MS);
   // Keyed on the local day, so the windows move at midnight and stay put in between.
   const dayStart = localDay(now).start.getTime();
   const today = useMemo(() => localDay(new Date(dayStart)), [dayStart]);
   const format = useFormat();
-  const day = capitalize(now.toLocaleDateString(bcp47, { weekday: 'long', day: 'numeric', month: 'long' }));
-  const dateText = `${day}, ${interpolate(copy.description.asOf, { time: format.time(now.toISOString()) })}`;
 
-  const connections = useConnectionsQuery();
-  const pipeline = useOrderPipelineSummaryQuery({ from: today.start.toISOString(), to: today.end.toISOString() });
+  const connections = useConnectionsQuery(undefined, { refetchInterval: START_REFRESH_MS });
+  const pipeline = useOrderPipelineSummaryQuery(
+    { from: today.start.toISOString(), to: today.end.toISOString() },
+    { refetchInterval: START_REFRESH_MS },
+  );
   const trust = useAnalyticsTrustQuery();
-  const deadJobs = useSyncJobsQuery({ status: 'dead' }, { limit: 1 });
+  const deadJobs = useSyncJobsQuery({ status: 'dead' }, { limit: 1 }, { refetchInterval: START_REFRESH_MS });
   const listings = useListingsCountQuery({ includeLifecycleCounts: true });
+
+  // "as of" names when the order counts were read, not the clock: a failed refetch must not move it.
+  const asOf = pipeline.dataUpdatedAt > 0 ? new Date(pipeline.dataUpdatedAt) : now;
+  const day = capitalize(format.longDate(now.toISOString()));
+  const dateText = `${day}, ${interpolate(copy.description.asOf, { time: format.time(asOf.toISOString()) })}`;
 
   const fresh = connections.isSuccess && liveConnections(connections.data).length === 0;
 
@@ -78,7 +83,7 @@ export function StartPage(): ReactElement {
         <Setup />
       ) : (
         <div className="start-page">
-          <OrdersCard pipeline={pipeline} now={now} />
+          <OrdersCard pipeline={pipeline} now={now} asOf={asOf} />
           <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
           <SalesTile now={now} />
           <CatalogTile listings={listings} connections={connections} />
@@ -93,7 +98,7 @@ export function StartPage(): ReactElement {
 
 type PipelineQuery = ReturnType<typeof useOrderPipelineSummaryQuery>;
 
-function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): ReactElement {
+function OrdersCard({ pipeline, now, asOf }: { pipeline: PipelineQuery; now: Date; asOf: Date }): ReactElement {
   const copy = useMessages('start').orders;
   const plural = usePlural();
   const format = useFormat();
@@ -155,7 +160,7 @@ function OrdersCard({ pipeline, now }: { pipeline: PipelineQuery; now: Date }): 
       onRetry={() => void pipeline.refetch()}
       aside={
         <div className="start-orders__actions">
-          <span className="start-quiet">{plural(total, copy.totalUntil, { time: format.time(now.toISOString()) })}</span>
+          <span className="start-quiet">{plural(total, copy.totalUntil, { time: format.time(asOf.toISOString()) })}</span>
           {canPack && benchOpen && data && data.toPack > 0 ? (
             <Link to="/bench" className="button button--primary button--sm">
               {interpolate(copy.pack, { n: format.number(data.toPack) })}

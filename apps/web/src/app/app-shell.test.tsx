@@ -19,7 +19,7 @@ import {
   type RouteObject,
 } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppShell } from './app-shell';
+import { activeNavTarget, AppShell } from './app-shell';
 import type { RouteCrumbHandle } from './nav-registry.types';
 import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { SessionProvider } from '../shared/auth/session-provider';
@@ -121,6 +121,17 @@ function getDrawer(): HTMLDialogElement {
   }
   return drawer;
 }
+
+describe('activeNavTarget', () => {
+  it('should light the longest parent, and an end entry only on its own path', () => {
+    const targets = [{ to: '/' }, { to: '/orders' }, { to: '/orders/failed' }, { to: '/plugin', end: true }];
+    expect(activeNavTarget('/orders/123', targets)).toBe('/orders');
+    expect(activeNavTarget('/orders/failed', targets)).toBe('/orders/failed');
+    expect(activeNavTarget('/plugin', targets)).toBe('/plugin');
+    expect(activeNavTarget('/plugin/sub', targets)).toBeUndefined();
+    expect(activeNavTarget('/', targets)).toBe('/');
+  });
+});
 
 describe('AppShell', () => {
   afterEach(() => {

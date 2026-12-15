@@ -21,7 +21,7 @@ import { useProductsCountQuery } from '../../features/products';
 import { usePromotionsQuery } from '../../features/promotions';
 import type { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
-import { interpolate, useFormat, useLocale, useMessages, usePlural } from '../../shared/i18n';
+import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
 import {
   capitalize,
@@ -29,6 +29,7 @@ import {
   localDay,
   revenueUntil,
   seriesTotal,
+  START_REFRESH_MS,
   utcDaysCovering,
   type CumulativeSeries,
 } from './start-page.lib';
@@ -160,11 +161,13 @@ function SalesChart({ today, lastWeek, nowHour, label }: SalesChartProps): React
 export function SalesTile({ now }: { now: Date }): ReactElement {
   const copy = useMessages('start').sales;
   const format = useFormat();
-  const { bcp47 } = useLocale();
   const dayStart = localDay(now).start.getTime();
   const today = useMemo(() => localDay(new Date(dayStart)), [dayStart]);
   const weekAgo = useMemo(() => localDay(new Date(dayStart), 7), [dayStart]);
-  const todayQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(today), granularity: 'hour' });
+  const todayQuery = useSalesAnalyticsQuery(
+    { ...utcDaysCovering(today), granularity: 'hour' },
+    { refetchInterval: START_REFRESH_MS },
+  );
   const weekAgoQuery = useSalesAnalyticsQuery({ ...utcDaysCovering(weekAgo), granularity: 'hour' });
 
   const todaySeries = cumulativeRevenue(todayQuery.data?.headline.hourlyTrend ?? [], today, now);
@@ -182,7 +185,7 @@ export function SalesTile({ now }: { now: Date }): ReactElement {
   const currency = todayQuery.data?.headline.currency ?? weekAgoQuery.data?.headline.currency ?? reportingCurrency;
   const todayAmount = format.money(seriesTotal(todaySeries), currency);
   const lastWeekAmount = format.money(atThisTime, currency);
-  const weekday = now.toLocaleDateString(bcp47, { weekday: 'long' });
+  const weekday = format.weekday(now.toISOString());
 
   return (
     <StartTile
