@@ -25,6 +25,8 @@ import type { Connection, ConnectionConfig } from '@openlinker/core/identifier-m
 import type { CoreCapability } from '@openlinker/core/integrations';
 import {
   CREDENTIALS_SERVICE_TOKEN,
+  CredentialNotFoundException,
+  CredentialUnreadableException,
   ICredentialsService,
   INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
   OAuthCompletionRegistryService,
@@ -305,9 +307,11 @@ export class OAuthConnectionService implements IOAuthConnectionService {
         ? { clientId, clientSecret }
         : null;
     } catch (error) {
-      this.logger.warn(
-        `Stored app credentials unreadable for connection ${connection.id}: ${error instanceof Error ? error.message : String(error)}`
-      );
+      // Only a missing or undecryptable row means "ask for them again"; anything else is a server fault.
+      if (!(error instanceof CredentialNotFoundException || error instanceof CredentialUnreadableException)) {
+        throw error;
+      }
+      this.logger.warn(`Stored app credentials unreadable for connection ${connection.id}: ${error.message}`);
       return null;
     }
   }

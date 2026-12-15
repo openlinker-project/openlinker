@@ -91,6 +91,21 @@ describe('ShopifyController', () => {
       );
     });
 
+    it('should lay a location a reauth sends over the stored config, keeping the stored store', async () => {
+      await controller.connect({ redirectUri: STATE_DATA.redirectUri, connectionId: 'conn-1', locationId: '123' });
+
+      expect(oauth.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId: 'conn-1', initialConfig: { locationId: '123' } }),
+      );
+    });
+
+    it('should refuse an API version a reauth sends that is not supported', async () => {
+      await expect(
+        controller.connect({ redirectUri: STATE_DATA.redirectUri, connectionId: 'conn-1', apiVersion: '1999-01' }),
+      ).rejects.toMatchObject({ response: { code: 'VALIDATION_FAILED' } });
+      expect(oauth.generateAuthorizationUrl).not.toHaveBeenCalled();
+    });
+
     it('should still check a store domain a reauth does send (#4568)', async () => {
       await expect(
         controller.connect({ storeDomain: 'not a shop', redirectUri: STATE_DATA.redirectUri, connectionId: 'conn-1' }),

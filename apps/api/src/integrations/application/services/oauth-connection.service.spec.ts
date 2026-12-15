@@ -13,7 +13,11 @@
  * @module apps/api/src/integrations/application/services
  */
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { OAuthCodeExchangeException } from '@openlinker/core/integrations';
+import {
+  CredentialNotFoundException,
+  CredentialUnreadableException,
+  OAuthCodeExchangeException,
+} from '@openlinker/core/integrations';
 import type { OAuthCompletionPort } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { OAuthConnectionService } from './oauth-connection.service';
@@ -219,11 +223,44 @@ describe('OAuthConnectionService', () => {
     });
 
     it('should answer REAUTH_APP_CREDENTIALS_MISSING when the credential cannot be read', async () => {
-      credentials.getByRef.mockRejectedValue(new Error('decrypt failed'));
+      credentials.getByRef.mockRejectedValue(
+        new CredentialUnreadableException('oauth_allegro_1', new Error('decrypt failed'))
+      );
 
       await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
         response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
       });
+    });
+
+    it('should answer REAUTH_APP_CREDENTIALS_MISSING when the credential row is gone', async () => {
+      credentials.getByRef.mockRejectedValue(new CredentialNotFoundException('oauth_allegro_1'));
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
+      });
+    });
+
+    it('should let a database failure through instead of asking for credentials', async () => {
+      const dbError = new Error('connection terminated');
+      credentials.getByRef.mockRejectedValue(dbError);
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toBe(dbError);
+      expect(redisClient.setEx).not.toHaveBeenCalled();
+    });
+
+    it('should hand a shopify connection its stored store domain for the callback check', async () => {
+      connectionService.get.mockResolvedValue({
+        ...existing,
+        platformType: 'shopify',
+        config: { storeDomain: 'my-shop.myshopify.com', apiVersion: '2025-01' },
+      });
+
+      await service.generateAuthorizationUrl({ ...reauthInput, platformType: 'shopify' });
+
+      expect(storedState().initialConfig).toMatchObject({ storeDomain: 'my-shop.myshopify.com' });
+      expect(adapter.buildAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ config: expect.objectContaining({ storeDomain: 'my-shop.myshopify.com' }) })
+      );
     });
 
     it('should answer REAUTH_APP_CREDENTIALS_MISSING when the connection has no db credential', async () => {

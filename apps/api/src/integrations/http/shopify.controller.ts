@@ -147,22 +147,25 @@ export class ShopifyController {
     // The whole seed is checked now, not after the merchant approved the app:
     // the same parser refuses it again when the callback creates the connection.
     // A reauth that names no store keeps the connection's own (#4568): the
-    // service lays the (empty) seed over the stored config, so there is nothing
-    // to parse here and nothing new can be written.
+    // service lays the seed over the stored config, the way Allegro's
+    // environment is, so only the fields the reauth does send are checked.
     const reauthFromStored = Boolean(dto.connectionId) && dto.storeDomain === undefined;
-    const seed: Record<string, unknown> = {
-      storeDomain: dto.storeDomain,
+    const overrides: Record<string, unknown> = {
       ...(dto.apiVersion ? { apiVersion: dto.apiVersion } : {}),
       ...(dto.locationId ? { locationId: dto.locationId } : {}),
     };
-    const parsed = reauthFromStored ? null : parseShopifyConfig(seed);
-    if (parsed && !parsed.ok) {
+    const seed: Record<string, unknown> = { storeDomain: dto.storeDomain, ...overrides };
+    const parsed = parseShopifyConfig(seed);
+    const issues = parsed.ok
+      ? []
+      : parsed.issues.filter(({ path }) => !(reauthFromStored && path === 'storeDomain'));
+    if (issues.length > 0) {
       // Same envelope a config save answers with (VALIDATION_FAILED + fields).
       throw new BadRequestException(
         toConfigShapeErrorBody(
           new InvalidConnectionConfigException(
             'Shopify',
-            parsed.issues.map(({ path, message }) => ({ path, message })),
+            issues.map(({ path, message }) => ({ path, message })),
           ),
         ),
       );
@@ -197,7 +200,7 @@ export class ShopifyController {
         );
       }
     }
-    const storeDomain = parsed?.ok ? parsed.config.storeDomain : undefined;
+    const storeDomain = parsed.ok ? parsed.config.storeDomain : undefined;
     return this.oauthService.generateAuthorizationUrl({
       adapterKey: SHOPIFY_ADAPTER_KEY,
       platformType: SHOPIFY_PLATFORM_TYPE,
@@ -210,7 +213,7 @@ export class ShopifyController {
       ...(orderSyncStart ? { orderSyncStart } : {}),
       // A reauth rotates credentials only, so the config seed is used to reach
       // the store and is not written over the connection's config (#3911).
-      initialConfig: storeDomain ? { ...seed, storeDomain } : {},
+      initialConfig: storeDomain ? { ...seed, storeDomain } : overrides,
     });
   }
 
