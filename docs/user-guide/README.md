@@ -26,6 +26,9 @@ The guide is organized around the left-navigation groups in the admin UI:
 3. **[Catalog & Inventory](./03-catalog-and-inventory.md)**
    Products list and detail, inventory per-variant stock, sync state chips, and how to tell when a sync has stalled.
 
+   - **[Bundles](./03a-bundles.md)**
+     Sell several products as one: set a bundle's composition, let OpenLinker compute its stock and lower the components when it sells.
+
 4. **[Invoices](./04-invoices.md)**
    Issuing invoices per order, the Invoices list and detail pages, regulatory (KSeF) clearance status, and fiscal-safety retry rules.
 
