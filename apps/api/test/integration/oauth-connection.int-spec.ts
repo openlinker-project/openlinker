@@ -223,6 +223,73 @@ describe('OAuth Connection (integration)', () => {
     expect(blob.accessToken).toBe('at-2'); // rotated to the 2nd token
   });
 
+  it('re-authenticates with only the connection id, reusing the stored app credentials and environment (#4568)', async () => {
+    const token = await loginAsAdmin(harness.getHttp(), harness.getDataSource());
+
+    installFetchStub();
+    const state1 = await connect(token, { connectionName: 'Store', environment: 'production' });
+    const created = await harness
+      .getHttp()
+      .get('/v1/integrations/allegro/oauth/callback')
+      .query({ code: 'code-1', state: state1 })
+      .expect(200);
+    const connectionId = created.body.connectionId as string;
+    (global.fetch as jest.Mock).mockClear();
+
+    // No clientId, clientSecret or environment: everything comes from the connection.
+    const started = await harness
+      .getHttp()
+      .post('/v1/integrations/allegro/oauth/connect')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ connectionId, redirectUri: REDIRECT_URI })
+      .expect(200);
+    const authorizationUrl = new URL(started.body.authorizationUrl as string);
+    expect(authorizationUrl.host).toBe('allegro.pl');
+    expect(authorizationUrl.searchParams.get('client_id')).toBe('client-1');
+
+    await harness
+      .getHttp()
+      .get('/v1/integrations/allegro/oauth/callback')
+      .query({ code: 'code-2', state: started.body.state as string })
+      .expect(200);
+
+    const [tokenUrl, tokenInit] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect(new URL(tokenUrl).host).toBe('allegro.pl');
+    expect((tokenInit.headers as Record<string, string>).Authorization).toBe(
+      `Basic ${Buffer.from('client-1:secret-1').toString('base64')}`
+    );
+    const connection = await connectionService().get(connectionId);
+    expect(connection.status).toBe('active');
+    expect(connection.config).toMatchObject({ environment: 'production' });
+    const blob = await credentialsResolver().get<Record<string, unknown>>(connection.credentialsRef!);
+    expect(blob).toMatchObject({ accessToken: 'at-2', clientId: 'client-1', clientSecret: 'secret-1' });
+  });
+
+  it('answers REAUTH_APP_CREDENTIALS_MISSING when the connection has no stored app credentials (#4568)', async () => {
+    const token = await loginAsAdmin(harness.getHttp(), harness.getDataSource());
+
+    installFetchStub();
+    const state1 = await connect(token, { connectionName: 'Store' });
+    const created = await harness
+      .getHttp()
+      .get('/v1/integrations/allegro/oauth/callback')
+      .query({ code: 'code-1', state: state1 })
+      .expect(200);
+    const connectionId = created.body.connectionId as string;
+    await harness
+      .getDataSource()
+      .getRepository(ConnectionOrmEntity)
+      .update({ id: connectionId }, { credentialsRef: 'env:LEGACY_ALLEGRO' });
+
+    const res = await harness
+      .getHttp()
+      .post('/v1/integrations/allegro/oauth/connect')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ connectionId, redirectUri: REDIRECT_URI })
+      .expect(400);
+    expect(res.body.code).toBe('REAUTH_APP_CREDENTIALS_MISSING');
+  });
+
   it('rejects re-auth for a different account before rotating credentials (#820)', async () => {
     const token = await loginAsAdmin(harness.getHttp(), harness.getDataSource());
 

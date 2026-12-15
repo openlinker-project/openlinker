@@ -8,27 +8,35 @@
  *
  * @module apps/api/src/integrations/http/dto
  */
-import { IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUrl, IsUUID, ValidateNested } from 'class-validator';
+import { IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUrl, IsUUID, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CoreCapabilityValues, type CoreCapability } from '@openlinker/core/integrations';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderSyncStartDto } from './order-sync-start.dto';
 
 export class ShopifyOAuthConnectDto {
-  @ApiProperty({ description: 'The store\'s permanent domain', example: 'my-shop.myshopify.com' })
+  @ApiPropertyOptional({
+    description:
+      'The store\'s permanent domain. Required for a new connection; a re-authentication without it ' +
+      'uses the domain stored on the connection (#4568).',
+    example: 'my-shop.myshopify.com',
+  })
+  @ValidateIf((dto: ShopifyOAuthConnectDto) => !dto.connectionId || dto.storeDomain !== undefined)
   @IsString()
   @IsNotEmpty()
-  storeDomain!: string;
+  storeDomain?: string;
 
-  @ApiProperty({ description: 'Client id of the Shopify app', example: 'your-client-id' })
+  @ApiPropertyOptional({ description: 'Client id of the Shopify app. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.', example: 'your-client-id' })
+  @ValidateIf((dto: ShopifyOAuthConnectDto) => !dto.connectionId || dto.clientId !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientId!: string;
+  clientId?: string;
 
-  @ApiProperty({ description: 'Client secret of the Shopify app', example: 'your-client-secret' })
+  @ApiPropertyOptional({ description: 'Client secret of the Shopify app. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.', example: 'your-client-secret' })
+  @ValidateIf((dto: ShopifyOAuthConnectDto) => !dto.connectionId || dto.clientSecret !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientSecret!: string;
+  clientSecret?: string;
 
   @ApiProperty({
     description: 'Redirect URL registered on the Shopify app (the OpenLinker callback page)',

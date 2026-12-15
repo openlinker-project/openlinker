@@ -73,6 +73,14 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
       badge: 'OAuth 2.0',
     },
     requiresExternalAuthRedirect: true,
+    // One click from the connection page; the server reuses the stored app credentials (#4568, #4569).
+    oauthReauth: {
+      callbackPath: '/integrations/allegro/connect/callback',
+      start(api, input) {
+        if (!api.allegro) throw new Error('Allegro API namespace is not registered');
+        return api.allegro.startOAuth(input);
+      },
+    },
     ExtraConfigSection: AllegroExtraSection,
     supportsListingEdit: true,
     // Allegro Delivery resolves the buyer's locker asynchronously — the order
