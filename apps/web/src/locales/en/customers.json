@@ -83,7 +83,6 @@
       "copy": "Copy customer ID",
       "copyFor": "Copy customer ID for {name}"
     },
-    "description": "Customer identity projections - browse resolved identities and address history.",
     "empty": {
       "browseOrders": "Browse orders",
       "clearFilters": "Clear filters",
@@ -97,8 +96,8 @@
     },
     "eyebrow": "Operations",
     "filters": {
-      "connectionLabel": "Filter by source connection ID",
-      "connectionPlaceholder": "Source connection ID…",
+      "anyConnection": "Any connection",
+      "connection": "Last connection source",
       "searchLabel": "Search customers",
       "searchPlaceholder": "Search by email or name…"
     },

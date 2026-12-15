@@ -83,6 +83,18 @@ export function SidebarNav({
   const location = useLocation();
   const formatCount = (value: number | null): string | null =>
     value === null ? null : numberFormatter.format(value);
+  // A nested entry (`/products/bundles`) owns its pages, so its parent
+  // (`/products`), which NavLink would also match, is not marked active there.
+  const isOwnedByNestedItem = (to: string): boolean =>
+    groups.some(
+      (group) =>
+        group.kind === 'live' &&
+        group.items.some(
+          (other) =>
+            other.to.startsWith(`${to}/`) &&
+            (location.pathname === other.to || location.pathname.startsWith(`${other.to}/`))
+        )
+    );
   const navRef = useRef<HTMLElement>(null);
   const edges = useScrollEdges(navRef, groups);
   // The arrows are hidden from assistive tech, so a click must not leave focus
@@ -161,6 +173,7 @@ export function SidebarNav({
               {group.kind === 'live'
                 ? group.items.map((item) => {
                     const countText = item.countKey ? formatCount(counts[item.countKey]) : null;
+                    const ownedByNested = activeTo === undefined && isOwnedByNestedItem(item.to);
                     return (
                       <li key={item.label}>
                         <NavLink
@@ -173,9 +186,10 @@ export function SidebarNav({
                               : undefined
                           }
                           end={item.end}
+                          aria-current={ownedByNested ? false : 'page'}
                           onClick={onNavigate}
                           className={({ isActive }) =>
-                            (activeTo === undefined ? isActive : activeTo === item.to)
+                            (activeTo === undefined ? isActive && !ownedByNested : activeTo === item.to)
                               ? 'shell-nav__link shell-nav__link--active'
                               : 'shell-nav__link'
                           }

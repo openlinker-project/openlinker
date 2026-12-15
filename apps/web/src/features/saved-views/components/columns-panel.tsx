@@ -1,34 +1,57 @@
 /**
  * ColumnsPanel
  *
- * "Columns & sort": the trigger button and the side panel behind it. Columns
- * can be shown, hidden and reordered three ways (native drag and drop, the
- * up/down buttons, Arrow Up/Down on the grip) and every stacked column opens a
- * "Fields" disclosure that does the same for the fields inside its cell.
- * Restore defaults resets columns, fields and sort.
+ * "Columns & sort": the trigger button and the side panel behind it (#4557).
+ * The sort select sits on top; below it the table layout, where every field
+ * (a column without parts, or one part of a stacked column) can be dropped on
+ * a column to stack it there, or between columns to give it a column of its
+ * own. Every drag has a button: "Beside", "Under: <field>", hide, show, and
+ * left / right / hide on a column. After a button, focus stays on the moved
+ * field (or column) and a polite live region says where it went, so a
+ * keyboard user never has to tab back in from the top.
  *
- * Presentational and controlled: it edits nothing itself, it reports the new
- * order. The side panel supplies the slide-in, scrim, focus trap, initial focus
- * and Escape-closes-top-layer behaviour.
+ * Drop gaps are always laid out at their full height and only change colour
+ * while a drag is armed, so nothing jumps under the pointer mid-drag.
+ *
+ * Presentational and controlled: it reports a new layout; the caller decides
+ * whether it differs from the suggested one and stores it.
  *
  * @module apps/web/src/features/saved-views/components
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type SyntheticEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
+import { usePlural } from '../../../shared/i18n/use-plural';
 import { Button, Select, SidePanel } from '@openlinker/ui';
-import { useReorderDnd, type ReorderDnd } from '../hooks/use-reorder-dnd';
-import { partsOf, reorder } from '../lib/column-parts';
+import {
+  hideColumn,
+  hideField,
+  mergeUp,
+  moveColumn,
+  moveFieldToColumn,
+  showField,
+  splitField,
+  type FieldLayout,
+} from '../lib/field-layout';
 import type { ViewSort } from '../lib/saved-view.types';
-import type { ColumnDef, LockedColumnDef, SortOption } from '../lib/view-registry.types';
+import type { LockedColumnDef, SortOption } from '../lib/view-registry.types';
 import { ViewIcon } from './view-icons';
 
-export interface ColumnsPanelProps<Row> {
-  columns: ColumnDef<Row>[];
-  locked: Pick<LockedColumnDef<Row>, 'label' | 'description'>;
-  /** Visible column ids, in order. */
-  visibleIds: string[];
-  parts: Record<string, string[]>;
+/** What the panel needs to know about a field: no renderers, so it stays row-agnostic. */
+export interface ColumnsPanelField {
+  id: string;
+  label: string;
+  sortable: boolean;
+}
+
+export interface ColumnsPanelProps {
+  locked: Pick<LockedColumnDef<unknown>, 'label' | 'description'>;
+  /** Every field the list offers, in registry order. */
+  fields: ColumnsPanelField[];
+  /** The layout on screen. */
+  layout: FieldLayout;
+  /** The layout matches the suggested one (no layout of the operator's own). */
+  isSuggested: boolean;
   sort: ViewSort;
   sortOptions: SortOption[];
   /** Name shown for a sort that is not one of the options (e.g. chosen from a header). */
@@ -36,180 +59,52 @@ export interface ColumnsPanelProps<Row> {
   /** The list keeps built-in views only: say that the choices are saved for this person. */
   showSavedForYouHint: boolean;
   onSortChange: (sort: ViewSort) => void;
-  onColumnsChange: (ids: string[]) => void;
-  onPartsChange: (columnId: string, ids: string[]) => void;
-  onRestoreDefaults: () => void;
+  onLayoutChange: (layout: FieldLayout) => void;
+  onRestore: () => void;
 }
 
-function MoveButtons({
-  label,
-  index,
-  count,
-  dnd,
-}: {
-  label: string;
-  index: number;
-  count: number;
-  dnd: ReorderDnd;
-}): ReactElement {
+type Drag = { kind: 'field'; id: string } | { kind: 'column'; index: number };
+/** What to focus once the new layout renders: a field's first control, or a column's arrow. */
+type FocusTarget = { id: string; act?: 'left' | 'right' };
+type DragSource = Pick<HTMLAttributes<HTMLElement>, 'draggable' | 'onDragStart' | 'onDragEnd'>;
+type DropTarget = Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>;
+
+const cx = (...names: Array<string | false | null | undefined>): string => names.filter(Boolean).join(' ');
+
+export function ColumnsPanel(props: ColumnsPanelProps): ReactElement {
   const copy = useMessages('saved-views').columnsPanel;
-  return (
-    <>
-      <button
-        type="button"
-        className="sv-reset sv-icon-btn sv-mv"
-        aria-label={interpolate(copy.moveUp, { name: label })}
-        disabled={index === 0}
-        onClick={() => dnd.move(index, index - 1)}
-      >
-        <ViewIcon name="up" />
-      </button>
-      <button
-        type="button"
-        className="sv-reset sv-icon-btn sv-mv"
-        aria-label={interpolate(copy.moveDown, { name: label })}
-        disabled={index === count - 1}
-        onClick={() => dnd.move(index, index + 1)}
-      >
-        <ViewIcon name="down" />
-      </button>
-    </>
-  );
-}
-
-function Grip({
-  id,
-  label,
-  onKeyDown,
-}: {
-  id: string;
-  label: string;
-  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-}): ReactElement {
-  const copy = useMessages('saved-views').columnsPanel;
-  return (
-    <button
-      type="button"
-      className="sv-reset sv-grip"
-      data-grip-id={id}
-      aria-label={interpolate(copy.gripLabel, { name: label })}
-      onKeyDown={onKeyDown}
-    >
-      <ViewIcon name="grip" />
-    </button>
-  );
-}
-
-function PartsEditor<Row>({
-  column,
-  parts,
-  onChange,
-  announce,
-}: {
-  column: ColumnDef<Row>;
-  parts: Record<string, string[]>;
-  onChange: (ids: string[]) => void;
-  announce: (message: string) => void;
-}): ReactElement {
-  const copy = useMessages('saved-views').columnsPanel;
-  const visible = partsOf(column, { parts });
-  const visibleIdList = visible.map((part) => part.id);
-  const hiddenParts = (column.parts ?? []).filter((part) => !visibleIdList.includes(part.id));
-
-  const dnd = useReorderDnd((from, to) => {
-    if (to < 0 || to >= visibleIdList.length) return;
-    onChange(reorder(visibleIdList, from, to));
-    announce(
-      interpolate(copy.announcePart, {
-        name: visible[from]?.label ?? '',
-        to: to + 1,
-        total: visibleIdList.length,
-        column: column.label,
-      }),
-    );
-  });
-
-  // Rows are keyed by field id, so a move re-parents the focused grip; put focus back on it.
-  useRefocusGrip(visibleIdList.join());
-
-  const stop = (event: SyntheticEvent): void => event.stopPropagation();
-
-  return (
-    <div
-      className="sv-partlist"
-      role="group"
-      aria-label={interpolate(copy.fieldsGroup, { name: column.label })}
-      onDragStart={stop}
-      onDragOver={stop}
-      onDrop={stop}
-      onDragEnd={stop}
-    >
-      <span className="sv-partlist__hint">{copy.fieldsHint}</span>
-      {visible.map((part, index) => (
-        <div key={part.id} className={dnd.rowClass(index, 'sv-colrow') + ' sv-colrow--sub'} {...dnd.rowProps(index)}>
-          <Grip id={`${column.id}.${part.id}`} label={part.label} onKeyDown={dnd.gripKeyDown(index)} />
-          <label>
-            <input
-              type="checkbox"
-              checked
-              disabled={visible.length === 1}
-              onChange={() => onChange(visibleIdList.filter((id) => id !== part.id))}
-            />
-            <span className="sv-fld">
-              <b>{part.label}</b>
-            </span>
-            {part.sort ? (
-              <span className="sv-sortable" title={copy.sortableTitle}>
-                <ViewIcon name="sort" size={12} />
-              </span>
-            ) : null}
-          </label>
-          <MoveButtons label={part.label} index={index} count={visible.length} dnd={dnd} />
-        </div>
-      ))}
-      {hiddenParts.map((part) => (
-        <div key={part.id} className="sv-colrow sv-colrow--sub sv-colrow--off">
-          <span className="sv-grip sv-grip--placeholder" />
-          <label>
-            <input type="checkbox" checked={false} onChange={() => onChange(visibleIdList.concat(part.id))} />
-            <span className="sv-fld">
-              <b>{part.label}</b>
-            </span>
-          </label>
-        </div>
-      ))}
-      {visible.length === 1 ? <span className="sv-partlist__hint">{copy.minOneField}</span> : null}
-    </div>
-  );
-}
-
-/** After the visible order changes, focus returns to the grip that last had it. */
-function useRefocusGrip(orderKey: string): void {
-  const focused = useRef<string | null>(null);
-  useEffect(() => {
-    const onFocusIn = (event: FocusEvent): void => {
-      const target = event.target;
-      focused.current =
-        target instanceof HTMLElement && target.dataset.gripId ? target.dataset.gripId : null;
-    };
-    document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
-  }, []);
-  useEffect(() => {
-    const id = focused.current;
-    if (!id) return;
-    const grip = document.querySelector<HTMLElement>(`[data-grip-id="${CSS.escape(id)}"]`);
-    if (grip && document.activeElement !== grip) grip.focus();
-  }, [orderKey]);
-}
-
-export function ColumnsPanel<Row>(props: ColumnsPanelProps<Row>): ReactElement {
-  const copy = useMessages('saved-views').columnsPanel;
+  const plural = usePlural();
   const [open, setOpen] = useState(false);
-  const [openFields, setOpenFields] = useState<string | null>(null);
-  const [live, setLive] = useState('');
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const { columns, visibleIds, parts } = props;
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<FocusTarget | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const { layout, fields, onLayoutChange: change } = props;
+
+  useEffect(() => {
+    const target = focusAfter.current;
+    const root = layoutRef.current;
+    focusAfter.current = null;
+    if (!target || !root) return;
+    const enabled = (scope: Element | undefined, selector: string): HTMLElement | null =>
+      scope?.querySelector<HTMLElement>(`${selector}:not(:disabled)`) ?? null;
+    const byData = (attribute: 'columnKey' | 'fieldId'): HTMLElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLElement>(attribute === 'columnKey' ? '[data-column-key]' : '[data-field-id]')).find(
+        (element) => element.dataset[attribute] === target.id,
+      );
+    const column = target.act ? byData('columnKey') : undefined;
+    const element =
+      enabled(column, `[data-act="${target.act ?? ''}"]`) ?? enabled(column, '[data-act]') ?? enabled(byData('fieldId'), 'button');
+    element?.focus();
+  }, [layout]);
+
+  const labelOf = (id: string): string => fields.find((field) => field.id === id)?.label ?? id;
+  const shown = new Set(layout.flat());
+  const hidden = fields.filter((field) => !shown.has(field.id));
+  const sortValue = `${props.sort.key}:${props.sort.dir}`;
+  const knownSort = props.sortOptions.some((option) => `${option.key}:${option.dir}` === sortValue);
 
   const changeOpen = (next: boolean): void => {
     setOpen(next);
@@ -217,24 +112,61 @@ export function ColumnsPanel<Row>(props: ColumnsPanelProps<Row>): ReactElement {
     if (!next) requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
-  const byId = (id: string): ColumnDef<Row> | undefined => columns.find((column) => column.id === id);
-  const hidden = columns.filter((column) => !visibleIds.includes(column.id));
-  const sortValue = `${props.sort.key}:${props.sort.dir}`;
-  const knownSort = props.sortOptions.some((option) => `${option.key}:${option.dir}` === sortValue);
-
-  const dnd = useReorderDnd((from, to) => {
-    if (to < 0 || to >= visibleIds.length) return;
-    props.onColumnsChange(reorder(visibleIds, from, to));
-    setLive(
-      interpolate(copy.announceColumn, {
-        name: byId(visibleIds[from] ?? '')?.label ?? '',
-        // The locked first column counts as position 1.
-        to: to + 2,
-        total: visibleIds.length + 1,
-      }),
-    );
+  const endDrag = (): void => {
+    setDrag(null);
+    setOver(null);
+  };
+  const dragProps = (value: Drag): DragSource => ({
+    draggable: true,
+    onDragStart: (event: DragEvent): void => {
+      event.stopPropagation();
+      event.dataTransfer.effectAllowed = 'move';
+      // Firefox starts no drag without data; the payload itself is kept in state.
+      event.dataTransfer.setData('text/plain', value.kind === 'field' ? value.id : String(value.index));
+      setDrag(value);
+    },
+    onDragEnd: endDrag,
   });
-  useRefocusGrip(visibleIds.join());
+  const dropProps = (key: string, accepts: (value: Drag) => boolean, onDrop: (value: Drag) => void): DropTarget => ({
+    onDragOver: (event: DragEvent): void => {
+      if (!drag || !accepts(drag)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (over !== key) setOver(key);
+    },
+    onDragLeave: (): void => setOver((current) => (current === key ? null : current)),
+    onDrop: (event: DragEvent): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      const value = drag;
+      endDrag();
+      if (value && accepts(value)) onDrop(value);
+    },
+  });
+  const isField = (value: Drag): boolean => value.kind === 'field';
+
+  /** A keyboard (button) move: apply it, keep focus on what moved, and say where it went. */
+  const run = (next: FieldLayout, focus: FocusTarget, message: string): void => {
+    focusAfter.current = focus;
+    setAnnouncement(message);
+    change(next);
+  };
+  const positionOf = (next: FieldLayout, id: string): number => next.findIndex((ids) => ids.includes(id)) + 2;
+  const moveField = (next: FieldLayout, id: string): void =>
+    run(next, { id }, interpolate(copy.announceMoved, { name: labelOf(id), position: positionOf(next, id) }));
+
+  const gap = (index: number): ReactElement => (
+    <div
+      className={cx('sv-fl-gap', drag && 'sv-fl-gap--armed', over === `gap-${index}` && 'sv-fl-gap--over')}
+      {...dropProps(
+        `gap-${index}`,
+        () => true,
+        (value) => change(value.kind === 'field' ? splitField(layout, value.id, index) : moveColumn(layout, value.index, index)),
+      )}
+    >
+      <span>{drag?.kind === 'column' ? copy.dropColumnHere : copy.dropOwnColumn}</span>
+    </div>
+  );
 
   return (
     <>
@@ -249,19 +181,20 @@ export function ColumnsPanel<Row>(props: ColumnsPanelProps<Row>): ReactElement {
       >
         <ViewIcon name="sliders" />
         {copy.trigger}
+        {!props.isSuggested ? <span className="sv-fl-dot" role="img" aria-label={copy.ownTag} /> : null}
       </Button>
       <SidePanel
         open={open}
         onOpenChange={changeOpen}
         title={copy.title}
         description={copy.description}
-        width={420}
+        width={440}
         closeIcon
         closeLabel={copy.done}
         footer={
           <div className="sv-panel-foot">
-            <Button tone="secondary" onClick={props.onRestoreDefaults}>
-              {copy.restoreDefaults}
+            <Button tone="secondary" disabled={props.isSuggested} onClick={props.onRestore}>
+              {copy.restoreSuggested}
             </Button>
             <Button onClick={() => changeOpen(false)}>{copy.done}</Button>
           </div>
@@ -269,119 +202,210 @@ export function ColumnsPanel<Row>(props: ColumnsPanelProps<Row>): ReactElement {
       >
         {/* A list with no sort offers none: an empty select would promise an ordering the list cannot give. */}
         {props.sortOptions.length > 0 ? (
-        <div className="sv-panel-sec">
-          <div className="sv-field">
-            <label className="sv-field__label" htmlFor="sv-columns-sort">
-              {copy.sort}
-            </label>
-            <Select
-              id="sv-columns-sort"
-              className="sv-select"
-              value={knownSort ? sortValue : ''}
-              onChange={(event) => {
-                const [key, dir] = event.target.value.split(':');
-                if (key) props.onSortChange({ key, dir: dir === 'asc' ? 'asc' : 'desc' });
-              }}
-            >
-              {!knownSort ? <option value="">{props.sortFallbackLabel}</option> : null}
-              {props.sortOptions.map((option) => (
-                <option key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <span className="sv-field__hint">{copy.sortHint}</span>
+          <div className="sv-panel-sec">
+            <div className="sv-field">
+              <label className="sv-field__label" htmlFor="sv-columns-sort">
+                {copy.sort}
+              </label>
+              <Select
+                id="sv-columns-sort"
+                className="sv-select"
+                value={knownSort ? sortValue : ''}
+                onChange={(event) => {
+                  const [key, dir] = event.target.value.split(':');
+                  if (key) props.onSortChange({ key, dir: dir === 'asc' ? 'asc' : 'desc' });
+                }}
+              >
+                {!knownSort ? <option value="">{props.sortFallbackLabel}</option> : null}
+                {props.sortOptions.map((option) => (
+                  <option key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
-        </div>
         ) : null}
-        <div className="sv-panel-sec">
-          <div className="sv-field__label sv-field__label--spaced">{copy.columns}</div>
-          <div className="sv-colrow sv-colrow--locked">
-            <label>
-              <ViewIcon name="lock" size={13} />
-              <span className="sv-fld">
-                <b>{props.locked.label}</b>
-                {props.locked.description ? <span>{props.locked.description}</span> : null}
-              </span>
-            </label>
-            <span className="sv-hint">{copy.always}</span>
+
+        <div className="sv-panel-sec" ref={layoutRef}>
+          <div className="sr-only" role="status" aria-live="polite">
+            {announcement}
           </div>
-          {visibleIds.map((id, index) => {
-            const column = byId(id);
-            if (!column) return null;
-            const fields = column.parts ? partsOf(column, { parts }) : [];
-            const isOpen = openFields === id;
+          <div className="sv-fl-head">
+            <span className="sv-field__label">{copy.layout}</span>
+            <span className={cx('sv-fl-tag', !props.isSuggested && 'sv-fl-tag--own')}>
+              {props.isSuggested ? copy.suggestedTag : copy.ownTag}
+            </span>
+          </div>
+          <p className="sv-fl-hint">{copy.layoutHint}</p>
+
+          <div className="sv-fl-col sv-fl-col--locked">
+            <ViewIcon name="lock" size={13} />
+            <span className="sv-fld">
+              <b>{props.locked.label}</b>
+              {props.locked.description ? <span>{props.locked.description}</span> : null}
+            </span>
+            <span className="sv-fl-muted">{copy.alwaysFirst}</span>
+          </div>
+
+          {gap(0)}
+          {layout.map((column, ci) => {
+            // The locked column is position 1, so the first free column is 2.
+            const position = ci + 2;
             return (
-              <div key={id} className={dnd.rowClass(index, 'sv-colgrp')} {...dnd.rowProps(index)}>
-                <div className="sv-colrow">
-                  <Grip id={id} label={column.label} onKeyDown={dnd.gripKeyDown(index)} />
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked
-                      onChange={() => props.onColumnsChange(visibleIds.filter((other) => other !== id))}
-                    />
-                    <span className="sv-fld">
-                      <b>{column.label}</b>
-                      {column.parts || column.description ? (
-                        <span>{column.parts ? fields.map((field) => field.label).join(', ') : column.description}</span>
-                      ) : null}
+              // Keyed by its first field, not its whole content, so a move does not remount the column (and drop focus).
+              <Fragment key={column[0]}>
+                <div
+                  data-column-key={column[0]}
+                  role="group"
+                  aria-label={interpolate(copy.columnGroup, { position })}
+                  className={cx(
+                    'sv-fl-col',
+                    drag?.kind === 'column' && drag.index === ci && 'sv-fl-col--dragging',
+                    over === `col-${ci}` && 'sv-fl-col--over',
+                  )}
+                  {...dropProps(`col-${ci}`, isField, (value) => value.kind === 'field' && change(moveFieldToColumn(layout, value.id, ci)))}
+                >
+                  <div className="sv-fl-colhead">
+                    <span className="sv-grip sv-fl-grip" {...dragProps({ kind: 'column', index: ci })} aria-hidden="true">
+                      <ViewIcon name="grip" />
                     </span>
-                  </label>
-                  <MoveButtons label={column.label} index={index} count={visibleIds.length} dnd={dnd} />
-                  {column.parts ? (
+                    <span className="sv-fl-coltitle">
+                      {column.length > 1 ? plural(column.length, copy.stackedFields) : copy.oneField}
+                    </span>
                     <button
                       type="button"
-                      className={['sv-reset', 'sv-disc', isOpen ? 'sv-disc--open' : ''].filter(Boolean).join(' ')}
-                      aria-label={interpolate(copy.fieldsOf, { name: column.label })}
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFields(isOpen ? null : id)}
+                      className="sv-reset sv-icon-btn"
+                      disabled={ci === 0}
+                      aria-label={interpolate(copy.columnLeft, { position })}
+                      title={copy.left}
+                      data-act="left"
+                      onClick={() =>
+                        run(moveColumn(layout, ci, ci - 1), { id: column[0], act: 'left' }, interpolate(copy.announceColumnMoved, { position: position - 1 }))
+                      }
                     >
-                      {copy.fieldsDisclosure}
-                      <ViewIcon name="right" size={12} />
+                      <ViewIcon name="up" />
                     </button>
-                  ) : (
-                    <span className="sv-disc sv-disc--placeholder" aria-hidden="true" />
-                  )}
+                    <button
+                      type="button"
+                      className="sv-reset sv-icon-btn"
+                      disabled={ci === layout.length - 1}
+                      aria-label={interpolate(copy.columnRight, { position })}
+                      title={copy.right}
+                      data-act="right"
+                      onClick={() =>
+                        run(moveColumn(layout, ci, ci + 2), { id: column[0], act: 'right' }, interpolate(copy.announceColumnMoved, { position: position + 1 }))
+                      }
+                    >
+                      <ViewIcon name="down" />
+                    </button>
+                    <button
+                      type="button"
+                      className="sv-reset sv-icon-btn"
+                      aria-label={interpolate(copy.hideColumn, { position })}
+                      title={copy.hideColumnTitle}
+                      onClick={() => run(hideColumn(layout, ci), { id: column[0] }, interpolate(copy.announceColumnHidden, { position }))}
+                    >
+                      <ViewIcon name="x" />
+                    </button>
+                  </div>
+                  {column.map((id) => (
+                    <div
+                      key={id}
+                      data-field-id={id}
+                      className={cx(
+                        'sv-fl-field',
+                        drag?.kind === 'field' && drag.id === id && 'sv-fl-field--dragging',
+                        over === `field-${id}` && 'sv-fl-field--over',
+                      )}
+                      {...dragProps({ kind: 'field', id })}
+                      {...dropProps(
+                        `field-${id}`,
+                        (value) => value.kind === 'field' && value.id !== id,
+                        (value) => value.kind === 'field' && change(moveFieldToColumn(layout, value.id, ci, id)),
+                      )}
+                    >
+                      <span className="sv-grip sv-fl-grip" aria-hidden="true">
+                        <ViewIcon name="grip" />
+                      </span>
+                      <span className="sv-fl-label">{labelOf(id)}</span>
+                      {fields.find((field) => field.id === id)?.sortable ? (
+                        <span className="sv-fl-muted" title={copy.sortableTitle}>
+                          <ViewIcon name="sort" size={12} />
+                        </span>
+                      ) : null}
+                      <span className="sv-fl-actions">
+                        {column.length > 1 ? (
+                          <button
+                            type="button"
+                            className="sv-reset sv-fl-act"
+                            aria-label={interpolate(copy.besideLabel, { name: labelOf(id) })}
+                            onClick={() => moveField(splitField(layout, id, ci + 1), id)}
+                          >
+                            {copy.beside}
+                          </button>
+                        ) : ci > 0 ? (
+                          <button
+                            type="button"
+                            className="sv-reset sv-fl-act"
+                            aria-label={interpolate(copy.underLabel, { name: labelOf(id), target: labelOf(layout[ci - 1][0]) })}
+                            onClick={() => moveField(mergeUp(layout, id), id)}
+                          >
+                            {interpolate(copy.under, { name: labelOf(layout[ci - 1][0]) })}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="sv-reset sv-icon-btn"
+                          aria-label={interpolate(copy.hideField, { name: labelOf(id) })}
+                          title={copy.hideFieldTitle}
+                          onClick={() => run(hideField(layout, id), { id }, interpolate(copy.announceHidden, { name: labelOf(id) }))}
+                        >
+                          <ViewIcon name="x" size={12} />
+                        </button>
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                {isOpen && column.parts ? (
-                  <PartsEditor
-                    column={column}
-                    parts={parts}
-                    announce={setLive}
-                    onChange={(ids) => props.onPartsChange(id, ids)}
-                  />
-                ) : null}
-              </div>
+                {gap(ci + 1)}
+              </Fragment>
             );
           })}
+
           {hidden.length > 0 ? (
-            <div className="sv-field__label sv-field__label--hidden">{copy.hidden}</div>
+            <>
+              <div className="sv-field__label sv-field__label--hidden">{copy.hiddenFields}</div>
+              {hidden.map((field) => (
+                <div
+                  key={field.id}
+                  data-field-id={field.id}
+                  className="sv-fl-field sv-fl-field--off"
+                  {...dragProps({ kind: 'field', id: field.id })}
+                >
+                  <span className="sv-grip sv-fl-grip" aria-hidden="true">
+                    <ViewIcon name="grip" />
+                  </span>
+                  <span className="sv-fl-label">{field.label}</span>
+                  <span className="sv-fl-actions">
+                    <button
+                      type="button"
+                      className="sv-reset sv-fl-act"
+                      aria-label={interpolate(copy.showLabel, { name: field.label })}
+                      onClick={() => moveField(showField(layout, field.id), field.id)}
+                    >
+                      {copy.show}
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </>
           ) : null}
-          {hidden.map((column) => (
-            <div key={column.id} className="sv-colrow">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={false}
-                  onChange={() => props.onColumnsChange(visibleIds.concat(column.id))}
-                />
-                <span className="sv-fld">
-                  <b>{column.label}</b>
-                  {column.description ? <span>{column.description}</span> : null}
-                </span>
-              </label>
-            </div>
-          ))}
         </div>
         {props.showSavedForYouHint ? (
           <div className="sv-panel-sec">
             <span className="sv-field__hint">{copy.noCustomViews}</span>
           </div>
         ) : null}
-        <div className="sr-only" role="status" aria-live="polite">
-          {live}
-        </div>
       </SidePanel>
     </>
   );

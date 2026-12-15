@@ -501,27 +501,7 @@ export function ShipmentsPage(): ReactElement {
     <PageLayout
       eyebrow={copy.eyebrow}
       title={copy.title}
-      description={copy.description}
     >
-      <div className="list-statusbar list-statusbar--views">
-        <ViewsBar {...view.viewsBar} />
-        <ShipmentAttentionSummary
-          summary={summary}
-          status={status}
-          waybillRelayStuck={waybillRelayStuck}
-          onStatusChange={(next) => {
-            setFilterOutsideViews('status', next);
-          }}
-          onRelayChange={(on) => {
-            setFilterOutsideViews('waybillRelayStuck', on ? 'true' : null);
-          }}
-          onShowCause={showCause}
-          connectionName={(id) => connectionsById.get(id)?.name ?? null}
-          canSeeCauses={canWrite}
-          canReviewConnection={canReviewConnection}
-        />
-      </div>
-
       <ShipmentsFilterBar
         processor={processor}
         processorCounts={{ omp: summary?.byProcessor.omp, carrier: summary?.byProcessor.carrier }}
@@ -567,8 +547,28 @@ export function ShipmentsPage(): ReactElement {
         }}
         resultCount={query.data ? total : null}
         onClearAll={clearFilters}
-        trailing={<ColumnsPanel {...view.columnsPanel} />}
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
       />
+
+      {/* "Needs a look" sits under the toolbar so every list opens on the same title + toolbar pair (#4565). */}
+      <div className="list-statusbar">
+        <ShipmentAttentionSummary
+          summary={summary}
+          status={status}
+          waybillRelayStuck={waybillRelayStuck}
+          onStatusChange={(next) => {
+            setFilterOutsideViews('status', next);
+          }}
+          onRelayChange={(on) => {
+            setFilterOutsideViews('waybillRelayStuck', on ? 'true' : null);
+          }}
+          onShowCause={showCause}
+          connectionName={(id) => connectionsById.get(id)?.name ?? null}
+          canSeeCauses={canWrite}
+          canReviewConnection={canReviewConnection}
+        />
+      </div>
 
       {view.editedBar ? (
         <div className="sv-applied">

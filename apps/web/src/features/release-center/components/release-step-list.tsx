@@ -15,7 +15,6 @@ import { usePlatforms } from '../../../shared/plugins';
 import { Button } from '@openlinker/ui';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
 } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
@@ -102,7 +101,6 @@ export function ReleaseStepList({
             platformType,
             label: platformType ? resolvePlatformLabel(platforms, platformType) : null,
             shortLabel: platformType ? resolvePlatformShortLabel(platforms, platformType) : null,
-            environment: readConnectionEnvironment(connection?.config),
           }}
         />
       );

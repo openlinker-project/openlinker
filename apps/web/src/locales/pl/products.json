@@ -1,13 +1,4 @@
 {
-  "costCoverageBanner": {
-    "bodyNetSales": "Ich sprzedaż netto wyniosła {amount} i nie jest wliczona do marży.",
-    "title": {
-      "few": "{n} warianty sprzedane w ostatnich {days} dniach nie mają ceny zakupu",
-      "many": "{n} wariantów sprzedanych w ostatnich {days} dniach nie ma ceny zakupu",
-      "one": "{n} wariant sprzedany w ostatnich {days} dniach nie ma ceny zakupu",
-      "other": "{n} wariantu sprzedanego w ostatnich {days} dniach nie ma ceny zakupu"
-    }
-  },
   "costPricesPage": {
     "amountError": "Wpisz 0 lub więcej, maks. 2 miejsca po przecinku.",
     "bulk": {
@@ -281,17 +272,22 @@
     },
     "overview": {
       "bundlesTitle": "Zestawy",
-      "costRangeSub": "koszt netto {min} do {max}",
-      "costSub": "koszt netto {amount}",
+      "collapseDescription": "Zwiń opis",
+      "costPopoverHint": "Liczy się od następnego zamówienia. Wcześniejsze zostają bez marży.",
+      "costPopoverLabel": "Cena zakupu netto",
+      "costPopoverSave": "Zapisz",
       "defaultVariant": "Domyślny",
       "detailsHeading": "Szczegóły stanów",
       "editContent": "Edytuj treść",
       "eyebrow": "Produkt",
+      "lastSync": "Ostatnia synchronizacja",
       "listedOnCol": "Wystawiony w",
+      "marginLabel": "Marża",
       "missingOn": "brak: {list}",
       "moreSummary": "korekta stanu, koszt, historia",
       "moreTitle": "Więcej o stanach i wariantach",
       "noSource": "Brak źródła",
+      "noVatRate": "Brak stawki VAT",
       "offersAccordionTitle": "Oferty wg połączenia",
       "photoCount": {
         "few": "{n} zdjęcia",
@@ -302,10 +298,14 @@
       "photos": "Zdjęcia",
       "productId": "ID produktu",
       "reservedCol": "Zarezerw.",
+      "setCost": "+ Ustaw cenę zakupu",
+      "setCostTitle": "Z ceną zakupu zobaczysz tu marżę",
+      "showFullDescription": "Pokaż cały opis",
+      "sourceConnection": "Połączenie",
+      "sourceExternalId": "ID w źródle",
       "stockCol": "Stan",
-      "updated": "Zaktualizowano",
       "variantCol": "Wariant",
-      "vat": "Stawka VAT"
+      "vatSub": "VAT {rate}%"
     },
     "packingTab": {
       "offBody": "Włącz pakowanie w OpenLinker OMS (Połączenia), żeby z nich korzystać.",
@@ -358,32 +358,6 @@
     "viewerDescriptionClose": "Naciśnij Escape, aby zamknąć.",
     "viewerTitle": "Podgląd zdjęć: {name}"
   },
-  "productRowDetail": {
-    "columns": {
-      "listedOn": "Wystawiony w",
-      "stock": "Stan",
-      "variant": "Wariant"
-    },
-    "createOffer": "+ Utwórz ofertę",
-    "deletedAtSource": "Usunięty w źródle",
-    "ean": "EAN {ean}",
-    "identifiersHeading": "Identyfikatory",
-    "liveMarketplaceStatus": "Oferty w marketplace",
-    "loading": {
-      "message": "Pobieranie stanów wariantów…",
-      "title": "Wczytywanie wariantów"
-    },
-    "noVariants": "Nie znaleziono wariantów tego produktu.",
-    "reservedShort": "/ rez. {n}",
-    "showAllVariants": "Pokaż wszystkie warianty ({n})",
-    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
-    "stockError": "Nie udało się wczytać stanów",
-    "variantsError": {
-      "notFound": "Nie znaleziono produktu",
-      "title": "Nie udało się wczytać wariantów"
-    },
-    "variantsHeading": "Warianty i stany"
-  },
   "productSourceSection": {
     "alsoMappedOn": "Zmapowany także w",
     "empty": "Brak mapowania źródła",
@@ -434,7 +408,6 @@
       "unselectAll": "Odznacz wszystkie widoczne produkty"
     },
     "costPrices": "Ceny zakupu",
-    "description": "Wyszukuj produkty, sprawdzaj stany i oferty w każdym kanale. Zaznacz do {max} produktów, aby utworzyć dla nich oferty naraz.",
     "empty": {
       "filtered": "Żaden produkt nie pasuje do bieżących filtrów.",
       "manageConnections": "Zarządzaj połączeniami",
@@ -448,12 +421,6 @@
     "eyebrow": "Operacje",
     "filters": {
       "clear": "Wyczyść filtry",
-      "results": {
-        "few": "{total} wyniki",
-        "many": "{total} wyników",
-        "one": "{total} wynik",
-        "other": "{total} wyniku"
-      },
       "searchLabel": "Szukaj produktów po nazwie lub SKU",
       "searchPlaceholder": "Szukaj po nazwie lub SKU…",
       "sourceLabel": "Filtruj po połączeniu źródłowym",
@@ -471,37 +438,6 @@
       "anyListing": "Dowolny stan ofert",
       "anyStock": "Dowolny stan magazynowy",
       "anyTax": "Dowolna",
-      "attention": {
-        "cost": {
-          "label": "Cena zakupu",
-          "setCostPrices": "Uzupełnij ceny zakupu",
-          "short": "bez ceny zakupu"
-        },
-        "gaps": {
-          "any": {
-            "desc": "Co najmniej jeden wariant nie jest wystawiony na marketplace, na którym sprzedajesz.",
-            "title": "Na dowolnym marketplace"
-          },
-          "label": "Braki w ofertach",
-          "on": {
-            "desc": "Ma wariant bez oferty na {platform}.",
-            "title": "Niewystawione na {name}"
-          },
-          "short": "braki w ofertach"
-        },
-        "tax": {
-          "label": "Stawka VAT",
-          "missing": {
-            "desc": "Sklep nie ma dla niego stawki VAT. Faktury dla tych produktów czekają.",
-            "title": "Brak"
-          },
-          "notChecked": {
-            "desc": "Stawki przychodzą ze zwykłą synchronizacją produktów. Uruchom ją, żeby sprawdzić.",
-            "title": "Niesprawdzone"
-          },
-          "short": "bez stawki VAT"
-        }
-      },
       "clearAll": "Wyczyść wszystko",
       "closeFilters": "Zamknij filtry",
       "filterGroupAria": "Filtry",
@@ -515,7 +451,6 @@
         "taxRate": "Stawka VAT"
       },
       "hideDeleted": "Ukryj produkty usunięte w źródle",
-      "needsLook": "Do sprawdzenia",
       "panelHint": "Wszystkie filtry listy produktów. Zmiany działają od razu.",
       "pills": {
         "anyMarketplace": "dowolny marketplace",
@@ -547,7 +482,7 @@
         "price": "Najwyższa cena",
         "sku": "SKU",
         "stock": "Najniższy stan",
-        "updatedAt": "Ostatnio zmienione"
+        "updatedAt": "Ostatnia synchronizacja"
       },
       "sortMenuAria": "Sortuj produkty",
       "statusTabsAria": "Produkty według stanu magazynowego",
@@ -555,28 +490,48 @@
         "missing": "Brak",
         "notChecked": "Niesprawdzone"
       },
-      "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace",
-      "unlistedAnywhere": "Z brakami w ofertach"
+      "unlistedAnyMarketplace": "Niewystawione na dowolnym marketplace"
     },
     "loading": "Wczytywanie produktów…",
     "peek": {
+      "available": "Dostępne",
+      "bundleComposition": "Skład zestawu",
+      "createdAt": "Utworzono",
       "description": "Stan magazynowy, oferty i warianty tego produktu. Strzałki w górę i w dół przechodzą między produktami.",
       "details": "Szczegóły",
       "detailsAria": "Otwórz szczegóły produktu {name}",
+      "ean": "EAN {ean}",
       "editContent": "Edytuj treść",
+      "externalId": "ID w źródle",
+      "grossPrice": "cena brutto",
+      "heldInOrders": "{n} czeka w zamówieniach",
+      "identifiers": "Identyfikatory",
+      "inBundleQuantity": "{n} szt. w zestawie",
+      "inBundles": "W zestawach",
       "kicker": "Produkt",
-      "listings": "Oferty",
       "loadError": "Nie udało się wczytać produktu",
       "loadingMessage": "Pobieranie stanów i ofert…",
       "loadingTitle": "Wczytywanie produktu",
+      "margin": "Marża",
+      "masterStock": "W sklepie głównym",
       "notFound": "Tego produktu nie ma już w katalogu.",
       "notFoundTitle": "Nie znaleziono produktu",
+      "offers": "Oferty",
+      "offersEmpty": "Ten produkt nie ma jeszcze żadnej oferty.",
+      "offersLoading": "Wczytuję oferty.",
       "openProduct": "Otwórz produkt",
+      "productId": "ID produktu",
       "retry": "Spróbuj ponownie",
-      "stateAria": "Stan produktu",
-      "stock": "Stan magazynowy",
+      "setCost": "Ustaw cenę zakupu",
+      "showAllVariants": "Pokaż wszystkie ({n})",
+      "showFewerVariants": "Pokaż mniej",
+      "stockUnknown": "OpenLinker nie zna stanu",
+      "syncedAt": "Ostatnia synchronizacja",
+      "taxMissing": "Sklep nie podał stawki",
       "taxRate": "Stawka VAT",
-      "taxSet": "Ustawiona"
+      "unit": "szt.",
+      "variantDeleted": "Usunięty w źródle",
+      "variants": "Warianty"
     },
     "price": {
       "currencyUnknown": "Nieznana waluta"
@@ -598,8 +553,8 @@
       }
     },
     "savedViews": {
-      "money": "Cena, aktualizacja, utworzenie",
-      "moneyUpdated": "Ostatnia aktualizacja",
+      "money": "Cena, synchronizacja, utworzenie",
+      "moneyUpdated": "Ostatnia synchronizacja",
       "productFields": "Nazwa, SKU",
       "sourceFields": "Połączenie, status",
       "views": {
@@ -612,7 +567,7 @@
       "price": "Cena",
       "sku": "SKU",
       "stock": "Stan",
-      "updatedAt": "Zmieniono"
+      "updatedAt": "Ostatnia synchronizacja"
     },
     "stock": {
       "bundleNone": "brak",

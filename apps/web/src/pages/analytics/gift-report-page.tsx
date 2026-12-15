@@ -29,7 +29,7 @@ import {
 import { useConnectionsQuery } from '../../features/connections';
 import { interpolate, useActiveLocale, useMessages, getBcp47Locale } from '../../shared/i18n';
 import { Button, EmptyState, ErrorState, LoadingState, PageLayout, SegmentedControl, Select } from '@openlinker/ui';
-import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import { StatusTabs } from '../../shared/ui/status-tabs';
 
 type GiftView = 'gifts' | 'bundles' | 'movements';
@@ -180,7 +180,6 @@ export function GiftReportPage(): ReactElement {
       description={copy.description}
       actions={
         <>
-          <GuideButton label={copy.guideButton} />
           <Button className="button--sm" data-testid="gift-report-export" onClick={() => setExporting(true)}>
             <svg className="gift-dl-ico" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />

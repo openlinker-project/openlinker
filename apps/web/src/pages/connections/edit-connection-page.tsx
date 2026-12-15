@@ -5,7 +5,7 @@ import { EditConnectionForm } from '../../features/connections/components/EditCo
 import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
 import { ConnectionChip } from '../../features/connections/components/ConnectionChip';
 import { EmptyState, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
-import { useMessages } from '../../shared/i18n';
+import { interpolate, useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { usePlatforms } from '../../shared/plugins';
@@ -23,7 +23,12 @@ export function EditConnectionPage(): ReactElement {
   const platforms = usePlatforms();
   const connection = connectionQuery.data;
   const platformLabel = connection ? resolvePlatformLabel(platforms, connection) : '';
-  const environment = connection ? readConnectionEnvironment(connection.config) : null;
+  // The chip carries no environment (#4564), so the connection's own page says
+  // sandbox in the platform name, as the detail page header does.
+  const sandbox = connection ? readConnectionEnvironment(connection.config) === 'sandbox' : false;
+  const chipCopy = useMessages('connections').connectionChip;
+  const withEnvironment = (platform: string): string =>
+    sandbox ? interpolate(chipCopy.sandboxLabel, { platform }) : platform;
 
   if (connection && canWrite) {
     const mark = (
@@ -43,9 +48,8 @@ export function EditConnectionPage(): ReactElement {
             expanded
             channel={{
               platformType: connection.platformType,
-              label: platformLabel,
-              shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-              environment,
+              label: withEnvironment(platformLabel),
+              shortLabel: withEnvironment(resolvePlatformShortLabel(platforms, connection.platformType)),
             }}
           />
         }

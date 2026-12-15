@@ -12,6 +12,7 @@ import { Fragment, type ReactNode } from 'react';
 import { SortField, SortStack, StaticSortLabel } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { partsOf } from './column-parts';
+import { describeLayoutColumn, layoutFields, layoutFromDefinition, type FieldLayout } from './field-layout';
 import type { ViewDefinition } from './saved-view.types';
 import type { ColumnDef, ListRegistry, ViewHeaderContext } from './view-registry.types';
 
@@ -71,13 +72,20 @@ function columnHeader<Row>(
   return column.header ?? column.label;
 }
 
-export function toDataTableColumns<Row>(
+/**
+ * Columns for a personal field layout (#4557). A layout column that is a whole
+ * registry column renders exactly as `toDataTableColumns` always did; a free
+ * stack gets its fields' own labels as the header (sortable ones as buttons)
+ * and no width or hideBelow, so the table shares the space.
+ */
+export function toLayoutColumns<Row>(
   registry: ListRegistry<Row>,
-  definition: Pick<ViewDefinition, 'columns' | 'parts'>,
+  layout: FieldLayout,
   context: ViewHeaderContext,
 ): DataTableColumn<Row>[] {
   const ariaSort = (keys: string[]): 'ascending' | 'descending' | undefined =>
     keys.includes(context.sort.key) ? (context.sort.dir === 'asc' ? 'ascending' : 'descending') : undefined;
+  const fieldsById = new Map(layoutFields(registry).map((field) => [field.id, field]));
 
   const locked = registry.locked;
   const result: DataTableColumn<Row>[] = [
@@ -92,28 +100,69 @@ export function toDataTableColumns<Row>(
     },
   ];
 
-  for (const id of definition.columns) {
-    const column = registry.columns.find((candidate) => candidate.id === id);
-    if (!column) continue;
+  layout.forEach((ids, index) => {
+    const shape = describeLayoutColumn(layout, index, fieldsById);
+    if (!shape) return;
+    if (shape.kind === 'whole') {
+      const { column } = shape;
+      const definition = { parts: column.parts ? { [column.id]: shape.partIds } : {} };
+      result.push({
+        id: column.id,
+        header: columnHeader(column, definition, context),
+        align: column.align,
+        width: column.width,
+        hideBelow: column.hideBelow,
+        lines: column.lines,
+        ariaSort: ariaSort(columnSortKeys(column, definition)),
+        cell: (row: Row) =>
+          column.parts ? (
+            <>
+              {partsOf(column, definition).map((part) => (
+                <Fragment key={part.id}>{part.render(row)}</Fragment>
+              ))}
+            </>
+          ) : (
+            column.render?.(row) ?? null
+          ),
+      });
+      return;
+    }
+    const { fields, labels } = shape;
+    const right = fields.every((field) => field.column.align === 'right');
     result.push({
-      id: column.id,
-      header: columnHeader(column, definition, context),
-      align: column.align,
-      width: column.width,
-      hideBelow: column.hideBelow,
-      lines: column.lines,
-      ariaSort: ariaSort(columnSortKeys(column, definition)),
-      cell: (row: Row) =>
-        column.parts ? (
-          <>
-            {partsOf(column, definition).map((part) => (
-              <Fragment key={part.id}>{part.render(row)}</Fragment>
-            ))}
-          </>
+      id: `layout:${ids.join('+')}`,
+      header:
+        labels.length === 0 ? (
+          shape.fallbackLabel
         ) : (
-          column.render?.(row) ?? null
+          <SortStack end={right}>
+            {labels.map((label) =>
+              label.sort ? sortField(context, label.sort, label.label) : <StaticSortLabel key={label.id} label={label.label} />,
+            )}
+          </SortStack>
         ),
+      align: right ? 'right' : undefined,
+      lines: fields.reduce((sum, field) => sum + (field.part ? 1 : (field.column.lines ?? 1)), 0),
+      ariaSort: ariaSort(fields.flatMap((field) => (field.sort ? [field.sort] : []))),
+      cell: (row: Row) => (
+        <>
+          {fields.map((field) => (
+            <div key={field.id} className="sv-cellpart">
+              {field.render(row)}
+            </div>
+          ))}
+        </>
+      ),
     });
-  }
+  });
   return result;
+}
+
+/** Columns in a view's order: the view read as a layout, every column whole. */
+export function toDataTableColumns<Row>(
+  registry: ListRegistry<Row>,
+  definition: Pick<ViewDefinition, 'columns' | 'parts'>,
+  context: ViewHeaderContext,
+): DataTableColumn<Row>[] {
+  return toLayoutColumns(registry, layoutFromDefinition(registry, definition), context);
 }

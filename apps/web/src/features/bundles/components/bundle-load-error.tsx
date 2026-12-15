@@ -25,7 +25,7 @@ export function BundleLoadError({ onRetry, testId }: BundleLoadErrorProps): Reac
         <Button tone="secondary" className="button--sm" onClick={onRetry}>
           {copy.retry}
         </Button>
-        <Link className="button button--secondary button--sm" to="/products?bundles=only">
+        <Link className="button button--secondary button--sm" to="/products/bundles">
           {copy.backToListShort}
         </Link>
       </div>
