@@ -43,6 +43,14 @@ const PLUGIN_MIGRATION_DIRS_FROM_REPO_ROOT = [
  * migration under ts-node.
  */
 const IS_COMPILED = __filename.endsWith('.js');
+
+// The compiled path is derived from the `src/migrations` suffix; a directory
+// named otherwise would glob nothing in the image and be skipped silently.
+for (const relDir of PLUGIN_MIGRATION_DIRS_FROM_REPO_ROOT) {
+  if (!relDir.endsWith('/src/migrations')) {
+    throw new Error(`plugin migration directory must end in /src/migrations: ${relDir}`);
+  }
+}
 const REPO_ROOT = resolve(__dirname, IS_COMPILED ? '../../../../../..' : '../../..');
 
 /**

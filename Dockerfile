@@ -152,8 +152,9 @@ COPY --from=base --chown=node:node /app/libs/core/node_modules ./libs/core/node_
 COPY --from=base --chown=node:node /app/libs/shared/node_modules ./libs/shared/node_modules
 
 # Drop root (#1411): the `node` user/group (uid/gid 1000) ships with the
-# official node image. Ownership is already correct: the prod-install layer chowned what it created, and every
-# `COPY --from=base` above carries `--chown=node:node`.
+# official node image. Ownership is already correct: the prod-install layer
+# chowned what it created, and every `COPY --from=base` above carries
+# `--chown=node:node`.
 USER node
 
 # Expose port

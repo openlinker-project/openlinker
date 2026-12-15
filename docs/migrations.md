@@ -118,6 +118,8 @@ A plugin shipping its own ORM entities (e.g. Allegro's `AllegroQuantityCommandOr
 
    The two lists are checked for equality by `scripts/check-migration-timestamps.mjs` — drift fails `pnpm lint`.
 
+   The directory must be `<package>/src/migrations`, compiled to `<package>/dist/migrations`: the migrate image runs the compiled `.js` files and ships no `src`. The package's `dist` must also be COPY-ed into the `production` stage of the `Dockerfile`, or the image skips its migrations and `migration:run` still exits 0. The same script fails `pnpm lint` on either mistake, and `plugin-migrations.ts` throws on load for a directory with another name.
+
 4. **Generate a fresh timestamp** (manual — `migration:generate` against the aggregated data-source emits into `apps/api/src/migrations/` by default; either run it from there and move the file, or hand-author the migration). Verify with `pnpm --filter @openlinker/api migration:show` that TypeORM lists your new migration alongside core.
 
 **Why two files at the host layer:**
