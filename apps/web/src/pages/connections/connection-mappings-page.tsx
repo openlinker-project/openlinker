@@ -91,6 +91,22 @@ function isTabId(value: string): value is TabId {
 }
 
 /**
+ * Tabs that map the source onto a product catalogue (#4575). A "No catalog"
+ * source shows them disabled; the source-keyed tabs (fulfillment, documents)
+ * stay open, because they need no catalogue.
+ */
+const CATALOGUE_TABS: ReadonlySet<TabId> = new Set<TabId>([
+  'status',
+  'carriers',
+  'payments',
+  'order-states',
+  'attribute-rules',
+]);
+
+/** Id of the note that explains the disabled catalogue tabs (aria-describedby target). */
+const NO_CATALOGUE_NOTE_ID = 'connection-mappings-no-catalogue-note';
+
+/**
  * Which option-bundle keys each tab consumes (#1784 follow-up: lazy-load per
  * tab). Used to fetch only the option lists the visited tabs actually need,
  * instead of the whole 6-list bundle on page load. Order-states' source axis
@@ -196,6 +212,7 @@ export function ConnectionMappingsPage(): ReactElement {
   const locale = useActiveLocale();
   const format = useFormat();
   const giftCopy = useMessages('gift-documents');
+  const pairingCopy = useMessages('mappings').useMappingPairing;
 
   // Fix-it deep link (#1794): the order-detail "Add mapping" rider links here
   // with `?tab=carriers&method=<id>&methodName=<name>` so we open the Delivery
@@ -209,20 +226,24 @@ export function ConnectionMappingsPage(): ReactElement {
   // both the route strip and every platform label on the page.
   const pairing = useMappingPairing(connectionId);
   const isReady = pairing.status === 'ready';
+  // A "No catalog" source (#4575) has a source but no destination: its
+  // source-keyed tabs work, the catalogue tabs are disabled.
+  const sourceConnection =
+    pairing.status === 'ready' || pairing.status === 'no-catalogue' ? pairing.source : null;
+  const hasSource = sourceConnection !== null;
 
   // Per-side connection ids (#1784 follow-up B1). Until the pair resolves they
-  // fall back to the URL id, but every data query is gated on `isReady` so no
-  // stray fetch lands on the wrong key in that window.
-  const sourceConnectionId = isReady ? pairing.source.id : connectionId;
+  // fall back to the URL id, but every data query is gated on the resolved
+  // side so no stray fetch lands on the wrong key in that window.
+  const sourceConnectionId = sourceConnection?.id ?? connectionId;
   const destConnectionId = isReady ? pairing.destination.id : connectionId;
 
   // Capability gating reads from the RESOLVED pair (#1784 follow-up B1): the
   // Fulfillment tab + routing rules gate on the SOURCE's OrderSource capability;
   // the Order-States tab gates on the DESTINATION's OrderProcessorManager. This
   // keeps the tab set stable regardless of which side the page was opened from.
-  const supportsOrderSource = isReady
-    ? pairing.source.supportedCapabilities.includes('OrderSource')
-    : false;
+  const supportsOrderSource =
+    sourceConnection?.supportedCapabilities.includes('OrderSource') ?? false;
   const supportsOrderProcessor = isReady
     ? pairing.destination.supportedCapabilities.includes('OrderProcessorManager')
     : false;
@@ -235,6 +256,7 @@ export function ConnectionMappingsPage(): ReactElement {
   const requestedTabAvailable =
     requestedTab !== null &&
     isTabId(requestedTab) &&
+    (isReady || !CATALOGUE_TABS.has(requestedTab)) &&
     (requestedTab !== 'fulfillment' || supportsOrderSource) &&
     (requestedTab !== 'delivery-on-documents' || supportsOrderSource) &&
     (requestedTab !== 'gifts-on-documents' || supportsOrderSource) &&
@@ -247,7 +269,9 @@ export function ConnectionMappingsPage(): ReactElement {
   const currentTab = activeTab ?? defaultTab;
 
   const isTabActive = (tab: TabId): boolean =>
-    isReady && (tab === defaultTab || visitedTabs.has(tab));
+    hasSource &&
+    (isReady || !CATALOGUE_TABS.has(tab)) &&
+    (tab === defaultTab || visitedTabs.has(tab));
 
   const statusQuery = useStatusMappingsQuery(sourceConnectionId, { enabled: isTabActive('status') });
   const carrierQuery = useCarrierMappingsQuery(sourceConnectionId, { enabled: isTabActive('carriers') });
@@ -259,14 +283,15 @@ export function ConnectionMappingsPage(): ReactElement {
   // Fetch only the option lists the visited tabs need (#1784 follow-up).
   const enabledOptionKeys = useMemo<ReadonlySet<keyof MappingOptions>>(() => {
     const keys = new Set<keyof MappingOptions>();
-    if (!isReady) return keys;
+    if (!hasSource) return keys;
     for (const tab of ALL_TABS) {
+      if (!isReady && CATALOGUE_TABS.has(tab)) continue;
       if (tab === defaultTab || visitedTabs.has(tab)) {
         OPTION_KEYS_BY_TAB[tab].forEach((key) => keys.add(key));
       }
     }
     return keys;
-  }, [isReady, defaultTab, visitedTabs]);
+  }, [hasSource, isReady, defaultTab, visitedTabs]);
   const {
     options,
     isLoading: optionsLoading,
@@ -355,7 +380,9 @@ export function ConnectionMappingsPage(): ReactElement {
 
   // Resolved platform labels for all page copy (#1784). Neutral fallbacks keep
   // the labels sensible while the pair is not `ready`.
-  const sourceLabel = isReady ? resolvePlatformLabel(platforms, pairing.source) : copy.fallbackSource;
+  const sourceLabel = sourceConnection
+    ? resolvePlatformLabel(platforms, sourceConnection)
+    : copy.fallbackSource;
   const destinationLabel = isReady
     ? resolvePlatformLabel(platforms, pairing.destination)
     : copy.fallbackDestination;
@@ -375,7 +402,18 @@ export function ConnectionMappingsPage(): ReactElement {
   if (pairing.status === 'error') {
     return (
       <PageLayout backTo={backTo} eyebrow={copy.eyebrow} title={copy.title} description={copy.error.description}>
-        <ErrorState title={copy.error.title} message={describeApiError(pairing.error, 'connections')} />
+        <ErrorState
+          title={copy.error.title}
+          message={
+            // The pairing rule's own refusal has its own copy; only a failed
+            // connection read is an API error (#4575).
+            pairing.reason === 'not-linked'
+              ? pairingCopy.notLinked
+              : pairing.reason === 'catalog-missing'
+                ? pairingCopy.catalogMissing
+                : describeApiError(pairing.error, 'connections')
+          }
+        />
       </PageLayout>
     );
   }
@@ -457,15 +495,17 @@ export function ConnectionMappingsPage(): ReactElement {
     );
   }
 
-  // ── Ready: the pair is resolved and supported. Load the mapping data. ────
+  // ── Ready (or "No catalog"): load the mapping data. ─────────────────────
   //
   // Per-tab mapping data loads lazily (#1784 follow-up) and each panel renders
   // its own loading/error state via `dataError` (#1784 follow-up I2), so a
   // failure on one lazily-visited tab never tears down the pairing strip or the
   // other tabs. There is no full-page data gate here anymore.
 
-  const sourceInactive = pairing.source.status !== 'active';
-  const destinationInactive = pairing.destination.status !== 'active';
+  const source = pairing.source;
+  const destination = pairing.status === 'ready' ? pairing.destination : null;
+  const sourceInactive = source.status !== 'active';
+  const destinationInactive = destination !== null && destination.status !== 'active';
 
   const tabs: { id: TabId; label: string }[] = [
     ...(supportsOrderSource ? [{ id: 'fulfillment' as const, label: copy.tabs.fulfillment }] : []),
@@ -521,6 +561,7 @@ export function ConnectionMappingsPage(): ReactElement {
   ).length;
 
   const carriersReady =
+    destination !== null &&
     !optionsLoading &&
     carrierOptionsError === null &&
     !routingRulesQuery.isLoading &&
@@ -528,7 +569,7 @@ export function ConnectionMappingsPage(): ReactElement {
   // The fallback carrier id lives on the DESTINATION (PrestaShop) connection and
   // is applied by the destination adapter (#1784 follow-up I6) — never the
   // source marketplace config, which carries no `defaultCarrierId`.
-  const destinationConfig = pairing.destination.config as
+  const destinationConfig = destination?.config as
     | { defaultCarrierId?: unknown }
     | undefined;
   const carrierFallbackBanner = carriersReady
@@ -595,9 +636,25 @@ export function ConnectionMappingsPage(): ReactElement {
       backTo={backTo}
       eyebrow={copy.eyebrow}
       title={copy.title}
-      description={interpolate(copy.description, { source: sourceLabel, destination: destinationLabel })}
+      description={
+        destination
+          ? interpolate(copy.description, { source: sourceLabel, destination: destinationLabel })
+          : interpolate(copy.noCatalogue.description, { source: sourceLabel })
+      }
     >
       <MappingPairingBar pairing={pairing} />
+
+      {destination === null && (
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <Alert tone="info">
+            <span id={NO_CATALOGUE_NOTE_ID}>
+              {renderRich(copy.noCatalogue.unavailable, {
+                link: (chunk) => <Link to={`/connections/${source.id}/edit`}>{chunk}</Link>,
+              })}
+            </span>
+          </Alert>
+        </div>
+      )}
 
       {inactiveNote && (
         <div style={{ marginBottom: 'var(--space-4)' }}>
@@ -607,17 +664,25 @@ export function ConnectionMappingsPage(): ReactElement {
 
       <Tabs value={currentTab} onValueChange={handleTabChange} aria-label={copy.tabsLabel}>
         <TabsList>
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id}>
-              {tab.label}
-              {dirtyTabs.has(tab.id) && (
-                <>
-                  <span className="tabs__unsaved-dot" aria-hidden="true" />
-                  <span className="sr-only">{copy.tabUnsaved}</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
+          {tabs.map((tab) => {
+            const unavailable = destination === null && CATALOGUE_TABS.has(tab.id);
+            return (
+              <TabsTrigger
+                key={tab.id}
+                value={tab.id}
+                disabled={unavailable}
+                aria-describedby={unavailable ? NO_CATALOGUE_NOTE_ID : undefined}
+              >
+                {tab.label}
+                {dirtyTabs.has(tab.id) && (
+                  <>
+                    <span className="tabs__unsaved-dot" aria-hidden="true" />
+                    <span className="sr-only">{copy.tabUnsaved}</span>
+                  </>
+                )}
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
 
         {supportsOrderSource && (
@@ -629,84 +694,88 @@ export function ConnectionMappingsPage(): ReactElement {
           </TabsContent>
         )}
 
-        <TabsContent value="status">
-          <MappingPanel
-            title={copy.status.title}
-            mappingKind="status"
-            description={interpolate(copy.status.description, { source: sourceLabel, destination: destinationLabel })}
-            sourceLabel={interpolate(copy.status.columnLabel, { platform: sourceLabel })}
-            targetLabel={interpolate(copy.status.columnLabel, { platform: destinationLabel })}
-            sourceOptions={options.allegroOrderStatuses}
-            targetOptions={options.prestashopOrderStatuses}
-            savedRows={statusRows}
-            onSave={handleSaveStatus}
-            isSaving={upsertStatus.isPending}
-            saveError={upsertStatus.error}
-            optionsLoading={optionsLoading}
-            optionsError={statusOptionsError}
-            dataError={statusQuery.error ?? null}
-            onRetryData={() => void statusQuery.refetch()}
-            onDirtyChange={dirtyHandlers.status}
-            emptyStateMessage={copy.status.empty}
-          />
-        </TabsContent>
+        {destination !== null && (
+          <>
+            <TabsContent value="status">
+              <MappingPanel
+                title={copy.status.title}
+                mappingKind="status"
+                description={interpolate(copy.status.description, { source: sourceLabel, destination: destinationLabel })}
+                sourceLabel={interpolate(copy.status.columnLabel, { platform: sourceLabel })}
+                targetLabel={interpolate(copy.status.columnLabel, { platform: destinationLabel })}
+                sourceOptions={options.allegroOrderStatuses}
+                targetOptions={options.prestashopOrderStatuses}
+                savedRows={statusRows}
+                onSave={handleSaveStatus}
+                isSaving={upsertStatus.isPending}
+                saveError={upsertStatus.error}
+                optionsLoading={optionsLoading}
+                optionsError={statusOptionsError}
+                dataError={statusQuery.error ?? null}
+                onRetryData={() => void statusQuery.refetch()}
+                onDirtyChange={dirtyHandlers.status}
+                emptyStateMessage={copy.status.empty}
+              />
+            </TabsContent>
 
-        <TabsContent value="carriers">
-          {carrierFallbackBanner ? (
-            <Alert
-              tone={carrierFallbackBanner.tone}
-              className="mapping-panel__fallback-alert"
-            >
-              {carrierFallbackBanner.message}
-            </Alert>
-          ) : null}
-          <MappingPanel
-            title={copy.carriers.title}
-            mappingKind="carriers"
-            description={interpolate(copy.carriers.description, { source: sourceLabel, destination: destinationLabel })}
-            sourceLabel={interpolate(copy.carriers.sourceColumn, { platform: sourceLabel })}
-            targetLabel={interpolate(copy.carriers.targetColumn, { platform: destinationLabel })}
-            sourceOptions={options.allegroDeliveryMethods}
-            targetOptions={options.prestashopCarriers}
-            savedRows={carrierRows}
-            onSave={handleSaveCarriers}
-            isSaving={upsertCarrier.isPending}
-            saveError={upsertCarrier.error}
-            optionsLoading={optionsLoading}
-            optionsError={carrierOptionsError}
-            dataError={carrierQuery.error ?? null}
-            onRetryData={() => void carrierQuery.refetch()}
-            onDirtyChange={dirtyHandlers.carriers}
-            emptyStateMessage={copy.carriers.empty}
-            dynamicOptionSuffix={` - ${interpolate(copy.carriers.dynamicSuffix, { platform: sourceLabel })}`}
-            focusSourceValue={focusMethodId}
-            focusSourceName={focusMethodName}
-          />
-        </TabsContent>
+            <TabsContent value="carriers">
+              {carrierFallbackBanner ? (
+                <Alert
+                  tone={carrierFallbackBanner.tone}
+                  className="mapping-panel__fallback-alert"
+                >
+                  {carrierFallbackBanner.message}
+                </Alert>
+              ) : null}
+              <MappingPanel
+                title={copy.carriers.title}
+                mappingKind="carriers"
+                description={interpolate(copy.carriers.description, { source: sourceLabel, destination: destinationLabel })}
+                sourceLabel={interpolate(copy.carriers.sourceColumn, { platform: sourceLabel })}
+                targetLabel={interpolate(copy.carriers.targetColumn, { platform: destinationLabel })}
+                sourceOptions={options.allegroDeliveryMethods}
+                targetOptions={options.prestashopCarriers}
+                savedRows={carrierRows}
+                onSave={handleSaveCarriers}
+                isSaving={upsertCarrier.isPending}
+                saveError={upsertCarrier.error}
+                optionsLoading={optionsLoading}
+                optionsError={carrierOptionsError}
+                dataError={carrierQuery.error ?? null}
+                onRetryData={() => void carrierQuery.refetch()}
+                onDirtyChange={dirtyHandlers.carriers}
+                emptyStateMessage={copy.carriers.empty}
+                dynamicOptionSuffix={` - ${interpolate(copy.carriers.dynamicSuffix, { platform: sourceLabel })}`}
+                focusSourceValue={focusMethodId}
+                focusSourceName={focusMethodName}
+              />
+            </TabsContent>
 
-        <TabsContent value="payments">
-          <MappingPanel
-            title={copy.payments.title}
-            mappingKind="payments"
-            description={interpolate(copy.payments.description, { source: sourceLabel, destination: destinationLabel })}
-            sourceLabel={interpolate(copy.payments.sourceColumn, { platform: sourceLabel })}
-            targetLabel={interpolate(copy.payments.targetColumn, { platform: destinationLabel })}
-            sourceOptions={options.allegroPaymentProviders}
-            targetOptions={options.prestashopPaymentModules}
-            savedRows={paymentRows}
-            onSave={handleSavePayments}
-            isSaving={upsertPayment.isPending}
-            saveError={upsertPayment.error}
-            optionsLoading={optionsLoading}
-            optionsError={paymentOptionsError}
-            dataError={paymentQuery.error ?? null}
-            onRetryData={() => void paymentQuery.refetch()}
-            onDirtyChange={dirtyHandlers.payments}
-            emptyStateMessage={copy.payments.empty}
-          />
-        </TabsContent>
+            <TabsContent value="payments">
+              <MappingPanel
+                title={copy.payments.title}
+                mappingKind="payments"
+                description={interpolate(copy.payments.description, { source: sourceLabel, destination: destinationLabel })}
+                sourceLabel={interpolate(copy.payments.sourceColumn, { platform: sourceLabel })}
+                targetLabel={interpolate(copy.payments.targetColumn, { platform: destinationLabel })}
+                sourceOptions={options.allegroPaymentProviders}
+                targetOptions={options.prestashopPaymentModules}
+                savedRows={paymentRows}
+                onSave={handleSavePayments}
+                isSaving={upsertPayment.isPending}
+                saveError={upsertPayment.error}
+                optionsLoading={optionsLoading}
+                optionsError={paymentOptionsError}
+                dataError={paymentQuery.error ?? null}
+                onRetryData={() => void paymentQuery.refetch()}
+                onDirtyChange={dirtyHandlers.payments}
+                emptyStateMessage={copy.payments.empty}
+              />
+            </TabsContent>
+          </>
+        )}
 
-        {supportsOrderProcessor && (
+        {supportsOrderProcessor && destination !== null && (
           <TabsContent value="order-states">
             <MappingPanel
               title={copy.orderStates.title}
@@ -730,7 +799,7 @@ export function ConnectionMappingsPage(): ReactElement {
           </TabsContent>
         )}
 
-        {supportsAttributeRules && (
+        {supportsAttributeRules && destination !== null && (
           <TabsContent value="attribute-rules">
             <AttributeRulesPanel connectionId={connectionId} />
           </TabsContent>

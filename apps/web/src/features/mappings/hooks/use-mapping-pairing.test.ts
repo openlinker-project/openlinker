@@ -61,6 +61,30 @@ describe('resolveMappingPairing', () => {
     const unlinked = conn({ id: 'alg_2', platformType: 'allegro', config: {} });
     const result = resolveMappingPairing(unlinked, [unlinked, presta]);
     expect(result.status).toBe('error');
+    if (result.status === 'error') expect(result.reason).toBe('not-linked');
+  });
+
+  it('resolves a "No catalog" source without a catalog to no-catalogue (#4575)', () => {
+    const noCatalogue = conn({
+      id: 'alg_nc',
+      platformType: 'allegro',
+      config: { catalogueMode: 'none' },
+    });
+    const result = resolveMappingPairing(noCatalogue, [noCatalogue]);
+    expect(result).toEqual({ status: 'no-catalogue', source: noCatalogue });
+  });
+
+  it('still resolves a ready pair when a "No catalog" source keeps a linked catalog', () => {
+    const linked = conn({
+      id: 'alg_nl',
+      platformType: 'allegro',
+      config: { catalogueMode: 'none', masterCatalogConnectionId: 'ps_1' },
+    });
+    expect(resolveMappingPairing(linked, [linked, presta])).toEqual({
+      status: 'ready',
+      source: linked,
+      destination: presta,
+    });
   });
 
   it('errors when the paired master id resolves to no connection', () => {
@@ -71,6 +95,7 @@ describe('resolveMappingPairing', () => {
     });
     const result = resolveMappingPairing(dangling, [dangling]);
     expect(result.status).toBe('error');
+    if (result.status === 'error') expect(result.reason).toBe('catalog-missing');
   });
 
   it('returns no-source when opened from a master with nothing paired', () => {

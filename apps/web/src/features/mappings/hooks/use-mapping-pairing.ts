@@ -14,7 +14,12 @@
  * @module apps/web/src/features/mappings/hooks
  */
 
-import { useConnectionQuery, useConnectionsQuery, type Connection } from '../../connections';
+import {
+  readCatalogueMode,
+  useConnectionQuery,
+  useConnectionsQuery,
+  type Connection,
+} from '../../connections';
 import { isSupportedSourcePlatform } from '../lib/supported-source-platforms';
 import type { MappingPairing } from './use-mapping-pairing.types';
 import { getMessages } from '../../../shared/i18n';
@@ -48,8 +53,13 @@ export function resolveMappingPairing(
       return { status: 'unsupported', source: urlConnection, destination };
     }
     if (!masterId) {
+      // "No catalog" is the operator's choice, not a broken link (#4575).
+      if (readCatalogueMode(urlConnection.config) === 'none') {
+        return { status: 'no-catalogue', source: urlConnection };
+      }
       return {
         status: 'error',
+        reason: 'not-linked',
         error: new Error(getMessages('mappings').useMappingPairing.notLinked),
       };
     }
@@ -57,6 +67,7 @@ export function resolveMappingPairing(
     if (!destination) {
       return {
         status: 'error',
+        reason: 'catalog-missing',
         error: new Error(getMessages('mappings').useMappingPairing.catalogMissing),
       };
     }

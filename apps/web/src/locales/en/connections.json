@@ -545,6 +545,10 @@
       "message": "Fetching configured mappings for this connection.",
       "title": "Loading mappings"
     },
+    "noCatalogue": {
+      "description": "Configure how {source} orders are shipped and how delivery reads on sales documents.",
+      "unavailable": "This connection works without a product catalog, so order statuses, carriers, payments and attribute rules have nothing to map to. <link>Link a catalog</link> to use them."
+    },
     "noSource": {
       "description": "No supported marketplace is paired with {name} yet.",
       "goToConnections": "Go to connections",

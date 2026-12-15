@@ -160,6 +160,8 @@
     "candidateDisabled": "{name} ({platform}) - wyłączone",
     "configure": "Konfiguruj",
     "groupLabel": "Powiązanie połączeń",
+    "noCatalogue": "Bez katalogu",
+    "noCatalogueMeta": "Ustawione do pracy bez katalogu produktów. <link>Zmień to</link>",
     "noSource": "Brak powiązanego marketplace",
     "noSourceMeta": "Powiązanie ustawia się w połączeniu z marketplace.",
     "notLinked": "Niepowiązane",
