@@ -22,7 +22,6 @@ import {
 } from '../../connections';
 import { isSupportedSourcePlatform } from '../lib/supported-source-platforms';
 import type { MappingPairing } from './use-mapping-pairing.types';
-import { getMessages } from '../../../shared/i18n';
 
 /** Read the single pairing key off a connection's `config`; empty/non-string -> undefined. */
 function readMasterCatalogConnectionId(connection: Connection): string | undefined {
@@ -57,19 +56,11 @@ export function resolveMappingPairing(
       if (readCatalogueMode(urlConnection.config) === 'none') {
         return { status: 'no-catalogue', source: urlConnection };
       }
-      return {
-        status: 'error',
-        reason: 'not-linked',
-        error: new Error(getMessages('mappings').useMappingPairing.notLinked),
-      };
+      return { status: 'error', reason: 'not-linked' };
     }
     const destination = allConnections.find((c) => c.id === masterId);
     if (!destination) {
-      return {
-        status: 'error',
-        reason: 'catalog-missing',
-        error: new Error(getMessages('mappings').useMappingPairing.catalogMissing),
-      };
+      return { status: 'error', reason: 'catalog-missing' };
     }
     return { status: 'ready', source: urlConnection, destination };
   }
@@ -105,7 +96,7 @@ export function useMappingPairing(connectionId: string): MappingPairing {
 
   const queryError = urlConnectionQuery.error ?? connectionsQuery.error;
   if (queryError) {
-    return { status: 'error', error: queryError };
+    return { status: 'error', reason: 'read-failed', error: queryError };
   }
 
   if (!urlConnectionQuery.data || !connectionsQuery.data) {

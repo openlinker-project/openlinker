@@ -13,16 +13,17 @@
 import type { Connection } from '../../connections';
 
 /** Why the pairing rule refused a source connection (#4575). */
-export type MappingPairingErrorReason = 'not-linked' | 'catalog-missing';
+export type MappingPairingRefusalReason = 'not-linked' | 'catalog-missing';
 
 export type MappingPairing =
   | { status: 'loading' }
+  /** A connection read failed. `error` is the API error. */
+  | { status: 'error'; reason: 'read-failed'; error: Error }
   /**
-   * The pair cannot be resolved. `reason` is set when the pairing rule itself
-   * refused (#4575): the page reads its own copy for it, because `error` is not
-   * an API error and would read as untranslated server text.
+   * The pairing rule refused the source (#4575). The page has its own copy for
+   * each reason, because there is no API error to describe.
    */
-  | { status: 'error'; error: Error; reason?: MappingPairingErrorReason }
+  | { status: 'error'; reason: MappingPairingRefusalReason }
   /** Source platform is not in the FE supported-pairs allowlist. */
   | { status: 'unsupported'; source: Connection; destination: Connection | null }
   /** Opened from a master shop that has no paired source connection. */

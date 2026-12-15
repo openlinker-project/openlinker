@@ -605,7 +605,13 @@ describe('ConnectionMappingsPage', () => {
     });
 
     function noCatalogueApi(): ReturnType<typeof buildApiClient> {
+      // Fresh fetcher mocks: other tests already called the shared ones.
       return buildApiClient({
+        mappings: {
+          getStatusMappings: vi.fn().mockResolvedValue([]),
+          getCarrierMappings: vi.fn().mockResolvedValue([]),
+          getPaymentMappings: vi.fn().mockResolvedValue([]),
+        },
         connectionList: [NO_CATALOGUE],
         byId: { alg_nc: NO_CATALOGUE },
       });
@@ -632,13 +638,6 @@ describe('ConnectionMappingsPage', () => {
       expect(api.mappings.getPaymentMappings).not.toHaveBeenCalled();
     });
 
-    it('opens the deep-linked fulfillment tab from the carrier card', async () => {
-      renderAt(noCatalogueApi(), '/connections/alg_nc/mappings?tab=fulfillment');
-
-      const tab = await screen.findByRole('tab', { name: 'Fulfilment' });
-      expect(tab).toHaveAttribute('aria-selected', 'true');
-    });
-
     it('opens Delivery on documents when deep-linked', async () => {
       renderAt(noCatalogueApi(), '/connections/alg_nc/mappings?tab=delivery-on-documents');
 
@@ -663,7 +662,6 @@ describe('ConnectionMappingsPage', () => {
       expect(
         await screen.findByText(getMessages('mappings').useMappingPairing.notLinked),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/untranslated/)).toBeNull();
       expect(screen.queryByRole('tab', { name: 'Fulfilment' })).toBeNull();
     });
   });

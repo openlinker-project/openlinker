@@ -405,13 +405,14 @@ export function ConnectionMappingsPage(): ReactElement {
         <ErrorState
           title={copy.error.title}
           message={
-            // The pairing rule's own refusal has its own copy; only a failed
-            // connection read is an API error (#4575).
-            pairing.reason === 'not-linked'
-              ? pairingCopy.notLinked
-              : pairing.reason === 'catalog-missing'
-                ? pairingCopy.catalogMissing
-                : describeApiError(pairing.error, 'connections')
+            // Only a failed connection read is an API error; a refusal of the
+            // pairing rule has its own copy (#4575).
+            pairing.reason === 'read-failed'
+              ? describeApiError(pairing.error, 'connections')
+              : {
+                  'not-linked': pairingCopy.notLinked,
+                  'catalog-missing': pairingCopy.catalogMissing,
+                }[pairing.reason]
           }
         />
       </PageLayout>

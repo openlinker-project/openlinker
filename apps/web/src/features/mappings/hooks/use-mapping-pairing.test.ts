@@ -60,8 +60,7 @@ describe('resolveMappingPairing', () => {
   it('errors when a supported source has no catalog pairing key', () => {
     const unlinked = conn({ id: 'alg_2', platformType: 'allegro', config: {} });
     const result = resolveMappingPairing(unlinked, [unlinked, presta]);
-    expect(result.status).toBe('error');
-    if (result.status === 'error') expect(result.reason).toBe('not-linked');
+    expect(result).toEqual({ status: 'error', reason: 'not-linked' });
   });
 
   it('resolves a "No catalog" source without a catalog to no-catalogue (#4575)', () => {
@@ -94,8 +93,7 @@ describe('resolveMappingPairing', () => {
       config: { masterCatalogConnectionId: 'missing' },
     });
     const result = resolveMappingPairing(dangling, [dangling]);
-    expect(result.status).toBe('error');
-    if (result.status === 'error') expect(result.reason).toBe('catalog-missing');
+    expect(result).toEqual({ status: 'error', reason: 'catalog-missing' });
   });
 
   it('returns no-source when opened from a master with nothing paired', () => {
