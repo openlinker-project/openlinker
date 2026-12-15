@@ -117,6 +117,41 @@ describe('OrderPeekDetail', () => {
     expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
   });
 
+  it('should mark a line with no catalogue product, request no image for it and keep it inert (#4579)', async () => {
+    const onOpenProduct = vi.fn();
+    const noCatalogueOrder: OrderRecord = {
+      ...order,
+      orderSnapshot: {
+        ...order.orderSnapshot,
+        items: [
+          {
+            id: 'u1',
+            quantity: 1,
+            price: 30,
+            name: 'Ceramic pot',
+            sku: '17650012345',
+            productId: 'unmatched:conn_allegro_1:17650012345',
+            imageUrl: 'https://a.allegroimg.com/original/pot.jpg',
+          },
+        ],
+      },
+    };
+    const { container } = renderWithProviders(
+      <OrderPeekDetail order={noCatalogueOrder} thumbLabel="A" onOpenProduct={onOpenProduct} />,
+      { apiClient: createMockApiClient() }
+    );
+
+    const row = screen.getByText('Ceramic pot').closest('tr') as HTMLElement;
+    expect(within(row).getByText('Not in catalogue')).toBeInTheDocument();
+    expect(within(row).queryByText('Not linked to a catalogue product yet')).toBeNull();
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(within(row).getByText('A')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText('Ceramic pot'));
+    expect(onOpenProduct).not.toHaveBeenCalled();
+  });
+
   it('should total each line from its quantity and price', () => {
     renderDetail();
     const row = screen.getByText('Mapped Mug').closest('tr') as HTMLElement;

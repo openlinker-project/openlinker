@@ -8,13 +8,14 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { DataTable, ProductThumbnail } from '@openlinker/ui';
+import { DataTable, ProductThumbnail, StatusBadge } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { productImageProxyPath, VariantThumbnail } from '../../products';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import type { OrderBundleComponent } from '../api/orders.types';
 import { GiftLineTag, OrderGiftAttention } from '../../gifts';
 import { useOrderQuery } from '../hooks/use-order-query';
+import { isUnmatchedProductId } from '../lib/unmatched-product-id';
 import { useMessages as useBundleMessages } from '../../../shared/i18n';
 
 type ParsedItem = ReturnType<typeof parseOrderSnapshot>['items'][number];
@@ -42,7 +43,9 @@ export interface OrderPeekDetailProps {
 }
 
 export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekDetailProps): ReactElement {
-  const COPY = useMessages('orders').peek;
+  const ordersCopy = useMessages('orders');
+  const COPY = ordersCopy.peek;
+  const notInCatalogue = ordersCopy.orderLineItems.notInCatalogue;
   const parsed = parseOrderSnapshot(order.orderSnapshot);
   const { locale } = useLocale();
   const currency = parsed.totals?.currency;
@@ -64,6 +67,11 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
     ),
   ]);
 
+  // A line from a connection with no catalogue (#4280) carries a synthetic
+  // `unmatched:` id that names no product, so it is never opened or proxied.
+  const openableProductId = (item: ParsedItem): string | null =>
+    item.productId && !isUnmatchedProductId(item.productId) ? item.productId : null;
+
   const itemColumns: DataTableColumn<PeekRow>[] = [
     {
       id: 'product',
@@ -81,17 +89,19 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
         }
         const item = row.item;
         const name = item.name ?? item.sku ?? item.id;
+        const unmatched = isUnmatchedProductId(item.productId);
+        const productId = openableProductId(item);
         return (
           <span className="order-peek-items__product">
-            {item.productId ? (
+            {productId ? (
               // Through the API's image proxy: the order's own image url is
               // the channel's, and a catalogue url can be an internal host.
               <VariantThumbnail
-                src={productImageProxyPath(item.productId)}
+                src={productImageProxyPath(productId)}
                 name={name}
                 size="sm"
               />
-            ) : item.imageUrl ? (
+            ) : item.imageUrl && !unmatched ? (
               <ProductThumbnail name={name} src={item.imageUrl} size="sm" />
             ) : (
               <span className="peek-panel__thumb" aria-hidden="true">
@@ -103,7 +113,15 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
                 {name}
               </span>
               {item.sku ? <span className="mono-text text-muted">{item.sku}</span> : null}
-              {item.productId ? null : <span className="peek-panel__item-unmapped">{COPY.itemUnmapped}</span>}
+              {unmatched ? (
+                <span className="order-line-item__catalogue-note" title={notInCatalogue.hint}>
+                  <StatusBadge tone="neutral" compact>
+                    {notInCatalogue.label}
+                  </StatusBadge>
+                </span>
+              ) : item.productId ? null : (
+                <span className="peek-panel__item-unmapped">{COPY.itemUnmapped}</span>
+              )}
               {bundleLineIds.has(item.id) ? <span className="bundle-chip">{bundleCopy.order.bundleMark}</span> : null}
               {item.gift ? (
                 <GiftLineTag lineKey={item.sku ?? item.id} gift={item.gift} currency={parsed.totals?.currency} />
@@ -138,7 +156,7 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
       // The keyboard way in: the row click is mouse-only, this is a real button.
       cell: (row) => {
         if (row.kind === 'component') return null;
-        const productId = row.item.productId;
+        const productId = openableProductId(row.item);
         if (!productId || !onOpenProduct) return null;
         return (
           <button
@@ -189,12 +207,14 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
             // A mapped line opens its product's peek on top of this one; an
             // unmapped one has no product to open, so it does nothing and says so.
             onRowClick={(row) => {
-              if (row.kind === 'item' && row.item.productId && onOpenProduct) onOpenProduct(row.item.productId);
+              if (row.kind !== 'item' || !onOpenProduct) return;
+              const productId = openableProductId(row.item);
+              if (productId) onOpenProduct(productId);
             }}
             rowClassName={(row) =>
               row.kind === 'component'
                 ? 'order-peek-items__row--component'
-                : row.item.productId && onOpenProduct
+                : openableProductId(row.item) && onOpenProduct
                   ? 'order-peek-items__row--open'
                   : 'order-peek-items__row--static'
             }
