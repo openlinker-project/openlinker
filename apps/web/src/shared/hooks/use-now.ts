@@ -5,7 +5,7 @@
  * warehouse screen keeps its "by 09:12", its sales cut-off and its day moving
  * instead of freezing at the moment it mounted.
  *
- * @module pages/start
+ * @module shared/hooks
  */
 import { useEffect, useState } from 'react';
 

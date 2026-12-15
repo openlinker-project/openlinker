@@ -10,6 +10,7 @@
  */
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type UseMutationResult,
@@ -44,6 +45,37 @@ export function useCourierPickupsQuery(connectionId: string, since: string): Use
   return useQuery({
     queryKey: shipmentsQueryKeys.courierPickups(connectionId, since),
     queryFn: () => apiClient.shipments.listPickups(connectionId, since),
+  });
+}
+
+/**
+ * The pickups of several connections at once, for the page's day summary. Same
+ * keys as `useCourierPickupsQuery`, so the cards and the summary share one cache.
+ */
+export function useCourierPickupsQueries(
+  connectionIds: readonly string[],
+  since: string
+): UseQueryResult<CourierPickup[]>[] {
+  const apiClient = useApiClient();
+  return useQueries({
+    queries: connectionIds.map((id) => ({
+      queryKey: shipmentsQueryKeys.courierPickups(id, since),
+      queryFn: () => apiClient.shipments.listPickups(id, since),
+    })),
+  });
+}
+
+/** Capabilities of several cards at once; same keys as `useCourierPickupCapabilitiesQuery`. */
+export function useCourierPickupCapabilitiesQueries(
+  cards: readonly { connectionId: string; carrier: string | null }[]
+): UseQueryResult<CourierPickupCapabilities>[] {
+  const apiClient = useApiClient();
+  return useQueries({
+    queries: cards.map((c) => ({
+      queryKey: shipmentsQueryKeys.courierPickupCapabilities(c.connectionId, c.carrier),
+      queryFn: () => apiClient.shipments.pickupCapabilities(c.connectionId, c.carrier),
+      staleTime: 5 * 60_000,
+    })),
   });
 }
 

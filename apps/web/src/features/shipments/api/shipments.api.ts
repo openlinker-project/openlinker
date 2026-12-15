@@ -88,7 +88,7 @@ export interface ShipmentsApi {
 
   /** `GET /courier-handovers` (#831) - a carrier account's handovers since
    *  `since` (server default: the last 24 hours), newest first. */
-  listHandovers: (connectionId: string, since?: string) => Promise<CourierHandover[]>;
+  listHandovers: (connectionId: string, since?: string, until?: string) => Promise<CourierHandover[]>;
 
   /** `GET /courier-handovers/:id/protocol` (#831) - the stored protocol bytes. */
   downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
@@ -209,9 +209,10 @@ export function createShipmentsApi(
         body: JSON.stringify(input),
       });
     },
-    listHandovers(connectionId, since): Promise<CourierHandover[]> {
+    listHandovers(connectionId, since, until): Promise<CourierHandover[]> {
       const params = new URLSearchParams({ connectionId });
       if (since) params.set('since', since);
+      if (until) params.set('until', until);
       return request<CourierHandover[]>(`/courier-handovers?${params.toString()}`);
     },
     downloadHandoverProtocol(handoverId): Promise<Blob> {

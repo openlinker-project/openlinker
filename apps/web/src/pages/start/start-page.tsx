@@ -28,7 +28,7 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18
 import { capitalize, localDay, localWeekStart, START_REFRESH_MS } from './start-page.lib';
 import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
 import { AutomationsTile, CatalogTile, ConnectionsTile, SalesTile } from './start-tiles';
-import { useNow } from './use-now';
+import { useNow } from '../../shared/hooks/use-now';
 import './start-page.css';
 
 export function StartPage(): ReactElement {

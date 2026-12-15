@@ -104,9 +104,12 @@ function handed(
   };
 }
 
+/** The card's handover button; its label ends with the count of waiting parcels. */
+const HAND_OVER = /^Courier is here, hand over \(\d+\)$/;
+
 /** Opens the card's handover panel, ticks the given parcels and hands them over. */
 async function handOverFrom(card: HTMLElement, orders: string[], submit: string): Promise<void> {
-  fireEvent.click(within(card).getByRole('button', { name: 'Courier is here, hand over' }));
+  fireEvent.click(within(card).getByRole('button', { name: HAND_OVER }));
   const panel = await screen.findByRole('dialog');
   for (const order of orders) {
     fireEvent.click(within(panel).getByRole('checkbox', { name: `Parcel ${order}` }));
@@ -126,9 +129,10 @@ describe('CourierHandoverPage', () => {
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
     expect(screen.getByRole('region', { name: 'InPost, Allegro shop' })).toBeInTheDocument();
-    expect(within(card).getByText('Pickup')).toBeInTheDocument();
-    expect(within(card).getByText('Handover')).toBeInTheDocument();
-    expect(within(card).getByText('Protocol')).toBeInTheDocument();
+    const steps = within(card).getByRole('list', { name: 'Pickup progress' });
+    expect(within(steps).getByText('Pickup')).toBeInTheDocument();
+    expect(within(steps).getByText('Handover')).toBeInTheDocument();
+    expect(within(steps).getByText('Protocol')).toBeInTheDocument();
   });
 
   it('should start with nothing ticked and hand over only what the operator ticks', async () => {
@@ -136,7 +140,7 @@ describe('CourierHandoverPage', () => {
     renderPage({ handOver, downloadHandoverProtocol: stubDownload() });
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    fireEvent.click(within(card).getByRole('button', { name: 'Courier is here, hand over' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Courier is here, hand over (2)' }));
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByRole('button', { name: 'Tick the parcels' })).toBeDisabled();
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Parcel #a' }));
@@ -152,7 +156,7 @@ describe('CourierHandoverPage', () => {
     renderPage({});
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    fireEvent.click(within(card).getByRole('button', { name: 'Courier is here, hand over' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Courier is here, hand over (2)' }));
     const panel = await screen.findByRole('dialog');
     const scan = within(panel).getByRole('textbox', { name: 'Waybill or order number' });
     fireEvent.change(scan, { target: { value: 'WB-b' } });
@@ -162,7 +166,7 @@ describe('CourierHandoverPage', () => {
     fireEvent.change(scan, { target: { value: 'WB-zzz' } });
     fireEvent.submit(scan);
     expect(
-      await within(panel).findByText('No such parcel on this card: WB-zzz')
+      await within(panel).findByText('This parcel is not on the pickup list: WB-zzz')
     ).toBeInTheDocument();
   });
 
@@ -226,9 +230,12 @@ describe('CourierHandoverPage', () => {
     const card = await screen.findByRole('region', { name: 'InPost, Allegro shop' });
     const dropOff = await within(card).findByTestId('handover-dropoff');
     expect(dropOff).toHaveTextContent('You put 1 parcel in a locker yourself. No courier comes for it.');
-    expect(within(card).queryByText('Pickup'), 'no courier steps for a locker-only card').toBeNull();
+    expect(
+      within(card).queryByRole('list', { name: 'Pickup progress' }),
+      'no courier steps for a locker-only card'
+    ).toBeNull();
 
-    fireEvent.click(within(dropOff).getByRole('button', { name: 'Mark as sent' }));
+    fireEvent.click(within(dropOff).getByRole('button', { name: 'Mark as sent (1)' }));
     const panel = await screen.findByRole('dialog', { name: 'Dropped off at the locker' });
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Parcel #d' }));
     fireEvent.click(within(panel).getByRole('button', { name: 'Mark 1 parcel as sent' }));
@@ -245,8 +252,8 @@ describe('CourierHandoverPage', () => {
     });
 
     const today = await screen.findByRole('region', { name: 'Handed over today' });
-    expect(await within(today).findByText('protocol on the shipment day')).toBeInTheDocument();
-    fireEvent.click(within(today).getByRole('button', { name: 'Download protocol again' }));
+    expect(await within(today).findByText('Protocol not ready yet')).toBeInTheDocument();
+    fireEvent.click(within(today).getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('ho-1'));
   });
 
@@ -314,7 +321,7 @@ describe('CourierHandoverPage', () => {
     renderPage({}, { readOnly: true });
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    expect(within(card).getByRole('button', { name: 'Courier is here, hand over' })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Courier is here, hand over (2)' })).toBeDisabled();
   });
 
   it('should say there is nothing to hand over when no parcel waits', async () => {

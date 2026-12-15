@@ -25,8 +25,37 @@
     "effect": "The label will be voided with {carrier}. This cannot be undone - to ship this order again you'll need to generate a new label."
   },
   "courierHandover": {
+    "atDoor": {
+      "label": "Courier today"
+    },
     "carrierUnknown": "Carrier not known yet",
-    "description": "Parcels with a courier label the courier has not taken yet. Book a pickup, and when the courier comes, confirm the handover.",
+    "daySummary": {
+      "attention": "Needs attention",
+      "attentionPickups": {
+        "few": "{n} pickup problems",
+        "many": "{n} pickup problems",
+        "one": "{n} pickup problem",
+        "other": "{n} pickup problems"
+      },
+      "attentionStale": {
+        "few": "{n} parcels from before today",
+        "many": "{n} parcels from before today",
+        "one": "{n} parcel from before today",
+        "other": "{n} parcels from before today"
+      },
+      "dropOff": "To a locker",
+      "dropOffHint": "You drop these off yourself.",
+      "next": "Next courier",
+      "nextNoWindow": "the carrier sets the time",
+      "nextNone": "Not booked",
+      "nextNoneHint": "Book a pickup on the carrier card.",
+      "nextWhen": "{carrier}, {day}",
+      "unknown": "Not known",
+      "waiting": "Waiting for a courier",
+      "waitingAllBooked": "{kg}, all with a booked pickup",
+      "waitingNotBooked": "{kg}, without a booked pickup: {n}"
+    },
+    "descriptionToday": "Today is {date}. Book a courier, and when it arrives, confirm the handover.",
     "done": {
       "badge": "Handed over",
       "badgeNothing": "Not handed over",
@@ -47,7 +76,9 @@
       "skipped": "Some selected parcels were skipped:"
     },
     "dropOff": {
+      "listTitle": "Parcels to drop off",
       "open": "Mark as sent",
+      "openCount": "Mark as sent ({n})",
       "text": {
         "few": "You put {n} parcels in a locker yourself. No courier comes for them.",
         "many": "You put {n} parcels in a locker yourself. No courier comes for them.",
@@ -74,7 +105,9 @@
     "failedTitle": "Unable to hand the parcels over",
     "handover": {
       "allDone": "Every parcel from this card is handed over.",
+      "none": "Nothing is waiting to be handed over.",
       "open": "Courier is here, hand over",
+      "openCount": "Courier is here, hand over ({n})",
       "waiting": {
         "few": "{n} parcels wait for the courier.",
         "many": "{n} parcels wait for the courier.",
@@ -82,34 +115,54 @@
         "other": "{n} parcels wait for the courier."
       }
     },
-    "labelFrom": "from {date}",
-    "labelYesterday": "from yesterday",
     "loadError": "Unable to load parcels",
     "manifest": {
+      "age": "Waiting",
+      "ageDays": {
+        "few": "{n} days",
+        "many": "{n} days",
+        "one": "{n} day",
+        "other": "{n} days"
+      },
+      "ageToday": "today",
+      "ageYesterday": "since yesterday",
       "cod": "Cash on delivery",
+      "copyWaybill": "Copy tracking number",
+      "gabaryt": "size {size}",
+      "groupCovered": "In the pickup {when} ({n})",
+      "groupUncovered": "Without a pickup ({n})",
+      "labelFrom": "Label from {date}",
       "noCod": "no cash on delivery",
+      "noCodAll": "no cash on delivery",
       "noWaybill": "no tracking number",
       "noWeight": "no weight",
-      "notInPickup": "not in the pickup",
       "order": "Order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
+      "printLabel": "Label",
       "selectAll": "Select all",
       "total": "Total {parcels}",
+      "track": "Track",
       "unweighed": "{n} without weight",
       "waybill": "Tracking number",
       "weight": "Weight"
     },
     "panel": {
+      "allDone": "All {n} ready",
+      "cameraKeepScanning": "Scan the next parcel. The camera stays on until you close it.",
+      "cameraScan": "Scan with camera",
       "cancel": "Cancel",
       "clearAll": "Untick all",
-      "counter": "Ticked: {n} of {of}",
+      "counterLabel": "parcels ticked",
       "description": "Tick the parcels the courier takes. Unticked parcels stay for the next pickup.",
+      "scanAdded": "Added: order {order}",
+      "scanAlready": "This parcel is already ticked",
+      "scanForeign": "This is a {carrier} parcel. Put it aside for the {carrier} pickup.",
       "scanHint": "Scan the label barcode or type a number and press Enter.",
       "scanLabel": "Waybill or order number",
-      "scanNotFound": "No such parcel on this card: {code}",
+      "scanNotFound": "This parcel is not on the pickup list: {code}",
       "selectAll": "Tick all ({n})",
       "stays": "Stays",
       "submit": {
@@ -126,7 +179,7 @@
     "pickup": {
       "action": {
         "abandon": "Abandon",
-        "cancel": "Cancel the courier",
+        "cancel": "Cancel the pickup",
         "missed": "The courier did not come",
         "rebook": "Book again",
         "refresh": "Check now",
@@ -138,6 +191,24 @@
       "cancelAtCarrier": "The carrier accepted the booking. Only the carrier panel can call it off now.",
       "cannotBook": "Book the pickup in the carrier's panel.",
       "carrierDetails": "Details from the carrier",
+      "confirm": {
+        "abandon": {
+          "confirm": "Abandon the booking",
+          "description": "We do not know whether {carrier} got the booking, so the courier may come anyway. The parcels go back to the list without a pickup.",
+          "title": "Abandon the booking?"
+        },
+        "cancel": {
+          "confirm": "Cancel the pickup",
+          "description": "{carrier} will not come ({when}). The parcels go back to the list without a pickup.",
+          "title": "Cancel the courier pickup?"
+        },
+        "keep": "Keep it",
+        "missed": {
+          "confirm": "Yes, it did not come",
+          "description": "We record that {carrier} did not come ({when}). The parcels go back to the list and you book a new pickup.",
+          "title": "The courier did not come?"
+        }
+      },
       "confirmed": "Booked",
       "covers": "The pickup covers {n} of {of} parcels.",
       "failed": "No answer",
@@ -183,6 +254,18 @@
       "refusedText": "The carrier gave no reason.",
       "requested": "Waiting for the carrier",
       "requestedWhen": "Booking for {when}.",
+      "ticket": {
+        "booked": "Booked {when}",
+        "copyReference": "Copy booking number",
+        "hours": "{h} h",
+        "hoursMinutes": "{h} h {m} min",
+        "in": "in {duration}",
+        "minutes": "{m} min",
+        "now": "The courier may come now, until {to}",
+        "reference": "Booking no.",
+        "refusedBy": "{carrier} refused the booking",
+        "waitingAnswer": "Waiting for the carrier to confirm."
+      },
       "timeOver": "The pickup time has passed and the parcels are still waiting."
     },
     "protocol": {
@@ -206,6 +289,7 @@
     "refusedTitle": "The carrier did not issue the protocol",
     "steps": {
       "handover": "Handover",
+      "label": "Pickup progress",
       "pickup": "Pickup",
       "protocol": "Protocol"
     },
@@ -218,14 +302,47 @@
     },
     "title": "Courier pickup",
     "today": {
+      "carrierNoProtocol": "This carrier issues no protocol",
+      "checkAgain": "Check again",
+      "empty": {
+        "today": "Nothing handed over yet today.",
+        "week": "Nothing handed over in the last 7 days.",
+        "yesterday": "Nothing was handed over that day."
+      },
+      "handovers": {
+        "one": "{n} handover",
+        "other": "{n} handovers"
+      },
+      "lastAt": "last {time}",
+      "loadError": "Could not load handovers: {names}.",
+      "loading": "Loading handovers...",
       "noProtocol": "no protocol",
+      "noTracking": "no number",
+      "orderLink": "Order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
-      "protocolFailed": "no protocol yet",
-      "protocolLater": "protocol on the shipment day",
-      "title": "Handed over today"
+      "protocolFailed": "The carrier issued no protocol",
+      "protocolLater": "Protocol not ready yet",
+      "range": {
+        "label": "Date range",
+        "today": "Today",
+        "week": "7 days",
+        "yesterday": "Yesterday"
+      },
+      "summary": {
+        "today": "Today: {parcels}, {handovers}",
+        "week": "7 days: {parcels}, {handovers}",
+        "yesterday": "Yesterday: {parcels}, {handovers}"
+      },
+      "title": {
+        "today": "Handed over today",
+        "week": "Handed over in the last 7 days",
+        "yesterday": "Handed over yesterday"
+      },
+      "trackingNumber": "Tracking number",
+      "tryAgain": "Try again"
     },
     "truncated": "Showing the first {n} of {total} parcels. Hand them over to see the rest.",
     "unchanged": "Nothing changed, the parcels are still waiting. Fix the selection and try again.",

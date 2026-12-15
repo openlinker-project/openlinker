@@ -43,7 +43,6 @@ export function useCourierHandoverMutation(): UseMutationResult<
   });
 }
 
-/** Each connection's handovers since a moment, one query per connection. */
 /** Ask the carrier again for a handover's missing protocol; refreshes the handover lists. */
 export function useRetryHandoverProtocolMutation(): UseMutationResult<
   CourierHandover,
@@ -60,25 +59,19 @@ export function useRetryHandoverProtocolMutation(): UseMutationResult<
   });
 }
 
+/** Each connection's handovers in `[since, until)`, one query per connection; no `until` = up to now. */
 export function useCourierHandoversQueries(
   connectionIds: readonly string[],
-  since: string
+  since: string,
+  until?: string
 ): UseQueryResult<CourierHandover[]>[] {
   const apiClient = useApiClient();
   return useQueries({
-    queries: connectionIds.map((id) => courierHandoversQueryOptions(id, since, apiClient)),
+    queries: connectionIds.map((connectionId) => ({
+      queryKey: shipmentsQueryKeys.courierHandovers(connectionId, since, until),
+      queryFn: () => apiClient.shipments.listHandovers(connectionId, since, until),
+    })),
   });
-}
-
-function courierHandoversQueryOptions(
-  connectionId: string,
-  since: string,
-  apiClient: ReturnType<typeof useApiClient>
-): { queryKey: readonly unknown[]; queryFn: () => Promise<CourierHandover[]> } {
-  return {
-    queryKey: shipmentsQueryKeys.courierHandovers(connectionId, since),
-    queryFn: () => apiClient.shipments.listHandovers(connectionId, since),
-  };
 }
 
 interface UseHandoverProtocolDownload {

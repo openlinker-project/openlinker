@@ -218,7 +218,7 @@ describe('CourierHandoverPage courier pickup', () => {
 
     const line = await pickupLine();
     expect(await within(line).findByText('Waiting for the carrier')).toBeInTheDocument();
-    expect(within(line).getByRole('button', { name: 'Cancel the courier' })).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: 'Cancel the pickup' })).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Check now' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'refresh'));
   });
@@ -236,9 +236,10 @@ describe('CourierHandoverPage courier pickup', () => {
     const line = await pickupLine();
     expect(await within(line).findByText('Booked')).toBeInTheDocument();
     expect(line).toHaveTextContent('12:00-16:00');
-    expect(line).toHaveTextContent('booking 4471882');
+    expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent('Booking no.');
+    expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent('4471882');
     expect(
-      within(line).queryByRole('button', { name: 'Cancel the courier' })
+      within(line).queryByRole('button', { name: 'Cancel the pickup' })
     ).not.toBeInTheDocument();
   });
 
@@ -252,7 +253,7 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(
       await within(line).findByText('The carrier accepted the booking. Only the carrier panel can call it off now.')
     ).toBeInTheDocument();
-    expect(within(line).queryByRole('button', { name: 'Cancel the courier' })).not.toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Cancel the pickup' })).not.toBeInTheDocument();
   });
 
   it('should show the carrier refusal and book again from it', async () => {
@@ -285,6 +286,9 @@ describe('CourierHandoverPage courier pickup', () => {
     fireEvent.click(within(line).getByRole('button', { name: 'Send again' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'retry'));
     fireEvent.click(within(line).getByRole('button', { name: 'Abandon' }));
+    expect(pickupAction).not.toHaveBeenCalledWith('pk-1', 'cancel');
+    const confirm = await screen.findByRole('dialog', { name: 'Abandon the booking?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Abandon the booking' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'cancel'));
   });
 
@@ -332,7 +336,7 @@ describe('CourierHandoverPage courier pickup', () => {
 
     const line = await pickupLine();
     expect(await within(line).findByText('The pickup covers 1 of 2 parcels.')).toBeInTheDocument();
-    expect(within(line).getByText('not in the pickup')).toBeInTheDocument();
+    expect(within(line).getByText('Without a pickup (1)')).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Book a pickup for the rest (1)' }));
     const panel = await screen.findByRole('dialog');
     fireEvent.click(within(panel).getByRole('button', { name: 'Book a pickup' }));
@@ -364,6 +368,9 @@ describe('CourierHandoverPage courier pickup', () => {
       await within(line).findByText('The pickup time has passed and the parcels are still waiting.')
     ).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'The courier did not come' }));
+    expect(pickupAction).not.toHaveBeenCalled();
+    const confirm = await screen.findByRole('dialog', { name: 'The courier did not come?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Yes, it did not come' }));
 
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'missed'));
   });

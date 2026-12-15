@@ -13,8 +13,10 @@ import { AbsentValue, Alert, Button, FormField, Input, SidePanel } from '@openli
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { CameraScan, playScanSound } from '../../bench';
 import type { CourierHandoverResult, Shipment } from '../api/shipments.types';
 import { useCourierHandoverMutation } from '../hooks/use-courier-handover';
+import { codesOf, normalizeHandoverCode } from '../lib/handover-codes';
 
 interface CourierHandoverPanelProps {
   open: boolean;
@@ -25,13 +27,26 @@ interface CourierHandoverPanelProps {
   onResult: (result: CourierHandoverResult) => void;
   /** `dropOff`: the seller put these in a locker; the same handover, worded for that. */
   mode?: 'courier' | 'dropOff';
+  /** Codes of the OTHER carriers' parcels (normalized, see `codesOf`) to the carrier's label. */
+  foreignCodes?: ReadonlyMap<string, string>;
 }
 
-/** What a scanned or typed code may match: the waybill, the provider id or the order number. */
-function codesOf(s: Shipment): string[] {
-  return [s.trackingNumber, s.providerShipmentId, s.orderSummary?.orderNumber]
-    .filter((v): v is string => typeof v === 'string' && v.length > 0)
-    .map((v) => v.trim().toLowerCase().replace(/^#/, ''));
+/** The answer to the last read: shown first, the sound only follows it. */
+interface ScanFeedback {
+  readonly tone: 'ok' | 'info' | 'error';
+  readonly text: string;
+}
+
+/** A buzz on phones that can; iOS has no `vibrate` and must not throw. */
+function buzz(pattern: number | number[]): void {
+  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(pattern);
+}
+
+/** A phone or tablet: no keyboard to type into, so the field is not focused on open. */
+function isCoarsePointer(): boolean {
+  return (
+    typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false)
+  );
 }
 
 export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactElement {
@@ -42,7 +57,9 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
   const mutation = useCourierHandoverMutation();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [code, setCode] = useState('');
-  const [missing, setMissing] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
+  const [flashed, setFlashed] = useState<string | null>(null);
+  const [coarse] = useState(isCoarsePointer);
   const scan = useRef<HTMLInputElement>(null);
 
   const selected = props.parcels.filter((p) => ticked.has(p.id));
@@ -57,17 +74,39 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
       return next;
     });
 
-  const onScan = (e: FormEvent): void => {
-    e.preventDefault();
-    const wanted = code.trim().toLowerCase().replace(/^#/, '');
+  const orderOf = (p: Shipment): string => p.orderSummary?.orderNumber ?? p.orderId;
+
+  const read = (raw: string): void => {
+    const wanted = normalizeHandoverCode(raw);
     if (!wanted) return;
     const hit = props.parcels.find((p) => codesOf(p).includes(wanted));
+    if (hit && ticked.has(hit.id)) {
+      setFeedback({ tone: 'info', text: t.scanAlready });
+      return;
+    }
     if (hit) {
       setTicked((prev) => new Set(prev).add(hit.id));
-      setMissing(null);
-    } else {
-      setMissing(code.trim());
+      setFlashed(hit.id);
+      setFeedback({ tone: 'ok', text: interpolate(t.scanAdded, { order: orderOf(hit) }) });
+      playScanSound('ok');
+      buzz(40);
+      return;
     }
+    const carrier = props.foreignCodes?.get(wanted);
+    setFeedback({
+      tone: 'error',
+      text:
+        carrier === undefined
+          ? interpolate(t.scanNotFound, { code: raw.trim() })
+          : interpolate(t.scanForeign, { carrier }),
+    });
+    playScanSound('wrong-item');
+    if (carrier !== undefined) buzz([80, 60, 80]);
+  };
+
+  const onScan = (e: FormEvent): void => {
+    e.preventDefault();
+    read(code);
     setCode('');
     scan.current?.focus();
   };
@@ -90,7 +129,7 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
       title={t.title}
       description={t.description}
       footer={
-        <div className="courier-pickup-panel__foot">
+        <div className="courier-pickup-panel__foot handover-panel__foot">
           <p className="courier-pickup-panel__note">{t.warning}</p>
           <div className="courier-pickup-panel__buttons">
             <Button tone="ghost" onClick={() => props.onOpenChange(false)}>
@@ -117,47 +156,76 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
             {describeApiError(mutation.error)} {copy.unchanged}
           </Alert>
         ) : null}
+        <div className="handover-panel__count" aria-live="polite">
+          {allTicked && props.parcels.length > 0 ? (
+            <p className="handover-panel__count-done">
+              {interpolate(t.allDone, { n: String(props.parcels.length) })}
+            </p>
+          ) : (
+            <>
+              <p className="handover-panel__count-big">
+                {`${selected.length} / ${props.parcels.length}`}
+              </p>
+              <p className="handover-panel__count-label">{t.counterLabel}</p>
+            </>
+          )}
+          {grams > 0 ? (
+            <p className="handover-panel__count-label">
+              {format.number(grams / 1000, {
+                style: 'unit',
+                unit: 'kilogram',
+                maximumFractionDigits: 2,
+              })}
+            </p>
+          ) : null}
+        </div>
+        <CameraScan
+          label={t.cameraScan}
+          onRead={read}
+          whenUnsupported="show-reason"
+          note={feedback?.text ?? t.cameraKeepScanning}
+        />
         <form className="handover-panel__scan" onSubmit={onScan}>
           <FormField
             label={t.scanLabel}
             name={`handover-scan-${props.connectionId}`}
             description={t.scanHint}
-            error={missing ? interpolate(t.scanNotFound, { code: missing }) : undefined}
           >
             <Input
               ref={scan}
               value={code}
               autoComplete="off"
+              // A wedge scanner types into the focused field; on a phone the keyboard would cover the list.
+              autoFocus={!coarse}
               onChange={(e) => {
                 setCode(e.target.value);
-                setMissing(null);
               }}
             />
           </FormField>
         </form>
-        <div className="handover-panel__bar">
-          <span aria-live="polite">
-            {interpolate(t.counter, {
-              n: String(selected.length),
-              of: String(props.parcels.length),
-            })}
-            {grams > 0 ? `, ${format.number(grams / 1000, { maximumFractionDigits: 2 })} kg` : null}
-          </span>
-          <Button
-            tone="ghost"
-            onClick={() =>
-              setTicked(allTicked ? new Set() : new Set(props.parcels.map((p) => p.id)))
-            }
+        {feedback ? (
+          <p
+            className={`handover-panel__feedback is-${feedback.tone}`}
+            role={feedback.tone === 'error' ? 'alert' : 'status'}
+            data-testid="handover-scan-feedback"
           >
-            {allTicked ? t.clearAll : interpolate(t.selectAll, { n: String(props.parcels.length) })}
-          </Button>
-        </div>
+            {feedback.text}
+          </p>
+        ) : null}
+        <Button
+          tone="secondary"
+          className="handover-panel__all"
+          onClick={() => setTicked(allTicked ? new Set() : new Set(props.parcels.map((p) => p.id)))}
+        >
+          {allTicked ? t.clearAll : interpolate(t.selectAll, { n: String(props.parcels.length) })}
+        </Button>
         <ul className="handover-panel__list">
           {props.parcels.map((p) => {
-            const order = p.orderSummary?.orderNumber ?? p.orderId;
+            const order = orderOf(p);
             const on = ticked.has(p.id);
+            const cls = [on ? 'is-on' : '', flashed === p.id ? 'is-flash' : ''].join(' ').trim();
             return (
-              <li key={p.id} className={on ? 'is-on' : undefined}>
+              <li key={p.id} className={cls || undefined}>
                 <label>
                   <input
                     type="checkbox"

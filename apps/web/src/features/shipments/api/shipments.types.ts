@@ -110,6 +110,12 @@ export interface ShipmentParcel {
 /** Why a label was added after the order's first one (#4467). Mirrors the API. */
 export type ShipmentLabelReason = 'second-parcel' | 'replacement';
 
+/** Recipient and city from the order's shipping address. Mirrors the API. */
+export interface ShipmentShipTo {
+  name: string | null;
+  city: string | null;
+}
+
 export interface Shipment {
   id: string;
   orderId: string;
@@ -197,6 +203,12 @@ export interface Shipment {
    * (not fetched there).
    */
   orderSummary: OrderSummary | null;
+  /**
+   * Recipient and city from the order's shipping address. `GET /shipments`
+   * only; `null` for a role without `shipments:write`, and the fields are
+   * `null` when the address is absent or stored redacted.
+   */
+  shipTo?: ShipmentShipTo | null;
   /**
    * Consecutive waybill-relay failures (#2073), or `null` when this shipment's
    * relay has never failed / a successful relay cleared the history.
@@ -531,6 +543,15 @@ export interface CourierHandover {
   /** The carrier's own words when `protocolIssue` is set. */
   protocolIssueMessage: string | null;
   createdAt: string;
+  /** Each parcel with its waybill and order; on `GET /courier-handovers` only. */
+  parcels?: HandoverParcel[];
+}
+
+/** One parcel on a listed handover. */
+export interface HandoverParcel {
+  shipmentId: string;
+  trackingNumber: string | null;
+  orderId: string;
 }
 
 export interface CreateCourierHandoverInput {
