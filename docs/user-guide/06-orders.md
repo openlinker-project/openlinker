@@ -19,19 +19,19 @@ Both paths converge on the same idempotent ingestion logic — an order arriving
 
 When you connect a shop or marketplace, you choose which orders OpenLinker brings in. Every order it imports is copied to your other connected shops and systems, so start where you do not re-handle old sales.
 
-- **Only new orders** (the default). Orders placed from the moment of the first check on. Older orders stay where they are.
-- **From a date.** Orders placed on or after the day you pick, and every new order after that.
-- **All orders.** Every order the shop has, however old. Old orders are handled like new ones, so use this only on purpose.
+- **New orders only** (the default). Orders placed from the moment of the first check on. Older orders stay where they are.
+- **Orders since a date.** Orders placed on or after the day you pick, and every new order after that. Allegro and Erli do not offer this option.
+- **Every order the shop has.** Every order, however old. Old orders are handled like new ones, so use this only on purpose.
 
-You can change this later on the connection's **Sync** tab (**Order import** panel):
+You can change this later on the connection's **Orders** tab (**Order import** panel):
 
 - **Check for new orders** runs a check right now.
-- **Get orders from a period...** takes you to **Actions**, **Trigger sync**, **Sync orders** with the period option chosen. It reads the orders placed between two days, once. New orders keep syncing as before, and orders OpenLinker already has are updated, never created twice. Only shops that can read a period offer it.
+- **Get orders from a period...** opens the order sync form (**Actions** tab, **Run a sync**) with the period option chosen. It reads the orders placed between two days, once. New orders keep syncing as before, and orders OpenLinker already has are updated, never created twice. Only shops that can read a period offer it.
 - **Change where syncing starts...** (next to "Import start") is a setting: it changes where OpenLinker starts reading orders from now on. Orders already imported stay. If a check is running at that moment, wait a moment and try again.
 
 What each platform offers:
 
-| Platform | Only new orders | From a date | Get orders from a period |
+| Platform | New orders only | Orders since a date | Get orders from a period |
 |---|---|---|---|
 | PrestaShop | yes | yes (not on a shop that cannot filter by date; you will be told) | yes |
 | WooCommerce | yes | yes (the day is read in UTC) | no |

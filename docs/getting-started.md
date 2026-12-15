@@ -23,6 +23,8 @@ pnpm install
 pnpm dev:stack:up
 ```
 
+> **No demo shop needed?** For a marketplace-only setup (for example Allegro with no product catalogue), start only PostgreSQL and Redis with `docker compose up -d postgres redis`. Then skip the PrestaShop steps in this guide (the rest of §1 and §4).
+
 > **pnpm 11+ users:** After `pnpm install`, run `pnpm approve-builds` to allow lifecycle
 > scripts required by some dependencies. pnpm 11 blocks these by default as a security
 > measure; without this step some packages may silently skip their build phase, causing
@@ -144,22 +146,31 @@ Open that link in your browser, enter a new password, and log in normally.
 ### 4.2 Create the connection in OpenLinker
 
 1. In the OpenLinker web app → **Add connection** → **Guided setup** → choose **PrestaShop**.
-2. Fill in:
+2. In the **Credentials** step, fill in:
    - **Connection name**: e.g. `Prestashop store`
    - **Shop URL**: `http://localhost:8080/`
    - **Webservice key**: the key from step 4.1
    - **Shop ID**: leave blank (single-shop install)
-3. Click **Create connection**. You are redirected to the connection detail page.
+3. In **Verify credentials**, check the shop URL and the masked key.
+4. In **Capabilities**, keep the suggested roles.
+5. If the connection reads orders, choose where order sync starts in **Order history** (see §9.2).
+6. In **Review & connect**, click **Create connection**. You are redirected to the connection detail page.
 
 ### 4.3 Verify
 
-Open the connection detail page. You should see:
+Open the connection detail page. On the **Overview** tab you should see:
 
-- Platform `prestashop`, Adapter `prestashop.webservice.v1`, status **active**.
-- Config `{ "baseUrl": "http://localhost:8080/" }`.
-- Capability pills: **ProductMaster**, **InventoryMaster**, **OrderProcessorManager**.
+- The **Connection roles** panel. It shows the roles you enabled in the **Capabilities** step, for example **Product catalog**, **Stock levels** and **Order destination**. Each role has a toggle.
+- The **Connection details** card: platform `prestashop`, adapter `prestashop.webservice.v1`.
 
-Click **Test connection** — it should return a green success indicator confirming the webservice key is valid and all capabilities resolve correctly.
+The **Config** tab shows the stored configuration, for example `{ "baseUrl": "http://localhost:8080/" }`.
+
+To test the connection:
+
+1. Open the **Actions** tab.
+2. In **Test the connection**, click **Test**.
+
+The result shows if the webservice key is valid and if it has every permission the enabled roles need.
 
 ## 5. Allegro connection (OAuth sandbox)
 
@@ -172,27 +183,68 @@ Click **Test connection** — it should return a green success indicator confirm
    - **Redirect URI**: `http://localhost:4173/integrations/allegro/connect/callback`
 4. Save and copy the generated **Client ID** and **Client Secret**.
 
-> **Allegro API permissions:** Allegro asks you to grant permissions during the OAuth consent screen (not at app registration time). When the browser redirects to Allegro and shows the authorization dialog, accept all listed permissions — OpenLinker requires access to offers (read/write for listing and quantity updates) and orders (read for ingestion).
+**Allegro API permissions (scopes).** You choose the scopes when you register the application, in the same form as the redirect URI. The consent screen later shows only the scopes the application has. Select these scopes:
+
+| Scope | When you need it |
+|---|---|
+| `allegro:api:profile:read` | Always |
+| `allegro:api:orders:read` | Always (order import) |
+| `allegro:api:orders:write` | Always (shipping status, tracking, documents) |
+| `allegro:api:sale:offers:read` | Always (offers) |
+| `allegro:api:sale:offers:write` | Always (offer create, stock updates) |
+| `allegro:api:sale:settings:read` | Always (delivery, return and warranty settings) |
+| `allegro:api:payments:read` | Optional. Without it, OpenLinker does not see refunds made on Allegro. |
+| `allegro:api:shipments:read` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
+| `allegro:api:shipments:write` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
+
+If you add a scope later, re-authenticate the connection so that Allegro issues a token with the new scope. To find a missing scope, open the connection's **Actions** tab and click **Test** in **Test the connection**. The result lists every missing permission.
 
 ### 5.2 Create the connection in OpenLinker
 
-1. In the OpenLinker web app → **Add connection** → **Guided setup** → choose **Allegro**.
-2. Fill in:
-   - **Connection name**: e.g. `Allegro sandbox`
-   - **Environment**: **Sandbox**
-   - **Client ID** / **Client Secret**: from step 5.1
-3. Click **Connect**. You are redirected to Allegro → authorize the app → redirected back to the OpenLinker web app. The connection should appear with status **active**.
+In the OpenLinker web app → **Add connection** → **Guided setup** → choose **Allegro**. The wizard has six steps:
+
+1. **Credentials.** Fill in the **Connection name** (e.g. `Allegro sandbox`), and the **Client ID** and **Client secret** from step 5.1.
+2. **Environment.** Choose **Sandbox**. Sandbox credentials do not work in production, and production credentials do not work in sandbox.
+3. **Product catalogue.** Choose **Linked to a catalog** or **No catalog**. See §5.3. With **Linked to a catalog**, select the PrestaShop connection from §4 as the **Product catalogue connection**.
+4. **Sales documents.** Choose how delivery appears on receipts and invoices. See §5.4.
+5. **Order history.** Choose **New orders only** or **Every order the shop has**. Allegro does not offer **Orders since a date**.
+6. **Review & connect.** Check the summary and click **Connect with Allegro**. You are redirected to Allegro → authorize the app → redirected back to the OpenLinker web app. The connection should appear with status **active**.
 
 > You may see a burst of `OAuth state not found or expired` warnings in the API log after a successful connect — the callback fires multiple times in dev and only the first exchange succeeds. Harmless; tracked in [#172](https://github.com/openlinker-project/openlinker/issues/172).
 
-### 5.3 Verify
+### 5.3 Product catalogue: linked or none
 
-Open the connection detail page. You should see:
+The **Product catalogue** step decides if OpenLinker matches Allegro orders and offers to products in a shop catalogue.
 
-- Platform `allegro`, Adapter `allegro.publicapi.v1`, status **active**.
-- Capability pill: **Marketplace**.
+- **Linked to a catalog.** OpenLinker matches orders and offers to catalogue products by barcode (EAN). Stock is tracked, and you can create Allegro offers from catalogue products (§8). Use this when a shop (PrestaShop, WooCommerce, and others) holds your products.
+- **No catalog.** Use this for a marketplace-only setup. If no connection has a product catalogue, the wizard selects this option for you.
 
-Click **Test connection** — it should return a green success indicator.
+With **No catalog**:
+
+- OpenLinker imports orders. Each order line stays as Allegro sent it (offer, SKU, name, price). The line is not linked to a product.
+- Stock is not tracked. Every order goes to packing as if the goods were in stock.
+- You cannot create offers from OpenLinker, because there are no catalogue products to publish.
+- Per-product reports do not include these lines.
+
+You can change this choice later: open the connection and click **Edit connection**, then use **Product catalog**.
+
+### 5.4 Sales documents
+
+The **Sales documents** step decides how the delivery line appears on receipts and invoices. It applies only when a connection issues invoices or receipts (for example inFakt, KSeF or eparagony.pl). If you have no invoicing or receipt connection, this choice changes nothing, and **Use the suggested settings** is a safe choice. You can change it later in the connection, under **Mappings**, **Delivery on documents**.
+
+### 5.5 Verify
+
+Open the connection detail page. On the **Overview** tab you should see:
+
+- The **Connection roles** panel, with the **Order source** and **Marketplace offers** toggles.
+- The **Connection details** card: platform `allegro`, adapter `allegro.publicapi.v1`.
+
+To test the connection:
+
+1. Open the **Actions** tab.
+2. In **Test the connection**, click **Test**.
+
+The result shows if the token is valid and lists every Allegro scope that is missing (see §5.1).
 
 > **Category Mappings** on the Allegro connection detail is hidden — category mapping is driven from the PrestaShop (source) side, see §7.
 
@@ -307,7 +359,7 @@ Without webhooks, OpenLinker polls Allegro for new orders every 10 minutes. To g
 
 ### 9.2 Place a test order on Allegro sandbox
 
-> A new connection starts importing orders from the moment of its **first poll** (default ~10 minutes after you add it), not from any earlier order. Place your test order AFTER that first poll has run, or choose **From a date** / **All order history** when you connect so earlier orders are imported too.
+> With **New orders only**, a new connection imports orders from the moment of its **first poll** (default ~10 minutes after you add it), not any earlier order. Place your test order AFTER that first poll has run. To import earlier orders too, choose **Every order the shop has** in the **Order history** step. Allegro does not offer **Orders since a date**.
 
 Use the Allegro sandbox buyer account to place an order on the offer you published in §8:
 
