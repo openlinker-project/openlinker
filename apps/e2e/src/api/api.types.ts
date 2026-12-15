@@ -1452,3 +1452,39 @@ export interface ProductOfferStatus {
   /** Omitted when the channel reported nothing. */
   validationProblems?: Array<{ code: string; summary?: string; message: string }>;
 }
+
+/** One mailbox as `GET /mailer/mailboxes` returns it (#4472). */
+export interface MailboxView {
+  id: string;
+  fromAddress: string;
+  fromName: string;
+  replyTo: string | null;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  passwordConfigured: boolean;
+  lastTestAt: string | null;
+  lastTestError: string | null;
+  usage: {
+    account: boolean;
+    connections: { id: string; name: string }[];
+    rules: { id: string; name: string }[];
+  };
+}
+
+export interface MailboxListView {
+  accountMailboxId: string | null;
+  mailboxes: MailboxView[];
+}
+
+export interface MailboxWriteInput {
+  fromAddress: string;
+  fromName: string;
+  replyTo?: string | null;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  password: string;
+}
