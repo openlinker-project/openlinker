@@ -147,21 +147,27 @@
     "filter": {
       "connection": {
         "all": "Wszystkie połączenia",
-        "label": "Filtruj według połączenia"
+        "section": "Połączenie"
+      },
+      "issued": {
+        "any": "Dowolna data",
+        "from": "Od",
+        "section": "Data wystawienia",
+        "to": "Do"
       },
       "issuedFrom": "Wystawione od",
       "issuedTo": "Wystawione do",
       "regulatory": {
         "all": "Wszystkie statusy przyjęcia",
-        "label": "Filtruj według statusu przyjęcia"
+        "section": "Status przyjęcia"
       },
       "status": {
         "all": "Wszystkie statusy",
-        "label": "Filtruj według statusu"
+        "section": "Status"
       },
       "taxId": {
         "all": "Wszystkie NIP-y kupujących",
-        "label": "Filtruj według NIP kupującego",
+        "section": "NIP kupującego",
         "with": "Z NIP",
         "without": "Bez NIP"
       }
@@ -189,7 +195,6 @@
     },
     "list": {
       "caption": "Faktury",
-      "description": "Wystawione, oczekujące i nieudane faktury ze wszystkich połączeń, ze statusem przyjęcia przez urząd skarbowy.",
       "empty": {
         "filtered": "Żadna faktura nie pasuje do bieżących filtrów. Spróbuj wyczyścić część filtrów.",
         "none": "Nie wystawiono jeszcze żadnej faktury.",

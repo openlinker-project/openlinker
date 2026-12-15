@@ -71,7 +71,7 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
-import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import {
   GiftsOnDocumentsPanel,
   useGiftDocumentsGuide,
@@ -504,7 +504,6 @@ export function ConnectionDetailPage(): ReactElement {
   const missingPermission = useRecentMissingPermission(connection && !isOms ? connectionId : undefined);
   const healthAttention =
     (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
-  const giftTabCopy = useMessages('gift-documents').settings;
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
   const isOrderSource = connection?.enabledCapabilities.includes(ORDER_SOURCE_CAPABILITY) ?? false;
@@ -859,9 +858,6 @@ export function ConnectionDetailPage(): ReactElement {
                 sections={guideCopy.sections}
                 defaultOpen={guideCopy.defaultOpen}
               >
-                <div className="gift-tab-actions">
-                  <GuideButton label={giftTabCopy.guideButton} />
-                </div>
                 <GiftsOnDocumentsPanel
                   connectionId={connection.id}
                   overridingGifts={overridingGiftsFor(promotions.data, connection.id)}

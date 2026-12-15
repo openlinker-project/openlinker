@@ -14,6 +14,7 @@ import {
   createAuthenticatedSessionAdapter,
 } from '../../test/test-utils';
 import { SalesDocumentsListPage } from './sales-documents-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type { SalesDocumentListApi } from '../../features/sales-documents/api/sales-document-list.api';
 import type {
   PaginatedSalesDocuments,
@@ -80,6 +81,11 @@ function mockApi(
     salesDocumentList: { list },
     connections: { list: vi.fn().mockResolvedValue(connections) },
   });
+}
+
+/** Kind, status and the other filters live in the Filters panel (#4565). */
+function openFilters(): void {
+  fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 }
 
 describe('SalesDocumentsListPage', () => {
@@ -161,8 +167,9 @@ describe('SalesDocumentsListPage', () => {
     renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents' });
 
     await screen.findByText('order_1');
-    const options = within(screen.getByLabelText('Filter by kind')).getAllByRole('option');
-    expect(options.map((o) => (o as HTMLOptionElement).value)).toEqual(['', 'invoice', 'fiscal-receipt']);
+    openFilters();
+    const options = within(screen.getByRole('radiogroup', { name: 'Kind' })).getAllByRole('radio');
+    expect(options.map((o) => o.closest('label')?.textContent)).toEqual(['All kinds', 'Invoice', 'Fiscal receipt']);
   });
 
   it('treats a stale ?kind=both URL as no kind filter', async () => {
@@ -170,7 +177,8 @@ describe('SalesDocumentsListPage', () => {
     renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents?kind=both' });
 
     await screen.findByText('order_1');
-    expect(screen.getByLabelText('Filter by kind')).toHaveValue('');
+    openFilters();
+    expect(screen.getByRole('radio', { name: 'All kinds' })).toBeChecked();
     expect(list.mock.lastCall?.[0]?.kind).toBeUndefined();
   });
 
@@ -221,7 +229,8 @@ describe('SalesDocumentsListPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next' }));
       await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
 
-      fireEvent.change(screen.getByLabelText('Filter by kind'), { target: { value: 'invoice' } });
+      openFilters();
+      fireEvent.click(screen.getByRole('radio', { name: 'Invoice' }));
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
@@ -244,12 +253,13 @@ describe('SalesDocumentsListPage', () => {
 
       await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
 
-      fireEvent.change(screen.getByLabelText('Filter by kind'), { target: { value: 'invoice' } });
-      const statusSelect = screen.getByLabelText('Filter by status');
-      expect(within(statusSelect).getByRole('option', { name: 'Issued' })).toBeInTheDocument();
-      expect(within(statusSelect).queryByRole('option', { name: 'Registered' })).not.toBeInTheDocument();
+      openFilters();
+      fireEvent.click(screen.getByRole('radio', { name: 'Invoice' }));
+      const statusGroup = screen.getByRole('radiogroup', { name: 'Status' });
+      expect(within(statusGroup).getByRole('radio', { name: 'Issued' })).toBeInTheDocument();
+      expect(within(statusGroup).queryByRole('radio', { name: 'Registered' })).not.toBeInTheDocument();
 
-      fireEvent.change(statusSelect, { target: { value: 'issued' } });
+      fireEvent.click(within(statusGroup).getByRole('radio', { name: 'Issued' }));
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
@@ -265,12 +275,13 @@ describe('SalesDocumentsListPage', () => {
 
       await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
 
-      fireEvent.change(screen.getByLabelText('Filter by kind'), { target: { value: 'invoice' } });
-      fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'issued' } });
+      openFilters();
+      fireEvent.click(screen.getByRole('radio', { name: 'Invoice' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Issued' }));
       await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'issued' }), expect.anything()));
 
       // 'issued' has no meaning for a fiscal receipt — switching kinds must drop it.
-      fireEvent.change(screen.getByLabelText('Filter by kind'), { target: { value: 'fiscal-receipt' } });
+      fireEvent.click(screen.getByRole('radio', { name: 'Fiscal receipt' }));
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
@@ -278,7 +289,7 @@ describe('SalesDocumentsListPage', () => {
           expect.anything(),
         );
       });
-      expect(screen.getByLabelText<HTMLSelectElement>('Filter by status').value).toBe('');
+      expect(screen.getByRole('radio', { name: 'All statuses' })).toBeChecked();
     });
   });
 
@@ -374,8 +385,7 @@ describe('SalesDocumentsListPage', () => {
       const list = vi.fn().mockResolvedValue({ items: [makeItem()], nextCursor: null });
       renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents' });
 
-      const strip = await screen.findByRole('group', { name: 'Views' });
-      expect(within(strip).getByRole('button', { name: 'All documents' })).toHaveAttribute('aria-current', 'true');
+      expect(await findViewItem(/^All documents/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('should filter by kind when the Invoices view is picked', async () => {
@@ -383,7 +393,7 @@ describe('SalesDocumentsListPage', () => {
       renderWithProviders(<SalesDocumentsListPage />, { apiClient: mockApi(list), route: '/sales-documents' });
 
       await screen.findByText('order_1');
-      fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+      await pickView(/^Invoices/);
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'invoice' }), expect.anything());
@@ -401,7 +411,7 @@ describe('SalesDocumentsListPage', () => {
         expect(list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ cursor: 'cursor-2' }));
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+      await pickView(/^Invoices/);
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
           expect.objectContaining({ kind: 'invoice' }),
@@ -417,7 +427,7 @@ describe('SalesDocumentsListPage', () => {
       const table = await screen.findByRole('table');
       expect(within(table).getByRole('columnheader', { name: 'Kind' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      fireEvent.click(await screen.findByRole('checkbox', { name: /Kind/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hide field Kind/ }));
       await waitFor(() => {
         expect(within(table).queryByRole('columnheader', { name: 'Kind' })).toBeNull();
       });

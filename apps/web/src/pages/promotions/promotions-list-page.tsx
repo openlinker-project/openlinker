@@ -1,9 +1,10 @@
 /**
  * Promotions list (#3935, mockup `promotions-list`)
  *
- * The promotions in the order they are checked: status tabs, "to check" toggles,
- * search and a joined filter, a table with reorder arrows, an on/off switch and
- * a row menu, and a peek panel. Filters live in the URL. Reordering is offered
+ * The promotions in the order they are checked: the shared toolbar (search,
+ * Filters, Columns, Views - the built-in views replaced the status tabs, #4565),
+ * "to check" toggles, a table with reorder arrows, an on/off switch and a row
+ * menu, and a peek panel. Filters live in the URL. Reordering is offered
  * only while the list shows everything in order; the order shown is the order
  * the server will keep, applied at once and undone if the save fails.
  *
@@ -11,15 +12,13 @@
  */
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useMessages } from '../../shared/i18n';
+import { useMessages, usePlural } from '../../shared/i18n';
 import { Alert, Button, ConfirmDialog, ErrorState, PageLayout } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
-import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
-import { GuideButton } from '../../shared/ui/guide-drawer';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../shared/auth/use-permission';
-import { useConnectionsQuery } from '../../features/connections';
+import { useConnectionsQuery, type Connection } from '../../features/connections';
 import { useVariantSummaries } from '../../features/gifts';
 import { useDemoMode } from '../../features/system';
 import { PromotionPeek } from '../../features/promotions/components/promotion-peek';
@@ -29,7 +28,16 @@ import {
   type PromotionBenefitFilter,
 } from '../../features/promotions/components/promotions-filter-bar';
 import { PromotionsGuide } from '../../features/promotions/components/promotions-guide';
-import { PromotionsTable } from '../../features/promotions/components/promotions-table';
+import { PromotionsTable, usePromotionCells } from '../../features/promotions/components/promotions-table';
+import {
+  ColumnsPanel,
+  EditedBar,
+  RepairBanner,
+  ViewDialogs,
+  ViewsBar,
+  useListView,
+} from '../../features/saved-views';
+import { createPromotionsListRegistry } from '../../features/promotions/lib/promotions.list-config';
 import {
   useDeletePromotionMutation,
   usePromotionsQuery,
@@ -44,10 +52,11 @@ import {
   filterPromotions,
   promotionChannelIds,
   type PromotionAttention,
-  type PromotionTab,
 } from '../../features/promotions/lib/promotion-view';
 import type { Promotion } from '../../features/promotions/api/promotions.types';
 import { describeApiError } from '../../shared/api/describe-api-error';
+
+const NO_CONNECTIONS: Connection[] = [];
 
 function readEnum<T extends string>(values: readonly T[], raw: string | null): T | null {
   return raw !== null && (values as readonly string[]).includes(raw) ? (raw as T) : null;
@@ -63,6 +72,7 @@ export function PromotionsListPage(): ReactElement {
 
 function PromotionsListContent(): ReactElement {
   const copy = useMessages('promotions');
+  const plural = usePlural();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
@@ -111,6 +121,27 @@ function PromotionsListContent(): ReactElement {
 
   const summaries = useVariantSummaries(ordered.map((p) => p.benefit.variantId));
   const counts = useMemo(() => countPromotions(ordered), [ordered]);
+  const connectionList = connections.data ?? NO_CONNECTIONS;
+  const cells = usePromotionCells(ordered, connectionList, connections.isLoading);
+  const registry = useMemo(
+    () =>
+      createPromotionsListRegistry({
+        labels: {
+          promotion: copy.columns.promotion,
+          promotionFields: copy.columns.promotionFields,
+          benefit: copy.columns.benefit,
+          channels: copy.columns.channels,
+          state: copy.columns.state,
+          usage: copy.columns.usage,
+        },
+        viewNames: copy.tabs,
+        headers: { usage: cells.usageHeader },
+        cells,
+      }),
+    [copy, cells]
+  );
+  const viewCounts = useMemo(() => ({ all: counts.total, ...counts.tabs }), [counts]);
+  const view = useListView<Promotion>({ registry, pageTitle: copy.page.title, counts: viewCounts });
   const searchText = (p: Promotion): string =>
     `${p.name} ${summaries.get(p.benefit.variantId)?.name ?? ''}`;
   const shown = useMemo(
@@ -119,7 +150,7 @@ function PromotionsListContent(): ReactElement {
     [ordered, tab, attention, channelId, query, summaries]
   );
 
-  const channels = (connections.data ?? []).filter((c) =>
+  const channels = connectionList.filter((c) =>
     c.enabledCapabilities.includes('OrderSource')
   );
   const channelOptions = channels.map((channel) => ({
@@ -138,15 +169,6 @@ function PromotionsListContent(): ReactElement {
     query.trim() !== '';
   const canReorder = !filtered;
   const peek = ordered.find((p) => p.id === peekId) ?? null;
-
-  const tabs: StatusTab<PromotionTab>[] = [
-    { key: null, label: copy.tabs.all, count: counts.total },
-    ...PromotionTabValues.map((key) => ({
-      key,
-      label: copy.tabs[key],
-      count: counts.tabs[key],
-    })),
-  ];
 
   const onReorder = (ids: string[]): void => {
     setLocalOrder(ids);
@@ -172,7 +194,7 @@ function PromotionsListContent(): ReactElement {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        for (const key of ['attention', 'channel', 'benefit', 'q']) next.delete(key);
+        for (const key of ['tab', 'attention', 'channel', 'benefit', 'q']) next.delete(key);
         return next;
       },
       { replace: true }
@@ -209,7 +231,6 @@ function PromotionsListContent(): ReactElement {
       description={copy.page.description}
       actions={
         <span className="pm-actions">
-          <GuideButton label={copy.page.guideButton} data-testid="promotions-guide-button" />
           {write.visible ? create : null}
         </span>
       }
@@ -228,27 +249,16 @@ function PromotionsListContent(): ReactElement {
         />
       ) : (
         <>
-          <div className="list-statusbar">
-            <StatusTabs<PromotionTab>
-              tabs={tabs}
-              value={tab}
-              onChange={(next) => {
-                setParam('tab', next);
-              }}
-              aria-label={copy.tabs.aria}
-            />
-            <PromotionsAttention
-              counts={counts.attention}
-              value={attention}
-              onChange={(next: PromotionAttention | null) => {
-                setParam('attention', next);
-              }}
-            />
-          </div>
           <PromotionsFilterBar
             query={query}
             onQueryChange={(next) => {
               setParam('q', next);
+            }}
+            status={tab}
+            statusCounts={counts.tabs}
+            totalCount={counts.total}
+            onStatusChange={(next) => {
+              setParam('tab', next);
             }}
             channels={channelOptions}
             channelId={channelId}
@@ -260,9 +270,26 @@ function PromotionsListContent(): ReactElement {
             onBenefitChange={(next) => {
               setParam('benefit', next);
             }}
-            resultCount={shown.length}
             onClearAll={clearAll}
+            columns={<ColumnsPanel {...view.columnsPanel} />}
+            views={<ViewsBar {...view.viewsBar} />}
           />
+          {view.editedBar ? (
+            <div className="sv-applied">
+              <EditedBar {...view.editedBar} />
+            </div>
+          ) : null}
+          {/* "To check" sits under the toolbar so every list opens on the same title + toolbar pair (#4565). */}
+          <div className="list-statusbar">
+            <PromotionsAttention
+              counts={counts.attention}
+              value={attention}
+              onChange={(next: PromotionAttention | null) => {
+                setParam('attention', next);
+              }}
+            />
+          </div>
+          {view.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
           {writeError !== null ? (
             <Alert tone="error" data-testid="promotions-write-error">
               {writeError}
@@ -317,9 +344,9 @@ function PromotionsListContent(): ReactElement {
           ) : (
             <PromotionsTable
               rows={shown}
+              columns={view.toColumns()}
+              cells={cells}
               allIds={ordered.map((p) => p.id)}
-              connections={connections.data ?? []}
-              connectionsLoading={connections.isLoading}
               canWrite={write.canWrite}
               canReorder={canReorder}
               moving={reorder.isPending}
@@ -335,12 +362,22 @@ function PromotionsListContent(): ReactElement {
               onDelete={setPendingDelete}
             />
           )}
+          {shown.length > 0 ? (
+            // No pagination on this list, so the count lives here, not in the toolbar.
+            <div className="pagination">
+              <span className="text-muted" aria-live="polite">
+                {plural(shown.length, copy.toolbar.results)}
+              </span>
+              <span className="pm-hint">{copy.toolbar.checkedInOrder}</span>
+            </div>
+          ) : null}
         </>
       )}
+      <ViewDialogs {...view.dialogs} />
       <PromotionPeek
         promotion={peek}
         all={ordered}
-        connections={connections.data ?? []}
+        connections={connectionList}
         canWrite={write.canWrite}
         onClose={() => {
           setPeekId(null);

@@ -332,8 +332,9 @@ describe('ProductDetailPage', () => {
 
     // Source section (renamed from External IDs) — master origin with ref
     expect(screen.getByRole('heading', { name: 'Source' })).toBeInTheDocument();
-    expect(screen.getByText('prestashop · 10')).toBeInTheDocument();
-    expect(screen.getByText('Master')).toBeInTheDocument();
+    const sourceTable = screen.getByTestId('product-source-table');
+    expect(within(sourceTable).getByText('10')).toBeInTheDocument();
+    expect(within(sourceTable).getByText('Master')).toBeInTheDocument();
   });
 
   it('should offer Make a bundle from this, linking with the product as component', async () => {
@@ -350,6 +351,31 @@ describe('ProductDetailPage', () => {
     // A plain product is asked through the lookup that answers an empty list; the 404 probe is never fired.
     expect(mockApi.bundles.findMany).toHaveBeenCalled();
     expect(mockApi.bundles.get).not.toHaveBeenCalled();
+  });
+
+  it('should show the margin under the price once a purchase price is saved from the nudge', async () => {
+    const user = userEvent.setup();
+    const noCost = { variantId: 'ol_product_var1', netUnitCost: null, costCurrency: null, costUpdatedAt: null, costUpdatedByUserId: null };
+    const withCost = { ...noCost, netUnitCost: '60.0000', costCurrency: 'PLN' };
+    const getVariantCosts = vi.fn().mockResolvedValueOnce([noCost]).mockResolvedValue([withCost]);
+    const setVariantCost = vi.fn().mockResolvedValue(withCost);
+    const mockApi = createMockApiClient({
+      products: {
+        getById: vi.fn().mockResolvedValue({ ...sampleProduct, price: 123, currency: 'PLN', taxRate: '23' }),
+        getVariantCosts,
+        setVariantCost,
+      },
+    });
+    renderDetailPage(mockApi, true);
+
+    expect(await screen.findByText('VAT 23%')).toBeInTheDocument();
+    await user.click(await screen.findByTestId('product-set-cost'));
+    await user.type(await screen.findByTestId('product-cost-input'), '60');
+    await user.click(screen.getByTestId('product-cost-save'));
+
+    expect(setVariantCost).toHaveBeenCalledWith('ol_product_var1', { netUnitCost: '60', currency: 'PLN' });
+    // 123 gross at 23% is 100 net, so a 60 cost leaves 40, i.e. 40%.
+    expect(await screen.findByTestId('product-margin')).toHaveTextContent('40%');
   });
 
   it('should not offer Make a bundle when the product is itself a bundle', async () => {

@@ -47,7 +47,6 @@ import {
 } from '../../features/buyer-data';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
   useUpdateConnectionMutation,
   type Connection,
@@ -144,7 +143,6 @@ function BuyerDataSettings({ saved }: { saved: BuyerDataRules }): ReactElement {
         platformType: c.platformType,
         label: resolvePlatformLabel(platforms, c.platformType),
         shortLabel: resolvePlatformShortLabel(platforms, c.platformType),
-        environment: readConnectionEnvironment(c.config),
       }}
     />
   );

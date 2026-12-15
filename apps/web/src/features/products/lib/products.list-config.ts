@@ -62,7 +62,28 @@ const PRODUCT_COLUMN_HIDE_BELOW: Readonly<Record<string, 480 | 768 | 1024 | 1280
   money: 480,
 };
 
+/**
+ * Saved products views may still carry `bundles` from before the bundles page.
+ * The registry no longer knows that filter, so reading it back drops it cleanly
+ * rather than flagging the view as broken. Not a redirect: such a view can be a
+ * person's default, and redirecting would lock them out of the products list.
+ */
+export const PRODUCTS_STORED_QUERY = {
+  encode: (query: string): string => query,
+  decode: (query: string): string => {
+    const params = new URLSearchParams(query);
+    if (!params.has('bundles')) return query;
+    params.delete('bundles');
+    return params.toString();
+  },
+};
+
+/** Saved-views page key per scope: the bundles page keeps its own views, default and layout. */
+export const PRODUCTS_PAGE_KEYS = { products: 'products', bundles: 'bundles' } as const;
+
 export interface ProductsListConfigInput {
+  /** Products or bundles: decides the saved-views page key. Defaults to products. */
+  scope?: keyof typeof PRODUCTS_PAGE_KEYS;
   /** The tax-rate view only means anything where a shop can be asked for a rate. */
   showTaxView: boolean;
   labels: {
@@ -110,7 +131,8 @@ export function productsSystemViews(
 export function createProductsListRegistry(input: ProductsListConfigInput): ListRegistry<Product> {
   const { labels, cells } = input;
   return {
-    pageKey: 'products',
+    pageKey: PRODUCTS_PAGE_KEYS[input.scope ?? 'products'],
+    storedQuery: PRODUCTS_STORED_QUERY,
     locked: {
       id: 'name',
       label: labels.product,
@@ -132,7 +154,7 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
         align: 'right',
         parts: [
           { id: 'price', label: labels.price, sort: 'price', headerLabel: labels.price, render: cells.price },
-          { id: 'updated', label: labels.moneyUpdated, sort: 'updatedAt', headerLabel: labels.updated, render: cells.updated },
+          { id: 'updated', label: labels.moneyUpdated, sort: 'updatedAt', headerLabel: labels.updated, defaultHidden: true, render: cells.updated },
           { id: 'created', label: labels.created, sort: 'createdAt', headerLabel: labels.created, defaultHidden: true, render: cells.created },
         ],
       },
@@ -142,7 +164,6 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
       { key: 'taxRateState', parse: (raw) => ['missing', 'not-checked', 'known'].includes(raw) },
       { key: 'unlistedOn' },
       { key: 'connectionId' },
-      { key: 'bundles', parse: (raw) => ['only', 'exclude', 'true'].includes(raw) },
     ],
     sorts: PRODUCT_SORT_KEYS.map((key) => ({
       key,
@@ -151,8 +172,6 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
     })),
     defaultSort: { key: DEFAULT_PRODUCT_SORT, dir: DEFAULT_PRODUCT_SORT_DIR[DEFAULT_PRODUCT_SORT] },
     systemViews: productsSystemViews(input.viewNames, input.showTaxView),
-    pinned: Object.values(PRODUCT_VIEW_IDS),
-    lockedViewIds: [PRODUCT_VIEW_IDS.all, PRODUCT_VIEW_IDS.out],
     extraNonViewParams: PRODUCTS_NON_VIEW_PARAMS,
   };
 }

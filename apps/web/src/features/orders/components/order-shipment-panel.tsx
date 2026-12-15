@@ -20,7 +20,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { ConnectionChip, readConnectionEnvironment, useConnectionsQuery } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 import { captureDemoEvent } from '../../demo';
 import {
@@ -408,7 +408,6 @@ export function OrderShipmentPanel({
                   platformType: labelConnection.platformType,
                   label: resolvePlatformLabel(platforms, labelConnection.platformType),
                   shortLabel: resolvePlatformShortLabel(platforms, labelConnection.platformType),
-                  environment: readConnectionEnvironment(labelConnection.config),
                 }}
               />
             )

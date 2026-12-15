@@ -304,14 +304,14 @@ describe('InventoryMovementsPage', () => {
     expect(summary).toHaveTextContent('Different');
   });
 
-  it('should open the guide from the page header and narrow it by search', async () => {
+  it('should open the guide from a row explanation and narrow it by search', async () => {
     const apiClient = createMockApiClient({
       inventory: { listMovements: vi.fn().mockResolvedValue(page([row()])) },
     });
     renderMovements({ apiClient });
 
-    await screen.findAllByTestId('stock-movement-row');
-    await userEvent.click(screen.getByTestId('stock-movements-help'));
+    await userEvent.click(await screen.findByTestId('stock-movement-row'));
+    await userEvent.click(await screen.findByRole('button', { name: 'What does this mean?' }));
     const guide = await screen.findByTestId('stock-movement-guide');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search the guide' }), 'zzzz');
     expect(guide).toHaveTextContent('Nothing in the guide matches "zzzz".');

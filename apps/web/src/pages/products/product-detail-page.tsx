@@ -313,14 +313,31 @@ export function ProductDetailPage(): ReactElement {
   const sourceName =
     (connectionsQuery.data ?? []).find((c) => c.id === sourceConnectionId)?.name ?? null;
 
+  // Lives in the "In bundles" tile only (#4561); a reader without bundle rights sees why it is off.
   const makeBundleButton = bundleWrite.canWrite ? (
     <Link
       className="button button--secondary button--sm"
       to={`/products/bundles/new?componentProduct=${encodeURIComponent(product.id)}`}
+      data-testid="product-detail-make-bundle"
     >
       {bundleCopy.list.makeBundle}
     </Link>
-  ) : null;
+  ) : (
+    <span
+      className="button button--secondary button--sm"
+      role="button"
+      aria-disabled="true"
+      aria-describedby="product-detail-make-bundle-reason"
+      tabIndex={0}
+      title={bundleCopy.form.viewOnlyReason}
+      data-testid="product-detail-make-bundle"
+    >
+      {bundleCopy.list.makeBundle}
+      <span id="product-detail-make-bundle-reason" className="sr-only">
+        {bundleCopy.form.viewOnlyReason}
+      </span>
+    </span>
+  );
 
   const moreBody = (
     <>
@@ -503,7 +520,6 @@ export function ProductDetailPage(): ReactElement {
           </span>
         ) : (
           <span className="page-header__actions--row">
-            <BundleGuideButton />
             <button
               type="button"
               className="button button--secondary button--sm"
@@ -514,30 +530,6 @@ export function ProductDetailPage(): ReactElement {
             >
               {copy.overview.editContent}
             </button>
-            {bundleWrite.canWrite ? (
-              <Link
-                className="button button--primary button--sm"
-                to={`/products/bundles/new?componentProduct=${encodeURIComponent(product.id)}`}
-                data-testid="product-detail-make-bundle"
-              >
-                {bundleCopy.list.makeBundle}
-              </Link>
-            ) : (
-              <span
-                className="button button--primary button--sm"
-                role="button"
-                aria-disabled="true"
-                aria-describedby="product-detail-make-bundle-reason"
-                tabIndex={0}
-                title={bundleCopy.form.viewOnlyReason}
-                data-testid="product-detail-make-bundle"
-              >
-                {bundleCopy.list.makeBundle}
-                <span id="product-detail-make-bundle-reason" className="sr-only">
-                  {bundleCopy.form.viewOnlyReason}
-                </span>
-              </span>
-            )}
           </span>
         )
       }

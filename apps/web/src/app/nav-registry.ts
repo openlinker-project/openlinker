@@ -57,6 +57,8 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
         requiresRole: ['admin', 'operator', 'viewer'],
       },
       { to: '/products', page: 'products' },
+      // Bundles have their own list; the sidebar marks it, not Products, on `/products/bundles*`.
+      { to: '/products/bundles', page: 'bundles' },
       // Read-only history (#3568); the read is `@Roles('admin', 'operator', 'viewer')`,
       // so a `packer` would 403 on the first request.
       {
@@ -160,6 +162,7 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
       { to: '/adapters', page: 'adapters' },
       { to: '/settings', page: 'settings' },
       { to: '/whats-new', page: 'whatsNew' },
+      { to: '/help', page: 'help' },
     ],
   },
   {

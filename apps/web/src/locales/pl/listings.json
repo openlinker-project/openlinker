@@ -1966,7 +1966,6 @@
       "statusRead": "odczyt statusu",
       "updated": "Zmieniono"
     },
-    "description": "Wszystkie oferty z połączonych kanałów i ich aktualny stan.",
     "empty": {
       "clearFilters": "Wyczyść filtry",
       "connectChannel": "Połącz kanał",
@@ -2077,13 +2076,6 @@
       "allChannels": "Wszystkie kanały",
       "channel": "Kanał",
       "clearAll": "Wyczyść wszystko",
-      "filterGroupAria": "Filtry",
-      "results": {
-        "few": "{total} wyniki",
-        "many": "{total} wyników",
-        "one": "{total} wynik",
-        "other": "{total} wyniku"
-      },
       "searchAriaLabel": "Szukaj ofert po nazwie produktu, SKU, EAN lub ID zewnętrznym",
       "searchPlaceholder": "Nazwa produktu, SKU, EAN lub ID zewnętrzne"
     },

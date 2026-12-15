@@ -126,10 +126,6 @@ export interface ListRegistry<Row> {
   sorts: SortOption[];
   defaultSort: ViewSort;
   systemViews: SystemViewDef[];
-  /** Ids pinned to the strip by default. Defaults to the first six system views. */
-  pinned?: string[];
-  /** System views that cannot be unpinned. Defaults to the first two. */
-  lockedViewIds?: string[];
   /** False on a list that keeps built-in views only (no save, no per-view menu). Defaults to true. */
   customViews?: boolean;
   /** Query params that are never part of a view (search text, paging). */
