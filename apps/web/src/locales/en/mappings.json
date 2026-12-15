@@ -155,7 +155,6 @@
     "configure": "Configure",
     "groupLabel": "Connection pairing",
     "noCatalogue": "No catalog",
-    "noCatalogueMeta": "Set to work without a product catalog. <link>Change it</link>",
     "noSource": "No marketplace paired",
     "noSourceMeta": "Pairing is set on the marketplace connection.",
     "notLinked": "Not linked",

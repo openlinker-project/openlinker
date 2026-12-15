@@ -252,6 +252,9 @@ export function ConnectionMappingsPage(): ReactElement {
   // plus tabs the operator has visited fetch their data. Honour the deep-link
   // tab request (#1794) only when it names a tab that's actually available for
   // this connection's resolved capabilities; otherwise fall back to the first.
+  // A no-catalogue source opens only the source-keyed tabs, which need
+  // OrderSource; every source allowed to run without a catalogue (Allegro, Erli)
+  // has it, so `status` is never the fallback for one.
   const fallbackTab: TabId = supportsOrderSource ? 'fulfillment' : 'status';
   const requestedTabAvailable =
     requestedTab !== null &&

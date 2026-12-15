@@ -140,11 +140,6 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
           {chip(source)}
           {to(empty(copy.noCatalogue))}
         </div>
-        <p className="mapping-pair__meta">
-          {renderRich(copy.noCatalogueMeta, {
-            link: (chunk) => <Link to={`/connections/${source.id}/edit`}>{chunk}</Link>,
-          })}
-        </p>
       </div>
     );
   }

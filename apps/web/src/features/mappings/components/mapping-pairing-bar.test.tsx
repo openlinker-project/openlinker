@@ -38,16 +38,13 @@ describe('MappingPairingBar', () => {
     expect(screen.getByText('US Woo')).toBeInTheDocument();
   });
 
-  it('renders the source with "No catalog" and a link to change it (#4575)', () => {
+  it('renders the source with "No catalog"; the page note carries the link (#4575)', () => {
     const pairing: MappingPairing = { status: 'no-catalogue', source: ALLEGRO };
     renderWithProviders(<MappingPairingBar pairing={pairing} />);
 
     expect(screen.getByText('Main Allegro')).toBeInTheDocument();
     expect(screen.getByText('No catalog')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change it' })).toHaveAttribute(
-      'href',
-      '/connections/alg_1/edit',
-    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('only invokes onPickSource after an explicit Configure click (#1784 I5)', async () => {
