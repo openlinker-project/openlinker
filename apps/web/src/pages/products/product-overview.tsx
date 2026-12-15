@@ -16,8 +16,11 @@
  *
  * @module apps/web/src/pages/products
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
 import { ComposerSection } from '../../shared/ui/composer-section';
@@ -115,7 +118,17 @@ export function ConnectionChips({
   return <OverflowChips className="gift-chans" items={items} />;
 }
 
-const COST_AMOUNT_RE = /^\d{1,8}(\.\d{1,2})?$/;
+/** Same amount rule as the cost drawer (`variant-cost.tsx`), except that an empty field is not a value here. */
+function createCostPopoverSchema(amountError: string) {
+  return z.object({
+    amount: z
+      .string()
+      .transform((value) => value.trim().replace(',', '.'))
+      .refine((value) => /^\d{1,8}(\.\d{1,2})?$/.test(value), amountError),
+  });
+}
+
+type CostPopoverSchema = ReturnType<typeof createCostPopoverSchema>;
 
 /**
  * The line under the price: the margin when one cost covers every variant in
@@ -138,8 +151,13 @@ function PriceMarginLine({
   const costs = useVariantCostsQuery(product.id);
   const mutation = useSetVariantCostMutation(product.id);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const amountErrorCopy = copy.variantCost.form.amountError;
+  const schema = useMemo(() => createCostPopoverSchema(amountErrorCopy), [amountErrorCopy]);
+  const form = useForm<z.input<CostPopoverSchema>, undefined, z.output<CostPopoverSchema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { amount: '' },
+  });
+  const amountError = form.formState.errors.amount?.message;
   const rows = Array.isArray(costs.data) ? costs.data : undefined;
   if (rows === undefined) return null;
 
@@ -150,22 +168,16 @@ function PriceMarginLine({
     if (variant === undefined || !write.canWrite) return null;
     // Same default the cost drawer uses when the product carries no currency.
     const costCurrency = currency ?? 'PLN';
-    const save = (): void => {
-      const amount = draft.trim().replace(',', '.');
-      if (!COST_AMOUNT_RE.test(amount)) {
-        setInvalid(true);
-        return;
-      }
-      setInvalid(false);
+    const save = form.handleSubmit((values) => {
       mutation.mutate(
-        { variantId: variant.id, input: { netUnitCost: amount, currency: costCurrency } },
+        { variantId: variant.id, input: { netUnitCost: values.amount, currency: costCurrency } },
         {
           onSuccess: () => {
             setOpen(false);
           },
         }
       );
-    };
+    });
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -183,8 +195,7 @@ function PriceMarginLine({
             className="pm-cost-pop"
             noValidate
             onSubmit={(event) => {
-              event.preventDefault();
-              save();
+              void save(event);
             }}
           >
             <label className="pm-cost-pop__label" htmlFor="product-cost-input">
@@ -196,18 +207,15 @@ function PriceMarginLine({
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder={format.number(0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                value={draft}
-                aria-invalid={invalid ? true : undefined}
+                aria-invalid={amountError ? true : undefined}
                 data-testid="product-cost-input"
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                }}
+                {...form.register('amount')}
               />
               <span className="pm-cost-pop__unit">{costCurrency}</span>
             </div>
-            {invalid ? (
+            {amountError ? (
               <p className="form-field__error" role="alert">
-                {copy.variantCost.form.amountError}
+                {amountError}
               </p>
             ) : null}
             {mutation.isError ? (

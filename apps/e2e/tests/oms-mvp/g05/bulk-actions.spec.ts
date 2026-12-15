@@ -24,6 +24,8 @@ async function selectSeededOrders(page: Page): Promise<void> {
   await page.goto('/orders?search=e2e-g05-bulk');
   // Bottom row first: the floating bulk bar appears with the first selection
   // and, on a 720 px viewport, sits over the last row of a short list.
+  // Workaround for that known bug: remove the reversed order once the bar
+  // reserves its own space at 1280x720.
   for (const orderId of [...G05_ORDER_IDS].reverse()) {
     await page.getByLabel(`Select ${orderId}`).check({ timeout: 15_000 });
   }
