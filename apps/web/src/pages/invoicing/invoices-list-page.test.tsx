@@ -20,6 +20,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { InvoicesListPage } from './invoices-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type { InvoicingApi } from '../../features/invoicing/api/invoicing.api';
 import type { InvoiceRecord, PaginatedInvoices } from '../../features/invoicing/api/invoicing.types';
 import type { Connection } from '../../features/connections/api/connections.types';
@@ -78,6 +79,12 @@ function mockApi(
     invoicing: { list, ...(bulkIssue ? { bulkIssue } : {}) },
     connections: { list: vi.fn().mockResolvedValue(connections) },
   });
+}
+
+/** Every invoice filter lives in the Filters panel (#4565); `section` expands a collapsed one. */
+async function openFilters(user: ReturnType<typeof userEvent.setup>, section?: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  if (section) await user.click(within(await screen.findByRole('dialog')).getByText(section));
 }
 
 describe('InvoicesListPage', () => {
@@ -191,10 +198,8 @@ describe('InvoicesListPage', () => {
     expect(rowLink).toBeDefined();
 
     // Status filter still drives the query.
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by status/i }),
-      'failed',
-    );
+    await openFilters(user);
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Status' })).getByRole('radio', { name: 'Failed' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ status: 'failed' });
@@ -622,10 +627,8 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by regulatory status/i }),
-      'rejected',
-    );
+    await openFilters(user, 'Regulatory status');
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Regulatory status' })).getByRole('radio', { name: 'Rejected' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ regulatoryStatus: 'rejected' });
@@ -641,11 +644,9 @@ describe('InvoicesListPage', () => {
       route: '/invoices',
     });
 
-    await screen.findByRole('option', { name: 'PrestaShop Main' });
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by connection/i }),
-      connection.id,
-    );
+    await screen.findByText('No invoices found');
+    await openFilters(user, 'Connection');
+    await user.click(await screen.findByRole('radio', { name: 'PrestaShop Main' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ connectionId: connection.id });
@@ -658,10 +659,8 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by buyer tax id/i }),
-      'with',
-    );
+    await openFilters(user, 'Buyer tax ID');
+    await user.click(screen.getByRole('radio', { name: 'With tax ID' }));
 
     await waitFor(() => {
       expect(list.mock.calls.at(-1)?.[0]).toMatchObject({ taxId: 'with' });
@@ -856,11 +855,12 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('No invoices found');
-    const select = screen.getByTestId('invoices-filter-regulatory');
+    await openFilters(userEvent.setup(), 'Regulatory status');
+    const group = screen.getByRole('radiogroup', { name: 'Regulatory status' });
     // Fallback label (#1585 F7): "N/A" for not-applicable.
-    expect(within(select).getByRole('option', { name: 'N/A' })).toBeInTheDocument();
-    expect(within(select).queryByRole('option', { name: 'Clearing' })).toBeNull();
-    expect(within(select).getAllByRole('option')).toHaveLength(6); // "All" + 5 values
+    expect(within(group).getByRole('radio', { name: 'N/A' })).toBeInTheDocument();
+    expect(within(group).queryByRole('radio', { name: 'Clearing' })).toBeNull();
+    expect(within(group).getAllByRole('radio')).toHaveLength(6); // "All" + 5 values
   });
 
   it('renders the awaiting-submission chip with a count and an elapsed-age phrase, never an ETA (#3194)', async () => {
@@ -884,6 +884,7 @@ describe('InvoicesListPage', () => {
     const list = vi.fn().mockResolvedValue(makeEnvelope({ items: [awaiting], total: 1 }));
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     expect(chip.textContent).toContain('Awaiting submission');
     expect(chip.textContent).toContain('1');
@@ -899,6 +900,7 @@ describe('InvoicesListPage', () => {
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
     await screen.findByText('order_1');
+    await openFilters(userEvent.setup());
     expect(screen.queryByTestId('invoices-chip-awaiting')).toBeNull();
   });
 
@@ -908,6 +910,7 @@ describe('InvoicesListPage', () => {
     const list = vi.fn().mockResolvedValue(makeEnvelope({ items: [awaiting], total: 1 }));
     renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     await user.click(chip);
 
@@ -927,6 +930,7 @@ describe('InvoicesListPage', () => {
       route: '/invoices?regulatoryStatus=pending-submission',
     });
 
+    await openFilters(userEvent.setup());
     const chip = await screen.findByTestId('invoices-chip-awaiting');
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     expect(chip.textContent).toContain('0');
@@ -942,7 +946,7 @@ describe('InvoicesListPage', () => {
       const list = vi.fn().mockResolvedValue(rows());
       renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
-      expect(await screen.findByRole('button', { name: 'All invoices' })).toHaveAttribute(
+      expect(await findViewItem(/^All invoices/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -954,7 +958,7 @@ describe('InvoicesListPage', () => {
       const list = vi.fn().mockResolvedValue(rows());
       renderWithProviders(<InvoicesListPage />, { apiClient: mockApi(list), route: '/invoices' });
 
-      await user.click(await screen.findByRole('button', { name: 'Rejected by regulator' }));
+      await pickView(/^Rejected by regulator/, user);
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(
@@ -962,7 +966,7 @@ describe('InvoicesListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(screen.getByRole('button', { name: 'Rejected by regulator' })).toHaveAttribute(
+      expect(await findViewItem(/^Rejected by regulator/, user)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -981,7 +985,7 @@ describe('InvoicesListPage', () => {
           offset: 0,
         });
       });
-      expect(await screen.findByRole('button', { name: 'Failed' })).toHaveAttribute(
+      expect(await findViewItem(/^Failed/)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -994,7 +998,7 @@ describe('InvoicesListPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: 'Clearance ref.' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Clearance ref\./ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Clearance ref\./ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -1011,7 +1015,7 @@ describe('InvoicesListPage', () => {
       await user.click((await screen.findAllByRole('checkbox', { name: 'Select invoice' }))[0]);
       expect((await screen.findAllByRole('checkbox', { name: 'Select invoice' }))[0]).toBeChecked();
 
-      await user.click(screen.getByRole('button', { name: 'Failed' }));
+      await pickView(/^Failed/, user);
 
       await waitFor(() => {
         expect(screen.getAllByRole('checkbox', { name: 'Select invoice' })[0]).not.toBeChecked();

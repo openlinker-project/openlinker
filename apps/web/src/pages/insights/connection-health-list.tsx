@@ -16,7 +16,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { ConnectionChip, readConnectionEnvironment } from '../../features/connections';
+import { ConnectionChip } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { DataTable, Input, ListPagination, StatusBadge } from '@openlinker/ui';
@@ -169,7 +169,6 @@ export function ConnectionHealthList({
               platformType: row.connection.platformType,
               label: labelOf(row),
               shortLabel: resolvePlatformShortLabel(platforms, row.connection.platformType),
-              environment: readConnectionEnvironment(row.connection.config),
             }}
           />
         </span>
@@ -319,7 +318,6 @@ export function ConnectionHealthList({
                 platformType: row.connection.platformType,
                 label: labelOf(row),
                 shortLabel: resolvePlatformShortLabel(platforms, row.connection.platformType),
-                environment: readConnectionEnvironment(row.connection.config),
               }}
             />
           ),

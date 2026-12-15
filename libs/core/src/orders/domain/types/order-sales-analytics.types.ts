@@ -173,6 +173,28 @@ export interface DailyTrendPoint {
 }
 
 /**
+ * One hour of the opt-in hourly trend (#4552, `granularity=hour`). Same
+ * population as {@link DailyTrendPoint}: non-cancelled orders stamped in the
+ * current reporting currency, gross merchandise value. `hour` is the ISO
+ * instant the UTC hour bucket starts.
+ */
+export interface HourlyTrendPoint {
+  hour: string;
+  revenue: number;
+  orderCount: number;
+}
+
+/**
+ * One raw grouped row from `OrderRecordRepositoryPort.getHourlyOrderAggregates`
+ * - only hours with at least one order in scope; the service zero-fills the rest.
+ */
+export interface HourlyOrderAggregateRow {
+  hour: Date;
+  revenue: number;
+  orderCount: number;
+}
+
+/**
  * Headline (all-channel) sales figures for a date range.
  */
 export interface SalesAnalyticsHeadline {

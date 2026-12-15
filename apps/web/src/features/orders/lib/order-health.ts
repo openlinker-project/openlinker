@@ -42,7 +42,9 @@ type OrdersCopy = ResolvedCopy<Messages['orders']>;
 //                          unresolvable — deleted at the master, #1689)
 //   2. awaiting_mapping  — recordStatus = 'awaiting_mapping' (can't sync yet)
 //   3. needs_attention   — not awaiting_mapping/source_deleted AND any destination failed
-//   4. synced            — not awaiting_mapping/source_deleted, no failed, AND any synced
+//   4. synced            — not awaiting_mapping/source_deleted, no failed, AND any
+//                          synced, OR shipped with no copy to wait for (handled in
+//                          OpenLinker #3482, or nothing to copy it to #4578)
 //   5. awaiting_dispatch — the residual (no failed, no synced)
 
 export interface OrderHealthView {
@@ -101,14 +103,14 @@ export function deriveOrderHealth(
     return healthView('synced', copy);
   }
 
-  // #3482 - an order OpenLinker handles itself has no destination rows, so it used
-  // to stay `awaiting_dispatch` for ever, even after delivery. While it is on the
-  // bench it IS awaiting dispatch; once it has shipped it is `synced`. Twin of
-  // `OrderRecordRepository.IS_SYNCED_HEALTH` - change both.
-  if (
-    isHandledInOpenLinker(order) &&
-    (order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered')
-  ) {
+  // An order with no copy to wait for has no destination rows: one OpenLinker
+  // handles itself (#3482), or one with no other connection to copy it to
+  // (#3959, #4578). It is `awaiting_dispatch` until it ships, and `synced` after.
+  // Twin of `OrderRecordRepository.IS_SYNCED_HEALTH` - change both.
+  const shipped =
+    order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered';
+  const nothingToCopyTo = order.destinationRoutingBlockReason === 'no-destination-configured';
+  if (shipped && (isHandledInOpenLinker(order) || nothingToCopyTo)) {
     return healthView('synced', copy);
   }
 

@@ -16,6 +16,7 @@ import {
   renderWithProviders,
 } from '../../test/test-utils';
 import type { SessionUser } from '../../shared/auth/session.types';
+import { openViewsMenu, pickView } from '../../test/views-menu';
 import type { Connection } from '../../features/connections';
 import type {
   OrderFilters,
@@ -127,7 +128,7 @@ function setup(
   return { list };
 }
 
-const viewStrip = (): ReturnType<typeof within> => within(screen.getByRole('group', { name: 'Views' }));
+const viewMenu = async (): Promise<ReturnType<typeof within>> => within(await openViewsMenu());
 const lastFilters = (list: ReturnType<typeof vi.fn>): OrderFilters =>
   list.mock.calls[list.mock.calls.length - 1][0] as OrderFilters;
 
@@ -147,19 +148,34 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByText('NUM-ol_1');
     await waitFor(() => expect(params().get('view')).toBe('all'));
-    expect(params().get('sort')).toBe('createdAt');
+    expect(params().get('sort')).toBe('placedAt');
     expect(params().get('dir')).toBe('desc');
-    expect(viewStrip().getByRole('button', { name: /^All orders/ })).toHaveAttribute('aria-current', 'true');
+    expect((await viewMenu()).getByRole('button', { name: /^All orders/ })).toHaveAttribute('aria-current', 'true');
   });
 
   it('should show the health buckets as views with the summary counts and no health tabs', async () => {
     setup();
 
     await screen.findByText('NUM-ol_1');
-    await waitFor(() => expect(viewStrip().getByRole('button', { name: /^Needs attention/ })).toHaveTextContent('11'));
-    expect(viewStrip().getByRole('button', { name: /^Awaiting dispatch/ })).toHaveTextContent('40');
-    expect(viewStrip().getByRole('button', { name: /^All orders/ })).toHaveTextContent('120');
+    const menu = await viewMenu();
+    await waitFor(() => expect(menu.getByRole('button', { name: /^Needs attention/ })).toHaveTextContent('11'));
+    expect(menu.getByRole('button', { name: /^Awaiting dispatch/ })).toHaveTextContent('40');
+    expect(menu.getByRole('button', { name: /^All orders/ })).toHaveTextContent('120');
     expect(screen.queryByRole('tab', { name: /Needs attention/ })).toBeNull();
+    // A successful sync gets no view (#4562).
+    expect(menu.queryByRole('button', { name: /^Synced/ })).toBeNull();
+  });
+
+  it('should offer the shortcuts that replaced the "Needs a look" row as views (#4562)', async () => {
+    const user = userEvent.setup();
+    const { list } = setup();
+
+    await screen.findByText('NUM-ol_1');
+    await settle();
+    await pickView(/^Late to ship/, user);
+
+    await waitFor(() => expect(params().get('slaState')).toBe('overdue'));
+    await waitFor(() => expect(lastFilters(list)).toMatchObject({ slaState: 'overdue' }));
   });
 
   it('should write the filter, the view and the sort as sort + dir when a view is picked', async () => {
@@ -168,7 +184,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByText('NUM-ol_1');
     await settle();
-    await user.click(await viewStrip().findByRole('button', { name: /^Awaiting dispatch/ }));
+    await pickView(/^Awaiting dispatch/, user);
 
     await waitFor(() => expect(params().get('health')).toBe('awaiting_dispatch'));
     expect(params().get('view')).toBe('awaiting_dispatch');
@@ -180,14 +196,14 @@ describe('OrdersListPage saved views (#4241)', () => {
   });
 
   it('should keep a bookmark with sort and dir as the list reads it', async () => {
-    const { list } = setup({ route: '/orders?sort=total&dir=asc&health=synced' });
+    const { list } = setup({ route: '/orders?sort=total&dir=asc&health=needs_attention' });
 
     await screen.findByText('NUM-ol_1');
-    await waitFor(() => expect(lastFilters(list)).toMatchObject({ health: 'synced', sort: 'total', dir: 'asc' }));
+    await waitFor(() => expect(lastFilters(list)).toMatchObject({ health: 'needs_attention', sort: 'total', dir: 'asc' }));
     expect(params().get('sort')).toBe('total');
     expect(params().get('dir')).toBe('asc');
     // A deep link naming no view is shown against the built-in view that says the same filters.
-    expect(viewStrip().getByRole('button', { name: /^Synced/ })).toHaveAttribute('aria-current', 'true');
+    expect((await viewMenu()).getByRole('button', { name: /^Needs attention/ })).toHaveAttribute('aria-current', 'true');
   });
 
   it('should drop the offset when a view is picked', async () => {
@@ -196,7 +212,7 @@ describe('OrdersListPage saved views (#4241)', () => {
 
     await screen.findByText('NUM-ol_1');
     await settle();
-    await user.click(await viewStrip().findByRole('button', { name: /^Source deleted/ }));
+    await pickView(/^Source deleted/, user);
 
     await waitFor(() => expect(params().get('health')).toBe('source_deleted'));
     expect(params().has('offset')).toBe(false);
@@ -210,11 +226,15 @@ describe('OrdersListPage saved views (#4241)', () => {
     await settle();
     expect(await screen.findByRole('columnheader', { name: /Channel/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-    await user.click(await screen.findByRole('checkbox', { name: /Channel/ }));
+    const channel = (await screen.findAllByRole('group', { name: /^Column/ })).find((group) =>
+      within(group).queryByText('Source'),
+    )!;
+    await user.click(within(channel).getByRole('button', { name: /^Hide column/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Channel/ })).toBeNull());
-    // Hiding a column edits the draft; the strip says so.
-    expect(await screen.findByRole('button', { name: 'Save as view…' })).toBeInTheDocument();
+    // The column layout is a personal display choice, not an edit of the view.
+    expect(screen.queryByRole('button', { name: 'Save as view…' })).toBeNull();
   });
 
   it('should reorder the fields of the stacked money column and its header follows', async () => {
@@ -224,11 +244,10 @@ describe('OrdersListPage saved views (#4241)', () => {
     await screen.findByText('NUM-ol_1');
     await settle();
     await user.click(await screen.findByRole('button', { name: /Columns & sort/ }));
-    // Open the fields of the money column, then move Payment above Total.
+    // Move Total beside the money column, then back under it: it lands below Payment.
     const dialog = await screen.findByRole('dialog');
-    const disclosures = within(dialog).getAllByRole('button', { name: /Fields/ });
-    await user.click(disclosures[disclosures.length - 1]);
-    await user.click(await within(dialog).findByRole('button', { name: 'Move Payment up' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Put Total beside, in its own column' }));
+    await user.click(await within(dialog).findByRole('button', { name: /^Put Total under / }));
     // The open panel hides the table from assistive tech; close it to read the header.
     await user.click(within(dialog).getAllByRole('button', { name: 'Done' })[0]);
 
@@ -246,7 +265,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_1' }));
     expect(await screen.findByTestId('orders-bulk-bar')).toBeInTheDocument();
 
-    await user.click(viewStrip().getByRole('button', { name: /^Synced/ }));
+    await pickView(/^Needs attention/, user);
 
     await waitFor(() => expect(screen.queryByTestId('orders-bulk-bar')).toBeNull());
   });

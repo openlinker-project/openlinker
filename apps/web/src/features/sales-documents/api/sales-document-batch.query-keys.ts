@@ -5,6 +5,8 @@
  */
 export const salesDocumentBatchQueryKeys = {
   all: ['sales-document-batch'] as const,
+  /** Under `all`, so a finished run's invalidation refreshes the Start page total too. */
+  queueSummary: () => ['sales-document-batch', 'queue-summary'] as const,
   connection: (connectionId: string) => ['sales-document-batch', connectionId] as const,
   overview: (connectionId: string) => ['sales-document-batch', connectionId, 'overview'] as const,
   queue: (connectionId: string) => ['sales-document-batch', connectionId, 'queue'] as const,

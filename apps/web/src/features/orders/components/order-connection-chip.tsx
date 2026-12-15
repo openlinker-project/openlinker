@@ -10,7 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { usePlatforms } from '../../../shared/plugins';
-import { ConnectionChip, readConnectionEnvironment, useConnectionsQuery } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 
 export function OrderConnectionChip({ connectionId }: { connectionId: string }): ReactElement {
@@ -26,7 +26,6 @@ export function OrderConnectionChip({ connectionId }: { connectionId: string }):
         platformType: connection?.platformType,
         label: connection ? resolvePlatformLabel(platforms, connection.platformType) : null,
         shortLabel: connection ? resolvePlatformShortLabel(platforms, connection.platformType) : null,
-        environment: readConnectionEnvironment(connection?.config),
       }}
     />
   );

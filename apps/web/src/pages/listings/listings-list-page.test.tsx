@@ -159,16 +159,13 @@ function createListingsMockApiClient(
   });
 }
 
-/** Opens the Channel dropdown (#4046) and returns its option labels, the "any" choice first. */
+/** Opens the Filters panel (#4565) and returns the Channel choices, the "any" choice first. */
 async function openChannelOptions(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
-  const group = screen.getByRole('group', { name: 'Filters' });
-  await user.click(within(group).getByRole('button', { name: /^Channel/ }));
-  await waitFor(() => {
-    expect(document.querySelector('.choice-pop__opt')).not.toBeNull();
-  });
-  return [...document.querySelectorAll('.choice-pop__opt')].map(
-    (button) => button.textContent?.replace(/\d+$/, '') ?? '',
-  );
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  const group = await screen.findByRole('radiogroup', { name: 'Channel' });
+  return within(group)
+    .getAllByRole('radio')
+    .map((radio) => radio.closest('label')?.querySelector('.filter-check__label')?.textContent ?? '');
 }
 
 function oneRow(overrides: Partial<OfferMapping>): PaginatedOfferMappings {
@@ -196,14 +193,17 @@ const MISMATCHED_PLATFORM_CONNECTION = {
 };
 
 /** The views strip: the lifecycle tabs are its built-in views (#4241). */
+/** The Views menu (views have no tab strip since #4557), opened when it is not already. */
 function tabStrip(): ReturnType<typeof within> {
-  return within(screen.getByRole('group', { name: 'Views' }));
+  if (!screen.queryByRole('dialog', { name: 'Views' })) fireEvent.click(screen.getByRole('button', { name: /^Views/ }));
+  return within(screen.getByRole('dialog', { name: 'Views' }));
 }
 
 /** Five lifecycle tabs, none of them claiming a number it does not know. */
 function expectNoCountsOnTabs(): void {
-  const tabs = tabStrip().getAllByRole('button');
-  expect(tabs).toHaveLength(5);
+  tabStrip();
+  const tabs = Array.from(screen.getByRole('dialog', { name: 'Views' }).querySelectorAll('.sv-vrow > .sv-menu__item'));
+  expect(tabs.length).toBeGreaterThanOrEqual(5);
   for (const tab of tabs) expect(tab.textContent).not.toMatch(/\d/);
 }
 
@@ -1250,7 +1250,7 @@ describe('ListingsListPage', () => {
     };
     const TWO_CONNECTIONS = [SECOND_CONNECTION, MISMATCHED_PLATFORM_CONNECTION];
 
-    it('renders the channel dropdown with connection names for OfferManager-capable connections only, from one shared connections read', async () => {
+    it('renders the channel filter with connection names for OfferManager-capable connections only, from one shared connections read', async () => {
       const user = userEvent.setup();
       const connectionsList = vi.fn().mockResolvedValue(TWO_CONNECTIONS);
       const mockApi = createListingsMockApiClient({
@@ -1305,7 +1305,7 @@ describe('ListingsListPage', () => {
 
       await screen.findByText('Doniczka ceramiczna Terra');
       await openChannelOptions(user);
-      await user.click(screen.getByRole('button', { name: /^Erli Demo/ }));
+      await user.click(screen.getByRole('radio', { name: /^Erli Demo/ }));
 
       await vi.waitFor(() => {
         const [filters] = list.mock.calls.filter((call) => call[1] !== undefined).at(-1) ?? [];
@@ -1313,8 +1313,8 @@ describe('ListingsListPage', () => {
           'conn_allegro_1',
         );
       });
-      // The applied choice reads back on the button and as a pill.
-      expect(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: /Channel.*Erli Demo/ })).toBeInTheDocument();
+      // The applied choice reads back as checked and as a pill.
+      expect(screen.getByRole('radio', { name: /^Erli Demo/ })).toBeChecked();
     });
 
     it('no longer renders the pre-#2030 raw connection-id text input', async () => {
@@ -1473,7 +1473,7 @@ describe('ListingsListPage', () => {
       // The lifecycle tab count shows the same number (format.number), so the
       // assertion is scoped to the pagination total it is about.
       await waitFor(() => expect(within(paginationNav()).getByText('1,234')).toBeInTheDocument());
-      await user.click(tabStrip().getByRole('button', { name: /draft/i }));
+      await user.click(tabStrip().getByRole('button', { name: /^Draft/ }));
       await waitFor(() => expect(listRows).toHaveBeenCalledTimes(2));
 
       // Draft's bucket is 3 and is already in hand - but the twenty rows on
@@ -1546,14 +1546,14 @@ describe('ListingsListPage one filter system (#4046)', () => {
     await screen.findByText('Doniczka ceramiczna Terra');
     // The lifecycle tabs are the views strip now (#4241): the page has no tablist of its own.
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Views' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Views/ })).toBeInTheDocument();
     const views = screen.getByRole('radiogroup', { name: 'Listings views' });
     expect(within(views).getByRole('radio', { name: /All listings/ })).toHaveAttribute('aria-checked', 'true');
 
     await user.click(within(views).getByRole('radio', { name: /Price changes/ }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     });
   });
 
@@ -1607,7 +1607,7 @@ describe('ListingsListPage one filter system (#4046)', () => {
     await user.click(await screen.findByRole('button', { name: 'Review price changes' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     });
   });
 
@@ -1659,7 +1659,7 @@ describe('ListingsListPage one filter system (#4046)', () => {
     });
   });
 
-  it('shows per-channel counts in the Channel dropdown', async () => {
+  it('shows per-channel counts in the Channel filter', async () => {
     const user = userEvent.setup();
     const count = vi.fn((filters?: { connectionId?: string; includeLifecycleCounts?: boolean }) =>
       Promise.resolve(
@@ -1675,9 +1675,9 @@ describe('ListingsListPage one filter system (#4046)', () => {
     renderWithProviders(<ListingsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Doniczka ceramiczna Terra');
-    await user.click(within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: /^Channel/ }));
+    await openChannelOptions(user);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Allegro/ })).toHaveTextContent('17');
+      expect(screen.getByRole('radio', { name: /^Allegro/ }).closest('label')).toHaveTextContent('17');
     });
   });
 });
@@ -1784,7 +1784,7 @@ describe('ListingsListPage saved views (#4241)', () => {
       { apiClient: mockApi, route: '/listings?view=queue' },
     );
 
-    expect(screen.queryByRole('group', { name: 'Views' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Views/ })).not.toBeInTheDocument();
     await waitFor(() => expect(params().get('savedView')).toBe('active'));
     expect(params().get('view')).toBe('queue');
     expect(params().has('tab')).toBe(false);

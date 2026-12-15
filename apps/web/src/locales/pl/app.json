@@ -3,6 +3,20 @@
     "name": "OpenLinker",
     "tagline": "Platforma do obsługi sprzedaży"
   },
+  "help": {
+    "areas": {
+      "analytics": "Analityka",
+      "orders": "Zamówienia",
+      "products": "Produkty",
+      "sales": "Sprzedaż",
+      "stock": "Magazyn"
+    },
+    "empty": "Nic nie pasuje do „{query}”. Spróbuj innego słowa.",
+    "forPage": "Dla strony {page}",
+    "open": "Otwórz przewodnik",
+    "searchLabel": "Szukaj w pomocy",
+    "searchPlaceholder": "Szukaj w pomocy, np. gratis, zestaw, zwrot"
+  },
   "loading": {
     "checkingSession": "Sprawdzanie sesji...",
     "loading": "Ładowanie",
@@ -11,6 +25,14 @@
     "shellTitle": "Ładowanie aplikacji",
     "workspaceDescription": "Wczytujemy sesję i środowisko przed wyświetleniem ekranów operatora.",
     "workspaceTitle": "Przygotowywanie obszaru roboczego"
+  },
+  "navLabels": {
+    "automationRuns": "Historia uruchomień",
+    "availableIntegrations": "Dostępne integracje",
+    "dispatchRisk": "Zagrożona wysyłka",
+    "duplicatePositions": "Zdublowane stany",
+    "failedOrders": "Nieudane",
+    "jobs": "Zadania w tle"
   },
   "pages": {
     "adapters": "Adaptery",
@@ -22,6 +44,7 @@
     "bulkListing": "Publikacja zbiorcza",
     "bundleEdit": "Zestaw",
     "bundleNew": "Nowy zestaw",
+    "bundles": "Zestawy",
     "buyerData": "Dane kupujących",
     "buyerEmail": "E-mail do kupującego",
     "buyerEmails": "E-maile do kupujących",
@@ -39,6 +62,7 @@
     "fulfilment": "Realizacja zamówień",
     "fulfilmentTask": "Zadanie realizacji",
     "giftCost": "Koszt prezentów",
+    "help": "Pomoc",
     "insights": "Kondycja systemu",
     "inventoryLocations": "Lokalizacje magazynowe",
     "invoice": "Faktura",
@@ -79,6 +103,7 @@
     "settings": "Ustawienia",
     "shipments": "Przesyłki",
     "sourcingRules": "Reguły źródeł towaru",
+    "start": "Start",
     "stockMovements": "Ruchy magazynowe",
     "syncPacing": "Tempo synchronizacji",
     "users": "Użytkownicy",
@@ -97,23 +122,36 @@
   },
   "sections": {
     "administration": "Administracja",
-    "ai": "AI",
+    "analytics": "Analityka",
+    "automations": "Automatyzacje",
+    "catalog": "Katalog",
+    "connections": "Połączenia",
     "development": "Rozwój",
     "diagnostics": "Diagnostyka",
-    "operations": "Operacje",
+    "orders": "Zamówienia",
     "platform": "Platforma",
     "products": "Produkty",
-    "settings": "Ustawienia"
+    "sales": "Sprzedaż",
+    "settings": "Ustawienia",
+    "start": "Start",
+    "warehouse": "Magazyn i wysyłka"
   },
   "shell": {
     "breadcrumb": "Ścieżka nawigacji",
     "closeMenu": "Zamknij menu",
+    "collapseNav": "Zwiń: {label}",
+    "expandNav": "Rozwiń: {label}",
     "loggedOut": "Wylogowano.",
     "mobileNavigation": "Nawigacja główna (telefon)",
+    "navAttention": "{count} do sprawdzenia",
     "navPrimary": "Główna",
     "navPrimaryMobile": "Główna (telefon)",
     "openMenu": "Otwórz menu",
     "organization": "Domyślna organizacja",
+    "pin": "Przypnij: {label}",
+    "pinHint": "Najedź na pozycję i kliknij gwiazdkę, żeby mieć ją tutaj.",
+    "pinned": "Przypięte",
+    "unpin": "Odepnij: {label}",
     "viewOnGithub": "Zobacz na GitHubie"
   },
   "userMenu": {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { WebhookDeliveriesPage } from './webhook-deliveries-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import type { WebhookDeliverySummary } from '../../features/webhook-deliveries/api/webhook-deliveries.types';
 import type { Connection } from '../../features/connections/api/connections.types';
 
@@ -134,7 +135,7 @@ describe('WebhookDeliveriesPage', () => {
     expect(await screen.findByText('PrestaShop Main', {}, { timeout: 5000 })).toBeInTheDocument();
   }, 15000);
 
-  it('filters deliveries by the selected connection when changing the dropdown', async () => {
+  it('filters deliveries by the connection picked in the Filters panel', async () => {
     const user = userEvent.setup();
     const connection = makeConnection();
     const listMock = vi.fn().mockResolvedValue({ items: [sampleDelivery], total: 1 });
@@ -145,11 +146,9 @@ describe('WebhookDeliveriesPage', () => {
 
     renderWithProviders(<WebhookDeliveriesPage />, { apiClient: mockApi });
 
-    await screen.findByRole('option', { name: 'PrestaShop Main' });
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /filter by connection/i }),
-      connection.id,
-    );
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(within(await screen.findByRole('dialog')).getByText('Connection'));
+    await user.click(await screen.findByRole('radio', { name: 'PrestaShop Main' }));
 
     await waitFor(() => {
       const lastCall = listMock.mock.calls.at(-1);
@@ -170,14 +169,13 @@ describe('WebhookDeliveriesPage', () => {
 
     it('should open on the All deliveries view', async () => {
       setup();
-      const strip = await screen.findByRole('group', { name: 'Views' });
-      expect(within(strip).getByRole('button', { name: 'All deliveries' })).toHaveAttribute('aria-current', 'true');
+      expect(await findViewItem(/^All deliveries/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('should filter by status when a built-in view is picked', async () => {
       const list = setup();
       await screen.findByText('prestashop');
-      await userEvent.click(screen.getByRole('button', { name: 'Failed' }));
+      await pickView(/^Failed/, userEvent.setup());
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed' }), expect.anything());
       });
@@ -188,7 +186,7 @@ describe('WebhookDeliveriesPage', () => {
       const table = await screen.findByRole('table');
       expect(within(table).getByRole('columnheader', { name: 'Reason' })).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await userEvent.click(await screen.findByRole('checkbox', { name: /Reason/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Hide field Reason/ }));
       await waitFor(() => {
         expect(within(table).queryByRole('columnheader', { name: 'Reason' })).toBeNull();
       });

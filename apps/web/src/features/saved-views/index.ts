@@ -24,7 +24,7 @@ export type { ViewDraft } from './hooks/use-view-draft';
 export { useViewUrlState } from './hooks/use-view-url-state';
 export type { ViewUrlState } from './hooks/use-view-url-state';
 export { ColumnsPanel } from './components/columns-panel';
-export type { ColumnsPanelProps } from './components/columns-panel';
+export type { ColumnsPanelField, ColumnsPanelProps } from './components/columns-panel';
 export { EditedBar } from './components/edited-bar';
 export type { EditedBarProps } from './components/edited-bar';
 export { RepairBanner } from './components/repair-banner';

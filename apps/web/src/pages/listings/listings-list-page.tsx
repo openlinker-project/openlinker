@@ -5,8 +5,9 @@
  * #1965), on the orders list system since #4046: a view switch in the page
  * head (All listings / Price changes), ONE lifecycle tab row (Active / Invalid
  * / Draft / Ended / Unsynced) with live filter-aware counts, "Needs a look"
- * (price changes, blocked by shop, selling deleted) from #4045, a toolbar
- * (search `/` + a Channel dropdown with counts) with applied pills, fixed
+ * (price changes, blocked by shop, selling deleted) from #4045, the shared
+ * list toolbar (search `/`, Filters with Channel and its counts, Columns &
+ * sort, Views; #4565) with applied pills, fixed
  * column widths, and a peek a row opens instead of leaving the page. Backed
  * entirely by `GET /listings` (#2025/#2026) - no client-side filtering of a
  * bucket's own page.
@@ -23,11 +24,11 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { AbsentValue, ActiveFilterChips, Button, DataTable, EmptyState, EmptyValue, ErrorState, Input, KeyValueList, ListPagination, PageLayout, ProductThumbnail, SegmentedControl, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { AbsentValue, ActiveFilterChips, Button, DataTable, EmptyState, EmptyValue, ErrorState, KeyValueList, ListPagination, ListToolbar, PageLayout, ProductThumbnail, SegmentedControl, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { ActiveFilterChip, DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { PeekArrow } from '../../shared/ui/capped-badges';
-import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
+import { ListFilters, ListSearch, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import {
   interpolate,
   type Messages,
@@ -803,7 +804,6 @@ export function ListingsListPage(): ReactElement {
     <PageLayout
       eyebrow={copy.eyebrow}
       title={copy.title}
-      description={copy.description}
       actions={
         <span className="button-group listings-head-actions">
           {/* The view switch (#3147) moved here from a tab row of its own
@@ -852,8 +852,75 @@ export function ListingsListPage(): ReactElement {
         <PriceChangesQueueTable />
       ) : (
         <>
-          <div className="list-statusbar list-statusbar--views">
-            <ViewsBar {...savedViews.viewsBar} />
+          {/* Screen-reader counterpart to the tab counts and the refetch line:
+              ONE shared `role="status"` region (#2032 review round 2). */}
+          <span className="sr-only" role="status" aria-live="polite">
+            {query.isFetching && !query.isPending
+              ? copy.status.refreshing
+              : lifecycleCounts
+                ? copy.status.countsLoaded
+                : countsUnavailable
+                  ? copy.status.countsUnavailable
+                  : copy.status.countsLoading}
+          </span>
+
+          <div className="list-filters">
+            <ListToolbar
+              search={
+                <ListSearch
+                  inputRef={searchRef}
+                  label={copy.toolbar.searchAriaLabel}
+                  placeholder={copy.toolbar.searchPlaceholder}
+                  value={searchInput}
+                  onChange={f.setSearch}
+                  shortcut="/"
+                />
+              }
+              filters={
+                <ListFilters
+                  activeCount={urlConnectionId ? 1 : 0}
+                  onClearAll={() => {
+                    setParam('connectionId', null);
+                  }}
+                >
+                  {/* Scoped to OfferManager-capable connections: /listings is
+                      backed exclusively by offer mappings, so any other
+                      connection could never produce a row here (#2030). */}
+                  <RadioFilterSection
+                    title={copy.toolbar.channel}
+                    anyLabel={copy.toolbar.allChannels}
+                    value={urlConnectionId || null}
+                    options={offerManagerConnections.map((connection) => ({
+                      value: connection.id,
+                      label: connection.name,
+                      count: channelCounts.get(connection.id),
+                    }))}
+                    onChange={(next) => {
+                      setParam('connectionId', next);
+                    }}
+                    defaultOpen
+                  />
+                </ListFilters>
+              }
+              columns={<ColumnsPanel {...savedViews.columnsPanel} />}
+              views={
+                <>
+                  <ViewsBar {...savedViews.viewsBar} />
+                  {query.isFetching && !query.isPending ? (
+                    <span className="listings-refetch-indicator" aria-hidden="true" />
+                  ) : null}
+                </>
+              }
+            />
+            <ActiveFilterChips chips={chips} onClearAll={clearPills} clearAllLabel={copy.toolbar.clearAll} />
+            {savedViews.editedBar ? (
+              <div className="sv-applied">
+                <EditedBar {...savedViews.editedBar} />
+              </div>
+            ) : null}
+          </div>
+          {/* "Needs a look" sits under the toolbar so every list opens on the same title + toolbar pair (#4565). */}
+          <div className="list-statusbar">
             <ListingAttentionSummary
               priceChanges={priceChangesCountUnavailable ? null : priceChangesOpenCount}
               onReviewPriceChanges={() => {
@@ -871,75 +938,6 @@ export function ListingsListPage(): ReactElement {
               }}
               connectionName={connectionName}
             />
-          </div>
-
-          {/* Screen-reader counterpart to the tab counts and the refetch line:
-              ONE shared `role="status"` region (#2032 review round 2). */}
-          <span className="sr-only" role="status" aria-live="polite">
-            {query.isFetching && !query.isPending
-              ? copy.status.refreshing
-              : lifecycleCounts
-                ? copy.status.countsLoaded
-                : countsUnavailable
-                  ? copy.status.countsUnavailable
-                  : copy.status.countsLoading}
-          </span>
-
-          <div className="list-filters">
-            <div className="list-toolbar">
-              <div className="list-search">
-                <span className="list-search__glyph" aria-hidden="true">
-                  ⌕
-                </span>
-                <Input
-                  ref={searchRef}
-                  type="search"
-                  aria-label={copy.toolbar.searchAriaLabel}
-                  placeholder={copy.toolbar.searchPlaceholder}
-                  value={searchInput}
-                  onChange={(e) => {
-                    f.setSearch(e.target.value);
-                  }}
-                />
-                <span className="button__shortcut list-search__kbd" aria-hidden="true">
-                  /
-                </span>
-              </div>
-              {/* Scoped to OfferManager-capable connections: /listings is
-                  backed exclusively by offer mappings, so any other connection
-                  could never produce a row here (#2030). */}
-              <FilterGroup aria-label={copy.toolbar.filterGroupAria}>
-                <FilterDropdown
-                  label={copy.toolbar.channel}
-                  anyLabel={copy.toolbar.allChannels}
-                  value={urlConnectionId || null}
-                  options={offerManagerConnections.map((connection) => ({
-                    value: connection.id,
-                    label: connection.name,
-                    count: channelCounts.get(connection.id),
-                  }))}
-                  onChange={(next) => {
-                    setParam('connectionId', next);
-                  }}
-                />
-              </FilterGroup>
-              <ColumnsPanel {...savedViews.columnsPanel} />
-              <span className="list-toolbar__spacer" />
-              <span className="text-muted mono tabular list-results" aria-live="polite">
-                {totalStage.total === null || rowsAreForAnotherTab
-                  ? null
-                  : plural(totalStage.total, copy.toolbar.results, { total: format.number(totalStage.total) })}
-              </span>
-              {query.isFetching && !query.isPending ? (
-                <span className="listings-refetch-indicator" aria-hidden="true" />
-              ) : null}
-            </div>
-            <ActiveFilterChips chips={chips} onClearAll={clearPills} clearAllLabel={copy.toolbar.clearAll} />
-            {savedViews.editedBar ? (
-              <div className="sv-applied">
-                <EditedBar {...savedViews.editedBar} />
-              </div>
-            ) : null}
           </div>
           {savedViews.repairBanner ? <RepairBanner {...savedViews.repairBanner} /> : null}
 

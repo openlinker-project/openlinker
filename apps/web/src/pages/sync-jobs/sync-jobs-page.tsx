@@ -2,11 +2,11 @@ import type { ReactElement } from 'react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { Button, DataTable, EmptyState, EmptyValue, ErrorState, PageLayout, Select, SortField, TimeDisplay } from '@openlinker/ui';
+import { Button, DataTable, EmptyState, EmptyValue, ErrorState, ListToolbar, PageLayout, SortField, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import type { DataTableColumn } from '@openlinker/ui';
 import { useTableSort } from '../../shared/ui/use-table-sort';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { formatDurationMs } from '../../shared/format/format-duration-ms';
 import { SyncJobStatusBadge } from '../../features/sync-jobs/components/SyncJobStatusBadge';
 import { useSyncJobsQuery } from '../../features/sync-jobs/hooks/use-sync-jobs-query';
@@ -14,7 +14,6 @@ import { useStreamDeadLettersQuery } from '../../features/sync-jobs/hooks/use-st
 import { useStreamDeadLettersCountQuery } from '../../features/sync-jobs/hooks/use-stream-dead-letters-count-query';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
   type Connection,
 } from '../../features/connections';
@@ -186,7 +185,6 @@ function JobConnectionChip({
         platformType,
         label: platformType ? resolvePlatformLabel(platforms, platformType) : null,
         shortLabel: platformType ? resolvePlatformShortLabel(platforms, platformType) : null,
-        environment: readConnectionEnvironment(connection?.config),
       }}
     />
   );
@@ -524,94 +522,46 @@ export function SyncJobsPage(): ReactElement {
 
   return (
     <PageLayout eyebrow={copy.eyebrow} title={copy.title} description={copy.description}>
-      <ViewsBar {...view.viewsBar} />
-
-      {/* Filter bar - labelled, grouped on the left, wrapping (#4016). */}
-      <div className="sync-jobs-filters" role="group" aria-label={copy.filters.group}>
-        <div className="sync-jobs-filters__field">
-          <label htmlFor="sync-jobs-filter-status">{copy.filters.status}</label>
-          <Select
-            id="sync-jobs-filter-status"
-            className={status ? 'control--active' : ''}
-            value={status ?? ''}
-            onChange={(e) => {
-              setFilter('status', e.target.value);
-            }}
+      <ListToolbar
+        filters={
+          <ListFilters
+            activeCount={[status, jobType, outcome, connectionId].filter(Boolean).length}
+            onClearAll={clearFilters}
           >
-            <option value="">{copy.filters.allStatuses}</option>
-            {JOB_STATUS_VALUES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabels[s] ?? s}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="sync-jobs-filters__field sync-jobs-filters__field--wide">
-          <label htmlFor="sync-jobs-filter-type">{copy.filters.jobType}</label>
-          <Select
-            id="sync-jobs-filter-type"
-            className={jobType ? 'control--active' : ''}
-            value={jobType ?? ''}
-            onChange={(e) => {
-              setFilter('jobType', e.target.value);
-            }}
-          >
-            <option value="">{copy.filters.allJobTypes}</option>
-            {JOB_TYPE_VALUES.map((t) => (
-              <option key={t} value={t}>
-                {jobTypeLabel(t)}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="sync-jobs-filters__field">
-          <label htmlFor="sync-jobs-filter-outcome">{copy.filters.outcome}</label>
-          <Select
-            id="sync-jobs-filter-outcome"
-            className={outcome ? 'control--active' : ''}
-            value={outcome ?? ''}
-            onChange={(e) => {
-              setFilter('outcome', e.target.value);
-            }}
-          >
-            <option value="">{copy.filters.allOutcomes}</option>
-            {JOB_OUTCOME_VALUES.map((o) => (
-              <option key={o} value={o}>
-                {copy.outcomes[o]}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="sync-jobs-filters__field">
-          <label htmlFor="sync-jobs-filter-connection">{copy.filters.connection}</label>
-          <SearchableSelect
-            id="sync-jobs-filter-connection"
-            className={connectionId ? 'control--active' : ''}
-            value={connectionId ?? ''}
-            onChange={(e) => {
-              setFilter('connectionId', e.target.value);
-            }}
-          >
-            <option value="">{copy.filters.allConnections}</option>
-            {connections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </SearchableSelect>
-        </div>
-
-        <ColumnsPanel {...view.columnsPanel} />
-
-        {filtersActive ? (
-          <Button tone="ghost" className="sync-jobs-filters__clear" onClick={clearFilters}>
-            {copy.empty.clearFilters}
-          </Button>
-        ) : null}
-      </div>
+            <RadioFilterSection<JobStatus>
+              title={copy.filters.status}
+              anyLabel={copy.filters.allStatuses}
+              value={status ?? null}
+              options={JOB_STATUS_VALUES.map((s) => ({ value: s, label: statusLabels[s] ?? s }))}
+              onChange={(value) => { setFilter('status', value ?? ''); }}
+              defaultOpen
+            />
+            <RadioFilterSection<JobType>
+              title={copy.filters.jobType}
+              anyLabel={copy.filters.allJobTypes}
+              value={jobType ?? null}
+              options={JOB_TYPE_VALUES.map((t) => ({ value: t, label: jobTypeLabel(t) }))}
+              onChange={(value) => { setFilter('jobType', value ?? ''); }}
+            />
+            <RadioFilterSection<JobOutcome>
+              title={copy.filters.outcome}
+              anyLabel={copy.filters.allOutcomes}
+              value={outcome ?? null}
+              options={JOB_OUTCOME_VALUES.map((o) => ({ value: o, label: copy.outcomes[o] }))}
+              onChange={(value) => { setFilter('outcome', value ?? ''); }}
+            />
+            <RadioFilterSection
+              title={copy.filters.connection}
+              anyLabel={copy.filters.allConnections}
+              value={connectionId ?? null}
+              options={connections.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => { setFilter('connectionId', value ?? ''); }}
+            />
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">
@@ -642,9 +592,7 @@ export function SyncJobsPage(): ReactElement {
           liveRegion="off"
           title={copy.empty.title}
           message={filtersActive ? copy.empty.filtered : copy.empty.none}
-          // No action here: the filter bar's Clear filters button is already on
-          // screen whenever a filter is active, and a second button with the
-          // same name read twice to a screen reader (#4016).
+          action={filtersActive ? <Button onClick={clearFilters}>{copy.empty.clearFilters}</Button> : undefined}
         />
       ) : (
         <>

@@ -2,7 +2,7 @@
  * OrdersListPage — search + filter bar (#3507, mockup m4b-orders-filters)
  *
  * The Filters side panel (#4026, a bottom sheet on phones), the active-filter
- * pills, "Needs a look", keyboard shortcuts, the header button group, and the
+ * pills, keyboard shortcuts, the header button group, and the
  * viewer's read-only list (U5). URL semantics are unchanged from the toolbar
  * these replace, so every assertion is on what reaches `orders.list`.
  */
@@ -106,9 +106,11 @@ describe('OrdersListPage filter bar', () => {
     await user.click(toggle);
 
     const panel = await screen.findByRole('dialog', { name: 'All filters' });
-    for (const section of ['Source & dates', 'Shipment', 'Exceptions', 'Tags', 'Stage']) {
+    for (const section of ['Stage', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
       expect(within(panel).getByText(section)).toBeInTheDocument();
     }
+    // Bundles have their own page (#4562): no bundle filter here.
+    expect(within(panel).queryByLabelText('With a bundle')).toBeNull();
   });
 
   it('should show a chip per active filter and remove only that filter when its × is pressed', async () => {
@@ -150,19 +152,18 @@ describe('OrdersListPage filter bar', () => {
     expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument();
   });
 
-  it('should send hasBuyerNote=true to the server from "Buyer left a note" in Needs a look', async () => {
+  it('should send hasBuyerNote=true to the server from the buyer-note check in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
     await screen.findByText('ALG-1');
     expect(lastFilters(list).hasBuyerNote).toBeUndefined();
 
-    await user.click(screen.getByRole('button', { name: /to handle/ }));
-    await user.click(await screen.findByRole('button', { name: /^Buyer left a note/ }));
+    await user.click(screen.getByTestId('orders-filter-toggle'));
+    await user.click(screen.getByTestId('orders-filter-buyer-note'));
 
     await waitFor(() => {
       expect(lastFilters(list).hasBuyerNote).toBe(true);
     });
-    expect(screen.getByRole('button', { name: /^Buyer left a note/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('should read hasBuyerNote from the URL so the filter survives a reload', async () => {
@@ -171,11 +172,8 @@ describe('OrdersListPage filter bar', () => {
     await screen.findByText('ALG-1');
 
     expect(lastFilters(list).hasBuyerNote).toBe(true);
-    await user.click(screen.getByRole('button', { name: /to handle/ }));
-    expect(await screen.findByRole('button', { name: /^Buyer left a note/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await user.click(screen.getByTestId('orders-filter-toggle'));
+    expect(screen.getByTestId('orders-filter-buyer-note')).toBeChecked();
   });
 
   it('should show the buyer-note indicator on a row only when the order has a note', async () => {
@@ -233,6 +231,9 @@ describe('OrdersListPage filter bar', () => {
     });
     await screen.findByText('ALG-1');
 
+    // The badge lives in the status details (#4562), one popover per row.
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole('button', { name: /^Status: .*Show details$/ }))[0]);
     const badges = await screen.findAllByTestId('order-hidden-badge');
     expect(badges.length).toBeGreaterThan(0);
     expect(badges.every((b) => b.getAttribute('title')?.includes('erased') === true)).toBe(true);
@@ -254,6 +255,9 @@ describe('OrdersListPage filter bar', () => {
       });
       await screen.findByText('ALG-1');
 
+      // The mobile card shares the status popover with the table (#4562).
+      const user = userEvent.setup();
+      await user.click((await screen.findAllByRole('button', { name: /^Status: .*Show details$/ }))[0]);
       expect(await screen.findByTestId('order-hidden-badge')).toBeInTheDocument();
     } finally {
       viewport.restore();
