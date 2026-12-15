@@ -11,10 +11,17 @@ import type { ApiRequest } from '../../../app/api/api-client';
 import type { OrderSyncStart } from '../../connections';
 
 export interface StartShopifyOAuthInput {
-  storeDomain: string;
-  clientId: string;
-  clientSecret: string;
+  /**
+   * Store domain and app credentials are required to create a connection. A
+   * re-authentication (`connectionId`) may omit them: the server reuses what is
+   * stored on the connection (#4568).
+   */
+  storeDomain?: string;
+  clientId?: string;
+  clientSecret?: string;
   redirectUri: string;
+  /** An existing Shopify connection to re-authenticate in place instead of creating one (#4568). */
+  connectionId?: string;
   connectionName?: string;
   locationId?: string;
   /** Capabilities the connection created on the callback enables. */

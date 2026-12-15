@@ -1335,6 +1335,40 @@
     "title": "Add a connection",
     "wizardsChip": "Per-platform wizards"
   },
+  "oauthReauth": {
+    "body": "Syncing is paused because {platform} no longer accepts the saved access. The connection, its mappings and settings stay as they are.",
+    "dialog": {
+      "cancel": "Cancel",
+      "clientId": "Client ID",
+      "clientSecret": "Client Secret",
+      "missingBody": "This connection has no saved Client ID and Client Secret. Copy them from the app in the {platform} developer portal.",
+      "missingTitle": "{platform} app credentials are missing",
+      "redirectUri": "Redirect URL registered in the app:",
+      "rotateBody": "They are saved only after you sign in. Until then the current ones stay.",
+      "rotateTitle": "New {platform} app credentials",
+      "submit": "Sign in to {platform}",
+      "submitting": "Opening {platform}…"
+    },
+    "opening": "Opening {platform}…",
+    "openingHint": "The {platform} sign-in page opens in a moment. You come back here afterwards.",
+    "outcome": {
+      "accountMismatch": "That was a different {platform} account, so nothing changed. Sign out of {platform} and sign in to this connection’s account.",
+      "cancelled": "Sign-in cancelled. Nothing changed.",
+      "failed": "Sign-in did not finish, nothing changed: {message}"
+    },
+    "rotate": "Changed the app credentials? Enter new ones",
+    "signIn": "Sign in to {platform} again",
+    "signInRetry": "Sign in again",
+    "startFailed": "Could not open the {platform} sign-in, nothing changed: {message}",
+    "title": "{platform} needs you to sign in again",
+    "toastBody": "The connection works again. Syncing resumes with the next job.",
+    "toastTitle": "Signed in to {platform} again",
+    "viewer": "An administrator or someone who can edit connections can sign in again."
+  },
+  "oauthReauthSchema": {
+    "clientIdRequired": "Client ID is required",
+    "clientSecretRequired": "Client Secret is required"
+  },
   "orderSyncPanel": {
     "change": "Change the import start",
     "checkNowStartedMessage": "OpenLinker is checking the shop for new orders now.",

@@ -1,4 +1,6 @@
 import { cleanup, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShopifyApi } from '../../features/shopify';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
@@ -26,6 +28,61 @@ describe('ShopifyConnectCallbackPage', () => {
   afterEach(() => {
     cleanup();
     window.history.replaceState({}, '', '/');
+    sessionStorage.clear();
+  });
+
+  describe('one-click re-authentication (#4569)', () => {
+    function ConnectionProbe(): ReactElement {
+      const location = useLocation();
+      return <output data-testid="landed">{`${location.pathname} ${JSON.stringify(location.state)}`}</output>;
+    }
+    function renderReauthCallback(handleCallback: ShopifyApi['handleCallback'], rememberedState = 'csrf_state'): void {
+      sessionStorage.setItem(
+        'openlinker.oauthReauth',
+        JSON.stringify({ connectionId: 'conn-7', platformType: 'shopify', state: rememberedState }),
+      );
+      window.history.replaceState({}, '', `${CALLBACK_ROUTE}${QUERY}`);
+      renderWithProviders(
+        <Routes>
+          <Route path={CALLBACK_ROUTE} element={<ShopifyConnectCallbackPage />} />
+          <Route path="/connections/:connectionId" element={<ConnectionProbe />} />
+        </Routes>,
+        { apiClient: createMockApiClient({ shopify: { handleCallback } }), route: `${CALLBACK_ROUTE}${QUERY}` },
+      );
+    }
+
+    it('should return to the connection with a toast after a successful login', async () => {
+      renderReauthCallback(
+        vi.fn().mockResolvedValue({ message: 'ok', connectionId: 'conn-7', connectionName: 'Shopify my-shop' }),
+      );
+
+      expect(await screen.findByTestId('landed')).toHaveTextContent('/connections/conn-7');
+      expect(await screen.findByText('Signed in to Shopify again')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Shopify store connected' })).toBeNull();
+      expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull();
+    });
+
+    it('should carry an unverified redirect back to the connection banner as a failed login', async () => {
+      renderReauthCallback(
+        vi.fn().mockRejectedValue(
+          new ApiError('The Shopify redirect could not be verified', 400, { code: 'OAUTH_CALLBACK_UNVERIFIED' }),
+        ),
+      );
+
+      expect(await screen.findByTestId('landed')).toHaveTextContent(
+        '/connections/conn-7 {"oauthReauth":{"outcome":"failed"',
+      );
+    });
+
+    it('should treat a callback of another login as a new connection', async () => {
+      renderReauthCallback(
+        vi.fn().mockResolvedValue({ message: 'ok', connectionId: 'conn_new', connectionName: 'Shopify my-shop' }),
+        'stale_state',
+      );
+
+      expect(await screen.findByRole('heading', { name: 'Shopify store connected' })).toBeInTheDocument();
+      expect(screen.queryByTestId('landed')).toBeNull();
+    });
   });
 
   it('should show the invalid-callback state when the code or state is missing', () => {
