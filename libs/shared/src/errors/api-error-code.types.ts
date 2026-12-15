@@ -168,6 +168,8 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEST_ADDRESS_INVALID',
   /** This connection may not send that buyer email template. params: `templateKey`. */
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
+  /** #4472: the connection has no default mailbox to send the test from. */
+  'BUYER_EMAIL_NO_MAILBOX',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
@@ -965,6 +967,8 @@ export const ApiErrorCodeValues = [
   'mailer-unavailable',
   /** Document email refusal. */
   'send-failed',
+  /** #4472: the order's connection has no default mailbox to send a document email from. */
+  'no-mailbox',
   /** Stock correction refusal. */
   'no-inventory-master',
   /** Stock correction refusal. */

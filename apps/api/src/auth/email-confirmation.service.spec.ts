@@ -41,6 +41,7 @@ const makeMailer = (): jest.Mocked<MailerPort> => ({
 });
 
 const makeUserManagementService = (): jest.Mocked<IUserManagementService> => ({
+  getEmail: jest.fn(),
   listUsers: jest.fn(),
   approveUser: jest.fn(),
   rejectUser: jest.fn(),

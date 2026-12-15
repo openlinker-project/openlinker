@@ -83,7 +83,7 @@ describe('decideBuyerEmail', () => {
     ).toMatchObject({ reason: 'no-buyer-address' });
   });
 
-  it('should send with the per-template sender when everything allows it', () => {
+  it('should send with the per-template reply-to when everything allows it (the From belongs to the mailbox, #4472)', () => {
     expect(
       decideBuyerEmail({
         ...base,
@@ -91,7 +91,7 @@ describe('decideBuyerEmail', () => {
           shipped: { enabled: true, fromAddress: 'shop@x.pl', replyTo: 'help@x.pl' },
         }),
       })
-    ).toEqual({ decision: 'send', fromAddress: 'shop@x.pl', replyTo: 'help@x.pl' });
+    ).toEqual({ decision: 'send', replyTo: 'help@x.pl' });
   });
 
   it('should drop a sender carrying a line break', () => {

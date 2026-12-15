@@ -370,6 +370,15 @@ export class ConnectionService implements IConnectionService {
     if (typeof body.enabled !== 'boolean') {
       return fail(`${root}.enabled`, 'boolean', 'enabled must be true or false');
     }
+    // #4472: the connection's default mailbox. Its existence is not checked here
+    // (integrations does not depend on mailer); a stale id resolves to "not sent".
+    if (
+      body.mailboxId !== undefined &&
+      body.mailboxId !== null &&
+      (typeof body.mailboxId !== 'string' || body.mailboxId.length === 0)
+    ) {
+      return fail(`${root}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+    }
     const templates = body.templates ?? {};
     if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
       return fail(`${root}.templates`, 'object', 'templates must be an object');
@@ -386,7 +395,7 @@ export class ConnectionService implements IConnectionService {
         return fail(`${root}.templates.${key}`, 'object', `template "${key}" must be an object`);
       }
       const template = value as Record<string, unknown>;
-      for (const field of ['fromAddress', 'replyTo'] as const) {
+      for (const field of ['replyTo'] as const) {
         const address = template[field];
         if (address !== undefined && address !== null && !isSingleEmailAddress(address)) {
           return fail(

@@ -38,6 +38,11 @@ export interface EmailMessage {
   from?: string;
   /** Reply-To address (#3554). Absent means none. */
   replyTo?: string;
+  /**
+   * Mailbox to send through (#4472). Absent means the mailbox chosen for
+   * OpenLinker's account emails, so every existing caller is unchanged.
+   */
+  mailboxId?: string;
 }
 
 export interface MailerPort {

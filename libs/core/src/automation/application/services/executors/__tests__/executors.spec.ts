@@ -31,6 +31,13 @@ function stubResolver(answers: Record<string, unknown>): AutomationDelegateResol
   } as unknown as AutomationDelegateResolverService;
 }
 
+/** A connection port answering one connection whose default mailbox is `mailboxId` (#4472). */
+const shopConnection = (mailboxId: string | null): { get: jest.Mock } => ({
+  get: jest.fn().mockResolvedValue({
+    config: mailboxId ? { buyerEmails: { enabled: true, templates: {}, mailboxId } } : {},
+  }),
+});
+
 function input(action: AutomationAction, facts: AutomationSubjectFacts = FACTS) {
   return { action, facts, rule: RULE, stepIndex: 0, now: NOW };
 }
@@ -201,16 +208,52 @@ describe('SendEmailExecutorService', () => {
     const orders = {
       getOrderRecord: jest.fn().mockResolvedValue({
         buyerEmail: 'buyer@example.com', placedAt: null, dispatchByAt: null,
+        sourceConnectionId: 'conn-shop',
       }),
     };
     const executor = new SendEmailExecutorService(
-      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders }),
+      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders, CONNECTION_PORT_TOKEN: shopConnection('mb-shop') }),
     );
 
     const result = await executor.execute(input(EMAIL_TO_BUYER));
 
     expect(result.status).toBe('done');
     expect(recipients).toEqual(['buyer@example.com']);
+  });
+
+  const BUYER_SEND = EMAIL_TO_BUYER as Extract<AutomationAction, { action: 'send-email' }>;
+
+  it('should send a buyer email from the mailbox the rule picked for the order connection (#4472)', async () => {
+    const mailer = { sendEmail: jest.fn().mockResolvedValue(undefined) };
+    const orders = {
+      getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: 'buyer@example.com', sourceConnectionId: 'conn-shop' }),
+    };
+    const executor = new SendEmailExecutorService(
+      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders, CONNECTION_PORT_TOKEN: shopConnection('mb-shop') }),
+    );
+
+    const result = await executor.execute(input({ ...BUYER_SEND, senders: { 'conn-shop': 'mb-invoices' } }));
+
+    expect(result.status).toBe('done');
+    expect(mailer.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ mailboxId: 'mb-invoices' }));
+  });
+
+  it.each([
+    [{ 'conn-shop': 'none' }, 'mb-shop', 'email-mailbox-off'],
+    [undefined, null, 'email-no-mailbox'],
+  ])('should send nothing when senders=%j and the default is %s (#4472)', async (senders, fallback, code) => {
+    const mailer = { sendEmail: jest.fn() };
+    const orders = {
+      getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: 'buyer@example.com', sourceConnectionId: 'conn-shop' }),
+    };
+    const executor = new SendEmailExecutorService(
+      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders, CONNECTION_PORT_TOKEN: shopConnection(fallback) }),
+    );
+
+    const result = await executor.execute(input({ ...BUYER_SEND, ...(senders ? { senders } : {}) }));
+
+    expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: code });
+    expect(mailer.sendEmail).not.toHaveBeenCalled();
   });
 
   it('should FAIL rather than silently skip when no buyer email is stored', async () => {

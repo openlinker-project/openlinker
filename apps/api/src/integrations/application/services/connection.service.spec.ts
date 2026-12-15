@@ -1391,10 +1391,26 @@ describe('ConnectionService', () => {
           service.create(
             withEmails({
               enabled: true,
-              templates: { shipped: { enabled: true, fromAddress: 'a@b.pl\nBcc: x@y.pl' } },
+              templates: { shipped: { enabled: true, replyTo: 'a@b.pl\nBcc: x@y.pl' } },
             }) as never
           )
         ).rejects.toThrow(/single email address/);
+      });
+
+      it('should accept a default mailbox id and refuse an empty one (#4472)', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+        await expect(
+          service.create(withEmails({ enabled: false, templates: {}, mailboxId: '' }) as never)
+        ).rejects.toThrow(/mailboxId must be a mailbox id/);
+        await expect(
+          service.create(
+            withEmails({
+              enabled: false,
+              templates: {},
+              mailboxId: '0b9d6c1e-7c2e-4c43-9f5b-2b5e8d7f4a11',
+            }) as never
+          )
+        ).resolves.toEqual(mockConnection);
       });
     });
 

@@ -122,6 +122,12 @@ export type AutomationAction =
        * the plain A4 behaviour, byte-identical to before.
        */
       readonly buyerEmailTemplate?: BuyerEmailTemplate;
+      /**
+       * Which mailbox sends this email, per connection (#4472): a mailbox id,
+       * or `'none'` to not send for that connection. A connection with no key
+       * uses its default mailbox. Only for the `buyer` recipient.
+       */
+      readonly senders?: Readonly<Record<string, string>>;
     }
   | { readonly action: 'place-hold'; readonly reason: HoldReason; readonly note: string }
   | {
@@ -137,6 +143,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
+}
+
+function isSenders(value: unknown): boolean {
+  return isRecord(value) && Object.values(value).every(isNonEmptyString);
 }
 
 function isEmailRecipient(value: unknown): value is AutomationEmailRecipient {
@@ -171,7 +181,9 @@ export function isAutomationAction(value: unknown): value is AutomationAction {
         isNonEmptyString(value.body) &&
         (value.buyerEmailTemplate === undefined ||
           (isBuyerEmailTemplate(value.buyerEmailTemplate) &&
-            value.recipient.kind === 'buyer'))
+            value.recipient.kind === 'buyer')) &&
+        (value.senders === undefined ||
+          (isSenders(value.senders) && value.recipient.kind === 'buyer'))
       );
     case 'place-hold':
       return isHoldReason(value.reason) && typeof value.note === 'string';
