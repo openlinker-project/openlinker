@@ -13,7 +13,7 @@
  * Presentational: every slot is the caller's own control; an absent slot is
  * simply left out.
  *
- * @module shared/ui
+ * @module libs/ui/src/components/list-toolbar
  */
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 

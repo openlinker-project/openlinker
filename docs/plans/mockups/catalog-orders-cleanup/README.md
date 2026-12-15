@@ -6,7 +6,7 @@ Live artifact (for iteration only, may change): https://claude.ai/artifact/GhLsX
 
 ## How to open it
 
-Serve the folder over HTTP (the bundle loads fonts and the logo by relative path, so `file://` is not enough):
+Serve the folder over HTTP (the bundle loads the logo by relative path, so `file://` is not enough; the IBM Plex fonts are not committed, so the page uses the system font stack):
 
 ```bash
 cd docs/plans/mockups/catalog-orders-cleanup
