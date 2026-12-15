@@ -608,7 +608,7 @@
       },
       "no-destination-configured": {
         "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
-        "label": "Nie kopiowane do sklepu"
+        "label": "Niekopiowane do sklepu"
       },
       "routed-destinations-partially-unavailable": {
         "hint": "To zamówienie dotarło do części kanałów docelowych wybranych przez kierowanie, ale nie do wszystkich. Pozostałe są wyłączone, nieznane albo nie mogą tworzyć zamówień.",
