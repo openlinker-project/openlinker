@@ -174,7 +174,9 @@ interface DataTableProps<Row> {
    * table, never above its top. `fixed` (not `sticky`) because an ancestor's
    * `overflow` would otherwise capture the sticky context. Typically a
    * self-hiding bar (e.g. `BulkActionBar`, which goes `aria-hidden` + fades out
-   * at count 0) so the rail is inert when idle.
+   * at count 0) so the rail is inert when idle. While the footer is shown the
+   * wrap reserves the rail's height below the table, so the resting bar never
+   * covers the last row.
    */
   footer?: ReactNode;
   /** Per-row height estimate used by the virtualizer. Default 36. */
@@ -572,6 +574,10 @@ export function DataTable<Row>({
 
     const GAP = 12; // rest distance from the viewport bottom edge
     const update = (): void => {
+      // The rail rests at the wrap's bottom edge, so without this reserve it
+      // covers the last row of a short list (1280x720, #4570). The CSS applies
+      // it only while the footer is not self-hidden.
+      wrap.style.setProperty('--data-table-footer-rail-reserve', `${rail.offsetHeight + GAP}px`);
       const box = wrap.getBoundingClientRect();
       // No layout yet (or a non-rendering environment like jsdom, where every
       // rect is 0) — leave the rail as-is (visible, unpositioned) so it stays in
