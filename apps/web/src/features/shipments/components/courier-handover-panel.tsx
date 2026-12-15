@@ -23,6 +23,8 @@ interface CourierHandoverPanelProps {
   kicker: string;
   parcels: readonly Shipment[];
   onResult: (result: CourierHandoverResult) => void;
+  /** `dropOff`: the seller put these in a locker; the same handover, worded for that. */
+  mode?: 'courier' | 'dropOff';
 }
 
 /** What a scanned or typed code may match: the waybill, the provider id or the order number. */
@@ -34,7 +36,7 @@ function codesOf(s: Shipment): string[] {
 
 export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
-  const t = copy.panel;
+  const t = props.mode === 'dropOff' ? { ...copy.panel, ...copy.dropOffPanel } : copy.panel;
   const format = useFormat();
   const plural = usePlural();
   const mutation = useCourierHandoverMutation();

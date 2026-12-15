@@ -92,6 +92,8 @@ export interface ShipmentsApi {
 
   /** `GET /courier-handovers/:id/protocol` (#831) - the stored protocol bytes. */
   downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
+  /** `POST /courier-handovers/:id/protocol/retry` (#831) - ask the carrier again for a missing protocol. */
+  retryHandoverProtocol: (handoverId: string) => Promise<CourierHandover>;
 
   /** `GET /courier-pickups/capabilities` (#831) - what the connection's carrier allows. */
   pickupCapabilities: (
@@ -214,6 +216,12 @@ export function createShipmentsApi(
     },
     downloadHandoverProtocol(handoverId): Promise<Blob> {
       return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol`);
+    },
+    retryHandoverProtocol(handoverId): Promise<CourierHandover> {
+      return request<CourierHandover>(
+        `/courier-handovers/${encodeURIComponent(handoverId)}/protocol/retry`,
+        { method: 'POST' },
+      );
     },
     pickupCapabilities(connectionId, carrier): Promise<CourierPickupCapabilities> {
       const params = new URLSearchParams({ connectionId });

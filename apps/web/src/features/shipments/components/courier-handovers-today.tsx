@@ -15,6 +15,7 @@ import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import {
   useCourierHandoversQueries,
   useHandoverProtocolDownload,
+  useRetryHandoverProtocolMutation,
 } from '../hooks/use-courier-handover';
 
 export interface CourierHandoversTodayProps {
@@ -27,6 +28,8 @@ export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactE
   const format = useFormat();
   const plural = usePlural();
   const protocol = useHandoverProtocolDownload();
+  // One retry at a time; the answer refreshes the list, so a fetched protocol shows up in its row.
+  const retry = useRetryHandoverProtocolMutation();
   const results = useCourierHandoversQueries(
     props.connections.map((c) => c.id),
     props.since
@@ -56,6 +59,21 @@ export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactE
               >
                 {copy.done.download}
               </Button>
+            ) : h.protocolIssue ? (
+              <span className="handover-today__issue">
+                <span className="muted-text" title={h.protocolIssueMessage ?? undefined}>
+                  {h.protocolIssue === 'later' ? copy.today.protocolLater : copy.today.protocolFailed}
+                </span>
+                <Button
+                  tone="ghost"
+                  disabled={retry.isPending}
+                  onClick={() => retry.mutate(h.id)}
+                >
+                  {retry.isPending && retry.variables === h.id
+                    ? copy.protocolIssue.retrying
+                    : copy.protocolIssue.retry}
+                </Button>
+              </span>
             ) : (
               <span className="muted-text">{copy.today.noProtocol}</span>
             )}
@@ -63,6 +81,7 @@ export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactE
         ))}
       </ul>
       {protocol.error ? <Alert tone="error">{describeApiError(protocol.error)}</Alert> : null}
+      {retry.error ? <Alert tone="error">{describeApiError(retry.error)}</Alert> : null}
     </section>
   );
 }

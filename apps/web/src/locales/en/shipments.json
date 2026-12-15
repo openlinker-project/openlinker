@@ -46,6 +46,27 @@
       },
       "skipped": "Some selected parcels were skipped:"
     },
+    "dropOff": {
+      "open": "Mark as sent",
+      "text": {
+        "few": "You put {n} parcels in a locker yourself. No courier comes for them.",
+        "many": "You put {n} parcels in a locker yourself. No courier comes for them.",
+        "one": "You put {n} parcel in a locker yourself. No courier comes for it.",
+        "other": "You put {n} parcels in a locker yourself. No courier comes for them."
+      },
+      "title": "You drop these off at a locker"
+    },
+    "dropOffPanel": {
+      "description": "Tick the parcels that are already in the locker. Unticked parcels stay on the list.",
+      "submit": {
+        "few": "Mark {n} parcels as sent",
+        "many": "Mark {n} parcels as sent",
+        "one": "Mark {n} parcel as sent",
+        "other": "Mark {n} parcels as sent"
+      },
+      "title": "Dropped off at the locker",
+      "warning": "We will tell the sales channels the parcels were sent. You cannot undo this."
+    },
     "emptyAction": "Go to orders",
     "emptyMessage": "A parcel shows up here once you generate a courier label for it.",
     "emptyTitle": "Nothing waits for the courier",
@@ -115,9 +136,11 @@
       "book": "Book a pickup",
       "bookRest": "Book a pickup for the rest ({n})",
       "cannotBook": "Book the pickup in the carrier's panel.",
+      "carrierDetails": "Details from the carrier",
       "confirmed": "Booked",
       "covers": "The pickup covers {n} of {of} parcels.",
       "failed": "No answer",
+      "failedShort": "The carrier did not answer.",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
       "missed": "The courier did not come",
       "missedText": "The parcels are still waiting. Book a pickup for another time.",
@@ -154,6 +177,7 @@
       },
       "reference": "booking {ref}",
       "refused": "Carrier refused",
+      "refusedShort": "The carrier refused the booking.",
       "refusedText": "The carrier gave no reason.",
       "requested": "Waiting for the carrier",
       "requestedWhen": "Booking for {when}.",
@@ -168,6 +192,13 @@
         "one": "We will tell the sales channel that {n} parcel was sent.",
         "other": "We will tell the sales channels that {n} parcels were sent."
       }
+    },
+    "protocolIssue": {
+      "failed": "The carrier issued no protocol. The parcels are handed over.",
+      "later": "The carrier issues the protocol on the shipment day. Download it then.",
+      "retry": "Download protocol again",
+      "retrying": "Asking the carrier...",
+      "stillLater": "The carrier has no protocol yet. Try again later."
     },
     "readOnly": "Your role can only view shipments.",
     "refusedTitle": "The carrier did not issue the protocol",
@@ -190,6 +221,8 @@
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
+      "protocolFailed": "no protocol yet",
+      "protocolLater": "protocol on the shipment day",
       "title": "Handed over today"
     },
     "truncated": "Showing the first {n} of {total} parcels. Hand them over to see the rest.",

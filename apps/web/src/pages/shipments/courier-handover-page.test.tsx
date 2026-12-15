@@ -80,7 +80,11 @@ function renderPage(
   });
 }
 
-function handed(ids: string[], hasProtocol: boolean): CourierHandoverResult {
+function handed(
+  ids: string[],
+  hasProtocol: boolean,
+  protocolIssue: 'later' | 'failed' | null = null
+): CourierHandoverResult {
   return {
     handover: {
       id: 'ho-1',
@@ -88,6 +92,8 @@ function handed(ids: string[], hasProtocol: boolean): CourierHandoverResult {
       shipmentIds: ids,
       hasProtocol,
       protocolContentType: hasProtocol ? 'application/pdf' : null,
+      protocolIssue,
+      protocolIssueMessage: protocolIssue ? 'DHL has no parcels to report yet' : null,
       createdAt: new Date().toISOString(),
     },
     shipments: ids.map((shipmentId) => ({
@@ -176,6 +182,71 @@ describe('CourierHandoverPage', () => {
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
     fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol' }));
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledTimes(2));
+  });
+
+  it('should keep the handover when the carrier gives the protocol only later, and fetch it again', async () => {
+    const downloadHandoverProtocol = stubDownload();
+    const retryHandoverProtocol = vi.fn().mockResolvedValue(handed(['a'], true).handover);
+    renderPage({
+      handOver: vi.fn().mockResolvedValue(handed(['a'], false, 'later')),
+      downloadHandoverProtocol,
+      retryHandoverProtocol,
+    });
+
+    const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
+    await handOverFrom(card, ['#a'], 'Hand over 1 parcel');
+
+    const done = await within(card).findByTestId('courier-handover-done');
+    expect(done).toHaveTextContent('Handed over');
+    expect(done).toHaveTextContent('The carrier issues the protocol on the shipment day.');
+    expect(downloadHandoverProtocol).not.toHaveBeenCalled();
+    fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol again' }));
+    await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('ho-1'));
+    fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol' }));
+    await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
+  });
+
+  it('should list locker drop-offs apart, with no courier and no protocol, and mark them as sent', async () => {
+    const locker = { ...parcel('d', 'conn-allegro', 'inpost'), shippingMethod: 'paczkomat' as const };
+    const items = [ITEMS[0], locker];
+    const handOver = vi.fn().mockResolvedValue(handed(['d'], false));
+    renderPage({
+      list: vi.fn().mockResolvedValue({ items, total: items.length, limit: 100, offset: 0 }),
+      pickupCapabilities: vi.fn().mockResolvedValue({
+        canBook: true,
+        proposesWindows: false,
+        canCancel: true,
+        issuesProtocol: true,
+        dropOffMethods: ['paczkomat'],
+      }),
+      handOver,
+    });
+
+    const card = await screen.findByRole('region', { name: 'InPost, Allegro shop' });
+    const dropOff = await within(card).findByTestId('handover-dropoff');
+    expect(dropOff).toHaveTextContent('You put 1 parcel in a locker yourself. No courier comes for it.');
+    expect(within(card).queryByText('Pickup'), 'no courier steps for a locker-only card').toBeNull();
+
+    fireEvent.click(within(dropOff).getByRole('button', { name: 'Mark as sent' }));
+    const panel = await screen.findByRole('dialog', { name: 'Dropped off at the locker' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Parcel #d' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Mark 1 parcel as sent' }));
+    await waitFor(() =>
+      expect(handOver).toHaveBeenCalledWith({ connectionId: 'conn-allegro', shipmentIds: ['d'] })
+    );
+  });
+
+  it('should say a protocol comes later in the handed-over list, and ask the carrier again from there', async () => {
+    const retryHandoverProtocol = vi.fn().mockResolvedValue(handed(['a'], true).handover);
+    renderPage({
+      listHandovers: vi.fn().mockResolvedValue([handed(['a'], false, 'later').handover]),
+      retryHandoverProtocol,
+    });
+
+    const today = await screen.findByRole('region', { name: 'Handed over today' });
+    expect(await within(today).findByText('protocol on the shipment day')).toBeInTheDocument();
+    fireEvent.click(within(today).getByRole('button', { name: 'Download protocol again' }));
+    await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('ho-1'));
   });
 
   it('should show the result before the list finishes reloading', async () => {

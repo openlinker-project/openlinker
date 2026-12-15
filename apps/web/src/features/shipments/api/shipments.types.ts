@@ -526,6 +526,10 @@ export interface CourierHandover {
   /** False when the carrier issues no protocol for this handover. */
   hasProtocol: boolean;
   protocolContentType: string | null;
+  /** Why there is no protocol although the carrier issues them: `later` = not yet, `failed` = refused. */
+  protocolIssue: 'later' | 'failed' | null;
+  /** The carrier's own words when `protocolIssue` is set. */
+  protocolIssueMessage: string | null;
   createdAt: string;
 }
 
@@ -548,6 +552,8 @@ export interface CourierPickupCapabilities {
   canCancel: boolean;
   /** Whether the handover will bring a protocol for these parcels; `null` = not known before it. */
   issuesProtocol: boolean | null;
+  /** Shipping methods whose parcels the seller drops off at a locker: no courier, no protocol. */
+  dropOffMethods: string[];
 }
 
 /** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */

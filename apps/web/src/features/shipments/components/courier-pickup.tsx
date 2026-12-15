@@ -184,7 +184,11 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
             {t.refused}
           </StatusBadge>
         </span>
-        <span className="muted-text">{pickup.errorMessage ?? t.refusedText}</span>
+        <CarrierMessage
+          message={pickup.errorMessage}
+          short={t.refusedShort}
+          empty={t.refusedText}
+        />
       </>
     );
     actions = caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook) : null;
@@ -209,7 +213,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
             {t.failed}
           </StatusBadge>
         </span>
-        <span className="muted-text">{pickup.errorMessage ?? t.failedText}</span>
+        <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} />
       </>
     );
     actions = (
@@ -460,5 +464,38 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
         )}
       </div>
     </SidePanel>
+  );
+}
+
+/** Above this a carrier's message is a dump (a schema error, a stack), not a sentence. */
+const SHORT_CARRIER_MESSAGE = 140;
+
+interface CarrierMessageProps {
+  message: string | null;
+  /** Said instead of a long message, which then folds under it; empty when the line above already says it. */
+  short: string;
+  /** Said when the carrier gave no message at all. */
+  empty: string;
+}
+
+/**
+ * A carrier's own words, kept readable: a short message is shown as it is, a
+ * long one (DPD answers with a whole XML schema error) folds under one plain
+ * sentence, so it can still be copied into a support ticket.
+ */
+export function CarrierMessage(props: CarrierMessageProps): ReactElement {
+  const copy = useMessages('shipments').courierHandover.pickup;
+  if (!props.message) return <span className="muted-text">{props.empty}</span>;
+  if (props.message.length <= SHORT_CARRIER_MESSAGE) {
+    return <span className="muted-text carrier-message">{props.message}</span>;
+  }
+  return (
+    <span className="muted-text carrier-message">
+      {props.short || null}
+      <details className="carrier-message__details">
+        <summary>{copy.carrierDetails}</summary>
+        <span>{props.message}</span>
+      </details>
+    </span>
   );
 }

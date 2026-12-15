@@ -48,6 +48,27 @@
       },
       "skipped": "Część zaznaczonych paczek pominęliśmy:"
     },
+    "dropOff": {
+      "open": "Oznacz jako nadane",
+      "text": {
+        "few": "{n} paczki wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża.",
+        "many": "{n} paczek wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża.",
+        "one": "{n} paczkę wrzucasz sam do paczkomatu. Kurier po nią nie przyjeżdża.",
+        "other": "{n} paczki wrzucasz sam do paczkomatu. Kurier po nie nie przyjeżdża."
+      },
+      "title": "Nadajesz sam w paczkomacie"
+    },
+    "dropOffPanel": {
+      "description": "Zaznacz paczki, które już są w paczkomacie. Niezaznaczone zostają na liście.",
+      "submit": {
+        "few": "Oznacz {n} paczki jako nadane",
+        "many": "Oznacz {n} paczek jako nadane",
+        "one": "Oznacz {n} paczkę jako nadaną",
+        "other": "Oznacz {n} paczki jako nadane"
+      },
+      "title": "Nadane w paczkomacie",
+      "warning": "Kanały sprzedaży dostaną informację o nadaniu. Tego nie da się cofnąć."
+    },
     "emptyAction": "Przejdź do zamówień",
     "emptyMessage": "Paczka pojawi się tu, gdy wygenerujesz dla niej etykietę kurierską.",
     "emptyTitle": "Nic nie czeka na kuriera",
@@ -119,9 +140,11 @@
       "book": "Zamów odbiór",
       "bookRest": "Zamów odbiór dla pozostałych ({n})",
       "cannotBook": "Odbiór zamówisz w panelu przewoźnika.",
+      "carrierDetails": "Szczegóły od przewoźnika",
       "confirmed": "Zamówiony",
       "covers": "Odbiór obejmuje {n} z {of} paczek.",
       "failed": "Brak odpowiedzi",
+      "failedShort": "Przewoźnik nie odpowiedział.",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
       "missed": "Kurier nie przyjechał",
       "missedText": "Paczki dalej czekają. Zamów odbiór na inny termin.",
@@ -160,6 +183,7 @@
       },
       "reference": "zlecenie {ref}",
       "refused": "Przewoźnik odmówił",
+      "refusedShort": "Przewoźnik odrzucił zlecenie.",
       "refusedText": "Przewoźnik nie podał powodu.",
       "requested": "Czeka na przewoźnika",
       "requestedWhen": "Zlecenie na {when}.",
@@ -174,6 +198,13 @@
         "one": "Kanał sprzedaży dostanie informację o nadaniu {n} paczki.",
         "other": "Kanały sprzedaży dostaną informację o nadaniu {n} paczki."
       }
+    },
+    "protocolIssue": {
+      "failed": "Przewoźnik nie wydał protokołu. Paczki są przekazane.",
+      "later": "Przewoźnik wyda protokół w dniu nadania. Pobierz go wtedy.",
+      "retry": "Pobierz protokół ponownie",
+      "retrying": "Pytam przewoźnika...",
+      "stillLater": "Przewoźnik jeszcze nie ma protokołu. Spróbuj później."
     },
     "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
     "refusedTitle": "Przewoźnik nie wydał protokołu",
@@ -198,6 +229,8 @@
         "one": "{n} paczka",
         "other": "{n} paczki"
       },
+      "protocolFailed": "brak protokołu",
+      "protocolLater": "protokół w dniu nadania",
       "title": "Przekazane dziś"
     },
     "truncated": "Pokazujemy pierwsze {n} z {total} paczek. Przekaż je, żeby zobaczyć resztę.",

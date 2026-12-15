@@ -62,6 +62,29 @@
 .handover-step + .handover-step {
   border-left: 1px solid var(--border-subtle);
 }
+/* Parcels the seller drops off at a locker: one row beside the courier steps, no numbering. */
+.handover-dropoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+/* A carrier's own message may be a long unbroken token (XML paths); it must wrap, never spill into the next step. */
+.carrier-message {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.carrier-message__details summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
 .handover-step__label {
   display: flex;
   align-items: center;
@@ -295,12 +318,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A handover whose protocol comes later: the reason and the retry side by side. */
+.handover-today__issue {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 @media (max-width: 720px) {
   .handover-today li {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
   .handover-today__count {
     display: none;
+  }
+  /* The reason and the retry take their own line, or they squeeze the account name to nothing. */
+  .handover-today__issue {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    padding-bottom: var(--space-2);
   }
 }
 

@@ -84,6 +84,7 @@ function renderPage(
         proposesWindows: true,
         canCancel: false,
         issuesProtocol: true,
+        dropOffMethods: [],
         ...caps,
       }),
       ...shipments,

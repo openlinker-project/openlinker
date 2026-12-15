@@ -44,6 +44,22 @@ export function useCourierHandoverMutation(): UseMutationResult<
 }
 
 /** Each connection's handovers since a moment, one query per connection. */
+/** Ask the carrier again for a handover's missing protocol; refreshes the handover lists. */
+export function useRetryHandoverProtocolMutation(): UseMutationResult<
+  CourierHandover,
+  Error,
+  string
+> {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (handoverId) => apiClient.shipments.retryHandoverProtocol(handoverId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: shipmentsQueryKeys.all });
+    },
+  });
+}
+
 export function useCourierHandoversQueries(
   connectionIds: readonly string[],
   since: string

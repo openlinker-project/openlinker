@@ -19,7 +19,10 @@ import { useConnectionsQuery } from '../../features/connections/hooks/use-connec
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { CourierHandoverCard } from '../../features/shipments/components/courier-handover-card';
 import { CourierHandoversToday } from '../../features/shipments/components/courier-handovers-today';
-import { getCarrierDisplayName } from '../../features/shipments/lib/carrier-tracking-url';
+import {
+  getCarrierDisplayName,
+  isKnownCarrier,
+} from '../../features/shipments/lib/carrier-tracking-url';
 import {
   groupAwaitingHandover,
   handoverGroupKey,
@@ -55,7 +58,10 @@ export function CourierHandoverPage(): ReactElement {
   const cardOrder = useRef<string[]>([]);
 
   const groups = useMemo(() => {
-    const current = groupAwaitingHandover(query.data?.items ?? []);
+    const current = groupAwaitingHandover(query.data?.items ?? [], (id) => {
+      const platform = connections.data?.find((c) => c.id === id)?.platformType;
+      return isKnownCarrier(platform) ? platform : null;
+    });
     const keys = new Set(current.map((g) => g.key));
     // A card whose parcels were all handed over stays, empty, to keep its result.
     const finished = [...done.values()]
@@ -68,7 +74,7 @@ export function CourierHandoverPage(): ReactElement {
     }
     const rank = (key: string): number => cardOrder.current.indexOf(key);
     return [...current, ...finished].sort((a, b) => rank(a.key) - rank(b.key));
-  }, [query.data, done]);
+  }, [query.data, connections.data, done]);
 
   const connectionName = (id: string): string =>
     connections.data?.find((c) => c.id === id)?.name ?? id;

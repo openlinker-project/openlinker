@@ -22,13 +22,23 @@ export function handoverGroupKey(connectionId: string, carrier: string | null): 
 }
 
 /** Groups keep the order their first parcel arrived in. */
-export function groupAwaitingHandover(items: readonly Shipment[]): HandoverGroup[] {
+/**
+ * `carrierOf` answers for a parcel that names no carrier: a label bought on a
+ * carrier's own account (DHL, InPost, DPD) leaves `carrier` empty, and the
+ * account itself is the carrier. Without it one account split into two cards.
+ */
+export function groupAwaitingHandover(
+  items: readonly Shipment[],
+  carrierOf: (connectionId: string) => string | null = () => null
+): HandoverGroup[] {
   const groups = new Map<string, HandoverGroup>();
   for (const shipment of items) {
-    const key = handoverGroupKey(shipment.connectionId, shipment.carrier);
+    const carrier = shipment.carrier ?? carrierOf(shipment.connectionId);
+    const key = handoverGroupKey(shipment.connectionId, carrier);
     const group = groups.get(key);
     if (group) group.shipments.push(shipment);
-    else groups.set(key, { key, connectionId: shipment.connectionId, carrier: shipment.carrier, shipments: [shipment] });
+    else
+      groups.set(key, { key, connectionId: shipment.connectionId, carrier, shipments: [shipment] });
   }
   return [...groups.values()];
 }

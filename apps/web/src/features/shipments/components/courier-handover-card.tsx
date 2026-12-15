@@ -18,18 +18,27 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type {
+  CourierHandover,
   CourierHandoverResult,
   CourierPickupStatus,
   HandoverShipmentOutcome,
   Shipment,
 } from '../api/shipments.types';
-import { useHandoverProtocolDownload } from '../hooks/use-courier-handover';
+import {
+  useHandoverProtocolDownload,
+  useRetryHandoverProtocolMutation,
+} from '../hooks/use-courier-handover';
 import {
   useCourierPickupCapabilitiesQuery,
   useCourierPickupsQuery,
 } from '../hooks/use-courier-pickup';
 import { CourierHandoverPanel } from './courier-handover-panel';
-import { CourierPickupLine, CourierPickupPanel, findCardPickup } from './courier-pickup';
+import {
+  CarrierMessage,
+  CourierPickupLine,
+  CourierPickupPanel,
+  findCardPickup,
+} from './courier-pickup';
 
 export interface CourierHandoverCardProps {
   connectionId: string;
@@ -121,6 +130,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   // Each panel is remounted per opening (`round`) so it starts fresh; kept mounted to animate out.
   const [pickupPanel, setPickupPanel] = useState({ open: false, round: 0 });
   const [handoverPanel, setHandoverPanel] = useState({ open: false, round: 0 });
+  const [dropOffPanel, setDropOffPanel] = useState({ open: false, round: 0 });
 
   const onResult = (result: CourierHandoverResult): void => {
     setHandoverPanel((prev) => ({ ...prev, open: false }));
@@ -129,7 +139,11 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     if (result.handover?.hasProtocol) void protocol.download(result.handover.id);
   };
 
-  const parcels = props.shipments;
+  // A parcel the seller drops off at a locker needs no courier and is on no protocol.
+  const dropOffMethods = new Set(capabilities.data?.dropOffMethods ?? []);
+  const dropOff = props.shipments.filter((s) => dropOffMethods.has(s.shippingMethod));
+  const parcels = props.shipments.filter((s) => !dropOffMethods.has(s.shippingMethod));
+  const courierCard = parcels.length > 0 || dropOff.length === 0;
   // A parcel added after the booking is not in it: the card says so and books the rest.
   const covered = new Set(
     (pickups.data ?? []).filter((p) => LIVE_PICKUP.has(p.status)).flatMap((p) => p.shipmentIds)
@@ -158,70 +172,92 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
         ) : null}
       </header>
 
-      <ol className="handover-steps">
-        <Step n={1} label={copy.steps.pickup} done={courierExpected}>
-          <CourierPickupLine
-            capabilities={capabilities.data}
-            pickup={pickup}
-            parcelCount={uncovered.length}
-            coveredCount={coveredCount}
-            totalCount={parcels.length}
-            readOnly={props.readOnly}
-            onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-          >
-            {({ status, actions, error }) => (
-              <>
-                {status}
-                {actions ? <div className="handover-step__actions">{actions}</div> : null}
-                {error}
-              </>
-            )}
-          </CourierPickupLine>
-        </Step>
+      {dropOff.length > 0 ? (
+        <div className="handover-dropoff" data-testid="handover-dropoff">
+          <div className="handover-step__body">
+            <span className="handover-step__value">{copy.dropOff.title}</span>
+            <span className="muted-text">{plural(dropOff.length, copy.dropOff.text)}</span>
+          </div>
+          <div className="handover-step__actions">
+            <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+              <Button
+                tone="secondary"
+                disabled={props.readOnly}
+                onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+              >
+                {copy.dropOff.open}
+              </Button>
+            </ReadOnlyLock>
+          </div>
+        </div>
+      ) : null}
 
-        <Step n={2} label={copy.steps.handover} done={allHandedOver}>
-          <>
-            <div className="handover-step__body">
-              <span className="handover-step__value">
-                {parcels.length > 0
-                  ? plural(parcels.length, copy.handover.waiting)
-                  : copy.handover.allDone}
-              </span>
-            </div>
-            {parcels.length > 0 ? (
-              <div className="handover-step__actions">
-                <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                  <Button
-                    tone={courierExpected ? 'primary' : 'secondary'}
-                    disabled={props.readOnly}
-                    onClick={() =>
-                      setHandoverPanel((prev) => ({ open: true, round: prev.round + 1 }))
-                    }
-                  >
-                    {copy.handover.open}
-                  </Button>
-                </ReadOnlyLock>
+      {courierCard ? (
+        <ol className="handover-steps">
+          <Step n={1} label={copy.steps.pickup} done={courierExpected}>
+            <CourierPickupLine
+              capabilities={capabilities.data}
+              pickup={pickup}
+              parcelCount={uncovered.length}
+              coveredCount={coveredCount}
+              totalCount={parcels.length}
+              readOnly={props.readOnly}
+              onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+            >
+              {({ status, actions, error }) => (
+                <>
+                  {status}
+                  {actions ? <div className="handover-step__actions">{actions}</div> : null}
+                  {error}
+                </>
+              )}
+            </CourierPickupLine>
+          </Step>
+
+          <Step n={2} label={copy.steps.handover} done={allHandedOver}>
+            <>
+              <div className="handover-step__body">
+                <span className="handover-step__value">
+                  {parcels.length > 0
+                    ? plural(parcels.length, copy.handover.waiting)
+                    : copy.handover.allDone}
+                </span>
               </div>
-            ) : null}
-          </>
-        </Step>
+              {parcels.length > 0 ? (
+                <div className="handover-step__actions">
+                  <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+                    <Button
+                      tone={courierExpected ? 'primary' : 'secondary'}
+                      disabled={props.readOnly}
+                      onClick={() =>
+                        setHandoverPanel((prev) => ({ open: true, round: prev.round + 1 }))
+                      }
+                    >
+                      {copy.handover.open}
+                    </Button>
+                  </ReadOnlyLock>
+                </div>
+              ) : null}
+            </>
+          </Step>
 
-        <Step n={3} label={copy.steps.protocol} done={props.result?.handover != null}>
-          {props.result ? (
-            <HandoverDone result={props.result} protocol={protocol} />
-          ) : (
-            <div className="handover-step__body">
-              <span className="muted-text">
-                {capabilities.data?.issuesProtocol === false
-                  ? copy.done.noProtocol
-                  : capabilities.data?.issuesProtocol === null
-                    ? copy.protocol.maybe
-                    : copy.protocol.before}
-              </span>
-            </div>
-          )}
-        </Step>
-      </ol>
+          <Step n={3} label={copy.steps.protocol} done={props.result?.handover != null}>
+            {props.result ? (
+              <HandoverDone result={props.result} protocol={protocol} />
+            ) : (
+              <div className="handover-step__body">
+                <span className="muted-text">
+                  {capabilities.data?.issuesProtocol === false
+                    ? copy.done.noProtocol
+                    : capabilities.data?.issuesProtocol === null
+                      ? copy.protocol.maybe
+                      : copy.protocol.before}
+                </span>
+              </div>
+            )}
+          </Step>
+        </ol>
+      ) : null}
 
       {parcels.length > 0 ? (
         <table className="handover-manifest__table">
@@ -334,6 +370,21 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           onBooked={() => setPickupPanel((prev) => ({ ...prev, open: false }))}
         />
       ) : null}
+      {dropOff.length > 0 ? (
+        <CourierHandoverPanel
+          key={`dropoff-${dropOffPanel.round}`}
+          mode="dropOff"
+          open={dropOffPanel.open}
+          onOpenChange={(open) => setDropOffPanel((prev) => ({ ...prev, open }))}
+          connectionId={props.connectionId}
+          kicker={kicker}
+          parcels={dropOff}
+          onResult={(result) => {
+            setDropOffPanel((prev) => ({ ...prev, open: false }));
+            props.onResult(result);
+          }}
+        />
+      ) : null}
       {parcels.length > 0 ? (
         <CourierHandoverPanel
           key={`handover-${handoverPanel.round}`}
@@ -385,6 +436,8 @@ function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
                 {protocol.isDownloading ? copy.done.downloading : copy.done.download}
               </Button>
             </div>
+          ) : handover.protocolIssue ? (
+            <ProtocolIssue handover={handover} protocol={protocol} />
           ) : (
             <span className="muted-text">{copy.done.noProtocol}</span>
           )}
@@ -414,5 +467,59 @@ function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
         </span>
       ) : null}
     </div>
+  );
+}
+
+interface ProtocolIssueProps {
+  handover: CourierHandover;
+  protocol: ReturnType<typeof useHandoverProtocolDownload>;
+}
+
+/**
+ * The parcels are handed over but the carrier gave no protocol: say why and
+ * let the operator ask again (DHL issues it on the shipment day). The answer
+ * replaces the card's handover, so a fetched protocol shows up in place.
+ */
+function ProtocolIssue(props: ProtocolIssueProps): ReactElement {
+  const copy = useMessages('shipments').courierHandover;
+  const retry = useRetryHandoverProtocolMutation();
+  const handover = retry.data ?? props.handover;
+  if (handover.hasProtocol) {
+    return (
+      <div className="handover-step__actions">
+        <Button
+          tone="primary"
+          disabled={props.protocol.isDownloading}
+          onClick={() => void props.protocol.download(handover.id)}
+        >
+          {props.protocol.isDownloading ? copy.done.downloading : copy.done.download}
+        </Button>
+      </div>
+    );
+  }
+  const stillLater = retry.data?.protocolIssue === 'later';
+  return (
+    <>
+      <span className={handover.protocolIssue === 'failed' ? 'handover-step__warn' : 'muted-text'}>
+        {stillLater
+          ? copy.protocolIssue.stillLater
+          : handover.protocolIssue === 'later'
+            ? copy.protocolIssue.later
+            : copy.protocolIssue.failed}
+      </span>
+      {handover.protocolIssue === 'failed' && handover.protocolIssueMessage ? (
+        <CarrierMessage message={handover.protocolIssueMessage} short="" empty="" />
+      ) : null}
+      <div className="handover-step__actions">
+        <Button
+          tone="secondary"
+          disabled={retry.isPending}
+          onClick={() => retry.mutate(handover.id)}
+        >
+          {retry.isPending ? copy.protocolIssue.retrying : copy.protocolIssue.retry}
+        </Button>
+      </div>
+      {retry.error ? <Alert tone="error">{describeApiError(retry.error)}</Alert> : null}
+    </>
   );
 }
