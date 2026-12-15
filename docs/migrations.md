@@ -259,17 +259,22 @@ node node_modules/.bin/typeorm migration:run \
   -d apps/api/dist/apps/api/src/database/data-source.js
 ```
 
-### Inside the `production` Docker image
+### Inside the Docker image
 
 The `production` image (the one the api runs from) carries everything the
-migrations need, so no separate migration image is required. Verified on an
-empty database: it applies the same migrations, core and plugin, as the
-ts-node path and yields an identical schema.
+migrations need. The Dockerfile's `migrate` stage is that image plus this
+command as its `CMD`, so it shares every layer with the api; the demo compose
+and the CD workflows run migrations from it. The command, if you run it in the
+api image by hand:
 
 ```bash
 node apps/api/node_modules/typeorm/cli.js migration:run \
   -d apps/api/dist/apps/api/src/database/data-source.js
 ```
+
+It applies the same migrations, core and plugin, as the ts-node path and
+yields the same schema and data (checked against an empty database, a v0.22.0
+database and copies of three local databases with data, #4585).
 
 Plugin-owned migrations are read from each plugin's `dist/migrations` in
 compiled mode (`apps/api/src/plugin-migrations.ts`); the image ships no `src`.

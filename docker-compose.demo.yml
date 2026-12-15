@@ -171,24 +171,17 @@ services:
     depends_on:
       - api
 
-  # One-shot schema bootstrap. Runs the compiled migrations from the same
-  # `production` stage the api uses, so it shares the api image's layers and
-  # costs no extra disk (the `base` stage carries every dev dependency and the
-  # whole source tree). Plugin-owned migrations are found in each plugin's
-  # `dist/migrations` (apps/api/src/plugin-migrations.ts). `migration:run` is
-  # idempotent - re-runs on an already-migrated volume are no-ops.
+  # One-shot schema bootstrap from the Dockerfile's `migrate` stage: the api
+  # image plus a command that runs the compiled migrations (plugin-owned ones
+  # included), so it shares every layer with the api and costs no extra disk.
+  # `migration:run` is idempotent - re-runs on an already-migrated volume are
+  # no-ops.
   migrate:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production
+      target: migrate
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-migrate
-    command:
-      - node
-      - apps/api/node_modules/typeorm/cli.js
-      - migration:run
-      - -d
-      - apps/api/dist/apps/api/src/database/data-source.js
     environment:
       NODE_ENV: production
       DB_HOST: postgres
