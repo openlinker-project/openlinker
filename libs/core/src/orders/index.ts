@@ -925,6 +925,8 @@ export { redactAddress, REDACTED_PLACEHOLDER } from './domain/order-address-reda
 export type { RedactableAddress, RedactedAddress } from './domain/order-address-redaction';
 
 export { buildOrderSummary } from './domain/order-summary-projection';
+export { readShipTo } from './domain/order-label';
+export type { ShipTo } from './domain/order-label';
 export type { OrderSummary } from './domain/order-summary-projection';
 
 // Ports

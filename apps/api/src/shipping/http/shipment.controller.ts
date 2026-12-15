@@ -86,7 +86,9 @@ import {
   type IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderSummary,
+  readShipTo,
   type OrderSummary,
+  type ShipTo,
 } from '@openlinker/core/orders';
 import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
@@ -163,6 +165,7 @@ export class ShipmentController {
           canWrite,
           context?.orderSummary ?? null,
           waybillRelayAlertThreshold,
+          context?.shipTo ?? null,
         );
       }),
       total: page.total,
@@ -231,6 +234,7 @@ export class ShipmentController {
       this.hasShipmentsWrite(user),
       null,
       resolveWaybillRelayThresholdFromEnv(),
+      null,
     );
   }
 
@@ -255,6 +259,7 @@ export class ShipmentController {
       this.hasShipmentsWrite(user),
       null,
       resolveWaybillRelayThresholdFromEnv(),
+      null,
     );
   }
 
@@ -441,6 +446,7 @@ export class ShipmentController {
           true,
           null,
           resolveWaybillRelayThresholdFromEnv(),
+          null,
         ),
         result.cancelledAfterDispatch,
       );
@@ -573,7 +579,9 @@ export class ShipmentController {
    */
   private async resolveOrderContext(
     orderIds: string[],
-  ): Promise<Map<string, { customerId: string | null; orderSummary: OrderSummary | null }>> {
+  ): Promise<
+    Map<string, { customerId: string | null; orderSummary: OrderSummary | null; shipTo: ShipTo | null }>
+  > {
     const distinct = [...new Set(orderIds)];
     if (distinct.length === 0) {
       return new Map();
@@ -594,6 +602,7 @@ export class ShipmentController {
           {
             customerId: record?.customerId ?? null,
             orderSummary: buildOrderSummary(record),
+            shipTo: record ? readShipTo(record.orderSnapshot) : null,
           },
         ];
       }),
