@@ -302,6 +302,7 @@
     "PROVIDER_REJECTED": "Usługa zewnętrzna odrzuciła żądanie.",
     "QUANTITY_BELOW_FULFILLED": "Ilość nie może być mniejsza niż już zrealizowana.",
     "QUANTITY_ONLY_DECREASES": "Ilość można tylko zmniejszyć.",
+    "REAUTH_APP_CREDENTIALS_MISSING": "To połączenie nie ma zapisanych danych aplikacji. Wpisz Client ID i Client Secret, aby zalogować się ponownie.",
     "REFUND_AMOUNT_PRECISION": "Kwota w walucie {currency} może mieć najwyżej tyle miejsc po przecinku: {allowedFractionDigits}.",
     "REFUND_CURRENCY_MISMATCH": "Waluta zwrotu pieniędzy różni się od waluty wcześniejszych zwrotów pieniędzy dla tego zamówienia.",
     "REFUND_RECORD_DUPLICATE": "Ten zwrot pieniędzy został już zarejestrowany.",

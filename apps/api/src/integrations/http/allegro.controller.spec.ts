@@ -254,9 +254,10 @@ describe('AllegroController', () => {
         1,
         expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
       );
+      // A reauth seeds nothing: the service reads the stored config, environment included (#4568).
       expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+        expect.objectContaining({ initialConfig: {} })
       );
     });
 
@@ -272,7 +273,27 @@ describe('AllegroController', () => {
       });
 
       expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
-        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+        expect.objectContaining({ initialConfig: {} })
+      );
+    });
+
+    it('keeps an explicit environment on a reauth and adds none when it is absent (#4568)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        redirectUri: 'https://example.com/callback',
+        connectionId: 'conn-existing',
+        environment: 'production',
+      });
+      await controller.connect({ redirectUri: 'https://example.com/callback', connectionId: 'conn-existing' });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ initialConfig: { environment: 'production' }, clientId: undefined })
+      );
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ initialConfig: {}, clientSecret: undefined })
       );
     });
 
