@@ -15,6 +15,7 @@ import {
   isPickupWindowProposer,
   type BookPickupInput,
   type GenerateLabelCommand,
+  dropOffShippingMethodsOf,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import type { InpostConnectionConfig } from '../../../domain/types/inpost-config.types';
@@ -94,6 +95,11 @@ describe('InpostShippingAdapter', () => {
     it('should return paczkomat and kurier', () => {
       const { adapter } = makeAdapter();
       expect(adapter.getSupportedMethods()).toEqual(['paczkomat', 'kurier']);
+    });
+
+    it('should declare a Paczkomat parcel as dropped off by the seller, never collected by a courier', () => {
+      const { adapter } = makeAdapter();
+      expect(dropOffShippingMethodsOf(adapter)).toEqual(['paczkomat']);
     });
   });
 

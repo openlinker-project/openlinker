@@ -23,14 +23,15 @@ import type {
 } from '../../domain/ports/courier-pickup-repository.port';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
+import type { ShippingMethod } from '../../domain/types/shipping-method.types';
 import type { CourierPickupStatus, PickupBookingSnapshot } from '../../domain/types/courier-pickup.types';
 
 const CONN = 'conn-allegro';
 const WINDOW = { date: '2026-12-15', from: '10:00', to: '14:00' };
 
-function makeShipment(id: string, carrier: string | null = 'dpd'): Shipment {
+function makeShipment(id: string, carrier: string | null = 'dpd', method: ShippingMethod = 'kurier'): Shipment {
   return new Shipment(
-    id, `order-${id}`, CONN, 'kurier', 'generated', `wb-${id}`, null, null, null, null, null, null, null, null,
+    id, `order-${id}`, CONN, method, 'generated', `wb-${id}`, null, null, null, null, null, null, null, null,
     new Date(), new Date(), null, carrier, null, null, null, 'outbound', null, null, null,
     { relayedAt: null, failureCount: 0, lastFailureAt: null },
   );
@@ -220,6 +221,18 @@ describe('CourierPickupService', () => {
     shipments.set('s2', makeShipment('s2', 'inpost'));
 
     await expect(book()).rejects.toBeInstanceOf(InvalidPickupBatchException);
+  });
+
+  it('should refuse a courier for parcels the seller drops off at a locker, and say which methods those are', async () => {
+    build({ ...adapter, dropOffShippingMethods: jest.fn().mockReturnValue(['paczkomat']) });
+    shipments.set('s2', makeShipment('s2', 'dpd', 'paczkomat'));
+
+    await expect(book()).rejects.toThrow(/drops these parcels off/);
+    await expect(
+      service.listWindows({ connectionId: CONN, shipmentIds: ['s2'], readyDate: null }),
+    ).rejects.toBeInstanceOf(InvalidPickupBatchException);
+    expect((await service.describeCapabilities(CONN)).dropOffMethods).toEqual(['paczkomat']);
+    expect(adapter.bookPickup).not.toHaveBeenCalled();
   });
 
   it('should refuse on a carrier integration that cannot book', async () => {

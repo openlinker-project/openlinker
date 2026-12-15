@@ -41,6 +41,7 @@ import {
   type ShippingMethod,
   type ShippingProviderManagerPort,
   type TrackingSnapshot,
+  DispatchProtocolNotReadyException,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -259,10 +260,11 @@ export class DhlShippingAdapter
       );
     } catch (error) {
       if (error instanceof DhlNothingToReportException) {
-        // Not a broken request: DHL simply holds nothing to hand over for that day.
-        throw new DhlNothingToReportException(
-          error.faultCode,
-          `DHL has nothing to report for ${date}: no parcels are waiting for handover that day (${error.faultString})`,
+        // Not a broken request: DHL reports parcels only from their shipment day
+        // (a label bought after the cutoff is dated tomorrow), so the protocol
+        // comes later, not never. Verified on the sandbox 2026-12-15.
+        throw new DispatchProtocolNotReadyException(
+          `DHL issues the protocol for ${date} on that day; it has no parcels to report yet (${error.faultString})`,
         );
       }
       throw error;

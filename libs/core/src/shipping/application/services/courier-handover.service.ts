@@ -35,9 +35,11 @@ import type {
 import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
 import type { Shipment } from '../../domain/entities/shipment.entity';
 import { CourierHandoverProtocolNotFoundException } from '../../domain/exceptions/courier-handover-protocol-not-found.exception';
+import { DispatchProtocolNotReadyException } from '../../domain/exceptions/dispatch-protocol-not-ready.exception';
 import { DispatchProtocolNotSupportedException } from '../../domain/exceptions/dispatch-protocol-not-supported.exception';
 import { InvalidProtocolBatchException } from '../../domain/exceptions/invalid-protocol-batch.exception';
 import { isDispatchProtocolReader } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
+import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { CourierHandoverRepositoryPort } from '../../domain/ports/courier-handover-repository.port';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
@@ -146,10 +148,32 @@ export class CourierHandoverService implements ICourierHandoverService {
     return document;
   }
 
+  async retryProtocol(handoverId: string): Promise<CourierHandover> {
+    const handover = await this.handovers.findById(handoverId);
+    if (!handover) throw new CourierHandoverProtocolNotFoundException(handoverId);
+    if (handover.hasProtocol) return handover;
+    const shipments: Shipment[] = [];
+    for (const id of handover.shipmentIds) {
+      const shipment = await this.shipments.findById(id);
+      if (shipment?.providerShipmentId) shipments.push(shipment);
+    }
+    const adapter = await this.integrations.getCapabilityAdapter<ShippingProviderManagerPort>(
+      handover.connectionId,
+      SHIPPING_PROVIDER_MANAGER_CAPABILITY,
+    );
+    await this.storeProtocol(handover.id, handover.connectionId, adapter, shipments);
+    return (await this.handovers.findById(handoverId)) as CourierHandover;
+  }
+
   async findHandedOver(shipmentIds: string[]): Promise<string[]> {
     return [...(await this.handovers.findHandedOver(shipmentIds))];
   }
 
+  /**
+   * Fetch and keep the protocol. Never undoes the handover: the courier has
+   * the parcels whatever the carrier says about paper, so a refusal or a "not
+   * yet" is recorded on the handover and can be fetched again later.
+   */
   private async storeProtocol(
     handoverId: string,
     connectionId: string,
@@ -159,22 +183,29 @@ export class CourierHandoverService implements ICourierHandoverService {
     if (!isDispatchProtocolReader(adapter)) {
       return;
     }
+    // A parcel the seller drops off at a locker is on no courier's protocol.
+    const dropOff = new Set<string>(dropOffShippingMethodsOf(adapter));
+    const collected = claimed.filter((s) => !dropOff.has(s.shippingMethod));
+    if (collected.length === 0) {
+      return;
+    }
     try {
       const document = await adapter.generateProtocol({
         // Non-null: eligibility kept only rows with a provider id.
-        providerShipmentIds: claimed.map((s) => s.providerShipmentId as string),
+        providerShipmentIds: collected.map((s) => s.providerShipmentId as string),
       });
       await this.handovers.saveProtocol(handoverId, document);
     } catch (error) {
       if (error instanceof DispatchProtocolNotSupportedException) {
         return;
       }
-      await this.handovers.remove(handoverId);
+      const message = error instanceof Error ? error.message : String(error);
+      const issue = error instanceof DispatchProtocolNotReadyException ? 'later' : 'failed';
+      await this.handovers.recordProtocolIssue(handoverId, issue, message);
       this.logger.warn(
-        `courier_handover_protocol_failed connectionId=${connectionId} handoverId=${handoverId}: ` +
-          `${error instanceof Error ? error.message : String(error)}. The claim is undone.`,
+        `courier_handover_protocol_${issue} connectionId=${connectionId} handoverId=${handoverId}: ${message}. ` +
+          'The parcels stay handed over.',
       );
-      throw error;
     }
   }
 

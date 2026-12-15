@@ -8,6 +8,14 @@
  *
  * @module libs/core/src/shipping/domain/entities
  */
+/**
+ * Why a handover has no protocol although the carrier issues them:
+ * `later` - the carrier will have it later (DHL, before the shipment day);
+ * `failed` - the carrier refused it. The parcels are handed over either way.
+ */
+export const HandoverProtocolIssueValues = ['later', 'failed'] as const;
+export type HandoverProtocolIssue = (typeof HandoverProtocolIssueValues)[number];
+
 export class CourierHandover {
   constructor(
     public readonly id: string,
@@ -17,6 +25,9 @@ export class CourierHandover {
     public readonly protocolContentType: string | null,
     public readonly createdByUserId: string | null,
     public readonly createdAt: Date,
+    public readonly protocolIssue: HandoverProtocolIssue | null = null,
+    /** The carrier's own words when `protocolIssue` is set. */
+    public readonly protocolIssueMessage: string | null = null,
   ) {}
 
   get hasProtocol(): boolean {

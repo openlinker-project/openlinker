@@ -8,9 +8,10 @@ import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { SyncJobQueuePort } from '@openlinker/core/sync';
 
 import { CourierHandoverService } from './courier-handover.service';
-import { CourierHandover } from '../../domain/entities/courier-handover.entity';
+import { CourierHandover, type HandoverProtocolIssue } from '../../domain/entities/courier-handover.entity';
 import { Shipment } from '../../domain/entities/shipment.entity';
 import { CourierHandoverProtocolNotFoundException } from '../../domain/exceptions/courier-handover-protocol-not-found.exception';
+import { DispatchProtocolNotReadyException } from '../../domain/exceptions/dispatch-protocol-not-ready.exception';
 import { DispatchProtocolNotSupportedException } from '../../domain/exceptions/dispatch-protocol-not-supported.exception';
 import { InvalidProtocolBatchException } from '../../domain/exceptions/invalid-protocol-batch.exception';
 import type {
@@ -29,7 +30,7 @@ function makeShipment(id: string, overrides: Partial<Shipment> = {}): Shipment {
     id,
     overrides.orderId ?? `order-${id}`,
     overrides.connectionId ?? DPD,
-    'kurier',
+    overrides.shippingMethod ?? 'kurier',
     overrides.status ?? 'generated',
     overrides.providerShipmentId !== undefined ? overrides.providerShipmentId : `wb-${id}`,
     null,
@@ -57,24 +58,27 @@ function makeShipment(id: string, overrides: Partial<Shipment> = {}): Shipment {
 
 class InMemoryHandovers implements CourierHandoverRepositoryPort {
   readonly claims = new Map<string, string>();
-  readonly rows = new Map<string, CreateCourierHandoverInput & { protocol: LabelDocument | null }>();
+  readonly rows = new Map<
+    string,
+    CreateCourierHandoverInput & { protocol: LabelDocument | null; issue: HandoverProtocolIssue | null; message: string | null }
+  >();
 
   createWithClaims(input: CreateCourierHandoverInput): Promise<string[]> {
     const won = input.shipmentIds.filter((id) => !this.claims.has(id));
     if (won.length > 0) {
-      this.rows.set(input.id, { ...input, protocol: null });
+      this.rows.set(input.id, { ...input, protocol: null, issue: null, message: null });
       for (const id of won) this.claims.set(id, input.id);
     }
     return Promise.resolve(won);
   }
-  remove(handoverId: string): Promise<void> {
-    this.rows.delete(handoverId);
-    for (const [shipmentId, owner] of this.claims) if (owner === handoverId) this.claims.delete(shipmentId);
-    return Promise.resolve();
-  }
   saveProtocol(handoverId: string, document: LabelDocument): Promise<void> {
     const row = this.rows.get(handoverId);
-    if (row) row.protocol = document;
+    if (row) Object.assign(row, { protocol: document, issue: null, message: null });
+    return Promise.resolve();
+  }
+  recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void> {
+    const row = this.rows.get(handoverId);
+    if (row) Object.assign(row, { issue, message });
     return Promise.resolve();
   }
   findById(handoverId: string): Promise<CourierHandover | null> {
@@ -82,7 +86,16 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
     if (!row) return Promise.resolve(null);
     const ids = [...this.claims].filter(([, owner]) => owner === handoverId).map(([id]) => id);
     return Promise.resolve(
-      new CourierHandover(row.id, row.connectionId, ids, row.protocol?.contentType ?? null, null, row.createdAt),
+      new CourierHandover(
+        row.id,
+        row.connectionId,
+        ids,
+        row.protocol?.contentType ?? null,
+        null,
+        row.createdAt,
+        row.issue,
+        row.message,
+      ),
     );
   }
   findProtocol(handoverId: string): Promise<LabelDocument | null> {
@@ -173,14 +186,43 @@ describe('CourierHandoverService', () => {
     expect(result.handover?.hasProtocol).toBe(false);
   });
 
-  it('should undo the claim and tell nobody when the carrier refuses the protocol', async () => {
+  it('should keep the handover and tell the channels when the carrier refuses the protocol', async () => {
     adapter.generateProtocol?.mockRejectedValue(new Error('carrier 500'));
 
-    await expect(service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null })).rejects.toThrow(
-      'carrier 500',
-    );
-    expect(handovers.claims.size).toBe(0);
-    expect(jobQueue.enqueue).not.toHaveBeenCalled();
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.shipments[0].outcome).toBe('handed-over');
+    expect(result.handover?.hasProtocol).toBe(false);
+    expect(result.handover?.protocolIssue).toBe('failed');
+    expect(result.handover?.protocolIssueMessage).toBe('carrier 500');
+    expect(jobQueue.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('should record a protocol the carrier issues only later, and fetch it on retry', async () => {
+    adapter.generateProtocol?.mockRejectedValueOnce(new DispatchProtocolNotReadyException('not before 16.12'));
+
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+    expect(result.handover?.protocolIssue).toBe('later');
+
+    const retried = await service.retryProtocol(result.handover!.id);
+    expect(retried.hasProtocol).toBe(true);
+    expect(retried.protocolIssue).toBeNull();
+    expect(adapter.generateProtocol).toHaveBeenLastCalledWith({ providerShipmentIds: ['wb-s1'] });
+  });
+
+  it('should leave parcels the seller drops off at a locker off the protocol', async () => {
+    Object.assign(adapter, { dropOffShippingMethods: () => ['paczkomat'] });
+    shipments.set('s3', makeShipment('s3', { shippingMethod: 'paczkomat' }));
+
+    const mixed = await service.handOver({ connectionId: DPD, shipmentIds: ['s1', 's3'], actorUserId: null });
+    expect(adapter.generateProtocol).toHaveBeenCalledWith({ providerShipmentIds: ['wb-s1'] });
+    expect(mixed.shipments.map((s) => s.outcome)).toEqual(['handed-over', 'handed-over']);
+
+    adapter.generateProtocol?.mockClear();
+    shipments.set('s4', makeShipment('s4', { shippingMethod: 'paczkomat' }));
+    const onlyDropOff = await service.handOver({ connectionId: DPD, shipmentIds: ['s4'], actorUserId: null });
+    expect(adapter.generateProtocol).not.toHaveBeenCalled();
+    expect(onlyDropOff.handover?.protocolIssue).toBeNull();
   });
 
   it('should leave out parcels of another account, without a waybill, or already terminal', async () => {

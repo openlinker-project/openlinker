@@ -25,6 +25,13 @@ export class CourierHandoverOrmEntity {
   @Column({ type: 'bytea', nullable: true })
   protocolBody!: Buffer | null;
 
+  /** `later` | `failed` when the carrier gave no protocol for this handover. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  protocolIssue!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  protocolIssueMessage!: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   createdByUserId!: string | null;
 

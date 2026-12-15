@@ -37,6 +37,7 @@ import {
   PickupSchedulingNotSupportedException,
 } from '../../domain/exceptions/courier-pickup.exceptions';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
+import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
 import { isPickupScheduler, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
@@ -95,12 +96,14 @@ export class CourierPickupService implements ICourierPickupService {
       proposesWindows: isPickupWindowProposer(adapter),
       canCancel: isPickupCanceller(adapter),
       issuesProtocol: expectsDispatchProtocol(adapter, carrier),
+      dropOffMethods: [...dropOffShippingMethodsOf(adapter)],
     };
   }
 
   async listWindows(input: PickupBatchInput): Promise<PickupWindowsAnswer> {
     const batch = await this.loadBatch(input.connectionId, input.shipmentIds);
     const adapter = await this.adapterFor(input.connectionId);
+    refuseDropOff(adapter, batch.shipments);
     if (!isPickupWindowProposer(adapter)) return { windows: [], dayOnly: true };
     const windows = await adapter.listPickupWindows({
       providerShipmentIds: batch.shipments.map((s) => s.providerShipmentId as string),
@@ -116,6 +119,7 @@ export class CourierPickupService implements ICourierPickupService {
     if (!isPickupScheduler(adapter)) {
       throw new PickupSchedulingNotSupportedException(input.connectionId);
     }
+    refuseDropOff(adapter, batch.shipments);
     // A carrier that proposes windows may still take a day alone when it gave
     // none for it (InPost on Allegro); with neither there is nothing to ask for.
     if (
@@ -335,5 +339,16 @@ export class CourierPickupService implements ICourierPickupService {
     const pickup = await this.pickups.findById(pickupId);
     if (!pickup) throw new CourierPickupNotFoundException(pickupId);
     return pickup;
+  }
+}
+
+/** No courier collects a parcel the seller drops off at a locker; InPost refuses the order after the fact. */
+function refuseDropOff(adapter: unknown, shipments: readonly Shipment[]): void {
+  const dropOff = new Set<string>(dropOffShippingMethodsOf(adapter));
+  const dropped = shipments.filter((s) => dropOff.has(s.shippingMethod));
+  if (dropped.length > 0) {
+    throw new InvalidPickupBatchException(
+      `${dropped.map((s) => s.id).join(', ')}: the seller drops these parcels off at a locker or point; no courier collects them`,
+    );
   }
 }

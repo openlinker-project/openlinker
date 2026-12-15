@@ -17,6 +17,8 @@ export interface PickupCapabilities {
   canCancel: boolean;
   /** Whether the handover will bring a protocol for this carrier's parcels; `null` = not known before it. */
   issuesProtocol: boolean | null;
+  /** Shipping methods whose parcels the seller drops off: no courier booking, no protocol. */
+  dropOffMethods: string[];
 }
 
 export interface PickupBatchInput {

@@ -38,6 +38,7 @@ import {
   type BookPickupInput,
   type PickupBookingSnapshot,
   type PickupProviderRef,
+  type DropOffMethodsReader,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
 import type {
@@ -80,7 +81,8 @@ export class InpostShippingAdapter
     DispatchProtocolReader,
     ShipmentReferenceReconciler,
     PickupScheduler,
-    PickupCanceller
+    PickupCanceller,
+    DropOffMethodsReader
 {
   private readonly logger = new Logger(InpostShippingAdapter.name);
 
@@ -91,6 +93,15 @@ export class InpostShippingAdapter
 
   getSupportedMethods(): readonly ShippingMethod[] {
     return SUPPORTED_METHODS;
+  }
+
+  /**
+   * A Paczkomat label is posted as `sending_method = parcel_locker`: the seller
+   * puts it in a locker, so no courier order and no printout covers it (ShipX
+   * refuses both, "status should be Prepared, but is CustomerDelivering").
+   */
+  dropOffShippingMethods(): readonly ShippingMethod[] {
+    return ['paczkomat'];
   }
 
   async generateLabel(cmd: GenerateLabelCommand): Promise<GenerateLabelResult> {

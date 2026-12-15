@@ -20,6 +20,8 @@ export class CreateCourierHandovers1966935180000 implements MigrationInterface {
         "connectionId" uuid NOT NULL,
         "protocolContentType" text,
         "protocolBody" bytea,
+        "protocolIssue" varchar(16),
+        "protocolIssueMessage" text,
         "createdByUserId" uuid,
         "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL,
         CONSTRAINT "PK_courier_handovers" PRIMARY KEY ("id")

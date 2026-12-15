@@ -61,7 +61,10 @@ export class CourierHandoverController {
   })
   @ApiResponse({ status: 200, type: CourierHandoverResultResponseDto })
   @ApiResponse({ status: 400, description: 'No shipments provided' })
-  @ApiResponse({ status: 502, description: 'The carrier refused the protocol; nothing was handed over' })
+  @ApiResponse({
+    status: 200,
+    description: 'Handed over even when the carrier refuses or postpones the protocol; see handover.protocolIssue',
+  })
   async create(
     @Body() dto: CreateCourierHandoverDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -103,6 +106,19 @@ export class CourierHandoverController {
         `attachment; filename="ol-handover-protocol.${extensionForContentType(contentType)}"`,
       );
       res.send(Buffer.from(body));
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  @Post(':id/protocol/retry')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Ask the carrier again for a handover that has no protocol yet' })
+  @ApiResponse({ status: 200, type: CourierHandoverResponseDto })
+  async retryProtocol(@Param('id') id: string): Promise<CourierHandoverResponseDto> {
+    try {
+      return CourierHandoverResponseDto.fromDomain(await this.handovers.retryProtocol(id));
     } catch (error) {
       throw this.toHttpException(error);
     }

@@ -11,6 +11,7 @@
  * @module libs/integrations/dhl-parcel/src/infrastructure/adapters/__tests__
  */
 import {
+  DispatchProtocolNotReadyException,
   ShippingProviderRejectionException,
   isDispatchProtocolReader,
   isLabelDocumentReader,
@@ -23,7 +24,6 @@ import {
 import { loadFixture } from '../../../__tests__/fixtures/load-fixture';
 import { DhlNetworkException } from '../../../domain/exceptions/dhl-network.exception';
 import {
-  DhlNothingToReportException,
   DhlShipmentValidationException,
   toDhlFaultException,
 } from '../../../domain/exceptions/dhl-soap-fault.exception';
@@ -333,7 +333,7 @@ describe('DhlShippingAdapter', () => {
       });
     });
 
-    it('should report an empty day as nothing to report, not a broken request', async () => {
+    it('should report an empty day as a protocol that comes later, not a broken request', async () => {
       const { adapter } = makeAdapter({
         getLabelsData: () => ({ item: [{ shipmentId: '1', shipmentTime: { shipmentDate: '2026-12-08' } }] }),
         getPnp: () => {
@@ -341,8 +341,8 @@ describe('DhlShippingAdapter', () => {
         },
       });
       const error = await adapter.generateProtocol({ providerShipmentIds: ['1'] }).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(DhlNothingToReportException);
-      expect((error as Error).message).toContain('nothing to report for 2026-12-08');
+      expect(error).toBeInstanceOf(DispatchProtocolNotReadyException);
+      expect((error as Error).message).toContain('for 2026-12-08 on that day');
     });
   });
 
@@ -474,14 +474,14 @@ describe('DhlShippingAdapter on recorded sandbox responses', () => {
     });
   });
 
-  it('should report the recorded empty day as nothing to report', async () => {
+  it('should report the recorded empty day as a protocol that comes later', async () => {
     const { adapter } = fixtureAdapter({
       getLabelsData: ['resp-labelsdata.xml'],
       getPnp: ['resp-pnp-DR.xml'],
     });
     const error = await adapter.generateProtocol({ providerShipmentIds: ['90041427041'] }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(DhlNothingToReportException);
-    expect((error as Error).message).toContain('nothing to report for 2026-12-08');
+    expect(error).toBeInstanceOf(DispatchProtocolNotReadyException);
+    expect((error as Error).message).toContain('for 2026-12-08 on that day');
   });
 
   it('should adopt the shipment whose recorded reference matches', async () => {

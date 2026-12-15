@@ -30,5 +30,7 @@ export interface ICourierHandoverService {
   /** Throws `CourierHandoverProtocolNotFoundException` when there is none. */
   getProtocol(handoverId: string): Promise<LabelDocument>;
   /** The subset of `shipmentIds` already handed over. */
+  /** Ask the carrier again for a handover that has no protocol yet. */
+  retryProtocol(handoverId: string): Promise<CourierHandover>;
   findHandedOver(shipmentIds: string[]): Promise<string[]>;
 }

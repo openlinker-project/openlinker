@@ -11,7 +11,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 
-import { CourierHandover } from '../../../domain/entities/courier-handover.entity';
+import {
+  CourierHandover,
+  HandoverProtocolIssueValues,
+  type HandoverProtocolIssue,
+} from '../../../domain/entities/courier-handover.entity';
 import type {
   CourierHandoverRepositoryPort,
   CreateCourierHandoverInput,
@@ -54,26 +58,26 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     });
   }
 
-  async remove(handoverId: string): Promise<void> {
-    await this.handovers.manager.transaction(async (manager) => {
-      // Explicit, not only the migration's CASCADE: the test harness builds the
-      // schema by `synchronize`, which has no FK.
-      await manager.delete(CourierHandoverShipmentOrmEntity, { handoverId });
-      await manager.delete(CourierHandoverOrmEntity, { id: handoverId });
-    });
-  }
-
   async saveProtocol(handoverId: string, document: LabelDocument): Promise<void> {
     await this.handovers.update(
       { id: handoverId },
-      { protocolContentType: document.contentType, protocolBody: Buffer.from(document.body) },
+      {
+        protocolContentType: document.contentType,
+        protocolBody: Buffer.from(document.body),
+        protocolIssue: null,
+        protocolIssueMessage: null,
+      },
     );
+  }
+
+  async recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void> {
+    await this.handovers.update({ id: handoverId }, { protocolIssue: issue, protocolIssueMessage: message });
   }
 
   async findById(handoverId: string): Promise<CourierHandover | null> {
     const row = await this.handovers.findOne({
       where: { id: handoverId },
-      select: ['id', 'connectionId', 'protocolContentType', 'createdByUserId', 'createdAt'],
+      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt'],
     });
     if (!row) return null;
     const [handover] = await this.toDomain([row]);
@@ -92,7 +96,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
   async findByConnection(connectionId: string, since: Date): Promise<CourierHandover[]> {
     const rows = await this.handovers.find({
       where: { connectionId, createdAt: MoreThanOrEqual(since) },
-      select: ['id', 'connectionId', 'protocolContentType', 'createdByUserId', 'createdAt'],
+      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt'],
       order: { createdAt: 'DESC' },
     });
     return this.toDomain(rows);
@@ -120,7 +124,13 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
           row.protocolContentType,
           row.createdByUserId,
           row.createdAt,
+          isHandoverProtocolIssue(row.protocolIssue) ? row.protocolIssue : null,
+          row.protocolIssueMessage,
         ),
     );
   }
+}
+
+function isHandoverProtocolIssue(value: string | null): value is HandoverProtocolIssue {
+  return (HandoverProtocolIssueValues as readonly (string | null)[]).includes(value);
 }

@@ -223,9 +223,13 @@ export { LabelDocumentNotSupportedException } from './domain/exceptions/label-do
 export { LabelNotAvailableException } from './domain/exceptions/label-not-available.exception';
 export { LabelNotReadyException } from './domain/exceptions/label-not-ready.exception';
 export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispatch-protocol-not-supported.exception';
+export { DispatchProtocolNotReadyException } from './domain/exceptions/dispatch-protocol-not-ready.exception';
+export type { DropOffMethodsReader } from './domain/ports/capabilities/drop-off-methods.capability';
+export { dropOffShippingMethodsOf } from './domain/ports/capabilities/drop-off-methods.capability';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
 export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
-export { CourierHandover } from './domain/entities/courier-handover.entity';
+export { CourierHandover, HandoverProtocolIssueValues } from './domain/entities/courier-handover.entity';
+export type { HandoverProtocolIssue } from './domain/entities/courier-handover.entity';
 export { CourierPickup } from './domain/entities/courier-pickup.entity';
 export {
   CourierPickupNotFoundException,

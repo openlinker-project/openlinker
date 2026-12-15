@@ -7,7 +7,7 @@
  *
  * @module libs/core/src/shipping/domain/ports
  */
-import type { CourierHandover } from '../entities/courier-handover.entity';
+import type { CourierHandover, HandoverProtocolIssue } from '../entities/courier-handover.entity';
 import type { LabelDocument } from '../types/label-document.types';
 
 export interface CreateCourierHandoverInput {
@@ -25,9 +25,10 @@ export interface CourierHandoverRepositoryPort {
    * persisted.
    */
   createWithClaims(input: CreateCourierHandoverInput): Promise<string[]>;
-  /** Undo a handover whose protocol the carrier refused: the row and its claims go. */
-  remove(handoverId: string): Promise<void>;
+  /** Store the protocol; clears any earlier protocol issue. */
   saveProtocol(handoverId: string, document: LabelDocument): Promise<void>;
+  /** The carrier gave no protocol: the handover stands, and says why. */
+  recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void>;
   findById(handoverId: string): Promise<CourierHandover | null>;
   findProtocol(handoverId: string): Promise<LabelDocument | null>;
   /** Newest first. */

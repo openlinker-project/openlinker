@@ -101,6 +101,11 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
     description: 'Whether the handover will bring a protocol for these parcels; null = not known before it.',
   })
   issuesProtocol!: boolean | null;
+  @ApiProperty({
+    type: [String],
+    description: 'Shipping methods whose parcels the seller drops off at a locker or point: no courier, no protocol.',
+  })
+  dropOffMethods!: string[];
 }
 
 export class CourierPickupResponseDto {

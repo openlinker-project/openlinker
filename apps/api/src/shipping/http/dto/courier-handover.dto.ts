@@ -17,7 +17,9 @@ import {
   IsUUID,
 } from 'class-validator';
 import {
+  HandoverProtocolIssueValues,
   HandoverShipmentOutcomeValues,
+  type HandoverProtocolIssue,
   type CourierHandover,
   type CourierHandoverResult,
   type HandoverShipmentOutcome,
@@ -57,6 +59,16 @@ export class CourierHandoverResponseDto {
   @ApiProperty({ type: [String] }) shipmentIds!: string[];
   @ApiProperty({ description: 'False when the carrier issues no protocol.' }) hasProtocol!: boolean;
   @ApiProperty({ type: String, nullable: true }) protocolContentType!: string | null;
+  @ApiProperty({
+    enum: HandoverProtocolIssueValues,
+    nullable: true,
+    description:
+      'Why there is no protocol although the carrier issues them: later = not yet (fetch again), failed = refused. ' +
+      'The parcels are handed over either way.',
+  })
+  protocolIssue!: HandoverProtocolIssue | null;
+  @ApiProperty({ type: String, nullable: true, description: "The carrier's own words when protocolIssue is set." })
+  protocolIssueMessage!: string | null;
   @ApiProperty() createdAt!: string;
 
   static fromDomain(handover: CourierHandover): CourierHandoverResponseDto {
@@ -66,6 +78,8 @@ export class CourierHandoverResponseDto {
       shipmentIds: [...handover.shipmentIds],
       hasProtocol: handover.hasProtocol,
       protocolContentType: handover.protocolContentType,
+      protocolIssue: handover.protocolIssue,
+      protocolIssueMessage: handover.protocolIssueMessage,
       createdAt: handover.createdAt.toISOString(),
     };
   }

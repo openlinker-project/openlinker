@@ -35,8 +35,8 @@ interface HandoverRepo {
     createdByUserId: string | null;
     createdAt: Date;
   }): Promise<string[]>;
-  remove(id: string): Promise<void>;
   saveProtocol(id: string, document: LabelDocument): Promise<void>;
+  recordProtocolIssue(id: string, issue: 'later' | 'failed', message: string): Promise<void>;
   findById(id: string): Promise<CourierHandover | null>;
   findProtocol(id: string): Promise<LabelDocument | null>;
   findByConnection(connectionId: string, since: Date): Promise<CourierHandover[]>;
@@ -107,8 +107,14 @@ describe('Courier handover claim (#831)', () => {
     expect(page.items.map((s) => s.id).sort()).toEqual(['ol_shipment_sent', 'ol_shipment_wait']);
   });
 
-  it('should store the protocol bytes and release the claims on remove', async () => {
+  it('should keep a handover without a protocol and store the protocol fetched later', async () => {
     await create('ol_courierhandover_a', ['s1', 's2']);
+    await repo.recordProtocolIssue('ol_courierhandover_a', 'later', 'not before the shipment day');
+    const pending = await repo.findById('ol_courierhandover_a');
+    expect(pending?.hasProtocol).toBe(false);
+    expect(pending?.protocolIssue).toBe('later');
+    expect(pending?.protocolIssueMessage).toBe('not before the shipment day');
+
     await repo.saveProtocol('ol_courierhandover_a', {
       contentType: 'application/pdf',
       body: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
@@ -116,11 +122,11 @@ describe('Courier handover claim (#831)', () => {
 
     const handover = await repo.findById('ol_courierhandover_a');
     expect(handover?.hasProtocol).toBe(true);
+    // A stored protocol clears the earlier issue.
+    expect(handover?.protocolIssue).toBeNull();
     expect([...(handover?.shipmentIds ?? [])].sort()).toEqual(['s1', 's2']);
     expect(Array.from((await repo.findProtocol('ol_courierhandover_a'))?.body ?? [])).toEqual([0x25, 0x50, 0x44, 0x46]);
     expect(await repo.findByConnection(CONNECTION_ID, new Date(Date.now() - 60_000))).toHaveLength(1);
-
-    await repo.remove('ol_courierhandover_a');
-    expect((await repo.findHandedOver(['s1', 's2'])).size).toBe(0);
+    expect((await repo.findHandedOver(['s1', 's2'])).size).toBe(2);
   });
 });
