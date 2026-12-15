@@ -171,7 +171,14 @@ CMD ["node", "apps/api/dist/apps/api/src/main.js"]
 # `openlinker-migrate` image name.
 FROM production AS migrate
 
-CMD ["node", "apps/api/node_modules/typeorm/cli.js", "migration:run", "-d", "apps/api/dist/apps/api/src/database/data-source.js"]
+# The migration command is the ENTRYPOINT, not the CMD, so a compose file that
+# still overrides `command:` with the old `pnpm ... migration:run` (written for
+# the base-stage image, which had sources, bash and dev dependencies) cannot
+# replace it. Arguments passed that way are ignored and reported in one line.
+# shortcut: a deployment that removed its `command:` override no longer needs
+# this; drop it once every compose file in use has.
+ENTRYPOINT ["sh", "-c", "if [ \"$#\" -gt 0 ]; then echo \"migrate: ignoring the command override: $*\" >&2; fi; exec node apps/api/node_modules/typeorm/cli.js migration:run -d apps/api/dist/apps/api/src/database/data-source.js", "migrate"]
+CMD []
 
 # Worker stage — extends the production layer set (same libs dist + node_modules)
 # with the worker's own compiled output and entrypoint. The worker exposes no
