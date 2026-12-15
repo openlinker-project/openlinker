@@ -106,6 +106,10 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
     body: z.string(),
     holdReason: z.string(),
     note: z.string(),
+    /** #4472: per-connection sender for a buyer email - a mailbox id, 'none', or '' for the connection default. */
+    senders: z.record(z.string(), z.string()),
+    /** The seeded buyer-email template marker, carried through unchanged so a seeded rule stays one. */
+    buyerEmailTemplate: z.string(),
   })
   .check((ctx) => {
     const draft = ctx.value;
@@ -209,6 +213,8 @@ export function newActionDraft(): AutomationActionDraft {
     body: '',
     holdReason: '',
     note: '',
+    senders: {},
+    buyerEmailTemplate: '',
   };
 }
 
@@ -239,7 +245,9 @@ export function toActionInput(draft: AutomationActionDraft): Record<string, unkn
         packagePresetId: null,
         cashOnDelivery: draft.cashOnDelivery,
       };
-    case 'send-email':
+    case 'send-email': {
+      // An empty pick means "the connection's default", which the wire spells by omitting the key.
+      const senders = Object.fromEntries(Object.entries(draft.senders).filter(([, value]) => value !== ''));
       return {
         action: 'send-email',
         recipient:
@@ -248,7 +256,10 @@ export function toActionInput(draft: AutomationActionDraft): Record<string, unkn
             : { kind: 'address', address: draft.address.trim() },
         subject: draft.subject,
         body: draft.body,
+        ...(draft.recipientKind === 'buyer' && Object.keys(senders).length > 0 ? { senders } : {}),
+        ...(draft.buyerEmailTemplate !== '' ? { buyerEmailTemplate: draft.buyerEmailTemplate } : {}),
       };
+    }
     case 'place-hold':
       return { action: 'place-hold', reason: draft.holdReason, note: draft.note };
     case 'release-hold':

@@ -97,6 +97,7 @@ export {
 } from './lib/automation-rule-view';
 export type { RuleConditionView, RuleStepView } from './lib/automation-rule-view';
 export { useAllAutomationRulesQuery } from './hooks/use-all-automation-rules-query';
+export { readBuyerEmailSenders } from './lib/buyer-email-senders';
 export { useAutomationAttentionCountQuery } from './hooks/use-automation-attention-count-query';
 export { useAutomationConnectionLookup } from './hooks/use-automation-connection-lookup';
 export { useAutomationRuleActions } from './hooks/use-automation-rule-actions';

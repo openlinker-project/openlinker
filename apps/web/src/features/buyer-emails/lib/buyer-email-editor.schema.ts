@@ -1,7 +1,7 @@
 /**
  * Buyer Email Template Editor Form Schema (#3555)
  *
- * The editor's draft: the per-connection switch and sender, and the shared
+ * The editor's draft: the per-connection switch and reply-to, and the shared
  * subject and message. Mirrors what `PATCH /connections/:id` and
  * `PUT /automations/:id` refuse, so a value the API would reject is caught
  * before the request; the server stays the source of truth, and a refusal it
@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { isSingleEmailAddress } from './buyer-emails-config';
 import { getMessages } from '../../../shared/i18n';
 
-/** Empty means "use the mail settings' sender"; anything else must be one bare address. */
+/** Empty means "no reply-to"; anything else must be one bare address. */
 function optionalAddress(invalidAddress: string): z.ZodType<string, string> {
   return z
     .string()
@@ -28,7 +28,6 @@ function optionalAddress(invalidAddress: string): z.ZodType<string, string> {
 export interface BuyerEmailEditorFormValues {
   /** Absent when the switch is disabled (no rule): a disabled input submits nothing. */
   enabled?: boolean;
-  fromAddress: string;
   replyTo: string;
   subject?: string;
   body?: string;
@@ -46,7 +45,6 @@ export function buildBuyerEmailEditorSchema(options: {
     : { subject: z.string().optional(), body: z.string().optional() };
   return z.object({
     enabled: z.boolean().optional(),
-    fromAddress: optionalAddress(COPY.invalidAddress),
     replyTo: optionalAddress(COPY.invalidAddress),
     ...wording,
   });

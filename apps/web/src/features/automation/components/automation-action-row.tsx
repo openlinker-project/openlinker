@@ -24,6 +24,7 @@ import { AutoIcon } from './automation-icons';
 import { AutomationMergeFields } from './automation-merge-fields';
 import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
+import { AutomationSenderField } from './automation-sender-field';
 
 const LABEL_CLASH_TRIGGERS: readonly string[] = [
   'order.packed',
@@ -40,11 +41,14 @@ interface AutomationActionRowProps {
   vocabulary: Pick<AutomationVocabulary, 'actions'>;
   holdReasons: readonly string[];
   carriers: readonly Connection[];
+  /** Connections orders come from: a buyer email picks its sender per connection. */
+  orderSources: readonly Connection[];
   autoDispatchOn: boolean;
   errors: Partial<Record<keyof AutomationActionDraft, string>>;
   register: UseFormRegister<AutomationComposerValues>;
   /** Appends a merge token to this step's body. */
   onAppendToBody: (token: string) => void;
+  onSendersChange: (next: Record<string, string>) => void;
   onRemove: () => void;
   canRemove: boolean;
 }
@@ -57,10 +61,12 @@ export function AutomationActionRow({
   vocabulary,
   holdReasons,
   carriers,
+  orderSources,
   autoDispatchOn,
   errors,
   register,
   onAppendToBody,
+  onSendersChange,
   onRemove,
   canRemove,
 }: AutomationActionRowProps): ReactElement {
@@ -159,6 +165,9 @@ export function AutomationActionRow({
                 />
               ) : null}
             </div>
+            {draft.recipientKind === 'buyer' ? (
+              <AutomationSenderField connections={orderSources} value={draft.senders} onChange={onSendersChange} />
+            ) : null}
             <input
               className="auto-in auto-wide"
               placeholder={copy.subject}

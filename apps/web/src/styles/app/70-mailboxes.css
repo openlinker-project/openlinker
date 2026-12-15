@@ -1,0 +1,95 @@
+/* Settings -> Mailboxes (#4472), the connection page's buyer-email card and the
+   automation step's sender field. Ported from the approved mockup's `mk-acc`,
+   `mk-box`, `mk-prov`, `mk-cc` and `mk-sender` rules under this feature's prefix. */
+.mailboxes { display: grid; gap: 16px; align-content: start; }
+.mailboxes-account { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 16px 24px; align-items: center; padding: 20px 24px; background: var(--bg-surface); border-radius: var(--radius-panel); box-shadow: var(--elev-2); }
+.mailboxes-account__text h2, .mailboxes-listhead h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.mailboxes-account__text p, .mailboxes-listhead p { margin: 4px 0 0; font-size: 13.5px; color: var(--text-secondary); max-width: 64ch; }
+.mailboxes-account__pick { display: grid; gap: 4px; }
+.mailboxes-account__pick .described-select { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+.mailboxes-account__saved { min-height: 16px; font-size: 12.5px; color: var(--status-success-fg); opacity: 0; transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.mailboxes-account__saved.is-on { opacity: 1; }
+.mailboxes-listhead { margin-top: 12px; }
+.mailboxes-listhead a { color: var(--text-primary); text-underline-offset: 3px; }
+.mailboxes-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 2px; background: var(--bg-surface); border-radius: var(--radius-panel); box-shadow: var(--elev-2); }
+.mailboxes-fine { margin: 0; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* one mailbox: identity | used by | actions */
+.mailbox-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto; gap: 20px; align-items: start; padding: 16px; border-radius: var(--radius-surface); }
+.mailbox-row + .mailbox-row { box-shadow: 0 -1px 0 var(--border-subtle); }
+.mailbox-row__main { display: grid; gap: 4px; min-width: 0; }
+.mailbox-row__main small { font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+.mailbox-row__title { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mailbox-row__title b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.mailbox-row__err { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--status-error-fg); max-width: 62ch; }
+.mailbox-row__used { display: grid; gap: 2px; font-size: 13px; color: var(--text-secondary); padding-top: 2px; }
+.mailbox-row__used a { color: var(--text-primary); text-underline-offset: 3px; }
+.mailbox-row__unused { color: var(--text-muted); }
+.mailbox-row__act { display: inline-flex; gap: 8px; align-items: center; }
+.mailbox-row__kebab { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-surface); background: transparent; color: var(--text-secondary); cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.mailbox-row__kebab:hover { background: var(--bg-hover-soft); color: var(--text-primary); }
+.mailbox-row__kebab:focus-visible { box-shadow: var(--shadow-focus); outline: none; }
+.mailbox-row__kebab:disabled { opacity: 0.45; cursor: not-allowed; }
+.mailbox-row--skel { grid-template-columns: 220px minmax(0, 1fr) auto; align-items: center; }
+.mailbox-row--skel i { display: block; height: 12px; border-radius: var(--radius-inner); background: var(--bg-surface-muted); }
+.mailbox-row--skel i:nth-child(1) { width: 120px; }
+.mailbox-row--skel i:nth-child(2) { width: 60%; }
+.mailbox-row--skel i:nth-child(3) { width: 64px; height: 28px; }
+
+/* add / edit side panel */
+.mailbox-panel { display: grid; gap: var(--space-5); }
+.mailbox-panel .described-select { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+.mailbox-panel__pair { align-items: start; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.mailbox-panel__pair--port { grid-template-columns: minmax(0, 1fr) 110px; }
+.mailbox-panel__other { display: grid; gap: var(--space-3); animation: mailbox-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes mailbox-panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.mailbox-provider { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mailbox-provider legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+.mailbox-provider__opts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.mailbox-provider__opt { display: flex; gap: 8px; align-items: center; padding: 12px; border-radius: var(--radius-surface); box-shadow: inset 0 0 0 1px var(--border-default); font-size: 13.5px; cursor: pointer; transition: box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.mailbox-provider__opt:hover { background: var(--bg-hover-soft); }
+.mailbox-provider__opt.is-on { box-shadow: inset 0 0 0 1.5px var(--accent-primary); background: color-mix(in oklab, var(--accent-primary) 4%, var(--bg-surface)); font-weight: 500; }
+.mailbox-provider__opt input { accent-color: var(--accent-primary); margin: 0; }
+.mailbox-provider__opt input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.mailbox-provider__srv { font-size: 12.5px; color: var(--text-secondary); }
+.mailbox-delete__used { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); list-style: none; display: grid; gap: 2px; border: 1px solid var(--border-subtle); border-radius: var(--radius-inner); background: var(--bg-surface-muted); color: var(--text-primary); }
+.mailbox-delete__used li { padding-block: 2px; }
+.mailbox-delete { width: min(500px, 100%); }
+
+/* the connection page card */
+.buyer-mailbox-card { display: grid; gap: 4px; justify-items: start; }
+.buyer-mailbox-card__label { font-size: 13px; color: var(--text-secondary); }
+.buyer-mailbox-card b { font-weight: 600; overflow-wrap: anywhere; }
+.buyer-mailbox-card small { font-size: 13px; color: var(--text-secondary); }
+.buyer-mailbox-card__link { margin-top: 6px; font-size: 13.5px; color: var(--text-primary); text-underline-offset: 3px; }
+.buyer-mailbox-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.buyer-mailbox-rules li { display: grid; gap: 8px; }
+.buyer-mailbox-rules li > span { font-size: 13.5px; font-weight: 500; }
+.buyer-mailbox-rules small { font-size: 12.5px; color: var(--text-muted); }
+
+/* automation "Send email" step: sender per connection */
+.mailbox-sender { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.mailbox-sender__label { font-size: 13px; color: var(--text-secondary); }
+.mailbox-sender__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mailbox-sender__list li { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 4px 12px; align-items: center; font-size: 13.5px; }
+.mailbox-sender__list li small { grid-column: 2; font-size: 12.5px; color: var(--status-warning-fg); }
+.mailbox-sender__list li.is-missing select { box-shadow: inset 0 0 0 1px var(--status-warning-border); }
+.mailbox-sender__list li.is-off small { color: var(--text-secondary); }
+
+@media (max-width: 760px) {
+  .mailboxes-account { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .mailbox-provider__opts { grid-template-columns: minmax(0, 1fr); }
+  .mailbox-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mailbox-row__act { justify-self: start; }
+  .mailbox-panel__pair, .mailbox-panel__pair--port { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .mailbox-sender__list li { grid-template-columns: minmax(0, 1fr); }
+  .mailbox-sender__list li small { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mailbox-panel__other { animation: none; }
+}
+
+/* order page: a mailbox suppression links to the rule where it is fixed */
+.buyer-email-list__link { width: fit-content; font-size: 13.5px; font-weight: 550; color: var(--text-primary); text-underline-offset: 3px; }

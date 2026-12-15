@@ -104,16 +104,16 @@ describe('AutomationRuleCard', () => {
     expect(screen.getByText('Has not run yet')).toBeInTheDocument();
   });
 
-  it('should treat a buyer-email rule as the system’s and keep it out of the composer', () => {
-    const { onEdit } = render({
+  it('should mark a buyer-email rule as the system’s and still open it in the composer (#4472)', () => {
+    render({
       rule: testRule({
         actions: [{ action: 'send-email', recipient: { kind: 'buyer' }, buyerEmailTemplate: 'order-confirmation' }],
       }),
     });
 
+    // The sender mailbox is picked per connection in the rule, so a seeded rule must be editable.
     expect(screen.getByText('Buyer email')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Packed: tell the marketplace' })).toBeNull();
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Packed: tell the marketplace' })).toBeInTheDocument();
   });
 
   it('should show the label clash only when auto-dispatch is on', () => {

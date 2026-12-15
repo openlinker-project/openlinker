@@ -348,7 +348,7 @@ describe('BuyerEmailEditorPage (#3555)', () => {
   it('should show a sender the server refuses as the save error', async () => {
     const update = vi.fn().mockRejectedValue(
       new ApiError(
-        'config.buyerEmails: fromAddress of "shipped" must be a single email address',
+        'config.buyerEmails: replyTo of "shipped" must be a single email address',
         400,
         { code: 'CONNECTION_CONFIG_INVALID' },
       ),
@@ -359,7 +359,7 @@ describe('BuyerEmailEditorPage (#3555)', () => {
     });
 
     await screen.findByTestId('buyer-email-editor');
-    await userEvent.type(screen.getByTestId('buyer-email-from'), 'shop@x.pl');
+    await userEvent.type(screen.getByTestId('buyer-email-reply-to'), 'shop@x.pl');
     await userEvent.click(screen.getByTestId('buyer-email-save'));
 
     expect(
@@ -382,14 +382,14 @@ describe('BuyerEmailEditorPage (#3555)', () => {
     await screen.findByTestId('buyer-email-editor');
     expect(screen.getByTestId('buyer-email-test-send')).toBeEnabled();
 
-    await userEvent.type(screen.getByTestId('buyer-email-from'), 'new@shop.pl');
+    await userEvent.type(screen.getByTestId('buyer-email-reply-to'), 'new@shop.pl');
 
     expect(screen.getByTestId('buyer-email-test-send')).toBeDisabled();
     expect(screen.getByTestId('buyer-email-test-sender-unsaved')).toHaveTextContent(
-      'Save your sender and reply-to changes first',
+      'Save your reply-to change first',
     );
 
-    await userEvent.clear(screen.getByTestId('buyer-email-from'));
+    await userEvent.clear(screen.getByTestId('buyer-email-reply-to'));
 
     expect(screen.getByTestId('buyer-email-test-send')).toBeEnabled();
     expect(screen.queryByTestId('buyer-email-test-sender-unsaved')).toBeNull();
@@ -403,13 +403,13 @@ describe('BuyerEmailEditorPage (#3555)', () => {
     });
 
     await screen.findByTestId('buyer-email-editor');
-    await userEvent.type(screen.getByTestId('buyer-email-from'), 'new@shop.pl');
+    await userEvent.type(screen.getByTestId('buyer-email-reply-to'), 'new@shop.pl');
     expect(screen.getByTestId('buyer-email-test-send')).toBeDisabled();
 
     await userEvent.click(screen.getByTestId('buyer-email-save'));
     await findToastDescription(/the subject and message were not/);
 
-    expect(screen.getByTestId('buyer-email-from')).toHaveValue('new@shop.pl');
+    expect(screen.getByTestId('buyer-email-reply-to')).toHaveValue('new@shop.pl');
     expect(screen.getByTestId('buyer-email-test-send')).toBeEnabled();
     expect(screen.queryByTestId('buyer-email-test-sender-unsaved')).toBeNull();
   });

@@ -19,7 +19,7 @@ import type {
   AutomationConditionDraft,
 } from './automation-composer.schema';
 import { newActionDraft, newConditionDraft } from './automation-composer.schema';
-import { isSeededBuyerEmailRule } from './automation-rule-view';
+import { readSenders } from './buyer-email-senders';
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -74,6 +74,8 @@ function readAction(raw: unknown): AutomationActionDraft | null {
         address: str(recipient.address),
         subject: str(a.subject),
         body: str(a.body),
+        senders: readSenders(a.senders),
+        buyerEmailTemplate: str(a.buyerEmailTemplate),
       };
     }
     case 'place-hold':
@@ -87,7 +89,8 @@ function readAction(raw: unknown): AutomationActionDraft | null {
 
 /** True when every condition and step of the rule reads back into the composer. */
 export function isRuleEditable(rule: AutomationRule): boolean {
-  if (isSeededBuyerEmailRule(rule)) return false;
+  // #4472: a seeded buyer-email rule is editable too - its template marker
+  // rides through the draft unchanged.
   return (
     rule.conditions.every((c) => readCondition(c) !== null) &&
     rule.actions.length > 0 &&

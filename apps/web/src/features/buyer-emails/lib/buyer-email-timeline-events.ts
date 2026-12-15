@@ -9,7 +9,7 @@
  * @module apps/web/src/features/buyer-emails/lib
  */
 import type { DatedTimelineEvent } from '../../orders';
-import type { BuyerEmailDelivery } from '../api/buyer-emails.types';
+import { isMailboxSuppressionReason, type BuyerEmailDelivery } from '../api/buyer-emails.types';
 import { getMessages, interpolate } from '../../../shared/i18n';
 import { templateLabel } from './buyer-email-template-label';
 
@@ -49,7 +49,10 @@ export function mapBuyerEmailsToEvents(
       id: `buyer-email-${entry.id}`,
       timestamp: entry.createdAt,
       title: interpolate(COPY.timeline.suppressed, { label }),
-      description: entry.suppressionMessage ?? COPY.suppressedFallback,
+      // #4472: a mailbox reason reads in our words, as on the order's buyer-email panel.
+      description: isMailboxSuppressionReason(entry.suppressionReason)
+        ? COPY.reasons[entry.suppressionReason]
+        : (entry.suppressionMessage ?? COPY.suppressedFallback),
       tone: 'default',
     };
   });

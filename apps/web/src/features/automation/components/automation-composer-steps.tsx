@@ -34,6 +34,7 @@ export interface AutomationComposerStepsProps {
   legalActions: readonly string[];
   vocabulary: AutomationVocabulary;
   carriers: readonly Connection[];
+  orderSources: readonly Connection[];
   autoDispatchOn: boolean;
   errors: FieldErrors<AutomationComposerValues>['actions'];
   register: UseFormRegister<AutomationComposerValues>;
@@ -49,6 +50,7 @@ export function AutomationComposerSteps({
   legalActions,
   vocabulary,
   carriers,
+  orderSources,
   autoDispatchOn,
   errors,
   register,
@@ -82,6 +84,7 @@ export function AutomationComposerSteps({
           vocabulary={vocabulary}
           holdReasons={vocabulary.holdReasons}
           carriers={carriers}
+          orderSources={orderSources}
           autoDispatchOn={autoDispatchOn}
           errors={{
             action: errors?.[index]?.action?.message,
@@ -98,6 +101,7 @@ export function AutomationComposerSteps({
               shouldDirty: true,
             });
           }}
+          onSendersChange={(next) => setValue(`actions.${index}.senders`, next, { shouldDirty: true })}
           onRemove={() => onRemove(index)}
           canRemove={fields.length > 1}
         />

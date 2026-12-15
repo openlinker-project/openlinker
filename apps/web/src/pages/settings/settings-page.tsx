@@ -3,7 +3,7 @@ import { env } from '../../shared/config/env';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { useSession } from '../../shared/auth/use-session';
 import { CurrencySettingsTile } from '../../features/currency-settings/components/currency-settings-tile';
-import { MailerSettingsTile } from '../../features/mailer-settings/components/mailer-settings-tile';
+import { MailboxesTile } from '../../features/mailboxes';
 import { PosthogSettingsTile } from '../../features/posthog-settings/components/posthog-settings-tile';
 import { McpTokensTile } from '../../features/mcp-tokens/components/mcp-tokens-tile';
 import { SalesDocumentsTile } from '../../features/sales-documents';
@@ -118,7 +118,7 @@ export function SettingsPage(): ReactElement {
       <OrderTagsSettingsTile key="tags" locked={locked} />,
       <BuyerEmailsTile key="emails" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,
-      <MailerSettingsTile key="mailer" locked={locked} />,
+      <MailboxesTile key="mailer" locked={locked} />,
     ]),
     group(
       'access',
