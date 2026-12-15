@@ -89,8 +89,17 @@ export class CustomerProjectionRepository implements CustomerProjectionRepositor
       });
     }
 
-    if (filters.createdFrom) {
-      qb.andWhere('customer.createdAt >= :createdFrom', { createdFrom: filters.createdFrom });
+    if (filters.firstOrderFrom) {
+      // New means the EARLIEST order is in the window, not when the projection
+      // was written: importing a connection projects every past buyer at once.
+      // Same placement fallback and hidden-order scope as the Start pipeline;
+      // `createdAt` is a tz-less UTC timestamp, so it is read as UTC.
+      qb.andWhere(
+        `(SELECT MIN(COALESCE(o."placedAt", o."createdAt" AT TIME ZONE 'UTC'))
+          FROM "order_records" o
+          WHERE o."customerId" = customer."internalCustomerId" AND o."hiddenAt" IS NULL) >= :firstOrderFrom`,
+        { firstOrderFrom: filters.firstOrderFrom }
+      );
     }
 
     return qb;

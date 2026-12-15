@@ -4,7 +4,7 @@
  * The four counts the Start page reads, against real Postgres: the order
  * pipeline (`FILTER` arms plus the pack-bench EXISTS and the deadline scope),
  * the hourly sales trend (UTC hour buckets, current-era stamp only), the
- * customer `createdFrom` filter and the cross-connection document queue.
+ * customer `firstOrderFrom` filter and the cross-connection document queue.
  * Unit specs mock the query builder, so none of this SQL runs there.
  *
  * @module apps/api/test/integration
@@ -217,33 +217,84 @@ describe('Start page summary reads (#4552, integration)', () => {
     });
   });
 
-  describe('customers createdFrom', () => {
-    it('should count only customers first projected at or after the bound', async () => {
+  describe('customers firstOrderFrom', () => {
+    const BOUND = new Date('2026-12-07T00:00:00.000Z');
+
+    it('should count a customer by their first order, not by when the projection was written', async () => {
       const repository = harness
         .getApp()
         .get<CustomerRepositoryView>(CUSTOMER_PROJECTION_REPOSITORY_TOKEN);
-      const at = new Date('2026-12-01T00:00:00.000Z');
-      for (const id of ['ol_customer_old', 'ol_customer_new_1', 'ol_customer_new_2']) {
+      // Every projection is written inside the window, as on the week a
+      // connection is imported: only the order dates may decide who is new.
+      const at = new Date('2026-12-08T00:00:00.000Z');
+      for (const id of [
+        'ol_customer_returning',
+        'ol_customer_new_placed',
+        'ol_customer_new_fallback',
+        'ol_customer_no_orders',
+        'ol_customer_hidden_first',
+      ]) {
         await repository.upsert(
           new CustomerProjection(id, `hash-${id}`, null, null, null, at, SOURCE, at, at)
         );
       }
-      // Set the creation time directly: the column is written by the database.
-      const setCreated = (id: string, iso: string): Promise<unknown> =>
-        harness
-          .getDataSource()
-          .query(
-            `UPDATE "customer_projections" SET "createdAt" = $1 WHERE "internalCustomerId" = $2`,
-            [iso, id]
-          );
-      await setCreated('ol_customer_old', '2026-12-01 10:00:00');
-      await setCreated('ol_customer_new_1', '2026-12-07 00:00:00');
-      await setCreated('ol_customer_new_2', '2026-12-10 10:00:00');
+      const order = (id: string, customerId: string, overrides: Record<string, unknown>) =>
+        createTestOrderRecord(harness.getDataSource(), {
+          internalOrderId: id,
+          customerId,
+          ...overrides,
+        });
+      // Ordered before the window and again inside it: not new.
+      await order('ol_order_ret_1', 'ol_customer_returning', {
+        placedAt: new Date('2026-11-20T10:00:00.000Z'),
+      });
+      await order('ol_order_ret_2', 'ol_customer_returning', {
+        placedAt: new Date('2026-12-09T10:00:00.000Z'),
+      });
+      // First order exactly on the bound: new.
+      await order('ol_order_new_1', 'ol_customer_new_placed', { placedAt: BOUND });
+      // No placement time: the creation time decides, and it is inside the window.
+      await order('ol_order_new_2', 'ol_customer_new_fallback', { placedAt: null });
+      await harness
+        .getDataSource()
+        .query(`UPDATE "order_records" SET "createdAt" = $1 WHERE "internalOrderId" = $2`, [
+          '2026-12-10 10:00:00',
+          'ol_order_new_2',
+        ]);
+      // A hidden earlier order is out of scope, like on the rest of Start.
+      await order('ol_order_hidden_1', 'ol_customer_hidden_first', {
+        placedAt: new Date('2026-11-01T10:00:00.000Z'),
+        hiddenAt: new Date('2026-11-02T10:00:00.000Z'),
+      });
+      await order('ol_order_hidden_2', 'ol_customer_hidden_first', {
+        placedAt: new Date('2026-12-11T10:00:00.000Z'),
+      });
 
-      await expect(
-        repository.countMany({ createdFrom: new Date('2026-12-07T00:00:00.000Z') })
-      ).resolves.toBe(2);
-      await expect(repository.countMany({})).resolves.toBe(3);
+      await expect(repository.countMany({ firstOrderFrom: BOUND })).resolves.toBe(3);
+      await expect(repository.countMany({})).resolves.toBe(5);
+    });
+
+    it('should leave out a customer whose fallback creation time is before the bound', async () => {
+      const repository = harness
+        .getApp()
+        .get<CustomerRepositoryView>(CUSTOMER_PROJECTION_REPOSITORY_TOKEN);
+      const at = new Date('2026-12-08T00:00:00.000Z');
+      await repository.upsert(
+        new CustomerProjection('ol_customer_old', 'hash-old', null, null, null, at, SOURCE, at, at)
+      );
+      await createTestOrderRecord(harness.getDataSource(), {
+        internalOrderId: 'ol_order_old',
+        customerId: 'ol_customer_old',
+        placedAt: null,
+      });
+      await harness
+        .getDataSource()
+        .query(`UPDATE "order_records" SET "createdAt" = $1 WHERE "internalOrderId" = $2`, [
+          '2026-12-06 23:59:00',
+          'ol_order_old',
+        ]);
+
+      await expect(repository.countMany({ firstOrderFrom: BOUND })).resolves.toBe(0);
     });
   });
 

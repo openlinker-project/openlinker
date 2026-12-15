@@ -47,7 +47,7 @@ function toCustomerProjectionFilters(
     search: query.search,
     lastSourceConnectionId: query.lastSourceConnectionId,
     // Absent rather than `undefined` so the pre-#4552 filter object is unchanged.
-    ...(query.createdFrom ? { createdFrom: new Date(query.createdFrom) } : {}),
+    ...(query.firstOrderFrom ? { firstOrderFrom: new Date(query.firstOrderFrom) } : {}),
   };
 }
 

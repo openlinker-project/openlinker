@@ -3,7 +3,7 @@
  *
  * A standalone `GET /customers/count` for a surface with no customer list
  * beside it - the Start page's "new customers this week" (#4552), with
- * `createdFrom`. `useCustomersTotal` serves the list and waits for its page;
+ * `firstOrderFrom`. `useCustomersTotal` serves the list and waits for its page;
  * both share one cache key, so a count fetched here is reused there.
  *
  * @module features/customers/hooks

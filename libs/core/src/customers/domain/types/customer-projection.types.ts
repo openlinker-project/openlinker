@@ -33,8 +33,8 @@ export interface CustomerProjectionFilters {
   search?: string;
   /** Filter by last source connection ID */
   lastSourceConnectionId?: string;
-  /** Only customers first projected at or after this instant (#4552) */
-  createdFrom?: Date;
+  /** Only customers whose first order was placed at or after this instant (#4552) */
+  firstOrderFrom?: Date;
 }
 
 /**

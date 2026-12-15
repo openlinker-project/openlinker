@@ -182,7 +182,7 @@ describe('CustomersController', () => {
       const filters = {
         search: 'ada',
         lastSourceConnectionId: 'conn-1',
-        createdFrom: '2026-12-07T00:00:00.000Z',
+        firstOrderFrom: '2026-12-07T00:00:00.000Z',
       };
 
       await controller.listCustomers({ ...filters, withTotal: false, limit: 20, offset: 0 });
@@ -197,18 +197,18 @@ describe('CustomersController', () => {
       expect(countFilters).toStrictEqual({
         search: 'ada',
         lastSourceConnectionId: 'conn-1',
-        createdFrom: new Date('2026-12-07T00:00:00.000Z'),
+        firstOrderFrom: new Date('2026-12-07T00:00:00.000Z'),
       });
       expect(counted).toEqual({ total: 42 });
     });
 
-    it('should leave createdFrom out of the filters when it is absent (#4552)', async () => {
+    it('should leave firstOrderFrom out of the filters when it is absent (#4552)', async () => {
       repository.countMany.mockResolvedValue(3);
 
       await controller.countCustomers({ search: 'ada' });
 
       const [countFilters] = repository.countMany.mock.calls[0];
-      expect(countFilters).not.toHaveProperty('createdFrom');
+      expect(countFilters).not.toHaveProperty('firstOrderFrom');
     });
   });
 });

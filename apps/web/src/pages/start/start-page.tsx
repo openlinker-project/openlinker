@@ -111,7 +111,7 @@ function OrdersCard({ pipeline, now, asOf }: { pipeline: PipelineQuery; now: Dat
   const weekStart = localWeekStart(now).toISOString();
   const returns = useReturnsQuery({}, { limit: 1, offset: 0 });
   const documents = useSalesDocumentQueueSummaryQuery();
-  const customers = useCustomersCountQuery({ createdFrom: weekStart });
+  const customers = useCustomersCountQuery({ firstOrderFrom: weekStart });
 
   const data = pipeline.data;
   const total = data ? data.new + data.toPack + data.packed + data.shipped + data.delivered + data.failed : 0;
