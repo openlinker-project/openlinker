@@ -171,13 +171,22 @@ describe('DpdShippingAdapter courier pickup', () => {
         operationType: 'INSERT',
         orderType: 'DOMESTIC',
         pickupCallSimplifiedDetails: {
-          packagesParams: { dox: false, pallet: false, parcelsCount: 2, parcelsWeight: 3.25 },
+          packagesParams: {
+            dox: false,
+            doxCount: 0,
+            pallet: false,
+            palletsCount: 0,
+            parcelMaxWeight: 3.25,
+            parcelsCount: 2,
+            parcelsWeight: 3.25,
+            standardParcel: true,
+          },
           pickupCustomer: {
             customerFullName: 'Sklep ACME',
             customerName: 'Sklep ACME',
             customerPhone: '+48500600700',
           },
-          pickupPayer: { payerNumber: '1495' },
+          pickupPayer: { payerName: 'Sklep ACME', payerNumber: '1495' },
           pickupSender: {
             senderAddress: 'Magazynowa 1',
             senderCity: 'Warszawa',

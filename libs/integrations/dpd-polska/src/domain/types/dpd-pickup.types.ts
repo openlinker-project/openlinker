@@ -46,13 +46,18 @@ export interface DpdPickupCallParams {
   pickupCallSimplifiedDetails?: {
     packagesParams: {
       dox: boolean;
+      doxCount: number;
       pallet: boolean;
+      palletsCount: number;
+      /** kg */
+      parcelMaxWeight: number;
       parcelsCount: number;
       /** kg */
       parcelsWeight: number;
+      standardParcel: boolean;
     };
     pickupCustomer: { customerFullName: string; customerName: string; customerPhone: string };
-    pickupPayer: { payerNumber: string };
+    pickupPayer: { payerName: string; payerNumber: string };
     pickupSender: {
       senderAddress: string;
       senderCity: string;

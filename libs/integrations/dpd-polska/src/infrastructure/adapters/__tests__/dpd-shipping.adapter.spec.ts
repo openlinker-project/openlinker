@@ -90,10 +90,16 @@ describe('DpdShippingAdapter', () => {
       expect.objectContaining({ method: 'POST', path: '/public/shipment/v1/generateProtocol', idempotent: true }),
     );
     const body = http.request.mock.calls[0][0].body as {
-      session: { type: string; packages: Array<{ parcels: Array<{ waybill: string }> }> };
+      protocolSearchParams: {
+        policy: string;
+        session: { type: string; packages: Array<{ parcels: Array<{ waybill: string }> }> };
+      };
     };
-    expect(body.session.type).toBe('DOMESTIC');
-    expect(body.session.packages.map((p) => p.parcels[0].waybill)).toEqual(['WB1', 'WB2']);
+    expect(body.protocolSearchParams.session.type).toBe('DOMESTIC');
+    expect(body.protocolSearchParams.session.packages.map((p) => p.parcels[0].waybill)).toEqual([
+      'WB1',
+      'WB2',
+    ]);
   });
 
   it('should reject when protocol generation returns a non-OK status', async () => {

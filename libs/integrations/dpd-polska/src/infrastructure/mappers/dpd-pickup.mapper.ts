@@ -111,6 +111,7 @@ export function buildPickupInsertParams(
       'DPD needs the parcel count and total weight to order a courier; a parcel in this batch has no weight',
     );
   }
+  const weightKg = Math.round(input.parcels.totalWeightGrams) / 1000;
   // shortcut: DPD has no client reference or free-text field on a pickup order, so input.reference
   // is not sent and a retried INSERT after a lost answer can book a second courier; revisit if DPD adds one.
   return {
@@ -118,14 +119,22 @@ export function buildPickupInsertParams(
     // shortcut: always DOMESTIC (sender in PL, own-contract courier); revisit for INTERNATIONAL/EXPRESS pickups.
     orderType: 'DOMESTIC',
     pickupCallSimplifiedDetails: {
+      // DPD validates this against a stricter internal schema than its public XSD: it refuses the
+      // order without the DOX/pallet counts, a max parcel weight and standardParcel (sandbox, 2026-12-15).
+      // Keys follow the XSD sequence. OL knows only the batch total, which bounds the heaviest parcel.
       packagesParams: {
         dox: false,
+        doxCount: 0,
         pallet: false,
+        palletsCount: 0,
+        parcelMaxWeight: weightKg,
         parcelsCount: input.parcels.parcelCount,
-        parcelsWeight: Math.round(input.parcels.totalWeightGrams) / 1000,
+        parcelsWeight: weightKg,
+        standardParcel: true,
       },
       pickupCustomer: { customerFullName: name, customerName: name, customerPhone: fields.phone },
-      pickupPayer: { payerNumber: config.payerFid },
+      // payerName is required by the same internal schema (PayerName or PayerCostCenter).
+      pickupPayer: { payerName: name, payerNumber: config.payerFid },
       pickupSender: {
         senderAddress: fields.address,
         senderCity: fields.city,
