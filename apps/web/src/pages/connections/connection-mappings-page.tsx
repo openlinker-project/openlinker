@@ -399,6 +399,21 @@ export function ConnectionMappingsPage(): ReactElement {
   }
 
   if (pairing.status === 'no-source') {
+    // A carrier account is never paired with a marketplace (#4580), so the
+    // pairing bar and the "no marketplace is paired" text would send the
+    // operator looking for a pairing that does not exist.
+    if (pairing.master.enabledCapabilities.includes(CARRIER_CAPABILITY)) {
+      return (
+        <PageLayout
+          backTo={backTo}
+          eyebrow={copy.eyebrow}
+          title={copy.title}
+          description={interpolate(copy.noSource.carrierDescription, { name: pairing.master.name })}
+        >
+          <CarrierMappingsNotice connection={pairing.master} />
+        </PageLayout>
+      );
+    }
     return (
       <PageLayout
         backTo={backTo}
@@ -407,19 +422,15 @@ export function ConnectionMappingsPage(): ReactElement {
         description={interpolate(copy.noSource.description, { name: pairing.master.name })}
       >
         <MappingPairingBar pairing={pairing} />
-        {pairing.master.enabledCapabilities.includes(CARRIER_CAPABILITY) ? (
-          <CarrierMappingsNotice connection={pairing.master} />
-        ) : (
-          <EmptyState
-            title={copy.noSource.title}
-            message={copy.noSource.message}
-            action={
-              <Link className="button button--secondary" to="/connections">
-                {copy.noSource.goToConnections}
-              </Link>
-            }
-          />
-        )}
+        <EmptyState
+          title={copy.noSource.title}
+          message={copy.noSource.message}
+          action={
+            <Link className="button button--secondary" to="/connections">
+              {copy.noSource.goToConnections}
+            </Link>
+          }
+        />
       </PageLayout>
     );
   }

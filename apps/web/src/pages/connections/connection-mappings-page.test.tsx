@@ -271,6 +271,33 @@ describe('ConnectionMappingsPage', () => {
       expect(screen.queryByRole('tab', { name: 'Order statuses' })).toBeNull();
     });
 
+    it('shows only the carrier guidance for a carrier account, with no pairing bar (#4580)', async () => {
+      const inpost: Connection = {
+        ...sampleConnection,
+        id: 'inpost_1',
+        name: 'InPost OL Test',
+        platformType: 'inpost',
+        status: 'active',
+        enabledCapabilities: ['ShippingProviderManager'],
+        supportedCapabilities: ['ShippingProviderManager'],
+        config: {},
+      };
+      renderAt(
+        buildApiClient({ connectionList: [inpost, ALLEGRO, PRESTA], byId: { inpost_1: inpost } }),
+        '/connections/inpost_1/mappings',
+      );
+
+      expect(
+        await screen.findByText('InPost OL Test is a carrier account, not a sales channel'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Which delivery methods InPost OL Test ships is set on each sales channel.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/No supported marketplace is paired/i)).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Connection pairing' })).toBeNull();
+      expect(screen.queryByText('No marketplace paired')).toBeNull();
+    });
+
     it('prompts for a source and navigates only after an explicit Configure click (#1784 I5)', async () => {
       const user = userEvent.setup();
       renderAt(buildApiClient({ connectionList: [ALLEGRO, ERLI, PRESTA] }));

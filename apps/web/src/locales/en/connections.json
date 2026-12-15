@@ -546,6 +546,7 @@
       "title": "Loading mappings"
     },
     "noSource": {
+      "carrierDescription": "Which delivery methods {name} ships is set on each sales channel.",
       "description": "No supported marketplace is paired with {name} yet.",
       "goToConnections": "Go to connections",
       "message": "Order mappings are configured from the marketplace side. Open a supported marketplace connection and set its catalogue to this shop to pair them.",
