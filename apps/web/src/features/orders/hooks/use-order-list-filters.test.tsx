@@ -119,12 +119,12 @@ describe('useOrderListFilters', () => {
   });
 
   it('should flip direction when the active sort column is clicked again', () => {
-    // #4026 - the default is Recently synced (createdAt), newest first.
+    // #4562 - the default is the placed date, newest first.
     const { result } = setup('');
-    expect(result.current.api.sort).toBe('createdAt');
+    expect(result.current.api.sort).toBe('placedAt');
     expect(result.current.api.dir).toBe('desc');
     act(() => {
-      result.current.api.applySort('createdAt');
+      result.current.api.applySort('placedAt');
     });
     expect(result.current.api.dir).toBe('asc');
   });

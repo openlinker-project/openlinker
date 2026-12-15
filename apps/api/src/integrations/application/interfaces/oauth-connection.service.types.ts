@@ -30,8 +30,13 @@ export interface OAuthAuthorizationResponse {
 export interface GenerateAuthorizationUrlInput {
   adapterKey: string;
   platformType: string;
-  clientId: string;
-  clientSecret: string;
+  /**
+   * The app credentials. Required for a new connection. On a re-authentication
+   * (`connectionId` set) they may be omitted together: the ones stored on the
+   * connection are used instead (#4568). Supplying only one of the two is refused.
+   */
+  clientId?: string;
+  clientSecret?: string;
   redirectUri: string;
   /** Optional caller-supplied CSRF state; a random one is minted when absent. */
   state?: string;
@@ -43,7 +48,11 @@ export interface GenerateAuthorizationUrlInput {
    * connection-scoped identifier mappings.
    */
   connectionId?: string;
-  /** Platform-specific connection-config seed; opaque to the host. */
+  /**
+   * Platform-specific connection-config seed; opaque to the host. On a
+   * re-authentication it is laid over the connection's stored config, so a
+   * caller that sends nothing still reaches the right environment or store.
+   */
   initialConfig?: Record<string, unknown>;
   /** Where order sync starts for a NEW connection (#4228); ignored on re-auth. */
   orderSyncStart?: OrderSyncStart;

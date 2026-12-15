@@ -129,7 +129,9 @@ export class AllegroController {
     authorizationUrl: string;
     state: string;
   }> {
-    const environment = dto.environment || 'sandbox';
+    // A reauth without an environment keeps the connection's own (#4568): the
+    // service lays the caller's seed over the stored config.
+    const environment = dto.environment ?? (dto.connectionId ? undefined : 'sandbox');
     // Fail now, not after the operator has authorised on Allegro: the same
     // check runs again in ConnectionService.create at callback time (#3905).
     if (dto.deliveryOnDocuments && !dto.connectionId) {
@@ -171,7 +173,9 @@ export class AllegroController {
         );
       }
     }
-    this.logger.log(`Initiating OAuth flow for Allegro (environment: ${environment})`);
+    this.logger.log(
+      `Initiating OAuth flow for Allegro (environment: ${environment ?? 'stored'}${dto.connectionId ? ', reauth' : ''})`
+    );
 
     // The neutral OAuthConnectionService owns the flow; the Allegro controller
     // supplies the platform binding (adapterKey + platformType), the
@@ -185,11 +189,11 @@ export class AllegroController {
       redirectUri: dto.redirectUri,
       state: dto.state,
       connectionName:
-        dto.connectionName || `Allegro ${environment} (${new Date().toISOString()})`,
+        dto.connectionName || `Allegro ${environment ?? 'sandbox'} (${new Date().toISOString()})`,
       connectionId: dto.connectionId, // present when re-authenticating in place (#819)
       ...(orderSyncStart ? { orderSyncStart } : {}),
       initialConfig: {
-        environment,
+        ...(environment ? { environment } : {}),
         ...(dto.masterCatalogConnectionId
           ? { masterCatalogConnectionId: dto.masterCatalogConnectionId }
           : {}),

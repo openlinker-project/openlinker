@@ -94,20 +94,20 @@ test.describe('G03 golden path 1 — search / notes / tags (#3536)', () => {
 
     // 3. Back on /orders, filter by the new tag — the count agrees with the rows.
     await page.goto('/orders');
-    // #3507 — the tag filter lives in the Filters panel (m4b-orders-filters).
-    // The panel's open state is remembered per browser, so open it only when
-    // it is not already open.
-    const filterToggle = page.getByTestId('orders-filter-toggle');
-    if ((await filterToggle.getAttribute('aria-expanded')) !== 'true') {
-      await filterToggle.click();
-    }
-    await page
-      .getByRole('region', { name: 'Filters' })
-      .getByRole('radiogroup', { name: 'Tag' })
-      .getByRole('radio', { name: tagName })
-      .check();
-    // The active-filter chip names the tag once the panel is hidden again.
-    await page.getByRole('button', { name: 'Hide filters' }).click();
+    // The tag filter lives in the Filters side panel (#3507, #4562); closing
+    // the panel leaves the active-filter chip naming the tag.
+    await page.getByTestId('orders-filter-toggle').click();
+    const filters = page.getByRole('dialog', { name: 'All filters' });
+    const tags = filters.locator('details.filter-section').filter({
+      has: page.locator('.filter-section__title').getByText('Tags', { exact: true }),
+    });
+    if ((await tags.getAttribute('open')) === null) await tags.locator('summary').click();
+    // A controlled radio: the URL write re-renders it checked a tick later, so click and wait.
+    const tagRadio = tags.getByRole('radiogroup', { name: 'Tag' }).getByRole('radio', { name: tagName });
+    await tagRadio.click();
+    await expect(tagRadio).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(filters).toBeHidden();
     await expect(
       page.getByRole('group', { name: 'Active filters' }).getByRole('button', {
         name: `Remove filter Tag: ${tagName}`,

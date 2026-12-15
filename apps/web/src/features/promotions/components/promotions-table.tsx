@@ -37,10 +37,11 @@ import { PromotionThumb } from './promotion-thumb';
 export interface PromotionsTableProps {
   /** The rows to show, in check order. */
   rows: Promotion[];
+  /** The movable columns, as the saved-views engine lays them out. */
+  columns: DataTableColumn<Promotion>[];
+  cells: PromotionCells;
   /** Every promotion in check order (the ids a move is computed over). */
   allIds: readonly string[];
-  connections: readonly Connection[];
-  connectionsLoading: boolean;
   canWrite: boolean;
   /** Offer the move arrows: the list shows everything in order. */
   canReorder: boolean;
@@ -51,6 +52,17 @@ export interface PromotionsTableProps {
   onSetActive: (promotion: Promotion, active: boolean) => void;
   onDuplicate: (promotion: Promotion) => void;
   onDelete: (promotion: Promotion) => void;
+}
+
+export interface PromotionCells {
+  promotion: (promotion: Promotion) => ReactElement;
+  benefit: (promotion: Promotion) => ReactElement;
+  channels: (promotion: Promotion) => ReactElement;
+  state: (promotion: Promotion) => ReactElement;
+  usage: (promotion: Promotion) => ReactElement;
+  usageHeader: ReactElement;
+  /** The condition sentence, for the card view's subtitle. */
+  condition: (promotion: Promotion) => string;
 }
 
 export function useRowTexts(rows: readonly Promotion[]): {
@@ -69,11 +81,167 @@ export function useRowTexts(rows: readonly Promotion[]): {
   return { summaries, nameOf: (variantId) => summaries.get(variantId)?.name ?? '…' };
 }
 
+/**
+ * The cells of the movable columns and the card view. Memoised on what they read,
+ * because the list registry is built from them and the saved-views engine keys
+ * everything it derives on the registry's identity.
+ */
+export function usePromotionCells(
+  rows: readonly Promotion[],
+  connections: readonly Connection[],
+  connectionsLoading: boolean,
+): PromotionCells {
+  const copy = useMessages('promotions');
+  const { summaries } = useRowTexts(rows);
+  return useMemo(() => {
+    const nameOf = (variantId: string): string => summaries.get(variantId)?.name ?? '…';
+
+    const byId = new Map(connections.map((c) => [c.id, c]));
+    const channelsOf = (promotion: Promotion): Connection[] => {
+      const ids = promotionChannelIds(promotion);
+      const all = connections.filter((c) => c.enabledCapabilities.includes('OrderSource'));
+      return ids.length === 0 ? all : ids.map((id) => byId.get(id)).filter((c): c is Connection => c !== undefined);
+    };
+
+    const stateNote = (promotion: Promotion): string => {
+      const key = promotionStateKey(promotion);
+      if (key === 'pausedStock') return copy.row.pausedStock;
+      if (key === 'pausedLimit') {
+        return interpolate(copy.row.pausedLimit, {
+          given: String(promotion.unitsGiven),
+          cap: String(promotion.effectiveCap ?? promotion.unitsGiven),
+        });
+      }
+      if (key === 'scheduled') return interpolate(copy.row.starts, { date: formatDate(promotion.effectiveFrom) });
+      return promotion.effectiveTo === null
+        ? copy.row.noEnd
+        : interpolate(copy.row.until, { date: formatDate(promotion.effectiveTo) });
+    };
+
+    const usageNode = (promotion: Promotion): ReactElement => {
+      const usage = promotionUsage(promotion);
+      return (
+        <span className="orders-cell-stack pm-use">
+          <span className="pm-use__row">
+            <span className="mono tabular">
+              {usage.cap === null
+                ? interpolate(copy.table.pcsNoCap, { given: String(usage.given) })
+                : interpolate(copy.table.pcs, { given: String(usage.given), cap: String(usage.cap) })}
+            </span>
+            {usage.percent !== null ? <span className="pm-use__pct mono tabular">{usage.percent}%</span> : null}
+          </span>
+          {usage.percent !== null ? (
+            <span
+              className={['pm-bar', usage.full ? 'pm-bar--full' : ''].filter(Boolean).join(' ')}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={usage.percent}
+              aria-label={copy.table.usageAria}
+            >
+              <i style={{ width: `${usage.percent}%` }} />
+            </span>
+          ) : null}
+        </span>
+      );
+    };
+
+    const rowCopy = {
+      basket: copy.row.basket,
+      contains: copy.row.contains,
+      perUnit: copy.row.perUnit,
+      onlySelected: copy.row.onlySelected,
+      noCombine: copy.row.noCombine,
+    };
+
+    const nameCell = (promotion: Promotion): ReactElement => {
+      const chip = combineChip(promotion, rowCopy);
+      return (
+        <span className="orders-cell-stack">
+          <span className="pm-name">
+            <Link
+              to={`/promotions/${encodeURIComponent(promotion.id)}`}
+              className="pm-name__link"
+              onClick={(event) => {
+                event.stopPropagation();
+              }}
+            >
+              {promotion.name}
+            </Link>
+            {chip !== null ? <span className="chip">{chip}</span> : null}
+          </span>
+          <span className="text-muted orders-cell-sub">{conditionText(promotion, rowCopy, nameOf)}</span>
+        </span>
+      );
+    };
+
+    const benefitCell = (promotion: Promotion): ReactElement => {
+      const summary = summaries.get(promotion.benefit.variantId);
+      return (
+        <span className="pm-benefit">
+          <PromotionThumb
+            seed={promotion.benefit.productId}
+            name={summary?.name ?? promotion.name}
+            imageSrc={summary?.imageSrc}
+          />
+          <span className="orders-cell-stack">
+            <span>{summary?.name ?? '…'}</span>
+            <span className="text-muted orders-cell-sub">
+              {interpolate(copy.row.gift, { n: String(promotion.benefit.quantity) })}
+            </span>
+          </span>
+        </span>
+      );
+    };
+
+    const stateCell = (promotion: Promotion): ReactElement => {
+      const key = promotionStateKey(promotion);
+      return (
+        <span className="orders-cell-stack">
+          <StatusBadge tone={PROMOTION_STATE_TONE[key]} withDot compact>
+            {copy.status[key]}
+          </StatusBadge>
+          <span className="text-muted orders-cell-sub">{stateNote(promotion)}</span>
+        </span>
+      );
+    };
+
+    const channelsCell = (promotion: Promotion): ReactElement => (
+      <span className="pm-chans">
+        {promotionChannelIds(promotion).length === 0 ? (
+          <span className="chip" data-testid="promotion-all-channels">
+            {copy.row.allChannels}
+          </span>
+        ) : (
+          channelsOf(promotion).map((channel) => (
+            <PromotionChannelChip key={channel.id} connection={channel} link loading={connectionsLoading} />
+          ))
+        )}
+      </span>
+    );
+
+    return {
+      promotion: nameCell,
+      benefit: benefitCell,
+      channels: channelsCell,
+      state: stateCell,
+      usage: usageNode,
+      usageHeader: (
+        <span className="pm-th">
+          {copy.columns.usage}
+          <HelpHint guide="g-limit" label={copy.table.help.usage} />
+        </span>
+      ),
+      condition: (promotion: Promotion): string => conditionText(promotion, rowCopy, nameOf),
+    };
+  }, [copy, summaries, connections, connectionsLoading]);
+}
+
 export function PromotionsTable({
   rows,
+  columns: layoutColumns,
+  cells,
   allIds,
-  connections,
-  connectionsLoading,
   canWrite,
   canReorder,
   moving,
@@ -85,138 +253,13 @@ export function PromotionsTable({
   onDelete,
 }: PromotionsTableProps): ReactElement {
   const copy = useMessages('promotions');
-  const { summaries, nameOf } = useRowTexts(rows);
   const wrap = useRef<HTMLDivElement>(null);
   useFlipRows(wrap, rows.map((p) => p.id).join('|'));
-
-  const byId = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
-  const channelsOf = (promotion: Promotion): Connection[] => {
-    const ids = promotionChannelIds(promotion);
-    const all = connections.filter((c) => c.enabledCapabilities.includes('OrderSource'));
-    return ids.length === 0 ? all : ids.map((id) => byId.get(id)).filter((c): c is Connection => c !== undefined);
-  };
 
   const move = (promotion: Promotion, direction: 'up' | 'down'): void => {
     const next = movedOrder(allIds, promotion.id, direction);
     if (next !== null) onReorder(next);
   };
-
-  const stateNote = (promotion: Promotion): string => {
-    const key = promotionStateKey(promotion);
-    if (key === 'pausedStock') return copy.row.pausedStock;
-    if (key === 'pausedLimit') {
-      return interpolate(copy.row.pausedLimit, {
-        given: String(promotion.unitsGiven),
-        cap: String(promotion.effectiveCap ?? promotion.unitsGiven),
-      });
-    }
-    if (key === 'scheduled') return interpolate(copy.row.starts, { date: formatDate(promotion.effectiveFrom) });
-    return promotion.effectiveTo === null
-      ? copy.row.noEnd
-      : interpolate(copy.row.until, { date: formatDate(promotion.effectiveTo) });
-  };
-
-  const usageNode = (promotion: Promotion): ReactElement => {
-    const usage = promotionUsage(promotion);
-    return (
-      <span className="orders-cell-stack pm-use">
-        <span className="pm-use__row">
-          <span className="mono tabular">
-            {usage.cap === null
-              ? interpolate(copy.table.pcsNoCap, { given: String(usage.given) })
-              : interpolate(copy.table.pcs, { given: String(usage.given), cap: String(usage.cap) })}
-          </span>
-          {usage.percent !== null ? <span className="pm-use__pct mono tabular">{usage.percent}%</span> : null}
-        </span>
-        {usage.percent !== null ? (
-          <span
-            className={['pm-bar', usage.full ? 'pm-bar--full' : ''].filter(Boolean).join(' ')}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={usage.percent}
-            aria-label={copy.table.usageAria}
-          >
-            <i style={{ width: `${usage.percent}%` }} />
-          </span>
-        ) : null}
-      </span>
-    );
-  };
-
-  const rowCopy = {
-    basket: copy.row.basket,
-    contains: copy.row.contains,
-    perUnit: copy.row.perUnit,
-    onlySelected: copy.row.onlySelected,
-    noCombine: copy.row.noCombine,
-  };
-
-  const nameCell = (promotion: Promotion): ReactElement => {
-    const chip = combineChip(promotion, rowCopy);
-    return (
-      <span className="orders-cell-stack">
-        <span className="pm-name">
-          <Link
-            to={`/promotions/${encodeURIComponent(promotion.id)}`}
-            className="pm-name__link"
-            onClick={(event) => {
-              event.stopPropagation();
-            }}
-          >
-            {promotion.name}
-          </Link>
-          {chip !== null ? <span className="chip">{chip}</span> : null}
-        </span>
-        <span className="text-muted orders-cell-sub">{conditionText(promotion, rowCopy, nameOf)}</span>
-      </span>
-    );
-  };
-
-  const benefitCell = (promotion: Promotion): ReactElement => {
-    const summary = summaries.get(promotion.benefit.variantId);
-    return (
-      <span className="pm-benefit">
-        <PromotionThumb
-          seed={promotion.benefit.productId}
-          name={summary?.name ?? promotion.name}
-          imageSrc={summary?.imageSrc}
-        />
-        <span className="orders-cell-stack">
-          <span>{summary?.name ?? '…'}</span>
-          <span className="text-muted orders-cell-sub">
-            {interpolate(copy.row.gift, { n: String(promotion.benefit.quantity) })}
-          </span>
-        </span>
-      </span>
-    );
-  };
-
-  const stateCell = (promotion: Promotion): ReactElement => {
-    const key = promotionStateKey(promotion);
-    return (
-      <span className="orders-cell-stack">
-        <StatusBadge tone={PROMOTION_STATE_TONE[key]} withDot compact>
-          {copy.status[key]}
-        </StatusBadge>
-        <span className="text-muted orders-cell-sub">{stateNote(promotion)}</span>
-      </span>
-    );
-  };
-
-  const channelsCell = (promotion: Promotion): ReactElement => (
-    <span className="pm-chans">
-      {promotionChannelIds(promotion).length === 0 ? (
-        <span className="chip" data-testid="promotion-all-channels">
-          {copy.row.allChannels}
-        </span>
-      ) : (
-        channelsOf(promotion).map((channel) => (
-          <PromotionChannelChip key={channel.id} connection={channel} link loading={connectionsLoading} />
-        ))
-      )}
-    </span>
-  );
 
   const columns: DataTableColumn<Promotion>[] = [
     {
@@ -276,23 +319,7 @@ export function PromotionsTable({
         );
       },
     },
-    { id: 'promotion', width: '20%', lines: 2, header: copy.columns.promotion, cell: nameCell },
-    { id: 'benefit', width: '16%', lines: 2, header: copy.columns.benefit, cell: benefitCell },
-    { id: 'channels', width: '14%', header: copy.columns.channels, cell: channelsCell, hideBelow: 1024 },
-    { id: 'state', width: '11%', lines: 2, header: copy.columns.state, cell: stateCell },
-    {
-      id: 'usage',
-      width: '15%',
-      lines: 2,
-      header: (
-        <span className="pm-th">
-          {copy.columns.usage}
-          <HelpHint guide="g-limit" label={copy.table.help.usage} />
-        </span>
-      ),
-      cell: usageNode,
-      hideBelow: 768,
-    },
+    ...layoutColumns,
     {
       id: 'actions',
       width: '14rem',
@@ -369,21 +396,21 @@ export function PromotionsTable({
         rowTestId={(promotion) => `promotion-row-${promotion.id}`}
         cardView={{
           title: (promotion) => <span className="pm-name">{promotion.name}</span>,
-          subtitle: (promotion) => conditionText(promotion, rowCopy, nameOf),
-          meta: stateCell,
+          subtitle: cells.condition,
+          meta: cells.state,
           summary: (promotion) => (
             <dl className="pm-facts">
               <div>
                 <dt>{copy.table.facts.benefit}</dt>
-                <dd className="pm-benefit">{benefitCell(promotion)}</dd>
+                <dd className="pm-benefit">{cells.benefit(promotion)}</dd>
               </div>
               <div>
                 <dt>{copy.table.facts.channels}</dt>
-                <dd>{channelsCell(promotion)}</dd>
+                <dd>{cells.channels(promotion)}</dd>
               </div>
               <div>
                 <dt>{copy.table.facts.usage}</dt>
-                <dd>{usageNode(promotion)}</dd>
+                <dd>{cells.usage(promotion)}</dd>
               </div>
             </dl>
           ),

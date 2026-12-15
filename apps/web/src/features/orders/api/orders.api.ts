@@ -26,6 +26,8 @@ import type {
   OrderHealthSummaryFilters,
   OrderSlaSummary,
   OrderLifecyclePhaseSummary,
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
   PlaceOrderHoldRequest,
   PlaceOrderHoldResult,
   ReleaseOrderHoldRequest,
@@ -89,6 +91,8 @@ export interface OrdersApi {
   slaSummary: (filters?: OrderHealthSummaryFilters) => Promise<OrderSlaSummary>;
   /** Per-lifecycle-phase counts (#2310) — the chip-row counts on the orders list. */
   lifecycleSummary: (filters?: OrderHealthSummaryFilters) => Promise<OrderLifecyclePhaseSummary>;
+  /** The Start page's order pipeline for a window (#4552). */
+  pipelineSummary: (filters?: OrderPipelineSummaryFilters) => Promise<OrderPipelineSummary>;
   getById: (internalOrderId: string) => Promise<OrderRecord>;
   retryDestination: (
     internalOrderId: string,
@@ -440,6 +444,15 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
     lifecycleSummary(filters): Promise<OrderLifecyclePhaseSummary> {
       return request<OrderLifecyclePhaseSummary>(
         `/orders/lifecycle-summary${buildSummaryQuery(filters)}`,
+      );
+    },
+    pipelineSummary(filters): Promise<OrderPipelineSummary> {
+      const params = new URLSearchParams();
+      if (filters?.from) params.set('from', filters.from);
+      if (filters?.to) params.set('to', filters.to);
+      const qs = params.toString();
+      return request<OrderPipelineSummary>(
+        `/orders/pipeline-summary${qs.length > 0 ? `?${qs}` : ''}`,
       );
     },
     getById(internalOrderId): Promise<OrderRecord> {

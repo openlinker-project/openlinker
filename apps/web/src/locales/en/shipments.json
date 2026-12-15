@@ -410,7 +410,6 @@
       "processor": "Processor",
       "status": "Status"
     },
-    "description": "Cross-order rollup of every shipment - filter by status, method, connection, or date.",
     "empty": {
       "clearFilters": "Clear filters",
       "filtered": "No shipments match the current filters.",
@@ -437,7 +436,6 @@
       "clearAll": "Clear all",
       "closeFilters": "Close filters",
       "connection": "Connection",
-      "filterGroupAria": "Filters",
       "filters": "Filters",
       "filtersTitle": "All filters (F)",
       "from": "From",
@@ -447,7 +445,7 @@
       },
       "method": "Method",
       "methodLocked": "A processor already picks the method. Clear Processor to choose one.",
-      "panelHint": "Tracking and creation date. Status, processor, method and connection sit above the list.",
+      "panelHint": "Filters apply as you change them and stay in the address bar. Pick the status in Views.",
       "pills": {
         "connection": "Connection",
         "created": "Created",
@@ -460,10 +458,6 @@
         "tracking": "Tracking"
       },
       "processor": "Processor",
-      "results": {
-        "one": "{total} result",
-        "other": "{total} results"
-      },
       "sectionAny": "Any",
       "showShipments": {
         "one": "Show {n} shipment",

@@ -82,6 +82,7 @@ import type {
   RequeueUntargetedBatchedResult,
   SalesDocumentBatchOverview,
   SalesDocumentBatchRunDetail,
+  SalesDocumentQueueSummary,
 } from '../interfaces/sales-document-batch.service.interface';
 
 /** The kinds a batch screen describes, whether or not the connection batches them. */
@@ -152,6 +153,18 @@ export class SalesDocumentBatchService implements ISalesDocumentBatchService {
       this.runs.findRunning(connectionId, SALES_DOCUMENT_BATCH_STALE_AFTER_MS),
     ]);
     return { connectionId, kinds, queueCounts, runningRun };
+  }
+
+  async getQueueSummary(): Promise<SalesDocumentQueueSummary> {
+    const [queued, live] = await Promise.all([this.runs.countQueueByConnection(), this.connections.list()]);
+    // Orders queued for a connection that was archived or deleted can never be issued from
+    // this screen, so they would inflate a number nobody can act on.
+    const liveIds = new Set(live.map((connection) => connection.id));
+    const byConnection = queued.filter((row) => liveIds.has(row.connectionId));
+    return {
+      waiting: byConnection.reduce((sum, row) => sum + row.waiting, 0),
+      byConnection,
+    };
   }
 
   async requestRun(input: {

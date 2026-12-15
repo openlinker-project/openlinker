@@ -1,9 +1,8 @@
 /**
  * Analytics margin panel, banners and CSV export buttons (#3591)
  *
- * Analytics lives at `/` (the old `/analytics` is a redirect shim that drops
- * the query). Range, channel and basis are URL params, so state changes are a
- * `goto`. Export buttons carry per-report test ids.
+ * Analytics lives at `/analytics` (the Start page owns `/` since #4553).
+ * Range, channel and basis are URL params, so state changes are a `goto`. Export buttons carry per-report test ids.
  *
  * @module pages
  */
@@ -21,7 +20,7 @@ export class MarginPanelPage {
       if (value) search.set(key, value);
     }
     const query = search.toString();
-    await this.page.goto(`/${query ? `?${query}` : ''}`);
+    await this.page.goto(`/analytics${query ? `?${query}` : ''}`);
     await expect(this.page.getByRole('heading', { name: /^Analytics\b/ })).toBeVisible();
   }
 

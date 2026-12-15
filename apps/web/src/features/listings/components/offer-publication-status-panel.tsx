@@ -22,18 +22,16 @@
  *
  * @module apps/web/src/features/listings/components
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
-import { useApiClient } from '../../../app/api/api-client-provider';
 import { Button, DataTable, ErrorState, LoadingState, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
-import { listingsQueryKeys } from '../api/listings.query-keys';
 import type {
   OfferPublicationStatusResponse,
   OfferValidationProblem,
 } from '../api/listings.types';
 import { useOfferPublicationStatusQuery } from '../hooks/use-offer-publication-status-query';
+import { useRefreshOfferPublicationStatusMutation } from '../hooks/use-refresh-offer-publication-status-mutation';
 import { OfferPublicationStatusBadge } from './offer-publication-status-badge';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
@@ -53,23 +51,9 @@ export function OfferPublicationStatusPanel({
   emptyAction,
 }: OfferPublicationStatusPanelProps): ReactElement | null {
   const copy = useMessages('listings').offerPublicationStatusPanel;
-  const apiClient = useApiClient();
-  const queryClient = useQueryClient();
   const query = useOfferPublicationStatusQuery(productId, undefined, { enabled });
 
-  const refresh = useMutation({
-    mutationFn: (offer: OfferPublicationStatusResponse) =>
-      apiClient.listings.refreshOfferPublicationStatus(
-        offer.connectionId,
-        offer.externalOfferId,
-        offer.internalVariantId,
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: listingsQueryKeys.offerPublicationStatus(productId),
-      });
-    },
-  });
+  const refresh = useRefreshOfferPublicationStatusMutation(productId);
 
   if (!enabled) {
     return null;

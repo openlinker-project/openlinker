@@ -60,28 +60,17 @@ describe('ConnectionChip', () => {
     );
   });
 
-  it('should tell a sandbox connection apart from its production twin on the face', () => {
+  it('should not mark a sandbox connection on the chip, so a list row keeps its name (#4564)', () => {
+    // A caller still holding the old `environment` field: the chip ignores it.
+    const legacyChannel = { platformType: 'allegro', label: 'Allegro', environment: 'sandbox' };
     renderWithProviders(
-      <>
-        <ConnectionChip
-          connectionId={CONNECTION_ID}
-          name="Allegro main"
-          channel={{ platformType: 'allegro', label: 'Allegro', environment: 'production' }}
-        />
-        <ConnectionChip
-          connectionId="bb966882-0d21-4e2f-9d5a-71c4a5f14cfb"
-          name="Allegro test"
-          channel={{ platformType: 'allegro', label: 'Allegro', environment: 'sandbox' }}
-        />
-      </>,
+      <ConnectionChip connectionId={CONNECTION_ID} name="Allegro test" channel={legacyChannel} />,
     );
 
-    const production = screen.getByRole('link', { name: 'Allegro main, Allegro' });
-    const sandbox = screen.getByRole('link', { name: 'Allegro test, Allegro (sandbox)' });
-    expect(production.querySelector('.connection-chip__env')).toBeNull();
-    expect(sandbox.querySelector('.connection-chip__env')).toHaveTextContent(/^sandbox$/);
-    expect(sandbox.querySelector('.connection-chip__face')).toHaveTextContent(/^Allegro testsandbox$/);
-    expect(sandbox.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Allegro \(sandbox\)$/);
+    const link = screen.getByRole('link', { name: 'Allegro test, Allegro' });
+    expect(link.querySelector('.connection-chip__face')).toHaveTextContent(/^Allegro test$/);
+    expect(link.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Allegro$/);
+    expect(link).not.toHaveTextContent(/sandbox/i);
   });
 
   it('should keep the platform on the face when the surface already prints the name', () => {

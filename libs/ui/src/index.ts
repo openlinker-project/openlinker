@@ -52,6 +52,8 @@ export type { SidePanelProps } from './components/side-panel/side-panel';
 export type { FilterSheetProps, FilterSectionProps } from './components/filter-sheet/filter-sheet';
 export { QuickFilters, QuickFiltersLabel, QuickFiltersSeparator } from './components/quick-filters/quick-filters';
 export type { QuickFiltersProps } from './components/quick-filters/quick-filters';
+export { ListToolbar } from './components/list-toolbar/list-toolbar';
+export type { ListToolbarProps } from './components/list-toolbar/list-toolbar';
 
 // ── Form composition ───────────────────────────────────────────────
 export { FormField, useFormFieldControl, type FormFieldControlProps } from './components/form-field/form-field';

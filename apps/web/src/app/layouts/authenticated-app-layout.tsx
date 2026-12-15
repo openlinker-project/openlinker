@@ -4,6 +4,7 @@ import { BENCH_PATH, resolveSessionSurface } from '../../shared/auth/session-sur
 import { useSession } from '../../shared/auth/use-session';
 import { LoadingState, PageLayout } from '@openlinker/ui';
 import { AppShell } from '../app-shell';
+import { LastVisitedPathProvider } from '../providers/last-visited-path-provider';
 import { useMessages } from '../../shared/i18n';
 import { useSystemConfigQuery } from '../../features/system';
 import {
@@ -114,11 +115,13 @@ export function AuthenticatedAppLayout(): ReactElement {
   return (
     <ReleaseCenterProvider>
       <TourProvider>
-        <AppShell>
-          <ReleaseStepObserver />
-          <ReleaseDialogHost />
-          <Outlet />
-        </AppShell>
+        <LastVisitedPathProvider ignore="/help">
+          <AppShell>
+            <ReleaseStepObserver />
+            <ReleaseDialogHost />
+            <Outlet />
+          </AppShell>
+        </LastVisitedPathProvider>
       </TourProvider>
     </ReleaseCenterProvider>
   );

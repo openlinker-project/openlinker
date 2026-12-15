@@ -33,7 +33,8 @@ function isBackdropHit(event: MouseEvent<HTMLDialogElement>): boolean {
   );
 }
 
-export function useBackdropDismiss(): {
+/** `onDismiss` replaces the plain `close()`, e.g. with an animated close. */
+export function useBackdropDismiss(onDismiss?: () => void): {
   onPointerDown: (event: PointerEvent<HTMLDialogElement>) => void;
   onClick: (event: MouseEvent<HTMLDialogElement>) => void;
 } {
@@ -47,9 +48,10 @@ export function useBackdropDismiss(): {
     const startedOnBackdrop = pressedOnBackdrop.current;
     pressedOnBackdrop.current = false;
     if (startedOnBackdrop && isBackdropHit(event)) {
-      event.currentTarget.close();
+      if (onDismiss) onDismiss();
+      else event.currentTarget.close();
     }
-  }, []);
+  }, [onDismiss]);
 
   return { onPointerDown, onClick };
 }

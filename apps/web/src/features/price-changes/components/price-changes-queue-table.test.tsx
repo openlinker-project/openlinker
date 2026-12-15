@@ -507,13 +507,12 @@ describe('PriceChangesQueueTable', () => {
     renderWithProviders(<PriceChangesQueueTable />, { apiClient });
     await screen.findByText('Ergonomic Office Chair');
 
-    // One joined filter group since #4046; the counts ride the Connection options.
-    const group = await screen.findByRole('group', { name: 'Filters' });
-    await userEvent.click(within(group).getByRole('button', { name: /^Connection/ }));
+    // The filters live in the Filters panel (#4565); the counts ride the Connection choices.
+    await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Allegro — PL/ })).toHaveTextContent('201');
+      expect(screen.getByRole('radio', { name: /^Allegro — PL/ }).closest('label')).toHaveTextContent('201');
     });
-    expect(screen.getByRole('button', { name: /^WooCommerce — EU Store/ })).toHaveTextContent('1');
+    expect(screen.getByRole('radio', { name: /^WooCommerce — EU Store/ }).closest('label')).toHaveTextContent('1');
   });
 
   describe('write-access gating (listings:write, useWriteAccess + ReadOnlyLock, #3164 review)', () => {
@@ -561,22 +560,20 @@ describe('PriceChangesQueueTable', () => {
     });
   });
   describe('chip counts never assert a number the read did not supply (#3164 re-review, #3325)', () => {
-    it('renders an em dash, not 0, when the counts read fails', async () => {
+    it('renders no count, not 0, when the counts read fails', async () => {
       const apiClient = createMockApiClient({
         priceChanges: { counts: vi.fn().mockRejectedValue(new Error('boom')) },
       });
 
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
 
-      const group = await screen.findByRole('group', { name: 'Filters' });
-      await userEvent.click(within(group).getByRole('button', { name: /^Connection/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
       // The point of the fix: a failed read must not read as "zero open
       // episodes", which is a different and usually false claim - so no option
       // carries a number at all.
-      await waitFor(() => {
-        expect(document.querySelectorAll('.choice-pop__opt').length).toBeGreaterThan(0);
-      });
-      expect(document.querySelectorAll('.choice-pop__meta')).toHaveLength(0);
+      const group = await screen.findByRole('radiogroup', { name: 'Connection' });
+      expect(within(group).getAllByRole('radio').length).toBeGreaterThan(0);
+      expect(group.querySelectorAll('.filter-check__count')).toHaveLength(0);
     });
 
     it('renders no count at all while the counts read is still in flight', async () => {
@@ -586,12 +583,10 @@ describe('PriceChangesQueueTable', () => {
 
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
 
-      const group = await screen.findByRole('group', { name: 'Filters' });
-      await userEvent.click(within(group).getByRole('button', { name: /^Connection/ }));
-      await waitFor(() => {
-        expect(document.querySelectorAll('.choice-pop__opt').length).toBeGreaterThan(0);
-      });
-      expect(document.querySelectorAll('.choice-pop__meta')).toHaveLength(0);
+      await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+      const group = await screen.findByRole('radiogroup', { name: 'Connection' });
+      expect(within(group).getAllByRole('radio').length).toBeGreaterThan(0);
+      expect(group.querySelectorAll('.filter-check__count')).toHaveLength(0);
     });
   });
 
@@ -713,10 +708,8 @@ describe('PriceChangesQueueTable', () => {
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
       await screen.findByText('Ergonomic Office Chair');
 
-      await userEvent.click(
-        within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: /^Connection/ }),
-      );
-      await userEvent.click(await screen.findByRole('button', { name: /^Allegro — PL/ }));
+      await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+      await userEvent.click(await screen.findByRole('radio', { name: /^Allegro — PL/ }));
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ connectionId: 'dest-1' }));

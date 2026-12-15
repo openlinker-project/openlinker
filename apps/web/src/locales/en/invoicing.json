@@ -133,21 +133,27 @@
     "filter": {
       "connection": {
         "all": "All connections",
-        "label": "Filter by connection"
+        "section": "Connection"
+      },
+      "issued": {
+        "any": "Any date",
+        "from": "From",
+        "section": "Issued",
+        "to": "To"
       },
       "issuedFrom": "Issued from",
       "issuedTo": "Issued to",
       "regulatory": {
         "all": "All regulatory statuses",
-        "label": "Filter by regulatory status"
+        "section": "Regulatory status"
       },
       "status": {
         "all": "All statuses",
-        "label": "Filter by status"
+        "section": "Status"
       },
       "taxId": {
         "all": "All buyer tax IDs",
-        "label": "Filter by buyer tax ID",
+        "section": "Buyer tax ID",
         "with": "With tax ID",
         "without": "Without tax ID"
       }
@@ -175,7 +181,6 @@
     },
     "list": {
       "caption": "Invoices",
-      "description": "Issued, pending, and failed invoices across connections, with regulatory status.",
       "empty": {
         "filtered": "No invoices match the current filters. Try clearing some filters.",
         "none": "No invoices have been issued yet.",

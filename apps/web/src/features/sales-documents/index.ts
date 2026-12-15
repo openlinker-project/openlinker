@@ -53,6 +53,7 @@ export type {
 
 // #3307 — the merged, keyset-paginated /sales-documents list (#3306).
 export { useSalesDocumentsListQuery } from './hooks/use-sales-documents-list-query';
+export { useSalesDocumentQueueSummaryQuery } from './hooks/use-sales-document-queue-summary-query';
 export { SalesDocumentListCell } from './components/sales-document-list-cell';
 export type {
   PaginatedSalesDocuments,

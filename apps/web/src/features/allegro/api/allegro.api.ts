@@ -3,8 +3,12 @@ import type { DeliveryOnDocumentsConfig } from '../../delivery-on-documents';
 import type { OrderSyncStart } from '../../connections';
 
 export interface StartAllegroOAuthInput {
-  clientId: string;
-  clientSecret: string;
+  /**
+   * Required to create a connection. A re-authentication (`connectionId`) may
+   * omit both: the server reuses the pair stored on the connection (#4568).
+   */
+  clientId?: string;
+  clientSecret?: string;
   redirectUri: string;
   environment?: 'sandbox' | 'production';
   connectionName?: string;

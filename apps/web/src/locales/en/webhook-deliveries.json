@@ -35,10 +35,10 @@
     "filters": {
       "allConnections": "All connections",
       "allStatuses": "All statuses",
-      "connection": "Filter by connection",
+      "connectionSection": "Connection",
       "provider": "Filter by provider",
       "providerPlaceholder": "Provider",
-      "status": "Filter by status"
+      "statusSection": "Status"
     },
     "pagination": {
       "next": "Next",
