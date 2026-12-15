@@ -85,8 +85,8 @@ const dataSourceOptions: DataSourceOptions = {
   // Migration discovery: core migrations from apps/api/src/migrations,
   // plus plugin-owned migrations from `apiPluginMigrations` (#599).
   // Note: In compiled JS, the core glob resolves to dist/apps/api/src/migrations/**/*.js;
-  // plugin globs resolve to their respective `dist/migrations/**/*.js` via the
-  // `{.ts,.js}` alternation.
+  // `plugin-migrations.ts` points plugin globs at each package's own
+  // `dist/migrations/**/*.js`.
   migrations: [__dirname + '/../migrations/**/*{.ts,.js}', ...apiPluginMigrations],
 
   // Migration table name (TypeORM tracks executed migrations here)

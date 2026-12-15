@@ -14,10 +14,14 @@
  * @module apps/web/src/features/mappings/hooks
  */
 
-import { useConnectionQuery, useConnectionsQuery, type Connection } from '../../connections';
+import {
+  readCatalogueMode,
+  useConnectionQuery,
+  useConnectionsQuery,
+  type Connection,
+} from '../../connections';
 import { isSupportedSourcePlatform } from '../lib/supported-source-platforms';
 import type { MappingPairing } from './use-mapping-pairing.types';
-import { getMessages } from '../../../shared/i18n';
 
 /** Read the single pairing key off a connection's `config`; empty/non-string -> undefined. */
 function readMasterCatalogConnectionId(connection: Connection): string | undefined {
@@ -48,17 +52,15 @@ export function resolveMappingPairing(
       return { status: 'unsupported', source: urlConnection, destination };
     }
     if (!masterId) {
-      return {
-        status: 'error',
-        error: new Error(getMessages('mappings').useMappingPairing.notLinked),
-      };
+      // "No catalog" is the operator's choice, not a broken link (#4575).
+      if (readCatalogueMode(urlConnection.config) === 'none') {
+        return { status: 'no-catalogue', source: urlConnection };
+      }
+      return { status: 'error', reason: 'not-linked' };
     }
     const destination = allConnections.find((c) => c.id === masterId);
     if (!destination) {
-      return {
-        status: 'error',
-        error: new Error(getMessages('mappings').useMappingPairing.catalogMissing),
-      };
+      return { status: 'error', reason: 'catalog-missing' };
     }
     return { status: 'ready', source: urlConnection, destination };
   }
@@ -94,7 +96,7 @@ export function useMappingPairing(connectionId: string): MappingPairing {
 
   const queryError = urlConnectionQuery.error ?? connectionsQuery.error;
   if (queryError) {
-    return { status: 'error', error: queryError };
+    return { status: 'error', reason: 'read-failed', error: queryError };
   }
 
   if (!urlConnectionQuery.data || !connectionsQuery.data) {

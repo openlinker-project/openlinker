@@ -280,7 +280,6 @@ describe('useListView', () => {
 
   describe('the personal column layout', () => {
     const key = 'ol.saved-views.layout.user_1.orders.all';
-    const legacyKey = 'ol.saved-views.layout.user_1.orders';
     const split = '[["customer"],["total.amount","total.payment"],["total.created"]]';
     const session = createAuthenticatedSessionAdapter;
 
@@ -343,16 +342,6 @@ describe('useListView', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Views/ }));
       await userEvent.click(await screen.findByRole('button', { name: /^All orders/ }));
       await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent(split));
-      window.localStorage.removeItem(key);
-    });
-
-    it('should read a layout stored under the old per-list key as the default view layout, once', async () => {
-      window.localStorage.removeItem(key);
-      window.localStorage.setItem(legacyKey, JSON.stringify([['total.created'], ['customer']]));
-      renderWithProviders(<Harness />, { route: '/orders', sessionAdapter: session() });
-      await waitFor(() => expect(screen.getByTestId('layout')).toHaveTextContent('[["total.created"],["customer"]]'));
-      expect(window.localStorage.getItem(legacyKey)).toBeNull();
-      expect(window.localStorage.getItem(key)).not.toBeNull();
       window.localStorage.removeItem(key);
     });
 

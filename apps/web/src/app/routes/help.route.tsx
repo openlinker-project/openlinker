@@ -3,7 +3,7 @@ import type { RouteCrumbHandle } from '../nav-registry.types';
 
 export const helpRoute: RouteObject = {
   path: 'help',
-  handle: { crumb: { group: 'platform', page: 'help' } } satisfies RouteCrumbHandle,
+  handle: { crumb: { group: 'administration', page: 'help' } } satisfies RouteCrumbHandle,
   lazy: async () => {
     const { HelpPage } = await import('../../pages/help/help-page');
     return { Component: HelpPage };
