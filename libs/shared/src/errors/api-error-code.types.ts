@@ -925,6 +925,8 @@ export const ApiErrorCodeValues = [
   'OAUTH_ACCOUNT_MISMATCH',
   /** The authorization state is invalid or expired. */
   'OAUTH_STATE_INVALID',
+  /** A re-authentication sent no app credentials and the connection has none stored (#4568). */
+  'REAUTH_APP_CREDENTIALS_MISSING',
   /** No gift run with this id exists on the order. params: `runId`, `orderId`. */
   'GIFT_RUN_NOT_FOUND',
   /** The order carries no such gift line. params: `returnId`, `giftLineId`. */
