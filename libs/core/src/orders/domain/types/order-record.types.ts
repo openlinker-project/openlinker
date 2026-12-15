@@ -221,6 +221,8 @@ export interface OrderHealthSummary {
   openReturn: number;
   /** #4025 - orders with a buyer note an operator can act on (the `hasBuyerNote` filter's predicate). */
   hasBuyerNote: number;
+  /** #3608 - orders with an unread buyer message (the `hasUnreadBuyerMessages` filter's predicate). Never a health bucket (D22). */
+  hasUnreadBuyerMessages: number;
   /** #3935 - orders carrying a gift line (the `withGift` filter's predicate). Orthogonal to the health partition. */
   withGift: number;
   /** #3935 - orders carrying a bundle (the `withBundle` filter's predicate). Orthogonal to the health partition. */
@@ -561,6 +563,11 @@ export interface OrderRecordFilters {
    * over a denormalized column; ANDed with every other axis.
    */
   hasBuyerNote?: boolean;
+  /**
+   * "Has an unread buyer message" filter (#3608). `true` -> `unreadBuyerMessages > 0`,
+   * `false` -> `= 0`, absent -> no arm. Separate from health (D22).
+   */
+  hasUnreadBuyerMessages?: boolean;
   /**
    * Buyer data retention (#4289). Absent or `false` -> only orders that are NOT
    * hidden (the default list); `true` -> only hidden ones. A hidden order is

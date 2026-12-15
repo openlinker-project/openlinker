@@ -35,7 +35,20 @@ import type {
   AttachBillingDocumentLinkInput,
   UploadBillingDocumentInput,
   UploadBillingDocumentResult,
+  BuyerThreadReader,
+  BuyerMessageSender,
 } from '@openlinker/core/orders';
+import type {
+  BuyerReplyCommand,
+  BuyerReplyLimits,
+  BuyerReplyResult,
+  BuyerThreadContents,
+  BuyerThreadFeedInput,
+  BuyerThreadFeedOutput,
+  BuyerThreadKind,
+  BuyerThreadRef,
+} from '@openlinker/core/buyer-messages';
+import { AllegroBuyerMessaging } from './allegro-buyer-messaging';
 import type {
   IncomingReturn,
   ReturnDeclineCommand,
@@ -163,6 +176,8 @@ const ALLEGRO_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 export class AllegroOrderSourceAdapter
   implements
     OrderSourcePort,
+    BuyerThreadReader,
+    BuyerMessageSender,
     SourceOptionsReader,
     OrderStatusWriteback,
     OrderFulfillmentReadback,
@@ -191,6 +206,31 @@ export class AllegroOrderSourceAdapter
   ) {
     const env = connection.config?.environment;
     this.environment = typeof env === 'string' ? env : '';
+    this.buyerMessaging = new AllegroBuyerMessaging(connectionId, httpClient, this.environment);
+  }
+
+  // Buyer messages (#3608): Message Center threads and claims, delegated to
+  // AllegroBuyerMessaging so this adapter does not grow another 400 lines.
+  private readonly buyerMessaging: AllegroBuyerMessaging;
+
+  listBuyerThreads(input: BuyerThreadFeedInput): Promise<BuyerThreadFeedOutput> {
+    return this.buyerMessaging.listBuyerThreads(input);
+  }
+
+  getBuyerThread(ref: BuyerThreadRef): Promise<BuyerThreadContents> {
+    return this.buyerMessaging.getBuyerThread(ref);
+  }
+
+  markBuyerThreadRead(ref: BuyerThreadRef): Promise<void> {
+    return this.buyerMessaging.markBuyerThreadRead(ref);
+  }
+
+  buyerReplyLimits(kind: BuyerThreadKind): BuyerReplyLimits {
+    return this.buyerMessaging.buyerReplyLimits(kind);
+  }
+
+  replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
+    return this.buyerMessaging.replyToBuyer(command);
   }
 
   /**

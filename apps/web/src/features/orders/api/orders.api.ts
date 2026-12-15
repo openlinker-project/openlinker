@@ -364,6 +364,9 @@ function buildQuery(
   if (filters?.hasBuyerNote !== undefined) {
     params.set('hasBuyerNote', String(filters.hasBuyerNote));
   }
+  if (filters?.hasUnreadBuyerMessages !== undefined) {
+    params.set('hasUnreadBuyerMessages', String(filters.hasUnreadBuyerMessages));
+  }
   // #4289: boolean, same `!== undefined` guard: `false` is the explicit default.
   if (filters?.hidden !== undefined) {
     params.set('hidden', String(filters.hidden));

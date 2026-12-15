@@ -25,6 +25,7 @@ const DTO_KEYS = new Set([
   'hold', 'salesDocumentBlocked', 'destinationRoutingBlocked', 'waitingInOpenLinker', 'onPackBench', 'phase',
   'taxRateConflict', 'attention', 'withGift', 'withBundle', 'giftNotAdded', 'giftShopRejected', 'attentionReason',
   'paymentNotSent', 'packed', 'paymentStatus', 'cancelled', 'hasBuyerNote', 'hidden', 'openReturn', 'tag', 'untagged',
+  'hasUnreadBuyerMessages',
 ]);
 
 describe('orders list config', () => {

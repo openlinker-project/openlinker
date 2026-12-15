@@ -218,12 +218,23 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       cache
     );
 
+    // #3608: buyer replies go through the OL module, signed with the same
+    // secret as the other module endpoints; without it threads are read-only.
+    const buyerReplies = this.webhookSecretProvider
+      ? new PrestashopOpenLinkerModuleClient(
+          connection.id,
+          config.storefrontBaseUrl ?? config.baseUrl,
+          this.webhookSecretProvider,
+          fetchImpl
+        )
+      : null;
     const orderSource = new PrestashopOrderSourceAdapter(
       httpClient,
       orderMapper,
       connection,
       this.orderCurrencyResolver,
-      this.orderFeedCapabilityCache
+      this.orderFeedCapabilityCache,
+      buyerReplies
     );
 
     // Create orderProcessorManager only if customer provisioning dependencies

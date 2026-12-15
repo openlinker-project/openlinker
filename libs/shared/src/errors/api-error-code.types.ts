@@ -170,6 +170,15 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
+  /**
+   * The sales channel refused a buyer message or note (#3608). params: `channel`;
+   * the channel's own words, never translated, travel in `providerMessage`.
+   */
+  'BUYER_MESSAGE_REFUSED',
+  /** The connection has no access to buyer messages (missing scope, #3608). params: `connectionId`. */
+  'BUYER_MESSAGES_ACCESS_MISSING',
+  /** No buyer-message thread has this id. params: `threadId`. */
+  'BUYER_MESSAGE_THREAD_NOT_FOUND',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
   /** The order has no sync status for this destination. params: `orderId`, `connectionId`. */

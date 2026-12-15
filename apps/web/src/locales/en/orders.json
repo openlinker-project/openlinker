@@ -1110,6 +1110,7 @@
       }
     },
     "checks": {
+      "buyerMessage": "With a new message",
       "buyerNote": "With buyer note",
       "hidden": "Hidden orders",
       "hideCancelled": "Hide cancelled orders",
@@ -1124,6 +1125,8 @@
     },
     "chips": {
       "blocked": "Blocked",
+      "buyerMessage": "Buyer message",
+      "buyerMessageValue": "New",
       "buyerNote": "Buyer note",
       "buyerNoteValue": "Present",
       "cancelled": "Cancelled",

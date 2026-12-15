@@ -26,6 +26,7 @@ import type {
 import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
+  readSourceBuyerNote,
   readSourceBuyerTaxId,
   toCodToCollect,
 } from '@openlinker/core/orders';
@@ -432,6 +433,9 @@ export function mapShoperOrderToIncoming(
         }),
     ...(pickupPoint === undefined ? {} : { pickupPoint }),
     ...(codToCollect === undefined ? {} : { codToCollect }),
+    // #3608: Shoper's `notes` is the buyer's checkout remark. A response that
+    // carries the field is a complete answer (blank = none); one without it says nothing.
+    ...(row.notes === undefined ? {} : { buyerNote: readSourceBuyerNote(row.notes) ?? null }),
     ...(placedAt === null ? {} : { placedAt }),
     createdAt,
     updatedAt,

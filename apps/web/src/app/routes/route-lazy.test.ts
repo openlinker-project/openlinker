@@ -174,8 +174,9 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
  * a connection's batches, gifts), from 96 to 102.
+ * The buyer messages inbox (`orders/messages`, #3609) takes it to 103.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 102;
+const EXPECTED_LAZY_ROUTE_COUNT = 103;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

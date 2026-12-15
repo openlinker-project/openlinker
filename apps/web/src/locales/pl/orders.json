@@ -1178,6 +1178,7 @@
       }
     },
     "checks": {
+      "buyerMessage": "Z nową wiadomością",
       "buyerNote": "Z notatką kupującego",
       "hidden": "Ukryte zamówienia",
       "hideCancelled": "Ukryj anulowane zamówienia",
@@ -1192,6 +1193,8 @@
     },
     "chips": {
       "blocked": "Zablokowane",
+      "buyerMessage": "Wiadomość kupującego",
+      "buyerMessageValue": "Nowa",
       "buyerNote": "Notatka klienta",
       "buyerNoteValue": "Jest",
       "cancelled": "Anulowane",

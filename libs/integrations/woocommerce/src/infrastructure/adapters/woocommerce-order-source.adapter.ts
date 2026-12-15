@@ -24,7 +24,9 @@ import type {
   OrderFeedBootstrap,
   OrderFeedDateBootstrap,
   PlatformPaymentMethodClassifier,
+  OrderCustomerNoteWriter,
 } from '@openlinker/core/orders';
+import { BuyerMessageRefusedError, type OrderCustomerNotes } from '@openlinker/core/buyer-messages';
 import {
   readSourceBuyerNote,
   decodeHtmlNoteText,
@@ -78,7 +80,8 @@ export class WooCommerceOrderSourceAdapter
     OrderSourcePort,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    OrderCustomerNoteWriter
 {
   private readonly logger = new Logger(WooCommerceOrderSourceAdapter.name);
 
@@ -253,6 +256,44 @@ export class WooCommerceOrderSourceAdapter
    */
   classifyPlatformPaymentMethod(sourcePaymentMethod: string): PaymentMethod {
     return classifyWooCommerceGateway(sourcePaymentMethod);
+  }
+
+  /**
+   * The order's notes for the customer (#3608). WooCommerce passes no buyer
+   * messages, but an order note marked `customer_note` is shown to the buyer
+   * in their account and emailed when the shop's customer-note email is on.
+   * Private notes are left out: they are the shop's own.
+   */
+  async getOrderCustomerNotes(input: { externalOrderId: string }): Promise<OrderCustomerNotes> {
+    const notes = await this.httpClient.get<WooCommerceOrderNote[]>(
+      `/wp-json/wc/v3/orders/${encodeURIComponent(input.externalOrderId)}/notes`,
+      { type: 'customer' }
+    );
+    return {
+      mode: 'append',
+      notes: notes
+        .filter((n) => n.customer_note === true)
+        .map((n) => ({
+          text: n.note ?? '',
+          createdAt: n.date_created_gmt || n.date_created ? normGmt(n.date_created_gmt ?? '', n.date_created ?? '') : null,
+        }))
+        .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
+      privateNote: null,
+    };
+  }
+
+  async writeOrderCustomerNote(input: { externalOrderId: string; text: string }): Promise<void> {
+    try {
+      await this.httpClient.post(
+        `/wp-json/wc/v3/orders/${encodeURIComponent(input.externalOrderId)}/notes`,
+        { note: input.text, customer_note: true }
+      );
+    } catch (error) {
+      if (error instanceof WooCommerceHttpResponseException && error.statusCode >= 400 && error.statusCode < 500) {
+        throw new BuyerMessageRefusedError(error.message);
+      }
+      throw error;
+    }
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
@@ -692,4 +733,13 @@ export function readShippingTaxRate(order: WooCommerceOrder): string | undefined
 
 function roundCurrency(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/** The slice of a WooCommerce order note this adapter reads. */
+interface WooCommerceOrderNote {
+  id: number;
+  note?: string;
+  customer_note?: boolean;
+  date_created?: string;
+  date_created_gmt?: string;
 }

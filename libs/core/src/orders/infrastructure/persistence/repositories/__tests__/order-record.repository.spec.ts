@@ -1773,6 +1773,7 @@ describe('OrderRecordRepository', () => {
       syncStatus: [],
       syncAttempts: [],
       hasBuyerNote: false,
+      unreadBuyerMessages: 0,
     };
 
     function allColumnProperties(): string[] {

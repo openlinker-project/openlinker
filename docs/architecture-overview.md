@@ -844,6 +844,20 @@ Not a bounded context - a cross-cutting READ convention, recorded here because #
 - **Message notifications (#4244).** Features publish plain messages with `publishNotification` and actions create them through `registerNotificationRule`; the bell lists them next to release cards and a `BellNudge` popup drops from the bell when one arrives. Their content is kept per signed-in user in the browser (the one documented exception to "no browser storage", confined to `lib/notification-store.ts`); read, archived and deleted are the user's own release-state rows. There is no server-side delivery yet: a message exists only on the device that published it.
 - **What the switch governs (#4245).** Off hides what an update brings (the post-update window, release cards with steps, release guides); the bell, message notifications and release-less guides stay, so `GET /release-state` still returns the caller's own item states.
 
+
+### 33. Buyer Messages
+
+*See [ADR-090](./architecture/adrs/090-buyer-messages-per-channel-capabilities.md). Epic #3521.*
+
+- **Responsibility**: show the operator what each buyer wrote after the order and let them answer from OpenLinker, as far as the channel allows. Inbox at `/orders/messages`, a "Kontakt z kupującym" card on the order page, an unread marker and filter on the orders list.
+- **Location**: `libs/core/src/buyer-messages/` (`@openlinker/core/buyer-messages`, not in the root barrel); HTTP in `apps/api/src/buyer-messages/` (`/buyer-messages`); UI in `apps/web/src/features/buyer-messages/`. Reads are admin, operator and viewer; writes admin and operator.
+- **Per-channel sub-capabilities of `OrderSourcePort`** (guard-narrowed, never in a manifest): `BuyerThreadReader` + `BuyerMessageSender` (Allegro conversations and claims, PrestaShop customer threads), `OrderMessageTypeSender` (Amazon), `OrderCustomerNoteWriter` (WooCommerce customer notes, Shoper public note), `BuyerReturnCommentReader` (Erli), and the `buyerMessagesPanelName` declaration (Amazon: Seller Central). `GET /buyer-messages/connections` reports them per connection so no screen branches on a platform name.
+- **Metadata only**: `buyer_message_threads` keeps kind, order, offer, last message time and author, unread, claim status and deadline; bodies are fetched when a thread is opened. Buyer label and a 160-character preview are stored only with `OL_STORE_PII=true`. Opening a thread marks it read in OpenLinker (and in the channel where it has a read flag); a later buyer message makes it unread again.
+- **Poll**: `marketplace.buyerMessages.poll` (fan-out lane, `OrderSource` connections, `*/5`, `OL_BUYER_MESSAGES_POLL_ENABLED`) sweeps from the `buyerMessages.watermark` cursor, which advances only when a sweep completes (minus 10 minutes). A 403 writes `buyerMessages.accessMissingAt`, which the card reports as "no access to messages" instead of an empty conversation.
+- **Unread per order**: `order_records.unreadBuyerMessages`, written only by the buyer-messages service through `IOrderRecordService.setUnreadBuyerMessages`; `?hasUnreadBuyerMessages=` on `GET /orders` and a summary count, ANDed with the health partition, never a health bucket (D22).
+- **Errors**: a channel refusing a reply answers 422 `BUYER_MESSAGE_REFUSED` with the channel's own words in `providerMessage`; missing access 409 `BUYER_MESSAGES_ACCESS_MISSING`.
+- **Limits, stated**: an Allegro claim is decided in Allegro (D26); checkout notes stay on the order page, not in the inbox (D27); PrestaShop replies need the OpenLinker module 1.12.0 (`controller=buyermessage`), which writes as a shop employee and sends the shop's `reply_msg` email; Amazon types that need a file are sent in Seller Central.
+
 ---
 
 ## Capability Abstractions (Business Roles)
