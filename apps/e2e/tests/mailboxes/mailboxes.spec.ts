@@ -11,7 +11,8 @@
  * Requirements: an SMTP catcher the api reaches as `mailpit:1025` (Mailpit
  * accepts any login), an `Allegro` connection, the seeded "shipped" buyer-email
  * rule, and `E2E_DATABASE_URL` (the admin gets an email address if it has
- * none, so the test send has somewhere to go). Every change is put back in
+ * none, so the test send has somewhere to go), and `E2E_MAILPIT_URL` (Mailpit's
+ * web origin, read to check which mailbox a password reset left from). Every change is put back in
  * `afterAll`. With `E2E_SHOTS_DIR` set, each step leaves a screenshot.
  *
  * @module tests/mailboxes
@@ -20,7 +21,7 @@ import { test, expect } from '../../src/fixtures/test';
 import type { ApiClient } from '../../src/api/api-client';
 import type { AutomationRuleView, Connection } from '../../src/api/api.types';
 import { findBuyerEmailRule } from '../../src/support/buyer-emails';
-import { ensureUserEmail, shot } from '../../src/support/mailboxes';
+import { ensureUserEmail, passwordResetSender, shot } from '../../src/support/mailboxes';
 
 const SHOP_ADDRESS = `obsluga+${String(Date.now())}@ogrod24.pl`;
 const GMAIL_ADDRESS = `sklep+${String(Date.now())}@ogrod24.pl`;
@@ -161,6 +162,8 @@ test('choosing the account-email mailbox saves at once', async ({ page, api }) =
   expect((await api.mailboxes.list()).accountMailboxId).toBe(
     await mailboxIdByAddress(api, SHOP_ADDRESS)
   );
+  // An account email names no mailbox, so it must now leave from the one just picked.
+  expect(await passwordResetSender(adminEmail)).toBe(SHOP_ADDRESS);
 });
 
 test('a connection gets a default mailbox on its own page', async ({ page, api }) => {
