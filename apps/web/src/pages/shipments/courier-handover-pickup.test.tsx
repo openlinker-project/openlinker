@@ -83,6 +83,7 @@ function renderPage(
         canBook: true,
         proposesWindows: true,
         canCancel: false,
+        canCancelConfirmed: true,
         issuesProtocol: true,
         dropOffMethods: [],
         ...caps,
@@ -239,6 +240,19 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(
       within(line).queryByRole('button', { name: 'Cancel the courier' })
     ).not.toBeInTheDocument();
+  });
+
+  it('should send a confirmed booking to the carrier panel where only a waiting one can be called off', async () => {
+    renderPage(
+      { canCancel: true, canCancelConfirmed: false },
+      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'confirmed' })]) }
+    );
+
+    const line = await pickupLine();
+    expect(
+      await within(line).findByText('The carrier accepted the booking. Only the carrier panel can call it off now.')
+    ).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Cancel the courier' })).not.toBeInTheDocument();
   });
 
   it('should show the carrier refusal and book again from it', async () => {

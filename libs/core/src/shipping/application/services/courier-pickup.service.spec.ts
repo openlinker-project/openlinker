@@ -260,6 +260,17 @@ describe('CourierPickupService', () => {
     await expect(service.cancel(booked.id)).rejects.toBeInstanceOf(PickupCancellationNotSupportedException);
   });
 
+  it('should call off only a waiting booking where the carrier cannot cancel a confirmed one', async () => {
+    const cancelPickup = jest.fn().mockResolvedValue(undefined);
+    build({ ...adapter, cancelPickup, cancelsConfirmedPickup: jest.fn().mockReturnValue(false) });
+    expect(await service.describeCapabilities(CONN)).toMatchObject({ canCancel: true, canCancelConfirmed: false });
+
+    const confirmedPickup = await book();
+    expect(confirmedPickup.status).toBe('confirmed');
+    await expect(service.cancel(confirmedPickup.id)).rejects.toBeInstanceOf(PickupCancellationNotSupportedException);
+    expect(cancelPickup).not.toHaveBeenCalled();
+  });
+
   it('should say whether a protocol comes, asking the adapter for the carrier when it can tell', async () => {
     expect((await service.describeCapabilities(CONN, 'dpd')).issuesProtocol).toBe(false);
 

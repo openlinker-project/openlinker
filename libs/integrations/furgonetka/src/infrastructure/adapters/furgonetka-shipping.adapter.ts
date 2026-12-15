@@ -336,6 +336,17 @@ export class FurgonetkaShippingAdapter
     return this.toPickupSnapshot(uuid, { command, terminal: TERMINAL_COMMAND_STATUSES.has(command.status) }, null);
   }
 
+  /**
+   * `DELETE /pickup-commands/{uuid}` removes an order command still waiting in
+   * Furgonetka's queue (OpenAPI: "Usunięcie zlecenia zamówienia podjazdu
+   * kuriera"). The API has no call that cancels a pickup already ordered at
+   * the carrier: on the sandbox (2026-12-15) it answered `wrongState`,
+   * "Operacja nie istnieje". Such a courier is called off in the Furgonetka panel.
+   */
+  cancelsConfirmedPickup(): boolean {
+    return false;
+  }
+
   /** A pickup too late to call off answers a 4xx, raised as a rejection with Furgonetka's message. */
   async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
     const uuid = requirePickupCommandId(input.ref);

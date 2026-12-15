@@ -39,7 +39,7 @@ import {
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
-import { isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
+import { cancelsConfirmedPickup, isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
 import { isPickupScheduler, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
 import {
   acceptsDayOnlyPickup,
@@ -95,6 +95,7 @@ export class CourierPickupService implements ICourierPickupService {
       canBook: isPickupScheduler(adapter),
       proposesWindows: isPickupWindowProposer(adapter),
       canCancel: isPickupCanceller(adapter),
+      canCancelConfirmed: cancelsConfirmedPickup(adapter),
       issuesProtocol: expectsDispatchProtocol(adapter, carrier),
       dropOffMethods: [...dropOffShippingMethodsOf(adapter)],
     };
@@ -175,6 +176,10 @@ export class CourierPickupService implements ICourierPickupService {
     if (pickup.status !== 'requested' && pickup.status !== 'confirmed') return pickup;
     const adapter = await this.adapterFor(pickup.connectionId);
     if (!isPickupCanceller(adapter)) {
+      throw new PickupCancellationNotSupportedException(pickup.connectionId);
+    }
+    // Asking anyway only returns the carrier's own "no such operation" (Furgonetka, 2026-12-15).
+    if (pickup.status === 'confirmed' && !cancelsConfirmedPickup(adapter)) {
       throw new PickupCancellationNotSupportedException(pickup.connectionId);
     }
     await adapter.cancelPickup({

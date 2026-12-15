@@ -258,7 +258,11 @@ export {
   isPickupWindowProposer,
   type PickupWindowProposer,
 } from './domain/ports/capabilities/pickup-window-proposer.capability';
-export { isPickupCanceller, type PickupCanceller } from './domain/ports/capabilities/pickup-canceller.capability';
+export {
+  cancelsConfirmedPickup,
+  isPickupCanceller,
+  type PickupCanceller,
+} from './domain/ports/capabilities/pickup-canceller.capability';
 export type {
   BookCourierPickupInput,
   ICourierPickupService,

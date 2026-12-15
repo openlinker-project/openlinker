@@ -216,6 +216,7 @@ describe('CourierHandoverPage', () => {
         canBook: true,
         proposesWindows: false,
         canCancel: true,
+        canCancelConfirmed: true,
         issuesProtocol: true,
         dropOffMethods: ['paczkomat'],
       }),

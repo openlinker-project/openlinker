@@ -236,6 +236,11 @@ export class InpostShippingAdapter
     return this.toSnapshot(order);
   }
 
+  /** An accepted dispatch order is called off with InPost itself; ShipX drops only a `new` one. */
+  cancelsConfirmedPickup(): boolean {
+    return false;
+  }
+
   async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
     // ShipX deletes only while the order is `new`; past that it answers
     // `invalid_status`, which the HTTP client raises as a

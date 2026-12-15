@@ -15,6 +15,8 @@ export interface PickupCapabilities {
   /** True when the operator picks from carrier windows; false = the carrier picks the time. */
   proposesWindows: boolean;
   canCancel: boolean;
+  /** False when only a booking still waiting at the carrier can be called off. */
+  canCancelConfirmed: boolean;
   /** Whether the handover will bring a protocol for this carrier's parcels; `null` = not known before it. */
   issuesProtocol: boolean | null;
   /** Shipping methods whose parcels the seller drops off: no courier booking, no protocol. */

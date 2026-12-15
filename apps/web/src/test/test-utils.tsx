@@ -1487,6 +1487,7 @@ export function createMockApiClient(
         canBook: false,
         proposesWindows: false,
         canCancel: false,
+        canCancelConfirmed: false,
         issuesProtocol: true,
         dropOffMethods: [],
       }),

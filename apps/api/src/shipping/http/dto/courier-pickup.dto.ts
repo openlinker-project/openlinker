@@ -95,6 +95,8 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
   @ApiProperty() canBook!: boolean;
   @ApiProperty({ description: 'False = the carrier picks the time itself.' }) proposesWindows!: boolean;
   @ApiProperty() canCancel!: boolean;
+  @ApiProperty({ description: 'False when only a booking still waiting at the carrier can be called off.' })
+  canCancelConfirmed!: boolean;
   @ApiProperty({
     type: Boolean,
     nullable: true,

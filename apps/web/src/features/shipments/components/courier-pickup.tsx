@@ -142,8 +142,10 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
     );
 
   const pickup = props.pickup;
+  // Furgonetka and InPost drop only an order still in their queue; a confirmed one is theirs to call off.
   const cancellable =
-    caps.canCancel && (pickup?.status === 'requested' || pickup?.status === 'confirmed');
+    caps.canCancel &&
+    (pickup?.status === 'requested' || (pickup?.status === 'confirmed' && caps.canCancelConfirmed));
   let status: ReactElement;
   let actions: ReactElement | null = null;
   if (!pickup) {
@@ -170,6 +172,9 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
         ) : null}
         {props.coveredCount > 0 && pickupTimeIsOver(pickup) ? (
           <span className="handover-step__warn">{t.timeOver}</span>
+        ) : null}
+        {caps.canCancel && !caps.canCancelConfirmed ? (
+          <span className="muted-text">{t.cancelAtCarrier}</span>
         ) : null}
       </>
     );
@@ -384,9 +389,11 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
       description={summary}
       footer={
         <div className="courier-pickup-panel__foot">
-          {props.capabilities.canCancel ? null : (
+          {!props.capabilities.canCancel ? (
             <p className="courier-pickup-panel__note">{t.noCancel}</p>
-          )}
+          ) : !props.capabilities.canCancelConfirmed ? (
+            <p className="courier-pickup-panel__note">{t.cancelWhileWaiting}</p>
+          ) : null}
           {waitsForHours ? <p className="muted-text">{t.pickHint}</p> : null}
           <div className="courier-pickup-panel__buttons">
             <Button tone="ghost" onClick={() => props.onOpenChange(false)}>

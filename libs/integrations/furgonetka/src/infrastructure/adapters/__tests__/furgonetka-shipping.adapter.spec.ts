@@ -574,6 +574,10 @@ describe('FurgonetkaShippingAdapter', () => {
       expect(snapshot.carrierPickupReference).toBe('NR123');
     });
 
+    it('should say a pickup Furgonetka already ordered cannot be called off through the API', () => {
+      expect(new FurgonetkaShippingAdapter(fakeHttp({}).http, config).cancelsConfirmedPickup()).toBe(false);
+    });
+
     it('should cancel by deleting the command, and turn a late cancel into a refusal', async () => {
       const ok = fakeHttp({ [`DELETE ${PICKUP_PATH}`]: undefined });
       await new FurgonetkaShippingAdapter(ok.http, config).cancelPickup({ ref: { commandId: PICKUP_UUID, pickupId: 'NR123' } });

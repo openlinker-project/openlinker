@@ -642,6 +642,10 @@ describe('InpostShippingAdapter', () => {
       await expect(adapter.bookPickup(pickupInput)).rejects.toBe(refusal);
     });
 
+    it('should say an accepted dispatch order is called off with InPost, not through ShipX', () => {
+      expect(makeAdapter().adapter.cancelsConfirmedPickup()).toBe(false);
+    });
+
     it('should DELETE the dispatch order to cancel', async () => {
       const { adapter, request } = makeAdapter();
       request.mockResolvedValue(undefined);

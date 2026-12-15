@@ -552,6 +552,8 @@ export interface CourierPickupCapabilities {
   canCancel: boolean;
   /** Whether the handover will bring a protocol for these parcels; `null` = not known before it. */
   issuesProtocol: boolean | null;
+  /** False when only a booking still waiting at the carrier can be called off (Furgonetka, InPost). */
+  canCancelConfirmed: boolean;
   /** Shipping methods whose parcels the seller drops off at a locker: no courier, no protocol. */
   dropOffMethods: string[];
 }
