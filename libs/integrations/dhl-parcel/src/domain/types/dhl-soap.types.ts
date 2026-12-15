@@ -20,6 +20,7 @@ export const DhlSoapMethodValues = [
   'getMyShipments',
   'getTrackAndTraceInfo',
   'deleteShipments',
+  'bookCourier',
   'cancelCourierBooking',
   'getNearestServicepoints',
   'getPnp',
@@ -109,6 +110,12 @@ export interface DhlServicePoint {
   satClose?: string;
   sunOpen?: string;
   sunClose?: string;
+}
+
+/** `getPostalCodeServices` - only the standard-parcel ("dr") pickup hours are read. */
+export interface DhlPostalCodeServices {
+  drPickupFrom?: string;
+  drPickupTo?: string;
 }
 
 export interface DhlPnpResult {

@@ -23,6 +23,9 @@ DHL Parcel Polska adapter for OpenLinker - domestic courier and service-point la
 | `DispatchProtocolReader` | `getLabelsData` (to find the day), then `getPnp` for that day |
 | `ShipmentReferenceReconciler` | `getMyShipments` (last 3 days) then `getLabelsData`, reference compared client-side |
 | `ParcelRequirementsReader` | both methods require explicit dimensions |
+| `PickupWindowProposer` | `getPostalCodeServices` at the sender postcode: one window (`drPickupFrom`-`drPickupTo`) per date |
+| `PickupScheduler` | `bookCourier` with `shipmentIdList`; the order id is the pickup reference. No read-back call exists, so status is the stored booking |
+| `PickupCanceller` | `cancelCourierBooking` |
 
 See [`docs/capabilities.md`](../../../docs/capabilities.md) for the sub-capability catalog and [`docs/setup-guide.md`](./docs/setup-guide.md) to set up a connection.
 
@@ -62,7 +65,8 @@ See [`docs/capabilities.md`](../../../docs/capabilities.md) for the sub-capabili
 - **COD needs insurance.** DHL refuses cash on delivery without insurance, or with insurance below the COD amount, so the adapter insures at least the COD amount.
 - **Shipment date.** Today on a weekday, otherwise the next Monday. If DHL refuses it (a public holiday), the adapter retries once with the first date DHL lists as allowed.
 - **Handover protocol is per day.** `getPnp` covers every parcel booked for that date, not only the ones selected. An empty day is reported as `DhlNothingToReportException` (fault 121).
-- **Cancelling after a courier was booked** fails at DHL ("zamówiony już kurier"). OpenLinker does not book couriers, so it reports the case with the remedy (cancel the booking in the DHL24 panel first).
+- **Cancelling after a courier was booked** fails at DHL ("zamówiony już kurier"). The adapter reports the case with the remedy: cancel the courier booking first (in OpenLinker or the DHL24 panel).
+- **Courier pickup is not deduplicated.** `bookCourier` has no idempotency key, so a booking whose answer was lost is recorded as failed and is not retried automatically; the OpenLinker pickup id is sent in `additionalInfo` (the courier sees it) to find it in the DHL24 panel. Not yet run against the sandbox.
 - **Tracking codes.** DHL documents the event shape but not the status-code list; unknown codes map to `in-transit` and are logged. The sandbox never returns events.
 
 ## Faults
@@ -89,4 +93,4 @@ All fault exceptions extend `ShippingProviderRejectionException` (`providerCode:
 
 ## Out of scope
 
-Courier pickup booking (`bookCourier`), return labels (`createShipmentReturn`), the servicepoint (PS) API, and international shipments.
+Return labels (`createShipmentReturn`), the servicepoint (PS) API, and international shipments.

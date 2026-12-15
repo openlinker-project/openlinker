@@ -2,8 +2,8 @@
  * DHL Parcel Polska Shipping Adapter
  *
  * Implements `ShippingProviderManagerPort` and its label, pickup-point,
- * cancel, handover-protocol, reference-reconcile and parcel-requirement
- * sub-capabilities against DHL24 WebAPI v2. Thin orchestration only: XML
+ * cancel, handover-protocol, reference-reconcile, parcel-requirement and
+ * courier-pickup (#831) sub-capabilities against DHL24 WebAPI v2. Thin orchestration only: XML
  * shapes live in the mappers, transport and fault mapping in `IDhlSoapClient`.
  *
  * `generateLabel` only creates the shipment. DHL returns no label from
@@ -17,16 +17,24 @@
  */
 import {
   ShippingProviderRejectionException,
+  type BookPickupInput,
   type DispatchProtocolReader,
   type FindPickupPointsQuery,
   type GenerateLabelCommand,
   type GenerateLabelResult,
   type LabelDocument,
   type LabelDocumentReader,
+  type ListPickupWindowsInput,
   type ParcelRequirements,
   type ParcelRequirementsReader,
   type PickupPoint,
+  type PickupBookingSnapshot,
+  type PickupCanceller,
   type PickupPointFinder,
+  type PickupProviderRef,
+  type PickupScheduler,
+  type PickupWindow,
+  type PickupWindowProposer,
   type ReconciledShipment,
   type ShipmentCanceller,
   type ShipmentReferenceReconciler,
@@ -50,6 +58,7 @@ import type {
   DhlLabel,
   DhlLabelData,
   DhlPnpResult,
+  DhlPostalCodeServices,
   DhlServicePoint,
   DhlShipmentBasic,
   DhlTrackResult,
@@ -62,12 +71,21 @@ import {
   buildGetLabelsBody,
   buildPointSearchBody,
   decodeLabel,
+  toDhlPostcode,
   extractShipmentId,
   interleavePointTypes,
   toGenerateLabelResult,
   toPickupPoint,
   validateGenerateLabelCommand,
 } from '../mappers/dhl-shipment.mapper';
+import {
+  buildBookCourierBody,
+  buildCancelCourierBookingBody,
+  joinOrderIds,
+  splitOrderIds,
+  toOrderIds,
+  toPickupWindow,
+} from '../mappers/dhl-courier-pickup.mapper';
 import { toTrackingSnapshot } from '../mappers/dhl-tracking.mapper';
 import { addDays, shipmentDateFor, warsawDate } from '../time/warsaw-time';
 
@@ -90,7 +108,10 @@ export class DhlShippingAdapter
     ShipmentCanceller,
     DispatchProtocolReader,
     ShipmentReferenceReconciler,
-    ParcelRequirementsReader
+    ParcelRequirementsReader,
+    PickupWindowProposer,
+    PickupScheduler,
+    PickupCanceller
 {
   private readonly logger = new Logger(DhlShippingAdapter.name);
 
@@ -175,9 +196,9 @@ export class DhlShippingAdapter
   /**
    * DHL reports each item's outcome instead of faulting, so `result=false` is
    * turned into a rejection carrying DHL's own text. A booked courier blocks
-   * deletion until the booking is cancelled; OpenLinker books no couriers and
-   * holds no courier order id, so that case can only be reported, with the
-   * remedy, never cancelled here.
+   * deletion until the booking is cancelled; that booking is not cancelled
+   * here (it may cover other parcels, or be made outside OpenLinker), so the
+   * case is reported with the remedy.
    */
   async cancelShipment(input: { providerShipmentId: string }): Promise<void> {
     const result = await this.soap.call<DhlItemList<DhlItemResult>>(
@@ -194,8 +215,8 @@ export class DhlShippingAdapter
         'dhl',
         'dhl.courier-booked',
         `DHL cannot delete shipment ${input.providerShipmentId} because a courier pickup is ` +
-          `already booked for it. Cancel the courier booking in the DHL24 panel, then cancel ` +
-          `again. DHL said: ${dhlError}`,
+          `already booked for it. Cancel the courier booking (in OpenLinker or the DHL24 panel), ` +
+          `then cancel the shipment again. DHL said: ${dhlError}`,
         { providerShipmentId: input.providerShipmentId },
       );
     }
@@ -312,6 +333,105 @@ export class DhlShippingAdapter
     return shipmentId ? { providerShipmentId: shipmentId, trackingNumber: shipmentId } : null;
   }
 
+  /**
+   * DHL gives one standard-parcel pickup window per date, for the sender's
+   * postcode. The date is the ready date, else the booking day (`shipmentDateFor`:
+   * a weekend moves to Monday, as parcels are created). For today DHL returns
+   * hours only while a courier can still be ordered, so a late call yields none.
+   */
+  async listPickupWindows(input: ListPickupWindowsInput): Promise<readonly PickupWindow[]> {
+    const postcode = this.config.senderAddress?.postalCode;
+    if (!postcode) {
+      throw new ShippingProviderRejectionException(
+        'dhl',
+        'preflight.missing-sender-address',
+        'The DHL connection has no sender postcode (config.senderAddress.postalCode); ' +
+          'DHL offers courier pickup hours per postcode',
+      );
+    }
+    const date = input.readyDate ?? shipmentDateFor(this.now());
+    const result = await this.soap.call<DhlPostalCodeServices | ''>(
+      'getPostalCodeServices',
+      el('postCode', toDhlPostcode(postcode)) + el('pickupDate', date),
+      { idempotent: true },
+    );
+    const window = toPickupWindow(date, result);
+    return window ? [window] : [];
+  }
+
+  /**
+   * `bookCourier` is synchronous: an order id back means the courier is booked,
+   * a validation fault (111) is DHL's "no" and reaches core as a rejection.
+   *
+   * shortcut: DHL has no idempotency key and no lookup by `additionalInfo`, so a
+   * booking whose answer was lost cannot be found again. The call is not
+   * marked idempotent (a transport failure surfaces as
+   * `DhlAmbiguousWriteException`, which core records as `failed`), and a manual
+   * retry may book a second courier. Upgrade when DHL offers a booking read.
+   */
+  async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
+    const window = input.window;
+    if (!window) {
+      throw new ShippingProviderRejectionException(
+        'dhl',
+        'preflight.pickup-window-required',
+        'DHL books a courier for a date and hours; choose a pickup window first',
+      );
+    }
+    const result = await this.soap.call<DhlItemList<string> | ''>(
+      'bookCourier',
+      buildBookCourierBody(input, window),
+    );
+    const orderIds = toOrderIds(result);
+    if (orderIds.length === 0) {
+      throw new ShippingProviderRejectionException(
+        'dhl',
+        'command.missing-pickup-order-id',
+        `DHL answered the courier booking for ${input.reference} without an order number`,
+      );
+    }
+    return toConfirmedSnapshot(joinOrderIds(orderIds), window);
+  }
+
+  /**
+   * DHL24 has no operation that reads a courier booking back, and a booking is
+   * final once `bookCourier` returns. The stored order is reported as
+   * confirmed; a booking cancelled in the DHL24 panel is not seen here.
+   */
+  getPickupStatus(input: { ref: PickupProviderRef }): Promise<PickupBookingSnapshot> {
+    // `.then` keeps a missing order id a rejection rather than a synchronous throw.
+    return Promise.resolve().then(() => toConfirmedSnapshot(requirePickupId(input.ref), null));
+  }
+
+  /**
+   * DHL answers per order and never faults; any `result=false` (already
+   * collected, too late, unknown order) is a refusal carrying DHL's own text.
+   * Not marked idempotent: a retried cancel of an order the lost first call
+   * already removed would come back as a refusal.
+   */
+  async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
+    const orderIds = splitOrderIds(requirePickupId(input.ref));
+    const result = await this.soap.call<DhlItemList<DhlItemResult> | ''>(
+      'cancelCourierBooking',
+      buildCancelCourierBookingBody(orderIds),
+    );
+    const items = typeof result === 'object' ? result.item ?? [] : [];
+    const failed = orderIds.filter((id) => !items.some((item) => item.id === id && item.result === 'true'));
+    if (failed.length === 0) {
+      return;
+    }
+    const reasons = items
+      .filter((item) => item.result !== 'true' && item.error)
+      .map((item) => item.error)
+      .join('; ');
+    throw new ShippingProviderRejectionException(
+      'dhl',
+      'pickup.refused',
+      `DHL did not cancel courier order ${failed.join(', ')}: ${reasons || 'no confirmation returned'}`,
+      { orderIds: failed },
+    );
+  }
+
   private async getLabelsData(shipmentIds: string[]): Promise<DhlLabelData[]> {
     const all: DhlLabelData[] = [];
     for (let i = 0; i < shipmentIds.length; i += LABELS_DATA_CHUNK) {
@@ -325,6 +445,27 @@ export class DhlShippingAdapter
     }
     return all;
   }
+}
+
+function requirePickupId(ref: PickupProviderRef): string {
+  if (!ref.pickupId) {
+    throw new ShippingProviderRejectionException(
+      'dhl',
+      'preflight.missing-pickup-id',
+      'This courier pickup has no DHL courier order number',
+    );
+  }
+  return ref.pickupId;
+}
+
+function toConfirmedSnapshot(pickupId: string, window: PickupWindow | null): PickupBookingSnapshot {
+  return {
+    status: 'confirmed',
+    ref: { commandId: null, pickupId },
+    carrierPickupReference: splitOrderIds(pickupId).join(', '),
+    window,
+    refusalReason: null,
+  };
 }
 
 /**
