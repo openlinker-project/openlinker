@@ -89,7 +89,7 @@ describe('buildNavGroups', () => {
         ['Start', 'Analytics > Analytics, Gift cost', 'Automations > Automations, Run history'],
         ['Orders > Orders, Failed, At risk', 'Returns', 'Customers', 'Sales documents'],
         ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
-        ['Fulfilment', 'Pack bench', 'Shipments', 'Stock movements'],
+        ['Fulfilment', 'Pack bench', 'Shipments > Shipments, Courier pickup', 'Stock movements'],
         [
           'Connections > Connections, Available integrations, System health',
           'Diagnostics > Background jobs, Webhooks, Sync progress, Duplicate stock',
@@ -338,6 +338,7 @@ describe('buildNavGroups', () => {
         'Listings',
         'Pack bench',
         'Shipments',
+        'Courier pickup',
         'Connections',
         'Adapters',
         'Jobs & Logs',
