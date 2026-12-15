@@ -1,14 +1,15 @@
 /**
- * ShipmentsFilterBar (#4044)
+ * ShipmentsFilterBar (#4044, shared toolbar #4565)
  *
- * The shipments list's toolbar on the orders system (#4026): one joined group
- * Processor / Method / Connection / Filters (`F`), the results count, the
- * applied-filter pills and the Filters side panel (bottom sheet on
- * phones) with Tracking and Created. Status is not here: the tabs own it, so
- * it is neither a pill nor cleared by Clear all.
+ * The shipments list's toolbar in the shared `ListToolbar` order: Filters
+ * (`F`), Columns & sort, Views. The applied-filter pills sit under it and the
+ * Filters side panel (bottom sheet on phones) holds every filter: Processor,
+ * Method, Connection, Tracking and Created. Status is not here: the views own
+ * it, so it is neither a pill nor cleared by Clear all. No result count in the
+ * toolbar: the pagination under the table states it.
  *
  * Method stays visible when a Processor is set. A processor already picks the
- * method, so the dropdown says so instead of disappearing (it used to vanish).
+ * method, so the section says so instead of disappearing (it used to vanish).
  *
  * Every value lives in the URL; this component only renders and calls back.
  *
@@ -16,9 +17,9 @@
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
-import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterRange, FilterSection, Input, SidePanel } from '@openlinker/ui';
+import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterRange, FilterSection, FilterToggleButton, Input, ListToolbar, SidePanel } from '@openlinker/ui';
 import type { ActiveFilterChip } from '@openlinker/ui';
-import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
+import { RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import {
   SHIPPING_METHOD_LABEL,
   SHIPPING_METHOD_VALUES,
@@ -52,12 +53,14 @@ export interface ShipmentsFilterBarProps {
   createdTo: string | undefined;
   onCreatedChange: (key: 'createdFrom' | 'createdTo', value: string) => void;
 
-  /** `null` while unknown. */
+  /** `null` while unknown; only the panel's "Show N" button reads it. */
   resultCount: number | null;
   /** Clears every filter except status (the views strip owns it). */
   onClearAll: () => void;
-  /** Rendered last in the toolbar: the saved-views "Columns & sort" trigger (#4241). */
-  trailing?: ReactNode;
+  /** The saved-views "Columns & sort" trigger (#4241). */
+  columns?: ReactNode;
+  /** The saved-views Views menu. */
+  views?: ReactNode;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -91,7 +94,8 @@ export function ShipmentsFilterBar(props: ShipmentsFilterBarProps): ReactElement
     onCreatedChange,
     resultCount,
     onClearAll,
-    trailing,
+    columns,
+    views,
   } = props;
   const page = useMessages('shipments').shipmentsPage;
   const COPY = page.listFilters;
@@ -140,74 +144,33 @@ export function ShipmentsFilterBar(props: ShipmentsFilterBarProps): ReactElement
     });
   }
 
-  // Only what the joined group cannot show counts on the Filters button.
-  const filtersCount = (hasTracking !== undefined ? 1 : 0) + (waybillRelayStuck ? 1 : 0) + (createdText ? 1 : 0);
+  // Every filter lives in the panel now, so the button counts all of them.
+  const filtersCount = chips.length;
   const trackingSummary = [hasTracking === undefined ? '' : trackingLabel(hasTracking), waybillRelayStuck ? COPY.pills.relayValue : '']
     .filter(Boolean)
     .join(', ');
 
   return (
     <div className="list-filters">
-      <div className="list-toolbar">
-        <FilterGroup aria-label={COPY.filterGroupAria}>
-          <FilterDropdown<ProcessorFilter>
-            label={COPY.processor}
-            anyLabel={page.filters.allProcessors}
-            value={processor ?? null}
-            options={PROCESSOR_FILTER_VALUES.map((value) => ({
-              value,
-              label: PROCESSOR_KIND_LABEL[value],
-              count: processorCounts[value],
-            }))}
-            onChange={onProcessorChange}
-          />
-          <FilterDropdown<ShippingMethod>
-            label={COPY.method}
-            anyLabel={page.filters.allMethods}
-            value={shippingMethod ?? null}
-            options={SHIPPING_METHOD_VALUES.map((value) => ({
-              value,
-              label: SHIPPING_METHOD_LABEL[value],
-              count: methodCounts[value],
-            }))}
-            onChange={onMethodChange}
-            disabledNote={processor ? COPY.methodLocked : undefined}
-          />
-          <FilterDropdown
-            label={COPY.connection}
-            anyLabel={page.filters.allConnections}
-            value={connectionId ?? null}
-            options={connections.map((c) => ({ value: c.id, label: c.name, count: connectionCounts(c.id) }))}
-            onChange={onConnectionChange}
-          />
-          <button
+      <ListToolbar
+        filters={
+          <FilterToggleButton
             ref={filtersRef}
-            type="button"
-            className={['joined-filters__btn', filtersCount > 0 ? 'joined-filters__btn--on' : '']
-              .filter(Boolean)
-              .join(' ')}
-            data-testid="shipments-filter-toggle"
-            aria-haspopup="dialog"
-            aria-expanded={sheetOpen}
+            expanded={sheetOpen}
+            count={filtersCount}
+            label={COPY.filters}
+            shortcut="F"
             title={COPY.filtersTitle}
+            aria-haspopup="dialog"
+            data-testid="shipments-filter-toggle"
             onClick={() => {
               setSheetOpen(true);
             }}
-          >
-            <span aria-hidden="true">{'≡'}</span>
-            {COPY.filters}
-            {filtersCount > 0 ? <span className="button__count">{filtersCount}</span> : null}
-            <span className="button__shortcut" aria-hidden="true">
-              F
-            </span>
-          </button>
-        </FilterGroup>
-        <span className="list-toolbar__spacer" />
-        <span className="text-muted mono tabular list-results" aria-live="polite">
-          {resultCount === null ? null : plural(resultCount, COPY.results, { total: String(resultCount) })}
-        </span>
-        {trailing}
-      </div>
+          />
+        }
+        columns={columns}
+        views={views}
+      />
 
       <ActiveFilterChips
         chips={chips}
@@ -242,11 +205,42 @@ export function ShipmentsFilterBar(props: ShipmentsFilterBarProps): ReactElement
         }
       >
         <div className="filter-sections">
+          <RadioFilterSection<ProcessorFilter>
+            title={COPY.processor}
+            anyLabel={page.filters.allProcessors}
+            value={processor ?? null}
+            options={PROCESSOR_FILTER_VALUES.map((value) => ({
+              value,
+              label: PROCESSOR_KIND_LABEL[value],
+              count: processorCounts[value],
+            }))}
+            onChange={onProcessorChange}
+            defaultOpen
+          />
+          <RadioFilterSection<ShippingMethod>
+            title={COPY.method}
+            anyLabel={page.filters.allMethods}
+            value={shippingMethod ?? null}
+            options={SHIPPING_METHOD_VALUES.map((value) => ({
+              value,
+              label: SHIPPING_METHOD_LABEL[value],
+              count: methodCounts[value],
+            }))}
+            onChange={onMethodChange}
+            disabledNote={processor ? COPY.methodLocked : undefined}
+          />
+          <RadioFilterSection
+            title={COPY.connection}
+            anyLabel={page.filters.allConnections}
+            value={connectionId ?? null}
+            options={connections.map((c) => ({ value: c.id, label: c.name, count: connectionCounts(c.id) }))}
+            onChange={onConnectionChange}
+          />
           <FilterSection
             title={COPY.groups.tracking}
             summary={trackingSummary || COPY.sectionAny}
             active={trackingSummary !== ''}
-            defaultOpen
+            defaultOpen={trackingSummary !== ''}
           >
             <FilterChecks role="radiogroup" aria-label={COPY.groups.tracking}>
               <FilterCheck

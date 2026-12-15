@@ -58,6 +58,7 @@ import {
   ROUTING_SEED_ORDER_IDS,
   AWAITING_SUBMISSION_AGE_DAYS,
 } from '../../src/support/sales-document-routing-seed';
+import { closeListFilters, filterSection, openListFilters } from '../../src/support/list-filters';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -448,7 +449,9 @@ test.describe('sales documents: routing full path (#3196)', () => {
 
     // Narrow through the page's OWN filter control rather than by URL, so the
     // hook the mockup declares for it is exercised as an operator would.
-    await page.getByTestId('invoices-filter-regulatory').selectOption('pending-submission');
+    const regulatory = await filterSection(await openListFilters(page), 'Regulatory status');
+    await regulatory.getByRole('radio', { name: 'Awaiting submission' }).check();
+    await closeListFilters(page);
     await expect(page.getByTestId('invoices-table')).toBeVisible();
 
     // `sales-document-status-waiting` is emitted ONLY for `pending-submission`,
@@ -512,7 +515,9 @@ test.describe('sales documents: routing full path (#3196)', () => {
     await page.goto('/invoices');
     await expect(page.getByTestId('invoices-table')).toBeVisible({ timeout: 30_000 });
 
-    await page.getByTestId('invoices-filter-tax-id').selectOption('with');
+    const taxId = await filterSection(await openListFilters(page), 'Buyer tax ID');
+    await taxId.getByRole('radio', { name: 'With tax ID' }).check();
+    await closeListFilters(page);
     await expect(page.getByTestId('invoices-table')).toBeVisible();
 
     // #3188: the value is FROZEN at issue, so this states what the document

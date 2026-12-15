@@ -35,15 +35,23 @@ export type {
 export type { ShipmentCancellationResult } from './domain/types/shipment-cancellation.types';
 export { ShipmentDirectionValues } from './domain/types/shipment-direction.types';
 export type { ShipmentDirection } from './domain/types/shipment-direction.types';
-
-// #3365 review - the per-connection opt-in for notifying the marketplace when a
-// label is bought. Exported so the API's connection-config validator and the FE
-// form can both name the key rather than spelling the string twice.
 export {
-  NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY,
+  ShipmentLabelReasonValues,
+  isShipmentLabelReason,
+  relaysToParticipants,
+  countsForOrder,
+} from './domain/types/shipment-label-reason.types';
+export type { ShipmentLabelReason } from './domain/types/shipment-label-reason.types';
+
+// #4465 - the per-shop moment a sales channel is told the parcel shipped.
+// Exported so the API and other contexts name the key rather than spelling it.
+export {
   SHIPPING_CONFIG_KEY,
-  readNotifyOnLabelPurchase,
+  TRACKING_NOTICE_MOMENT_CONFIG_KEY,
+  TrackingNoticeMomentValues,
+  readTrackingNoticeMoment,
 } from './domain/types/dispatch-notification.types';
+export type { TrackingNoticeMoment } from './domain/types/dispatch-notification.types';
 // #2073 — the waybill-relay failure vocabulary and its two pure rules. The
 // threshold constants are deliberately NOT exported: only
 // `resolveWaybillRelayAlertThreshold` may produce the number a caller compares
@@ -214,6 +222,12 @@ export { LabelNotReadyException } from './domain/exceptions/label-not-ready.exce
 export { DispatchProtocolNotSupportedException } from './domain/exceptions/dispatch-protocol-not-supported.exception';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
 export { ShipmentDispatchContendedException } from './domain/exceptions/shipment-dispatch-contended.exception';
+export {
+  AdditionalLabelRefusedException,
+  AdditionalLabelRefusalValues,
+} from './domain/exceptions/additional-label-refused.exception';
+export type { AdditionalLabelRefusal } from './domain/exceptions/additional-label-refused.exception';
+export { ReplacementCancelFailedException } from './domain/exceptions/replacement-cancel-failed.exception';
 
 // Application — dispatch seam (#835). Interface + types only; the service
 // class is injected via SHIPMENT_DISPATCH_SERVICE_TOKEN (exported above via
@@ -221,6 +235,7 @@ export { ShipmentDispatchContendedException } from './domain/exceptions/shipment
 export type { IShipmentDispatchService } from './application/interfaces/shipment-dispatch.service.interface';
 export type {
   ShipmentDispatchInput,
+  AdditionalLabelRequest,
   ShipmentDispatchResult,
 } from './application/types/shipment-dispatch.types';
 

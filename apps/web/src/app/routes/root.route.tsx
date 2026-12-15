@@ -65,6 +65,7 @@ import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
 import { whoDecidesRoute } from './who-decides.route';
 import { whatsNewRoute } from './whats-new.route';
+import { helpRoute } from './help.route';
 import { settingsRoute } from './settings.route';
 import { shipmentsRoute } from './shipments.route';
 import { usersRoute } from './users.route';
@@ -125,6 +126,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     packingRulesRoute,
     whoDecidesRoute,
     whatsNewRoute,
+    helpRoute,
     promptTemplatesListRoute,
     promptTemplateDetailRoute,
     promptTemplatesLegacyListRedirectRoute,

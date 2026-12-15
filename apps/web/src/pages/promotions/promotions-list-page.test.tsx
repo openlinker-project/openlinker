@@ -65,21 +65,37 @@ function mount(route = '/promotions', over: Record<string, unknown> = {}) {
 afterEach(cleanup);
 
 describe('PromotionsListPage', () => {
-  it('should list every promotion in check order with counts on the status tabs', async () => {
+  it('should list every promotion in check order with counts on the built-in views (#4565)', async () => {
     mount();
 
     expect(await screen.findByTestId('promotion-row-a')).toBeInTheDocument();
-    const tabs = screen.getByRole('tablist', { name: 'Promotion state' });
-    expect(within(tabs).getByRole('tab', { name: /All\s*3/ })).toBeInTheDocument();
-    expect(within(tabs).getByRole('tab', { name: /Paused\s*1/ })).toBeInTheDocument();
-    expect(within(tabs).getByRole('tab', { name: /Drafts\s*1/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
+    const menu = await screen.findByRole('dialog', { name: 'Views' });
+    expect(within(menu).getByRole('button', { name: 'All, 3' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Paused, 1' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Drafts, 1' })).toBeInTheDocument();
   });
 
-  it('should narrow the list to a tab named in the address', async () => {
+  it('should narrow the list to an old status tab link and show it as the matching view', async () => {
     mount('/promotions?tab=paused');
 
     expect(await screen.findByTestId('promotion-row-b')).toBeInTheDocument();
     expect(screen.queryByTestId('promotion-row-a')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
+    const menu = await screen.findByRole('dialog', { name: 'Views' });
+    expect(within(menu).getByRole('button', { name: 'Paused, 1' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('should switch to a built-in view from the Views menu', async () => {
+    mount();
+
+    await screen.findByTestId('promotion-row-a');
+    fireEvent.click(screen.getByRole('button', { name: /^Views, active:/ }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Views' })).getByRole('button', { name: 'Drafts, 1' }));
+
+    await waitFor(() => expect(screen.queryByTestId('promotion-row-a')).not.toBeInTheDocument());
+    expect(screen.getByTestId('promotion-row-c')).toBeInTheDocument();
   });
 
   it('should ask the server to move a promotion when its arrow is pressed', async () => {
@@ -96,6 +112,19 @@ describe('PromotionsListPage', () => {
 
     await screen.findByTestId('promotion-row-b');
     expect(screen.queryByRole('button', { name: /Move up/ })).not.toBeInTheDocument();
+  });
+
+  it('should keep status, channel and benefit in the Filters panel and the count under the list (#4565)', async () => {
+    mount();
+
+    await screen.findByTestId('promotion-row-a');
+    expect(screen.getByText('3 results')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const status = await screen.findByRole('radiogroup', { name: 'State' });
+    expect(within(status).getByRole('radio', { name: /Paused/ })).toBeInTheDocument();
+    const channel = await screen.findByRole('radiogroup', { name: 'Channel' });
+    expect(within(channel).getByRole('radio', { name: 'Any channel' })).toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Benefit' })).toBeInTheDocument();
   });
 
   it('should show the empty state with a way to start when there are no promotions', async () => {

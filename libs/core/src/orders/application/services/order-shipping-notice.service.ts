@@ -58,7 +58,8 @@ export class OrderShippingNoticeService implements IOrderShippingNoticeService {
 
   async recordResults(
     internalOrderId: string,
-    targets: readonly OrderLifecycleRelayTargetResult[]
+    targets: readonly OrderLifecycleRelayTargetResult[],
+    options?: { withoutTracking?: boolean }
   ): Promise<void> {
     await this.writeAll(
       internalOrderId,
@@ -69,6 +70,7 @@ export class OrderShippingNoticeService implements IOrderShippingNoticeService {
           entry: {
             ...this.entry(state, state === 'rejected' ? target.detail : undefined),
             ...(state === 'ok' && target.warning ? { warning: target.warning } : {}),
+            ...(state === 'ok' && options?.withoutTracking ? { withoutTracking: true as const } : {}),
           },
         };
       })

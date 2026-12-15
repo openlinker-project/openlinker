@@ -15,6 +15,7 @@ import { definePlugin } from '../define-plugin';
 import { getShoperMessages, shoperMessages } from './messages';
 import { ShoperConnectionActions } from './components/shoper-connection-actions';
 import { ShoperCredentialsPanel } from './components/shoper-credentials-panel';
+import { ShoperShippingNoticeEffect } from './components/shoper-shipping-notice-effect';
 import {
   ShoperStructuredSection,
   ShoperWebhooksBadge,
@@ -56,5 +57,7 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
     connectionConfig: shoperConnectionConfig,
     ConnectionActions: ShoperConnectionActions,
     CredentialsPanel: ShoperCredentialsPanel,
+    // The status a posted parcel moves the order to (#4465).
+    shippingNoticeEffect: ShoperShippingNoticeEffect,
   },
 });

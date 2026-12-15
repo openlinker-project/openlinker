@@ -1056,8 +1056,8 @@ export function BundleForm({
         >
           <p>{copy.form.viewOnlyCreateBody}</p>
           <p>
-            <Link className="button button--secondary button--sm" to="/products?bundles=only">
-              {copy.form.backToProducts}
+            <Link className="button button--secondary button--sm" to="/products/bundles">
+              {copy.form.backToBundles}
             </Link>
           </p>
         </Alert>
@@ -1117,9 +1117,9 @@ export function BundleForm({
         <div className="page-section pm-reveal">
           <header className="page-header page-header--split">
             <div className="page-header__content">
-              <Link to="/products?bundles=only" className="pm-back">
+              <Link to="/products/bundles" className="pm-back">
                 <span aria-hidden="true">‹</span>
-                {copy.form.backToProducts}
+                {copy.form.backToBundles}
               </Link>
               <p className="eyebrow">{editing ? copy.form.editEyebrow : copy.form.eyebrow}</p>
               <h1 className="page-title" data-testid="bundle-form-title">
@@ -1412,7 +1412,7 @@ export function BundleForm({
                 {copy.form.back}
               </Button>
             ) : (
-              <Link className="button button--secondary button--sm" to="/products?bundles=only">
+              <Link className="button button--secondary button--sm" to="/products/bundles">
                 {copy.form.cancel}
               </Link>
             )}

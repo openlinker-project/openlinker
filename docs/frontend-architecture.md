@@ -436,7 +436,7 @@ Until those conditions are met, prefer Query, URL, form state, or local componen
 
 ## Saved list views (#4241)
 
-Named, restorable arrangements of a list page: filter query, sort, visible columns and the field order inside stacked columns. Feature: `features/saved-views` (public barrel `index.ts`); backend in `libs/core/src/saved-views` and `apps/api/src/saved-views` (see `docs/architecture-overview.md` § 32). Design of record: `docs/plans/mockups/saved-views/`.
+Named, restorable arrangements of a list page: filter query and sort. Feature: `features/saved-views` (public barrel `index.ts`); backend in `libs/core/src/saved-views` and `apps/api/src/saved-views` (see `docs/architecture-overview.md` § 32). Design of record: `docs/plans/mockups/saved-views/`.
 
 ### State ownership
 
@@ -445,7 +445,10 @@ Named, restorable arrangements of a list page: filter query, sort, visible colum
 | The list as it is now (filters, sort, view id) | the URL |
 | Named views (personal, shared, per-user default) | TanStack Query (`/saved-views`) |
 | Pinned tabs, and column drafts of a list with built-in views only | `localStorage` (`ol.saved-views.pinned.<pageKey>`, `ol.saved-views.<pageKey>.draft.v1`), every access guarded |
+| The column layout (which fields show, in which columns, in what order) | `localStorage`, per person, list and view (`ol.saved-views.layout.<userId>.<pageKey>.<viewId>`), every access guarded |
 | Search text, page, density, theme | never part of a view and never stored with one |
+
+**A view carries filters and sort; its columns are only a suggestion (#4557).** The stored definition still has `columns` and `parts`, but they are fixed when the view is created and nothing in the UI edits them afterwards: the Columns panel changes the person's own layout, which overrides the view's suggestion for that person only. A shared view therefore cannot push a column layout onto anyone, and the save dialog says so instead of counting columns. Choosing the suggested layout again clears the personal one, so it follows the view once more.
 
 System views are code (the registry), never rows. A view applies by writing its query into the address, so a link always reproduces what is on screen. A deep link (a view param or any filter) wins over the default view; the default chain (own default, workspace default, first built-in view) applies only to a bare address.
 

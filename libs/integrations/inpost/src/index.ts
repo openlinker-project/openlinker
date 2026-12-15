@@ -12,6 +12,7 @@
 // Domain exceptions
 export { InpostConfigException } from './domain/exceptions/inpost-config.exception';
 export { InpostUnauthorizedException } from './domain/exceptions/inpost-unauthorized.exception';
+export { InpostForbiddenException } from './domain/exceptions/inpost-forbidden.exception';
 export { InpostNetworkException } from './domain/exceptions/inpost-network.exception';
 export { InpostAmbiguousWriteException } from './domain/exceptions/inpost-ambiguous-write.exception';
 // Validation / paczkomat-unavailable rejections now throw the shared

@@ -15,6 +15,8 @@ import { CatalogTrustPanel } from '../../features/connections/components/catalog
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
+import { MissingPermissionBanner } from '../../features/connections/components/missing-permission-banner';
+import { useRecentMissingPermission } from '../../features/connections/hooks/use-recent-missing-permission';
 import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
@@ -69,7 +71,7 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { describeConnectionStatus, OMS_PLATFORM_TYPE } from '../oms/oms-connection';
-import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
+import { PageGuide } from '../../shared/ui/guide-drawer';
 import {
   GiftsOnDocumentsPanel,
   useGiftDocumentsGuide,
@@ -493,11 +495,15 @@ export function ConnectionDetailPage(): ReactElement {
   const connection = connectionQuery.data;
   // Same query the health panel and the summary read, so the dot costs no request.
   const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
-  const healthAttention = (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
-  const giftTabCopy = useMessages('gift-documents').settings;
+  // A job refused for a named permission also flags the connection (#4459). The
+  // banner and badge sit above the tabs, so this one read serves every tab and
+  // shares its cache with the Health tab; it waits for the connection and skips OMS.
+  const missingPermission = useRecentMissingPermission(connection && !isOms ? connectionId : undefined);
+  const healthAttention =
+    (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true || missingPermission !== null;
   const supportsGifts = connection?.enabledCapabilities.includes('OrderSource') === true;
   const isCarrier = connection?.enabledCapabilities.includes(CARRIER_CAPABILITY) ?? false;
   const isOrderSource = connection?.enabledCapabilities.includes(ORDER_SOURCE_CAPABILITY) ?? false;
@@ -526,6 +532,11 @@ export function ConnectionDetailPage(): ReactElement {
           <span className="connection-title">
             <span>{connection.name}</span>
             <ConnectionStatusBadge connection={connection} />
+            {missingPermission ? (
+              <StatusBadge tone="warning" withDot>
+                {copy.missingPermissionBanner.badge}
+              </StatusBadge>
+            ) : null}
           </span>
         ) : (
           interpolate(copy.fallbackTitle, { id: connectionId })
@@ -642,6 +653,13 @@ export function ConnectionDetailPage(): ReactElement {
       {connection ? <ArchivedBanner connection={connection} /> : null}
       {connection && isCarrier && !isOms && justCreated ? (
         <CarrierCreatedNotice connection={connection} />
+      ) : null}
+      {connection && !isOms ? (
+        <MissingPermissionBanner
+          missing={missingPermission}
+          platformName={resolvePlatformLabel(platforms, connection)}
+          onCheck={() => handleTabChange('actions')}
+        />
       ) : null}
       {connection && !isOms ? (
         <ConnectionSyncSummary connection={connection} onOpenActions={() => handleTabChange('actions')} />
@@ -840,9 +858,6 @@ export function ConnectionDetailPage(): ReactElement {
                 sections={guideCopy.sections}
                 defaultOpen={guideCopy.defaultOpen}
               >
-                <div className="gift-tab-actions">
-                  <GuideButton label={giftTabCopy.guideButton} />
-                </div>
                 <GiftsOnDocumentsPanel
                   connectionId={connection.id}
                   overridingGifts={overridingGiftsFor(promotions.data, connection.id)}

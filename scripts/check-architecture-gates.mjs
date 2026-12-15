@@ -162,8 +162,8 @@ const KNOWN_CONFIG_KNOBS = new Map([
   [
     'libs/core/src/shipping/domain/types/dispatch-notification.types.ts',
     {
-      helper: 'readNotifyOnLabelPurchase',
-      key: 'config.shipping.notifyMarketplaceOnLabelPurchase',
+      helper: 'readTrackingNoticeMoment',
+      key: 'config.shipping.trackingNoticeMoment',
     },
   ],
   [

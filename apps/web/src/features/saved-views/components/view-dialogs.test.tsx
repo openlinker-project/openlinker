@@ -14,7 +14,7 @@ function props(overrides: Partial<ViewDialogsProps> = {}): ViewDialogsProps {
     views: [existing],
     isAdmin: false,
     pageTitle: 'Orders',
-    summary: { filters: ['Stage: Sync failed'], sortLabel: 'Created, newest', columnCount: 5 },
+    summary: { filters: ['Stage: Sync failed'], sortLabel: 'Created, newest' },
     activeHasUnsavedChanges: false,
     activeId: 'all',
     onClose: vi.fn(),
@@ -30,7 +30,12 @@ describe('ViewDialogs', () => {
     renderWithProviders(<ViewDialogs {...props()} />);
     expect(await screen.findByText('Stage: Sync failed')).toBeInTheDocument();
     expect(screen.getByText('Sort: Created, newest')).toBeInTheDocument();
-    expect(screen.getByText('5 columns')).toBeInTheDocument();
+  });
+
+  it('should say the column layout is personal and not saved with a shared view', async () => {
+    renderWithProviders(<ViewDialogs {...props({ isAdmin: true })} />);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Everyone' }));
+    expect(screen.getByText(/The column layout is personal and is not saved with the view/)).toBeInTheDocument();
   });
 
   it('should require a name', async () => {

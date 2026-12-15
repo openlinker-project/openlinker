@@ -53,8 +53,7 @@ const READERS = ['admin', 'operator', 'viewer'] as const;
  * contributions in.
  *
  * Not here on purpose: `/whats-new` (it lives under the bell in the top bar,
- * #4148), and `/products/bundles` and `/help`, which get one entry each once
- * their routes exist.
+ * #4148).
  */
 export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
   {
@@ -149,6 +148,7 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
         children: [
           { to: '/products', page: 'products', index: true },
           { to: '/products/cost-prices', page: 'costPrices', requiresRole: READERS },
+          { to: '/products/bundles', page: 'bundles' },
         ],
       },
       { to: '/listings', page: 'listings', icon: 'offers', countKey: 'listings' },
@@ -238,6 +238,7 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
           { to: '/ai/provider-settings', page: 'providerSettings', adminArea: true },
         ],
       },
+      { to: '/help', page: 'help', icon: 'help' },
     ],
   },
 ];

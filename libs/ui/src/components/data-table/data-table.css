@@ -32,6 +32,12 @@
   outline: none;
   box-shadow: var(--shadow-focus);
 }
+/* Space for the resting footer rail, so it sits below the last row instead of
+   over it. The height is measured in data-table.tsx; a self-hidden footer
+   (aria-hidden, e.g. BulkActionBar at count 0) reserves nothing. */
+.data-table__wrap:has(> .data-table__footer-rail > :not([aria-hidden='true'])) {
+  padding-bottom: var(--data-table-footer-rail-reserve, 0px);
+}
 .data-table__footer-rail {
   position: fixed;
   z-index: 30;

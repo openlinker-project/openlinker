@@ -278,11 +278,10 @@
       "all": "Wszystko",
       "allSources": "Wszystkie źródła",
       "attributed": "Powiązane z zamówieniem",
-      "bucketGroupLabel": "Filtruj według powiązania",
+      "bucketSection": "Powiązanie z zamówieniem",
       "clear": "Wyczyść filtry",
       "orphan": "Niepowiązane",
-      "sourceLabel": "Filtruj według połączenia źródłowego",
-      "withCount": "{label} ({count})"
+      "sourceSection": "Źródło"
     },
     "orphan": {
       "badge": "Niepowiązany",

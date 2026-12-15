@@ -227,18 +227,6 @@
   font-weight: 500;
   color: var(--text-primary);
 }
-.connection-chip--name-first .connection-chip__env,
-.connection-chip--static .connection-chip__env {
-  flex: none;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-inner);
-  background: color-mix(in oklab, var(--chip-hue) 14%, transparent);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 .connection-chip--name-first .connection-chip__reveal .connection-chip__name {
   font-family: var(--font-mono);
   font-size: 0.6875rem;

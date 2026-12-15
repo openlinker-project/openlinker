@@ -174,10 +174,14 @@ const lazyRoutes = collectLazyRoutes([
  * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
  * a connection's batches, gifts), from 96 to 102.
  *
+ * #4563 adds the Help page (`help`), from 102 to 103.
+ *
+ * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
+ *
  * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
- * the lazy analytics route, from 102 to 103.
+ * the lazy analytics route, from 104 to 105.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 103;
+const EXPECTED_LAZY_ROUTE_COUNT = 105;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

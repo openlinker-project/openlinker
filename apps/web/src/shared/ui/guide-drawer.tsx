@@ -18,6 +18,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -64,6 +65,15 @@ export interface GuideContent {
 type OpenGuide = (entryId?: string | null) => void;
 
 const GuideContext = createContext<OpenGuide | null>(null);
+
+// A page that mounts several guides at once (the Help page) turns the `?`
+// shortcut off, or one key press would open every guide on the page.
+const GuideShortcutContext = createContext(true);
+
+/** Disables the `?` shortcut for every `GuideProvider` inside it; Escape still closes. */
+export function GuideShortcutOff({ children }: { children: ReactNode }): ReactElement {
+  return <GuideShortcutContext.Provider value={false}>{children}</GuideShortcutContext.Provider>;
+}
 
 /** Opens the guide, optionally at an entry. `null` outside a `GuideProvider`. */
 export function useGuide(): OpenGuide | null {
@@ -128,6 +138,8 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const dragStart = useRef<{ y: number; t: number } | null>(null);
+  const shortcutOn = useContext(GuideShortcutContext);
+  const titleId = useId();
 
   const openGuide = useCallback<OpenGuide>(
     (entryId) => {
@@ -151,7 +163,7 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === '?' && !isTyping(event.target) && !event.metaKey && !event.ctrlKey) {
+      if (shortcutOn && event.key === '?' && !isTyping(event.target) && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         openGuide(null);
       }
@@ -161,7 +173,7 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
     return () => {
       document.removeEventListener('keydown', onKey);
     };
-  }, [openGuide, close]);
+  }, [openGuide, close, shortcutOn]);
 
   // The page behind is inert while the drawer is open; focus moves in and back out.
   useEffect(() => {
@@ -240,7 +252,7 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
             data-open={open ? 'true' : 'false'}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="pm-guide-title"
+            aria-labelledby={titleId}
             aria-hidden={open ? undefined : 'true'}
           >
             <div
@@ -273,7 +285,7 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
                   {content.closeLabel}
                 </button>
               </div>
-              <h2 className="pm-guide__title" id="pm-guide-title">
+              <h2 className="pm-guide__title" id={titleId}>
                 {content.title}
               </h2>
               <p className="pm-guide__lede">{content.lede}</p>

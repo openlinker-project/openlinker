@@ -340,6 +340,25 @@ describe('AppShell', () => {
     expect(within(primary).queryByText('Integrations')).toBeNull();
   });
 
+  it('should mark Bundles, not Products, active on a bundles page (#4559)', () => {
+    renderShell({ pathname: '/products/bundles/new' });
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    const bundles = within(primary).getByText('Bundles').closest('a');
+    const products = within(primary).getByText('Products').closest('a');
+    expect(bundles).toHaveAttribute('href', '/products/bundles');
+    expect(bundles).toHaveClass('shell-nav__link--active');
+    expect(products).toHaveAttribute('href', '/products');
+    expect(products).not.toHaveClass('shell-nav__link--active');
+    expect(products).not.toHaveAttribute('aria-current');
+  });
+
+  it('should keep Products active on a product page (#4559)', () => {
+    renderShell({ pathname: '/products/p-1' });
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(primary).getByText('Products').closest('a')).toHaveClass('shell-nav__link--active');
+    expect(within(primary).getByText('Bundles').closest('a')).not.toHaveClass('shell-nav__link--active');
+  });
+
   it('does not render any "Live" pill on live nav items', () => {
     renderShell({ pathname: '/' });
     const primary = screen.getByRole('navigation', { name: 'Primary' });

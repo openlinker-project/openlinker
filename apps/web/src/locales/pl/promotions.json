@@ -21,6 +21,7 @@
     "channels": "Kanały",
     "order": "Kolejność",
     "promotion": "Promocja",
+    "promotionFields": "Nazwa i warunek",
     "state": "Stan",
     "usage": "Wykorzystanie"
   },
@@ -251,7 +252,6 @@
     "deleteFailed": "Nie udało się usunąć promocji.",
     "description": "Zasady, według których OpenLinker dodaje korzyść do zamówienia w każdym kanale. Na razie możesz dodawać gratisy.",
     "eyebrow": "Operacje",
-    "guideButton": "Jak działają promocje",
     "loadFailed": "Nie udało się wczytać promocji",
     "loading": "Wczytuję promocje",
     "readOnly": "Możesz oglądać promocje, ale ich nie zmieniać.",
@@ -494,7 +494,6 @@
   "tabs": {
     "active": "Aktywne",
     "all": "Wszystkie",
-    "aria": "Stan promocji",
     "draft": "Szkice",
     "ended": "Zakończone",
     "paused": "Wstrzymane",
@@ -550,18 +549,19 @@
   "toolbar": {
     "anyBenefit": "Każda korzyść",
     "anyChannel": "Każdy kanał",
+    "anyStatus": "Każdy stan",
     "benefit": "Korzyść",
     "benefitGift": "Gratis",
     "channel": "Kanał",
     "checkedInOrder": "Sprawdzane od góry do dołu",
     "clear": "Wyczyść filtr",
-    "filtersAria": "Filtry",
     "results": {
       "few": "{n} wyniki",
       "many": "{n} wyników",
       "one": "{n} wynik",
       "other": "{n} wyniku"
     },
-    "search": "Szukaj promocji"
+    "search": "Szukaj promocji",
+    "status": "Stan"
   }
 }

@@ -88,12 +88,13 @@ describe('buildNavGroups', () => {
       expect(shape).toEqual([
         ['Start', 'Analytics > Analytics, Gift cost', 'Automations > Automations, Run history'],
         ['Orders > Orders, Failed, At risk', 'Returns', 'Customers', 'Sales documents'],
-        ['Products > Products, Cost prices', 'Listings', 'Promotions'],
+        ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments', 'Stock movements'],
         [
           'Connections > Connections, Available integrations, System health',
           'Diagnostics > Background jobs, Webhooks, Sync progress, Duplicate stock',
           'Settings > Settings, Users, MCP tokens, Prompt templates, Provider settings',
+          'Help',
         ],
       ]);
     });
@@ -329,6 +330,7 @@ describe('buildNavGroups', () => {
       expect(openTitles(PACKER)).toEqual([
         'Returns',
         'Products',
+        'Bundles',
         'Listings',
         'Pack bench',
         'Shipments',
@@ -338,6 +340,7 @@ describe('buildNavGroups', () => {
         'Webhooks',
         'Sync progress',
         'Settings',
+        'Help',
       ]);
     });
 

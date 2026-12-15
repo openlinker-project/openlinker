@@ -79,4 +79,105 @@ describe('AllegroConnectionTesterAdapter', () => {
 
     expect(http.forConnection).toHaveBeenCalledWith(connection, defaultRateLimit);
   });
+
+  describe('permission check (#4459)', () => {
+    const jwt = (scope: unknown): string =>
+      `h.${Buffer.from(JSON.stringify({ user_name: 'u', scope })).toString('base64url')}.sig`;
+    const resolverFor = (accessToken: string): CredentialsResolverPort =>
+      ({ get: jest.fn().mockResolvedValue({ accessToken }) }) as unknown as CredentialsResolverPort;
+    const connectionWith = (capabilities: string[]): Connection =>
+      new Connection(
+        'c1',
+        'allegro',
+        'X',
+        'active',
+        { environment: 'sandbox' },
+        'db:ref',
+        new Date(),
+        new Date(),
+        undefined,
+        capabilities
+      );
+
+    beforeEach(() => {
+      jest
+        .spyOn(client.AllegroHttpClient.prototype, 'get')
+        .mockResolvedValue({ status: 200, body: {}, headers: {} } as never);
+    });
+
+    it('should succeed with an empty report when the token carries every needed scope', async () => {
+      const token = jwt([
+        'allegro:api:profile:read',
+        'allegro:api:sale:offers:read',
+        'allegro:api:sale:offers:write',
+        'allegro:api:sale:settings:read',
+      ]);
+
+      const result = await tester.test(connectionWith(['OfferManager']), resolverFor(token));
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({ missing: [], optional: [], unchecked: [] });
+    });
+
+    it('should fail with missing-permissions naming each absent scope when the token lacks them', async () => {
+      const token = jwt(['allegro:api:profile:read', 'allegro:api:orders:read']);
+
+      const result = await tester.test(
+        connectionWith(['OrderSource', 'ShippingProviderManager']),
+        resolverFor(token)
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.outcome).toBe('missing-permissions');
+      expect(result.permissions?.missing.map((m) => m.code)).toEqual([
+        'allegro:api:orders:write',
+        'allegro:api:sale:settings:read',
+        'allegro:api:shipments:read',
+        'allegro:api:shipments:write',
+      ]);
+      expect(result.permissions?.optional.map((m) => m.code)).toEqual([
+        'allegro:api:payments:read',
+      ]);
+      expect(result.message).toContain('reconnect');
+    });
+
+    it('should not require offer scopes when OfferManager is not enabled', async () => {
+      const token = jwt([
+        'allegro:api:profile:read',
+        'allegro:api:shipments:read',
+        'allegro:api:shipments:write',
+      ]);
+
+      const result = await tester.test(
+        connectionWith(['ShippingProviderManager']),
+        resolverFor(token)
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.permissions?.missing).toEqual([]);
+    });
+
+    it('should list key-permissions as unchecked when the token has no readable scope claim', async () => {
+      const result = await tester.test(connectionWith(['OfferManager']), resolverFor('opaque'));
+
+      expect(result.success).toBe(true);
+      expect(result.permissions).toEqual({
+        missing: [],
+        optional: [],
+        unchecked: [{ kind: 'key-permissions' }],
+      });
+    });
+
+    it('should keep the unauthorized result unchanged when /me rejects the token', async () => {
+      jest
+        .spyOn(client.AllegroHttpClient.prototype, 'get')
+        .mockRejectedValue(Object.assign(new Error('Unauthorized'), { statusCode: 401 }));
+
+      const result = await tester.test(connectionWith(['OfferManager']), resolverFor(jwt([])));
+
+      expect(result.success).toBe(false);
+      expect(result.status).toBe(401);
+      expect(result.permissions).toBeUndefined();
+    });
+  });
 });

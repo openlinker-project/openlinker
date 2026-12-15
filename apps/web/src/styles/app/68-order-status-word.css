@@ -1,0 +1,12 @@
+/* Orders list status word and its details popover (#4562). */
+.order-status-word { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-pill); max-width: 100%; }
+.order-status-word:focus-visible { box-shadow: var(--shadow-focus); }
+.order-status-word__caret { width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 4px solid var(--text-secondary); opacity: .7; flex: none; }
+.order-status-word:hover .order-status-word__caret { opacity: 1; }
+.order-status-pop { display: grid; gap: 8px; padding: 14px; width: 300px; }
+.order-status-pop__title { font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
+.order-status-pop__badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* The reason is the whole point of opening the popover: it wraps, never ellipsizes. */
+.order-status-pop .orders-status-reason { display: block; flex-basis: 100%; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 0.75rem; line-height: 1.4; }
+.order-status-pop__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.order-status-pop__hint { font-size: 0.75rem; line-height: 1.4; color: var(--text-secondary); }

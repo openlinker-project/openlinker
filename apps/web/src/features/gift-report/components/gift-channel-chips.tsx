@@ -7,7 +7,6 @@ import type { ReactElement } from 'react';
 import { usePlatforms } from '../../../shared/plugins';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
 } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
@@ -30,7 +29,6 @@ export function GiftChannelChips({ ids }: { ids: readonly string[] }): ReactElem
               platformType: connection?.platformType,
               label: connection ? resolvePlatformLabel(platforms, connection.platformType) : null,
               shortLabel: connection ? resolvePlatformShortLabel(platforms, connection.platformType) : null,
-              environment: readConnectionEnvironment(connection?.config),
             }}
           />
         );

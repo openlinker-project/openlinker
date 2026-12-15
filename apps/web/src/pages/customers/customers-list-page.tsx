@@ -30,7 +30,8 @@
  */
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, Input, ListPagination, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
+import { Button, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, ListPagination, ListToolbar, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, ListSearch, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import {
@@ -282,28 +283,31 @@ export function CustomersListPage(): ReactElement {
   const filtersActive = Boolean(debouncedSearch || debouncedConnectionId);
 
   return (
-    <PageLayout
-      eyebrow={copy.eyebrow}
-      title={copy.title}
-      description={copy.description}
-    >
-      <ViewsBar {...view.viewsBar} />
-
-      <div className="toolbar toolbar--compact">
-        <Input
-          aria-label={copy.filters.searchLabel}
-          placeholder={copy.filters.searchPlaceholder}
-          value={searchInput}
-          onChange={(e) => { handleFilterChange('search', e.target.value); }}
-        />
-        <Input
-          aria-label={copy.filters.connectionLabel}
-          placeholder={copy.filters.connectionPlaceholder}
-          value={connectionIdInput}
-          onChange={(e) => { handleFilterChange('lastSourceConnectionId', e.target.value); }}
-        />
-        <ColumnsPanel {...view.columnsPanel} />
-      </div>
+    <PageLayout eyebrow={copy.eyebrow} title={copy.title}>
+      <ListToolbar
+        search={
+          <ListSearch
+            label={copy.filters.searchLabel}
+            placeholder={copy.filters.searchPlaceholder}
+            value={searchInput}
+            onChange={(value) => { handleFilterChange('search', value); }}
+          />
+        }
+        filters={
+          <ListFilters activeCount={connectionIdInput ? 1 : 0} onClearAll={clearFilters}>
+            <RadioFilterSection
+              title={copy.filters.connection}
+              anyLabel={copy.filters.anyConnection}
+              value={connectionIdInput || null}
+              options={(connectionsQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => { handleFilterChange('lastSourceConnectionId', value ?? ''); }}
+              defaultOpen
+            />
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">

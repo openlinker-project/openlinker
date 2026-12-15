@@ -11,7 +11,7 @@
  * The client owns the OAuth token cache and the single-in-flight-token collapse;
  * the vendor rate-limits `/auth/token` per IP. Two clients per connection would
  * mean two cold token caches racing the same endpoint, for no gain - the scope
- * set (`document_create printer_get ecommerce`) already covers both lanes, so
+ * set (`document_create ecommerce`) already covers both lanes, so
  * one token authorises everything either adapter does.
  *
  * Deliberately fails LOUD and EARLY on a connection that cannot work at all -

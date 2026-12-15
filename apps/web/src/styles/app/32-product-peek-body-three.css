@@ -859,9 +859,6 @@
   text-transform: none;
   color: var(--text-muted);
 }
-.peek-panel:has(.peek-more) .connection-chip__env {
-  background: var(--bg-surface-muted);
-}
 .peek-panel:has(.peek-more) .order-peek-items__row--open .order-peek-items__title {
   color: var(--text-primary);
 }

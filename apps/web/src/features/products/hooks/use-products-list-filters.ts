@@ -33,7 +33,6 @@ import { DEFAULT_PRODUCT_SORT, DEFAULT_PRODUCT_SORT_DIR, isProductSortField } fr
 
 export const PRODUCTS_SEARCH_DEBOUNCE_MS = 300;
 
-export type ProductBundleView = 'only' | 'exclude';
 export type ProductTaxRateState = 'missing' | 'not-checked' | 'known';
 
 /** Type-guard for the `stock` URL param (widen-then-narrow, orders pattern). */
@@ -66,7 +65,6 @@ export interface UseProductsListFiltersResult {
   unlistedOn: string[] | undefined;
   sourceConnectionId: string | undefined;
   hideFullyStale: boolean;
-  bundleView: ProductBundleView | undefined;
   sortField: ProductListSortField;
   sortDir: ProductListSortDir;
   offset: number;
@@ -75,8 +73,6 @@ export interface UseProductsListFiltersResult {
   /** The query filters: URL state plus the debounced search. */
   filters: ProductFilters;
   anyFilterActive: boolean;
-  /** Every filter except the bundle view, for an empty state that names the bundles tab itself. */
-  otherFilterActive: boolean;
   handleSearchChange: (value: string) => void;
   /** Set/clear one filter param and reset paging. */
   setFilterParam: (key: string, value: string) => void;
@@ -108,15 +104,6 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
   // the master (a "phantom" row, #1689). Default off so an install's
   // existing view is unchanged until the operator asks for it.
   const hideFullyStale = searchParams.get('hideStale') === '1';
-  // #3624 - the "Bundles" view of the same list, URL-synced like every filter here.
-  const rawBundles = searchParams.get('bundles');
-  // `true` is the pre-"Without bundles" spelling of `only`; old links keep working.
-  const bundleView: ProductBundleView | undefined =
-    rawBundles === 'only' || rawBundles === 'true'
-      ? 'only'
-      : rawBundles === 'exclude'
-        ? 'exclude'
-        : undefined;
   const { field: sortField, dir: sortDir } = readSort(searchParams);
   const offset = Number(searchParams.get('offset') ?? '0');
 
@@ -145,7 +132,6 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     unlistedOn,
     connectionId: sourceConnectionId,
     hideFullyStale: hideFullyStale || undefined,
-    bundles: bundleView,
   };
 
   const setFilterParam = useCallback(
@@ -209,17 +195,13 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     [setSearchParams],
   );
 
-  const otherFilterActive = Boolean(
-    debouncedSearch || stock || unlistedOnParam || sourceConnectionId || hideFullyStale || taxRateState,
-  );
   const anyFilterActive = Boolean(
     debouncedSearch ||
       stock ||
       unlistedOnParam ||
       sourceConnectionId ||
       hideFullyStale ||
-      taxRateState ||
-      bundleView !== undefined,
+      taxRateState,
   );
 
   const clearFilters = useCallback(
@@ -232,7 +214,6 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
         next.delete('unlistedOn');
         next.delete('connectionId');
         next.delete('hideStale');
-        next.delete('bundles');
         next.delete('taxRateState');
         next.delete('offset');
         return next;
@@ -248,7 +229,6 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     unlistedOn,
     sourceConnectionId,
     hideFullyStale,
-    bundleView,
     sortField,
     sortDir,
     offset,
@@ -256,7 +236,6 @@ export function useProductsListFilters(): UseProductsListFiltersResult {
     debouncedSearch,
     filters,
     anyFilterActive,
-    otherFilterActive,
     handleSearchChange,
     setFilterParam,
     setOffset,

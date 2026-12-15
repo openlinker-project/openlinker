@@ -36,18 +36,28 @@ describe('ShoperConnectionConfigShapeValidatorAdapter', () => {
     ]);
   });
 
-  it('should validate the writeback ids (parcel shipping, cancelled and in-progress status) like the other defaults', async () => {
+  it('should validate the writeback ids (parcel shipping, cancelled, in-progress and dispatched status) like the other defaults', async () => {
     await expect(
       validator.validate({
         baseUrl: 'xxxxx.shoparena.pl',
-        defaults: { parcelShippingId: 8, cancelledStatusId: '6', inProgressStatusId: null },
+        defaults: {
+          parcelShippingId: 8,
+          cancelledStatusId: '6',
+          inProgressStatusId: null,
+          dispatchedStatusId: '7',
+        },
       }),
     ).resolves.toBeUndefined();
 
     const error = await validator
       .validate({
         baseUrl: 'xxxxx.shoparena.pl',
-        defaults: { parcelShippingId: 'personal', cancelledStatusId: -1, inProgressStatusId: 1.5 },
+        defaults: {
+          parcelShippingId: 'personal',
+          cancelledStatusId: -1,
+          inProgressStatusId: 1.5,
+          dispatchedStatusId: 'sent',
+        },
       })
       .catch((e: unknown) => e);
 
@@ -55,6 +65,7 @@ describe('ShoperConnectionConfigShapeValidatorAdapter', () => {
       'defaults.parcelShippingId',
       'defaults.cancelledStatusId',
       'defaults.inProgressStatusId',
+      'defaults.dispatchedStatusId',
     ]);
   });
 

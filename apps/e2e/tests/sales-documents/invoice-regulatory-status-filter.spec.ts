@@ -1,6 +1,6 @@
 /**
  * Invoices list: the regulatory-status filter + "Awaiting submission" chip
- * (#3194)
+ * (#3194), both in the Filters panel since #4565
  *
  * Before this spec the invoice list's regulatory-status filter and its
  * "Awaiting submission" chip had NO e2e coverage at all: nothing drove the
@@ -24,6 +24,9 @@
  */
 import { test, expect } from '../../src/fixtures/test';
 import { seedInvoiceRegulatoryStatuses } from '../../src/support/invoice-regulatory-status-seed';
+import { closeListFilters, filterSection, openListFilters } from '../../src/support/list-filters';
+
+const REGULATORY = 'Regulatory status';
 
 /** Parses the "Showing X–Y of {total}" pagination footer into `total`. */
 async function readTotal(page: import('@playwright/test').Page): Promise<number> {
@@ -44,31 +47,31 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
     await page.goto('/invoices');
     await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
 
-    const select = page.getByTestId('invoices-filter-regulatory');
-    const values = await select.locator('option').evaluateAll((opts) =>
-      opts.map((o) => (o as HTMLOptionElement).value),
+    // The filter lives in the Filters panel (#4565).
+    const group = await filterSection(await openListFilters(page), REGULATORY);
+    const labels = await group.locator('.filter-check__label').allInnerTexts();
+    // All + the five `RegulatoryStatusValues` a provider can produce:
+    // `not-applicable` (N/A) is the one #3194 reinstated, and `cleared`
+    // (Clearing) stays out because nothing writes it (#3320).
+    expect(labels.sort()).toEqual(
+      ['All regulatory statuses', 'N/A', 'Awaiting submission', 'Submitted', 'Accepted', 'Rejected'].sort(),
     );
-    // '' (All) + the five `RegulatoryStatusValues` a provider can produce:
-    // `not-applicable` is the one #3194 reinstated, and `cleared` stays out
-    // because nothing writes it (#3320).
-    expect(values.sort()).toEqual(
-      ['', 'not-applicable', 'pending-submission', 'submitted', 'accepted', 'rejected'].sort(),
-    );
-    expect(values).not.toContain('cleared');
+    expect(labels).not.toContain('Clearing');
   });
 
   test('selecting a regulatory status narrows the list to that status', async ({ page }) => {
     await page.goto('/invoices');
     await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
 
-    const select = page.getByTestId('invoices-filter-regulatory');
     const unfilteredTotal = await readTotal(page);
 
     for (const [value, label] of [
       ['not-applicable', 'N/A'],
       ['pending-submission', 'Awaiting submission'],
     ] as const) {
-      await select.selectOption(value);
+      const group = await filterSection(await openListFilters(page), REGULATORY);
+      await group.getByRole('radio', { name: label }).check();
+      await closeListFilters(page);
       await expect(page).toHaveURL(new RegExp(`regulatoryStatus=${value}`));
       // The list actually narrowed — never the unfiltered count reappearing
       // under a filter that silently did nothing.
@@ -93,7 +96,9 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
   }) => {
     await page.goto('/invoices?regulatoryStatus=not-applicable');
     await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('invoices-filter-regulatory')).toHaveValue('not-applicable');
+    const group = await filterSection(await openListFilters(page), REGULATORY);
+    await expect(group.getByRole('radio', { name: 'N/A' })).toBeChecked();
+    await closeListFilters(page);
     await expect(page.locator('.data-table tbody tr', { hasText: 'N/A' }).first()).toBeVisible();
   });
 
@@ -103,6 +108,8 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
     await page.goto('/invoices');
     await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
 
+    // The chip sits in the Filters panel as its own section (#4565).
+    const panel = await openListFilters(page);
     const chip = page.getByTestId('invoices-chip-awaiting');
     await expect(chip).toBeVisible({ timeout: 10_000 });
     await expect(chip).toContainText('Awaiting submission');
@@ -117,9 +124,9 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
 
     await chip.click();
     await expect(page).toHaveURL(/regulatoryStatus=pending-submission/);
-    await expect(page.getByTestId('invoices-filter-regulatory')).toHaveValue(
-      'pending-submission',
-    );
+    await expect(
+      (await filterSection(panel, REGULATORY)).getByRole('radio', { name: 'Awaiting submission' }),
+    ).toBeChecked();
 
     // Toggling again clears the filter (same chip, same value — a second
     // affordance for one filter dimension, not a second one).
