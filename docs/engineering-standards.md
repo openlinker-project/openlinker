@@ -1485,27 +1485,6 @@ import { Logger } from '../../../shared/logging';
 - **Short relative for same-context cross-layer**: avoids the `ERR_PACKAGE_PATH_NOT_EXPORTED` runtime trap and keeps intra-context refactors local.
 - **Enforceable**: ESLint guards at `.eslintrc.js` (port files, integration packages, host apps) reject deep aliases at lint time; package.json `exports` reject them at Node runtime.
 
-#### Workspace dependency declarations
-
-The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
-
-Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
-
-All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
-
-**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
-
-#### Host-app `paths` aliases
-
-`apps/api` and `apps/worker` start in development from source, through the `compilerOptions.paths` aliases in their own `tsconfig.json`. A workspace package with no alias resolves to its `dist/`, which does not exist on a clean clone until `pnpm build` runs, so `pnpm start:dev:api` or `pnpm start:dev:worker` fails with `TS2307`. When an app starts to import a new `@openlinker/*` package, add both aliases to that app's `tsconfig.json`:
-
-```json
-"@openlinker/integrations-<name>": ["../../libs/integrations/<name>/src/index.ts"],
-"@openlinker/integrations-<name>/*": ["../../libs/integrations/<name>/src/*"],
-```
-
-**Enforcement.** `scripts/check-app-tsconfig-paths.mjs` (run from `pnpm lint` via `pnpm check:invariants`) fails when a non-test file in an app's `src/` imports an `@openlinker/*` specifier that no alias matches, when an integration alias has no `/*` sibling, or when an alias points at a missing file. It prints the lines to add. The Jest integration harness resolves through `moduleNameMapper` instead; `scripts/check-jest-integration-mappers.mjs` guards that list.
-
 **Sub-barrels** are the narrow exception to "top-level-barrel-only". They exist to expose a host-only seam that would otherwise pollute the contract surface plugins consume. Four families exist today:
 
 - `@openlinker/core/listings/services` — the `ListingsModule` + the 8 `@Injectable` service classes. Kept off the main `@openlinker/core/listings` barrel to prevent runtime circular requires when sibling packages value-import the contract from the main barrel (#337/#359).
@@ -1543,6 +1522,27 @@ import { IdentifierMappingDto } from '../dto/identifier-mapping.dto';
 - Allow relative imports up to `../..`
 - Require aliases for `../../../` or deeper
 - Require aliases for cross-package imports
+
+#### Workspace dependency declarations
+
+The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
+
+Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
+
+All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
+
+**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
+
+#### Host-app `paths` aliases
+
+`apps/api` and `apps/worker` start in development from source, through the `compilerOptions.paths` aliases in their own `tsconfig.json`. A workspace package with no alias resolves to its `dist/`, which does not exist on a clean clone until `pnpm build` runs, so `pnpm start:dev:api` or `pnpm start:dev:worker` fails with `TS2307`. When an app starts to import a new `@openlinker/*` package, add both aliases to that app's `tsconfig.json`:
+
+```json
+"@openlinker/integrations-<name>": ["../../libs/integrations/<name>/src/index.ts"],
+"@openlinker/integrations-<name>/*": ["../../libs/integrations/<name>/src/*"],
+```
+
+**Enforcement.** `scripts/check-app-tsconfig-paths.mjs` (run from `pnpm lint` via `pnpm check:invariants`) fails when a non-test file in an app's `src/` imports an `@openlinker/*` specifier that no alias matches, when an integration alias has no `/*` sibling, or when an alias points at a missing file (or, for a `/*` alias, a missing directory). It prints the lines to add. The Jest integration harness resolves through `moduleNameMapper` instead; `scripts/check-jest-integration-mappers.mjs` guards that list.
 
 ---
 

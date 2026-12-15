@@ -18,11 +18,16 @@
  * non-test `.ts` file under `src/` must match a `paths` key (an exact key, or a
  * `prefix/*` key with the specifier under `prefix/`). Every exact key of an
  * `@openlinker/integrations-*` package must also have its `/*` sibling, and
- * every exact key must point at a file that exists. Failures name the app, the
- * specifier and the lines to add.
+ * every key must point at something that exists (an exact key at a file, a
+ * `/*` key at a directory). Failures name the app, the specifier and the lines
+ * to add.
  *
- * Test files are skipped: Jest resolves through `moduleNameMapper`, which
- * `check-jest-integration-mappers.mjs` guards.
+ * Test files are out of scope. Integration specs resolve through the
+ * `moduleNameMapper` in `test/jest-integration.cjs`, which
+ * `check-jest-integration-mappers.mjs` guards for the packages `plugins.ts`
+ * loads. Unit specs (`jest.config.js`) map only a few packages and resolve the
+ * rest through `dist/`, so `pnpm test` on a clean clone still needs `libs`
+ * built; nothing guards that path yet.
  *
  * Run with `--self-check` to exercise the pure rules on synthetic input.
  */
@@ -31,6 +36,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -68,7 +74,8 @@ function packageOf(spec) {
 /**
  * Pure classifier. `targetExists` is injected so the self-check needs no
  * filesystem. Returns the unaliased specifiers, the integration packages
- * missing their `/*` key, and the exact keys whose target file is absent.
+ * missing their `/*` key, and the keys whose target is absent (for a `/*` key,
+ * the directory in front of the `*`).
  */
 function classify(specifiers, paths, targetExists) {
   const keys = Object.keys(paths);
@@ -78,9 +85,11 @@ function classify(specifiers, paths, targetExists) {
     .filter((k) => !keys.includes(`${k}/*`))
     .sort();
   const brokenTargets = keys
-    .filter((k) => !k.endsWith('/*'))
     .map((k) => ({ key: k, target: (paths[k] ?? [])[0] }))
-    .filter(({ target }) => typeof target !== 'string' || !targetExists(target));
+    .filter(({ key, target }) => {
+      if (typeof target !== 'string') return true;
+      return !targetExists(key.endsWith('/*') ? target.replace(/\*$/, '') : target);
+    });
   return { unaliased, missingWildcard, brokenTargets };
 }
 
@@ -112,7 +121,12 @@ async function main() {
 
   for (const app of APPS) {
     const tsconfigPath = join(repoRoot, app.tsconfig);
-    const compilerOptions = JSON.parse(await readFile(tsconfigPath, 'utf8')).compilerOptions ?? {};
+    // tsconfig is JSONC: comments and trailing commas are legal, so JSON.parse is not enough.
+    const parsed = ts.parseConfigFileTextToJson(tsconfigPath, await readFile(tsconfigPath, 'utf8'));
+    if (parsed.error) {
+      throw new Error(`cannot parse ${app.tsconfig}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, ' ')}`);
+    }
+    const compilerOptions = parsed.config.compilerOptions ?? {};
     const paths = compilerOptions.paths ?? {};
     const baseDir = resolve(dirname(tsconfigPath), compilerOptions.baseUrl ?? '.');
 
@@ -172,7 +186,9 @@ function selfCheck() {
     '@openlinker/integrations-allegro/*': ['../../libs/integrations/allegro/src/*'],
     '@openlinker/integrations-ai': ['../../libs/integrations/ai/src/index.ts'],
     '@openlinker/integrations-erli': ['../../libs/typo/src/index.ts'],
-    '@openlinker/integrations-erli/*': ['../../libs/typo/src/*'],
+    '@openlinker/integrations-erli/*': ['../../libs/integrations/erli/src/*'],
+    '@openlinker/integrations-inpost': ['../../libs/integrations/inpost/src/index.ts'],
+    '@openlinker/integrations-inpost/*': ['../../libs/typo/src/*'],
   };
   const result = classify(specs, paths, (target) => !target.includes('/typo/'));
 
@@ -183,7 +199,9 @@ function selfCheck() {
     ['alias: exact key without /* does not match a subpath', !isAliased('@openlinker/integrations-ai/x', ['@openlinker/integrations-ai'])],
     ['classify: unaliased package reported', result.unaliased.length === 1 && result.unaliased[0] === '@openlinker/integrations-shoper'],
     ['classify: integration without /* reported', result.missingWildcard.length === 1 && result.missingWildcard[0] === '@openlinker/integrations-ai'],
-    ['classify: missing target reported', result.brokenTargets.length === 1 && result.brokenTargets[0].key === '@openlinker/integrations-erli'],
+    ['classify: missing target reported', result.brokenTargets.some((b) => b.key === '@openlinker/integrations-erli')],
+    ['classify: missing /* directory reported', result.brokenTargets.some((b) => b.key === '@openlinker/integrations-inpost/*')],
+    ['classify: /* directory checked without the *', result.brokenTargets.length === 2],
     ['packageOf: strips subpath', packageOf('@openlinker/core/orders/types') === '@openlinker/core'],
     ['suggestion: integration path', suggestedLines('@openlinker/integrations-shoper')[0] === '"@openlinker/integrations-shoper": ["../../libs/integrations/shoper/src/index.ts"],'],
   ];
