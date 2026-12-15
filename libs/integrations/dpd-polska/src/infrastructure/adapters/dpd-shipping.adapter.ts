@@ -3,7 +3,9 @@
  *
  * Implements the core `ShippingProviderManagerPort` plus the
  * `LabelDocumentReader` and `PickupPointFinder` (#963 — DPD Pickup) sub-
- * capabilities against the DPDServices REST API. Thin orchestration only: it
+ * capabilities against the DPDServices REST API, and courier pickup
+ * (`PickupWindowProposer`, `PickupScheduler`, `PickupCanceller`, #831) over
+ * the DPDPackageObjServices SOAP service. Thin orchestration only: it
  * delegates wire translation to `dpd-shipment.mapper` and HTTP/retry/error-
  * mapping to `IDpdHttpClient`.
  *
@@ -19,14 +21,22 @@
  * @module libs/integrations/dpd-polska/src/infrastructure/adapters
  */
 import {
+  type BookPickupInput,
   type DispatchProtocolReader,
   type FindPickupPointsQuery,
   type GenerateLabelCommand,
   type GenerateLabelResult,
   type LabelDocument,
   type LabelDocumentReader,
+  type ListPickupWindowsInput,
+  type PickupBookingSnapshot,
+  type PickupCanceller,
   type PickupPoint,
   type PickupPointFinder,
+  type PickupProviderRef,
+  type PickupScheduler,
+  type PickupWindow,
+  type PickupWindowProposer,
   type ShippingMethod,
   type ShippingProviderManagerPort,
   ShippingProviderRejectionException,
@@ -42,6 +52,16 @@ import type {
 } from '../../domain/types/dpd-rest.types';
 import type { IDpdHttpClient } from '../http/dpd-http-client.interface';
 import type { IDpdInfoSoapClient } from '../http/dpd-info-soap-client.interface';
+import type { IDpdPackageSoapClient } from '../http/dpd-package-soap-client.interface';
+import {
+  assertPickupCancelled,
+  buildPickupCancelParams,
+  buildPickupInsertParams,
+  toBookedSnapshot,
+  toPickupWindows,
+  toSenderPlace,
+  toStoredSnapshot,
+} from '../mappers/dpd-pickup.mapper';
 import {
   assertCreateSucceededAndExtractWaybill,
   buildCreatePackagesRequest,
@@ -76,7 +96,10 @@ export class DpdShippingAdapter
     ShippingProviderManagerPort,
     LabelDocumentReader,
     PickupPointFinder,
-    DispatchProtocolReader
+    DispatchProtocolReader,
+    PickupWindowProposer,
+    PickupScheduler,
+    PickupCanceller
 {
   private readonly logger = new Logger(DpdShippingAdapter.name);
 
@@ -84,6 +107,8 @@ export class DpdShippingAdapter
     private readonly http: IDpdHttpClient,
     private readonly config: DpdConnectionConfig,
     private readonly infoClient: IDpdInfoSoapClient,
+    private readonly pickupClient: IDpdPackageSoapClient,
+    private readonly now: () => Date = (): Date => new Date(),
   ) {}
 
   getSupportedMethods(): readonly ShippingMethod[] {
@@ -151,6 +176,35 @@ export class DpdShippingAdapter
       waybill: input.providerShipmentId,
     });
     return toTrackingSnapshot(events);
+  }
+
+  /** DPD's pickup hours for the sender postcode, for one day (#831). */
+  async listPickupWindows(input: ListPickupWindowsInput): Promise<readonly PickupWindow[]> {
+    const ret = await this.pickupClient.getCourierOrderAvailability(toSenderPlace(this.config));
+    return toPickupWindows(ret, input.readyDate, this.now());
+  }
+
+  /**
+   * Order a courier (`packagesPickupCallV4` INSERT). DPD books by parcel count
+   * and weight at the sender address, not by waybill, and answers
+   * synchronously, so a success is `confirmed` at once.
+   */
+  async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
+    const params = buildPickupInsertParams(input, this.config);
+    const ret = await this.pickupClient.packagesPickupCall(params);
+    return toBookedSnapshot(ret, input.window);
+  }
+
+  getPickupStatus(input: { ref: PickupProviderRef }): Promise<PickupBookingSnapshot> {
+    // DPDPackageObjServices has no operation that reads a pickup order back;
+    // the booking answer was final, so the stored ref is the state.
+    return Promise.resolve(toStoredSnapshot(input.ref));
+  }
+
+  /** `packagesPickupCallV4` CANCEL with the order number and checksum packed in `pickupId`. */
+  async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
+    const ret = await this.pickupClient.packagesPickupCall(buildPickupCancelParams(input.ref));
+    assertPickupCancelled(ret);
   }
 
   /**

@@ -60,7 +60,10 @@ describe('DpdShippingAdapter', () => {
   beforeEach(() => {
     http = { request: jest.fn() };
     infoClient = { getEventsForWaybill: jest.fn() };
-    adapter = new DpdShippingAdapter(http, makeConfig(), infoClient);
+    adapter = new DpdShippingAdapter(http, makeConfig(), infoClient, {
+      getCourierOrderAvailability: jest.fn(),
+      packagesPickupCall: jest.fn(),
+    });
   });
 
   it('should declare kurier and pickup as supported methods', () => {
