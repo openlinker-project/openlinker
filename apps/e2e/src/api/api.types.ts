@@ -678,6 +678,7 @@ export interface PickupCapabilities {
   canBook: boolean;
   proposesWindows: boolean;
   canCancel: boolean;
+  canCancelConfirmed: boolean;
   issuesProtocol: boolean | null;
   dropOffMethods: string[];
 }

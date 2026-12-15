@@ -188,7 +188,15 @@ test.describe('courier pickup + handover - live carrier sandboxes', () => {
       }
 
       // 5. Cancel, where the carrier allows it.
-      if (pickup && caps.canCancel && pickup.status !== 'refused') {
+      if (pickup && caps.canCancel && pickup.status === 'confirmed' && !caps.canCancelConfirmed) {
+        // The carrier drops only a queued order; OpenLinker must refuse at once, not ask it.
+        const refused = await api.courierPickups.cancel(pickup.id).then(() => null, (error: unknown) => error);
+        record(
+          'cancel after confirm',
+          refused instanceof ApiError && refused.status === 422,
+          refused instanceof ApiError ? `HTTP ${refused.status}: only the carrier panel can call it off` : 'was cancelled',
+        );
+      } else if (pickup && caps.canCancel && pickup.status !== 'refused') {
         try {
           const cancelled = await api.courierPickups.cancel(pickup.id);
           record('cancel', cancelled.status === 'cancelled', pickupLine(cancelled));
@@ -315,6 +323,8 @@ async function dispatch(api: ApiClient, order: OrderRecord, connectionId: string
           recipient: {
             ...buildCourierRecipient(order),
             phone: platformType === 'allegro' ? `+48${RECIPIENT_PHONE}` : RECIPIENT_PHONE,
+            // Furgonetka refuses a receiver name with anything but letters ("notAlpha").
+            ...(platformType === 'furgonetka' ? { name: 'Jan Kowalski' } : {}),
           },
           parcel: { ...SYNTHETIC_COURIER_PARCEL },
         };
