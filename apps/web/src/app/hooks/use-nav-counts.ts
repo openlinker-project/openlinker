@@ -10,7 +10,7 @@
  * keys with their own filters, so loading a list never writes into the
  * probe. The sidebar is always mounted, so the probe never refetches on
  * navigation either. {@link useNavCountResync} closes that gap: a list
- * read that succeeds for the same resource refetches the probe, so the
+ * page that loads its first page or its total refetches the probe, so the
  * badge agrees with the list the operator just opened (#4577).
  *
  * Each count is `null` while its query is loading or in error so the
@@ -19,7 +19,7 @@
  * need operator attention ('dead' / 'failed' / 'deadlettered').
  */
 import { useEffect } from 'react';
-import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { customersQueryKeys } from '../../features/customers/api/customers.query-keys';
 import { useCustomersQuery } from '../../features/customers/hooks/use-customers-query';
@@ -44,14 +44,35 @@ const PROBE = { limit: 1 } as const;
 /**
  * The youngest a probe may be and still be refetched by a list read.
  *
- * One list visit fires its rows, count and summary reads in a burst, and a
- * filter input refetches the rows on every debounced keystroke. Without a
- * floor each of those would re-run the unfiltered count behind the probe.
+ * One list visit fires its rows and count reads in a burst, and a filter
+ * input refetches the rows on every debounced keystroke. Without a floor
+ * each of those would re-run the unfiltered count behind the probe.
  */
 export const NAV_COUNT_RESYNC_MIN_AGE_MS = 5_000;
 
-/** The list reads whose success means the resource's total may have moved. */
-const LIST_READS: ReadonlySet<unknown> = new Set(['list', 'rows', 'count']);
+/**
+ * True for the two reads a list page makes when it loads: the first page of
+ * its rows, and its total.
+ *
+ * A later page says nothing new about the total, and a `list` read is a
+ * scoped lookup on a detail page or in a dialog. Either one would re-run the
+ * unfiltered count behind the probe for a change no operator can see. The
+ * probe is a `list` read too, so it never refetches itself.
+ */
+function isListPageLoad(read: unknown, pagination: unknown): boolean {
+  if (read === 'count') return true;
+  return read === 'rows' && !isLaterPage(pagination);
+}
+
+function isLaterPage(pagination: unknown): boolean {
+  return (
+    typeof pagination === 'object' &&
+    pagination !== null &&
+    'offset' in pagination &&
+    typeof pagination.offset === 'number' &&
+    pagination.offset > 0
+  );
+}
 
 /** Probe key per resource, keyed by the resource's first query-key segment. */
 const RESYNCED_PROBES: ReadonlyMap<unknown, readonly unknown[]> = new Map<unknown, readonly unknown[]>([
@@ -67,10 +88,9 @@ function useNavCountResync(): void {
     const cache = queryClient.getQueryCache();
     return cache.subscribe((event) => {
       if (event.type !== 'updated' || event.action.type !== 'success') return;
-      const [resource, read] = event.query.queryKey;
+      const [resource, read, , pagination] = event.query.queryKey;
       const probeKey = RESYNCED_PROBES.get(resource);
-      if (!probeKey || !LIST_READS.has(read)) return;
-      if (event.query.queryHash === hashKey(probeKey)) return;
+      if (!probeKey || !isListPageLoad(read, pagination)) return;
 
       const probe = cache.find({ queryKey: probeKey, exact: true });
       if (!probe || probe.state.fetchStatus === 'fetching') return;

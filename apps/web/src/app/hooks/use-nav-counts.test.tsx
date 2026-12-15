@@ -1,8 +1,8 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { waitFor, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
-import { useOrderRowsQuery } from '../../features/orders/hooks/use-orders-query';
+import { useOrderRowsQuery, useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import { NAV_COUNT_RESYNC_MIN_AGE_MS, useNavCounts, type NavCounts } from './use-nav-counts';
 
 function Probe({ onCounts }: { onCounts: (counts: NavCounts) => void }): null {
@@ -11,22 +11,38 @@ function Probe({ onCounts }: { onCounts: (counts: NavCounts) => void }): null {
   return null;
 }
 
-function OrdersListRead(): null {
-  useOrderRowsQuery({ sort: 'placedAt', dir: 'desc' }, { limit: 50, offset: 0 });
+function OrdersListRead({
+  offset = 0,
+  onSettled,
+}: {
+  offset?: number;
+  onSettled?: () => void;
+}): null {
+  const rows = useOrderRowsQuery({ sort: 'placedAt', dir: 'desc' }, { limit: 50, offset });
+  if (rows.isSuccess) onSettled?.();
+  return null;
+}
+
+const CUSTOMER_ORDERS_FILTER = { customerId: 'ol_customer_1' };
+const CUSTOMER_ORDERS_PAGE = { limit: 1, offset: 0 };
+
+function CustomerOrdersLookup({ onSettled }: { onSettled: () => void }): null {
+  const lookup = useOrdersQuery(CUSTOMER_ORDERS_FILTER, CUSTOMER_ORDERS_PAGE);
+  if (lookup.isSuccess) onSettled();
   return null;
 }
 
 function SidebarWithList({
-  showList,
+  list,
   onCounts,
 }: {
-  showList: boolean;
+  list: ReactNode;
   onCounts: (counts: NavCounts) => void;
 }): ReactElement {
   return (
     <>
       <Probe onCounts={onCounts} />
-      {showList ? <OrdersListRead /> : null}
+      {list}
     </>
   );
 }
@@ -147,13 +163,13 @@ describe('useNavCounts', () => {
     };
 
     const { rerender } = renderWithProviders(
-      <SidebarWithList showList={false} onCounts={onCounts} />,
+      <SidebarWithList list={null} onCounts={onCounts} />,
       { apiClient }
     );
     await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(0));
 
     now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
-    rerender(<SidebarWithList showList onCounts={onCounts} />);
+    rerender(<SidebarWithList list={<OrdersListRead />} onCounts={onCounts} />);
 
     await waitFor(() => expect(listRows).toHaveBeenCalled());
     await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(71));
@@ -171,14 +187,77 @@ describe('useNavCounts', () => {
     };
 
     const { rerender } = renderWithProviders(
-      <SidebarWithList showList={false} onCounts={onCounts} />,
+      <SidebarWithList list={null} onCounts={onCounts} />,
       { apiClient }
     );
     await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(3));
 
-    rerender(<SidebarWithList showList onCounts={onCounts} />);
+    rerender(<SidebarWithList list={<OrdersListRead />} onCounts={onCounts} />);
     await waitFor(() => expect(listRows).toHaveBeenCalled());
 
     expect(ordersList).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch the probe when a later page of the orders list loads', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const start = Date.UTC(2026, 11, 14, 16, 0, 0);
+    now.mockReturnValue(start);
+
+    const snapshots: NavCounts[] = [];
+    const ordersList = vi.fn().mockResolvedValue({ items: [], total: 120, limit: 1, offset: 0 });
+    const listRows = vi.fn().mockResolvedValue({ items: [], limit: 50, offset: 50 });
+    const apiClient = createMockApiClient({ orders: { list: ordersList, listRows } });
+    const onCounts = (c: NavCounts): void => {
+      snapshots.push(c);
+    };
+    const onSettled = vi.fn();
+
+    const { rerender } = renderWithProviders(
+      <SidebarWithList list={null} onCounts={onCounts} />,
+      { apiClient }
+    );
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(120));
+
+    now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
+    rerender(
+      <SidebarWithList
+        list={<OrdersListRead offset={50} onSettled={onSettled} />}
+        onCounts={onCounts}
+      />
+    );
+
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(ordersList).toHaveBeenCalledTimes(1);
+    expect(ordersList).toHaveBeenCalledWith(undefined, { limit: 1 });
+  });
+
+  it('does not refetch the probe when a detail page looks up a scoped orders list', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const start = Date.UTC(2026, 11, 14, 16, 0, 0);
+    now.mockReturnValue(start);
+
+    const snapshots: NavCounts[] = [];
+    const ordersList = vi.fn().mockResolvedValue({ items: [], total: 120, limit: 1, offset: 0 });
+    const apiClient = createMockApiClient({ orders: { list: ordersList } });
+    const onCounts = (c: NavCounts): void => {
+      snapshots.push(c);
+    };
+    const onSettled = vi.fn();
+
+    const { rerender } = renderWithProviders(
+      <SidebarWithList list={null} onCounts={onCounts} />,
+      { apiClient }
+    );
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(120));
+
+    now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
+    rerender(
+      <SidebarWithList list={<CustomerOrdersLookup onSettled={onSettled} />} onCounts={onCounts} />
+    );
+
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(ordersList).toHaveBeenCalledTimes(2);
+    expect(ordersList).toHaveBeenNthCalledWith(1, undefined, { limit: 1 });
+    expect(ordersList).toHaveBeenNthCalledWith(2, CUSTOMER_ORDERS_FILTER, CUSTOMER_ORDERS_PAGE);
   });
 });
