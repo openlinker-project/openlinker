@@ -597,7 +597,7 @@ describe('ProductsListPage', () => {
 
   // ── Header and toolbar (#4558) ─────────────────────────────────────
 
-  it('shows the title alone: no description, no Needs a look row, no Cost prices or guide button', async () => {
+  it('shows the title alone: no description, no Needs a look row, no guide button, and keeps the Cost prices link', async () => {
     const mockApi = createMockApiClient({
       products: { list: vi.fn().mockResolvedValue(sampleProducts) },
       connections: { list: vi.fn().mockResolvedValue([allegroConnection]) },
@@ -609,7 +609,7 @@ describe('ProductsListPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Products' })).toBeInTheDocument();
     expect(screen.queryByText(/Catalogue cockpit/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /listing gaps/ })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('products-open-cost-prices')).not.toBeInTheDocument();
+    expect(screen.getByTestId('products-open-cost-prices')).toHaveAttribute('href', '/products/cost-prices');
     expect(screen.queryByRole('button', { name: 'How does it work?' })).not.toBeInTheDocument();
     // The former dropdowns moved into the Filters panel; the count lives in the pagination.
     expect(screen.queryByRole('button', { name: /^Listings/ })).not.toBeInTheDocument();

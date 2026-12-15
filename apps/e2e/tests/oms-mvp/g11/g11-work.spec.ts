@@ -110,14 +110,12 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     await expect(fresh.getByTestId('cost-coverage-banner')).toBeVisible();
   });
 
-  test('WORK-3 the work list is reached from Insights, no longer from the products list header', async ({ openAs, ctx, http }) => {
+  test('WORK-3 the work list is reached from the products list header and from Insights', async ({ openAs, ctx, http }) => {
     await ensureSoldWithoutCost(ctx, http);
     const page = await openAs('admin');
-    // #4558: the products list header lost its "Cost prices" button; the
-    // insights setup gap (a variant sold without a cost) is the entry point.
     await page.goto('/products');
-    await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
-    await expect(page.getByTestId('products-open-cost-prices')).toHaveCount(0);
+    await page.getByTestId('products-open-cost-prices').click();
+    await expect(page).toHaveURL(/\/products\/cost-prices/);
     await page.goto('/insights');
     await page.getByTestId('insights-gap-cost-price-open').click();
     await expect(page).toHaveURL(/\/products\/cost-prices/);

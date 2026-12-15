@@ -87,9 +87,8 @@ test.describe('G11 TRK - trackMargin @g11', () => {
     await page.goto('/products');
     await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
     await expect(page.getByTestId('cost-coverage-banner')).toHaveCount(0);
-    // No cost reminder of any kind on the products list (#4558 also dropped its "Cost prices" header link).
+    // The header "Cost prices" link stays: it is the way to enter costs, and the M30 `off` copy does not list it.
     await expect(page.getByTestId('products-filter-no-cost')).toHaveCount(0);
-    await expect(page.getByTestId('products-open-cost-prices')).toHaveCount(0);
 
     await page.goto('/insights');
     await expect(page.getByTestId('insights-gap-cost-price')).toHaveCount(0);

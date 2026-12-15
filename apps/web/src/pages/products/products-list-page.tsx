@@ -853,13 +853,25 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
               )}
             </span>
           ) : (
-            // Bundles live in OpenLinker, so a shop sync has nothing to refresh on their page.
-            <SyncNowAction
-              connections={connectionsQuery.data ?? []}
-              kind="products"
-              copy={copy.syncNow}
-              testId="products-sync-now"
-            />
+            <>
+              {/* The permanent way in to cost prices: the other links show only while coverage is incomplete. */}
+              <span className="page-header__actions--row">
+                <Link
+                  className="button button--secondary"
+                  to="/products/cost-prices"
+                  data-testid="products-open-cost-prices"
+                >
+                  {copy.costPrices}
+                </Link>
+              </span>
+              {/* Bundles live in OpenLinker, so a shop sync has nothing to refresh on their page. */}
+              <SyncNowAction
+                connections={connectionsQuery.data ?? []}
+                kind="products"
+                copy={copy.syncNow}
+                testId="products-sync-now"
+              />
+            </>
           )}
         </>
       }

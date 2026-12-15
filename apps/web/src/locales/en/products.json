@@ -373,6 +373,7 @@
       "stock": "Stock",
       "unselectAll": "Unselect all visible products"
     },
+    "costPrices": "Cost prices",
     "empty": {
       "filtered": "No products match the current filters.",
       "manageConnections": "Manage connections",

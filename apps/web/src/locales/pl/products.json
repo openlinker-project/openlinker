@@ -407,6 +407,7 @@
       "stock": "Stan",
       "unselectAll": "Odznacz wszystkie widoczne produkty"
     },
+    "costPrices": "Ceny zakupu",
     "empty": {
       "filtered": "Żaden produkt nie pasuje do bieżących filtrów.",
       "manageConnections": "Zarządzaj połączeniami",

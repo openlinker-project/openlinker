@@ -1217,6 +1217,7 @@
   "products:productsListPage.columns.product": 12,
   "products:productsListPage.columns.source": 12,
   "products:productsListPage.columns.stock": 10,
+  "products:productsListPage.costPrices": 18,
   "products:productsListPage.filters.clear": 22,
   "products:productsListPage.filters.stockChips.low": 16,
   "products:productsListPage.filters.stockChips.out": 20,
