@@ -111,12 +111,6 @@
     },
     "scopeLabel": "Kto go widzi",
     "summary": {
-      "columns": {
-        "few": "{n} kolumny",
-        "many": "{n} kolumn",
-        "one": "{n} kolumna",
-        "other": "{n} kolumny"
-      },
       "label": "Co zostanie zapisane",
       "sort": "Sortowanie: {label}"
     }

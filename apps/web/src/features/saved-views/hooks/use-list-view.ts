@@ -206,8 +206,6 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
     pageKey: registry.pageKey,
     viewId: activeView.id,
     ids: fieldIds,
-    // Only once views load is the default view known for sure; the old per-list layout becomes its layout.
-    migrateLegacy: loaded && activeView.id === defaultView.id,
   });
 
   const isSavedView = activeView.scope !== 'system';
@@ -433,7 +431,6 @@ export function useListView<Row>(options: UseListViewOptions<Row>): ListViewStat
         describeFilters?.(draft.current.query) ??
         filterEntries(draft.current.query, resolveNonViewParams(registry)).map(([key, value]) => `${key}: ${value}`),
       sortLabel: sortLabelOf(registry, sort),
-      columnCount: draft.current.columns.length + 1,
     }),
     [describeFilters, draft, registry, sort],
   );

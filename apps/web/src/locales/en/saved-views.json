@@ -109,10 +109,6 @@
     },
     "scopeLabel": "Who can see it",
     "summary": {
-      "columns": {
-        "one": "{n} column",
-        "other": "{n} columns"
-      },
       "label": "What is saved",
       "sort": "Sort: {label}"
     }

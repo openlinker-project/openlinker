@@ -1,20 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  legacyPersonalLayoutKey,
-  personalLayoutKey,
-  readPersonalLayout,
-  writePersonalLayout,
-} from './use-personal-layout';
+import { personalLayoutKey, readPersonalLayout, writePersonalLayout } from './use-personal-layout';
 
 const key = personalLayoutKey('user_9', 'products', 'all');
-const legacyKey = legacyPersonalLayoutKey('user_9', 'products');
 const known = new Set(['name', 'price', 'stock']);
 const ids = { known, defaultVisible: ['name', 'price', 'stock'] };
 
 describe('readPersonalLayout', () => {
   afterEach(() => {
     window.localStorage.removeItem(key);
-    window.localStorage.removeItem(legacyKey);
   });
 
   it('should key the layout by person, list and view', () => {
@@ -33,18 +26,6 @@ describe('readPersonalLayout', () => {
     expect(readPersonalLayout(key, ids)).toEqual([['price'], ['name']]);
   });
 
-  it('should leave a layout written by an older build (bare array) as it is', () => {
-    window.localStorage.setItem(key, JSON.stringify([['price']]));
-    expect(readPersonalLayout(key, ids)).toEqual([['price']]);
-  });
-
-  it('should move the old per-list layout to the view it is read for, once', () => {
-    window.localStorage.setItem(legacyKey, JSON.stringify([['stock'], ['price']]));
-    expect(readPersonalLayout(key, ids, legacyKey)).toEqual([['stock'], ['price']]);
-    expect(window.localStorage.getItem(legacyKey)).toBeNull();
-    expect(readPersonalLayout(key, ids)).toEqual([['stock'], ['price']]);
-  });
-
   it('should fall back (null) for a missing, corrupt or wrongly shaped value', () => {
     expect(readPersonalLayout(key, ids)).toBeNull();
     window.localStorage.setItem(key, '{not json');
@@ -52,6 +33,8 @@ describe('readPersonalLayout', () => {
     window.localStorage.setItem(key, JSON.stringify({ columns: [['price']] }));
     expect(readPersonalLayout(key, ids)).toBeNull();
     window.localStorage.setItem(key, '"text"');
+    expect(readPersonalLayout(key, ids)).toBeNull();
+    window.localStorage.setItem(key, JSON.stringify([['price']]));
     expect(readPersonalLayout(key, ids)).toBeNull();
   });
 });

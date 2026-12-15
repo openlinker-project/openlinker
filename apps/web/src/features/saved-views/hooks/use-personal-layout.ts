@@ -22,10 +22,6 @@ import { appendNewFields, sanitizeLayout, type FieldLayout } from '../lib/field-
 export const personalLayoutKey = (userId: string, pageKey: string, viewId: string): string =>
   `ol.saved-views.layout.${userId}.${pageKey}.${viewId}`;
 
-/** Where builds before the per-view layout kept one layout for the whole list. */
-export const legacyPersonalLayoutKey = (userId: string, pageKey: string): string =>
-  `ol.saved-views.layout.${userId}.${pageKey}`;
-
 export interface LayoutFieldIds {
   /** Every field the list has now. */
   known: ReadonlySet<string>;
@@ -41,8 +37,6 @@ interface StoredLayout {
 const isString = (value: unknown): value is string => typeof value === 'string';
 
 function parseStored(value: unknown, ids: LayoutFieldIds): FieldLayout | null {
-  // A bare array is the shape older builds wrote: no field ids were recorded, so nothing is appended to it.
-  if (Array.isArray(value)) return sanitizeLayout(value, ids.known);
   if (typeof value !== 'object' || value === null) return null;
   const record = value as Partial<Record<keyof StoredLayout, unknown>>;
   const layout = sanitizeLayout(record.layout, ids.known);
@@ -52,21 +46,10 @@ function parseStored(value: unknown, ids: LayoutFieldIds): FieldLayout | null {
     : layout;
 }
 
-/**
- * Reads the stored layout at `key`. With a `legacyKey`, a value found only
- * there is moved to `key` once (the per-list layout becomes the default
- * view's layout).
- */
-export function readPersonalLayout(key: string, ids: LayoutFieldIds, legacyKey: string | null = null): FieldLayout | null {
+/** Reads the stored layout at `key`; read-only, so it is safe during render. */
+export function readPersonalLayout(key: string, ids: LayoutFieldIds): FieldLayout | null {
   try {
-    let raw = window.localStorage.getItem(key);
-    if (raw === null && legacyKey) {
-      raw = window.localStorage.getItem(legacyKey);
-      if (raw !== null) {
-        window.localStorage.setItem(key, raw);
-        window.localStorage.removeItem(legacyKey);
-      }
-    }
+    const raw = window.localStorage.getItem(key);
     return raw ? parseStored(JSON.parse(raw), ids) : null;
   } catch {
     return null;
@@ -108,8 +91,6 @@ export interface UsePersonalLayoutOptions {
   pageKey: string;
   viewId: string;
   ids: LayoutFieldIds;
-  /** Move a layout stored under the old per-list key to this view (true for the default view once views load). */
-  migrateLegacy: boolean;
 }
 
 export interface UsePersonalLayoutResult {
@@ -123,24 +104,22 @@ export interface UsePersonalLayoutResult {
   forget: (viewId: string) => void;
 }
 
-export function usePersonalLayout({ pageKey, viewId, ids, migrateLegacy }: UsePersonalLayoutOptions): UsePersonalLayoutResult {
+export function usePersonalLayout({ pageKey, viewId, ids }: UsePersonalLayoutOptions): UsePersonalLayoutResult {
   const { session } = useSession();
   // Before the session hydrates there is no user yet; the key changes once it does, and the layout is re-read.
   const userId = session.user?.id ?? 'anonymous';
   const key = personalLayoutKey(userId, pageKey, viewId);
-  const legacyKey = migrateLegacy ? legacyPersonalLayoutKey(userId, pageKey) : null;
-  const cacheKey = `${key}|${legacyKey ?? ''}`;
-  const [state, setState] = useState(() => ({ cacheKey, layout: readPersonalLayout(key, ids, legacyKey) }));
-  const current = state.cacheKey === cacheKey ? state : { cacheKey, layout: readPersonalLayout(key, ids, legacyKey) };
+  const [state, setState] = useState(() => ({ cacheKey: key, layout: readPersonalLayout(key, ids) }));
+  const current = state.cacheKey === key ? state : { cacheKey: key, layout: readPersonalLayout(key, ids) };
   if (current !== state) setState(current);
 
   const { known } = ids;
   const setLayout = useCallback(
     (layout: FieldLayout | null) => {
-      setState({ cacheKey, layout });
+      setState({ cacheKey: key, layout });
       writePersonalLayout(key, layout, known);
     },
-    [cacheKey, key, known],
+    [key, known],
   );
   const copyTo = useCallback(
     (target: string, layout: FieldLayout) => writePersonalLayout(personalLayoutKey(userId, pageKey, target), layout, known),

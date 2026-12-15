@@ -10,7 +10,6 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { usePlural } from '../../../shared/i18n/use-plural';
 import { Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input, SegmentedControl } from '@openlinker/ui';
 import type { ListView, StoredViewScope } from '../lib/saved-view.types';
 import { isNameTaken, VIEW_NAME_MAX_LENGTH } from '../lib/view-name';
@@ -26,8 +25,6 @@ export interface SaveSummary {
   /** Already worded, e.g. "Stage: Sync failed". */
   filters: string[];
   sortLabel: string;
-  /** Visible columns including the locked first one. */
-  columnCount: number;
 }
 
 export interface ViewDialogsProps {
@@ -57,7 +54,6 @@ function SaveForm({
 }): ReactElement {
   const all = useMessages('saved-views');
   const copy = all.saveDialog;
-  const plural = usePlural();
   const nameId = useId();
   const errorId = useId();
   const [name, setName] = useState(mode === 'rename' ? (view?.name ?? '') : '');
@@ -141,9 +137,6 @@ function SaveForm({
               </span>
             ))}
             <span className="sv-summary__chip">{interpolate(copy.summary.sort, { label: props.summary.sortLabel })}</span>
-            <span className="sv-summary__chip">
-              {plural(props.summary.columnCount, copy.summary.columns, { n: props.summary.columnCount })}
-            </span>
           </div>
           {/* The free column layout is per person (localStorage), so a saved view never carries it. */}
           <span className="sv-field__hint">{copy.layoutNote}</span>

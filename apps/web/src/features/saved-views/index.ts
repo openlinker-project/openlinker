@@ -53,10 +53,7 @@ export type {
   ViewSort,
 } from './lib/saved-view.types';
 export { VIEW_DEFINITION_VERSION } from './lib/saved-view.types';
-export { toDataTableColumns, toLayoutColumns } from './lib/to-data-table-columns';
-export { layoutFields, layoutFromDefinition, sameLayout } from './lib/field-layout';
-export type { FieldLayout, LayoutField } from './lib/field-layout';
-export { usePersonalLayout } from './hooks/use-personal-layout';
+export { toDataTableColumns } from './lib/to-data-table-columns';
 export { diffViews, isDirty } from './lib/view-diff';
 export { canonicalQuery, DEFAULT_NON_VIEW_PARAMS, encodeSort, filterEntries, parseSort, readSort, resolveNonViewParams, writeSort } from './lib/view-query';
 export type {
