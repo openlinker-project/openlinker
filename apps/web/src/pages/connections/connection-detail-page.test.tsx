@@ -706,6 +706,27 @@ describe('ConnectionDetailPage', () => {
       expect(screen.queryByRole('button', { name: 'Enable connection' })).toBeNull();
     });
 
+    it('should open the app-credentials dialog straight away on a restored OAuth connection (#4569)', async () => {
+      const connection = makeAllegro({
+        status: 'disabled',
+        credentialsBacked: true,
+        credentialsStored: false,
+      });
+      const apiClient = apiClientForBanner(connection, []);
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        { apiClient, route: `/connections/${connection.id}`, sessionAdapter: createAuthenticatedSessionAdapter() },
+      );
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Sign in to Allegro again' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Allegro app credentials are missing')).toBeInTheDocument();
+      expect(apiClient.allegro.startOAuth).not.toHaveBeenCalled();
+    });
+
     it('points a restored non-OAuth connection at the edit page', async () => {
       const connection = {
         ...sampleConnection,

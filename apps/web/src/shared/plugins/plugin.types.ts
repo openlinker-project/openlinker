@@ -102,7 +102,7 @@ export interface PlatformOAuthReauth {
   start: (
     api: Partial<PluginApiNamespaces>,
     input: OAuthReauthStartInput,
-  ) => Promise<{ authorizationUrl: string }>;
+  ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
 /**

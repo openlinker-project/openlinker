@@ -7,6 +7,7 @@ import { TargetShopRow } from '../../features/connections/components/wizard-crea
 import { ShippingNextStep } from '../../features/connections/components/shipping-next-step';
 import { useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import { usePlatform } from '../../shared/plugins';
 import {
   useOAuthReauthReturn,
   type OAuthCallbackResult,
@@ -31,12 +32,13 @@ export function AllegroConnectCallbackPage(): ReactElement {
 
   const callbackState = useHandleAllegroCallback(code, state);
   const copy = useMessages('allegro-core').allegroConnectCallbackPage;
+  const platformLabel = usePlatform('allegro')?.displayName ?? 'allegro';
 
   // A one-click re-authentication returns to its connection instead (#4569).
   const reauthResult: OAuthCallbackResult = oauthError
     ? { status: 'cancelled' }
     : callbackState.status === 'success'
-      ? { status: 'success' }
+      ? { status: 'success', connectionId: callbackState.data.connectionId }
       : callbackState.status === 'error'
         ? {
             status: 'error',
@@ -46,7 +48,7 @@ export function AllegroConnectCallbackPage(): ReactElement {
         : !code || !state
           ? { status: 'error', message: copy.invalid.message }
           : { status: 'pending' };
-  const isReauth = useOAuthReauthReturn('allegro', 'Allegro', reauthResult);
+  const isReauth = useOAuthReauthReturn('allegro', platformLabel, state, reauthResult);
 
   function renderContent(): ReactElement {
     if (isReauth) {

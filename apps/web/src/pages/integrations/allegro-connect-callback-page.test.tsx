@@ -20,10 +20,16 @@ describe('AllegroConnectCallbackPage', () => {
       const location = useLocation();
       return <output data-testid="landed">{`${location.pathname} ${JSON.stringify(location.state)}`}</output>;
     }
-    function renderReauthCallback(query: string, apiClient = createMockApiClient()): void {
+    const reauthedClient = (): ReturnType<typeof createMockApiClient> =>
+      createMockApiClient({
+        allegro: {
+          handleCallback: vi.fn().mockResolvedValue({ message: 'ok', connectionId: 'conn-7', connectionName: 'Allegro' }),
+        },
+      });
+    function renderReauthCallback(query: string, apiClient = reauthedClient(), rememberedState = 'csrf_state'): void {
       sessionStorage.setItem(
         'openlinker.oauthReauth',
-        JSON.stringify({ connectionId: 'conn-7', platformType: 'allegro' }),
+        JSON.stringify({ connectionId: 'conn-7', platformType: 'allegro', state: rememberedState }),
       );
       renderWithProviders(
         <Routes>
@@ -54,9 +60,24 @@ describe('AllegroConnectCallbackPage', () => {
     });
 
     it('should report a cancelled login on the connection, not start the wizard over', async () => {
-      renderReauthCallback('?error=access_denied');
+      renderReauthCallback('?error=access_denied&state=csrf_state');
 
       expect(await screen.findByTestId('landed')).toHaveTextContent('{"oauthReauth":{"outcome":"cancelled"}}');
+    });
+    it('should show the created screen when a stale entry belongs to another login', async () => {
+      renderReauthCallback('?code=auth_code&state=csrf_state', createMockApiClient(), 'abandoned_state');
+
+      expect(await screen.findByRole('heading', { name: 'Connection created' })).toBeInTheDocument();
+      expect(screen.getByText('conn_allegro_1')).toBeInTheDocument();
+      expect(screen.queryByTestId('landed')).toBeNull();
+    });
+
+    it('should show the created screen when the API signed in another connection', async () => {
+      renderReauthCallback('?code=auth_code&state=csrf_state', createMockApiClient());
+
+      expect(await screen.findByRole('heading', { name: 'Connection created' })).toBeInTheDocument();
+      expect(screen.queryByTestId('landed')).toBeNull();
+      expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull();
     });
   });
 

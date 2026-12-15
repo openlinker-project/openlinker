@@ -26,11 +26,23 @@ interface OAuthReauthBannerProps {
   /** Overrides for a banner that is not about a rejected login (a restored connection, #3657). */
   title?: string;
   body?: string;
+  /**
+   * `enter-credentials` opens the app-credentials dialog from the button
+   * instead of trying the stored pair first, for a connection known to have
+   * none (a restored archive).
+   */
+  startMode?: 'stored' | 'enter-credentials';
 }
 
 type Foot = { kind: 'muted' | 'error' | 'info'; text: string } | null;
 
-export function OAuthReauthBanner({ connection, tone = 'warning', title, body }: OAuthReauthBannerProps): ReactElement | null {
+export function OAuthReauthBanner({
+  connection,
+  tone = 'warning',
+  title,
+  body,
+  startMode = 'stored',
+}: OAuthReauthBannerProps): ReactElement | null {
   const controls = useOAuthReauth(connection);
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
@@ -72,11 +84,11 @@ export function OAuthReauthBanner({ connection, tone = 'warning', title, body }:
             className="oauth-reauth__start"
             disabled={controls.starting || write.demoReadOnly}
             aria-busy={controls.starting || undefined}
-            onClick={controls.start}
+            onClick={startMode === 'enter-credentials' ? (): void => controls.enterCredentials('missing') : controls.start}
           >
             {controls.starting ? (
               <>
-                <span className="oauth-reauth__spinner" aria-hidden="true" />
+                <span className="button__spinner" aria-hidden="true" />
                 {interpolate(copy.opening, params)}
               </>
             ) : retry ? (
@@ -101,7 +113,7 @@ export function OAuthReauthBanner({ connection, tone = 'warning', title, body }:
             type="button"
             className="oauth-reauth__rotate"
             disabled={write.demoReadOnly}
-            onClick={controls.enterCredentials}
+            onClick={() => controls.enterCredentials()}
           >
             {copy.rotate}
           </button>

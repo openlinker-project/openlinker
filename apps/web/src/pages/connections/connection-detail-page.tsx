@@ -199,7 +199,7 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
   const copy = useMessages('connections').connectionDetailPage;
 
   if (connection.status !== 'disabled' || !hasMissingCredentials(connection)) return null;
-  // Nothing is stored after an archive, so the one-click start asks for the app credentials (#4569).
+  // Nothing is stored after an archive, so the button asks for the app credentials straight away (#4569).
   if (platform?.oauthReauth) {
     return (
       <OAuthReauthBanner
@@ -207,6 +207,7 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
         tone="info"
         title={copy.credentialsBanner.title}
         body={copy.credentialsBanner.body}
+        startMode="enter-credentials"
       />
     );
   }

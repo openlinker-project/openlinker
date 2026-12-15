@@ -22,18 +22,28 @@ import {
 
 export type OAuthCallbackResult =
   | { status: 'pending' }
-  | { status: 'success' }
+  /** `connectionId` is the connection the API says it signed in, when the response carries one. */
+  | { status: 'success'; connectionId?: string }
   | { status: 'cancelled' }
   /** `code` is the API error code when there is one; `message` is already described for the operator. */
   | { status: 'error'; code?: string; message: string };
 
-/** True when this callback finishes a re-authentication; the page should then show only its pending state. */
+/**
+ * True when this callback finishes a re-authentication; the page should then
+ * show only its pending state. `oauthState` is the callback's OAuth `state`:
+ * only the login that remembered it is a re-authentication.
+ */
 export function useOAuthReauthReturn(
   platformType: string,
   platformLabel: string,
+  oauthState: string | null,
   result: OAuthCallbackResult,
 ): boolean {
-  const [connectionId] = useState(() => peekOAuthReauth(platformType));
+  const [remembered] = useState(() => peekOAuthReauth(platformType, oauthState));
+  // A success for another connection is not this re-authentication, whatever was remembered.
+  const otherConnection =
+    result.status === 'success' && result.connectionId !== undefined && result.connectionId !== remembered;
+  const connectionId = otherConnection ? null : remembered;
   const navigate = useNavigate();
   const { showToast } = useToast();
   const copy = useMessages('connections').oauthReauth;
@@ -42,6 +52,7 @@ export function useOAuthReauthReturn(
   const code = result.status === 'error' ? result.code : undefined;
   const message = result.status === 'error' ? result.message : undefined;
   useEffect(() => {
+    if (remembered !== null && otherConnection) clearOAuthReauth();
     if (connectionId === null || result.status === 'pending' || done.current) return;
     done.current = true;
     clearOAuthReauth();
@@ -69,7 +80,7 @@ export function useOAuthReauthReturn(
           : { outcome: 'failed', message: message ?? '' };
     const state: OAuthReauthReturnState = { oauthReauth: outcome };
     void navigate(to, { replace: true, state });
-  }, [connectionId, result.status, code, message, navigate, showToast, copy, platformLabel]);
+  }, [remembered, otherConnection, connectionId, result.status, code, message, navigate, showToast, copy, platformLabel]);
 
   return connectionId !== null;
 }

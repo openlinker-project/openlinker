@@ -11,6 +11,7 @@ import { useHandleShopifyCallback } from '../../features/shopify';
 import { ApiError } from '../../shared/api/api-error';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../shared/i18n';
+import { usePlatform } from '../../shared/plugins';
 import { ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import {
   useOAuthReauthReturn,
@@ -32,17 +33,23 @@ export function ShopifyConnectCallbackPage(): ReactElement {
   const copy = useMessages('shopify').callback;
   const [rawQuery] = useState(readRedirectQuery);
   const state = useHandleShopifyCallback(rawQuery);
+  const platformLabel = usePlatform('shopify')?.displayName ?? 'shopify';
 
   // A one-click re-authentication returns to its connection instead (#4569).
   const reauthResult: OAuthCallbackResult =
     rawQuery === null
       ? { status: 'error', message: copy.missing }
       : state.status === 'success'
-        ? { status: 'success' }
+        ? { status: 'success', connectionId: state.data.connectionId }
         : state.status === 'error'
           ? { status: 'error', code: errorCode(state.error) ?? undefined, message: describeApiError(state.error, 'shopify') }
           : { status: 'pending' };
-  const isReauth = useOAuthReauthReturn('shopify', 'Shopify', reauthResult);
+  const isReauth = useOAuthReauthReturn(
+    'shopify',
+    platformLabel,
+    rawQuery === null ? null : new URLSearchParams(rawQuery).get('state'),
+    reauthResult,
+  );
 
   function renderContent(): ReactElement {
     if (isReauth) {

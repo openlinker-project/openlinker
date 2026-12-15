@@ -30,6 +30,8 @@ export interface OAuthReauthReturnState {
 interface PendingReauth {
   connectionId: string;
   platformType: string;
+  /** The OAuth `state` of this login; only the callback carrying it is this re-authentication. */
+  state: string;
 }
 
 /** Called right before the browser leaves for the provider login. */
@@ -43,15 +45,20 @@ export function rememberOAuthReauth(pending: PendingReauth): void {
 
 /**
  * The connection a re-authentication of this platform started from, or null
- * when the callback belongs to a new connection. Reads without clearing, so a
- * double render cannot lose it; {@link clearOAuthReauth} clears it.
+ * when the callback belongs to a new connection. Matched on the callback's
+ * OAuth `state`, so an entry left by an abandoned login cannot claim a later
+ * new-connection callback. Reads without clearing, so a double render cannot
+ * lose it; {@link clearOAuthReauth} clears it.
  */
-export function peekOAuthReauth(platformType: string): string | null {
+export function peekOAuthReauth(platformType: string, state: string | null): string | null {
+  if (!state) return null;
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PendingReauth>;
-    return parsed.platformType === platformType && typeof parsed.connectionId === 'string'
+    return parsed.platformType === platformType &&
+      parsed.state === state &&
+      typeof parsed.connectionId === 'string'
       ? parsed.connectionId
       : null;
   } catch {

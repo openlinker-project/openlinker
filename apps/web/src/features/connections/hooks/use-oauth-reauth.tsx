@@ -30,8 +30,8 @@ export interface OAuthReauthControls {
   platformLabel: string;
   /** Starts the login with the stored app credentials. */
   start: () => void;
-  /** Opens the dialog to enter new app credentials. */
-  enterCredentials: () => void;
+  /** Opens the dialog to enter app credentials; `missing` when the connection has none to reuse. */
+  enterCredentials: (reason?: OAuthReauthDialogReason) => void;
   /** True from the click until the browser leaves for the provider. */
   starting: boolean;
   /** Why the last one-click start failed, described for the operator; null when it did not. */
@@ -57,8 +57,8 @@ export function useOAuthReauth(connection: OAuthReauthTarget): OAuthReauthContro
       if (!reauth) throw new Error(`${connection.platformType} has no one-click re-authentication`);
       return reauth.start(apiClient, { connectionId: connection.id, redirectUri, ...credentials });
     },
-    onSuccess: ({ authorizationUrl }) => {
-      rememberOAuthReauth({ connectionId: connection.id, platformType: connection.platformType });
+    onSuccess: ({ authorizationUrl, state }) => {
+      rememberOAuthReauth({ connectionId: connection.id, platformType: connection.platformType, state });
       redirectToProvider(authorizationUrl);
     },
     onError: (error) => {
@@ -84,10 +84,10 @@ export function useOAuthReauth(connection: OAuthReauthTarget): OAuthReauthContro
       setFromDialog(false);
       mutation.mutate(undefined);
     },
-    enterCredentials: (): void => {
+    enterCredentials: (reason: OAuthReauthDialogReason = 'rotate'): void => {
       mutation.reset();
       setFromDialog(true);
-      setDialogReason('rotate');
+      setDialogReason(reason);
     },
     starting: starting && !fromDialog,
     startError: fromDialog ? null : failure,
