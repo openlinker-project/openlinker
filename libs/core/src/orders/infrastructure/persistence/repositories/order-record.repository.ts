@@ -2470,13 +2470,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * A destination row synced, OR an order that has SHIPPED and has no copy to
    * wait for: OpenLinker handles it itself (#3482), or there is no other
    * connection to copy it to (`no-destination-configured`, #3959). Such an order
-   * has no `syncStatus` row, so before these arms it stayed the residual
-   * `awaiting_dispatch` for ever, even after delivery; until it ships it IS
-   * awaiting dispatch, so only shipping moves it. One of the two conditions is
-   * required: an order whose destination is only switched off, or that a router
-   * sent nowhere, still keeps its old bucket. Twin of the FE `deriveOrderHealth`
-   * - change both, and both are pinned to `ORDER_HEALTH_FIXTURES`
-   * (`order-health.fixtures.ts`).
+   * has no `syncStatus` row. It is `awaiting_dispatch` until it ships, and only
+   * shipping moves it to `synced`. One of the two conditions is required: an
+   * order whose destination is only switched off, or that a router sent nowhere,
+   * stays `awaiting_dispatch`. Twin of the FE `deriveOrderHealth` - change both,
+   * and both are pinned to `ORDER_HEALTH_FIXTURES` (`order-health.fixtures.ts`).
    *
    * The reason test uses `IS NOT DISTINCT FROM` because the column is NULL on
    * most rows: `NULL = '...'` is NULL, and a NULL here drops the order out of

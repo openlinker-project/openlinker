@@ -103,10 +103,9 @@ export function deriveOrderHealth(
     return healthView('synced', copy);
   }
 
-  // An order with no copy to wait for has no destination rows, so it used to stay
-  // `awaiting_dispatch` for ever, even after delivery: one OpenLinker handles
-  // itself (#3482), or one with no other connection to copy it to (#3959, #4578).
-  // Until it ships it IS awaiting dispatch; once it has shipped it is `synced`.
+  // An order with no copy to wait for has no destination rows: one OpenLinker
+  // handles itself (#3482), or one with no other connection to copy it to
+  // (#3959, #4578). It is `awaiting_dispatch` until it ships, and `synced` after.
   // Twin of `OrderRecordRepository.IS_SYNCED_HEALTH` - change both.
   const shipped =
     order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered';

@@ -25,6 +25,7 @@
  *
  * @module libs/core/src/orders/testing
  */
+import type { DestinationRoutingBlockReason } from '../domain/types/destination-routing-block.types';
 
 export type OrderHealthFixtureBucket =
   | 'source_deleted'
@@ -47,7 +48,7 @@ export interface OrderHealthFixture {
    * `order_records.destinationRoutingBlockReason`. Absent is NULL, the value on
    * most rows - the SQL must read it two-valued (#4578).
    */
-  readonly destinationRoutingBlockReason?: string;
+  readonly destinationRoutingBlockReason?: DestinationRoutingBlockReason;
   readonly expected: OrderHealthFixtureBucket;
 }
 
