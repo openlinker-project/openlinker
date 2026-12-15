@@ -13,7 +13,11 @@
  * @module apps/api/src/integrations/application/services
  */
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { OAuthCodeExchangeException } from '@openlinker/core/integrations';
+import {
+  CredentialNotFoundException,
+  CredentialUnreadableException,
+  OAuthCodeExchangeException,
+} from '@openlinker/core/integrations';
 import type { OAuthCompletionPort } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { OAuthConnectionService } from './oauth-connection.service';
@@ -35,7 +39,7 @@ describe('OAuthConnectionService', () => {
     updateCredentials: jest.Mock;
   };
   let redisClient: { setEx: jest.Mock; get: jest.Mock; del: jest.Mock };
-  let credentials: { create: jest.Mock };
+  let credentials: { create: jest.Mock; getByRef: jest.Mock };
   let adapter: jest.Mocked<OAuthCompletionPort>;
   let registry: { get: jest.Mock };
 
@@ -68,7 +72,7 @@ describe('OAuthConnectionService', () => {
       updateCredentials: jest.fn(),
     };
     redisClient = { setEx: jest.fn(), get: jest.fn(), del: jest.fn() };
-    credentials = { create: jest.fn() };
+    credentials = { create: jest.fn(), getByRef: jest.fn() };
     adapter = {
       buildAuthorizationUrl: jest.fn().mockReturnValue('https://provider.test/authorize?x=1'),
       exchangeCode: jest.fn().mockResolvedValue(CREDENTIAL_BLOB),
@@ -151,6 +155,142 @@ describe('OAuthConnectionService', () => {
           redirectUri: 'https://ol.test/cb',
         })
       ).rejects.toBeInstanceOf(InternalServerErrorException);
+    });
+  });
+
+  describe('generateAuthorizationUrl - reauth without app credentials (#4568)', () => {
+    const existing = {
+      id: 'conn-1',
+      platformType: 'allegro',
+      credentialsRef: 'db:oauth_allegro_1',
+      config: { environment: 'production', oauthAccountId: 'acct-1' },
+    };
+    const reauthInput = {
+      adapterKey: ADAPTER_KEY,
+      platformType: 'allegro',
+      redirectUri: 'https://ol.test/cb',
+      connectionId: 'conn-1',
+    };
+    const storedState = (): OAuthStateData =>
+      JSON.parse((redisClient.setEx.mock.calls[0] as [string, number, string])[2]) as OAuthStateData;
+
+    beforeEach(() => {
+      connectionService.get.mockResolvedValue(existing);
+      credentials.getByRef.mockResolvedValue({
+        credentialsJson: { ...CREDENTIAL_BLOB, clientId: 'stored-id', clientSecret: 'stored-secret' },
+      });
+    });
+
+    it('should reuse the stored client id and secret when the reauth sends none', async () => {
+      await service.generateAuthorizationUrl(reauthInput);
+
+      expect(credentials.getByRef).toHaveBeenCalledWith('oauth_allegro_1');
+      expect(storedState()).toMatchObject({ clientId: 'stored-id', clientSecret: 'stored-secret' });
+      expect(adapter.buildAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: 'stored-id' })
+      );
+    });
+
+    it('should start the login in the stored environment when the reauth names none', async () => {
+      await service.generateAuthorizationUrl(reauthInput);
+
+      expect(adapter.buildAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ config: expect.objectContaining({ environment: 'production' }) })
+      );
+      expect(storedState().initialConfig).toMatchObject({ environment: 'production' });
+    });
+
+    it('should let the caller seed win over the stored config', async () => {
+      await service.generateAuthorizationUrl({ ...reauthInput, initialConfig: { environment: 'sandbox' } });
+
+      expect(storedState().initialConfig).toMatchObject({ environment: 'sandbox' });
+    });
+
+    it('should use supplied credentials over the stored ones when both are sent', async () => {
+      await service.generateAuthorizationUrl({ ...reauthInput, clientId: 'new-id', clientSecret: 'new-secret' });
+
+      expect(credentials.getByRef).not.toHaveBeenCalled();
+      expect(storedState()).toMatchObject({ clientId: 'new-id', clientSecret: 'new-secret' });
+    });
+
+    it('should answer REAUTH_APP_CREDENTIALS_MISSING when nothing is stored', async () => {
+      credentials.getByRef.mockResolvedValue({ credentialsJson: { accessToken: 'at' } });
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
+      });
+      expect(redisClient.setEx).not.toHaveBeenCalled();
+    });
+
+    it('should answer REAUTH_APP_CREDENTIALS_MISSING when the credential cannot be read', async () => {
+      credentials.getByRef.mockRejectedValue(
+        new CredentialUnreadableException('oauth_allegro_1', new Error('decrypt failed'))
+      );
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
+      });
+    });
+
+    it('should answer REAUTH_APP_CREDENTIALS_MISSING when the credential row is gone', async () => {
+      credentials.getByRef.mockRejectedValue(new CredentialNotFoundException('oauth_allegro_1'));
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
+      });
+    });
+
+    it('should let a database failure through instead of asking for credentials', async () => {
+      const dbError = new Error('connection terminated');
+      credentials.getByRef.mockRejectedValue(dbError);
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toBe(dbError);
+      expect(redisClient.setEx).not.toHaveBeenCalled();
+    });
+
+    it('should hand a shopify connection its stored store domain for the callback check', async () => {
+      connectionService.get.mockResolvedValue({
+        ...existing,
+        platformType: 'shopify',
+        config: { storeDomain: 'my-shop.myshopify.com', apiVersion: '2025-01' },
+      });
+
+      await service.generateAuthorizationUrl({ ...reauthInput, platformType: 'shopify' });
+
+      expect(storedState().initialConfig).toMatchObject({ storeDomain: 'my-shop.myshopify.com' });
+      expect(adapter.buildAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ config: expect.objectContaining({ storeDomain: 'my-shop.myshopify.com' }) })
+      );
+    });
+
+    it('should answer REAUTH_APP_CREDENTIALS_MISSING when the connection has no db credential', async () => {
+      connectionService.get.mockResolvedValue({ ...existing, credentialsRef: 'env:ALLEGRO' });
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'REAUTH_APP_CREDENTIALS_MISSING' },
+      });
+      expect(credentials.getByRef).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a reauth of another platform before the redirect', async () => {
+      connectionService.get.mockResolvedValue({ ...existing, platformType: 'shopify' });
+
+      await expect(service.generateAuthorizationUrl(reauthInput)).rejects.toMatchObject({
+        response: { code: 'OAUTH_CONNECTION_PLATFORM_MISMATCH' },
+      });
+    });
+
+    it('should refuse only one of the two credentials', async () => {
+      await expect(
+        service.generateAuthorizationUrl({ ...reauthInput, clientId: 'only-id' })
+      ).rejects.toMatchObject({ response: { code: 'VALIDATION_FAILED' } });
+    });
+
+    it('should require both credentials to create a connection', async () => {
+      await expect(
+        service.generateAuthorizationUrl({ ...reauthInput, connectionId: undefined })
+      ).rejects.toMatchObject({ response: { code: 'VALIDATION_FAILED' } });
+      expect(connectionService.get).not.toHaveBeenCalled();
     });
   });
 

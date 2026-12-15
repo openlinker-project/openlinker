@@ -1375,6 +1375,40 @@
     "title": "Dodaj połączenie",
     "wizardsChip": "Kreatory dla każdej platformy"
   },
+  "oauthReauth": {
+    "body": "Synchronizacja stoi, bo {platform} nie przyjmuje zapisanego dostępu. Połączenie, mapowania i ustawienia zostają.",
+    "dialog": {
+      "cancel": "Anuluj",
+      "clientId": "Client ID",
+      "clientSecret": "Client Secret",
+      "missingBody": "To połączenie nie ma zapisanego Client ID i Client Secret. Skopiuj je z aplikacji w portalu deweloperskim {platform}.",
+      "missingTitle": "Brakuje danych aplikacji {platform}",
+      "redirectUri": "Adres przekierowania zarejestrowany w aplikacji:",
+      "rotateBody": "Zapiszemy je dopiero po udanym logowaniu. Do tego czasu zostają obecne.",
+      "rotateTitle": "Nowe dane aplikacji {platform}",
+      "submit": "Zaloguj się w {platform}",
+      "submitting": "Otwieram {platform}…"
+    },
+    "opening": "Otwieram {platform}…",
+    "openingHint": "Za chwilę strona logowania {platform}. Po zalogowaniu wrócisz tutaj.",
+    "outcome": {
+      "accountMismatch": "To było inne konto {platform}, więc nic nie zmieniono. Wyloguj się w {platform} i zaloguj na konto tego połączenia.",
+      "cancelled": "Logowanie przerwane. Nic nie zmieniono.",
+      "failed": "Logowanie się nie udało, nic nie zmieniono: {message}"
+    },
+    "rotate": "Zmieniono dane aplikacji? Wpisz nowe",
+    "signIn": "Zaloguj się ponownie w {platform}",
+    "signInRetry": "Zaloguj się jeszcze raz",
+    "startFailed": "Nie udało się otworzyć logowania {platform}, nic nie zmieniono: {message}",
+    "title": "{platform} wymaga ponownego logowania",
+    "toastBody": "Połączenie znów działa. Synchronizacja ruszy przy najbliższym zadaniu.",
+    "toastTitle": "Zalogowano ponownie w {platform}",
+    "viewer": "Zalogować ponownie może administrator albo osoba z prawem edycji połączeń."
+  },
+  "oauthReauthSchema": {
+    "clientIdRequired": "Client ID jest wymagany",
+    "clientSecretRequired": "Client Secret jest wymagany"
+  },
   "orderSyncPanel": {
     "change": "Zmień początek importu",
     "checkNowStartedMessage": "OpenLinker sprawdza teraz w sklepie nowe zamówienia.",
