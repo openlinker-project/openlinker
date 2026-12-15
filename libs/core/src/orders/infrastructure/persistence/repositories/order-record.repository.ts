@@ -83,7 +83,10 @@ import {
   type FulfillmentBlock,
   type FulfillmentBlockReason,
 } from '@openlinker/core/fulfillment';
-import type { DestinationRoutingBlock } from '../../../domain/types/destination-routing-block.types';
+import type {
+  DestinationRoutingBlock,
+  DestinationRoutingBlockReason,
+} from '../../../domain/types/destination-routing-block.types';
 import {
   DestinationRoutingAttentionReasonValues,
   isDestinationRoutingBlockReason,
@@ -2462,15 +2465,22 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     `EXISTS (SELECT 1 FROM "fulfillment_works" fw WHERE fw."orderId" = rec."internalOrderId" ` +
     `AND fw."status" IN (${OrderRecordRepository.sqlInList(PackingFlowFulfillmentWorkStatusValues)}))`;
   /**
-   * The `synced` side of the health partition (#3482).
+   * The `synced` side of the health partition (#3482, #4578).
    *
-   * A destination row synced, OR an order OpenLinker handles itself that has
-   * SHIPPED. Before #3482 a handled order had no `syncStatus` and stayed the
-   * residual `awaiting_dispatch` for ever, even after delivery; while it is still
-   * on the bench it IS awaiting dispatch, so only shipping moves it. The handled
-   * condition is required so an order with nothing configured that a marketplace
-   * shipped keeps its old bucket. Twin of the FE `deriveOrderHealth` — change both,
-   * and both are pinned to `ORDER_HEALTH_FIXTURES` (`order-health.fixtures.ts`).
+   * A destination row synced, OR an order that has SHIPPED and has no copy to
+   * wait for: OpenLinker handles it itself (#3482), or there is no other
+   * connection to copy it to (`no-destination-configured`, #3959). Such an order
+   * has no `syncStatus` row, so before these arms it stayed the residual
+   * `awaiting_dispatch` for ever, even after delivery; until it ships it IS
+   * awaiting dispatch, so only shipping moves it. One of the two conditions is
+   * required: an order whose destination is only switched off, or that a router
+   * sent nowhere, still keeps its old bucket. Twin of the FE `deriveOrderHealth`
+   * - change both, and both are pinned to `ORDER_HEALTH_FIXTURES`
+   * (`order-health.fixtures.ts`).
+   *
+   * The reason test uses `IS NOT DISTINCT FROM` because the column is NULL on
+   * most rows: `NULL = '...'` is NULL, and a NULL here drops the order out of
+   * BOTH `synced` and `NOT (...)`, the same hole the `COALESCE` below closes.
    *
    * `fulfillmentState` is NULLABLE and stays `NULL` until the first shipment
    * mutation, which is exactly the state of an order sitting on the bench. Read
@@ -2480,8 +2490,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * the same reading `LIFECYCLE_FULFILLMENT` applies, and is what makes the NULL
    * case fall into the residual bucket where the FE row already shows it.
    */
+  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
+    'no-destination-configured';
+  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   private static readonly IS_SYNCED_HEALTH =
-    `(${OrderRecordRepository.HAS_SYNCED} OR (${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `(${OrderRecordRepository.HAS_SYNCED} OR ((${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `OR ${OrderRecordRepository.HAS_NO_DESTINATION_CONFIGURED}) ` +
     `AND COALESCE(rec."fulfillmentState", 'not-shipped') IN ('dispatched', 'delivered')))`;
   /**
    * #3482 — a live pack-bench work whose box is not shut: To pack or Packing.

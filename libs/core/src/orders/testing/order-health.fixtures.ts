@@ -43,6 +43,11 @@ export interface OrderHealthFixture {
   readonly fulfillmentState: string | null;
   /** A live pack-bench `fulfillment_works` row exists for the order. */
   readonly liveWork: boolean;
+  /**
+   * `order_records.destinationRoutingBlockReason`. Absent is NULL, the value on
+   * most rows - the SQL must read it two-valued (#4578).
+   */
+  readonly destinationRoutingBlockReason?: string;
   readonly expected: OrderHealthFixtureBucket;
 }
 
@@ -157,5 +162,63 @@ export const ORDER_HEALTH_FIXTURES: readonly OrderHealthFixture[] = [
     fulfillmentState: 'dispatched',
     liveWork: true,
     expected: 'needs_attention',
+  },
+
+  // --- shipped with nothing to copy it to (#4578) --------------------------
+  {
+    name: 'kept in the source shop and dispatched (nothing to copy it to)',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: 'dispatched',
+    liveWork: false,
+    destinationRoutingBlockReason: 'no-destination-configured',
+    expected: 'synced',
+  },
+  {
+    name: 'kept in the source shop and delivered',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: 'delivered',
+    liveWork: false,
+    destinationRoutingBlockReason: 'no-destination-configured',
+    expected: 'synced',
+  },
+  {
+    name: 'kept in the source shop with no shipment yet (fulfillmentState NULL)',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: null,
+    liveWork: false,
+    destinationRoutingBlockReason: 'no-destination-configured',
+    expected: 'awaiting_dispatch',
+  },
+  {
+    name: 'kept in the source shop, shipment state not-shipped',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: 'not-shipped',
+    liveWork: false,
+    destinationRoutingBlockReason: 'no-destination-configured',
+    expected: 'awaiting_dispatch',
+  },
+  // Only the "nothing to copy it to" fact counts: an order that still owes a
+  // copy, or that a router decided about, keeps its old bucket.
+  {
+    name: 'a destination exists but is switched off, order dispatched',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: 'dispatched',
+    liveWork: false,
+    destinationRoutingBlockReason: 'no-active-destination',
+    expected: 'awaiting_dispatch',
+  },
+  {
+    name: 'a router sent the order nowhere, order delivered',
+    recordStatus: 'ready',
+    syncStatuses: [],
+    fulfillmentState: 'delivered',
+    liveWork: false,
+    destinationRoutingBlockReason: 'routed-to-no-destination',
+    expected: 'awaiting_dispatch',
   },
 ];
