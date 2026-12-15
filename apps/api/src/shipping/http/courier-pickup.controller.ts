@@ -26,12 +26,12 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import {
   BookCourierPickupDto,
-  CourierPickupConnectionQueryDto,
   CourierPickupResponseDto,
   ListCourierPickupsQueryDto,
   PickupBatchDto,
+  PickupCapabilitiesQueryDto,
   PickupCapabilitiesResponseDto,
-  PickupWindowDto,
+  PickupWindowsResponseDto,
 } from './dto/courier-pickup.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,16 +49,18 @@ export class CourierPickupController {
   @Roles('admin', 'operator', 'viewer')
   @ApiOperation({ summary: 'Whether a carrier account can book, propose windows and cancel a courier' })
   @ApiResponse({ status: 200, type: PickupCapabilitiesResponseDto })
-  capabilities(@Query() query: CourierPickupConnectionQueryDto): Promise<PickupCapabilitiesResponseDto> {
-    return this.run(() => this.pickups.describeCapabilities(query.connectionId));
+  capabilities(@Query() query: PickupCapabilitiesQueryDto): Promise<PickupCapabilitiesResponseDto> {
+    return this.run(() => this.pickups.describeCapabilities(query.connectionId, query.carrier ?? null));
   }
 
   @Post('windows')
   @Roles('admin', 'operator')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Pickup windows valid for every given parcel (empty when the carrier picks the time)' })
-  @ApiResponse({ status: 200, type: [PickupWindowDto] })
-  windows(@Body() dto: PickupBatchDto): Promise<PickupWindowDto[]> {
+  @ApiOperation({
+    summary: 'Pickup windows valid for every given parcel, and whether the day alone can be booked when there are none',
+  })
+  @ApiResponse({ status: 200, type: PickupWindowsResponseDto })
+  windows(@Body() dto: PickupBatchDto): Promise<PickupWindowsResponseDto> {
     return this.run(() =>
       this.pickups.listWindows({
         connectionId: dto.connectionId,
@@ -126,6 +128,15 @@ export class CourierPickupController {
   @ApiResponse({ status: 422, description: 'The carrier does not allow cancelling' })
   async cancel(@Param('id') id: string): Promise<CourierPickupResponseDto> {
     return CourierPickupResponseDto.fromDomain(await this.run(() => this.pickups.cancel(id)));
+  }
+
+  @Post(':id/missed')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Record that the courier never came, so the parcels can be booked again' })
+  @ApiResponse({ status: 200, type: CourierPickupResponseDto })
+  async missed(@Param('id') id: string): Promise<CourierPickupResponseDto> {
+    return CourierPickupResponseDto.fromDomain(await this.run(() => this.pickups.markMissed(id)));
   }
 
   private async run<T>(call: () => Promise<T>): Promise<T> {

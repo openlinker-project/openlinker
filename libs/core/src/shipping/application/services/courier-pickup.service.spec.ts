@@ -166,7 +166,30 @@ describe('CourierPickupService', () => {
     expect(pickups.rows.size).toBe(0);
   });
 
+  it('should refuse a day-only booking on a carrier for which no window means no pickup', async () => {
+    await expect(
+      service.book({ connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null }),
+    ).rejects.toBeInstanceOf(InvalidPickupBatchException);
+    expect(adapter.bookPickup).not.toHaveBeenCalled();
+  });
+
+  it('should offer the day alone only when the carrier gave no window and takes a day-only booking', async () => {
+    adapter.listPickupWindows.mockResolvedValue([]);
+    expect(await service.listWindows({ connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16' })).toEqual({
+      windows: [],
+      dayOnly: false,
+    });
+
+    adapter.acceptsDayOnlyPickup = jest.fn().mockReturnValue(true);
+    expect(await service.listWindows({ connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16' })).toEqual({
+      windows: [],
+      dayOnly: true,
+    });
+    expect(adapter.acceptsDayOnlyPickup).toHaveBeenCalledWith('dpd');
+  });
+
   it('should book the day alone on a carrier that proposes windows but gave none for it', async () => {
+    adapter.acceptsDayOnlyPickup = jest.fn().mockReturnValue(true);
     const booked = await service.book({
       connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null,
     });
@@ -176,6 +199,7 @@ describe('CourierPickupService', () => {
   });
 
   it('should ask for the same day when a day-only booking is sent again', async () => {
+    adapter.acceptsDayOnlyPickup = jest.fn().mockReturnValue(true);
     adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('allegro', 'api.http-503', 'down'));
     const failed = await service.book({
       connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null,
@@ -221,6 +245,34 @@ describe('CourierPickupService', () => {
 
     const booked = await service.book({ connectionId: CONN, shipmentIds: ['s1'], readyDate: null, window: WINDOW, actorUserId: null });
     await expect(service.cancel(booked.id)).rejects.toBeInstanceOf(PickupCancellationNotSupportedException);
+  });
+
+  it('should say whether a protocol comes, asking the adapter for the carrier when it can tell', async () => {
+    expect((await service.describeCapabilities(CONN, 'dpd')).issuesProtocol).toBe(false);
+
+    adapter.generateProtocol = jest.fn();
+    expect((await service.describeCapabilities(CONN, 'dpd')).issuesProtocol).toBe(true);
+
+    adapter.issuesProtocolFor = jest.fn().mockReturnValue(false);
+    expect((await service.describeCapabilities(CONN, 'inpost')).issuesProtocol).toBe(false);
+    expect(adapter.issuesProtocolFor).toHaveBeenCalledWith('inpost');
+  });
+
+  it('should record a missed courier on a confirmed booking without calling the carrier', async () => {
+    const pickup = await book();
+    adapter.cancelPickup = jest.fn();
+
+    const missed = await service.markMissed(pickup.id);
+
+    expect(missed.status).toBe('missed');
+    expect(adapter.cancelPickup).not.toHaveBeenCalled();
+  });
+
+  it('should leave a booking the carrier has not confirmed as it is when it is reported missed', async () => {
+    adapter.bookPickup.mockResolvedValue({ ...confirmed, status: 'requested' });
+    const pickup = await book();
+
+    expect((await service.markMissed(pickup.id)).status).toBe('requested');
   });
 
   it('should schedule the next rung while still pending and stop past the last one', async () => {

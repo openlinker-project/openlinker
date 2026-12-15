@@ -75,6 +75,16 @@ describe('Courier pickup claim (#831)', () => {
     expect(rebook.shipmentIds).toEqual(['s1']);
   });
 
+  it('should free the parcels of a pickup the courier missed for a rebook', async () => {
+    await create('ol_courierpickup_a', ['s1']);
+    expect(await repo.transition('ol_courierpickup_a', ['draft'], { status: 'confirmed' })).toBe(true);
+    expect(await repo.transition('ol_courierpickup_a', ['confirmed'], { status: 'missed' })).toBe(true);
+
+    const rebook = await create('ol_courierpickup_b', ['s1']);
+
+    expect(rebook.shipmentIds).toEqual(['s1']);
+  });
+
   it('should not move a pickup from a status it is no longer in', async () => {
     await create('ol_courierpickup_a', ['s1']);
     await repo.transition('ol_courierpickup_a', ['draft'], { status: 'confirmed' });

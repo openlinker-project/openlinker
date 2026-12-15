@@ -23,7 +23,7 @@ import { CourierPickupOrmEntity } from '../entities/courier-pickup.orm-entity';
 import { CourierPickupShipmentOrmEntity } from '../entities/courier-pickup-shipment.orm-entity';
 
 const ACTIVE_SHIPMENT_INDEX = 'UQ_courier_pickup_shipments_active_shipment';
-const RELEASING_STATUSES: ReadonlySet<CourierPickupStatus> = new Set(['refused', 'cancelled']);
+const RELEASING_STATUSES: ReadonlySet<CourierPickupStatus> = new Set(['refused', 'cancelled', 'missed']);
 
 function isActiveShipmentConflict(error: unknown): boolean {
   if (!(error instanceof QueryFailedError)) return false;

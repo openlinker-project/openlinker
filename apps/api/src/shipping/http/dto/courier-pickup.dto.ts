@@ -17,6 +17,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -25,6 +26,7 @@ import {
   type CourierPickupStatus,
   type PickupCapabilities,
   type PickupWindow,
+  type PickupWindowsAnswer,
 } from '@openlinker/core/shipping';
 
 const MAX_PICKUP_PARCELS = 100;
@@ -35,6 +37,14 @@ export class PickupWindowDto implements PickupWindow {
   @ApiProperty({ example: '2026-12-15' }) @Matches(DATE) date!: string;
   @ApiProperty({ example: '10:00' }) @Matches(TIME) from!: string;
   @ApiProperty({ example: '14:00' }) @Matches(TIME) to!: string;
+}
+
+export class PickupWindowsResponseDto implements PickupWindowsAnswer {
+  @ApiProperty({ type: [PickupWindowDto] }) windows!: PickupWindowDto[];
+  @ApiProperty({
+    description: 'True when the carrier gave no window for the day but books the day alone and sets the hour.',
+  })
+  dayOnly!: boolean;
 }
 
 export class PickupBatchDto {
@@ -66,6 +76,14 @@ export class CourierPickupConnectionQueryDto {
   @ApiProperty() @IsUUID() connectionId!: string;
 }
 
+export class PickupCapabilitiesQueryDto extends CourierPickupConnectionQueryDto {
+  @ApiPropertyOptional({ description: 'Carrier of the parcels, so the answer can say whether a protocol will come for them.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  carrier?: string;
+}
+
 export class ListCourierPickupsQueryDto extends CourierPickupConnectionQueryDto {
   @ApiPropertyOptional({ description: 'Inclusive lower bound on createdAt (ISO-8601). Default: last 24 hours.' })
   @IsOptional()
@@ -77,6 +95,12 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
   @ApiProperty() canBook!: boolean;
   @ApiProperty({ description: 'False = the carrier picks the time itself.' }) proposesWindows!: boolean;
   @ApiProperty() canCancel!: boolean;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'Whether the handover will bring a protocol for these parcels; null = not known before it.',
+  })
+  issuesProtocol!: boolean | null;
 }
 
 export class CourierPickupResponseDto {

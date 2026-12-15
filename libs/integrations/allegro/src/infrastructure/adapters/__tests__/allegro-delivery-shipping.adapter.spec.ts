@@ -757,6 +757,19 @@ describe('AllegroDeliveryShippingAdapter', () => {
         expect(snapshot.ref.commandId).toEqual(expect.any(String));
       });
 
+      it('says a protocol comes for DPD and DHL only, and that it is not known without a carrier', () => {
+        expect(adapter.issuesProtocolFor('dpd')).toBe(true);
+        expect(adapter.issuesProtocolFor('dhl')).toBe(true);
+        expect(adapter.issuesProtocolFor('inpost')).toBe(false);
+        expect(adapter.issuesProtocolFor(null)).toBeNull();
+      });
+
+      it('takes a day-only booking for InPost alone', () => {
+        expect(adapter.acceptsDayOnlyPickup('inpost')).toBe(true);
+        expect(adapter.acceptsDayOnlyPickup('dpd')).toBe(false);
+        expect(adapter.acceptsDayOnlyPickup(null)).toBe(false);
+      });
+
       it('books the day alone when Allegro proposed no window (InPost)', async () => {
         http.post.mockResolvedValue(ok({}));
         http.get.mockResolvedValue(ok({ commandId: 'x', status: 'SUCCESS', pickupId: 'p-1' }));

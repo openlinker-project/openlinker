@@ -312,6 +312,12 @@ export class AllegroDeliveryShippingAdapter
     }
   }
 
+  /** Allegro issues a protocol only for DPD and DHL parcels (see `generateProtocol`). */
+  issuesProtocolFor(carrier: string | null): boolean | null {
+    if (carrier === null) return null;
+    return carrier === 'dpd' || carrier === 'dhl';
+  }
+
   async generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument> {
     if (input.providerShipmentIds.length === 0) {
       throw new ShippingProviderRejectionException(
@@ -346,6 +352,15 @@ export class AllegroDeliveryShippingAdapter
    * Windows Allegro offers for EVERY given shipment: one courier visit covers
    * the whole batch, so a window missing for one shipment is no use.
    */
+  /**
+   * Allegro returns no windows for InPost and books it for the day alone,
+   * assigning the nearest visit ("wyznaczony zostanie najbliższy możliwy
+   * termin"). For other carriers no window means no pickup that day.
+   */
+  acceptsDayOnlyPickup(carrier: string | null): boolean {
+    return carrier === 'inpost';
+  }
+
   async listPickupWindows(input: ListPickupWindowsInput): Promise<readonly PickupWindow[]> {
     const address = this.requirePickupAddress();
     const ids = input.providerShipmentIds;

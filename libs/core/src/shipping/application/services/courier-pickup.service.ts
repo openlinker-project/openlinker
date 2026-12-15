@@ -37,9 +37,13 @@ import {
   PickupSchedulingNotSupportedException,
 } from '../../domain/exceptions/courier-pickup.exceptions';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
+import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
 import { isPickupScheduler, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
-import { isPickupWindowProposer } from '../../domain/ports/capabilities/pickup-window-proposer.capability';
+import {
+  acceptsDayOnlyPickup,
+  isPickupWindowProposer,
+} from '../../domain/ports/capabilities/pickup-window-proposer.capability';
 import { CourierPickupRepositoryPort } from '../../domain/ports/courier-pickup-repository.port';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
@@ -50,6 +54,7 @@ import {
   type PickupBookingSnapshot,
   type PickupParcelSummary,
   type PickupWindow,
+  type PickupWindowsAnswer,
 } from '../../domain/types/courier-pickup.types';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { COURIER_PICKUP_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
@@ -83,25 +88,26 @@ export class CourierPickupService implements ICourierPickupService {
     private readonly jobQueue: SyncJobQueuePort,
   ) {}
 
-  async describeCapabilities(connectionId: string): Promise<PickupCapabilities> {
+  async describeCapabilities(connectionId: string, carrier: string | null = null): Promise<PickupCapabilities> {
     const adapter = await this.adapterFor(connectionId);
     return {
       canBook: isPickupScheduler(adapter),
       proposesWindows: isPickupWindowProposer(adapter),
       canCancel: isPickupCanceller(adapter),
+      issuesProtocol: expectsDispatchProtocol(adapter, carrier),
     };
   }
 
-  async listWindows(input: PickupBatchInput): Promise<PickupWindow[]> {
+  async listWindows(input: PickupBatchInput): Promise<PickupWindowsAnswer> {
     const batch = await this.loadBatch(input.connectionId, input.shipmentIds);
     const adapter = await this.adapterFor(input.connectionId);
-    if (!isPickupWindowProposer(adapter)) return [];
+    if (!isPickupWindowProposer(adapter)) return { windows: [], dayOnly: true };
     const windows = await adapter.listPickupWindows({
       providerShipmentIds: batch.shipments.map((s) => s.providerShipmentId as string),
       parcels: batch.parcels,
       readyDate: input.readyDate,
     });
-    return [...windows];
+    return { windows: [...windows], dayOnly: windows.length === 0 && acceptsDayOnlyPickup(adapter, batch.carrier) };
   }
 
   async book(input: BookCourierPickupInput): Promise<CourierPickup> {
@@ -112,8 +118,12 @@ export class CourierPickupService implements ICourierPickupService {
     }
     // A carrier that proposes windows may still take a day alone when it gave
     // none for it (InPost on Allegro); with neither there is nothing to ask for.
-    if (isPickupWindowProposer(adapter) && input.window === null && input.readyDate === null) {
-      throw new InvalidPickupBatchException('this carrier needs a pickup window or a day to be chosen');
+    if (
+      isPickupWindowProposer(adapter) &&
+      input.window === null &&
+      (input.readyDate === null || !acceptsDayOnlyPickup(adapter, batch.carrier))
+    ) {
+      throw new InvalidPickupBatchException('this carrier needs a pickup window to be chosen');
     }
 
     const pickup = await this.pickups.create({
@@ -167,6 +177,18 @@ export class CourierPickupService implements ICourierPickupService {
       ref: { commandId: pickup.providerCommandId, pickupId: pickup.providerPickupId },
     });
     await this.pickups.transition(pickupId, ['requested', 'confirmed'], { status: 'cancelled' });
+    return this.require(pickupId);
+  }
+
+  /**
+   * The courier never came. OpenLinker records it and frees the parcels for a
+   * new booking; the carrier is not told (no carrier has an operation for it),
+   * and a booking already answered with a visit is the only one that can be missed.
+   */
+  async markMissed(pickupId: string): Promise<CourierPickup> {
+    const pickup = await this.require(pickupId);
+    if (pickup.status !== 'confirmed') return pickup;
+    await this.pickups.transition(pickupId, ['confirmed'], { status: 'missed' });
     return this.require(pickupId);
   }
 

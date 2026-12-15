@@ -17,6 +17,8 @@ export const CourierPickupStatusValues = [
   'refused',
   'cancelled',
   'failed',
+  /** The operator says the courier never came: the parcels are free to book again. */
+  'missed',
 ] as const;
 export type CourierPickupStatus = (typeof CourierPickupStatusValues)[number];
 
@@ -27,6 +29,7 @@ export const COURIER_PICKUP_STATUS = {
   Refused: 'refused',
   Cancelled: 'cancelled',
   Failed: 'failed',
+  Missed: 'missed',
 } as const satisfies Record<string, CourierPickupStatus>;
 
 /** Statuses that hold the parcels: a second booking for them is refused. */
@@ -40,6 +43,12 @@ export interface PickupWindow {
   from: string;
   /** `HH:mm` */
   to: string;
+}
+
+/** The windows for a day, and whether the day alone can be booked when there are none. */
+export interface PickupWindowsAnswer {
+  windows: PickupWindow[];
+  dayOnly: boolean;
 }
 
 export interface PickupParcelSummary {

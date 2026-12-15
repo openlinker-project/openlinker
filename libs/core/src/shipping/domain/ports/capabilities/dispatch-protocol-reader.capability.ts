@@ -39,6 +39,22 @@ export interface DispatchProtocolReader {
    * `ShippingProviderRejectionException`.
    */
   generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument>;
+  /**
+   * Optional: whether a protocol will come for this carrier's parcels, so the
+   * screen can say so before the handover instead of promising one. `null` =
+   * not known until asked (the carrier is not yet known). Absent = always.
+   * Probed, not trusted: an adapter compiled before this member reads as "always".
+   */
+  issuesProtocolFor?(carrier: string | null): boolean | null;
+}
+
+/** Whether a protocol will come for this carrier's parcels; `null` = not known before the handover. */
+export function expectsDispatchProtocol(
+  adapter: ShippingProviderManagerPort,
+  carrier: string | null,
+): boolean | null {
+  if (!isDispatchProtocolReader(adapter)) return false;
+  return typeof adapter.issuesProtocolFor === 'function' ? adapter.issuesProtocolFor(carrier) : true;
 }
 
 export function isDispatchProtocolReader(

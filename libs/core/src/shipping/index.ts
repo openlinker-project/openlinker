@@ -190,7 +190,10 @@ export { isPickupPointFinder } from './domain/ports/capabilities/pickup-point-fi
 export type { LabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export { isLabelDocumentReader } from './domain/ports/capabilities/label-document-reader.capability';
 export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
-export { isDispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
+export {
+  expectsDispatchProtocol,
+  isDispatchProtocolReader,
+} from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export { isShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
@@ -243,9 +246,11 @@ export {
   type PickupParcelSummary,
   type PickupProviderRef,
   type PickupWindow,
+  type PickupWindowsAnswer,
 } from './domain/types/courier-pickup.types';
 export { isPickupScheduler, type PickupScheduler } from './domain/ports/capabilities/pickup-scheduler.capability';
 export {
+  acceptsDayOnlyPickup,
   isPickupWindowProposer,
   type PickupWindowProposer,
 } from './domain/ports/capabilities/pickup-window-proposer.capability';
