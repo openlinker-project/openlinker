@@ -438,7 +438,11 @@ describe('AllegroSetupForm', () => {
     });
 
     it('should not block the redirect to Allegro when startOAuth succeeds', async () => {
-      const assignMock = vi.fn();
+      // A browser fires `beforeunload` inside `assign()`, before React renders again.
+      let unloadDuringAssign: Event | undefined;
+      const assignMock = vi.fn(() => {
+        unloadDuringAssign = dispatchBeforeUnload();
+      });
       vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: assignMock });
       const apiClient = defaultApiClient({
         allegro: {
@@ -461,7 +465,7 @@ describe('AllegroSetupForm', () => {
       await waitFor(() => {
         expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=z');
       });
-      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+      expect(unloadDuringAssign?.defaultPrevented).toBe(false);
     });
   });
 });
