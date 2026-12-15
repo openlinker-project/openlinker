@@ -37,6 +37,8 @@ import type {
   ConnectionUnitsSold,
   DailyOrderAggregateRow,
   DailyTrendPoint,
+  HourlyOrderAggregateRow,
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from './types/order-sales-analytics.types';
@@ -270,6 +272,38 @@ function groupByConnection(
     }
   }
   return grouped;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Zero-filled hourly series (#4552) over every UTC hour touched by
+ * `[from, to)`, so a cumulative line has a point for each hour even when no
+ * order arrived in it. Never resampled - the controller caps the range.
+ */
+export function buildHourlyTrend(
+  from: Date,
+  to: Date,
+  rows: HourlyOrderAggregateRow[]
+): HourlyTrendPoint[] {
+  const byHour = new Map<number, HourlyOrderAggregateRow>();
+  for (const row of rows) {
+    byHour.set(new Date(row.hour).getTime(), row);
+  }
+  const points: HourlyTrendPoint[] = [];
+  for (
+    let cursor = Math.floor(from.getTime() / HOUR_MS) * HOUR_MS;
+    cursor < to.getTime();
+    cursor += HOUR_MS
+  ) {
+    const row = byHour.get(cursor);
+    points.push({
+      hour: new Date(cursor).toISOString(),
+      revenue: row?.revenue ?? 0,
+      orderCount: row?.orderCount ?? 0,
+    });
+  }
+  return points;
 }
 
 /**

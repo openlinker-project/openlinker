@@ -167,8 +167,13 @@ import {
 } from './sales-document-order-scope.sql';
 import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../../domain/types/order-pipeline.types';
 import type {
   CoverageDetectionPagination,
   PaginatedCurrencyMismatchOrders,
@@ -1689,6 +1694,38 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     }));
   }
 
+  async getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]> {
+    // The `order_count` / `revenue` pair of `getDailyOrderAggregates`, verbatim,
+    // so the hourly line sums to the daily headline for the same range.
+    const stampedAndNotCancelled =
+      'rec."cancelledAt" IS NULL AND rec."reportingCurrency" = :currentReportingCurrency';
+    const grossRevenueOrderAmount = this.buildGrossRevenueOrderAmountSql();
+    // UTC hour, explicit for the same session-TimeZone reason as the daily `utcDay`.
+    const utcHour = `date_trunc('hour', rec."placedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .select(utcHour, 'hour')
+      .addSelect(`COUNT(*) FILTER (WHERE ${stampedAndNotCancelled})`, 'order_count')
+      .addSelect(
+        `COALESCE(SUM((${grossRevenueOrderAmount}) * (rec."reportingTotalAmount" / NULLIF(rec."totalAmount", 0))) FILTER (WHERE ${stampedAndNotCancelled}), 0)`,
+        'revenue'
+      )
+      .groupBy(utcHour)
+      .setParameter('currentReportingCurrency', currentReportingCurrency);
+    this.applySalesAnalyticsScope(qb, filters);
+
+    const rows = await qb.getRawMany<{ hour: Date; order_count: string; revenue: string }>();
+    return rows.map((row) => ({
+      hour: row.hour,
+      orderCount: Number(row.order_count),
+      revenue: Number(row.revenue),
+    }));
+  }
+
   /**
    * Data Coverage 'currency' category drill-down (#2464). Paged list of
    * orders whose reporting-currency stamp does not (yet) match the current
@@ -3042,6 +3079,85 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       atRisk: Number(raw?.at_risk ?? 0),
       overdue: Number(raw?.overdue ?? 0),
       none: Number(raw?.none ?? 0),
+    };
+  }
+
+  async countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary> {
+    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const inPipeline = OrderRecordRepository.NOT_MAPPING_OR_DELETED;
+    const notFailed = `NOT (${OrderRecordRepository.IS_MAPPING})`;
+    const onBench = OrderRecordRepository.IS_ON_PACK_BENCH;
+    const notPacked = 'rec."packedAt" IS NULL';
+
+    const stepsQb = this.repository
+      .createQueryBuilder('rec')
+      .select(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND NOT (${onBench}))`,
+        'new'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND ${onBench})`,
+        'to_pack'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND rec."packedAt" IS NOT NULL)`,
+        'packed'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'dispatched')`,
+        'shipped'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'delivered')`,
+        'delivered'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.IS_MAPPING})`, 'failed')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      // Placement time, falling back to `createdAt` when the source sent none.
+      // Split into two bare-column arms so each can use its own index (a
+      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
+      // `timestamp` written in UTC, so the bound is converted to UTC instead of
+      // the column, which keeps it independent of the session TimeZone.
+      .andWhere(
+        `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
+          OR (rec."placedAt" IS NULL
+            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
+            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+        { pipelineFrom: filters.from, pipelineTo: filters.to }
+      );
+
+    // Scoped by deadline, not placement, and kept apart so the deadline bound
+    // can use its own index instead of riding on the placement scan.
+    const dueQb = this.repository
+      .createQueryBuilder('rec')
+      .select('COUNT(*)', 'due_today')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere(notShipped)
+      .andWhere('rec."dispatchByAt" >= :dueFrom', { dueFrom: filters.from })
+      .andWhere('rec."dispatchByAt" < :dueTo', { dueTo: filters.to });
+
+    const [steps, due] = await Promise.all([
+      stepsQb.getRawOne<{
+        new: string;
+        to_pack: string;
+        packed: string;
+        shipped: string;
+        delivered: string;
+        failed: string;
+      }>(),
+      dueQb.getRawOne<{ due_today: string }>(),
+    ]);
+
+    return {
+      new: Number(steps?.new ?? 0),
+      toPack: Number(steps?.to_pack ?? 0),
+      packed: Number(steps?.packed ?? 0),
+      shipped: Number(steps?.shipped ?? 0),
+      delivered: Number(steps?.delivered ?? 0),
+      failed: Number(steps?.failed ?? 0),
+      dueToday: Number(due?.due_today ?? 0),
     };
   }
 

@@ -76,6 +76,26 @@ export class SalesDocumentBatchOverviewDto {
   runningRun!: SalesDocumentBatchRunDto | null;
 }
 
+export class SalesDocumentQueueConnectionDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ description: 'Documents waiting for this connection\'s next batch run.' })
+  waiting!: number;
+}
+
+/** GET /sales-documents/queue-summary (#4552). */
+export class SalesDocumentQueueSummaryDto {
+  @ApiProperty({
+    description:
+      'Documents waiting to be issued by a batch run, across every connection - the sum of every connection\'s `queueCounts`.',
+  })
+  waiting!: number;
+  @ApiProperty({
+    type: [SalesDocumentQueueConnectionDto],
+    description: 'Connections with at least one waiting document, largest queue first.',
+  })
+  byConnection!: SalesDocumentQueueConnectionDto[];
+}
+
 export class SalesDocumentBatchQueueEntryDto {
   @ApiProperty() orderId!: string;
   @ApiProperty() sourceConnectionId!: string;

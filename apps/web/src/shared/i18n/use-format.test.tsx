@@ -49,6 +49,15 @@ describe('useFormat', () => {
     expect(plain(result.current.date('2026-03-28T23:59:00.000Z'))).toBe('28 mar 2026');
     expect(plain(result.current.dateTime('2026-03-28T23:59:00.000Z'))).toBe('28 mar 2026, 23:59');
   });
+
+  it('should spell out the weekday and the long date in the active language', () => {
+    const pl = renderHook(() => useFormat(), { wrapper: wrapperFor('pl') }).result.current;
+    const en = renderHook(() => useFormat(), { wrapper: wrapperFor('en') }).result.current;
+    expect(pl.weekday('2026-03-28T12:00:00.000Z')).toBe('sobota');
+    expect(pl.longDate('2026-03-28T12:00:00.000Z')).toBe('sobota, 28 marca');
+    expect(en.weekday('2026-03-28T12:00:00.000Z')).toBe('Saturday');
+    expect(en.longDate('2026-03-28T12:00:00.000Z')).toBe('Saturday 28 March');
+  });
 });
 
 describe('usePlural', () => {
