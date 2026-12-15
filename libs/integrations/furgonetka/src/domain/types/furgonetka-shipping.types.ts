@@ -12,7 +12,8 @@
 
 /** A party on `POST /packages` (`pickup` = sender, `receiver`). */
 export interface FurgonetkaPartyRequest {
-  readonly name: string;
+  /** Required by Furgonetka only when `company` is empty. */
+  readonly name?: string;
   readonly company?: string;
   readonly street?: string;
   readonly postcode?: string;

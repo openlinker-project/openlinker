@@ -204,6 +204,23 @@ function recipientName(recipient: ShipmentRecipient): string {
   return recipient.name?.trim() || composed;
 }
 
+/**
+ * Furgonetka takes a receiver `name` of letters only (spaces, hyphens, dots
+ * and apostrophes allowed) and at least 6 characters, and refuses anything
+ * else with `notAlpha` / `notSizeMin`; `company` has no such rule, and `name`
+ * is required only when `company` is empty. A name that fails ("Sklep 24",
+ * "Jo Ko") is therefore sent as the company, so the label still carries it
+ * as written. Rules read off the sandbox `/packages/validate`, 2026-12-15.
+ */
+const FURGONETKA_PERSON_NAME = /^[\p{L}][\p{L} .'’-]*$/u;
+const FURGONETKA_PERSON_NAME_MIN = 6;
+
+export function toReceiverIdentity(name: string): { name: string } | { company: string } {
+  return FURGONETKA_PERSON_NAME.test(name) && name.length >= FURGONETKA_PERSON_NAME_MIN
+    ? { name }
+    : { company: name };
+}
+
 function toPickupParty(sender: FurgonetkaSenderAddress): FurgonetkaPartyRequest {
   return {
     name: sender.name ?? sender.company ?? '',
@@ -262,7 +279,7 @@ export function buildCreatePackageRequest(
   }
 
   const receiver: FurgonetkaPartyRequest = {
-    name: recipientName(cmd.recipient),
+    ...toReceiverIdentity(recipientName(cmd.recipient)),
     email: cmd.recipient.email,
     phone: cmd.recipient.phone,
     ...(address
