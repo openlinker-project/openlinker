@@ -26,7 +26,7 @@
   },
   "courierHandover": {
     "carrierUnknown": "Carrier not known yet",
-    "description": "Parcels with a courier label that the courier has not collected yet. Untick the ones that stay and hand over the rest. You get the protocol straight away, and the shop is told the parcel was sent.",
+    "description": "Parcels with a courier label the courier has not taken yet. Book a pickup, and when the courier comes, confirm the handover.",
     "done": {
       "badge": "Handed over",
       "badgeNothing": "Not handed over",
@@ -36,7 +36,7 @@
       },
       "download": "Download protocol",
       "downloading": "Downloading...",
-      "noProtocol": "The carrier issued no protocol for these parcels.",
+      "noProtocol": "This carrier issues no protocol for these parcels.",
       "nothing": "None of the selected parcels was handed over.",
       "outcome": {
         "already-handed-over": "already handed over: {n}",
@@ -44,70 +44,110 @@
         "not-found": "not found: {n}",
         "other-connection": "from another carrier account: {n}"
       },
-      "protocolReady": "The protocol for the courier to sign is ready.",
       "skipped": "Some selected parcels were skipped:"
     },
     "emptyAction": "Go to orders",
     "emptyMessage": "A parcel shows up here once you generate a courier label for it.",
-    "emptyTitle": "No parcels to hand over",
+    "emptyTitle": "Nothing waits for the courier",
     "eyebrow": "Shipments",
     "failedTitle": "Unable to hand the parcels over",
+    "handover": {
+      "allDone": "Every parcel from this card is handed over.",
+      "open": "Courier is here, hand over",
+      "waiting": {
+        "few": "{n} parcels wait for the courier.",
+        "many": "{n} parcels wait for the courier.",
+        "one": "{n} parcel waits for the courier.",
+        "other": "{n} parcels wait for the courier."
+      }
+    },
     "labelFrom": "from {date}",
+    "labelYesterday": "from yesterday",
     "loadError": "Unable to load parcels",
     "manifest": {
       "cod": "Cash on delivery",
       "noCod": "no cash on delivery",
       "noWaybill": "no tracking number",
       "noWeight": "no weight",
+      "notInPickup": "not in the pickup",
       "order": "Order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
       "selectAll": "Select all",
-      "total": "Total {parcels} of {of}",
+      "total": "Total {parcels}",
       "unweighed": "{n} without weight",
       "waybill": "Tracking number",
       "weight": "Weight"
+    },
+    "panel": {
+      "cancel": "Cancel",
+      "clearAll": "Untick all",
+      "counter": "Ticked: {n} of {of}",
+      "description": "Tick the parcels the courier takes. Unticked parcels stay for the next pickup.",
+      "scanHint": "Scan the label barcode or type a number and press Enter.",
+      "scanLabel": "Waybill or order number",
+      "scanNotFound": "No such parcel on this card: {code}",
+      "selectAll": "Tick all ({n})",
+      "stays": "Stays",
+      "submit": {
+        "few": "Hand over {n} parcels",
+        "many": "Hand over {n} parcels",
+        "one": "Hand over {n} parcel",
+        "other": "Hand over {n} parcels"
+      },
+      "submitNone": "Tick the parcels",
+      "title": "The courier is here",
+      "warning": "After the handover we tell the sales channels the parcels were sent. You cannot undo this."
     },
     "parcelLabel": "Parcel {order}",
     "pickup": {
       "action": {
         "abandon": "Abandon",
         "cancel": "Cancel the courier",
+        "missed": "The courier did not come",
         "rebook": "Book again",
-        "refresh": "Check again",
+        "refresh": "Check now",
         "retry": "Send again"
       },
       "actionFailed": "Unable to do that",
-      "book": "Book a courier",
-      "cannotBook": "Book it in the carrier panel.",
+      "book": "Book a pickup",
+      "bookRest": "Book a pickup for the rest ({n})",
+      "cannotBook": "Book the pickup in the carrier's panel.",
       "confirmed": "Booked",
+      "covers": "The pickup covers {n} of {of} parcels.",
       "failed": "No answer",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
-      "label": "Courier",
+      "missed": "The courier did not come",
+      "missedText": "The parcels are still waiting. Book a pickup for another time.",
       "noWindowWhen": "the carrier sets the time",
-      "notBooked": "Not booked",
+      "notBooked": "No pickup booked",
+      "notBookedHint": "With a standing pickup or a drop-off there is nothing to do here.",
       "panel": {
         "address": "Pickup address",
-        "addressNote": "The courier comes to the sender address from the connection.",
+        "addressLink": "Change the address in the connection",
+        "addressNote": "The courier comes to the sender address saved in the {name} connection.",
         "bookFailed": "Unable to book the courier",
         "cancel": "Cancel",
         "carrierPicks": "The carrier sets the pickup time after the booking. You will see it here once the carrier confirms it.",
         "day": "Day",
+        "dayOnly": "The carrier gave no hours for this day. You can book a pickup for the day, and the carrier sets the hour.",
         "dayToday": "Today, {day}",
+        "dayTomorrow": "Tomorrow, {day}",
         "description": {
           "one": "The courier collects {n} parcel.",
           "other": "The courier collects {n} parcels."
         },
         "hours": "Hours",
         "noCancel": "You cannot cancel this booking from OpenLinker.",
-        "noWindows": "The carrier gave no hours for this day. You can book a pickup for the day, and the carrier sets the hour.",
-        "submit": "Book a courier",
-        "submitWhen": "Book a courier: {when}",
+        "noWindows": "The carrier has no free hours on this day. Choose another day.",
+        "pickHint": "Choose the pickup hours.",
+        "submit": "Book a pickup",
+        "submitWhen": "Book a pickup: {when}",
         "submitting": "Booking...",
         "term": "When",
-        "title": "Book a courier",
+        "title": "Book a pickup",
         "windowsError": "Unable to get the hours from the carrier",
         "windowsHint": "The carrier proposes these hours for the chosen day.",
         "windowsLoading": "Getting the hours from the carrier..."
@@ -116,13 +156,34 @@
       "refused": "Carrier refused",
       "refusedText": "The carrier gave no reason.",
       "requested": "Waiting for the carrier",
-      "requestedWhen": "Booking for {when}."
+      "requestedWhen": "Booking for {when}.",
+      "timeOver": "The pickup time has passed and the parcels are still waiting."
+    },
+    "protocol": {
+      "before": "You get it once the parcels are handed over.",
+      "maybe": "You get the protocol after the handover, if the carrier issues one.",
+      "relay": {
+        "few": "We will tell the sales channels that {n} parcels were sent.",
+        "many": "We will tell the sales channels that {n} parcels were sent.",
+        "one": "We will tell the sales channel that {n} parcel was sent.",
+        "other": "We will tell the sales channels that {n} parcels were sent."
+      }
     },
     "readOnly": "Your role can only view shipments.",
     "refusedTitle": "The carrier did not issue the protocol",
-    "submit": "Hand to courier ({n})",
+    "steps": {
+      "handover": "Handover",
+      "pickup": "Pickup",
+      "protocol": "Protocol"
+    },
     "submitting": "Handing over...",
-    "title": "Hand to courier",
+    "summary": {
+      "few": "{n} parcels",
+      "many": "{n} parcels",
+      "one": "{n} parcel",
+      "other": "{n} parcels"
+    },
+    "title": "Courier pickup",
     "today": {
       "noProtocol": "no protocol",
       "parcels": {
@@ -543,8 +604,8 @@
       "withTracking": "With tracking",
       "withoutTracking": "Without tracking"
     },
-    "handOverAction": "Hand to courier ({n})",
-    "handOverActionPlain": "Hand to courier",
+    "handOverAction": "Courier pickup ({n})",
+    "handOverActionPlain": "Courier pickup",
     "listFilters": {
       "allFiltersTitle": "All filters",
       "clearAll": "Clear all",

@@ -22,18 +22,19 @@ import type {
   CourierPickup,
   CourierPickupAction,
   CourierPickupCapabilities,
-  PickupWindow,
+  PickupWindowsAnswer,
 } from '../api/shipments.types';
 
 const PICKUPS_PREFIX = ['shipments', 'courier-pickups'] as const;
 
 export function useCourierPickupCapabilitiesQuery(
   connectionId: string,
+  carrier: string | null = null
 ): UseQueryResult<CourierPickupCapabilities> {
   const apiClient = useApiClient();
   return useQuery({
-    queryKey: shipmentsQueryKeys.courierPickupCapabilities(connectionId),
-    queryFn: () => apiClient.shipments.pickupCapabilities(connectionId),
+    queryKey: shipmentsQueryKeys.courierPickupCapabilities(connectionId, carrier),
+    queryFn: () => apiClient.shipments.pickupCapabilities(connectionId, carrier),
     staleTime: 5 * 60_000,
   });
 }
@@ -49,7 +50,7 @@ export function useCourierPickupsQuery(connectionId: string, since: string): Use
 export function usePickupWindowsQuery(
   input: { connectionId: string; shipmentIds: readonly string[]; readyDate: string },
   enabled: boolean,
-): UseQueryResult<PickupWindow[]> {
+): UseQueryResult<PickupWindowsAnswer> {
   const apiClient = useApiClient();
   return useQuery({
     queryKey: shipmentsQueryKeys.courierPickupWindows(input.connectionId, input.shipmentIds, input.readyDate),

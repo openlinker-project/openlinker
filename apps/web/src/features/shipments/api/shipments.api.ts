@@ -23,7 +23,7 @@ import type {
   NotifyDispatchedResult,
   PaginatedShipments,
   PickupBatchInput,
-  PickupWindow,
+  PickupWindowsAnswer,
   ShipmentFilters,
   ShipmentPagination,
   ShipmentSummary,
@@ -94,11 +94,14 @@ export interface ShipmentsApi {
   downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
 
   /** `GET /courier-pickups/capabilities` (#831) - what the connection's carrier allows. */
-  pickupCapabilities: (connectionId: string) => Promise<CourierPickupCapabilities>;
+  pickupCapabilities: (
+    connectionId: string,
+    carrier: string | null
+  ) => Promise<CourierPickupCapabilities>;
 
   /** `POST /courier-pickups/windows` (#831) - slots the carrier proposes for these
    *  parcels; empty when the carrier picks the time itself. */
-  listPickupWindows: (input: PickupBatchInput) => Promise<PickupWindow[]>;
+  listPickupWindows: (input: PickupBatchInput) => Promise<PickupWindowsAnswer>;
 
   /** `POST /courier-pickups` (#831) - book a courier. A carrier refusal is a 200
    *  with status `refused`; no carrier answer is status `failed`. */
@@ -212,12 +215,13 @@ export function createShipmentsApi(
     downloadHandoverProtocol(handoverId): Promise<Blob> {
       return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol`);
     },
-    pickupCapabilities(connectionId): Promise<CourierPickupCapabilities> {
+    pickupCapabilities(connectionId, carrier): Promise<CourierPickupCapabilities> {
       const params = new URLSearchParams({ connectionId });
+      if (carrier) params.set('carrier', carrier);
       return request<CourierPickupCapabilities>(`/courier-pickups/capabilities?${params.toString()}`);
     },
-    listPickupWindows(input): Promise<PickupWindow[]> {
-      return request<PickupWindow[]>('/courier-pickups/windows', {
+    listPickupWindows(input): Promise<PickupWindowsAnswer> {
+      return request<PickupWindowsAnswer>('/courier-pickups/windows', {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify(input),

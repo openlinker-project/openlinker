@@ -26,7 +26,7 @@
   },
   "courierHandover": {
     "carrierUnknown": "Przewoźnik nieustalony",
-    "description": "Paczki z etykietą kurierską, których kurier jeszcze nie odebrał. Odznacz te, które zostają, i przekaż resztę. Protokół pobierzesz od razu, a sklep dostanie informację o nadaniu.",
+    "description": "Paczki z etykietą kurierską, których kurier jeszcze nie zabrał. Zamów odbiór, a gdy kurier przyjedzie, potwierdź przekazanie paczek.",
     "done": {
       "badge": "Przekazane",
       "badgeNothing": "Nie przekazano",
@@ -38,7 +38,7 @@
       },
       "download": "Pobierz protokół",
       "downloading": "Pobieram...",
-      "noProtocol": "Przewoźnik nie wydał protokołu dla tych paczek.",
+      "noProtocol": "Ten przewoźnik nie wydaje protokołu dla tych paczek.",
       "nothing": "Żadna z zaznaczonych paczek nie została przekazana.",
       "outcome": {
         "already-handed-over": "przekazane już wcześniej: {n}",
@@ -46,21 +46,32 @@
         "not-found": "nie znalezione: {n}",
         "other-connection": "z innego konta przewoźnika: {n}"
       },
-      "protocolReady": "Protokół do podpisu kuriera jest gotowy.",
       "skipped": "Część zaznaczonych paczek pominęliśmy:"
     },
     "emptyAction": "Przejdź do zamówień",
     "emptyMessage": "Paczka pojawi się tu, gdy wygenerujesz dla niej etykietę kurierską.",
-    "emptyTitle": "Nie ma paczek do przekazania",
+    "emptyTitle": "Nic nie czeka na kuriera",
     "eyebrow": "Przesyłki",
     "failedTitle": "Nie udało się przekazać paczek",
+    "handover": {
+      "allDone": "Wszystko z tej karty jest przekazane.",
+      "open": "Kurier jest, przekaż",
+      "waiting": {
+        "few": "{n} paczki czekają na kuriera.",
+        "many": "{n} paczek czeka na kuriera.",
+        "one": "{n} paczka czeka na kuriera.",
+        "other": "{n} paczki czekają na kuriera."
+      }
+    },
     "labelFrom": "z {date}",
+    "labelYesterday": "z wczoraj",
     "loadError": "Nie udało się wczytać paczek",
     "manifest": {
       "cod": "Pobranie",
       "noCod": "bez pobrania",
       "noWaybill": "brak numeru przesyłki",
       "noWeight": "brak wagi",
+      "notInPickup": "poza odbiorem",
       "order": "Zamówienie",
       "parcels": {
         "few": "{n} paczki",
@@ -69,37 +80,65 @@
         "other": "{n} paczki"
       },
       "selectAll": "Zaznacz wszystkie",
-      "total": "Razem {parcels} z {of}",
+      "total": "Razem {parcels}",
       "unweighed": "bez wagi: {n}",
       "waybill": "Numer przesyłki",
       "weight": "Waga"
+    },
+    "panel": {
+      "cancel": "Anuluj",
+      "clearAll": "Odznacz wszystkie",
+      "counter": "Zaznaczone: {n} z {of}",
+      "description": "Zaznacz paczki, które kurier zabiera. Niezaznaczone zostają na następny odbiór.",
+      "scanHint": "Zeskanuj kod z etykiety albo wpisz numer i naciśnij Enter.",
+      "scanLabel": "Numer przesyłki albo zamówienia",
+      "scanNotFound": "Nie ma takiej paczki w tej karcie: {code}",
+      "selectAll": "Zaznacz wszystkie ({n})",
+      "stays": "Zostaje",
+      "submit": {
+        "few": "Przekaż {n} paczki",
+        "many": "Przekaż {n} paczek",
+        "one": "Przekaż {n} paczkę",
+        "other": "Przekaż {n} paczki"
+      },
+      "submitNone": "Zaznacz paczki",
+      "title": "Kurier przyjechał",
+      "warning": "Po przekazaniu kanały sprzedaży dostaną informację o nadaniu. Tego nie da się cofnąć."
     },
     "parcelLabel": "Paczka {order}",
     "pickup": {
       "action": {
         "abandon": "Porzuć",
         "cancel": "Odwołaj",
+        "missed": "Kurier nie przyjechał",
         "rebook": "Zamów ponownie",
-        "refresh": "Sprawdź ponownie",
+        "refresh": "Sprawdź teraz",
         "retry": "Wyślij ponownie"
       },
       "actionFailed": "Nie udało się",
-      "book": "Zamów kuriera",
-      "cannotBook": "Zamówisz go w panelu przewoźnika.",
+      "book": "Zamów odbiór",
+      "bookRest": "Zamów odbiór dla pozostałych ({n})",
+      "cannotBook": "Odbiór zamówisz w panelu przewoźnika.",
       "confirmed": "Zamówiony",
+      "covers": "Odbiór obejmuje {n} z {of} paczek.",
       "failed": "Brak odpowiedzi",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
-      "label": "Kurier",
+      "missed": "Kurier nie przyjechał",
+      "missedText": "Paczki dalej czekają. Zamów odbiór na inny termin.",
       "noWindowWhen": "godzinę ustala przewoźnik",
-      "notBooked": "Niezamówiony",
+      "notBooked": "Bez zamówionego odbioru",
+      "notBookedHint": "Przy stałym odbiorze albo nadaniu w punkcie nic tu nie musisz robić.",
       "panel": {
         "address": "Adres odbioru",
-        "addressNote": "Kurier przyjedzie pod adres nadawcy z połączenia.",
+        "addressLink": "Zmień adres w połączeniu",
+        "addressNote": "Kurier przyjedzie pod adres nadawcy zapisany w połączeniu {name}.",
         "bookFailed": "Nie udało się zamówić kuriera",
         "cancel": "Anuluj",
         "carrierPicks": "Termin odbioru ustala przewoźnik po zamówieniu. Zobaczysz go tutaj, gdy przewoźnik go potwierdzi.",
         "day": "Dzień",
+        "dayOnly": "Przewoźnik nie podał godzin na ten dzień. Możesz zamówić odbiór na ten dzień, a godzinę ustali przewoźnik.",
         "dayToday": "Dziś, {day}",
+        "dayTomorrow": "Jutro, {day}",
         "description": {
           "few": "Kurier odbierze {n} paczki.",
           "many": "Kurier odbierze {n} paczek.",
@@ -108,12 +147,13 @@
         },
         "hours": "Godziny",
         "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera.",
-        "noWindows": "Przewoźnik nie podał godzin na ten dzień. Możesz zamówić odbiór na ten dzień, a godzinę ustali przewoźnik.",
-        "submit": "Zamów kuriera",
-        "submitWhen": "Zamów kuriera: {when}",
+        "noWindows": "Przewoźnik nie ma wolnych godzin w tym dniu. Wybierz inny dzień.",
+        "pickHint": "Wybierz godziny odbioru.",
+        "submit": "Zamów odbiór",
+        "submitWhen": "Zamów odbiór: {when}",
         "submitting": "Zamawiam...",
         "term": "Termin",
-        "title": "Zamów kuriera",
+        "title": "Zamów odbiór",
         "windowsError": "Nie udało się pobrać godzin od przewoźnika",
         "windowsHint": "Przedziały podaje przewoźnik na wybrany dzień.",
         "windowsLoading": "Pobieram godziny od przewoźnika..."
@@ -122,13 +162,34 @@
       "refused": "Przewoźnik odmówił",
       "refusedText": "Przewoźnik nie podał powodu.",
       "requested": "Czeka na przewoźnika",
-      "requestedWhen": "Zlecenie na {when}."
+      "requestedWhen": "Zlecenie na {when}.",
+      "timeOver": "Termin odbioru minął, a paczki nadal czekają."
+    },
+    "protocol": {
+      "before": "Pobierzesz go po przekazaniu paczek.",
+      "maybe": "Protokół pobierzesz po przekazaniu, jeśli przewoźnik go wydaje.",
+      "relay": {
+        "few": "Kanały sprzedaży dostaną informację o nadaniu {n} paczek.",
+        "many": "Kanały sprzedaży dostaną informację o nadaniu {n} paczek.",
+        "one": "Kanał sprzedaży dostanie informację o nadaniu {n} paczki.",
+        "other": "Kanały sprzedaży dostaną informację o nadaniu {n} paczki."
+      }
     },
     "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
     "refusedTitle": "Przewoźnik nie wydał protokołu",
-    "submit": "Przekaż kurierowi ({n})",
+    "steps": {
+      "handover": "Przekazanie",
+      "pickup": "Odbiór",
+      "protocol": "Protokół"
+    },
     "submitting": "Przekazuję...",
-    "title": "Przekaż kurierowi",
+    "summary": {
+      "few": "{n} paczki",
+      "many": "{n} paczek",
+      "one": "{n} paczka",
+      "other": "{n} paczki"
+    },
+    "title": "Odbiór kuriera",
     "today": {
       "noProtocol": "bez protokołu",
       "parcels": {
@@ -557,8 +618,8 @@
       "withTracking": "Z numerem przesyłki",
       "withoutTracking": "Bez numeru przesyłki"
     },
-    "handOverAction": "Przekaż kurierowi ({n})",
-    "handOverActionPlain": "Przekaż kurierowi",
+    "handOverAction": "Odbiór kuriera ({n})",
+    "handOverActionPlain": "Odbiór kuriera",
     "listFilters": {
       "allFiltersTitle": "Wszystkie filtry",
       "clearAll": "Wyczyść wszystko",

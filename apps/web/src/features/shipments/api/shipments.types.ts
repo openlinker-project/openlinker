@@ -73,7 +73,7 @@ export type DeliveryIntent = (typeof DELIVERY_INTENT_VALUES)[number];
  */
 export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetters(
   DELIVERY_INTENT_VALUES,
-  () => getMessages('shipments').shipmentsTypes.deliveryIntents,
+  () => getMessages('shipments').shipmentsTypes.deliveryIntents
 );
 
 /**
@@ -84,7 +84,7 @@ export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetter
  */
 export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetters(
   SHIPPING_METHOD_VALUES,
-  () => getMessages('shipments').shipmentsTypes.shippingMethods,
+  () => getMessages('shipments').shipmentsTypes.shippingMethods
 );
 
 /**
@@ -263,7 +263,7 @@ export type WaybillRelayFailureReason = (typeof WAYBILL_RELAY_FAILURE_REASON_VAL
  */
 export const WAYBILL_RELAY_REASON_LABEL: Record<WaybillRelayFailureReason, string> = labelGetters(
   WAYBILL_RELAY_FAILURE_REASON_VALUES,
-  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons,
+  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons
 );
 
 /**
@@ -546,6 +546,8 @@ export interface CourierPickupCapabilities {
   /** False = the carrier picks the time itself; the booking goes without a window. */
   proposesWindows: boolean;
   canCancel: boolean;
+  /** Whether the handover will bring a protocol for these parcels; `null` = not known before it. */
+  issuesProtocol: boolean | null;
 }
 
 /** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */
@@ -555,6 +557,12 @@ export interface PickupWindow {
   to: string;
 }
 
+/** The windows for a day; `dayOnly` = none, but the carrier books the day alone and sets the hour. */
+export interface PickupWindowsAnswer {
+  windows: PickupWindow[];
+  dayOnly: boolean;
+}
+
 export const COURIER_PICKUP_STATUS_VALUES = [
   'draft',
   'requested',
@@ -562,6 +570,8 @@ export const COURIER_PICKUP_STATUS_VALUES = [
   'refused',
   'cancelled',
   'failed',
+  /** The operator recorded that the courier never came; the parcels are free again. */
+  'missed',
 ] as const;
 export type CourierPickupStatus = (typeof COURIER_PICKUP_STATUS_VALUES)[number];
 
@@ -594,4 +604,4 @@ export interface BookCourierPickupInput extends PickupBatchInput {
   window?: PickupWindow;
 }
 
-export type CourierPickupAction = 'refresh' | 'retry' | 'cancel';
+export type CourierPickupAction = 'refresh' | 'retry' | 'cancel' | 'missed';

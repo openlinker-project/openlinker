@@ -1,7 +1,7 @@
 /**
  * Courier handover route (#831)
  *
- * `/shipments/handover` - "Przekaż kurierowi", reached from the shipments
+ * `/shipments/handover` - "Odbiór kuriera", reached from the shipments
  * list. Lazy-loaded page chunk.
  *
  * @module app/routes

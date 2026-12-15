@@ -1,40 +1,41 @@
 /**
  * Courier Handover Card (#831)
  *
- * One carrier account's parcels waiting for the courier, laid out like the
- * protocol the courier signs: one row per parcel (order, waybill, weight, cash
- * on delivery) and a total the courier checks against what he loads. The
- * operator unticks what stays, hands the rest over in one call (protocol +
- * handover + the notice to the sales channel) and reads the result in place.
- * The result stays after the handed-over parcels leave the awaiting list, so
- * the protocol can still be downloaded.
+ * One carrier account's parcels waiting for the courier, as the three steps
+ * the operator goes through in order: the pickup (booked, or none needed),
+ * the handover when the courier is at the door, and the protocol he signs.
+ * Each step shows its state and the one action that state allows, so the
+ * order of "book" and "hand over" is on the screen rather than in the
+ * operator's head. The handover itself happens in its own panel, where
+ * nothing starts ticked. Below the steps, the parcels as the protocol lists
+ * them, with the total the courier checks against what he loads.
  *
  * @module features/shipments/components
  */
 import { useState, type ReactElement } from 'react';
 import { AbsentValue, Alert, Button, StatusBadge } from '@openlinker/ui';
-import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type {
   CourierHandoverResult,
+  CourierPickupStatus,
   HandoverShipmentOutcome,
   Shipment,
 } from '../api/shipments.types';
-import {
-  useCourierHandoverMutation,
-  useHandoverProtocolDownload,
-} from '../hooks/use-courier-handover';
+import { useHandoverProtocolDownload } from '../hooks/use-courier-handover';
 import {
   useCourierPickupCapabilitiesQuery,
   useCourierPickupsQuery,
 } from '../hooks/use-courier-pickup';
+import { CourierHandoverPanel } from './courier-handover-panel';
 import { CourierPickupLine, CourierPickupPanel, findCardPickup } from './courier-pickup';
 
 export interface CourierHandoverCardProps {
   connectionId: string;
   connectionName: string;
+  /** The carrier key of the card's parcels (`dpd`, `inpost`), or null when not known. */
+  carrier: string | null;
   carrierLabel: string;
   /** Parcels of this card still waiting; may be empty once all were handed over. */
   shipments: readonly Shipment[];
@@ -52,6 +53,16 @@ const SKIPPED_OUTCOMES: readonly Exclude<HandoverShipmentOutcome, 'handed-over'>
   'other-connection',
   'not-found',
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Bookings that hold their parcels; a refused, cancelled or missed one frees them. */
+const LIVE_PICKUP: ReadonlySet<CourierPickupStatus> = new Set([
+  'draft',
+  'requested',
+  'confirmed',
+  'failed',
+]);
 
 function startOfToday(): number {
   const d = new Date();
@@ -72,106 +83,149 @@ function sumCod(shipments: readonly Shipment[]): { amount: number; currency: str
   return [...byCurrency].map(([currency, amount]) => ({ amount, currency }));
 }
 
+interface StepProps {
+  n: number;
+  label: string;
+  done: boolean;
+  children: ReactElement;
+}
+
+function Step(props: StepProps): ReactElement {
+  return (
+    <li className={props.done ? 'handover-step handover-step--done' : 'handover-step'}>
+      <span className="handover-step__label">
+        <span className="handover-step__num" aria-hidden="true">
+          {props.n}
+        </span>
+        {props.label}
+      </span>
+      {props.children}
+    </li>
+  );
+}
+
 export function CourierHandoverCard(props: CourierHandoverCardProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
   const t = copy.manifest;
   const format = useFormat();
   const plural = usePlural();
-  const mutation = useCourierHandoverMutation();
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
-  const selected = props.shipments.filter((s) => !excluded.has(s.id));
+  const protocol = useHandoverProtocolDownload();
   const today = startOfToday();
-  const capabilities = useCourierPickupCapabilitiesQuery(props.connectionId);
+  const capabilities = useCourierPickupCapabilitiesQuery(props.connectionId, props.carrier);
   const pickups = useCourierPickupsQuery(props.connectionId, props.todaySince);
   // Parcels already handed over still belong to the card's pickup: the courier comes for them too.
   const pickup = findCardPickup(pickups.data, [
     ...props.shipments.map((s) => s.id),
     ...(props.result?.shipments.map((s) => s.shipmentId) ?? []),
   ]);
+  // Each panel is remounted per opening (`round`) so it starts fresh; kept mounted to animate out.
   const [pickupPanel, setPickupPanel] = useState({ open: false, round: 0 });
-  const locked = props.readOnly || mutation.isPending;
+  const [handoverPanel, setHandoverPanel] = useState({ open: false, round: 0 });
 
-  const toggle = (id: string): void =>
-    setExcluded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const allTicked = selected.length === props.shipments.length;
-  const toggleAll = (): void =>
-    setExcluded(allTicked ? new Set(props.shipments.map((s) => s.id)) : new Set());
-
-  const submit = (): void => {
-    mutation.mutate(
-      { connectionId: props.connectionId, shipmentIds: selected.map((s) => s.id) },
-      { onSuccess: props.onResult }
-    );
+  const onResult = (result: CourierHandoverResult): void => {
+    setHandoverPanel((prev) => ({ ...prev, open: false }));
+    props.onResult(result);
+    // The courier signs it while he waits, so it should not take another click.
+    if (result.handover?.hasProtocol) void protocol.download(result.handover.id);
   };
 
-  const refused =
-    mutation.error instanceof ApiError && mutation.error.code === 'SHIPPING_PROVIDER_REJECTED';
-  const weighed = selected.filter((s) => typeof s.parcel?.weightGrams === 'number');
-  const totalKg = weighed.reduce((sum, s) => sum + (s.parcel?.weightGrams ?? 0), 0) / 1000;
-  const cod = sumCod(selected);
-  const kg = (grams: number): string =>
-    `${format.number(grams / 1000, { maximumFractionDigits: 2 })} kg`;
+  const parcels = props.shipments;
+  // A parcel added after the booking is not in it: the card says so and books the rest.
+  const covered = new Set(
+    (pickups.data ?? []).filter((p) => LIVE_PICKUP.has(p.status)).flatMap((p) => p.shipmentIds)
+  );
+  const uncovered = parcels.filter((s) => !covered.has(s.id));
+  const coveredCount = parcels.length - uncovered.length;
+  const weighed = parcels.filter((s) => typeof s.parcel?.weightGrams === 'number');
+  const grams = weighed.reduce((sum, s) => sum + (s.parcel?.weightGrams ?? 0), 0);
+  const cod = sumCod(parcels);
+  const kg = (g: number): string => `${format.number(g / 1000, { maximumFractionDigits: 2 })} kg`;
+  const kicker = `${props.carrierLabel}, ${props.connectionName}`;
+  const courierExpected = pickup?.status === 'confirmed';
+  const allHandedOver = parcels.length === 0 && props.result !== null;
 
   return (
-    <section
-      className="handover-manifest"
-      aria-label={`${props.carrierLabel}, ${props.connectionName}`}
-    >
-      <CourierPickupLine
-        capabilities={capabilities.data}
-        pickup={pickup}
-        selectedCount={selected.length}
-        readOnly={props.readOnly}
-        onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-      >
-        {({ status, actions, error }) => (
-          <>
-            <header className="handover-manifest__head">
-              <div className="handover-manifest__title">
-                <h2>
-                  {props.carrierLabel} <span className="muted-text">{props.connectionName}</span>
-                </h2>
+    <section className="handover-manifest" aria-label={kicker}>
+      <header className="handover-manifest__head">
+        <h2>
+          {props.carrierLabel} <span className="muted-text">{props.connectionName}</span>
+        </h2>
+        {parcels.length > 0 ? (
+          <span className="handover-manifest__summary">
+            {plural(parcels.length, copy.summary)}
+            {weighed.length > 0 ? `, ${kg(grams)}` : null}
+          </span>
+        ) : null}
+      </header>
+
+      <ol className="handover-steps">
+        <Step n={1} label={copy.steps.pickup} done={courierExpected}>
+          <CourierPickupLine
+            capabilities={capabilities.data}
+            pickup={pickup}
+            parcelCount={uncovered.length}
+            coveredCount={coveredCount}
+            totalCount={parcels.length}
+            readOnly={props.readOnly}
+            onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+          >
+            {({ status, actions, error }) => (
+              <>
                 {status}
+                {actions ? <div className="handover-step__actions">{actions}</div> : null}
+                {error}
+              </>
+            )}
+          </CourierPickupLine>
+        </Step>
+
+        <Step n={2} label={copy.steps.handover} done={allHandedOver}>
+          <>
+            <div className="handover-step__body">
+              <span className="handover-step__value">
+                {parcels.length > 0
+                  ? plural(parcels.length, copy.handover.waiting)
+                  : copy.handover.allDone}
+              </span>
+            </div>
+            {parcels.length > 0 ? (
+              <div className="handover-step__actions">
+                <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+                  <Button
+                    tone={courierExpected ? 'primary' : 'secondary'}
+                    disabled={props.readOnly}
+                    onClick={() =>
+                      setHandoverPanel((prev) => ({ open: true, round: prev.round + 1 }))
+                    }
+                  >
+                    {copy.handover.open}
+                  </Button>
+                </ReadOnlyLock>
               </div>
-              <div className="handover-manifest__actions">
-                {props.shipments.length > 0 ? actions : null}
-                {props.shipments.length > 0 ? (
-                  <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                    <Button
-                      tone="primary"
-                      disabled={locked || selected.length === 0}
-                      onClick={submit}
-                    >
-                      {mutation.isPending
-                        ? copy.submitting
-                        : interpolate(copy.submit, { n: String(selected.length) })}
-                    </Button>
-                  </ReadOnlyLock>
-                ) : null}
-              </div>
-            </header>
-            {error}
+            ) : null}
           </>
-        )}
-      </CourierPickupLine>
+        </Step>
 
-      {props.result ? <HandoverDone result={props.result} /> : null}
+        <Step n={3} label={copy.steps.protocol} done={props.result?.handover != null}>
+          {props.result ? (
+            <HandoverDone result={props.result} protocol={protocol} />
+          ) : (
+            <div className="handover-step__body">
+              <span className="muted-text">
+                {capabilities.data?.issuesProtocol === false
+                  ? copy.done.noProtocol
+                  : capabilities.data?.issuesProtocol === null
+                    ? copy.protocol.maybe
+                    : copy.protocol.before}
+              </span>
+            </div>
+          )}
+        </Step>
+      </ol>
 
-      {mutation.error ? (
-        <Alert tone="error" title={refused ? copy.refusedTitle : copy.failedTitle}>
-          {describeApiError(mutation.error)} {copy.unchanged}
-        </Alert>
-      ) : null}
-
-      {props.shipments.length > 0 ? (
+      {parcels.length > 0 ? (
         <table className="handover-manifest__table">
           <colgroup>
-            <col className="handover-manifest__col-pick" />
             <col />
             <col className="handover-manifest__col-waybill" />
             <col className="handover-manifest__col-num" />
@@ -179,18 +233,6 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           </colgroup>
           <thead>
             <tr>
-              <th scope="col" className="handover-manifest__pick">
-                <input
-                  type="checkbox"
-                  checked={allTicked}
-                  ref={(el) => {
-                    if (el) el.indeterminate = selected.length > 0 && !allTicked;
-                  }}
-                  disabled={locked}
-                  onChange={toggleAll}
-                  aria-label={t.selectAll}
-                />
-              </th>
               <th scope="col">{t.order}</th>
               <th scope="col">{t.waybill}</th>
               <th scope="col" className="handover-manifest__num">
@@ -202,26 +244,12 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
             </tr>
           </thead>
           <tbody>
-            {props.shipments.map((s) => {
+            {parcels.map((s) => {
               const order = s.orderSummary?.orderNumber ?? s.orderId;
               const waybill = s.trackingNumber ?? s.providerShipmentId;
-              const ticked = !excluded.has(s.id);
+              const created = new Date(s.createdAt).getTime();
               return (
-                <tr
-                  key={s.id}
-                  className={ticked ? undefined : 'handover-manifest__row--off'}
-                  onClick={() => !locked && toggle(s.id)}
-                >
-                  <td className="handover-manifest__pick">
-                    <input
-                      type="checkbox"
-                      checked={ticked}
-                      disabled={locked}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={() => toggle(s.id)}
-                      aria-label={interpolate(copy.parcelLabel, { order })}
-                    />
-                  </td>
+                <tr key={s.id}>
                   <td>
                     <div className="handover-manifest__order">
                       <span className="handover-manifest__order-no">{order}</span>
@@ -230,9 +258,16 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
                           {s.orderSummary.firstItemName}
                         </span>
                       ) : null}
-                      {new Date(s.createdAt).getTime() < today ? (
+                      {coveredCount > 0 && !covered.has(s.id) ? (
+                        <StatusBadge tone="neutral" compact>
+                          {copy.manifest.notInPickup}
+                        </StatusBadge>
+                      ) : null}
+                      {created < today ? (
                         <StatusBadge tone="warning" compact>
-                          {interpolate(copy.labelFrom, { date: format.date(s.createdAt) })}
+                          {created >= today - DAY_MS
+                            ? copy.labelYesterday
+                            : interpolate(copy.labelFrom, { date: format.date(s.createdAt) })}
                         </StatusBadge>
                       ) : null}
                     </div>
@@ -260,18 +295,17 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           </tbody>
           <tfoot>
             <tr>
-              <td />
               <th scope="row" colSpan={2}>
                 {interpolate(t.total, {
-                  parcels: plural(selected.length, t.parcels),
-                  of: String(props.shipments.length),
+                  parcels: plural(parcels.length, t.parcels),
+                  of: String(parcels.length),
                 })}
               </th>
               <td className="handover-manifest__num" data-label={t.weight}>
-                {weighed.length > 0 ? kg(totalKg * 1000) : <AbsentValue label={t.noWeight} />}
-                {weighed.length > 0 && weighed.length < selected.length ? (
+                {weighed.length > 0 ? kg(grams) : <AbsentValue label={t.noWeight} />}
+                {weighed.length > 0 && weighed.length < parcels.length ? (
                   <span className="handover-manifest__note muted-text">
-                    {interpolate(t.unweighed, { n: String(selected.length - weighed.length) })}
+                    {interpolate(t.unweighed, { n: String(parcels.length - weighed.length) })}
                   </span>
                 ) : null}
               </td>
@@ -288,73 +322,96 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
       ) : null}
 
       {capabilities.data?.canBook ? (
-        // Remounted per opening (`round`) so the day and window start fresh; kept mounted to animate out.
         <CourierPickupPanel
-          key={pickupPanel.round}
+          key={`pickup-${pickupPanel.round}`}
           open={pickupPanel.open}
           onOpenChange={(open) => setPickupPanel((prev) => ({ ...prev, open }))}
           connectionId={props.connectionId}
-          kicker={`${props.carrierLabel}, ${props.connectionName}`}
-          shipmentIds={selected.map((s) => s.id)}
+          connectionName={props.connectionName}
+          kicker={kicker}
+          parcels={uncovered}
           capabilities={capabilities.data}
           onBooked={() => setPickupPanel((prev) => ({ ...prev, open: false }))}
+        />
+      ) : null}
+      {parcels.length > 0 ? (
+        <CourierHandoverPanel
+          key={`handover-${handoverPanel.round}`}
+          open={handoverPanel.open}
+          onOpenChange={(open) => setHandoverPanel((prev) => ({ ...prev, open }))}
+          connectionId={props.connectionId}
+          kicker={kicker}
+          parcels={parcels}
+          onResult={onResult}
         />
       ) : null}
     </section>
   );
 }
 
-function HandoverDone({ result }: { result: CourierHandoverResult }): ReactElement {
+interface HandoverDoneProps {
+  result: CourierHandoverResult;
+  protocol: ReturnType<typeof useHandoverProtocolDownload>;
+}
+
+function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
   const format = useFormat();
   const plural = usePlural();
-  const protocol = useHandoverProtocolDownload();
   const handedOver = result.shipments.filter((s) => s.outcome === 'handed-over').length;
+  const relayed = result.shipments.filter((s) => s.relayQueued).length;
   const skipped = SKIPPED_OUTCOMES.map((outcome) => ({
     outcome,
     n: result.shipments.filter((s) => s.outcome === outcome).length,
   })).filter((entry) => entry.n > 0);
   const handover = result.handover;
   return (
-    <div className="handover-manifest__done" data-testid="courier-handover-done">
+    <div className="handover-step__body" data-testid="courier-handover-done">
       {handover ? (
-        <div className="handover-manifest__fact">
-          <StatusBadge tone="success" withDot>
-            {copy.done.badge}
-          </StatusBadge>
-          <span>
+        <>
+          <span className="handover-step__value">
+            <StatusBadge tone="success" withDot>
+              {copy.done.badge}
+            </StatusBadge>
             {plural(handedOver, copy.done.count, { time: format.time(handover.createdAt) })}
           </span>
           {handover.hasProtocol ? (
-            <Button
-              tone="secondary"
-              disabled={protocol.isDownloading}
-              onClick={() => void protocol.download(handover.id)}
-            >
-              {protocol.isDownloading ? copy.done.downloading : copy.done.download}
-            </Button>
+            <div className="handover-step__actions">
+              <Button
+                tone="secondary"
+                disabled={protocol.isDownloading}
+                onClick={() => void protocol.download(handover.id)}
+              >
+                {protocol.isDownloading ? copy.done.downloading : copy.done.download}
+              </Button>
+            </div>
           ) : (
             <span className="muted-text">{copy.done.noProtocol}</span>
           )}
-        </div>
+          {relayed > 0 ? (
+            <span className="muted-text">{plural(relayed, copy.protocol.relay)}</span>
+          ) : null}
+        </>
       ) : (
-        <div className="handover-manifest__fact">
-          <StatusBadge tone="warning" withDot>
-            {copy.done.badgeNothing}
-          </StatusBadge>
-          <span>{copy.done.nothing}</span>
-        </div>
+        <>
+          <span className="handover-step__value">
+            <StatusBadge tone="warning" withDot>
+              {copy.done.badgeNothing}
+            </StatusBadge>
+          </span>
+          <span className="muted-text">{copy.done.nothing}</span>
+        </>
       )}
       {protocol.error ? <Alert tone="error">{describeApiError(protocol.error)}</Alert> : null}
       {skipped.length > 0 ? (
-        <p className="muted-text">
+        <span className="muted-text">
           {copy.done.skipped}{' '}
           {format.list(
             skipped.map((entry) =>
               interpolate(copy.done.outcome[entry.outcome], { n: String(entry.n) })
             )
           )}
-        </p>
+        </span>
       ) : null}
     </div>
   );

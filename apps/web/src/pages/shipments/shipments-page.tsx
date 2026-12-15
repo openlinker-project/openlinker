@@ -505,7 +505,7 @@ export function ShipmentsPage(): ReactElement {
       title={copy.title}
       description={copy.description}
       actions={
-        <Link className="button button--primary" to="/shipments/handover">
+        <Link className="button button--secondary" to="/shipments/handover">
           {awaitingHandover.data
             ? interpolate(copy.handOverAction, { n: String(awaitingHandover.data.total) })
             : copy.handOverActionPlain}

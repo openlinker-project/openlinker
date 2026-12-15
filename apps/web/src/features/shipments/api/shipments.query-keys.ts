@@ -9,8 +9,8 @@ export const shipmentsQueryKeys = {
     ['shipments', 'courier-handovers', connectionId, since] as const,
   courierPickups: (connectionId: string, since: string) =>
     ['shipments', 'courier-pickups', connectionId, since] as const,
-  courierPickupCapabilities: (connectionId: string) =>
-    ['shipments', 'courier-pickup-capabilities', connectionId] as const,
+  courierPickupCapabilities: (connectionId: string, carrier: string | null) =>
+    ['shipments', 'courier-pickup-capabilities', connectionId, carrier] as const,
   courierPickupWindows: (connectionId: string, shipmentIds: readonly string[], readyDate: string) =>
     ['shipments', 'courier-pickup-windows', connectionId, [...shipmentIds], readyDate] as const,
   shippingServices: (connectionId: string) =>

@@ -79,9 +79,13 @@ function renderPage(
   const apiClient = createMockApiClient({
     shipments: {
       list: vi.fn().mockResolvedValue({ items: ITEMS, total: ITEMS.length, limit: 100, offset: 0 }),
-      pickupCapabilities: vi
-        .fn()
-        .mockResolvedValue({ canBook: true, proposesWindows: true, canCancel: false, ...caps }),
+      pickupCapabilities: vi.fn().mockResolvedValue({
+        canBook: true,
+        proposesWindows: true,
+        canCancel: false,
+        issuesProtocol: true,
+        ...caps,
+      }),
       ...shipments,
     },
     connections: {
@@ -104,7 +108,7 @@ function renderPage(
   });
 }
 
-/** The handover section once its "Kurier" line is in: the status sits under the title, its buttons beside the primary one. */
+/** The handover card once its pickup step has loaded. */
 async function pickupLine(): Promise<HTMLElement> {
   const card = await screen.findByRole('region', { name: CARD });
   await within(card).findByTestId('courier-pickup-line');
@@ -112,12 +116,15 @@ async function pickupLine(): Promise<HTMLElement> {
 }
 
 describe('CourierHandoverPage courier pickup', () => {
-  it('should list the carrier windows and book the ticked parcels with the chosen one', async () => {
+  it('should list the carrier windows and book the parcels of the card with the chosen one', async () => {
     const listPickupWindows = vi.fn((input: PickupBatchInput) =>
-      Promise.resolve([
-        { date: input.readyDate, from: '10:00', to: '14:00' },
-        { date: input.readyDate, from: '14:00', to: '18:00' },
-      ])
+      Promise.resolve({
+        windows: [
+          { date: input.readyDate, from: '10:00', to: '14:00' },
+          { date: input.readyDate, from: '14:00', to: '18:00' },
+        ],
+        dayOnly: false,
+      })
     );
     const bookPickup = vi
       .fn<(input: BookCourierPickupInput) => Promise<CourierPickup>>()
@@ -125,20 +132,22 @@ describe('CourierHandoverPage courier pickup', () => {
     renderPage({}, { listPickupWindows, bookPickup });
 
     const card = await screen.findByRole('region', { name: CARD });
-    fireEvent.click(within(card).getByRole('checkbox', { name: 'Parcel #b' }));
-    fireEvent.click(await within(card).findByRole('button', { name: 'Book a courier' }));
+    fireEvent.click(await within(card).findByRole('button', { name: 'Book a pickup' }));
 
     const panel = await screen.findByRole('dialog');
-    const submit = within(panel).getByRole('button', { name: 'Book a courier' });
+    const submit = within(panel).getByRole('button', { name: 'Book a pickup' });
     expect(submit).toBeDisabled();
+    expect(await within(panel).findByText('Choose the pickup hours.')).toBeInTheDocument();
     fireEvent.click(await within(panel).findByRole('radio', { name: /14:00-18:00/ }));
-    fireEvent.click(within(panel).getByRole('button', { name: /^Book a courier: / }));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Book a pickup: / }));
 
     await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
     const sent = bookPickup.mock.calls[0][0];
-    expect(sent.shipmentIds).toEqual(['a']);
+    expect(sent.shipmentIds).toEqual(['a', 'b']);
     expect(sent.window).toEqual({ date: sent.readyDate, from: '14:00', to: '18:00' });
-    expect(listPickupWindows).toHaveBeenCalledWith(expect.objectContaining({ shipmentIds: ['a'] }));
+    expect(listPickupWindows).toHaveBeenCalledWith(
+      expect.objectContaining({ shipmentIds: ['a', 'b'] })
+    );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -148,14 +157,14 @@ describe('CourierHandoverPage courier pickup', () => {
     renderPage({ proposesWindows: false }, { listPickupWindows, bookPickup });
 
     fireEvent.click(
-      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+      await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' })
     );
     const panel = await screen.findByRole('dialog');
     expect(panel).toHaveTextContent('The carrier sets the pickup time after the booking.');
     // No day to choose: the carrier takes no date either.
     expect(within(panel).queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(panel).toHaveTextContent('You cannot cancel this booking from OpenLinker.');
-    fireEvent.click(within(panel).getByRole('button', { name: 'Book a courier' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Book a pickup' }));
 
     await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
     expect(bookPickup.mock.calls[0][0]).not.toHaveProperty('window');
@@ -163,19 +172,35 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(listPickupWindows).not.toHaveBeenCalled();
   });
 
+  it('should not book a day the carrier gave no hours for when it takes no day-only booking', async () => {
+    renderPage(
+      {},
+      { listPickupWindows: vi.fn().mockResolvedValue({ windows: [], dayOnly: false }) }
+    );
+
+    fireEvent.click(
+      await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' })
+    );
+    const panel = await screen.findByRole('dialog');
+    expect(
+      await within(panel).findByText(/The carrier has no free hours on this day/)
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Book a pickup' })).toBeDisabled();
+  });
+
   it('should book the day alone when the carrier gave no hours for it', async () => {
-    const listPickupWindows = vi.fn().mockResolvedValue([]);
+    const listPickupWindows = vi.fn().mockResolvedValue({ windows: [], dayOnly: true });
     const bookPickup = vi.fn().mockResolvedValue(pickup({ window: null }));
     renderPage({}, { listPickupWindows, bookPickup });
 
     fireEvent.click(
-      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+      await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' })
     );
     const panel = await screen.findByRole('dialog');
     expect(
       await within(panel).findByText(/The carrier gave no hours for this day/)
     ).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Book a courier' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Book a pickup' }));
 
     await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
     expect(bookPickup.mock.calls[0][0]).not.toHaveProperty('window');
@@ -192,7 +217,7 @@ describe('CourierHandoverPage courier pickup', () => {
     const line = await pickupLine();
     expect(await within(line).findByText('Waiting for the carrier')).toBeInTheDocument();
     expect(within(line).getByRole('button', { name: 'Cancel the courier' })).toBeInTheDocument();
-    fireEvent.click(within(line).getByRole('button', { name: 'Check again' }));
+    fireEvent.click(within(line).getByRole('button', { name: 'Check now' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'refresh'));
   });
 
@@ -253,9 +278,9 @@ describe('CourierHandoverPage courier pickup', () => {
 
     const line = await pickupLine();
     expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent(
-      'Book it in the carrier panel.'
+      "Book the pickup in the carrier's panel."
     );
-    expect(within(line).queryByRole('button', { name: 'Book a courier' })).not.toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Book a pickup' })).not.toBeInTheDocument();
   });
 
   it('should lock the pickup actions for a role that can only view shipments', async () => {
@@ -274,7 +299,75 @@ describe('CourierHandoverPage courier pickup', () => {
     renderPage({}, {}, { readOnly: true });
 
     expect(
-      await within(await pickupLine()).findByRole('button', { name: 'Book a courier' })
+      await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' })
     ).toBeDisabled();
+  });
+
+  it('should say a pickup covers only part of the parcels and book the rest', async () => {
+    const bookPickup = vi.fn().mockResolvedValue(pickup({ shipmentIds: ['b'] }));
+    renderPage(
+      { proposesWindows: false },
+      {
+        listPickups: vi
+          .fn()
+          .mockResolvedValue([pickup({ status: 'confirmed', shipmentIds: ['a'] })]),
+        bookPickup,
+      }
+    );
+
+    const line = await pickupLine();
+    expect(await within(line).findByText('The pickup covers 1 of 2 parcels.')).toBeInTheDocument();
+    expect(within(line).getByText('not in the pickup')).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole('button', { name: 'Book a pickup for the rest (1)' }));
+    const panel = await screen.findByRole('dialog');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Book a pickup' }));
+
+    await waitFor(() =>
+      expect(bookPickup).toHaveBeenCalledWith(expect.objectContaining({ shipmentIds: ['b'] }))
+    );
+  });
+
+  it('should offer to record a courier who did not come once the window is over', async () => {
+    const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'missed' }));
+    renderPage(
+      {},
+      {
+        listPickups: vi
+          .fn()
+          .mockResolvedValue([
+            pickup({
+              status: 'confirmed',
+              window: { date: '2020-01-02', from: '10:00', to: '14:00' },
+            }),
+          ]),
+        pickupAction,
+      }
+    );
+
+    const line = await pickupLine();
+    expect(
+      await within(line).findByText('The pickup time has passed and the parcels are still waiting.')
+    ).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole('button', { name: 'The courier did not come' }));
+
+    await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'missed'));
+  });
+
+  it('should show a missed courier and book again from it', async () => {
+    renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'missed' })]) });
+
+    const line = await pickupLine();
+    expect(await within(line).findByText('The courier did not come')).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole('button', { name: 'Book again' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('should say before the handover that the carrier issues no protocol', async () => {
+    renderPage({ issuesProtocol: false });
+
+    const card = await screen.findByRole('region', { name: CARD });
+    expect(
+      await within(card).findByText('This carrier issues no protocol for these parcels.')
+    ).toBeInTheDocument();
   });
 });

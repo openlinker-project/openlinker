@@ -1,7 +1,7 @@
 /**
  * Courier Handover Page (#831)
  *
- * "Przekaż kurierowi": every parcel with a courier label the courier has not
+ * "Odbiór kuriera": every parcel with a courier label the courier has not
  * collected yet, one section per carrier account (connection + carrier), laid
  * out like the protocol the courier signs. A section hands its ticked parcels
  * over in one call and keeps the result, so a section whose parcels all left
@@ -121,6 +121,7 @@ export function CourierHandoverPage(): ReactElement {
               key={group.key}
               connectionId={group.connectionId}
               connectionName={connectionName(group.connectionId)}
+              carrier={group.carrier}
               carrierLabel={getCarrierDisplayName(group.carrier) ?? copy.carrierUnknown}
               shipments={group.shipments}
               result={done.get(group.key)?.result ?? null}
