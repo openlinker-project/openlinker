@@ -38,6 +38,7 @@ import {
   CourierHandoverResponseDto,
   CourierHandoverResultResponseDto,
   CreateCourierHandoverDto,
+  COURIER_HANDOVER_MAX_RANGE_DAYS,
   ListCourierHandoversQueryDto,
 } from './dto/courier-handover.dto';
 import { extensionForContentType } from './shipment.controller';
@@ -85,10 +86,16 @@ export class CourierHandoverController {
   @Roles('admin', 'operator', 'viewer')
   @ApiOperation({ summary: "A carrier account's courier handovers, newest first" })
   @ApiResponse({ status: 200, type: [CourierHandoverResponseDto] })
+  @ApiResponse({ status: 400, description: `\`until\` not after \`since\`, or more than ${COURIER_HANDOVER_MAX_RANGE_DAYS} days apart` })
   async list(@Query() query: ListCourierHandoversQueryDto): Promise<CourierHandoverResponseDto[]> {
-    const since = query.since ? new Date(query.since) : new Date(Date.now() - DAY_MS);
-    const handovers = await this.handovers.listHandovers(query.connectionId, since);
-    return handovers.map((handover) => CourierHandoverResponseDto.fromDomain(handover));
+    const until = query.until ? new Date(query.until) : undefined;
+    const since = query.since ? new Date(query.since) : new Date((until?.getTime() ?? Date.now()) - DAY_MS);
+    if (until && (until <= since || until.getTime() - since.getTime() > COURIER_HANDOVER_MAX_RANGE_DAYS * DAY_MS)) {
+      // Uncoded: only a hand-built URL gets here, the screen picks its own windows.
+      throw new BadRequestException(`until must be after since and at most ${COURIER_HANDOVER_MAX_RANGE_DAYS} days later`);
+    }
+    const listed = await this.handovers.listHandovers(query.connectionId, since, until);
+    return listed.map(({ handover, parcels }) => CourierHandoverResponseDto.fromDomain(handover, parcels));
   }
 
   @Get(':id/protocol')

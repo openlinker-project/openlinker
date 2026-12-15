@@ -24,3 +24,10 @@ export interface HandoverShipmentResult {
   /** A sales-channel notice was queued for this parcel (it was still `generated`). */
   relayQueued: boolean;
 }
+
+/** One parcel on a listed handover: enough to read the waybill and open its order. */
+export interface HandoverParcel {
+  shipmentId: string;
+  trackingNumber: string | null;
+  orderId: string;
+}

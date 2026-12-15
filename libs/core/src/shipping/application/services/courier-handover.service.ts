@@ -31,6 +31,7 @@ import type {
   CourierHandoverInput,
   CourierHandoverResult,
   ICourierHandoverService,
+  ListedCourierHandover,
 } from '../interfaces/courier-handover.service.interface';
 import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
 import type { Shipment } from '../../domain/entities/shipment.entity';
@@ -136,8 +137,18 @@ export class CourierHandoverService implements ICourierHandoverService {
     };
   }
 
-  listHandovers(connectionId: string, since: Date): Promise<CourierHandover[]> {
-    return this.handovers.findByConnection(connectionId, since);
+  async listHandovers(connectionId: string, since: Date, until?: Date): Promise<ListedCourierHandover[]> {
+    const handovers = await this.handovers.findByConnection(connectionId, since, until);
+    const ids = [...new Set(handovers.flatMap((handover) => handover.shipmentIds))];
+    // One read for every parcel on the page, so expanding a row costs no request.
+    const byId = new Map((await this.shipments.findByIds(ids)).map((shipment) => [shipment.id, shipment]));
+    return handovers.map((handover) => ({
+      handover,
+      parcels: handover.shipmentIds.flatMap((shipmentId) => {
+        const shipment = byId.get(shipmentId);
+        return shipment ? [{ shipmentId, trackingNumber: shipment.trackingNumber, orderId: shipment.orderId }] : [];
+      }),
+    }));
   }
 
   async getProtocol(handoverId: string): Promise<LabelDocument> {

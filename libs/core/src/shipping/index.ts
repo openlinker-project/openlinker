@@ -273,11 +273,13 @@ export {
   HandoverShipmentOutcomeValues,
   type HandoverShipmentOutcome,
   type HandoverShipmentResult,
+  type HandoverParcel,
 } from './domain/types/courier-handover.types';
 export type {
   CourierHandoverInput,
   CourierHandoverResult,
   ICourierHandoverService,
+  ListedCourierHandover,
 } from './application/interfaces/courier-handover.service.interface';
 export { ShipmentDispatchContendedException } from './domain/exceptions/shipment-dispatch-contended.exception';
 export {

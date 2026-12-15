@@ -31,8 +31,8 @@ export interface CourierHandoverRepositoryPort {
   recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void>;
   findById(handoverId: string): Promise<CourierHandover | null>;
   findProtocol(handoverId: string): Promise<LabelDocument | null>;
-  /** Newest first. */
-  findByConnection(connectionId: string, since: Date): Promise<CourierHandover[]>;
+  /** Newest first; `since` inclusive, `until` exclusive. */
+  findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]>;
   /** The subset of `shipmentIds` already handed over. */
   findHandedOver(shipmentIds: readonly string[]): Promise<Set<string>>;
 }

@@ -104,6 +104,7 @@ describe('FulfillmentStatusSyncService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
       listConnectionIds: jest.fn(),
+      findByIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn().mockResolvedValue([]),
       findActiveByOrderId: jest.fn(),

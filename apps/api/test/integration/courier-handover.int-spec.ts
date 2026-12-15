@@ -17,6 +17,7 @@ import {
   type LabelDocument,
 } from '@openlinker/core/shipping';
 
+import { loginAsViewer } from './helpers/test-auth.helper';
 import {
   getTestHarness,
   resetTestHarness,
@@ -39,7 +40,7 @@ interface HandoverRepo {
   recordProtocolIssue(id: string, issue: 'later' | 'failed', message: string): Promise<void>;
   findById(id: string): Promise<CourierHandover | null>;
   findProtocol(id: string): Promise<LabelDocument | null>;
-  findByConnection(connectionId: string, since: Date): Promise<CourierHandover[]>;
+  findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]>;
   findHandedOver(ids: string[]): Promise<Set<string>>;
 }
 
@@ -128,5 +129,79 @@ describe('Courier handover claim (#831)', () => {
     expect(Array.from((await repo.findProtocol('ol_courierhandover_a'))?.body ?? [])).toEqual([0x25, 0x50, 0x44, 0x46]);
     expect(await repo.findByConnection(CONNECTION_ID, new Date(Date.now() - 60_000))).toHaveLength(1);
     expect((await repo.findHandedOver(['s1', 's2'])).size).toBe(2);
+  });
+
+  it('should keep `since` inclusive and `until` exclusive', async () => {
+    const at = (id: string, createdAt: string): Promise<string[]> =>
+      repo.createWithClaims({
+        id,
+        connectionId: CONNECTION_ID,
+        shipmentIds: [`${id}-parcel`],
+        createdByUserId: null,
+        createdAt: new Date(createdAt),
+      });
+    await at('ol_courierhandover_before', '2026-12-13T23:59:59.999Z');
+    await at('ol_courierhandover_start', '2026-12-14T00:00:00.000Z');
+    await at('ol_courierhandover_mid', '2026-12-14T12:00:00.000Z');
+    await at('ol_courierhandover_end', '2026-12-15T00:00:00.000Z');
+
+    const listed = await repo.findByConnection(
+      CONNECTION_ID,
+      new Date('2026-12-14T00:00:00.000Z'),
+      new Date('2026-12-15T00:00:00.000Z'),
+    );
+
+    expect(listed.map((h) => h.id)).toEqual(['ol_courierhandover_mid', 'ol_courierhandover_start']);
+  });
+
+  describe('GET /courier-handovers', () => {
+    // The query DTO takes a real UUID; CONNECTION_ID above is a nil-style id it refuses.
+    const HTTP_CONNECTION_ID = '6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
+
+    it("should list each handover with its parcels' waybills and orders", async () => {
+      await harness.getDataSource().query(
+        `INSERT INTO shipments ("id", "orderId", "connectionId", "direction", "shippingMethod", "status",
+           "providerShipmentId", "trackingNumber", "createdAt", "updatedAt")
+         VALUES ('ol_shipment_p1', 'ol_order_1042', $1, 'outbound', 'kurier', 'generated', 'wb-1', '0000123456789', now(), now())`,
+        [HTTP_CONNECTION_ID],
+      );
+      await repo.createWithClaims({
+        id: 'ol_courierhandover_a',
+        connectionId: HTTP_CONNECTION_ID,
+        shipmentIds: ['ol_shipment_p1'],
+        createdByUserId: null,
+        createdAt: new Date(),
+      });
+      const token = await loginAsViewer(harness.getHttp(), harness.getDataSource());
+
+      const response = await harness
+        .getHttp()
+        .get(`/v1/courier-handovers?connectionId=${HTTP_CONNECTION_ID}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(200);
+      const body = response.body as Array<{ shipmentIds: string[]; parcels: unknown[] }>;
+      expect(body).toHaveLength(1);
+      expect(body[0].shipmentIds).toEqual(['ol_shipment_p1']);
+      expect(body[0].parcels).toEqual([
+        { shipmentId: 'ol_shipment_p1', trackingNumber: '0000123456789', orderId: 'ol_order_1042' },
+      ]);
+    });
+
+    it.each([
+      ['until before since', '2026-12-15T00:00:00.000Z', '2026-12-14T00:00:00.000Z'],
+      ['until equal to since', '2026-12-14T00:00:00.000Z', '2026-12-14T00:00:00.000Z'],
+      ['more than 31 days', '2026-11-01T00:00:00.000Z', '2026-12-15T00:00:00.000Z'],
+    ])('should refuse a window with %s', async (_label, since, until) => {
+      const token = await loginAsViewer(harness.getHttp(), harness.getDataSource());
+
+      const response = await harness
+        .getHttp()
+        .get(`/v1/courier-handovers?connectionId=${HTTP_CONNECTION_ID}&since=${since}&until=${until}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(400);
+      expect(JSON.stringify(response.body)).toContain('until must be after since');
+    });
   });
 });

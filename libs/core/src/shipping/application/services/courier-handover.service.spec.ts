@@ -34,7 +34,7 @@ function makeShipment(id: string, overrides: Partial<Shipment> = {}): Shipment {
     overrides.status ?? 'generated',
     overrides.providerShipmentId !== undefined ? overrides.providerShipmentId : `wb-${id}`,
     null,
-    null,
+    overrides.trackingNumber ?? null,
     null,
     null,
     null,
@@ -102,7 +102,9 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
     return Promise.resolve(this.rows.get(handoverId)?.protocol ?? null);
   }
   findByConnection(): Promise<CourierHandover[]> {
-    return Promise.resolve([]);
+    return Promise.all([...this.rows.keys()].map((id) => this.findById(id))).then((all) =>
+      all.filter((handover): handover is CourierHandover => handover !== null),
+    );
   }
   findHandedOver(shipmentIds: readonly string[]): Promise<Set<string>> {
     return Promise.resolve(new Set(shipmentIds.filter((id) => this.claims.has(id))));
@@ -124,6 +126,9 @@ describe('CourierHandoverService', () => {
     } as unknown as IIntegrationsService;
     const shipmentRepo = {
       findById: jest.fn((id: string) => Promise.resolve(shipments.get(id) ?? null)),
+      findByIds: jest.fn((ids: readonly string[]) =>
+        Promise.resolve(ids.flatMap((id) => (shipments.has(id) ? [shipments.get(id) as Shipment] : []))),
+      ),
     } as unknown as ShipmentRepositoryPort;
     service = new CourierHandoverService(
       handovers,
@@ -262,5 +267,33 @@ describe('CourierHandoverService', () => {
 
   it('should answer not found for a handover without a stored protocol', async () => {
     await expect(service.getProtocol('nope')).rejects.toBeInstanceOf(CourierHandoverProtocolNotFoundException);
+  });
+
+  describe('listHandovers', () => {
+    it('should pass the window through and attach each parcel with its waybill and order', async () => {
+      shipments.set('s3', makeShipment('s3', { orderId: 'order-77', trackingNumber: '0000123456789' }));
+      const findByConnection = jest.spyOn(handovers, 'findByConnection');
+      await service.handOver({ connectionId: DPD, shipmentIds: ['s1', 's3'], actorUserId: null });
+      const since = new Date('2026-12-14T00:00:00Z');
+      const until = new Date('2026-12-15T00:00:00Z');
+
+      const [listed] = await service.listHandovers(DPD, since, until);
+
+      expect(findByConnection).toHaveBeenCalledWith(DPD, since, until);
+      expect(listed.parcels).toEqual([
+        { shipmentId: 's1', trackingNumber: null, orderId: 'order-s1' },
+        { shipmentId: 's3', trackingNumber: '0000123456789', orderId: 'order-77' },
+      ]);
+    });
+
+    it('should leave out a parcel whose shipment no longer exists', async () => {
+      await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+      shipments.delete('s1');
+
+      const [listed] = await service.listHandovers(DPD, new Date(0));
+
+      expect(listed.handover.shipmentIds).toEqual(['s1']);
+      expect(listed.parcels).toEqual([]);
+    });
   });
 });

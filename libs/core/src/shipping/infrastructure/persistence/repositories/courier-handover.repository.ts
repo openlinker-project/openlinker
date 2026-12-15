@@ -9,7 +9,7 @@
  */
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThanOrEqual, Repository } from 'typeorm';
+import { And, In, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 
 import {
   CourierHandover,
@@ -93,9 +93,12 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     return { contentType: row.protocolContentType, body: new Uint8Array(row.protocolBody) };
   }
 
-  async findByConnection(connectionId: string, since: Date): Promise<CourierHandover[]> {
+  async findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]> {
     const rows = await this.handovers.find({
-      where: { connectionId, createdAt: MoreThanOrEqual(since) },
+      where: {
+        connectionId,
+        createdAt: until ? And(MoreThanOrEqual(since), LessThan(until)) : MoreThanOrEqual(since),
+      },
       select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt'],
       order: { createdAt: 'DESC' },
     });

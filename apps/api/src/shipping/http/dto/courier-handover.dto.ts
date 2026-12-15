@@ -22,8 +22,12 @@ import {
   type HandoverProtocolIssue,
   type CourierHandover,
   type CourierHandoverResult,
+  type HandoverParcel,
   type HandoverShipmentOutcome,
 } from '@openlinker/core/shipping';
+
+/** The widest window one list call may ask for. */
+export const COURIER_HANDOVER_MAX_RANGE_DAYS = 31;
 
 /** One end-of-day pickup. Allegro documents no protocol cap; InPost allows 100. */
 export const COURIER_HANDOVER_MAX_ITEMS = 100;
@@ -47,10 +51,26 @@ export class ListCourierHandoversQueryDto {
   @IsUUID()
   connectionId!: string;
 
-  @ApiPropertyOptional({ description: 'Inclusive lower bound on createdAt (ISO-8601). Default: last 24 hours.' })
+  @ApiPropertyOptional({
+    description: 'Inclusive lower bound on createdAt (ISO-8601). Default: 24 hours before `until`, or before now.',
+  })
   @IsOptional()
   @IsDateString()
   since?: string;
+
+  @ApiPropertyOptional({
+    description: `Exclusive upper bound on createdAt (ISO-8601). Must be after \`since\`, at most ${COURIER_HANDOVER_MAX_RANGE_DAYS} days later.`,
+  })
+  @IsOptional()
+  @IsDateString()
+  until?: string;
+}
+
+/** One parcel on a listed handover. */
+export class HandoverParcelResponseDto {
+  @ApiProperty() shipmentId!: string;
+  @ApiProperty({ type: String, nullable: true }) trackingNumber!: string | null;
+  @ApiProperty() orderId!: string;
 }
 
 export class CourierHandoverResponseDto {
@@ -70,8 +90,13 @@ export class CourierHandoverResponseDto {
   @ApiProperty({ type: String, nullable: true, description: "The carrier's own words when protocolIssue is set." })
   protocolIssueMessage!: string | null;
   @ApiProperty() createdAt!: string;
+  @ApiPropertyOptional({
+    type: [HandoverParcelResponseDto],
+    description: 'Each parcel with its waybill and order. Present on the list only.',
+  })
+  parcels?: HandoverParcelResponseDto[];
 
-  static fromDomain(handover: CourierHandover): CourierHandoverResponseDto {
+  static fromDomain(handover: CourierHandover, parcels?: readonly HandoverParcel[]): CourierHandoverResponseDto {
     return {
       id: handover.id,
       connectionId: handover.connectionId,
@@ -81,6 +106,7 @@ export class CourierHandoverResponseDto {
       protocolIssue: handover.protocolIssue,
       protocolIssueMessage: handover.protocolIssueMessage,
       createdAt: handover.createdAt.toISOString(),
+      ...(parcels ? { parcels: parcels.map((parcel) => ({ ...parcel })) } : {}),
     };
   }
 }

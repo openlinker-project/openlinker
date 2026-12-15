@@ -8,7 +8,7 @@
  * @module libs/core/src/shipping/application/interfaces
  */
 import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
-import type { HandoverShipmentResult } from '../../domain/types/courier-handover.types';
+import type { HandoverParcel, HandoverShipmentResult } from '../../domain/types/courier-handover.types';
 import type { LabelDocument } from '../../domain/types/label-document.types';
 
 export interface CourierHandoverInput {
@@ -24,9 +24,17 @@ export interface CourierHandoverResult {
   shipments: HandoverShipmentResult[];
 }
 
+/** A handover as the list shows it, with its parcels' waybills and orders. */
+export interface ListedCourierHandover {
+  handover: CourierHandover;
+  /** In `handover.shipmentIds` order; a shipment that no longer exists is left out. */
+  parcels: HandoverParcel[];
+}
+
 export interface ICourierHandoverService {
   handOver(input: CourierHandoverInput): Promise<CourierHandoverResult>;
-  listHandovers(connectionId: string, since: Date): Promise<CourierHandover[]>;
+  /** Newest first, `since` inclusive, `until` exclusive. */
+  listHandovers(connectionId: string, since: Date, until?: Date): Promise<ListedCourierHandover[]>;
   /** Throws `CourierHandoverProtocolNotFoundException` when there is none. */
   getProtocol(handoverId: string): Promise<LabelDocument>;
   /** The subset of `shipmentIds` already handed over. */
