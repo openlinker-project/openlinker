@@ -1455,6 +1455,30 @@ describe('OrdersController', () => {
       ).rejects.toMatchObject({ status: 400, response: { code: 'ORDER_PIPELINE_RANGE_INVALID' } });
       expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
     });
+
+    it('should refuse a window wider than 7 days with ORDER_PIPELINE_RANGE_TOO_WIDE', async () => {
+      await expect(
+        controller.pipelineSummary({
+          from: '2026-08-01T00:00:00.000Z',
+          to: '2026-08-08T00:00:01.000Z',
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'ORDER_PIPELINE_RANGE_TOO_WIDE', params: { maxDays: 7 } },
+      });
+      expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
+    });
+
+    it('should accept a window of exactly 7 days', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      await controller.pipelineSummary({
+        from: '2026-08-01T00:00:00.000Z',
+        to: '2026-08-08T00:00:00.000Z',
+      });
+
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalled();
+    });
   });
 
   describe('getOrder', () => {

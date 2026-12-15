@@ -449,6 +449,10 @@ export async function enrichCrossContextFilters(
 /** Ceiling on the gift-not-added id list handed to the order query (#3935). */
 const GIFT_NOT_ADDED_ID_LIMIT = 5000;
 
+/** Widest window `GET /orders/pipeline-summary` accepts; the Start page asks for one local day. */
+const MAX_PIPELINE_SUMMARY_RANGE_DAYS = 7;
+const MAX_PIPELINE_SUMMARY_RANGE_MS = MAX_PIPELINE_SUMMARY_RANGE_DAYS * 24 * 60 * 60 * 1000;
+
 /**
  * The 409 `error` code for each routing-retry refusal (#3558). Upper-snake, the
  * shape `ORDER_ALREADY_ON_HOLD` and `NO_BUYER_NOTE` already use on this
@@ -875,7 +879,10 @@ export class OrdersController {
     description: 'Per-step counts',
     type: OrderPipelineSummaryResponseDto,
   })
-  @ApiResponse({ status: 400, description: '`to` is not after `from`' })
+  @ApiResponse({
+    status: 400,
+    description: '`to` is not after `from`, or the window is wider than 7 days',
+  })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async pipelineSummary(
     @Query() query: OrderPipelineSummaryQueryDto
@@ -884,6 +891,16 @@ export class OrdersController {
     const to = query.to ? new Date(query.to) : undefined;
     if (from && to && to.getTime() <= from.getTime()) {
       throw codedHttpError(HttpStatus.BAD_REQUEST, 'ORDER_PIPELINE_RANGE_INVALID', 'to must be after from');
+    }
+    // The steps query runs an EXISTS subquery per matched order, so the window
+    // is capped; a single bound already resolves to one day in the service.
+    if (from && to && to.getTime() - from.getTime() > MAX_PIPELINE_SUMMARY_RANGE_MS) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_PIPELINE_RANGE_TOO_WIDE',
+        `Range too wide: the pipeline summary covers at most ${MAX_PIPELINE_SUMMARY_RANGE_DAYS} days`,
+        { maxDays: MAX_PIPELINE_SUMMARY_RANGE_DAYS }
+      );
     }
     return this.orderRecordService.getOrderPipelineSummary({ from, to });
   }

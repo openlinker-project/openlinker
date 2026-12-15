@@ -174,6 +174,8 @@ export const ApiErrorCodeValues = [
   'ORDER_FILTERS_CONTRADICTORY',
   /** The pipeline summary's `to` is not after its `from`. */
   'ORDER_PIPELINE_RANGE_INVALID',
+  /** The pipeline summary's window is wider than it allows. params: `maxDays`. */
+  'ORDER_PIPELINE_RANGE_TOO_WIDE',
   /** The order has no sync status for this destination. params: `orderId`, `connectionId`. */
   'ORDER_DESTINATION_NOT_FOUND',
   /** Only a failed destination sync can be retried. params: `orderId`, `connectionId`, `status`. */
