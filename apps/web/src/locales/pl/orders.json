@@ -1383,6 +1383,15 @@
     }
   },
   "listPage": {
+    "amountPop": {
+      "aria": "{amount}, {status}",
+      "awaitingNote": "Nadanie czeka, aż kupujący zapłaci.",
+      "codNote": "Kurier pobierze {amount} przy doręczeniu. Można nadawać.",
+      "method": "Metoda",
+      "products": "Produkty",
+      "shipping": "Dostawa",
+      "waitingSince": "Czeka od"
+    },
     "bulk": {
       "clear": "Wyczyść",
       "dispatch": "Nadaj ({count})",
@@ -1407,7 +1416,6 @@
       "document": "Dokument",
       "packed": "Spakowane",
       "packing": "Pakowanie",
-      "payment": "Płatność",
       "return": "Zwrot",
       "shipment": "Przesyłka",
       "stock": "Stan magazynowy",
@@ -1466,10 +1474,27 @@
     "exportSelected": "Eksportuj ({count})",
     "eyebrow": "Operacje",
     "generateLabel": "Wygeneruj etykietę",
+    "itemsMenu": {
+      "lineQuantity": "{n} × {price}",
+      "moreProducts": {
+        "few": "i {n} inne produkty",
+        "many": "i {n} innych produktów",
+        "one": "i {n} inny produkt",
+        "other": "i {n} innego produktu"
+      },
+      "open": "Otwórz zamówienie",
+      "productsSection": "Produkty · {n} szt.",
+      "quantityName": "{n} × {name}",
+      "triggerAria": "Produkty i ID zamówienia {ref}"
+    },
     "loadError": "Nie udało się wczytać zamówień",
     "loading": "Wczytywanie zamówień…",
     "overdueBy": "Opóźnione o {hours} godz.",
-    "refresh": "Odśwież",
+    "placedPop": {
+      "aria": "Złożone {time}",
+      "placedInChannel": "Złożone w kanale",
+      "receivedInOpenLinker": "Trafiło do OpenLinker"
+    },
     "retry": {
       "action": "Spróbuj ponownie",
       "failedTitle": "Ponowienie nie powiodło się",

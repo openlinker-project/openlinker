@@ -26,6 +26,11 @@ import type {
 } from '../../features/orders/api/orders.types';
 import type { Connection } from '../../features/connections';
 
+/** The orders list's Order cell is a products-menu trigger named after the order. */
+const orderRowName = (ref: string): string => `Products and order ID ${ref}`;
+const findOrderRow = (ref: string): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: orderRowName(ref) });
+
 /**
  * Lets the engine's first write of the default view to the address land. A click
  * made in the same tick as the first paint hits a node that re-render replaced.
@@ -129,15 +134,6 @@ function paginated(items: OrderRecord[]): PaginatedOrders {
   return { items, total: items.length, limit: 20, offset: 0 };
 }
 
-const emptySummary: OrderHealthSummary = {
-  total: 0,
-  sourceDeleted: 0,
-  awaitingMapping: 0,
-  needsAttention: 0,
-  synced: 0,
-  awaitingDispatch: 0,
-};
-
 /** Forces the mobile (cardView) breakpoint for the DataTable (#1620). */
 function mockMobileViewport(): { restore: () => void } {
   const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -187,21 +183,22 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_orders_viewed', {});
     expect(captureDemoEvent).toHaveBeenCalledTimes(1);
   });
 
-  it('captures demo_order_opened when a row link is clicked (#1788)', async () => {
+  it('captures demo_order_opened when the order is opened from the products menu (#1788)', async () => {
+    const user = userEvent.setup();
     const mockApi = createMockApiClient({
       orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
     });
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    const link = await screen.findByRole('link', { name: 'ALG-882414' });
-    fireEvent.click(link);
+    await user.click(await findOrderRow('ALG-882414'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Open order' }));
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_order_opened', {});
   });
@@ -214,7 +211,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await pickPanelCheck(user, /^Ship-by ≤ 24h/);
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_orders_filtered', {
@@ -482,7 +479,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await user.click(screen.getByRole('tab', { name: /Needs attention/ }));
 
     await vi.waitFor(() => {
@@ -520,7 +517,7 @@ describe('OrdersListPage', () => {
       route: '/orders?offset=25',
     });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await pickPanelCheck(user, /^OpenLinker stopped/);
 
     await vi.waitFor(() => {
@@ -542,7 +539,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-FAIL');
+    await findOrderRow('ALG-FAIL');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('Sync failed')).toBeInTheDocument();
     expect(within(row).queryByText('Carrier not mapped in OMP')).toBeNull();
@@ -567,7 +564,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-DISPATCH');
+    await findOrderRow('ALG-DISPATCH');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('Awaiting dispatch')).toBeInTheDocument();
   });
@@ -580,7 +577,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('Anna Kowalska')).toBeInTheDocument();
     expect(within(row).getByText('Warszawa')).toBeInTheDocument();
@@ -595,7 +592,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     expect(screen.queryByRole('dialog')).toBeNull();
 
     const row = container.querySelector('.data-table__row') as HTMLElement;
@@ -623,7 +620,7 @@ describe('OrdersListPage', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const checkbox = await screen.findByRole('checkbox', { name: 'Select ol_order_synced' });
     await user.click(checkbox);
 
@@ -646,7 +643,7 @@ describe('OrdersListPage', () => {
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
 
-      await screen.findAllByText('ALG-882414');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-882414') });
       expect(container.querySelector('table')).toBeNull();
 
       const card = container.querySelector('.data-table__card') as HTMLElement;
@@ -674,7 +671,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const chip = container.querySelector('.connection-chip[data-channel="allegro"]');
     // #4232: the face leads with the name the operator chose and the
     // integration slides out of the chip on hover or focus.
@@ -705,7 +702,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const pill = container.querySelector(`.connection-chip[data-channel="${platformType}"] .connection-chip__reveal`);
       expect(pill?.textContent).toBe(expectedLabel);
     }
@@ -749,7 +746,7 @@ describe('OrdersListPage', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await screen.findByText('ALG-FAIL');
+    await findOrderRow('ALG-FAIL');
     const row = document.querySelector('.data-table__row') as HTMLElement;
     // No Retry under the order number any more.
     expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull();
@@ -771,32 +768,12 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     expect(screen.queryByText(/^Synced \d{1,2}:\d{2}/)).toBeNull();
     const row = document.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('In progress')).toBeInTheDocument();
     const details = await openStatusDetails(user, row);
     expect(within(details).queryByText('Synced')).toBeNull();
-  });
-
-  it('should refetch the list and summary when the R shortcut fires', async () => {
-    const user = userEvent.setup();
-    const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
-    const statusSummary = vi.fn().mockResolvedValue(emptySummary);
-    const mockApi = createMockApiClient({ orders: { list, statusSummary } });
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    await screen.findByText('ALG-882414');
-    const listBaseline = list.mock.calls.length;
-    const summaryBaseline = statusSummary.mock.calls.length;
-
-    await user.keyboard('r');
-
-    await vi.waitFor(() => {
-      expect(list.mock.calls.length).toBeGreaterThan(listBaseline);
-      expect(statusSummary.mock.calls.length).toBeGreaterThan(summaryBaseline);
-    });
   });
 
   it('should default the list query to placed date, newest first (#4562)', async () => {
@@ -805,7 +782,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     expect(list).toHaveBeenCalledWith(
       expect.objectContaining({ sort: 'placedAt', dir: 'desc' }),
       expect.anything()
@@ -834,7 +811,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-SLA');
+    await findOrderRow('ALG-SLA');
     const [onTimeRow, lateRow] = Array.from(container.querySelectorAll<HTMLElement>('.data-table__row'));
     expect(within(onTimeRow).queryByText(/left$/)).toBeNull();
     expect(within(lateRow).getByText('Late by 14 h')).toBeInTheDocument();
@@ -864,7 +841,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findAllByText('ALG-SLA');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-SLA') });
       const [onTimeCard, lateCard] = Array.from(container.querySelectorAll<HTMLElement>('.data-table__card'));
       expect(within(onTimeCard).queryByText(/left$/)).toBeNull();
       expect(within(onTimeCard).queryByText('Synced')).toBeNull();
@@ -882,7 +859,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await pickPanelCheck(user, /^Ship-by ≤ 24h/);
 
     await vi.waitFor(() => {
@@ -904,7 +881,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await user.click(screen.getByTestId('orders-filter-toggle'));
     await user.selectOptions(
       await screen.findByRole('combobox', { name: 'Source' }),
@@ -931,7 +908,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     // Total's first-click default direction is descending (biggest first).
     // The sort button's accessible name now carries its sorted state (#1713).
     await settleSavedViews();
@@ -946,31 +923,19 @@ describe('OrdersListPage', () => {
     });
   });
 
-  it('should server-sort by payment and drop the offset when the Payment header is clicked (#1713)', async () => {
-    const user = userEvent.setup();
-    const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
+  it('should not offer a Payment header sort now the total carries the payment state', async () => {
     const mockApi = createMockApiClient({
-      orders: { list },
+      orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
       connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
     });
 
-    // Start on page 2 so the re-sort's offset-drop is observable.
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi, route: '/orders?offset=20' });
+    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
-    // The first paint is followed by the saved-views engine writing the default view to the address.
+    await findOrderRow('ALG-882414');
     await settleSavedViews();
-    // Dropping the offset on load refetches page one, so the table is briefly replaced.
-    await user.click(await screen.findByRole('button', { name: /^Payment/ }));
-
-    await vi.waitFor(() => {
-      const called = list.mock.calls.some(([filters, pagination]) => {
-        const f = filters as { sort?: string; dir?: string } | undefined;
-        const p = pagination as { offset?: number } | undefined;
-        return f?.sort === 'payment' && f?.dir === 'asc' && p?.offset === 0;
-      });
-      expect(called).toBe(true);
-    });
+    // The payment part is hidden by default; its sort stays in Columns & sort.
+    expect(screen.queryByRole('button', { name: /^Payment/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Total/ })).toBeInTheDocument();
   });
 
   it('should flip direction when the already-active sort header is re-clicked (#944)', async () => {
@@ -987,7 +952,7 @@ describe('OrdersListPage', () => {
       route: '/orders?sort=total&dir=desc',
     });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await settleSavedViews();
     await user.click(await screen.findByRole('button', { name: /^Total,/ }));
 
@@ -1008,7 +973,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     expect(screen.queryByRole('button', { name: 'Sort orders' })).toBeNull();
     expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
   });
@@ -1019,7 +984,7 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     fireEvent.click(screen.getByTestId('orders-filter-toggle'));
     fireEvent.change(screen.getByLabelText('Created from'), { target: { value: '2026-05-01' } });
 
@@ -1033,8 +998,9 @@ describe('OrdersListPage', () => {
     });
   });
 
-  // Still shortened after #2091, deliberately: the shortening moved INTO
-  // `OrderIdentityCell` (its recorded deviation 4) rather than being dropped.
+  // Still shortened after #2091, deliberately: the shortening lives in
+  // `orderRefLabels` (OrderIdentityCell's recorded deviation 4), which the
+  // products menu shares.
   // Allegro's `orderNumber` IS its 36-character `checkoutFormId`, so rendering a
   // long number verbatim — which #2091's issue text asked for — would print a
   // UUID on every Allegro row and widen the frozen Order column. The full value
@@ -1055,6 +1021,8 @@ describe('OrdersListPage', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
+    // The number lives in the products menu now.
+    await userEvent.setup().click(await findOrderRow('186d7a20…66d4ec'));
     const link = await screen.findByText('186d7a20…66d4ec');
     expect(screen.queryByText('186d7a20-5b82-11f1-979b-098d4666d4ec')).not.toBeInTheDocument();
     // The full number is not lost — it is the link's tooltip (sighted hover) and
@@ -1092,7 +1060,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-NONAME');
+    await findOrderRow('ALG-NONAME');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('buyer@allegromail.pl')).toBeInTheDocument();
   });
@@ -1105,7 +1073,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).getByText('Filtr kubełkowy AquaPro')).toBeInTheDocument();
     // Collapsed — the full "N item(s)" detail summary isn't rendered yet.
@@ -1134,7 +1102,7 @@ describe('OrdersListPage', () => {
         sessionAdapter: viewerSession,
       });
 
-      await screen.findByText('ALG-FAIL');
+      await findOrderRow('ALG-FAIL');
       const details = await openStatusDetails(user, document.querySelector('.data-table__row') as HTMLElement);
       await vi.waitFor(() => {
         expect(within(details).getByRole('button', { name: 'Retry' })).toBeDisabled();
@@ -1156,7 +1124,7 @@ describe('OrdersListPage', () => {
           sessionAdapter: viewerSession,
         });
 
-        await screen.findAllByText('ALG-FAIL');
+        await screen.findAllByRole('button', { name: orderRowName('ALG-FAIL') });
         const card = document.querySelector('.data-table__card') as HTMLElement;
         expect(within(card).queryByRole('button', { name: 'Retry' })).toBeNull();
         const details = await openStatusDetails(user, card);
@@ -1179,7 +1147,7 @@ describe('OrdersListPage', () => {
         sessionAdapter: viewerSession,
       });
 
-      await screen.findByText('ALG-FAIL');
+      await findOrderRow('ALG-FAIL');
       expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     });
   });
@@ -1204,12 +1172,11 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
-    // The first item name truncates in its own span; the "+N" count is a separate
-    // never-truncated chip now (#1713), so assert the two pieces independently.
+    // The first product leads the row; the rest are counted as a sentence.
     expect(within(row).getByText('Filtr kubełkowy AquaPro')).toBeInTheDocument();
-    expect(within(row).getByText('+2')).toBeInTheDocument();
+    expect(within(row).getByText('and 2 other products')).toBeInTheDocument();
   });
 
   it('should not render an items preview line when the snapshot has no named items (#1646)', async () => {
@@ -1225,7 +1192,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
     expect(within(row).queryByText(/more$/)).not.toBeInTheDocument();
   });
@@ -1259,7 +1226,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
 
     await userEvent.setup().click(within(row).getByRole('button', { name: /invoice: not issued/i }));
@@ -1290,7 +1257,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
 
     await userEvent.setup().click(within(row).getByRole('button', { name: /invoice: not issued/i }));
@@ -1331,7 +1298,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
 
       expect(within(row).getByText('Two setups apply')).toBeInTheDocument();
@@ -1389,7 +1356,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
 
       expect(within(row).getByText('Failed')).toBeInTheDocument();
@@ -1439,7 +1406,7 @@ describe('OrdersListPage', () => {
       try {
         const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-        await screen.findByText('ALG-882414');
+        await findOrderRow('ALG-882414');
         const card = container.querySelector('.orders-card-summary') as HTMLElement;
 
         expect(within(card).getByText('Failed')).toBeInTheDocument();
@@ -1467,7 +1434,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
 
       // "Two setups apply" beside an issued invoice is worse than no pill at all — and
@@ -1522,7 +1489,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
 
       expect(within(row).queryByText('Two setups apply')).not.toBeInTheDocument();
@@ -1578,7 +1545,7 @@ describe('OrdersListPage', () => {
 
       renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       expect(screen.queryByRole('button', { name: /sales docs blocked/i })).not.toBeInTheDocument();
       expect(screen.queryByText(/issued on request/i)).not.toBeInTheDocument();
     });
@@ -1603,7 +1570,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
 
       // The row's word is the accessible name of the trigger button itself —
@@ -1638,7 +1605,7 @@ describe('OrdersListPage', () => {
 
         renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-        await screen.findByText('ALG-882414');
+        await findOrderRow('ALG-882414');
         // The card is a deliberate parallel render path — deleting its ~20
         // duplicated lines used to leave the suite green.
         expect(screen.getByText('Waiting for batch')).toBeInTheDocument();
@@ -1775,7 +1742,7 @@ describe('OrdersListPage', () => {
 
       renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       // An install that never hits this state gets no extra control.
       expect(screen.queryByRole('button', { name: /sales docs blocked/i })).not.toBeInTheDocument();
     });
@@ -1800,7 +1767,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
 
     expect(within(row).queryByRole('link', { name: /generate label/i })).not.toBeInTheDocument();
@@ -1860,7 +1827,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       expect(await within(row).findByText('kasia')).toBeInTheDocument();
       expect(listPackers).toHaveBeenCalled();
@@ -1876,7 +1843,7 @@ describe('OrdersListPage', () => {
 
       renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       expect(listPackers).not.toHaveBeenCalled();
     });
 
@@ -1901,7 +1868,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       expect(within(row).queryByText(/→ OpenLinker/)).toBeNull();
       expect(within(row).getByText('Packing')).toBeInTheDocument();
@@ -1921,7 +1888,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       expect(within(row).queryByRole('link', { name: /generate label/i })).not.toBeInTheDocument();
     });
@@ -1939,7 +1906,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       expect(within(row).getByRole('link', { name: /generate label/i })).toBeInTheDocument();
     });
@@ -1958,7 +1925,7 @@ describe('OrdersListPage', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findByText('ALG-882414');
+      await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       // #4562 - the row says the stage in one word; why it waits is in the details.
       expect(within(row).getByText('On hold')).toBeInTheDocument();
@@ -1996,7 +1963,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
 
     // The outcome chip is present, the rider chip label is not.
@@ -2040,7 +2007,7 @@ describe('OrdersListPage', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const row = container.querySelector('.data-table__row') as HTMLElement;
 
     expect(within(row).queryByRole('link', { name: /issue invoice/i })).not.toBeInTheDocument();
@@ -2096,7 +2063,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the Order column through OrderIdentityCell, thumbnail included', async () => {
+  it('renders the Order column as the products menu, thumbnail included', async () => {
     const withImage: OrderRecord = {
       ...syncedOrder,
       orderSnapshot: {
@@ -2122,17 +2089,19 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     const table = await screen.findByRole('table');
     const cell = table.querySelector('.order-cell') as HTMLElement;
     expect(cell).not.toBeNull();
-    // The thumbnail is what this column never had (#1996 frame 04).
     expect(cell.querySelector('.product-thumbnail img')).toHaveAttribute(
       'src',
       'https://cdn.example.test/filtr.jpg'
     );
-    expect(within(cell).getByRole('link', { name: 'ALG-882414' })).toHaveAttribute(
+    expect(within(cell).getByText('Filtr kubełkowy AquaPro')).toBeInTheDocument();
+    expect(container.querySelector('.orders-cell-stack .order-cell')).not.toBeNull();
+
+    // The order link moved into the menu that opens from the product.
+    await userEvent.setup().click(within(cell).getByRole('button', { name: 'Products and order ID ALG-882414' }));
+    expect(await screen.findByRole('link', { name: 'ALG-882414' })).toHaveAttribute(
       'href',
       '/orders/ol_order_synced'
     );
-    expect(within(cell).getByText('Filtr kubełkowy AquaPro')).toBeInTheDocument();
-    expect(container.querySelector('.orders-cell-stack .order-cell')).not.toBeNull();
   });
 
   it('no longer renders the entity-label__id chip inside the Order cell', async () => {
@@ -2143,7 +2112,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const cell = container.querySelector('.order-cell') as HTMLElement;
     // The shortened id is the NAME's fallback now, so it must never sit beside a
     // real order number competing with it.
@@ -2153,7 +2122,6 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
   it('copies the FULL internal order id, not the shortened display form', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
 
     const longIdOrder: OrderRecord = {
       ...syncedOrder,
@@ -2166,9 +2134,11 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    const table = await screen.findByRole('table');
+    // userEvent installs its own clipboard, so the stub goes in after the menu opens.
+    await userEvent.setup().click(await findOrderRow('ALG-882414'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
     fireEvent.click(
-      within(table).getByRole('button', {
+      await screen.findByRole('button', {
         name: 'Copy internal order ID for order ALG-882414',
       })
     );
@@ -2176,7 +2146,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     expect(writeText).toHaveBeenCalledWith('ol_order_a3f24b09c4d1486789abcdef01234567');
   });
 
-  it('counts EVERY line item in the +N chip, not only the named ones', async () => {
+  it('counts EVERY line item in "and N other products", not only the named ones', async () => {
     // Pre-#2091 the page derived `+N` from `itemsSummary()`, which dropped the
     // nameless lines BEFORE counting — so this order read `+0` here while the
     // same order read `+2` on Shipments and Invoices (`buildOrderSummary`, #1995).
@@ -2199,16 +2169,14 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const cell = container.querySelector('.order-cell') as HTMLElement;
-    expect(within(cell).getByText('+2')).toBeInTheDocument();
+    expect(within(cell).getByText('and 2 other products')).toBeInTheDocument();
   });
 
-  it('states the line count as a sentence when the first item carries no name', async () => {
-    // `buildOrderSummary` projects the FIRST item, not the first NAMED one, so
-    // the page feeds item[0] verbatim to stay identical to the other two lists.
-    // The cell then keeps the known count rather than dropping it (its own
-    // recorded deviation 2 from the mockup).
+  it('falls back to the order reference when the first item carries no name', async () => {
+    // The cell reads item[0] verbatim, like `buildOrderSummary` on the other two
+    // lists, and keeps the known count rather than dropping it.
     const namelessLead: OrderRecord = {
       ...syncedOrder,
       internalOrderId: 'ol_order_nameless',
@@ -2227,9 +2195,11 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const cell = container.querySelector('.order-cell') as HTMLElement;
-    expect(within(cell).getByText('2 line items')).toBeInTheDocument();
+    // Never a later line promoted to the headline: the first line is unnamed.
+    expect(within(cell).getByText('ALG-882414')).toBeInTheDocument();
+    expect(within(cell).getByText('and 1 other product')).toBeInTheDocument();
     expect(within(cell).queryByText('Wkład węglowy')).not.toBeInTheDocument();
   });
 
@@ -2248,14 +2218,13 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findAllByText('ALG-882414');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-882414') });
       expect(container.querySelector('table')).toBeNull();
 
       const title = container.querySelector('.data-table__card-title') as HTMLElement;
       const cell = title.querySelector('.order-cell') as HTMLElement;
       expect(cell).not.toBeNull();
       expect(cell.querySelector('.product-thumbnail')).not.toBeNull();
-      expect(cell.querySelector('.entity-label__id')).toBeNull();
       // The load-bearing premise, pinned rather than assumed: `DataTableCard`
       // wraps `title` + `subtitle` in the row's `<Link>` only when a `rowHref`
       // exists, and this page passes none. Adding one would nest this cell's own
@@ -2266,11 +2235,13 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
       // The card is not `rowHref`-linked (this page uses `expandable`), so the
       // cell's own link and Copy button are legal here — and they are the point:
       // the pre-#2091 card had its own hand-rolled `EntityLabel`.
-      expect(within(cell).getByRole('link', { name: 'ALG-882414' })).toHaveAttribute(
+      await userEvent.setup().click(within(cell).getByRole('button', { name: orderRowName('ALG-882414') }));
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      expect(await screen.findByRole('link', { name: 'ALG-882414' })).toHaveAttribute(
         'href',
         '/orders/ol_order_synced'
       );
-      fireEvent.click(within(cell).getByRole('button', { name: /^Copy internal order ID/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Copy internal order ID/ }));
       expect(writeText).toHaveBeenCalledWith('ol_order_synced');
       // The item name now belongs to the title, so the summary block must not
       // print it a second time twenty pixels lower.
@@ -2281,7 +2252,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     }
   });
 
-  it('captures demo_order_opened from the mobile card title link', async () => {
+  it('captures demo_order_opened from the order link in the mobile card menu', async () => {
     const viewport = mockMobileViewport();
     try {
       const mockApi = createMockApiClient({
@@ -2292,9 +2263,11 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findAllByText('ALG-882414');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-882414') });
       const title = container.querySelector('.data-table__card-title') as HTMLElement;
-      fireEvent.click(within(title).getByRole('link', { name: 'ALG-882414' }));
+      const user = userEvent.setup();
+      await user.click(within(title).getByRole('button', { name: orderRowName('ALG-882414') }));
+      fireEvent.click(await screen.findByRole('link', { name: 'ALG-882414' }));
 
       expect(captureDemoEvent).toHaveBeenCalledWith('demo_order_opened', {});
     } finally {
@@ -2310,7 +2283,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     const stack = container.querySelector('.orders-cell-stack') as HTMLElement;
     const fold = stack.querySelector('.orders-order-channel') as HTMLElement;
     expect(fold).not.toBeNull();
@@ -2325,7 +2298,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     // Two `erli` pills render on the desktop row — the order cell's fold and the
     // Channel column. Exclude the fold to assert the column's own lookup.
     const columnPill = Array.from(
@@ -2343,7 +2316,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      await screen.findAllByText('ALG-882414');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-882414') });
       const subtitle = container.querySelector('.orders-card-sub') as HTMLElement;
       expect(subtitle.querySelector('.connection-chip[data-channel="erli"] .connection-chip__reveal')?.textContent).toBe(
         'Erli'
@@ -2364,7 +2337,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_order_crosschannel' }));
     await user.click(screen.getByRole('button', { name: 'Dispatch 1' }));
 
@@ -2380,7 +2353,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
     const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     await user.click(container.querySelector('.data-table__row') as HTMLElement);
 
     // #4526 - the peek header names the source channel (the destination left the header).
@@ -2415,8 +2388,8 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
-    const row = screen.getByText('ALG-882414').closest('tr') as HTMLElement;
+    await findOrderRow('ALG-882414');
+    const row = screen.getByRole('button', { name: orderRowName('ALG-882414') }).closest('tr') as HTMLElement;
     // #4562 - the phase is the row's one word; a successful sync is not shown at all.
     expect(within(row).getByText('Blocked')).toBeInTheDocument();
     expect(within(row).queryByText('Synced')).toBeNull();
@@ -2431,7 +2404,7 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    const row = (await screen.findByText('ALG-FAIL')).closest('tr') as HTMLElement;
+    const row = (await findOrderRow('ALG-FAIL')).closest('tr') as HTMLElement;
     expect(within(row).getByText('Blocked')).toBeInTheDocument();
     const details = await openStatusDetails(user, row);
     expect(within(details).getByText('Sync failed')).toBeInTheDocument();
@@ -2457,8 +2430,8 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
-    const row = screen.getByText('ALG-882414').closest('tr') as HTMLElement;
+    await findOrderRow('ALG-882414');
+    const row = screen.getByRole('button', { name: orderRowName('ALG-882414') }).closest('tr') as HTMLElement;
     // The signals coexist and stay independently readable. Since #4562 the
     // late order reads as a warning with its hours, and a sync that worked is not news.
     expect(within(row).queryByText('Synced')).toBeNull();
@@ -2474,7 +2447,7 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    const row = (await screen.findByText('ALG-882414')).closest('tr') as HTMLElement;
+    const row = (await findOrderRow('ALG-882414')).closest('tr') as HTMLElement;
     expect(within(row).getByText('In progress')).toBeInTheDocument();
     expect(within(row).queryByText('Ready')).toBeNull();
   });
@@ -2490,7 +2463,7 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     // #4562 - the link moved from the "Needs a look" row into the Filters panel.
     await userEvent.setup().click(await screen.findByTestId('orders-filter-toggle'));
     const link = await screen.findByRole('link', { name: /dispatch risk/i });
@@ -2579,7 +2552,7 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
       route: '/orders?phase=returned',
     });
 
-    await screen.findByText('ALG-882414');
+    await findOrderRow('ALG-882414');
     // A stale bookmark shows the operator their orders, not a server rejection.
     expect(list.mock.calls[0][0].phase).toBeUndefined();
   });
@@ -2596,7 +2569,7 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
 
     // Whatever `OrderHoldBadge` renders is what BOTH the desktop status details
     // and the mobile card show - one component, mounted twice.
-    const row = (await screen.findByText('ALG-882414')).closest('tr') as HTMLElement;
+    const row = (await findOrderRow('ALG-882414')).closest('tr') as HTMLElement;
     const details = await openStatusDetails(userEvent.setup(), row);
     expect(within(details).getByText('On hold - Stock shortfall')).toBeInTheDocument();
   });
@@ -2607,7 +2580,7 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findAllByText('ALG-882414');
+    await screen.findAllByRole('button', { name: orderRowName('ALG-882414') });
     expect(screen.queryByText(/^On hold - /)).not.toBeInTheDocument();
   });
 
@@ -2692,9 +2665,9 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
     // The page survived: the offending row renders...
-    expect(await screen.findByText('ALG-UNKNOWN')).toBeInTheDocument();
+    expect(await findOrderRow('ALG-UNKNOWN')).toBeInTheDocument();
     // ...and so does its neighbour, which the pre-fix crash also took down.
-    expect(screen.getByText('ALG-882414')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: orderRowName('ALG-882414') })).toBeInTheDocument();
   });
 
   it('names the unrecognised value rather than claiming the order is not shipped', async () => {
@@ -2704,7 +2677,7 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-    await screen.findByText('ALG-UNKNOWN');
+    await findOrderRow('ALG-UNKNOWN');
     expect(screen.getAllByText('Unknown (teleported)').length).toBeGreaterThan(0);
     // No BADGE may claim "Not shipped" — the silent-fallback failure mode this
     // fix exists to avoid. The filter dropdown legitimately offers it as an
@@ -2735,7 +2708,7 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
 
       renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      expect(await screen.findByText('ALG-882414')).toBeInTheDocument();
+      expect(await findOrderRow('ALG-882414')).toBeInTheDocument();
       expect(screen.getAllByText('1+').length).toBeGreaterThan(0);
     });
 
@@ -2749,7 +2722,7 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
 
       renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
-      expect(await screen.findByText('ALG-882414')).toBeInTheDocument();
+      expect(await findOrderRow('ALG-882414')).toBeInTheDocument();
       // A failed read must not become a positive claim that nothing matched.
       expect(await screen.findByTitle(/could not be loaded/i)).toBeInTheDocument();
       expect(screen.getAllByText('1+').length).toBeGreaterThan(0);
