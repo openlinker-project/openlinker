@@ -1387,9 +1387,11 @@
       "aria": "{amount}, {status}",
       "awaitingNote": "Nadanie czeka, aż kupujący zapłaci.",
       "codNote": "Kurier pobierze {amount} przy doręczeniu. Można nadawać.",
+      "discount": "Rabat",
       "method": "Metoda",
       "products": "Produkty",
       "shipping": "Dostawa",
+      "tax": "Podatek",
       "waitingSince": "Czeka od"
     },
     "bulk": {
@@ -1485,7 +1487,7 @@
       "open": "Otwórz zamówienie",
       "productsSection": "Produkty · {n} szt.",
       "quantityName": "{n} × {name}",
-      "triggerAria": "Produkty i ID zamówienia {ref}"
+      "triggerAria": "{name}, zamówienie {ref}"
     },
     "loadError": "Nie udało się wczytać zamówień",
     "loading": "Wczytywanie zamówień…",

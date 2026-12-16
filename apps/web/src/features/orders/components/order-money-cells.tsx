@@ -12,7 +12,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement, ReactNode, SyntheticEvent } from 'react';
-import { PopoverOnHover, TimeDisplay } from '@openlinker/ui';
+import { EmptyValue, PopoverOnHover, TimeDisplay } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { ParsedOrderSnapshot } from '../api/order-snapshot.schema';
 import { paymentMethodLabel } from '../lib/payment-method';
@@ -46,12 +46,17 @@ export function OrderAmount({
   const copy = orders.listPage.amountPop;
   const format = useFormat();
   const { totals, paymentStatus: status } = parsed;
-  if (!totals) return <span className="text-muted">—</span>;
+  if (!totals) return <EmptyValue />;
 
   const amount = format.money(totals.total, totals.currency);
   const title = status ? orders.orderDetailHeader.payment[status] : undefined;
   const method = paymentMethodLabel(parsed.paymentMethod);
-  const shipping = totals.shippingGross ?? totals.shipping;
+  // The rows must add up to the total. A tax-exclusive order lists net products
+  // and net shipping and adds the tax; otherwise products are gross, so shipping
+  // is too. A channel discount comes off last, as in OrderTotalsPanel.
+  const taxExclusive = totals.taxTreatment === 'exclusive';
+  const shipping = taxExclusive ? totals.shipping : (totals.shippingGross ?? totals.shipping);
+  const discount = totals.discountTotal ?? 0;
   const codAmount =
     parsed.codToCollect && Number.isFinite(Number(parsed.codToCollect.amount))
       ? format.money(Number(parsed.codToCollect.amount), parsed.codToCollect.currency)
@@ -63,6 +68,12 @@ export function OrderAmount({
       : []),
     { label: copy.products, value: format.money(totals.subtotal, totals.currency) },
     { label: copy.shipping, value: format.money(shipping, totals.currency) },
+    ...(taxExclusive && totals.tax > 0
+      ? [{ label: copy.tax, value: format.money(totals.tax, totals.currency) }]
+      : []),
+    ...(discount > 0
+      ? [{ label: copy.discount, value: `−${format.money(discount, totals.currency)}` }]
+      : []),
   ];
   const tone = status === 'awaiting' ? 'warning' : status === 'cod' ? 'review' : undefined;
 

@@ -1307,9 +1307,11 @@
       "aria": "{amount}, {status}",
       "awaitingNote": "Shipping waits until the buyer pays.",
       "codNote": "The courier collects {amount} on delivery. You can ship it.",
+      "discount": "Discount",
       "method": "Method",
       "products": "Products",
       "shipping": "Shipping",
+      "tax": "Tax",
       "waitingSince": "Waiting since"
     },
     "bulk": {
@@ -1399,7 +1401,7 @@
       "open": "Open order",
       "productsSection": "Products · {n} pcs",
       "quantityName": "{n} × {name}",
-      "triggerAria": "Products and order ID {ref}"
+      "triggerAria": "{name}, order {ref}"
     },
     "loadError": "Unable to load orders",
     "loading": "Loading orders…",

@@ -22,7 +22,8 @@ describe('OrderItemsMenuCell', () => {
   it('should lead with the first product, its quantity and how many other products there are', () => {
     renderWithProviders(<OrderItemsMenuCell orderId={ORDER_ID} orderNumber="ALG-1" items={items} currency="PLN" />);
 
-    const trigger = screen.getByRole('button', { name: 'Products and order ID ALG-1' });
+    // The accessible name starts with the visible text (WCAG 2.5.3 Label in Name).
+    const trigger = screen.getByRole('button', { name: '2 × Kubek Rainbow and 2 other products, order ALG-1' });
     expect(within(trigger).getByText('2 × Kubek Rainbow')).toBeInTheDocument();
     expect(within(trigger).getByText('and 2 other products')).toBeInTheDocument();
     expect(trigger.querySelector('.product-thumbnail img')).toHaveAttribute('src', 'https://cdn.example.test/kubek.jpg');
@@ -36,9 +37,9 @@ describe('OrderItemsMenuCell', () => {
       <OrderItemsMenuCell orderId={ORDER_ID} orderNumber="ALG-1" items={items} currency="PLN" buyer="Anna Kowalska" city="Kraków" />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Products and order ID ALG-1' }));
+    await user.click(screen.getByRole('button', { name: '2 × Kubek Rainbow and 2 other products, order ALG-1' }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('link', { name: 'ALG-1' })).toHaveAttribute('href', `/orders/${ORDER_ID}`);
+    expect(within(menu).getByText('ALG-1')).toBeInTheDocument();
     expect(within(menu).getByText('Anna Kowalska · Kraków')).toBeInTheDocument();
     expect(within(menu).getByText('Products · 6 pcs')).toBeInTheDocument();
     expect(within(menu).getByText('PAT-28')).toBeInTheDocument();
@@ -47,8 +48,28 @@ describe('OrderItemsMenuCell', () => {
     // userEvent installs its own clipboard, so stub it after the menu is open.
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    fireEvent.click(within(menu).getByRole('button', { name: 'Copy internal order ID for order ALG-1' }));
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy internal order ID for order ALG-1' }));
     expect(writeText).toHaveBeenCalledWith(ORDER_ID);
+    expect(await within(menu).findByRole('menuitem', { name: 'Copied internal order ID for order ALG-1' })).toBeInTheDocument();
+  });
+
+  it('should reach Copy order ID and Open order with the keyboard alone', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    renderWithProviders(<OrderItemsMenuCell orderId={ORDER_ID} orderNumber="ALG-1" items={items} currency="PLN" />);
+
+    screen.getByRole('button', { name: /order ALG-1$/ }).focus();
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu');
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Copy internal order ID for order ALG-1' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(writeText).toHaveBeenCalledWith(ORDER_ID);
+
+    await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Open order' })).toHaveFocus();
   });
 
   it('should say "and 1 other product" for a two-line order', () => {

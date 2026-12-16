@@ -19,7 +19,8 @@ import type { OrderFilters, OrderRecord, PaginatedOrders } from '../../features/
 import { OrdersListPage } from './orders-list-page';
 
 /** The orders list's Order cell is a products-menu trigger named after the order. */
-const orderRowName = (ref: string): string => `Products and order ID ${ref}`;
+// The row trigger's name is "{product}, order {ref}"; tests key on the order.
+const orderRowName = (ref: string): RegExp => new RegExp(`, order ${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 const findOrderRow = (ref: string): Promise<HTMLElement> =>
   screen.findByRole('button', { name: orderRowName(ref) });
 

@@ -37,9 +37,28 @@ describe('OrderAmount', () => {
     expect(screen.getByRole('button', { name: /Paid$/ })).not.toHaveAttribute('data-tone');
   });
 
-  it('should render a dash without totals', () => {
+  it('should render the shared empty value without totals', () => {
     renderWithProviders(<OrderAmount parsed={{ paymentStatus: 'paid' }} />);
-    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByLabelText('No value')).toBeInTheDocument();
+  });
+
+  it('should list net products, net shipping and the tax when the total is tax-exclusive', async () => {
+    const exclusive = { subtotal: 30, tax: 6.9, shipping: 0, shippingGross: 0, total: 36.9, currency: 'PLN', taxTreatment: 'exclusive' as const };
+    renderWithProviders(<OrderAmount parsed={{ totals: exclusive, paymentStatus: 'paid' }} />);
+
+    await userEvent.setup().hover(screen.getByRole('button', { name: /Paid$/ }));
+    expect(await screen.findByText('Tax')).toBeInTheDocument();
+    expect(screen.getByText(/6[.,]90/)).toBeInTheDocument();
+  });
+
+  it('should list the channel discount as a deduction and no tax row on a gross total', async () => {
+    const discounted = { subtotal: 100, tax: 18.7, shipping: 10, total: 90, currency: 'PLN', discountTotal: 20 };
+    renderWithProviders(<OrderAmount parsed={{ totals: discounted, paymentStatus: 'paid' }} />);
+
+    await userEvent.setup().hover(screen.getByRole('button', { name: /Paid$/ }));
+    expect(await screen.findByText('Discount')).toBeInTheDocument();
+    expect(screen.getByText(/^−.*20[.,]00/)).toBeInTheDocument();
+    expect(screen.queryByText('Tax')).toBeNull();
   });
 });
 

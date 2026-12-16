@@ -5,7 +5,7 @@
  * "and N other products". The order number and its Copy button moved into the
  * menu that opens from the photo or the name, styled like the account menu in
  * the top bar (`shell-user-chip__*`): the order pill on top, the buyer under it,
- * every line with its quantity and price, then "Open order".
+ * every line with its quantity and price, then "Copy order ID" and "Open order".
  *
  * Orders-list only. Shipments and Invoices keep `OrderIdentityCell`; this cell
  * reuses its reference rules (`orderRefLabels`) and its marks and tags lines so
@@ -31,6 +31,7 @@ import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/
 import { productImageProxyPath, VariantThumbnail } from '../../products';
 import type { ParsedOrderItem } from '../api/order-snapshot.schema';
 import type { OrderTag } from '../api/orders.types';
+import { copyTextToClipboard } from '../lib/clipboard-write';
 import { OrderCellMarks, OrderCellTags, orderRefLabels } from './order-identity-cell';
 
 /**
@@ -108,6 +109,7 @@ export function OrderItemsMenuCell({
   const format = useFormat();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   if (!orderId) return <EmptyValue />;
 
   const { trimmedNumber, displayName, copyLabel, copiedLabel } = orderRefLabels(
@@ -123,8 +125,20 @@ export function OrderItemsMenuCell({
       : firstName
     : displayName;
   const more = items.length - 1;
+  const moreText = more > 0 ? plural(more, copy.moreProducts) : null;
   const units = items.reduce((sum, item) => sum + item.quantity, 0);
   const subline = [buyer, city].filter(Boolean).join(' · ');
+
+  const onOpenChange = (next: boolean): void => {
+    setOpen(next);
+    if (!next) setCopied(false);
+  };
+
+  // Keeps the menu open so the item can say "Copied" where focus already is.
+  const copyOrderId = (event: Event): void => {
+    event.preventDefault();
+    void copyTextToClipboard(orderId).then((ok) => setCopied(ok));
+  };
 
   const openOrder = (): void => {
     onNavigate?.();
@@ -134,21 +148,22 @@ export function OrderItemsMenuCell({
   return (
     <span className="order-cell orders-items-cell">
       <span className="orders-items-cell__main">
-        <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               className="orders-items-trigger"
-              aria-label={interpolate(copy.triggerAria, { ref: displayName })}
+              aria-label={interpolate(copy.triggerAria, {
+                name: moreText ? `${headline} ${moreText}` : headline,
+                ref: displayName,
+              })}
             >
               <OrderItemThumbnail item={first} name={firstName ?? displayName} size="md" />
               <span className="orders-items-trigger__text">
                 <span className="orders-items-trigger__name" title={headline}>
                   {headline}
                 </span>
-                {more > 0 ? (
-                  <span className="orders-items-trigger__more">{plural(more, copy.moreProducts)}</span>
-                ) : null}
+                {moreText ? <span className="orders-items-trigger__more">{moreText}</span> : null}
               </span>
             </button>
           </DropdownMenuTrigger>
@@ -162,17 +177,14 @@ export function OrderItemsMenuCell({
           >
             <DropdownMenuLabel className="orders-items-menu__head">
               <span className="shell-user-chip__identity">
-                {/* The same pill as OrderIdentityCell: shortened number, the full
-                    one on hover, Copy writes the internal id. */}
+                {/* Display only: a menu label is outside the menu's arrow-key
+                    order, so Copy and Open live below as menu items. */}
                 <EntityLabel
                   id={orderId}
                   name={displayName}
                   showId={false}
-                  copyLabel={copyLabel}
-                  copiedLabel={copiedLabel}
+                  showCopy={false}
                   nameTitle={trimmedNumber ?? orderId}
-                  to={`/orders/${orderId}`}
-                  onNavigate={onNavigate}
                 />
                 {subline ? <span className="shell-user-chip__menu-email">{subline}</span> : null}
                 {hasBundle ? <OrderCellMarks orderId={orderId} hasGift={false} hasBundle /> : null}
@@ -209,6 +221,9 @@ export function OrderItemsMenuCell({
               </>
             ) : null}
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={copyOrderId}>
+              <span aria-live="polite">{copied ? copiedLabel : copyLabel}</span>
+            </DropdownMenuItem>
             <DropdownMenuItem className="orders-items-menu__open" onSelect={openOrder}>
               {copy.open}
               <ChevronRightIcon size={14} />

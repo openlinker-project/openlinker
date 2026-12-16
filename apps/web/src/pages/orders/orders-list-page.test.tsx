@@ -27,7 +27,8 @@ import type {
 import type { Connection } from '../../features/connections';
 
 /** The orders list's Order cell is a products-menu trigger named after the order. */
-const orderRowName = (ref: string): string => `Products and order ID ${ref}`;
+// The row trigger's name is "{product}, order {ref}"; tests key on the order.
+const orderRowName = (ref: string): RegExp => new RegExp(`, order ${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 const findOrderRow = (ref: string): Promise<HTMLElement> =>
   screen.findByRole('button', { name: orderRowName(ref) });
 
@@ -2097,7 +2098,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     expect(container.querySelector('.orders-cell-stack .order-cell')).not.toBeNull();
 
     // The order link moved into the menu that opens from the product.
-    await userEvent.setup().click(within(cell).getByRole('button', { name: 'Products and order ID ALG-882414' }));
+    await userEvent.setup().click(within(cell).getByRole('button', { name: orderRowName('ALG-882414') }));
     expect(await screen.findByRole('link', { name: 'ALG-882414' })).toHaveAttribute(
       'href',
       '/orders/ol_order_synced'
