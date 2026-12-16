@@ -86,11 +86,12 @@ describe('buildNavGroups', () => {
           : []
       );
       expect(shape).toEqual([
-        ['Start', 'Analytics > Analytics, Gift cost', 'Automations > Automations, Run history'],
+        ['Start', 'Analytics > Analytics, Gift cost'],
         ['Orders > Orders, Failed, At risk', 'Returns', 'Customers', 'Sales documents'],
         ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments', 'Stock movements'],
         [
+          'Automations > Automations, Run history',
           'Connections > Connections, Available integrations, System health',
           'Diagnostics > Background jobs, Webhooks, Sync progress, Duplicate stock',
           'Settings > Settings, Users, MCP tokens, Prompt templates, Provider settings',

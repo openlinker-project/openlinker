@@ -76,7 +76,7 @@ export function StartPage(): ReactElement {
 
   return (
     <PageLayout title={copy.title} description={description}>
-      <div className="start-page">
+      <div className="start-page" data-tour="start-page">
         {fresh ? <FirstSteps /> : null}
         <OrdersCard pipeline={pipeline} now={now} asOf={asOf} />
         <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
