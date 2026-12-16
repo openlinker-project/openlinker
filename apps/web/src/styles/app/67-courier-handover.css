@@ -20,8 +20,9 @@
 }
 .courier-bench__rail {
   position: sticky;
-  top: 12px;
-  max-height: calc(100dvh - 96px);
+  /* Clear of the sticky top bar, with the same gap the page keeps above it. */
+  top: calc(var(--shell-topbar-height) + 12px);
+  max-height: calc(100 * var(--ui-dvh) - var(--shell-topbar-height) - 24px);
   overflow: auto;
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
