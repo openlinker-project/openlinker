@@ -177,8 +177,10 @@ FROM production AS migrate
 # has, so it is pointed at the compiled migrations instead: the old command and
 # the CMD below then run the same thing. Every other command is left alone.
 # The CMD paths are absolute so a compose `working_dir:` cannot break them.
-# shortcut: drop this once no compose file in use runs the pnpm script.
-RUN node -e "const fs=require('fs');const f='apps/api/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.scripts['migration:run']='node node_modules/typeorm/cli.js migration:run -d dist/apps/api/src/database/data-source.js';fs.writeFileSync(f,JSON.stringify(p,null,2)+'\\n')"
+# npm resolves `apps/api` as its own package (the root has no `workspaces`), so
+# only that file changes.
+# shortcut: drop this once no compose file in use runs the pnpm script (#4602).
+RUN cd apps/api && npm pkg set "scripts.migration:run=node node_modules/typeorm/cli.js migration:run -d dist/apps/api/src/database/data-source.js"
 
 CMD ["node", "/app/apps/api/node_modules/typeorm/cli.js", "migration:run", "-d", "/app/apps/api/dist/apps/api/src/database/data-source.js"]
 
