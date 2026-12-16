@@ -49,9 +49,17 @@
     "title": "Dziennik automatyzacji"
   },
   "aside": {
-    "footer": "Reguła ma najwyżej 3 kroki i zatrzymuje się na pierwszym błędzie. Dwie reguły z tym samym krokiem nie do cofnięcia (obie generują etykietę albo obie wystawiają dokument) blokują się nawzajem dla tego zamówienia.",
-    "title": "Co działa w tej wersji",
-    "works": "Działa."
+    "does": {
+      "add-gift": "Dokłada do paczki wybrany prezent.",
+      "dispatch-shipment": "Kupuje etykietę u przewoźnika z reguł wysyłki. Wagę paczki liczy z produktów.",
+      "issue-sales-document": "Wystawia fakturę albo paragon, zgodnie z ustawieniami dokumentów sprzedaży. Zamówienie nigdy nie dostanie dwóch.",
+      "place-hold": "Zatrzymuje zamówienie, zanim pójdzie dalej.",
+      "relay-status-to-source": "Przekazuje kanałowi sprzedaży nowy status zamówienia.",
+      "release-hold": "Zdejmuje wstrzymanie i puszcza zamówienie dalej. Wstrzymania założonego przez człowieka nie rusza.",
+      "send-email": "Wysyła e-mail do kupującego albo na adres, który wpiszesz."
+    },
+    "footer": "Reguła ma do 3 kroków i wykonuje je po kolei. Gdy jeden się nie uda, kolejne już nie ruszają. Jeśli dwie reguły chcą dla tego samego zamówienia kupić etykietę albo wystawić dokument, żadna tego nie zrobi, żeby nic nie poszło podwójnie.",
+    "title": "Co może zrobić reguła"
   },
   "attention": {
     "hint": "Uruchom ponownie albo oznacz jako obsłużone w dzienniku.",
@@ -339,6 +347,9 @@
   },
   "index": {
     "addRuleFor": "Dodaj regułę: {label}",
+    "canDo": "Może: {list}",
+    "canDoMore": " i {n} więcej",
+    "canDoOff": "jeszcze niegotowe: {n}",
     "eventsTitle": "Zdarzenia",
     "groupAdd": "Dodaj regułę",
     "loadError": "Nie udało się wczytać automatyzacji. Odśwież stronę. Jeśli to się powtarza, sprawdź stan w „Zadania w tle”.",
@@ -351,8 +362,7 @@
     },
     "soonChip": "jeszcze niedostępne",
     "soonNote": "OpenLinker jeszcze nie zgłasza tego zdarzenia. Regułę można zapisać, ale się nie uruchomi.",
-    "soonShort": "Jeszcze niedostępne",
-    "workingSteps": "Działające kroki: {ready} z {total}"
+    "soonShort": "Jeszcze niedostępne"
   },
   "mergeFields": {
     "tokens": {

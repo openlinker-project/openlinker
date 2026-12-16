@@ -49,9 +49,17 @@
     "title": "Automation log"
   },
   "aside": {
-    "footer": "A rule has at most 3 steps and stops at the first failure. Two rules with the same step that cannot be undone (both generate a label, or both issue a document) block each other for that order.",
-    "title": "What works in this version",
-    "works": "Works."
+    "does": {
+      "add-gift": "Adds the chosen gift to the parcel.",
+      "dispatch-shipment": "Buys a label from the carrier your shipping rules pick. The parcel weight comes from the products.",
+      "issue-sales-document": "Issues an invoice or a receipt, as your sales-document settings decide. An order never gets two.",
+      "place-hold": "Stops the order before it goes any further.",
+      "relay-status-to-source": "Passes the order's new status to the sales channel.",
+      "release-hold": "Lifts the hold and lets the order carry on. It leaves a hold a person placed alone.",
+      "send-email": "Sends an email to the buyer or to an address you enter."
+    },
+    "footer": "A rule has up to 3 steps and runs them in order. When one fails, the rest do not run. If two rules want to buy a label or issue a document for the same order, neither does, so nothing happens twice.",
+    "title": "What a rule can do"
   },
   "attention": {
     "hint": "Run again or mark as handled in the log.",
@@ -331,6 +339,9 @@
   },
   "index": {
     "addRuleFor": "Add a rule: {label}",
+    "canDo": "Can: {list}",
+    "canDoMore": " and {n} more",
+    "canDoOff": "not ready yet: {n} more",
     "eventsTitle": "Events",
     "groupAdd": "Add rule",
     "loadError": "Could not load the automations. Refresh the page. If it keeps happening, check the system state in “Jobs”.",
@@ -341,8 +352,7 @@
     },
     "soonChip": "not available yet",
     "soonNote": "OpenLinker does not raise this event yet. You can save a rule, but it will not run.",
-    "soonShort": "Not available yet",
-    "workingSteps": "Working steps: {ready} of {total}"
+    "soonShort": "Not available yet"
   },
   "mergeFields": {
     "tokens": {
