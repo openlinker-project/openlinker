@@ -80,8 +80,8 @@
     "handover": {
       "allDone": "Wszystko z tej karty jest przekazane.",
       "none": "Nic nie czeka na przekazanie.",
-      "open": "Kurier jest, przekaż",
-      "openCount": "Kurier jest, przekaż ({n})",
+      "open": "Przekaż kurierowi",
+      "openCount": "Przekaż kurierowi ({n})",
       "waiting": {
         "few": "{n} paczki czekają na kuriera.",
         "many": "{n} paczek czeka na kuriera.",
@@ -98,6 +98,7 @@
         "one": "{n} dzień",
         "other": "{n} dnia"
       },
+      "ageShort": "{n} d",
       "ageToday": "dziś",
       "ageYesterday": "od wczoraj",
       "cod": "Pobranie",
@@ -110,15 +111,18 @@
       "noCodAll": "bez pobrań",
       "noWaybill": "brak numeru przesyłki",
       "noWeight": "brak wagi",
+      "oldest": "Najstarsza czeka {n} dni",
       "order": "Zamówienie",
+      "orderLink": "zamówienie",
       "parcels": {
         "few": "{n} paczki",
         "many": "{n} paczek",
         "one": "{n} paczka",
         "other": "{n} paczki"
       },
-      "printLabel": "Etykieta",
+      "printLabel": "Drukuj etykietę",
       "selectAll": "Zaznacz wszystkie",
+      "title": "Paczki",
       "total": "Razem {parcels}",
       "track": "Śledź",
       "unweighed": "bez wagi: {n}",
@@ -154,7 +158,7 @@
     "parcelLabel": "Paczka {order}",
     "pickup": {
       "action": {
-        "abandon": "Porzuć",
+        "abandon": "Zrezygnuj ze zlecenia",
         "cancel": "Odwołaj odbiór",
         "missed": "Kurier nie przyjechał",
         "rebook": "Zamów ponownie",
@@ -185,16 +189,16 @@
           "title": "Kurier nie przyjechał?"
         }
       },
-      "confirmed": "Zamówiony",
+      "confirmed": "Kurier zamówiony",
       "covers": "Odbiór obejmuje {n} z {of} paczek.",
-      "failed": "Brak odpowiedzi",
+      "failed": "Brak odpowiedzi przewoźnika",
       "failedShort": "Przewoźnik nie odpowiedział.",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
       "missed": "Kurier nie przyjechał",
       "missedText": "Paczki dalej czekają. Zamów odbiór na inny termin.",
       "noWindowWhen": "godzinę ustala przewoźnik",
       "notBooked": "Bez zamówionego odbioru",
-      "notBookedHint": "Przy stałym odbiorze albo nadaniu w punkcie nic tu nie musisz robić.",
+      "notBookedHint": "Zamów odbiór albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
       "panel": {
         "address": "Adres odbioru",
         "addressLink": "Zmień adres w połączeniu",
@@ -230,7 +234,7 @@
       "refused": "Przewoźnik odmówił",
       "refusedShort": "Przewoźnik odrzucił zlecenie.",
       "refusedText": "Przewoźnik nie podał powodu.",
-      "requested": "Czeka na przewoźnika",
+      "requested": "Czeka na potwierdzenie",
       "requestedWhen": "Zlecenie na {when}.",
       "ticket": {
         "badgeMissed": "Nieodebrany",
@@ -244,7 +248,9 @@
         "now": "Kurier może być już teraz, do {to}",
         "reference": "Nr zlecenia",
         "refusedBy": "{carrier} odrzucił zlecenie",
+        "stepNone": "Odbiór niezamówiony",
         "subCannotBook": "Ten przewoźnik przyjmuje zlecenia tylko w swoim panelu.",
+        "subOldest": "Najstarsza paczka czeka {n} dni. Zamów odbiór albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
         "titleFailed": "Przewoźnik nie odpowiedział",
         "titleNone": "Kurier nie jest zamówiony",
         "titleRequested": "Czekamy na potwierdzenie",
@@ -273,16 +279,22 @@
     "rail": {
       "back": "Lista",
       "empty": "Nic nie czeka na kuriera.",
+      "groups": {
+        "courier": "Kurier przyjeżdża",
+        "done": "Przekazane dziś",
+        "lockers": "Nadajesz sam"
+      },
       "handed": "Przekazane",
       "label": "Konta przewoźników",
+      "oldest": "najstarsza {n} dni",
       "state": {
         "booked": "Kurier zamówiony",
         "done": "Wszystko przekazane",
-        "failed": "Brak odpowiedzi",
-        "lockers": "Do paczkomatu",
+        "failed": "Brak odpowiedzi przewoźnika",
+        "lockers": "Nadajesz w paczkomacie",
         "missed": "Kurier nie przyjechał",
-        "none": "Bez kuriera",
-        "refused": "Odmowa przewoźnika",
+        "none": "Kurier niezamówiony",
+        "refused": "Przewoźnik odmówił",
         "requested": "Czeka na potwierdzenie"
       },
       "toPickup": "Do odbioru",
@@ -304,10 +316,17 @@
       "progress": "Paczki"
     },
     "steps": {
+      "handedCount": "Przekazane {n}/{of}",
       "handover": "Przekazanie",
       "label": "Postęp odbioru",
       "pickup": "Odbiór",
-      "protocol": "Protokół"
+      "protocol": "Protokół",
+      "ready": {
+        "few": "{n} paczki gotowe",
+        "many": "{n} paczek gotowych",
+        "one": "{n} paczka gotowa",
+        "other": "{n} paczki gotowej"
+      }
     },
     "submitting": "Przekazuję...",
     "summary": {

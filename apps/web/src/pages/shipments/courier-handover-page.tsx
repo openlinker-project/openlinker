@@ -11,7 +11,7 @@
  */
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, PageLayout } from '@openlinker/ui';
+import { Button, EmptyState, ErrorState } from '@openlinker/ui';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
@@ -264,7 +264,9 @@ export function CourierHandoverPage(): ReactElement {
 
   const detail = chosenKey !== null || tab === 'handed';
   return (
-    <PageLayout title={copy.title}>
+    <section className="page-section page-layout courier-page">
+      {/* The breadcrumb names the page; like the pack bench, the work starts at the top edge. */}
+      <h2 className="sr-only">{copy.title}</h2>
       <div
         className={[
           'courier-bench',
@@ -325,6 +327,6 @@ export function CourierHandoverPage(): ReactElement {
           })}
         </p>
       ) : null}
-    </PageLayout>
+    </section>
   );
 }

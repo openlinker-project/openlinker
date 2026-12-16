@@ -1,17 +1,18 @@
-/* Hallmark · redesign: full · shape: app screen · theme: OpenLinker design system (locked), the pack bench's language · signature: the courier's window set large on the stage */
-/* Hallmark · critique: a list beside one account, like the bench queue beside one parcel; one large line per screen; numbers in mono; panels, never cards in cards */
+/* Hallmark · redesign: full · shape: app screen · theme: OpenLinker design system (locked), the pack bench's language · signature: the departure board of couriers on the left */
+/* Hallmark · critique: a departure board beside one account, like the bench queue beside one parcel; one heading per screen; one panel for the pickup; numbers in tabular figures; orange only on the act */
 /* Hallmark · waive 26b · buttons come from @openlinker/ui Button, whose stylesheet owns :active and :disabled · each screen reuses those states rather than restyling them */
 /*
-   Courier handover (#831), laid out like the pack bench: the carrier accounts
-   on the left as the bench lists parcels, one account on the stage in the
-   middle (no card, on the light: what the courier is, set large, then the act,
-   the scan line and the parcels), and on the right the panels with the state
-   of the pickup and its documents. On a phone the list and the account are two
-   steps, and a bar at the bottom opens the handover for the courier due today. */
+   Courier handover (#831), laid out like the pack bench. On the left, a
+   departure board of carrier accounts: couriers coming (what needs the operator
+   first, then the soonest), locker drop-offs, what already left. On the right,
+   the chosen account: one heading saying when the courier comes or why not,
+   one panel holding the pickup's steps, its facts and the act it needs now, the
+   bench's scan field, and the parcels as the protocol lists them. On a phone
+   the board and the account are two steps. */
 .courier-bench {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  gap: 12px;
+  gap: 24px;
   align-items: start;
 }
 .courier-bench > * {
@@ -20,7 +21,7 @@
 .courier-bench__rail {
   position: sticky;
   top: 12px;
-  max-height: calc(100dvh - 120px);
+  max-height: calc(100dvh - 96px);
   overflow: auto;
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
@@ -28,10 +29,10 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* The rail: the bench queue's head, tabs and rows. */
+/* The board: the bench queue's head, tabs, groups and rows. */
 .courier-rail__head {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   padding: 16px 16px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -43,6 +44,17 @@
   display: flex;
   gap: 20px;
 }
+.courier-rail__tab,
+.courier-row,
+.courier-view__back,
+.handover-manifest__icon {
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  font-weight: inherit;
+  white-space: normal;
+  letter-spacing: inherit;
+}
 .courier-rail__tab {
   display: inline-flex;
   align-items: baseline;
@@ -50,33 +62,53 @@
   padding: 8px 0 12px;
   border: 0;
   border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: none;
   font: inherit;
   font-size: 13.5px;
-  color: var(--text-secondary);
+  font-weight: 600;
+  color: var(--text-muted);
   cursor: pointer;
 }
 .courier-rail__tab small {
   font-size: 12px;
-  color: var(--text-muted);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.courier-rail__tab.is-on {
+.courier-rail__tab:hover {
+  background: none;
   color: var(--text-primary);
-  font-weight: 600;
-  border-bottom-color: var(--accent-primary);
+}
+.courier-rail__tab.is-on,
+.courier-rail__tab.is-on:hover {
+  color: var(--text-primary);
+  border-bottom-color: var(--ink);
 }
 .courier-rail__tab:focus-visible,
 .courier-row:focus-visible,
-.courier-stage__back:focus-visible {
+.courier-view__back:focus-visible,
+.handover-manifest__icon:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
+}
+.courier-rail__group {
+  padding: 12px 8px 4px;
+}
+.courier-rail__group + .courier-rail__group {
+  border-top: 1px solid var(--border-subtle);
+}
+.courier-rail__group-title {
+  margin: 0;
+  padding: 0 8px 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 .courier-rail__list {
   display: grid;
   gap: 2px;
   margin: 0;
-  padding: 8px;
+  padding: 0;
   list-style: none;
 }
 .courier-rail__empty {
@@ -85,35 +117,14 @@
   font-size: 13.5px;
   color: var(--text-secondary);
 }
-.courier-rail__tab,
-.courier-row,
-.courier-stage__back {
-  height: auto;
-  min-width: 0;
-  box-shadow: none;
-  font-weight: inherit;
-  white-space: normal;
-  letter-spacing: inherit;
-}
-.courier-rail__tab:hover,
-.courier-stage__back:hover {
-  background: none;
-  color: var(--text-primary);
-}
-.courier-stage__back:hover {
-  border-color: transparent;
-}
-.courier-row:hover {
-  color: inherit;
-}
 .courier-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   column-gap: 12px;
   align-items: start;
   width: 100%;
-  padding: 12px;
+  padding: 8px;
   border: 0;
   border-radius: var(--radius-surface);
   background: none;
@@ -125,69 +136,76 @@
 }
 .courier-row:hover {
   background: var(--bg-surface-hover);
+  color: inherit;
 }
-.courier-row.is-open {
+.courier-row.is-open,
+.courier-row.is-open:hover {
   background: var(--bg-selected);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
-.courier-row__bar {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 var(--radius-kbd) var(--radius-kbd) 0;
-  background: var(--ink);
+.courier-row__tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control-lg);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
 }
 .courier-row__body {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .courier-row__1 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 .courier-row__2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12.5px;
   color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
 }
 .courier-row__3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 2px;
   font-size: 12px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
-.courier-row__3.is-ok {
+.courier-row__state.is-ok {
   color: var(--status-success-fg);
 }
-.courier-row__3.is-soon {
+.courier-row__state.is-soon {
   color: var(--status-warning-fg);
 }
-.courier-row__3.is-bad {
+.courier-row__state.is-bad {
   color: var(--status-error-fg);
   font-weight: 600;
+}
+.courier-row__old {
+  color: var(--status-warning-fg);
 }
 .courier-row__due {
   display: grid;
   justify-items: end;
-  gap: 2px;
-  min-width: 40px;
+  min-width: 44px;
   padding-top: 2px;
 }
 .courier-row__due b {
-  font: 600 13px/1.3 var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 .courier-row__due small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -196,44 +214,30 @@
   color: var(--status-error-fg);
 }
 
-/* One account: the stage on the light, the panels beside it. */
+/* One account, on the light like the bench's stage: a heading, one panel, the scan field, the parcels. */
 .courier-view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-areas: 'stage side' 'list side';
-  column-gap: 20px;
-  align-items: start;
-}
-/* The pickup's parts wrapper only groups them for tests and readers; the view's grid lays them out. */
-.courier-view__parts {
-  display: contents;
-}
-.courier-list {
-  grid-area: list;
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-  padding: 0 8px 24px;
-}
-.courier-stage {
-  grid-area: stage;
   display: grid;
   gap: 16px;
   min-width: 0;
-  padding: 8px 8px 20px;
+  padding: 4px 0 32px;
 }
-.courier-stage__crumbs {
+.courier-view__parts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.courier-view__crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
   min-width: 0;
 }
-.courier-stage__back {
+.courier-view__back {
   display: none;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px;
+  gap: 4px;
+  padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -242,38 +246,36 @@
   color: var(--text-secondary);
   cursor: pointer;
 }
-.courier-stage__account {
+.courier-view__back:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.courier-view__account {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--text-secondary);
 }
-.courier-stage__count {
-  display: inline-flex;
-  gap: 12px;
-  margin-left: auto;
-  font: 500 13px var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-/* The one large line on the screen: when the courier comes, or why it does not. */
-.courier-stage__title {
-  margin: 8px 0 0;
+/* The one heading on the screen: when the courier comes, or why it does not. */
+.courier-view__title {
+  margin: 4px 0 0;
   min-width: 0;
   overflow-wrap: break-word;
   text-wrap: balance;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
-.courier-stage__sub {
+.courier-view__sub {
   margin: 0;
-  font-size: 15px;
+  max-width: 68ch;
+  font-size: 14.5px;
   color: var(--text-secondary);
 }
 .courier-stage__go {
@@ -284,201 +286,150 @@
   font-weight: 600;
   color: var(--status-warning-fg);
 }
-.courier-stage__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
-}
-.courier-stage__actions .button {
-  min-height: 44px;
-}
-.courier-stage__done {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-/* The bench's scan line: type or scan, Enter hands over. */
-.courier-scanline {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 44px;
-  margin-top: 8px;
-  padding: 0 8px 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control-lg);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-}
-.courier-scanline:focus-within {
-  border-color: var(--border-focus);
-  box-shadow: var(--shadow-focus);
-}
-.courier-scanline__input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--text-primary);
-  outline: none;
-}
-.courier-scanline__key {
-  padding: 2px 8px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-kbd);
-  font: 500 11px var(--font-mono);
-  color: var(--text-secondary);
-}
-.courier-stage__dropoff {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-subtle);
-}
-.courier-stage__dropoff h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-.courier-stage__dropoff p {
-  margin: 2px 0 0;
-  font-size: 13.5px;
-  color: var(--text-secondary);
-}
 
-/* The panels beside the stage, each its own surface, as the bench's box column. */
-.courier-side {
-  grid-area: side;
-  grid-row: 1 / span 2;
-  position: sticky;
-  top: 12px;
+/* The pickup, in one panel: its steps, its facts and the act it needs now. */
+.courier-desk {
   display: grid;
-  gap: 12px;
-  align-content: start;
-  min-width: 0;
-}
-.courier-side__block,
-.courier-doc {
-  display: grid;
-  gap: 12px;
-  padding: 16px 20px;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 20px;
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-sm);
 }
-.courier-side__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.courier-side__head h3,
-.courier-doc__head h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.courier-side__count {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-.courier-side__count b {
-  font: 600 15px var(--font-mono);
-  color: var(--text-primary);
-}
-.courier-segments {
+.courier-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.courier-segments li {
+.courier-steps li {
   display: grid;
   gap: 8px;
-  font-size: 11.5px;
+  min-width: 0;
+  font-size: 12.5px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
-.courier-segments li::before {
+.courier-steps li::before {
   content: '';
   height: 4px;
   border-radius: var(--radius-pill);
   background: var(--border-default);
 }
-.courier-segments li.is-done::before {
+.courier-steps li.is-done {
+  color: var(--text-secondary);
+}
+.courier-steps li.is-done::before {
   background: var(--ink);
 }
-.courier-segments li.is-now::before {
-  background: var(--accent-primary);
-}
-.courier-segments li.is-now {
+.courier-steps li.is-now {
   font-weight: 600;
   color: var(--text-primary);
 }
-/* Only the step at hand is named under the bar; three names do not fit a narrow panel. */
-.courier-segments li:not(.is-now) span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.courier-steps li.is-now::before {
+  background: linear-gradient(to right, var(--ink) 50%, var(--border-default) 50%);
 }
-.courier-doc__head {
+.courier-steps li.is-bad {
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
+.courier-steps li.is-bad::before {
+  background: var(--status-error-fg);
+}
+.courier-desk__facts .courier-facts {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-}
-.courier-doc__head h3 {
-  color: var(--text-primary);
-}
-.courier-doc__head .status-badge {
-  margin-left: auto;
-}
-.courier-facts {
-  display: grid;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 8px 32px;
   margin: 0;
 }
 .courier-facts div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  gap: 2px;
   min-width: 0;
 }
 .courier-facts dt {
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 .courier-facts dd {
   margin: 0;
   min-width: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
-.courier-side__note {
+.courier-side__note,
+.courier-desk__note {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--text-secondary);
 }
-.courier-doc__foot {
-  padding-top: 12px;
+.courier-desk__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 16px;
   border-top: 1px solid var(--border-subtle);
+}
+.courier-desk--plain .courier-desk__actions {
+  padding-top: 0;
+  border-top: 0;
+}
+.courier-desk__actions .button {
+  min-height: 40px;
+}
+.courier-desk__cancel {
+  margin-left: auto;
 }
 .handover-cancel-button.button {
   color: var(--status-error-fg);
+}
+
+/* The bench's own scan field; it only needs room around it here. */
+.courier-scan .bench-codebox {
+  margin-bottom: 0;
+}
+
+/* The parcels, as the protocol lists them, in one surface with a head that counts them. */
+.courier-parcels {
+  min-width: 0;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.courier-parcels__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px 20px 12px;
+}
+.courier-parcels__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.courier-parcels__meta {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.courier-parcels__warn {
+  font-size: 13px;
+  color: var(--status-warning-fg);
+}
+.courier-parcels__act {
+  margin-left: auto;
+}
+.courier-parcels--dropoff .courier-parcels__head {
+  align-items: center;
+  padding-bottom: 16px;
 }
 
 /* A carrier's own message may be a long unbroken token (XML paths); it must wrap, never spill. */
@@ -526,10 +477,10 @@
   font-weight: 560;
 }
 
-/* The parcels, as the protocol lists them. */
+
+/* The parcels, one 52px row each: the order on two lines, the number the courier scans, how long it waited, what it weighs. */
 .handover-manifest__table {
   width: 100%;
-  margin-top: 8px;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 13.5px;
@@ -541,75 +492,150 @@
   text-align: left;
   vertical-align: middle;
 }
+.handover-manifest__table th:first-child,
+.handover-manifest__table td:first-child {
+  padding-left: 20px;
+}
+.handover-manifest__table th:last-child,
+.handover-manifest__table td:last-child {
+  padding-right: 16px;
+}
 .handover-manifest__table thead th {
+  padding-top: 8px;
+  padding-bottom: 8px;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text-muted);
-  border-bottom: 1px solid var(--border-default);
-}
-.handover-manifest__table tbody tr {
-  height: 60px;
+  background: var(--bg-surface-muted);
+  border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
 }
+.handover-manifest__table tbody tr {
+  height: 52px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.handover-manifest__table tbody tr:not(.handover-manifest__group):hover {
+  background: var(--bg-surface-hover);
+}
 .handover-manifest__group th {
-  padding-top: 20px;
+  padding-top: 16px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
 }
 .handover-manifest__table tbody tr.handover-manifest__group {
   height: auto;
-  border-bottom: 1px solid var(--border-default);
 }
 .handover-manifest__table tfoot th,
 .handover-manifest__table tfoot td {
   padding-top: 12px;
+  padding-bottom: 16px;
   font-weight: 600;
-  border-top: 1px solid var(--border-default);
 }
 .handover-manifest__col-waybill {
-  width: 15.5rem;
+  width: 17rem;
 }
 .handover-manifest__col-age {
   width: 5rem;
 }
 .handover-manifest__col-num {
-  width: 5rem;
-}
-.handover-manifest__col-print {
   width: 5.5rem;
 }
-.handover-manifest__waybill {
-  overflow: hidden;
+.handover-manifest__col-print {
+  width: 3.5rem;
 }
 .handover-manifest__num {
   text-align: right !important;
   white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 13px;
 }
 .handover-manifest__order {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-.handover-manifest__who {
+.handover-manifest__line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.handover-manifest__ref {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.handover-manifest__ref:hover {
+  text-decoration: underline;
+}
+.handover-manifest__ref:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+.handover-manifest__who,
+.handover-manifest__item {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.handover-manifest__who {
+  color: var(--text-secondary);
+}
+.handover-manifest__item {
   font-size: 12.5px;
+  color: var(--text-muted);
+}
+.handover-manifest__more {
+  margin-left: 4px;
+  color: var(--text-secondary);
+}
+.handover-manifest__waybill {
+  overflow: hidden;
 }
 .handover-manifest__waybill-line {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
   align-items: center;
-  gap: 4px 8px;
+  gap: 4px;
   min-width: 0;
 }
+.handover-manifest__code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.handover-manifest__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.handover-manifest__icon:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
 .handover-manifest__track {
+  flex: none;
+  margin-left: 4px;
   font-size: 12.5px;
-  color: var(--text-link);
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.handover-manifest__track:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
 }
 .handover-manifest__track:focus-visible {
   outline: 2px solid var(--accent-focus);
@@ -617,23 +643,16 @@
 }
 .handover-manifest__age {
   white-space: nowrap;
-  font-size: 12.5px;
   color: var(--text-secondary);
 }
 .handover-manifest__age--old {
   color: var(--status-warning-fg);
-  font-weight: 560;
-}
-.handover-manifest__age--late {
-  color: var(--status-error-fg);
-  font-weight: 600;
 }
 .handover-manifest__print {
   text-align: right;
 }
 .handover-manifest__note {
   display: block;
-  font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 400;
 }
@@ -648,17 +667,17 @@
 .courier-view--skeleton {
   display: grid;
   gap: 16px;
-  padding: 16px 8px;
+  padding: 16px 0;
 }
 .courier-view--skeleton span {
   display: block;
-  height: 14px;
+  height: 16px;
   border-radius: var(--radius-control);
   background: var(--bg-surface-muted);
 }
 .courier-view--skeleton span:first-child {
   width: 40%;
-  height: 30px;
+  height: 28px;
 }
 
 /* The courier due today, one tap away on a phone. */
@@ -666,23 +685,13 @@
   display: none;
 }
 
-/* Beside the app's own sidebar the panels have no room at the stage's side: they sit under the act, before the parcels. */
-@media (max-width: 1600px) {
+@media (max-width: 1280px) {
   .courier-bench {
-    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 16px;
   }
-  .courier-view {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'stage' 'side' 'list';
-    row-gap: 4px;
-  }
-  .courier-side {
-    position: static;
-    grid-row: auto;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    align-items: stretch;
-    padding: 0 8px 16px;
+  .courier-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 900px) {
@@ -697,23 +706,23 @@
   .courier-bench:not(.is-detail) .courier-bench__main {
     display: none;
   }
-  .courier-stage__back {
+  .courier-view__back {
     display: inline-flex;
   }
 }
 @media (max-width: 720px) {
-  .courier-side {
-    grid-auto-flow: row;
+  .courier-view__title {
+    font-size: 24px;
   }
-  .courier-stage {
-    padding: 4px 2px 16px;
+  .courier-desk {
+    padding: 16px;
   }
-  .courier-stage__title {
-    font-size: 26px;
-  }
-  .courier-stage__actions > *,
-  .courier-stage__actions .button {
+  .courier-desk__actions > *,
+  .courier-desk__actions .button {
     flex: 1 1 100%;
+  }
+  .courier-desk__cancel {
+    margin-left: 0;
   }
   .handover-manifest__table,
   .handover-manifest__table tbody,
@@ -729,27 +738,24 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'order weight' 'waybill age' 'cod print';
     align-items: center;
-    gap: 2px var(--space-2);
+    gap: 4px 8px;
     height: auto;
-    padding: var(--space-2) 0;
+    padding: 12px 16px;
   }
   .handover-manifest__table tbody tr.handover-manifest__group {
     display: block;
+    padding: 12px 16px 4px;
   }
   .handover-manifest__table tfoot tr {
     grid-template-areas: 'label weight' 'label cod';
-    border-top: 1px solid var(--border-default);
-  }
-  .handover-manifest__table tfoot th,
-  .handover-manifest__table tfoot td {
-    border-top: 0;
-  }
-  .courier-stage__count {
-    display: none;
   }
   .handover-manifest__table td,
-  .handover-manifest__table th {
-    padding: 0 var(--space-2);
+  .handover-manifest__table th,
+  .handover-manifest__table td:first-child,
+  .handover-manifest__table th:first-child,
+  .handover-manifest__table td:last-child,
+  .handover-manifest__table th:last-child {
+    padding: 0;
   }
   .handover-manifest__order-cell {
     grid-area: order;
@@ -773,8 +779,12 @@
   .handover-manifest__total {
     grid-area: label;
   }
+  .handover-manifest__icon {
+    width: 40px;
+    height: 40px;
+  }
   .courier-bench.has-door {
-    padding-bottom: 7.5rem;
+    padding-bottom: 120px;
   }
   .courier-at-door {
     position: fixed;

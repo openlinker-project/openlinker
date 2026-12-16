@@ -11,11 +11,11 @@
  * @module features/shipments/components
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AbsentValue,
   Alert,
   Button,
-  CopyableId,
   PlatformChip,
   StatusBadge,
 } from '@openlinker/ui';
@@ -23,7 +23,7 @@ import { BenchIcon } from '../../bench';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { OrderIdentityCell } from '../../orders';
+import { formatOrderRef } from '../../orders';
 import type {
   CourierHandover,
   CourierHandoverResult,
@@ -116,6 +116,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   const [handoverRound, setHandoverRound] = useState(0);
   const [scanned, setScanned] = useState('');
   const [pendingCode, setPendingCode] = useState<string | undefined>(undefined);
+  const [scanFocus, setScanFocus] = useState(false);
   const handoverOpen = props.handoverOpen ?? ownHandover.open;
   const setHandoverOpen = (open: boolean): void => {
     if (open) setHandoverRound((r) => r + 1);
@@ -154,8 +155,6 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     uncoveredCount: uncovered.length,
   });
   const issuesProtocol = capabilities.data?.issuesProtocol;
-  // Where the card stands: booking, then handing over, then the protocol.
-  const stage = props.result?.handover ? (props.result.handover.hasProtocol ? 3 : 2) : courierExpected ? 1 : 0;
 
   const scanToHandover = (e: FormEvent): void => {
     e.preventDefault();
@@ -164,8 +163,31 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     setScanned('');
     setHandoverOpen(true);
   };
-  const handedOut = props.result?.shipments.filter((s) => s.outcome === 'handed-over').length ?? 0;
-  const total = parcels.length + handedOut;
+
+  const handButton = (primary: boolean): ReactElement | null =>
+    parcels.length > 0 ? (
+      <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+        <Button
+          tone={primary ? 'primary' : 'secondary'}
+          disabled={props.readOnly}
+          onClick={() => setHandoverOpen(true)}
+        >
+          {interpolate(copy.handover.openCount, { n: String(parcels.length) })}
+        </Button>
+      </ReadOnlyLock>
+    ) : null;
+  const oldest = parcels.reduce((max, s) => Math.max(max, daysWaiting(s.createdAt, new Date())), 0);
+  const dropOffButton = (primary: boolean): ReactElement => (
+    <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
+      <Button
+        tone={primary ? 'primary' : 'secondary'}
+        disabled={props.readOnly}
+        onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+      >
+        {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
+      </Button>
+    </ReadOnlyLock>
+  );
 
   return (
     <section
@@ -173,199 +195,187 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
       className={problem ? 'courier-view courier-view--attention' : 'courier-view'}
       aria-label={kicker}
     >
-      <CourierPickupLine
-        capabilities={capabilities.data}
-        pickup={pickup}
-        carrierLabel={props.carrierLabel}
-        parcelCount={uncovered.length}
-        coveredCount={coveredCount}
-        totalCount={parcels.length}
-        readOnly={props.readOnly}
-        onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-      >
-        {(ticket) => (
-          <div className="courier-view__parts" data-testid={courierCard ? 'courier-pickup-line' : undefined}>
-            <div className="courier-stage" data-testid={courierCard ? undefined : 'handover-dropoff'}>
-              <div className="courier-stage__crumbs">
-                {props.onBack ? (
-                  <button type="button" className="courier-stage__back" onClick={props.onBack}>
-                    <BenchIcon.Back size={16} />
-                    {copy.rail.back}
-                  </button>
+      <div className="courier-view__crumbs">
+        {props.onBack ? (
+          <button type="button" className="courier-view__back" onClick={props.onBack}>
+            <BenchIcon.Back size={16} />
+            {copy.rail.back}
+          </button>
+        ) : null}
+        <PlatformChip platform={props.carrier} name={props.carrierLabel} />
+        <span className="courier-view__account" title={props.connectionName}>
+          {props.connectionName}
+        </span>
+      </div>
+
+      {courierCard ? (
+        <CourierPickupLine
+          capabilities={capabilities.data}
+          pickup={pickup}
+          carrierLabel={props.carrierLabel}
+          parcelCount={uncovered.length}
+          coveredCount={coveredCount}
+          totalCount={parcels.length}
+          oldestDays={oldest}
+          readOnly={props.readOnly}
+          onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+        >
+          {(ticket) => {
+            // When the courier is on his way, handing over is the act; until then, booking him is.
+            const handFirst = courierExpected || !ticket.actions || allHandedOver;
+            const handed = props.result?.shipments.filter((r) => r.outcome === 'handed-over').length ?? 0;
+            const total = parcels.length + handed;
+            const steps: { label: string; state: 'done' | 'now' | 'bad' | 'todo' }[] = [
+              { label: plural(total, copy.steps.ready), state: total > 0 ? 'done' : 'todo' },
+              {
+                label: ticket.step || copy.steps.pickup,
+                state: ticket.attention ? 'bad' : courierExpected ? 'done' : 'now',
+              },
+              {
+                label: interpolate(copy.steps.handedCount, { n: String(handed), of: String(total) }),
+                state: allHandedOver ? 'done' : courierExpected ? 'now' : 'todo',
+              },
+              {
+                label: copy.steps.protocol,
+                state: props.result?.handover?.hasProtocol
+                  ? 'done'
+                  : props.result
+                    ? 'now'
+                    : 'todo',
+              },
+            ];
+            return (
+              <div className="courier-view__parts" data-testid="courier-pickup-line">
+                <h2 className="courier-view__title">{ticket.title}</h2>
+                {ticket.sub ? <div className="courier-view__sub">{ticket.sub}</div> : null}
+                {coveredCount > 0 && uncovered.length > 0 ? (
+                  <p className="courier-view__sub">
+                    {interpolate(copy.pickup.covers, {
+                      n: String(coveredCount),
+                      of: String(parcels.length),
+                    })}
+                  </p>
                 ) : null}
-                <PlatformChip platform={props.carrier} name={props.carrierLabel} />
-                <span className="courier-stage__account" title={props.connectionName}>
-                  {props.connectionName}
-                </span>
-                {parcels.length > 0 ? (
-                  <span className="courier-stage__count">
-                    {plural(parcels.length, copy.summary)}
-                    {weighed.length > 0 ? <span>{kg(grams)}</span> : null}
-                  </span>
-                ) : null}
-              </div>
 
-              {courierCard ? (
-                <>
-                  <h2 className="courier-stage__title">{ticket.title || copy.dropOff.title}</h2>
-                  {ticket.sub ? <div className="courier-stage__sub">{ticket.sub}</div> : null}
-                  {coveredCount > 0 && uncovered.length > 0 ? (
-                    <p className="courier-stage__sub">
-                      {interpolate(copy.pickup.covers, {
-                        n: String(coveredCount),
-                        of: String(parcels.length),
-                      })}
-                    </p>
-                  ) : null}
-                  <div className="courier-stage__actions">
-                    {parcels.length > 0 ? (
-                      <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                        <Button
-                          tone={courierExpected || !ticket.actions ? 'primary' : 'secondary'}
-                          disabled={props.readOnly}
-                          onClick={() => setHandoverOpen(true)}
-                        >
-                          {interpolate(copy.handover.openCount, { n: String(parcels.length) })}
-                        </Button>
-                      </ReadOnlyLock>
-                    ) : null}
-                    {ticket.actions}
-                  </div>
-                  {ticket.error}
-                  {parcels.length > 0 ? (
-                    <form className="courier-scanline" onSubmit={scanToHandover}>
-                      <BenchIcon.Keyboard size={16} />
-                      <input
-                        className="courier-scanline__input"
-                        value={scanned}
-                        onChange={(e) => setScanned(e.target.value)}
-                        placeholder={copy.scanLine.placeholder}
-                        aria-label={copy.scanLine.label}
-                        disabled={props.readOnly}
-                      />
-                      <kbd className="courier-scanline__key">{copy.scanLine.key}</kbd>
-                    </form>
-                  ) : allHandedOver ? (
-                    <p className="courier-stage__done">{copy.handover.allDone}</p>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <h2 className="courier-stage__title">{copy.dropOff.title}</h2>
-                  <div className="courier-stage__sub">{plural(dropOff.length, copy.dropOff.text)}</div>
-                  <div className="courier-stage__actions">
-                    <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                      <Button
-                        tone="primary"
-                        disabled={props.readOnly}
-                        onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-                      >
-                        {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
-                      </Button>
-                    </ReadOnlyLock>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="courier-list">
-              {parcels.length > 0 ? (
-                <ManifestTable
-                  shipments={parcels}
-                  groups={
-                    coveredCount > 0 && uncovered.length > 0
-                      ? {
-                          covered,
-                          coveredTitle: interpolate(copy.manifest.groupCovered, {
-                            when: (pickup && when(pickup.window)) ?? copy.pickup.noWindowWhen,
-                            n: String(coveredCount),
-                          }),
-                          uncoveredTitle: interpolate(copy.manifest.groupUncovered, {
-                            n: String(uncovered.length),
-                          }),
-                        }
-                      : null
-                  }
-                />
-              ) : null}
-              {dropOff.length > 0 ? (
-                courierCard ? (
-                  <div className="courier-stage__dropoff" data-testid="handover-dropoff">
-                    <div>
-                      <h3>{copy.dropOff.title}</h3>
-                      <p>{plural(dropOff.length, copy.dropOff.text)}</p>
-                    </div>
-                    <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
-                      <Button
-                        tone="secondary"
-                        disabled={props.readOnly}
-                        onClick={() => setDropOffPanel((prev) => ({ open: true, round: prev.round + 1 }))}
-                      >
-                        {interpolate(copy.dropOff.openCount, { n: String(dropOff.length) })}
-                      </Button>
-                    </ReadOnlyLock>
-                  </div>
-                ) : (
-                  <ManifestTable shipments={dropOff} groups={null} locker />
-                )
-              ) : null}
-            </div>
-
-            <aside className="courier-side" aria-label={copy.side.label}>
-              {courierCard ? (
-                <div className="courier-side__block">
-                  <div className="courier-side__head">
-                    <h3>{copy.side.progress}</h3>
-                    <span className="courier-side__count">
-                      <b>{handedOut}</b> / {total} {copy.side.handedOut}
-                    </span>
-                  </div>
-                  <ol className="courier-segments" aria-label={copy.steps.label}>
-                    {[copy.steps.pickup, copy.steps.handover, copy.steps.protocol].map((label, i) => (
-                      <li key={label} className={i < stage ? 'is-done' : i === stage ? 'is-now' : undefined}>
-                        <span>{label}</span>
+                <div className="courier-desk">
+                  <ol className="courier-steps" aria-label={copy.steps.label}>
+                    {steps.map((step, i) => (
+                      <li key={i} className={`is-${step.state}`}>
+                        <span>{step.label}</span>
                       </li>
                     ))}
                   </ol>
-                </div>
-              ) : null}
-
-              {courierCard ? (
-                <div className="courier-doc">
-                  <div className="courier-doc__head">
-                    <BenchIcon.Truck size={18} />
-                    <h3>{copy.side.courier}</h3>
-                    {ticket.badge}
+                  {ticket.details ? <div className="courier-desk__facts">{ticket.details}</div> : null}
+                  {props.result ? (
+                    <HandoverDone result={props.result} protocol={protocol} />
+                  ) : issuesProtocol === false ? (
+                    <p className="courier-desk__note">{copy.done.noProtocol}</p>
+                  ) : null}
+                  {allHandedOver ? <p className="courier-desk__note">{copy.handover.allDone}</p> : null}
+                  <div className="courier-desk__actions">
+                    {handFirst ? (
+                      <>
+                        {handButton(true)}
+                        {ticket.actions}
+                      </>
+                    ) : (
+                      <>
+                        {ticket.actions}
+                        {handButton(false)}
+                      </>
+                    )}
+                    {ticket.cancel ? <span className="courier-desk__cancel">{ticket.cancel}</span> : null}
                   </div>
-                  {ticket.details ?? <p className="courier-side__note">{copy.side.noBooking}</p>}
-                  {ticket.cancel ? <div className="courier-doc__foot">{ticket.cancel}</div> : null}
+                  {ticket.error}
                 </div>
-              ) : null}
-
-              <div className="courier-doc">
-                <div className="courier-doc__head">
-                  <BenchIcon.Note size={18} />
-                  <h3>{copy.steps.protocol}</h3>
-                </div>
-                {props.result ? (
-                  <HandoverDone result={props.result} protocol={protocol} />
-                ) : issuesProtocol === false || !courierCard ? (
-                  <p className="courier-side__note">{copy.done.noProtocol}</p>
-                ) : (
-                  <>
-                    <p className="courier-side__note">
-                      {issuesProtocol === null ? copy.protocol.maybe : copy.protocol.before}
-                    </p>
-                    <Button tone="secondary" disabled>
-                      {copy.done.download}
-                    </Button>
-                  </>
-                )}
               </div>
-            </aside>
+            );
+          }}
+        </CourierPickupLine>
+      ) : (
+        <div className="courier-view__parts" data-testid="handover-dropoff">
+          <h2 className="courier-view__title">{copy.dropOff.title}</h2>
+          <p className="courier-view__sub">{plural(dropOff.length, copy.dropOff.text)}</p>
+          <div className="courier-desk courier-desk--plain">
+            {issuesProtocol === false ? null : (
+              <p className="courier-desk__note">{copy.done.noProtocol}</p>
+            )}
+            <div className="courier-desk__actions">{dropOffButton(true)}</div>
           </div>
-        )}
-      </CourierPickupLine>
+        </div>
+      )}
+
+      {parcels.length > 0 ? (
+        <form className="courier-scan" onSubmit={scanToHandover}>
+          <label className={scanFocus ? 'bench-codebox is-focus' : 'bench-codebox'}>
+            <BenchIcon.Scan size={18} />
+            <input
+              value={scanned}
+              onChange={(e) => setScanned(e.target.value)}
+              onFocus={() => setScanFocus(true)}
+              onBlur={() => setScanFocus(false)}
+              placeholder={copy.scanLine.placeholder}
+              aria-label={copy.scanLine.label}
+              disabled={props.readOnly}
+            />
+            <span className="bench-codebox__k">{copy.scanLine.key}</span>
+          </label>
+        </form>
+      ) : null}
+
+      {parcels.length > 0 ? (
+        <div className="courier-parcels">
+          <div className="courier-parcels__head">
+            <h3>{copy.manifest.title}</h3>
+            <span className="courier-parcels__meta">
+              {plural(parcels.length, copy.summary)}
+              {weighed.length > 0 ? `, ${kg(grams)}` : null}
+            </span>
+            {oldest >= 3 ? (
+              <span className="courier-parcels__warn">
+                {interpolate(copy.manifest.oldest, { n: String(oldest) })}
+              </span>
+            ) : null}
+          </div>
+          <ManifestTable
+            shipments={parcels}
+            groups={
+              coveredCount > 0 && uncovered.length > 0
+                ? {
+                    covered,
+                    coveredTitle: interpolate(copy.manifest.groupCovered, {
+                      when: (pickup && when(pickup.window)) ?? copy.pickup.noWindowWhen,
+                      n: String(coveredCount),
+                    }),
+                    uncoveredTitle: interpolate(copy.manifest.groupUncovered, {
+                      n: String(uncovered.length),
+                    }),
+                  }
+                : null
+            }
+          />
+        </div>
+      ) : null}
+
+      {dropOff.length > 0 ? (
+        courierCard ? (
+          <div className="courier-parcels courier-parcels--dropoff" data-testid="handover-dropoff">
+            <div className="courier-parcels__head">
+              <h3>{copy.dropOff.title}</h3>
+              <span className="courier-parcels__meta">{plural(dropOff.length, copy.dropOff.text)}</span>
+              <span className="courier-parcels__act">{dropOffButton(false)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="courier-parcels">
+            <div className="courier-parcels__head">
+              <h3>{copy.manifest.title}</h3>
+              <span className="courier-parcels__meta">{plural(dropOff.length, copy.summary)}</span>
+            </div>
+            <ManifestTable shipments={dropOff} groups={null} locker />
+          </div>
+        )
+      ) : null}
 
       {capabilities.data?.canBook ? (
         <CourierPickupPanel
@@ -460,26 +470,49 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
       template && isLockerTemplate(template)
         ? interpolate(t.gabaryt, { size: LOCKER_TEMPLATE_GABARYT[template] })
         : null;
+    const order = s.orderSummary?.orderNumber;
+    const more = (s.orderSummary?.itemCount ?? 1) - 1;
     return (
       <tr key={s.id}>
         <td className="handover-manifest__order-cell">
           <div className="handover-manifest__order">
-            <OrderIdentityCell
-              orderId={s.orderId}
-              orderNumber={s.orderSummary?.orderNumber}
-              firstItemName={s.orderSummary?.firstItemName}
-              firstItemImageUrl={s.orderSummary?.firstItemImageUrl}
-              itemCount={s.orderSummary?.itemCount}
-            />
-            {who ? <span className="handover-manifest__who muted-text">{who}</span> : null}
+            <span className="handover-manifest__line1">
+              {s.orderId ? (
+                <Link to={`/orders/${s.orderId}`} className="handover-manifest__ref" title={order ?? undefined}>
+                  {order ? formatOrderRef(order) : t.orderLink}
+                </Link>
+              ) : null}
+              {who ? <span className="handover-manifest__who">{who}</span> : null}
+            </span>
+            {s.orderSummary?.firstItemName ? (
+              <span className="handover-manifest__item">
+                {s.orderSummary.firstItemName}
+                {more > 0 ? <span className="handover-manifest__more">{`+${more}`}</span> : null}
+              </span>
+            ) : null}
           </div>
         </td>
         <td className="handover-manifest__waybill" data-label={t.waybill}>
           {waybill ? (
             <span className="handover-manifest__waybill-line">
-              <CopyableId id={waybill} copyLabel={t.copyWaybill} />
+              <span className="handover-manifest__code">{waybill}</span>
+              <button
+                type="button"
+                className="handover-manifest__icon"
+                title={t.copyWaybill}
+                aria-label={t.copyWaybill}
+                onClick={() => void navigator.clipboard?.writeText(waybill)}
+              >
+                <BenchIcon.Copy size={15} />
+              </button>
               {tracking ? (
-                <a href={tracking} target="_blank" rel="noreferrer" className="handover-manifest__track">
+                <a
+                  href={tracking}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="handover-manifest__track"
+                  title={t.track}
+                >
                   {t.track}
                 </a>
               ) : null}
@@ -489,17 +522,11 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
           )}
         </td>
         <td
-          className={
-            days >= 5
-              ? 'handover-manifest__age handover-manifest__age--late'
-              : days >= 2
-                ? 'handover-manifest__age handover-manifest__age--old'
-                : 'handover-manifest__age'
-          }
+          className={days >= 3 ? 'handover-manifest__age handover-manifest__age--old' : 'handover-manifest__age'}
           data-label={t.age}
           title={interpolate(t.labelFrom, { date: format.date(s.createdAt) })}
         >
-          {days === 0 ? t.ageToday : days === 1 ? t.ageYesterday : plural(days, t.ageDays)}
+          {days === 0 ? t.ageToday : interpolate(t.ageShort, { n: String(days) })}
         </td>
         <td className="handover-manifest__num handover-manifest__weight" data-label={t.weight}>
           {typeof s.parcel?.weightGrams === 'number' ? (
@@ -520,14 +547,16 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
         ) : null}
         <td className="handover-manifest__print">
           {s.labelPdfRef ? (
-            <Button
-              tone="ghost"
-              className="handover-manifest__print-button"
+            <button
+              type="button"
+              className="handover-manifest__icon handover-manifest__print-button"
+              title={t.printLabel}
+              aria-label={t.printLabel}
               disabled={label.isDownloading}
               onClick={() => void label.download(s.id)}
             >
-              {t.printLabel}
-            </Button>
+              <BenchIcon.Printer size={17} />
+            </button>
           ) : null}
         </td>
       </tr>

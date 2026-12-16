@@ -217,7 +217,7 @@ describe('CourierHandoverPage courier pickup', () => {
     );
 
     const line = await pickupLine();
-    expect(await within(line).findByText('Waiting for the carrier')).toBeInTheDocument();
+    expect(await within(line).findByText('Awaiting confirmation')).toBeInTheDocument();
     expect(within(line).getByRole('button', { name: 'Cancel the pickup' })).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Check now' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'refresh'));
@@ -234,7 +234,7 @@ describe('CourierHandoverPage courier pickup', () => {
     );
 
     const line = await pickupLine();
-    expect(await within(line).findByText('Booked')).toBeInTheDocument();
+    expect(await within(line).findByText('Courier booked')).toBeInTheDocument();
     expect(line).toHaveTextContent('12:00-16:00');
     expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent('Booking no.');
     expect(within(line).getByTestId('courier-pickup-line')).toHaveTextContent('4471882');
@@ -282,10 +282,10 @@ describe('CourierHandoverPage courier pickup', () => {
     );
 
     const line = await pickupLine();
-    expect(await within(line).findByText('No answer')).toBeInTheDocument();
+    expect(await within(line).findByText('No answer from the carrier')).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Send again' }));
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'retry'));
-    fireEvent.click(within(line).getByRole('button', { name: 'Abandon' }));
+    fireEvent.click(within(line).getByRole('button', { name: 'Drop the booking' }));
     expect(pickupAction).not.toHaveBeenCalledWith('pk-1', 'cancel');
     const confirm = await screen.findByRole('dialog', { name: 'Abandon the booking?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Abandon the booking' }));
@@ -311,7 +311,7 @@ describe('CourierHandoverPage courier pickup', () => {
 
     const line = await pickupLine();
     expect(await within(line).findByRole('button', { name: 'Send again' })).toBeDisabled();
-    expect(within(line).getByRole('button', { name: 'Abandon' })).toBeDisabled();
+    expect(within(line).getByRole('button', { name: 'Drop the booking' })).toBeDisabled();
   });
 
   it('should lock booking for a role that can only view shipments', async () => {
@@ -379,7 +379,9 @@ describe('CourierHandoverPage courier pickup', () => {
     renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'missed' })]) });
 
     const line = await pickupLine();
-    expect(await within(line).findByText('The courier did not come')).toBeInTheDocument();
+    expect(
+      await within(line).findByRole('heading', { name: 'The courier did not come' })
+    ).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Book again' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });

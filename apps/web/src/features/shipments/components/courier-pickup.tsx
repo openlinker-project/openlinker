@@ -124,6 +124,8 @@ export interface PickupParts {
   sub: ReactElement | null;
   /** The booking's state in words and colour. */
   badge: ReactElement | null;
+  /** The booking's state in two or three words, for the pickup step of the stepper. */
+  step: string;
   /** Facts for the side card: the booking number, when it was booked, what the carrier allows. */
   details: ReactElement | null;
   /** Actions the state allows; the first one is the one to take. */
@@ -144,6 +146,8 @@ interface PickupLineProps {
   /** Of the card's waiting parcels, how many a live booking already covers. */
   coveredCount: number;
   totalCount: number;
+  /** How many days the oldest waiting parcel has waited, so "no courier" says what is at stake. */
+  oldestDays?: number;
   readOnly: boolean;
   onBook: () => void;
   children: (parts: PickupParts) => ReactElement;
@@ -165,6 +169,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       title: '',
       sub: null,
       badge: null,
+      step: '',
       details: null,
       actions: null,
       cancel: null,
@@ -256,8 +261,17 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   if (!pickup) {
     parts = {
       title: caps.canBook ? t.ticket.titleNone : t.cannotBook,
-      sub: <span>{caps.canBook ? t.notBookedHint : t.ticket.subCannotBook}</span>,
+      sub: (
+        <span>
+          {!caps.canBook
+            ? t.ticket.subCannotBook
+            : (props.oldestDays ?? 0) >= 2
+              ? interpolate(t.ticket.subOldest, { n: String(props.oldestDays) })
+              : t.notBookedHint}
+        </span>
+      ),
       badge: null,
+      step: t.ticket.stepNone,
       details: null,
       actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.book, 'primary') : null,
       cancel: null,
@@ -274,6 +288,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
         <span className="courier-stage__go">{left}</span>
       ) : null,
       badge: badgeOf('success', t.confirmed),
+      step: t.confirmed,
       details: (
         <>
           {facts}
@@ -291,6 +306,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       title: interpolate(t.ticket.refusedBy, { carrier: props.carrierLabel }),
       sub: <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />,
       badge: badgeOf('error', t.refused),
+      step: t.refused,
       details: facts,
       actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null,
       cancel: null,
@@ -301,6 +317,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       title: t.missed,
       sub: <span>{t.missedText}</span>,
       badge: badgeOf('warning', t.ticket.badgeMissed),
+      step: t.missed,
       details: facts,
       actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null,
       cancel: null,
@@ -311,6 +328,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       title: t.ticket.titleFailed,
       sub: <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />,
       badge: badgeOf('warning', t.failed),
+      step: t.failed,
       details: facts,
       actions: act('retry', t.action.retry, 'primary'),
       cancel: ask('abandon', t.action.abandon, true),
@@ -322,6 +340,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       title: t.ticket.titleRequested,
       sub: <span>{interpolate(t.requestedWhen, { when: when(pickup.window) ?? t.noWindowWhen })}</span>,
       badge: badgeOf('info', t.requested, true),
+      step: t.requested,
       details: facts,
       actions: pickup.status === 'requested' ? act('refresh', t.action.refresh) : null,
       cancel: null,

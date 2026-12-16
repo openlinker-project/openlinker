@@ -78,8 +78,8 @@
     "handover": {
       "allDone": "Every parcel from this card is handed over.",
       "none": "Nothing is waiting to be handed over.",
-      "open": "Courier is here, hand over",
-      "openCount": "Courier is here, hand over ({n})",
+      "open": "Hand over to the courier",
+      "openCount": "Hand over to the courier ({n})",
       "waiting": {
         "few": "{n} parcels wait for the courier.",
         "many": "{n} parcels wait for the courier.",
@@ -96,6 +96,7 @@
         "one": "{n} day",
         "other": "{n} days"
       },
+      "ageShort": "{n} d",
       "ageToday": "today",
       "ageYesterday": "since yesterday",
       "cod": "Cash on delivery",
@@ -108,13 +109,16 @@
       "noCodAll": "no cash on delivery",
       "noWaybill": "no tracking number",
       "noWeight": "no weight",
+      "oldest": "Oldest waits {n} days",
       "order": "Order",
+      "orderLink": "order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
-      "printLabel": "Label",
+      "printLabel": "Print label",
       "selectAll": "Select all",
+      "title": "Parcels",
       "total": "Total {parcels}",
       "track": "Track",
       "unweighed": "{n} without weight",
@@ -150,7 +154,7 @@
     "parcelLabel": "Parcel {order}",
     "pickup": {
       "action": {
-        "abandon": "Abandon",
+        "abandon": "Drop the booking",
         "cancel": "Cancel the pickup",
         "missed": "The courier did not come",
         "rebook": "Book again",
@@ -181,16 +185,16 @@
           "title": "The courier did not come?"
         }
       },
-      "confirmed": "Booked",
+      "confirmed": "Courier booked",
       "covers": "The pickup covers {n} of {of} parcels.",
-      "failed": "No answer",
+      "failed": "No answer from the carrier",
       "failedShort": "The carrier did not answer.",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
       "missed": "The courier did not come",
       "missedText": "The parcels are still waiting. Book a pickup for another time.",
       "noWindowWhen": "the carrier sets the time",
       "notBooked": "No pickup booked",
-      "notBookedHint": "With a standing pickup or a drop-off there is nothing to do here.",
+      "notBookedHint": "Book a pickup, or hand the parcels over if a courier comes every day.",
       "panel": {
         "address": "Pickup address",
         "addressLink": "Change the address in the connection",
@@ -224,7 +228,7 @@
       "refused": "Carrier refused",
       "refusedShort": "The carrier refused the booking.",
       "refusedText": "The carrier gave no reason.",
-      "requested": "Waiting for the carrier",
+      "requested": "Awaiting confirmation",
       "requestedWhen": "Booking for {when}.",
       "ticket": {
         "badgeMissed": "Missed",
@@ -238,7 +242,9 @@
         "now": "The courier may come now, until {to}",
         "reference": "Booking no.",
         "refusedBy": "{carrier} refused the booking",
+        "stepNone": "No pickup booked",
         "subCannotBook": "This carrier takes bookings only in its own panel.",
+        "subOldest": "The oldest parcel has waited {n} days. Book a pickup, or hand the parcels over if a courier comes every day.",
         "titleFailed": "The carrier did not answer",
         "titleNone": "No courier booked",
         "titleRequested": "Waiting for confirmation",
@@ -267,15 +273,21 @@
     "rail": {
       "back": "List",
       "empty": "Nothing is waiting for a courier.",
+      "groups": {
+        "courier": "Courier comes",
+        "done": "Handed over today",
+        "lockers": "You drop off"
+      },
       "handed": "Handed over",
       "label": "Carrier accounts",
+      "oldest": "oldest {n} days",
       "state": {
         "booked": "Courier booked",
         "done": "All handed over",
-        "failed": "No answer",
-        "lockers": "To a locker",
+        "failed": "No answer from the carrier",
+        "lockers": "You drop off at a locker",
         "missed": "Courier did not come",
-        "none": "No courier",
+        "none": "No courier booked",
         "refused": "Carrier refused",
         "requested": "Awaiting confirmation"
       },
@@ -298,10 +310,17 @@
       "progress": "Parcels"
     },
     "steps": {
+      "handedCount": "Handed over {n}/{of}",
       "handover": "Handover",
       "label": "Pickup progress",
       "pickup": "Pickup",
-      "protocol": "Protocol"
+      "protocol": "Protocol",
+      "ready": {
+        "few": "{n} parcels ready",
+        "many": "{n} parcels ready",
+        "one": "{n} parcel ready",
+        "other": "{n} parcels ready"
+      }
     },
     "submitting": "Handing over...",
     "summary": {
