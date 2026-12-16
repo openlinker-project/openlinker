@@ -314,7 +314,7 @@ describe('DhlShippingAdapter courier pickup', () => {
   });
 
   it('should say the courier comes to the sender address, house number on the street line (#831)', () => {
-    expect(makeAdapter().adapter.pickupAddress()).toEqual({
+    expect(makeAdapter({}).adapter.pickupAddress()).toEqual({
       name: 'Jan Nadawca',
       street: 'Osmańska 2',
       postalCode: '02-495',
