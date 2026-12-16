@@ -551,8 +551,8 @@
         "label": "Not synced to a shop"
       },
       "no-destination-configured": {
-        "hint": "No other connection creates orders, so there is nothing to copy this order to. Its sales document is still issued. Add an order destination in Connections if orders should be copied elsewhere.",
-        "label": "Kept in source shop"
+        "hint": "No other connection creates orders, so there is nothing to copy this order to. Add an order destination in Connections if orders should be copied elsewhere.",
+        "label": "No order destination"
       },
       "routed-destinations-partially-unavailable": {
         "hint": "This order reached some of the destinations routing chose, but not all of them. The rest are disabled, unknown, or cannot create orders.",

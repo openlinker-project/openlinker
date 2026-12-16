@@ -607,8 +607,8 @@
         "label": "Brak synchronizacji ze sklepem"
       },
       "no-destination-configured": {
-        "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Dokument sprzedaży i tak zostanie wystawiony. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
-        "label": "Zostaje w sklepie źródłowym"
+        "hint": "Żadne inne połączenie nie tworzy zamówień, więc nie ma dokąd skopiować tego zamówienia. Jeśli zamówienia mają trafiać także gdzie indziej, dodaj kanał docelowy dla zamówień w sekcji Połączenia.",
+        "label": "Brak kanału docelowego"
       },
       "routed-destinations-partially-unavailable": {
         "hint": "To zamówienie dotarło do części kanałów docelowych wybranych przez kierowanie, ale nie do wszystkich. Pozostałe są wyłączone, nieznane albo nie mogą tworzyć zamówień.",
