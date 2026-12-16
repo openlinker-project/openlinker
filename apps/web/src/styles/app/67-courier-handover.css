@@ -888,6 +888,36 @@
 .handover-panel__list li:not(.is-on) .handover-panel__order {
   color: var(--text-secondary);
 }
+.courier-pickup-panel__parcels label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.courier-pickup-panel__parcels input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.courier-pickup-panel__parcels li.is-off .courier-pickup-panel__order,
+.courier-pickup-panel__parcels li.is-off .courier-pickup-panel__waybill {
+  color: var(--text-muted);
+}
+.courier-pickup-panel__excluded {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.handover-manifest__table tr.is-rejected {
+  background: var(--status-error-soft);
+}
+.handover-manifest__rejected {
+  padding-left: 40px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
 .courier-pickup-panel__address {
   display: flex;
   align-items: flex-start;

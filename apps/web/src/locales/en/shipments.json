@@ -118,6 +118,7 @@
         "other": "{n} parcels"
       },
       "printLabel": "Print label",
+      "rejected": "The carrier refused this parcel",
       "selectAll": "Select all",
       "title": "Parcels",
       "total": "Total {parcels}",
@@ -155,6 +156,7 @@
         "cancel": "Cancel the pickup",
         "missed": "The courier did not come",
         "rebook": "Book again",
+        "rebookWithout": "Book without them ({n})",
         "refresh": "Check now",
         "retry": "Send again"
       },
@@ -184,6 +186,9 @@
       },
       "confirmed": "Courier booked",
       "covers": "The pickup covers {n} of {of} parcels.",
+      "errors": {
+        "senderAddressMismatch": "{carrier} sends a courier to one address only. The marked parcels ({n}) carry another sender address on the label than the pickup address. Book the courier without them, or make their labels again."
+      },
       "failed": "No answer from the carrier",
       "failedShort": "The carrier did not answer.",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
@@ -209,6 +214,7 @@
           "one": "The courier collects {n} parcel.",
           "other": "The courier collects {n} parcels."
         },
+        "excludedNote": "Parcels the carrier refused are unticked.",
         "hideParcels": "Hide parcels",
         "hours": "Hours",
         "noCancel": "You cannot cancel this booking from OpenLinker.",

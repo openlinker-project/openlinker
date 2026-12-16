@@ -122,6 +122,7 @@
         "other": "{n} paczki"
       },
       "printLabel": "Drukuj etykietę",
+      "rejected": "Przewoźnik odrzucił tę paczkę",
       "selectAll": "Zaznacz wszystkie",
       "title": "Paczki",
       "total": "Razem {parcels}",
@@ -159,6 +160,7 @@
         "cancel": "Odwołaj odbiór",
         "missed": "Kurier nie przyjechał",
         "rebook": "Zamów ponownie",
+        "rebookWithout": "Zamów bez tych paczek ({n})",
         "refresh": "Sprawdź teraz",
         "retry": "Wyślij ponownie"
       },
@@ -188,6 +190,9 @@
       },
       "confirmed": "Kurier zamówiony",
       "covers": "Odbiór obejmuje {n} z {of} paczek.",
+      "errors": {
+        "senderAddressMismatch": "{carrier} wysyła kuriera tylko pod jeden adres. Paczki oznaczone na liście ({n}) mają na etykiecie inny adres nadania niż adres odbioru. Zamów kuriera bez nich albo wygeneruj dla nich etykiety od nowa."
+      },
       "failed": "Brak odpowiedzi przewoźnika",
       "failedShort": "Przewoźnik nie odpowiedział.",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
@@ -215,6 +220,7 @@
           "one": "Kurier odbierze {n} paczkę.",
           "other": "Kurier odbierze {n} paczki."
         },
+        "excludedNote": "Paczki odrzucone przez przewoźnika są odznaczone.",
         "hideParcels": "Ukryj paczki",
         "hours": "Godziny",
         "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera.",

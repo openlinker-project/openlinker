@@ -30,6 +30,8 @@ export interface CourierPickupPatch {
   carrierPickupReference?: string | null;
   providerCode?: string | null;
   errorMessage?: string | null;
+  /** The parcels the carrier named in its refusal; replaces any earlier list. */
+  rejectedShipmentIds?: readonly string[];
 }
 
 export interface CourierPickupRepositoryPort {

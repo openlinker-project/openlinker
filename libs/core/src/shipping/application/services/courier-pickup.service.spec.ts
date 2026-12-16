@@ -67,6 +67,7 @@ class InMemoryPickups implements CourierPickupRepositoryPort {
         patch.providerCode !== undefined ? patch.providerCode : row.providerCode,
         patch.errorMessage !== undefined ? patch.errorMessage : row.errorMessage,
         row.createdByUserId, row.createdAt, new Date(), row.readyDate,
+        patch.rejectedShipmentIds !== undefined ? patch.rejectedShipmentIds : row.rejectedShipmentIds,
       ),
     );
     return Promise.resolve(true);
@@ -147,6 +148,19 @@ describe('CourierPickupService', () => {
 
     expect(pickup.status).toBe('refused');
     expect(pickup.errorMessage).toBe('Termin niedostępny');
+  });
+
+  it('should remember which parcels the carrier named in its refusal', async () => {
+    adapter.bookPickup.mockRejectedValue(
+      new ShippingProviderRejectionException('dhl', 'pickup.sender-address-mismatch', 'other address', {
+        rejectedProviderShipmentIds: ['wb-s2'],
+      }),
+    );
+
+    const pickup = await book();
+
+    expect(pickup.status).toBe('refused');
+    expect(pickup.rejectedShipmentIds).toEqual(['s2']);
   });
 
   it('should record an unanswered call as failed, never as a refusal', async () => {

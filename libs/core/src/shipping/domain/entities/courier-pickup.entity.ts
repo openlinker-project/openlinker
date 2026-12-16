@@ -32,5 +32,7 @@ export class CourierPickup {
      * day alone, like InPost on Allegro); kept so a retry asks for the same day.
      */
     public readonly readyDate: string | null = null,
+    /** The parcels the carrier named when it refused; empty when it named none. */
+    public readonly rejectedShipmentIds: readonly string[] = [],
   ) {}
 }

@@ -128,6 +128,16 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
       if (moved && RELEASING_STATUSES.has(patch.status)) {
         await manager.update(CourierPickupShipmentOrmEntity, { courierPickupId: id }, { active: false });
       }
+      if (moved && patch.rejectedShipmentIds !== undefined) {
+        await manager.update(CourierPickupShipmentOrmEntity, { courierPickupId: id }, { rejected: false });
+        if (patch.rejectedShipmentIds.length > 0) {
+          await manager.update(
+            CourierPickupShipmentOrmEntity,
+            { courierPickupId: id, shipmentId: In([...patch.rejectedShipmentIds]) },
+            { rejected: true },
+          );
+        }
+      }
       return moved;
     });
   }
@@ -136,8 +146,12 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
     if (rows.length === 0) return [];
     const links = await this.links.find({ where: { courierPickupId: In(rows.map((row) => row.id)) } });
     const byPickup = new Map<string, string[]>();
+    const rejectedByPickup = new Map<string, string[]>();
     for (const link of links) {
       byPickup.set(link.courierPickupId, [...(byPickup.get(link.courierPickupId) ?? []), link.shipmentId]);
+      if (link.rejected) {
+        rejectedByPickup.set(link.courierPickupId, [...(rejectedByPickup.get(link.courierPickupId) ?? []), link.shipmentId]);
+      }
     }
     return rows.map(
       (row) =>
@@ -159,6 +173,7 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
           row.createdAt,
           row.updatedAt,
           row.readyDate,
+          rejectedByPickup.get(row.id) ?? [],
         ),
     );
   }

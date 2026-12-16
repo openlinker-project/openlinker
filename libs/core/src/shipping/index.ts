@@ -218,7 +218,11 @@ export { FulfillmentWorkDispatchConflictException } from './domain/exceptions/fu
 export { ShipmentNotCancellableException } from './domain/exceptions/shipment-not-cancellable.exception';
 export { ShipmentCancellationNotSupportedException } from './domain/exceptions/shipment-cancellation-not-supported.exception';
 export { PickupPointFinderNotSupportedException } from './domain/exceptions/pickup-point-finder-not-supported.exception';
-export { ShippingProviderRejectionException } from './domain/exceptions/shipping-provider-rejection.exception';
+export {
+  REJECTED_PROVIDER_SHIPMENT_IDS,
+  rejectedProviderShipmentIdsOf,
+  ShippingProviderRejectionException,
+} from './domain/exceptions/shipping-provider-rejection.exception';
 export { ShippingProviderAuthException } from './domain/exceptions/shipping-provider-auth.exception';
 export { LabelDocumentNotSupportedException } from './domain/exceptions/label-document-not-supported.exception';
 export { LabelNotAvailableException } from './domain/exceptions/label-not-available.exception';

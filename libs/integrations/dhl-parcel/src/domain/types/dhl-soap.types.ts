@@ -58,6 +58,8 @@ export interface DhlLabelData {
   shipmentId?: string;
   reference?: string;
   shipmentTime?: { shipmentDate?: string };
+  /** Where the parcel is sent from, as printed on the label. */
+  shipper?: { postalCode?: string; city?: string; street?: string; houseNumber?: string };
 }
 
 export interface DhlShipmentBasic {

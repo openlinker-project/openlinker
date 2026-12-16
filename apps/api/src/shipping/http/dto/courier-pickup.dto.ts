@@ -138,6 +138,11 @@ export class CourierPickupResponseDto {
   @ApiProperty({ type: String, nullable: true }) providerCode!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'The carrier\'s message for a refusal or failure.' })
   errorMessage!: string | null;
+  @ApiProperty({
+    type: [String],
+    description: 'The parcels the carrier named when it refused; empty when it named none.',
+  })
+  rejectedShipmentIds!: string[];
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
 
@@ -152,6 +157,7 @@ export class CourierPickupResponseDto {
       carrierPickupReference: pickup.carrierPickupReference,
       providerCode: pickup.providerCode,
       errorMessage: pickup.errorMessage,
+      rejectedShipmentIds: [...pickup.rejectedShipmentIds],
       createdAt: pickup.createdAt.toISOString(),
       updatedAt: pickup.updatedAt.toISOString(),
     };

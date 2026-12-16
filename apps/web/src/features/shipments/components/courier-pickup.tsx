@@ -151,9 +151,13 @@ interface PickupLineProps {
   /** How many days the oldest waiting parcel has waited, so "no courier" says what is at stake. */
   oldestDays?: number;
   readOnly: boolean;
-  onBook: () => void;
+  /** `exclude`: parcels to leave unticked, e.g. the ones the carrier refused. */
+  onBook: (exclude?: readonly string[]) => void;
   children: (parts: PickupParts) => ReactElement;
 }
+
+/** Codes a person can be told about in plain words; the carrier's own text stays one click away. */
+const EXPLAINED_CODES = { 'pickup.sender-address-mismatch': 'senderAddressMismatch' } as const;
 
 export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
@@ -209,9 +213,13 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
         {label}
       </Button>
     );
-  const bookButton = (label: string, tone: 'primary' | 'secondary' = 'secondary'): ReactElement =>
+  const bookButton = (
+    label: string,
+    tone: 'primary' | 'secondary' = 'secondary',
+    exclude?: readonly string[]
+  ): ReactElement =>
     lock(
-      <Button tone={tone} disabled={props.readOnly || props.parcelCount === 0} onClick={props.onBook}>
+      <Button tone={tone} disabled={props.readOnly || props.parcelCount === 0} onClick={() => props.onBook(exclude)}>
         {label}
       </Button>
     );
@@ -313,13 +321,39 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       attention: over,
     };
   } else if (pickup.status === 'refused') {
+    const named = pickup.rejectedShipmentIds ?? [];
+    const explained =
+      pickup.providerCode && pickup.providerCode in EXPLAINED_CODES
+        ? interpolate(t.errors[EXPLAINED_CODES[pickup.providerCode as keyof typeof EXPLAINED_CODES]], {
+            carrier: props.carrierLabel,
+            n: String(named.length),
+          })
+        : null;
+    const without = props.parcelCount - named.length;
     parts = {
       title: interpolate(t.ticket.refusedBy, { carrier: props.carrierLabel }),
-      sub: <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />,
+      sub: explained ? (
+        <span className="muted-text carrier-message">
+          {explained}
+          {pickup.errorMessage ? (
+            <details className="carrier-message__details">
+              <summary>{t.carrierDetails}</summary>
+              <span>{pickup.errorMessage}</span>
+            </details>
+          ) : null}
+        </span>
+      ) : (
+        <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />
+      ),
       badge: badgeOf('error', t.refused),
       step: t.refused,
       details: facts,
-      actions: caps.canBook && props.parcelCount > 0 ? bookButton(t.action.rebook, 'primary') : null,
+      actions:
+        caps.canBook && props.parcelCount > 0
+          ? named.length > 0 && without > 0
+            ? bookButton(interpolate(t.action.rebookWithout, { n: String(without) }), 'primary', named)
+            : bookButton(t.action.rebook, 'primary')
+          : null,
       cancel: null,
       attention: true,
     };
@@ -430,19 +464,36 @@ interface PickupPanelProps {
   parcels: readonly Shipment[];
   capabilities: CourierPickupCapabilities;
   onBooked: () => void;
+  /** Parcels that start unticked, e.g. the ones the carrier refused last time. */
+  exclude?: readonly string[];
 }
 
 export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const t = useMessages('shipments').courierHandover.pickup.panel;
+  const parcelLabel = useMessages('shipments').courierHandover.parcelLabel;
   const plural = usePlural();
   const format = useFormat();
   const dayLabel = useDayLabel();
-  const shipmentIds = useMemo(() => props.parcels.map((p) => p.id), [props.parcels]);
-  const grams = props.parcels.reduce((sum, p) => sum + (p.parcel?.weightGrams ?? 0), 0);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => {
+    const out = new Set(props.exclude ?? []);
+    return new Set(props.parcels.map((p) => p.id).filter((id) => !out.has(id)));
+  });
+  const chosenParcels = props.parcels.filter((p) => ticked.has(p.id));
+  // React Query hashes the key by value, so a fresh array each render asks nothing new.
+  const shipmentIds = chosenParcels.map((p) => p.id);
+  const grams = chosenParcels.reduce((sum, p) => sum + (p.parcel?.weightGrams ?? 0), 0);
+  const toggleParcel = (id: string): void =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const when = useWhen();
   const [days] = useState(() => nextWorkingDays(new Date(), DAYS_OFFERED));
   const [day, setDay] = useState(days[0]);
-  const [showParcels, setShowParcels] = useState(false);
+  // A booking that leaves parcels out opens with the list shown, so it is clear which.
+  const [showParcels, setShowParcels] = useState((props.exclude?.length ?? 0) > 0);
   const [chosen, setChosen] = useState<string | null>(null);
   const book = useBookCourierPickupMutation();
   const proposes = props.capabilities.proposesWindows;
@@ -558,23 +609,34 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
             </span>
           </button>
           {showParcels ? (
-            <ul className="courier-pickup-panel__parcels">
-              {props.parcels.map((p) => {
-                const order = p.orderSummary?.orderNumber ?? p.orderId;
-                const who = [p.shipTo?.name, p.shipTo?.city].filter(Boolean).join(', ');
-                return (
-                  <li key={p.id}>
-                    <span className="courier-pickup-panel__order">
-                      <b title={order}>{formatOrderRef(order)}</b>
-                      {who ? <span>{who}</span> : null}
-                    </span>
-                    <span className="courier-pickup-panel__waybill">
-                      {p.trackingNumber ?? p.providerShipmentId}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              {(props.exclude?.length ?? 0) > 0 ? <p className="courier-pickup-panel__excluded">{t.excludedNote}</p> : null}
+              <ul className="courier-pickup-panel__parcels">
+                {props.parcels.map((p) => {
+                  const order = p.orderSummary?.orderNumber ?? p.orderId;
+                  const who = [p.shipTo?.name, p.shipTo?.city].filter(Boolean).join(', ');
+                  return (
+                    <li key={p.id} className={ticked.has(p.id) ? undefined : 'is-off'}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={ticked.has(p.id)}
+                          onChange={() => toggleParcel(p.id)}
+                          aria-label={interpolate(parcelLabel, { order })}
+                        />
+                        <span className="courier-pickup-panel__order">
+                          <b title={order}>{formatOrderRef(order)}</b>
+                          {who ? <span>{who}</span> : null}
+                        </span>
+                        <span className="courier-pickup-panel__waybill">
+                          {p.trackingNumber ?? p.providerShipmentId}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           ) : null}
         </div>
         {book.error ? (

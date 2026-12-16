@@ -16,6 +16,7 @@
  * @module libs/integrations/dhl-parcel/src/infrastructure/adapters
  */
 import {
+  REJECTED_PROVIDER_SHIPMENT_IDS,
   ShippingProviderRejectionException,
   type BookPickupInput,
   type DispatchProtocolReader,
@@ -420,9 +421,13 @@ export class DhlShippingAdapter
         'DHL books a courier for a date and hours; choose a pickup window first',
       );
     }
-    // DHL books one courier per label day (fault 111 otherwise): one order per
-    // day, same window, joined into one booking the operator sees (#831).
-    const byDay = await this.groupByShipmentDate(input.providerShipmentIds);
+    // DHL books one courier per label day and per pickup place (fault 111
+    // otherwise): one order per day in the same window, joined into one booking
+    // the operator sees. A parcel labelled from another address is named before
+    // anything is booked, so the screen can say which one it is (#831).
+    const labels = input.providerShipmentIds.length > 1 ? await this.getLabelsData([...input.providerShipmentIds]) : [];
+    this.refuseOtherSenders(labels);
+    const byDay = groupByShipmentDate(input.providerShipmentIds, labels);
     const orderIds: string[] = [];
     try {
       for (const ids of byDay) {
@@ -452,18 +457,25 @@ export class DhlShippingAdapter
     return toConfirmedSnapshot(joinOrderIds(orderIds), window);
   }
 
-  /** The shipments per label day, oldest first; one group when DHL reports no dates. */
-  private async groupByShipmentDate(providerShipmentIds: readonly string[]): Promise<string[][]> {
-    if (providerShipmentIds.length < 2) return [[...providerShipmentIds]];
-    const dateOf = new Map(
-      (await this.getLabelsData([...providerShipmentIds])).map((d) => [d.shipmentId, d.shipmentTime?.shipmentDate ?? '']),
+  /** Refuse, naming them, the parcels whose label sends them from another address than the pickup address. */
+  private refuseOtherSenders(labels: readonly DhlLabelData[]): void {
+    const home = this.pickupAddress();
+    if (!home) return;
+    const homeKey = placeKey(home.postalCode, home.street);
+    const elsewhere = labels.filter((d) => {
+      const s = d.shipper;
+      if (!s?.postalCode || !s.street) return false;
+      return placeKey(s.postalCode, [s.street, s.houseNumber].filter(Boolean).join(' ')) !== homeKey;
+    });
+    if (elsewhere.length === 0) return;
+    const ids = elsewhere.map((d) => d.shipmentId).filter((id): id is string => !!id);
+    throw new ShippingProviderRejectionException(
+      'dhl',
+      'pickup.sender-address-mismatch',
+      `${ids.length} of these parcels are labelled as sent from another address than the pickup address ` +
+        `(${home.street}, ${home.postalCode} ${home.city}): ${ids.join(', ')}. DHL books one courier per address.`,
+      { [REJECTED_PROVIDER_SHIPMENT_IDS]: ids },
     );
-    const groups = new Map<string, string[]>();
-    for (const id of providerShipmentIds) {
-      const day = dateOf.get(id) ?? '';
-      groups.set(day, [...(groups.get(day) ?? []), id]);
-    }
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, ids]) => ids);
   }
 
   /**
@@ -554,4 +566,21 @@ function allowedDateAfter(error: unknown, requested: string): string | null {
     return null;
   }
   return allowed.find((date) => date > requested) ?? allowed[0] ?? null;
+}
+
+/** The shipments per label day, oldest first; one group when DHL reports no dates. */
+function groupByShipmentDate(providerShipmentIds: readonly string[], labels: readonly DhlLabelData[]): string[][] {
+  if (providerShipmentIds.length < 2) return [[...providerShipmentIds]];
+  const dateOf = new Map(labels.map((d) => [d.shipmentId, d.shipmentTime?.shipmentDate ?? '']));
+  const groups = new Map<string, string[]>();
+  for (const id of providerShipmentIds) {
+    const day = dateOf.get(id) ?? '';
+    groups.set(day, [...(groups.get(day) ?? []), id]);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, ids]) => ids);
+}
+
+/** One address as DHL may spell it: case, spaces and the postcode dash do not matter. */
+function placeKey(postalCode: string, street: string): string {
+  return `${postalCode.replace(/[^0-9A-Za-z]/g, '')}|${street.toLowerCase().replace(/\s+/g, ' ').trim()}`;
 }

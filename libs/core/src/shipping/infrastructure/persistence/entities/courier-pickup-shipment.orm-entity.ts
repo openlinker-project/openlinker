@@ -23,4 +23,8 @@ export class CourierPickupShipmentOrmEntity {
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;
+
+  /** The carrier named this parcel when it refused the pickup. */
+  @Column({ type: 'boolean', default: false })
+  rejected!: boolean;
 }

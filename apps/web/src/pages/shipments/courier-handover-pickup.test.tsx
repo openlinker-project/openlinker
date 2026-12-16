@@ -276,6 +276,33 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
+  it('should explain a refusal that names parcels, mark them and book the rest without them', async () => {
+    renderPage(
+      {},
+      {
+        listPickups: vi.fn().mockResolvedValue([
+          pickup({
+            status: 'refused',
+            providerCode: 'pickup.sender-address-mismatch',
+            errorMessage: 'another address',
+            rejectedShipmentIds: ['b'],
+          }),
+        ]),
+      }
+    );
+
+    const line = await pickupLine();
+    expect(
+      await within(line).findByText(/The marked parcels \(1\) carry another sender address/)
+    ).toBeInTheDocument();
+    expect(await screen.findByText('The carrier refused this parcel')).toBeInTheDocument();
+
+    fireEvent.click(within(line).getByRole('button', { name: 'Book without them (1)' }));
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).getByRole('checkbox', { name: 'Parcel #a' })).toBeChecked();
+    expect(within(panel).getByRole('checkbox', { name: 'Parcel #b' })).not.toBeChecked();
+  });
+
   it('should send a failed booking again or abandon it', async () => {
     const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'requested' }));
     renderPage(

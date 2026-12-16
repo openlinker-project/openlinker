@@ -239,6 +239,26 @@ describe('DhlShippingAdapter courier pickup', () => {
       expect(bodies[1]).toContain('<shipmentIdList><item>90041425303</item></shipmentIdList>');
     });
 
+    it('should name a parcel labelled from another address and book nothing', async () => {
+      const shipper = (street: string, house: string, postal: string): string =>
+        `<shipper><postalCode>${postal}</postalCode><city>Warszawa</city><street>${street}</street><houseNumber>${house}</houseNumber></shipper>`;
+      const { adapter, sent } = makeAdapter({
+        getLabelsData: envelope(
+          'getLabelsData',
+          `<item><shipmentId>90041425303</shipmentId>${shipper('Osmańska', '2', '02495')}</item>` +
+            `<item><shipmentId>90041425314</shipmentId>${shipper('Marszałkowska', '10', '00-590')}</item>`,
+        ),
+      });
+
+      const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({
+        providerCode: 'pickup.sender-address-mismatch',
+        providerDetails: { rejectedProviderShipmentIds: ['90041425314'] },
+      });
+      expect(sent('bookCourier')).toHaveLength(0);
+    });
+
     it('should keep every order id DHL returns, so all can be cancelled', async () => {
       const { adapter } = makeAdapter({
         bookCourier: envelope('bookCourier', '<item>90015941226WWW</item><item>90016211226WWW</item>'),

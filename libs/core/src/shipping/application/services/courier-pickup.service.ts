@@ -36,7 +36,10 @@ import {
   PickupCancellationNotSupportedException,
   PickupSchedulingNotSupportedException,
 } from '../../domain/exceptions/courier-pickup.exceptions';
-import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
+import {
+  rejectedProviderShipmentIdsOf,
+  ShippingProviderRejectionException,
+} from '../../domain/exceptions/shipping-provider-rejection.exception';
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { cancelsConfirmedPickup, isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
@@ -231,7 +234,7 @@ export class CourierPickupService implements ICourierPickupService {
         reference: pickup.id,
       });
     } catch (error) {
-      await this.recordFailure(pickup.id, from, error);
+      await this.recordFailure(pickup.id, from, error, batch.shipments);
       return this.require(pickup.id);
     }
     await this.applySnapshot(pickup.id, from, snapshot);
@@ -240,14 +243,22 @@ export class CourierPickupService implements ICourierPickupService {
     return result;
   }
 
-  private async recordFailure(id: string, from: CourierPickupStatus[], error: unknown): Promise<void> {
+  private async recordFailure(
+    id: string,
+    from: CourierPickupStatus[],
+    error: unknown,
+    shipments: readonly Shipment[],
+  ): Promise<void> {
     if (error instanceof ShippingProviderRejectionException) {
       const kind = deriveRetryabilityClass(error.providerCode);
       const status = kind === 'transient' || kind === 'auth' ? 'failed' : 'refused';
+      // The carrier's own ids back to OpenLinker's, so the screen can mark those parcels.
+      const named = new Set(rejectedProviderShipmentIdsOf(error));
       await this.pickups.transition(id, from, {
         status,
         providerCode: error.providerCode,
         errorMessage: error.message,
+        rejectedShipmentIds: shipments.filter((s) => named.has(s.providerShipmentId ?? '')).map((s) => s.id),
       });
       if (kind === 'auth') throw error;
       return;

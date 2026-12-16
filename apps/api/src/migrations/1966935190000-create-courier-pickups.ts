@@ -45,6 +45,7 @@ export class CreateCourierPickups1966935190000 implements MigrationInterface {
         "courierPickupId" text NOT NULL,
         "shipmentId" text NOT NULL,
         "active" boolean NOT NULL DEFAULT true,
+        "rejected" boolean NOT NULL DEFAULT false,
         CONSTRAINT "PK_courier_pickup_shipments" PRIMARY KEY ("courierPickupId", "shipmentId"),
         CONSTRAINT "FK_courier_pickup_shipments_pickup" FOREIGN KEY ("courierPickupId")
           REFERENCES "courier_pickups" ("id") ON DELETE CASCADE

@@ -108,7 +108,10 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     ...(props.result?.shipments.map((s) => s.shipmentId) ?? []),
   ]);
   // Each panel is remounted per opening (`round`) so it starts fresh; kept mounted to animate out.
-  const [pickupPanel, setPickupPanel] = useState({ open: false, round: 0 });
+  const [pickupPanel, setPickupPanel] = useState<{ open: boolean; round: number; exclude?: readonly string[] }>({
+    open: false,
+    round: 0,
+  });
   const [ownHandover, setOwnHandover] = useState({ open: false, round: 0 });
   const [dropOffPanel, setDropOffPanel] = useState({ open: false, round: 0 });
   const [handoverRound, setHandoverRound] = useState(0);
@@ -207,7 +210,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           totalCount={parcels.length}
           oldestDays={oldest}
           readOnly={props.readOnly}
-          onBook={() => setPickupPanel((prev) => ({ open: true, round: prev.round + 1 }))}
+          onBook={(exclude) => setPickupPanel((prev) => ({ open: true, round: prev.round + 1, exclude }))}
         >
           {(ticket) => {
             // When the courier is on his way, handing over is the act; until then, booking him is.
@@ -310,6 +313,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           </div>
           <ManifestTable
             shipments={parcels}
+            rejected={pickup?.status === 'refused' ? new Set(pickup.rejectedShipmentIds ?? []) : undefined}
             groups={
               coveredCount > 0 && uncovered.length > 0
                 ? {
@@ -357,6 +361,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           connectionName={props.connectionName}
           kicker={kicker}
           parcels={uncovered}
+          exclude={pickupPanel.exclude}
           capabilities={capabilities.data}
           onBooked={() => setPickupPanel((prev) => ({ ...prev, open: false }))}
         />
@@ -404,6 +409,8 @@ interface ManifestTableProps {
   groups: ManifestGroups | null;
   /** Locker drop-offs: the point code stands where a courier parcel shows its city. */
   locker?: boolean;
+  /** Parcels the carrier refused in the last booking, marked so the operator sees which. */
+  rejected?: ReadonlySet<string>;
 }
 
 /**
@@ -438,7 +445,7 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
         ? interpolate(t.gabaryt, { size: LOCKER_TEMPLATE_GABARYT[template] })
         : null;
     return (
-      <tr key={s.id}>
+      <tr key={s.id} className={props.rejected?.has(s.id) ? 'is-rejected' : undefined}>
         <td className="handover-manifest__order-cell">
           <div className="handover-manifest__order">
             {s.orderId ? (
@@ -455,6 +462,7 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
               />
             ) : null}
             {who ? <span className="handover-manifest__who">{who}</span> : null}
+            {props.rejected?.has(s.id) ? <span className="handover-manifest__rejected">{t.rejected}</span> : null}
           </div>
         </td>
         <td className="handover-manifest__waybill" data-label={t.waybill}>

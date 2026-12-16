@@ -643,6 +643,8 @@ export interface CourierPickup {
   providerCode: string | null;
   /** The carrier's message for a refusal or failure. */
   errorMessage: string | null;
+  /** The parcels the carrier named when it refused; empty when it named none. */
+  rejectedShipmentIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
