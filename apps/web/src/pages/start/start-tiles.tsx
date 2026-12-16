@@ -7,20 +7,19 @@
  *
  * @module pages/start
  */
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Button, PopoverOnHover } from '@openlinker/ui';
+import { PopoverOnHover } from '@openlinker/ui';
 import type { useAnalyticsTrustQuery } from '../../features/analytics';
-import { BundleGuide } from '../../features/bundles/components/bundle-guide';
 import type { Connection } from '../../features/connections';
-import { GiftsGuide } from '../../features/gifts';
 import { resolvePlatformShortLabel } from '../../features/mappings';
 import type { useSyncJobsQuery } from '../../features/sync-jobs';
 import { usePermission } from '../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
-import { GuideShortcutOff, useGuide } from '../../shared/ui/guide-drawer';
+import { GuideShortcutOff } from '../../shared/ui/guide-drawer';
+import { HelpCard, useHelpEntries } from '../help/help-entries';
 import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
 
 type TrustQuery = ReturnType<typeof useAnalyticsTrustQuery>;
@@ -149,44 +148,15 @@ export function ConnectionsTile({
 
 /* ---------- Pomoc ---------- */
 
-function OpenGuideButton({ label }: { label: string }): ReactElement {
-  const openGuide = useGuide();
-  return (
-    <Button tone="secondary" className="button--sm" onClick={() => openGuide?.(null)}>
-      {label}
-    </Button>
-  );
-}
+/** The Help page's guides Start shows, by id, in this order. */
+const START_HELP_IDS = ['bundles', 'gifts-list', 'gifts-returns'] as const;
 
 /** Three order and product guides, in the Help page's own card. */
 export function HelpTile(): ReactElement {
   const copy = useMessages('start').help;
   const app = useMessages('app');
-  const gifts = useMessages('gifts').guide.variants;
-  const bundles = useMessages('bundles').guide;
-  const guides: { id: string; title: string; lede: string; page: { label: string; to: string }; wrap: (card: ReactNode) => ReactElement }[] = [
-    {
-      id: 'bundles',
-      title: bundles.title,
-      lede: bundles.lede,
-      page: { label: app.pages.bundles, to: '/products/bundles' },
-      wrap: (card) => <BundleGuide>{card}</BundleGuide>,
-    },
-    {
-      id: 'gifts-list',
-      title: gifts.list.title,
-      lede: gifts.list.intro,
-      page: { label: app.pages.orders, to: '/orders' },
-      wrap: (card) => <GiftsGuide variant="list">{card}</GiftsGuide>,
-    },
-    {
-      id: 'gifts-returns',
-      title: gifts.returns.title,
-      lede: gifts.returns.intro,
-      page: { label: app.pages.returns, to: '/returns' },
-      wrap: (card) => <GiftsGuide variant="returns">{card}</GiftsGuide>,
-    },
-  ];
+  const { entries } = useHelpEntries();
+  const guides = START_HELP_IDS.flatMap((id) => entries.filter((entry) => entry.id === id));
 
   return (
     <section className="start-card start-help" aria-labelledby="start-help-title">
@@ -205,20 +175,7 @@ export function HelpTile(): ReactElement {
         <div className="help-page__grid start-help__grid">
           {guides.map((guide) => (
             <div key={guide.id} className="start-help__item">
-              {guide.wrap(
-                <article className="help-card" data-testid={`start-help-${guide.id}`}>
-                  <div>
-                    <h3>{guide.title}</h3>
-                    <p>{guide.lede}</p>
-                  </div>
-                  <div className="help-card__foot">
-                    <OpenGuideButton label={app.help.open} />
-                    <Link className="help-card__page" to={guide.page.to}>
-                      {guide.page.label}
-                    </Link>
-                  </div>
-                </article>,
-              )}
+              <HelpCard entry={guide} openLabel={app.help.open} testIdPrefix="start-help" />
             </div>
           ))}
         </div>

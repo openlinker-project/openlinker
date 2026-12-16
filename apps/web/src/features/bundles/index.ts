@@ -20,3 +20,4 @@ export { BundleProductPicker } from './components/bundle-product-picker';
 export type { BundleProductChoice } from './lib/bundle-choice';
 export { useBundleUsedInManyQuery } from './hooks/use-bundle-queries';
 export { BundleVariantPicker } from './components/bundle-variant-picker';
+export { BundleGuide } from './components/bundle-guide';
