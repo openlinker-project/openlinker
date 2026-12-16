@@ -63,3 +63,32 @@ export async function passwordResetSender(email: string): Promise<string> {
   }
   throw new Error(`no password-reset email reached ${email} in Mailpit`);
 }
+
+/**
+ * The newest message Mailpit holds for `to`, with its sender and both bodies
+ * (#4472): lets a spec check which mailbox an email left from and that a
+ * formatted email carries an HTML part.
+ */
+export async function latestMailTo(
+  to: string,
+): Promise<{ from: string; subject: string; html: string; text: string }> {
+  const mailpit = process.env.E2E_MAILPIT_URL?.trim().replace(/\/+$/, '');
+  if (!mailpit) throw new Error('E2E_MAILPIT_URL is not set (the Mailpit web origin, e.g. http://127.0.0.1:8025)');
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const list = (await (await fetch(`${mailpit}/api/v1/messages`)).json()) as {
+      messages: { ID: string; To: { Address: string }[] }[];
+    };
+    const hit = list.messages.find((m) => m.To.some((r) => r.Address === to));
+    if (hit) {
+      const message = (await (await fetch(`${mailpit}/api/v1/message/${hit.ID}`)).json()) as {
+        From: { Address: string };
+        Subject: string;
+        HTML: string;
+        Text: string;
+      };
+      return { from: message.From.Address, subject: message.Subject, html: message.HTML, text: message.Text };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`no email reached ${to} in Mailpit`);
+}

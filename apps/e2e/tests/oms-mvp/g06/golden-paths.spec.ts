@@ -30,7 +30,6 @@ import {
 import {
   armRule,
   findBuyerEmailRule,
-  setBuyerEmails,
   waitForBuyerEmail,
 } from '../../../src/support/buyer-emails';
 import { issueAndClear, ksefOrder, requireKsef } from '../../ksef-legal/ksef-legal.helpers';
@@ -98,11 +97,7 @@ test.describe('G06 golden paths (#3556)', () => {
     const rule = await findBuyerEmailRule(api, 'shipped');
     test.skip(!rule, 'the buyer-email seed migration has not run on this stack');
 
-    const restoreRule = await armRule(api, rule!);
-    const restoreConfig = await setBuyerEmails(api, order.sourceConnectionId, {
-      enabled: true,
-      templates: { shipped: { enabled: true } },
-    });
+    const restoreRule = await armRule(api, rule!, {});
     try {
       const dispatch = await api.shipments.generateLabel({
         sourceConnectionId: order.sourceConnectionId,
@@ -125,12 +120,11 @@ test.describe('G06 golden paths (#3556)', () => {
       );
       await shot(page.getByTestId('order-buyer-emails'), testInfo, 'gp2-shipped-sent', FOLDER);
     } finally {
-      await restoreConfig().catch(() => undefined);
       await restoreRule().catch(() => undefined);
     }
   });
 
-  test('3: an order whose connection did not opt in gets nothing, with the reason', async ({
+  test('3: an order on a channel the rule switches off gets nothing, with the reason', async ({
     api,
     world,
     env,
@@ -144,11 +138,7 @@ test.describe('G06 golden paths (#3556)', () => {
     const rule = await findBuyerEmailRule(api, 'shipped');
     test.skip(!rule, 'the buyer-email seed migration has not run on this stack');
 
-    const restoreRule = await armRule(api, rule!);
-    const restoreConfig = await setBuyerEmails(api, order.sourceConnectionId, {
-      enabled: false,
-      templates: {},
-    });
+    const restoreRule = await armRule(api, rule!, { [order.sourceConnectionId]: 'none' });
     try {
       const dispatch = await api.shipments.generateLabel({
         sourceConnectionId: order.sourceConnectionId,
@@ -163,22 +153,20 @@ test.describe('G06 golden paths (#3556)', () => {
 
       const email = await waitForBuyerEmail(api, poll, order.internalOrderId, 'shipped');
       expect(email.outcome).toBe('suppressed');
-      expect(email.suppressionReason).toBe('emails-off-for-connection');
+      expect(email.suppressionReason).toBe('mailbox-off');
 
       await page.goto(`/orders/${encodeURIComponent(order.internalOrderId)}?tab=documents`);
       const panel = page.getByTestId('order-buyer-emails');
       await expect(panel).toHaveAttribute('data-mk-state', 'order-suppressed');
-      // Every template is off on this connection, so each one that fired shows
-      // the same reason: read the Shipped row's.
+      // Read the Shipped row's reason: the rule switched this channel off.
       await expect(
         panel
           .getByRole('listitem')
           .filter({ hasText: 'Shipped' })
           .getByTestId('order-buyer-email-reason')
-      ).toContainText("Buyer emails are off for this order's connection.");
+      ).toContainText("This rule is set not to send this email for this order's connection.");
       await shot(panel, testInfo, 'gp3-shipped-suppressed', FOLDER);
     } finally {
-      await restoreConfig().catch(() => undefined);
       await restoreRule().catch(() => undefined);
     }
   });

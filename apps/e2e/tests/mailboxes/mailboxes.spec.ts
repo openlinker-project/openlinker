@@ -5,7 +5,9 @@
  * Settings row, the Mailboxes page (add through the "Other server" path and
  * through the Gmail preset, the test send, the account-email pick), the
  * connection's default mailbox, the refused delete of a mailbox still in use,
- * and the per-connection sender in a rule's "Send email" step.
+ * and the buyer email's own editor in Automations (#4472 follow-up): the
+ * Channels tab (one sender for many channels, one channel switched off), the
+ * test send from the address the preview shows, and the save.
  *
  * Runs against a real stack (`pnpm exec playwright test --project=mailboxes`).
  * Requirements: an SMTP catcher the api reaches as `mailpit:1025` (Mailpit
@@ -21,10 +23,12 @@ import { test, expect } from '../../src/fixtures/test';
 import type { ApiClient } from '../../src/api/api-client';
 import type { AutomationRuleView, Connection } from '../../src/api/api.types';
 import { findBuyerEmailRule } from '../../src/support/buyer-emails';
-import { ensureUserEmail, passwordResetSender, shot } from '../../src/support/mailboxes';
+import { ensureUserEmail, latestMailTo, passwordResetSender, shot } from '../../src/support/mailboxes';
 
 const SHOP_ADDRESS = `obsluga+${String(Date.now())}@ogrod24.pl`;
 const GMAIL_ADDRESS = `sklep+${String(Date.now())}@ogrod24.pl`;
+const SHIPPING_ADDRESS = `wysylka+${String(Date.now())}@kwiatowy.pl`;
+const TEST_TO = `test+${String(Date.now())}@example.com`;
 const FALLBACK_ADMIN_EMAIL = 'admin@kwiatowy.pl';
 
 test.describe.configure({ mode: 'serial' });
@@ -42,6 +46,22 @@ let adminEmail = FALLBACK_ADMIN_EMAIL;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The rule's full replace with new per-connection senders on its buyer-email step. */
+function writeInput(source: AutomationRuleView, senders: Record<string, string>) {
+  return {
+    name: source.name,
+    trigger: source.trigger,
+    triggerConfig: source.triggerConfig,
+    conditions: source.conditions,
+    actions: source.actions.map((action) =>
+      isRecord(action) && 'buyerEmailTemplate' in action ? { ...action, senders } : action,
+    ),
+    isActive: source.isActive,
+    effectiveFrom: source.effectiveFrom,
+    effectiveTo: source.effectiveTo ?? null,
+  };
 }
 
 async function mailboxIdByAddress(api: ApiClient, address: string): Promise<string | undefined> {
@@ -73,7 +93,7 @@ test.afterAll(async ({ api }) => {
     effectiveTo: rule.effectiveTo ?? null,
   });
   await api.mailboxes.setAccount(originalAccountId);
-  for (const address of [SHOP_ADDRESS, GMAIL_ADDRESS]) {
+  for (const address of [SHOP_ADDRESS, GMAIL_ADDRESS, SHIPPING_ADDRESS]) {
     const id = await mailboxIdByAddress(api, address);
     if (id) await api.mailboxes.remove(id);
   }
@@ -211,35 +231,108 @@ test('a mailbox still in use cannot be deleted, and the dialog says where it is 
   await dialog.getByRole('button', { name: 'Zamknij' }).click();
 });
 
-test('a rule picks the sender per connection, including "No mailbox"', async ({ page, api }) => {
+test('buyer emails live in Automations: the Settings page is gone', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.getByText('E-maile do kupujących', { exact: true })).toHaveCount(0);
+  await page.goto('/settings/buyer-emails');
+  await expect(page).toHaveURL(/\/automations$/);
+});
+
+test('a buyer email opens from its automation card in the email editor', async ({ page, api }) => {
+  // Every channel on its default, so the editor starts from a known state.
+  await api.automations.replace(rule.id, writeInput(rule, {}));
   await page.goto('/automations/order.shipped');
-  const card = page.locator('article.auto-rule', {
-    hasText: 'E-mail do kupującego: zamówienie wysłane',
+  const card = page.locator('article.auto-rule', { hasText: 'E-mail do kupującego: zamówienie wysłane' });
+  await expect(card.getByTestId('automation-rule-edit-email')).toBeVisible();
+  await shot(page, 'e2e-12-automation-card');
+
+  await card.getByTestId('automation-rule-edit-email').click();
+  await expect(page).toHaveURL(/\/automations\/emails\/shipped$/);
+  await expect(page.getByRole('heading', { name: 'Zamówienie wysłane' })).toBeVisible();
+  await expect(page.getByTestId('buyer-email-preview')).toBeVisible();
+  await shot(page, 'e2e-13-editor-content');
+});
+
+test('the Channels tab sets the sender per channel, for many at once, and switches one off', async ({
+  page,
+  api,
+}) => {
+  const shipping = await api.mailboxes.create({
+    fromAddress: SHIPPING_ADDRESS,
+    fromName: 'Kwiatowy wysyłka',
+    smtpHost: 'mailpit',
+    smtpPort: 1025,
+    smtpSecure: false,
+    smtpUser: 'wysylka',
+    password: 'mailpit-accepts-any',
+  });
+  await page.goto('/automations/emails/shipped');
+  await page.getByTestId('buyer-email-tab-channels').click();
+  const channels = page.getByTestId('buyer-email-channels');
+  await expect(channels.getByTestId(`buyer-email-channel-${allegro.id}`)).toBeVisible();
+  await shot(page, 'e2e-14-channels');
+
+  await test.step('select every channel and give them one sender address', async () => {
+    await channels.getByRole('checkbox', { name: 'Zaznacz widoczne kanały' }).check();
+    await page.getByTestId('buyer-email-channels-set-address').click();
+    await page.getByRole('menuitem', { name: SHIPPING_ADDRESS }).click();
+    await expect(channels.getByTestId(`buyer-email-channel-from-${allegro.id}`)).toHaveValue(shipping.id);
+    await expect(channels.getByText('Zmieniony dla tego e-maila').first()).toBeVisible();
+    await shot(page, 'e2e-15-channels-bulk');
   });
 
-  await test.step('the seeded buyer-email rule opens in the editor', async () => {
-    await card.getByRole('button', { name: 'Więcej akcji' }).click();
-    await page.getByRole('menuitem', { name: 'Edytuj', exact: true }).click();
+  await test.step('switch Allegro off', async () => {
+    await page.getByRole('button', { name: 'Odznacz' }).click();
+    await channels.getByTestId(`buyer-email-channel-switch-${allegro.id}`).click();
+    await expect(
+      channels.getByTestId(`buyer-email-channel-${allegro.id}`).getByText('Nie wysyła', { exact: true }),
+    ).toBeVisible();
+    await shot(page, 'e2e-16-channel-off');
   });
 
-  const dialog = page.getByRole('dialog');
-  await test.step('each connection starts on its default and can be switched off', async () => {
-    const sender = dialog.getByRole('combobox', { name: 'Nadawca dla Allegro' });
-    await sender.scrollIntoViewIfNeeded();
-    await expect(sender.locator('option:checked')).toHaveText(`Domyślna połączenia (${SHOP_ADDRESS})`);
-    await sender.selectOption({ label: 'Brak skrzynki (nie wysyłaj)' });
-    await expect(dialog.getByText('Kupujący z Allegro nie dostaną tego e-maila.')).toBeVisible();
-    await shot(page, 'e2e-12-rule-sender');
+  await test.step('on a phone the table becomes cards', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, 'e2e-17-channels-phone');
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  await test.step('the choice is saved on the rule', async () => {
-    await dialog.getByRole('button', { name: 'Zapisz regułę' }).click();
-    await expect(dialog).toBeHidden();
+  // With only one order-taking channel, switch Allegro back on and give it the new address,
+  // so the test send and the save still have a sending channel to check.
+  const othersSending = await channels.getByRole('switch', { checked: true }).count();
+  if (othersSending === 0) {
+    await channels.getByTestId(`buyer-email-channel-switch-${allegro.id}`).click();
+    await channels.getByTestId(`buyer-email-channel-from-${allegro.id}`).selectOption(shipping.id);
+  }
+
+  await test.step('the test send leaves from the address the preview shows, as formatted html', async () => {
+    await page.getByTestId('buyer-email-tab-content').click();
+    await expect(page.getByTestId('buyer-email-preview-from')).toContainText(SHIPPING_ADDRESS);
+    await page.getByTestId('buyer-email-test-to').fill(TEST_TO);
+    await page.getByTestId('buyer-email-test-send').click();
+    await expect(page.getByTestId('buyer-email-test-sent')).toContainText(TEST_TO);
+    await shot(page, 'e2e-18-test-sent');
+    const mail = await latestMailTo(TEST_TO);
+    expect(mail.from).toBe(SHIPPING_ADDRESS);
+    expect(mail.html).toContain('<p>');
+    expect(mail.text).not.toContain('<p>');
+    expect(mail.subject).not.toContain('{');
+  });
+
+  await test.step('saving writes the senders and the formatted body on the rule', async () => {
+    await page.getByTestId('buyer-email-save').click();
+    await expect(page.getByText('Zapisano.')).toBeVisible();
+    await shot(page, 'e2e-19-saved');
     const saved = await api.automations.getById(rule.id);
     const step = saved.actions.find(
       (a): a is Record<string, unknown> => isRecord(a) && a.action === 'send-email'
     );
-    expect(step?.senders).toEqual({ [allegro.id]: 'none' });
     expect(step?.buyerEmailTemplate).toBe('shipped');
+    expect(step?.bodyFormat).toBe('html');
+    expect(String(step?.body)).toMatch(/^<p>/);
+    const senders = (step?.senders ?? {}) as Record<string, string>;
+    expect(senders[allegro.id]).toBe(othersSending === 0 ? shipping.id : 'none');
+    expect(Object.entries(senders).filter(([id]) => id !== allegro.id).every(([, v]) => v === shipping.id)).toBe(
+      true,
+    );
   });
 });
