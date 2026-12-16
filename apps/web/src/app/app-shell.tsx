@@ -8,7 +8,9 @@
  * authenticated route renders inside this shell.
  *
  * Sidebar nav items carry count badges fed by `useNavCounts` (fanning out
- * existing list queries). The topbar hosts breadcrumbs, a live ⌘K command
+ * existing list queries). The sidebar is "variant F" (#4551): a headless top
+ * block, pinned shortcuts, fixed group headings and split submenu rows whose
+ * open state and pins live in localStorage (`useStoredList`). The topbar hosts breadcrumbs, a live ⌘K command
  * palette trigger (CommandPaletteTrigger → CommandPaletteProvider, #333),
  * an alerts trigger, and a user chip dropdown with the theme, density and
  * language controls.
@@ -16,8 +18,10 @@
  * @module shared/ui
  */
 import {
+  Fragment,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -27,15 +31,24 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { NavLink, useLocation, useMatches } from 'react-router-dom';
+import { Link, useLocation, useMatches } from 'react-router-dom';
 import { useSession } from '../shared/auth/use-session';
 import { interpolate, useMessages, useNumberFormat } from '../shared/i18n';
 import { resolveCrumbFromMatches } from './breadcrumbs';
-import { buildNavGroups, navRoleOf, sessionNeedsOmsRouting } from './nav-registry';
+import { buildNavGroups, isAttentionCount, navRoleOf, sessionNeedsOmsRouting } from './nav-registry';
 import { useOmsRoutingState } from '../features/fulfillment-authority';
-import type { NavGroup } from './nav-registry.types';
+import {
+  isNavParent,
+  type LiveNavItem,
+  type LiveNavParent,
+  type NavCountKey,
+  type NavGroup,
+} from './nav-registry.types';
+import { NavIcon } from './nav-icons';
+import { useStoredList } from './hooks/use-stored-list';
 import { useNavCounts, type NavCounts } from './hooks/use-nav-counts';
 import { useScrollEdges } from './hooks/use-scroll-edges';
+import { useAnimatedDialogClose } from './hooks/use-animated-dialog-close';
 import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
@@ -43,7 +56,7 @@ import { DashboardGlow } from './dashboard-glow';
 import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
-import { Button, CommandPaletteTrigger, DensityPicker, DropdownMenu, DropdownMenuAnimatedContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FontSizeToggle, useDensity, useFontSize } from '@openlinker/ui';
+import { Button, ChevronRightIcon, CommandPaletteTrigger, DensityPicker, DropdownMenu, DropdownMenuAnimatedContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FontSizeToggle, useDensity, useFontSize } from '@openlinker/ui';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
 import { useTheme } from '../shared/theme/use-theme';
 import { LanguageMenuList, restoreFocusAfterLanguageChange } from '../features/language';
@@ -69,6 +82,30 @@ interface SidebarNavProps {
   activeTo?: string;
 }
 
+// Per browser, not per account: both are layout conveniences, like the theme.
+const OPEN_SUBMENUS_KEY = 'ol.nav.open.v1';
+const PINS_KEY = 'ol.nav.pins.v1';
+const DEFAULT_PINS: readonly string[] = ['/bench', '/orders/failed'];
+
+/**
+ * The entry the address belongs to: the longest `to` that is the path or a
+ * parent of it, so `/orders/123` lights Orders while `/orders/failed` lights
+ * Failed alone. An `end` entry (and `/`, which would match everything) only
+ * matches its own path, as `NavLink end` did.
+ */
+export function activeNavTarget(
+  pathname: string,
+  targets: readonly { to: string; end?: boolean }[]
+): string | undefined {
+  let best: string | undefined;
+  for (const { to, end } of targets) {
+    const exact = end === true || to === '/';
+    const matches = exact ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+    if (matches && (best === undefined || to.length > best.length)) best = to;
+  }
+  return best;
+}
+
 export function SidebarNav({
   ariaLabel,
   counts,
@@ -80,25 +117,90 @@ export function SidebarNav({
   // being pinned to en-US. `'en'` maps to BCP 47 `'en-GB'` and `'pl'` to
   // `'pl-PL'`, so each language gets its own grouping separators.
   const numberFormatter = useNumberFormat();
+  const shellCopy = useMessages('app').shell;
   const location = useLocation();
-  const formatCount = (value: number | null): string | null =>
-    value === null ? null : numberFormatter.format(value);
-  // A nested entry (`/products/bundles`) owns its pages, so its parent
-  // (`/products`), which NavLink would also match, is not marked active there.
-  const isOwnedByNestedItem = (to: string): boolean =>
-    groups.some(
-      (group) =>
-        group.kind === 'live' &&
-        group.items.some(
-          (other) =>
-            other.to.startsWith(`${to}/`) &&
-            (location.pathname === other.to || location.pathname.startsWith(`${other.to}/`))
-        )
-    );
+  const idPrefix = useId();
   const navRef = useRef<HTMLElement>(null);
   const edges = useScrollEdges(navRef, groups);
-  // The arrows are hidden from assistive tech, so a click must not leave focus
-  // on them.
+
+  const leaves = useMemo(
+    () =>
+      groups.flatMap((group) =>
+        group.kind === 'live'
+          ? group.items.flatMap((entry) =>
+              (isNavParent(entry) ? entry.children : [entry]).map((item) => ({
+                item,
+                parentId: isNavParent(entry) ? entry.id : undefined,
+              }))
+            )
+          : []
+      ),
+    [groups]
+  );
+  const usable = leaves.filter(({ item }) => item.locked === undefined);
+  const current =
+    activeTo ??
+    activeNavTarget(
+      location.pathname,
+      usable.map(({ item }) => item)
+    );
+  const activeParentId = usable.find(({ item }) => item.to === current)?.parentId;
+
+  const [openIds, setOpenIds] = useStoredList(OPEN_SUBMENUS_KEY, []);
+  const [pins, setPins] = useStoredList(PINS_KEY, DEFAULT_PINS);
+  // The submenu holding the open page opens whenever that page changes, so the
+  // current row is never hidden behind a closed parent. Held apart from the
+  // stored list and merged at render: it is not the user's choice, so a later
+  // toggle must not write it to storage. Adjusted during render (not in an
+  // effect) so the first paint already shows it open.
+  const [autoOpenId, setAutoOpenId] = useState<string | undefined>(undefined);
+  const [seenParentId, setSeenParentId] = useState<string | undefined>(undefined);
+  if (activeParentId !== seenParentId) {
+    setSeenParentId(activeParentId);
+    setAutoOpenId(activeParentId);
+  }
+  const isOpen = (id: string): boolean => openIds.includes(id) || id === autoOpenId;
+  const openSubmenu = (id: string): void => setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  const toggleSubmenu = (id: string): void => {
+    if (!isOpen(id)) {
+      openSubmenu(id);
+      return;
+    }
+    if (id === autoOpenId) setAutoOpenId(undefined);
+    setOpenIds((ids) => ids.filter((x) => x !== id));
+  };
+  const togglePin = (to: string): void =>
+    setPins((list) => (list.includes(to) ? list.filter((x) => x !== to) : [...list, to]));
+
+  const format = (value: number): string => numberFormatter.format(value);
+  const alertPill = (value: number): ReactElement | null =>
+    value > 0 ? (
+      <span
+        className="shell-nav__link-count shell-nav__link-count--alert mono-text"
+        title={interpolate(shellCopy.navAttention, { count: format(value) })}
+      >
+        {format(value)}
+      </span>
+    ) : null;
+  const totalBadge = (value: number | null): ReactElement | null =>
+    value === null ? null : <span className="shell-nav__link-count mono-text">{format(value)}</span>;
+  const countBadge = (key: NavCountKey | undefined): ReactElement | null => {
+    if (key === undefined) return null;
+    return isAttentionCount(key) ? alertPill(counts[key] ?? 0) : totalBadge(counts[key]);
+  };
+  const attentionOf = (items: readonly LiveNavItem[]): number =>
+    items.reduce(
+      (sum, item) => sum + (isAttentionCount(item.countKey) && item.countKey ? (counts[item.countKey] ?? 0) : 0),
+      0
+    );
+
+  const linkClass = (active: boolean, extra?: string): string =>
+    ['shell-nav__link', extra, active && 'shell-nav__link--active'].filter(Boolean).join(' ');
+  // The bench's way back needs to know where the user came from (#4343); no
+  // other entry carries state.
+  const linkState = (to: string): { from: string } | undefined =>
+    to === '/bench' ? { from: `${location.pathname}${location.search}` } : undefined;
+
   const keepFocus = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     event.preventDefault();
   };
@@ -114,9 +216,9 @@ export function SidebarNav({
     });
   };
   // Shared render for a greyed-out, non-clickable nav item (planned items and
-  // demo-locked `restricted` groups use the same treatment; only the tooltip
-  // source differs — per-item `reason` for planned, group-level for restricted).
-  // `locked` items also show a lock glyph so the state reads without hovering.
+  // demo-locked admin areas use the same treatment; only the tooltip source
+  // differs). `locked` items also show a lock glyph so the state reads without
+  // hovering.
   const renderDisabledItem = (
     label: string,
     reason: string | undefined,
@@ -143,6 +245,152 @@ export function SidebarNav({
       </span>
     </li>
   );
+
+  const pinButton = (item: LiveNavItem): ReactElement => {
+    const pinned = pins.includes(item.to);
+    const label = interpolate(pinned ? shellCopy.unpin : shellCopy.pin, {
+      label: item.title ?? item.label,
+    });
+    return (
+      <button
+        type="button"
+        className="shell-nav__pin"
+        aria-pressed={pinned}
+        aria-label={label}
+        title={label}
+        onClick={() => togglePin(item.to)}
+      >
+        <NavIcon name="star" filled={pinned} />
+      </button>
+    );
+  };
+
+  const renderLeaf = (
+    item: LiveNavItem,
+    { inSubmenu = false, pinned = false }: { inSubmenu?: boolean; pinned?: boolean } = {}
+  ): ReactElement => {
+    if (item.locked !== undefined) return renderDisabledItem(item.label, item.locked, true);
+    const label = pinned ? (item.title ?? item.label) : item.label;
+    const icon = pinned ? 'star' : inSubmenu ? undefined : item.icon;
+    // A pinned shortcut is a copy: only the row in its own place is current.
+    const isCurrent = !pinned && item.to === current;
+    return (
+      <li key={pinned ? `pin:${item.to}` : item.to} className="shell-nav__item">
+        <Link
+          to={item.to}
+          state={linkState(item.to)}
+          onClick={onNavigate}
+          aria-current={isCurrent ? 'page' : undefined}
+          className={linkClass(isCurrent, inSubmenu ? 'shell-nav__link--sub' : undefined)}
+        >
+          {icon ? <NavIcon name={icon} /> : null}
+          <span className="shell-nav__link-label" title={label}>
+            {label}
+          </span>
+          {countBadge(item.countKey)}
+        </Link>
+        {pinButton(item)}
+      </li>
+    );
+  };
+
+  // A submenu with its own page (an `index` child) is a split row: the name
+  // opens that page and the submenu, the chevron only opens or closes it.
+  const renderParent = (parent: LiveNavParent): ReactElement => {
+    const open = isOpen(parent.id);
+    const home = parent.children.find((child) => child.index && child.locked === undefined);
+    const kids = parent.children.filter((child) => child !== home);
+    const holdsCurrent = parent.children.some((child) => child.to === current);
+    const bodyId = `${idPrefix}-sub-${parent.id}`;
+    // The parent's own page keeps its attention count in sight; the children's
+    // join it only while they are hidden. Totals never roll up.
+    const attention = attentionOf([...(home ? [home] : []), ...(open ? [] : kids)]);
+    const badge =
+      alertPill(attention) ??
+      (home?.countKey && !isAttentionCount(home.countKey) ? totalBadge(counts[home.countKey]) : null);
+    const holdsClass = holdsCurrent && !open ? 'shell-nav__link--holds' : undefined;
+    const icon = parent.icon ? <NavIcon name={parent.icon} /> : null;
+    const chevron = (
+      <span className="shell-nav__chevron" data-open={open ? '' : undefined} aria-hidden="true">
+        <ChevronRightIcon size={12} />
+      </span>
+    );
+    return (
+      <li key={parent.id} className="shell-nav__item shell-nav__parent">
+        {home ? (
+          <div className="shell-nav__split">
+            <Link
+              to={home.to}
+              state={linkState(home.to)}
+              aria-current={home.to === current ? 'page' : undefined}
+              onClick={() => {
+                openSubmenu(parent.id);
+                onNavigate?.();
+              }}
+              className={linkClass(home.to === current, holdsClass)}
+            >
+              {icon}
+              <span className="shell-nav__link-label" title={parent.label}>
+                {parent.label}
+              </span>
+              {badge}
+            </Link>
+            <button
+              type="button"
+              className="shell-nav__toggle"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              aria-label={interpolate(open ? shellCopy.collapseNav : shellCopy.expandNav, {
+                label: parent.label,
+              })}
+              onClick={() => toggleSubmenu(parent.id)}
+            >
+              {chevron}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={['shell-nav__link', 'shell-nav__subhead', holdsClass].filter(Boolean).join(' ')}
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => toggleSubmenu(parent.id)}
+          >
+            {icon}
+            <span className="shell-nav__link-label">{parent.label}</span>
+            {badge}
+            {chevron}
+          </button>
+        )}
+        <div className="shell-nav__sub" id={bodyId} data-open={open ? '' : undefined} inert={!open}>
+          <ul className="shell-nav__list shell-nav__sublist">
+            {kids.map((kid) => renderLeaf(kid, { inSubmenu: true }))}
+          </ul>
+        </div>
+      </li>
+    );
+  };
+
+  // Pinned shortcuts, in the order they were pinned. Built from what this
+  // session can open, so a pin the session may not see is simply not shown.
+  const pinnable = new Map(usable.map(({ item }) => [item.to, item] as const));
+  const pinnedRows = pins.flatMap((to) => pinnable.get(to) ?? []);
+  const pinsLabelId = `${idPrefix}-pins`;
+  const pinsSection = (
+    <section key="pins" className="shell-nav__group shell-nav__group--pins" aria-labelledby={pinsLabelId}>
+      <p className="shell-nav__label" id={pinsLabelId}>
+        <span className="shell-nav__label-text">{shellCopy.pinned}</span>
+      </p>
+      {pinnedRows.length > 0 ? (
+        <ul className="shell-nav__list">{pinnedRows.map((item) => renderLeaf(item, { pinned: true }))}</ul>
+      ) : (
+        <p className="shell-nav__hint">{shellCopy.pinHint}</p>
+      )}
+    </section>
+  );
+  // After the headless top block, or first when a session has none.
+  const pinsAfter = groups[0]?.kind === 'live' && groups[0].headless ? 0 : -1;
+
   return (
     <div
       className="shell-nav-scroll"
@@ -164,51 +412,31 @@ export function SidebarNav({
         </span>
       </button>
       <nav ref={navRef} className="shell-nav" aria-label={ariaLabel}>
-        {groups.map((group) => (
-          <section key={group.label} className="shell-nav__group">
-            <p className="shell-nav__label">
-              <span className="shell-nav__label-text">{group.label}</span>
-            </p>
-            <ul className="shell-nav__list">
-              {group.kind === 'live'
-                ? group.items.map((item) => {
-                    const countText = item.countKey ? formatCount(counts[item.countKey]) : null;
-                    const ownedByNested = activeTo === undefined && isOwnedByNestedItem(item.to);
-                    return (
-                      <li key={item.label}>
-                        <NavLink
-                          to={item.to}
-                          // The bench's way back needs to know where the user
-                          // came from (#4343); no other entry carries state.
-                          state={
-                            item.to === '/bench'
-                              ? { from: `${location.pathname}${location.search}` }
-                              : undefined
-                          }
-                          end={item.end}
-                          aria-current={ownedByNested ? false : 'page'}
-                          onClick={onNavigate}
-                          className={({ isActive }) =>
-                            (activeTo === undefined ? isActive && !ownedByNested : activeTo === item.to)
-                              ? 'shell-nav__link shell-nav__link--active'
-                              : 'shell-nav__link'
-                          }
-                        >
-                          <span className="shell-nav__link-label" title={item.label}>
-                            {item.label}
-                          </span>
-                          {countText !== null ? (
-                            <span className="shell-nav__link-count mono-text">{countText}</span>
-                          ) : null}
-                        </NavLink>
-                      </li>
-                    );
-                  })
-                : group.kind === 'restricted'
-                  ? group.items.map((item) => renderDisabledItem(item.label, group.reason, true))
+        {pinsAfter === -1 ? pinsSection : null}
+        {groups.map((group, index) => (
+          <Fragment key={group.label}>
+            <section
+              className={
+                group.kind === 'live' && group.headless
+                  ? 'shell-nav__group shell-nav__group--top'
+                  : 'shell-nav__group'
+              }
+            >
+              {group.kind === 'live' && group.headless ? null : (
+                <p className="shell-nav__label">
+                  <span className="shell-nav__label-text">{group.label}</span>
+                </p>
+              )}
+              <ul className="shell-nav__list">
+                {group.kind === 'live'
+                  ? group.items.map((entry) =>
+                      isNavParent(entry) ? renderParent(entry) : renderLeaf(entry)
+                    )
                   : group.items.map((item) => renderDisabledItem(item.label, item.reason, false))}
-            </ul>
-          </section>
+              </ul>
+            </section>
+            {index === pinsAfter ? pinsSection : null}
+          </Fragment>
         ))}
       </nav>
       <button
@@ -813,11 +1041,10 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
     [isAdmin, demoMode, permissions, role, omsRouting, copy],
   );
 
-  const closeDrawer = useCallback((): void => {
-    drawerRef.current?.close();
-  }, []);
+  // Matches --drawer-out on .shell-drawer.
+  const { close: closeDrawer, onCancel: onDrawerCancel } = useAnimatedDialogClose(drawerRef, 200);
 
-  const drawerBackdrop = useBackdropDismiss();
+  const drawerBackdrop = useBackdropDismiss(closeDrawer);
 
   const openDrawer = useCallback((): void => {
     drawerRef.current?.showModal();
@@ -879,6 +1106,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
           aria-label={copy.shell.mobileNavigation}
           onPointerDown={drawerBackdrop.onPointerDown}
           onClick={drawerBackdrop.onClick}
+          onCancel={onDrawerCancel}
         >
           <div className="shell-drawer__inner">
             <div className="shell-drawer__header">

@@ -44,6 +44,7 @@ function buildQuery(
   const params = new URLSearchParams();
   if (filters?.search) params.set('search', filters.search);
   if (filters?.lastSourceConnectionId) params.set('lastSourceConnectionId', filters.lastSourceConnectionId);
+  if (filters?.firstOrderFrom) params.set('firstOrderFrom', filters.firstOrderFrom);
   if (pagination?.limit !== undefined) params.set('limit', String(pagination.limit));
   if (pagination?.offset !== undefined) params.set('offset', String(pagination.offset));
   if (options?.withTotal === false) params.set('withTotal', 'false');

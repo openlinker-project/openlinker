@@ -68,6 +68,7 @@ import savedViews from './saved-views.json';
 import settings from './settings.json';
 import shipments from './shipments.json';
 import shopify from './shopify.json';
+import start from './start.json';
 import syncJobs from './sync-jobs.json';
 import ui from './ui.json';
 import users from './users.json';
@@ -128,6 +129,7 @@ const polish: PolishCopy<Messages> = {
   settings,
   shipments,
   shopify,
+  start,
   'sync-jobs': syncJobs,
   ui,
   users,
