@@ -265,6 +265,20 @@
       },
       "title": "Sales documents per sales channel",
       "why": "Rules per delivery country and sales channel, a last row for orders no rule matches, and a check of what each order gets."
+    },
+    "sidebar-and-start": {
+      "stops": {
+        "0": {
+          "body": "Pages sit in groups: Orders, Catalog, Warehouse & shipping, Connections and more. Hover an entry and click the star to pin it at the top.",
+          "title": "Menu by area"
+        },
+        "1": {
+          "body": "Today's orders run from New to Delivered, and each number opens the orders behind it. Below, Start lists only what is broken: a connection that stopped or background jobs that did not pass, with the reason on hover. Help links to the guides.",
+          "title": "Start page"
+        }
+      },
+      "title": "New menu and Start page",
+      "why": "The menu is grouped by area and you can pin the pages you use most. After you sign in you land on Start, which shows today's orders and anything that has stopped working."
     }
   },
   "steps": {

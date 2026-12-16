@@ -1,3 +1,4 @@
+import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
 import type { CustomerFilters, CustomerPagination } from './customers.types';
 
 export const customersQueryKeys = {
@@ -15,3 +16,15 @@ export const customersQueryKeys = {
   count: (filters?: CustomerFilters) => ['customers', 'count', filters ?? {}] as const,
   detail: (id: string) => ['customers', 'detail', id] as const,
 };
+
+/**
+ * True for a read the customers list makes when it opens unfiltered: the first
+ * page of `rows`, or the `count`, with no search or source filter (#4577).
+ * See `isUnfilteredOrdersListLoad`.
+ */
+export function isUnfilteredCustomersListLoad(queryKey: readonly unknown[]): boolean {
+  const [resource, read, filters, pagination] = queryKey;
+  if (resource !== customersQueryKeys.all[0]) return false;
+  if (read !== 'rows' && read !== 'count') return false;
+  return isFirstPage(pagination) && hasNoFilter(filters);
+}

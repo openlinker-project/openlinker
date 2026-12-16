@@ -1,3 +1,4 @@
+import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
 import { CATEGORY_PARAMETERS_SCHEMA_VERSION } from './listings.types';
 import type { ListingsFilters, ListingsPagination } from './listings.types';
 
@@ -151,4 +152,20 @@ export function listingCountFilters(filters: ListingsFilters): ListingsFilters {
   const countFilters: ListingsFilters = { ...filters, includeLifecycleCounts: true };
   delete countFilters.lifecycle;
   return countFilters;
+}
+
+/**
+ * True for a read the listings list makes when it opens unfiltered: the first
+ * page of `rows`, or the `count`, with no search, channel or "needs a look"
+ * filter (#4577). See `isUnfilteredOrdersListLoad`.
+ *
+ * The lifecycle tab is ignored: the page always has one selected (Active by
+ * default), and the sidebar total counts every tab. `includeLifecycleCounts`
+ * is ignored because the count key always forces it on.
+ */
+export function isUnfilteredListingsListLoad(queryKey: readonly unknown[]): boolean {
+  const [resource, read, filters, pagination] = queryKey;
+  if (resource !== listingsQueryKeys.all[0]) return false;
+  if (read !== 'rows' && read !== 'count') return false;
+  return isFirstPage(pagination) && hasNoFilter(filters, ['lifecycle', 'includeLifecycleCounts']);
 }

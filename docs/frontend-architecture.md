@@ -954,6 +954,8 @@ An `error` carries a `reason`. `read-failed` is a failed connection read, shown 
 
 Which platform pairs may be mapped is a **front-end-only allowlist** (`features/mappings/supported-source-platforms.ts`, `SUPPORTED_SOURCE_PLATFORMS = ['allegro', 'erli']`). This is deliberate: the mapping API stays open on capability so an operator can add mappings for an unlisted pair via the API in an emergency (as done for presta -> erli). Do not promote it to a server-side guard without an explicit decision.
 
+A carrier account (`ShippingProviderManager` enabled) is never paired with a marketplace, so it resolves to `no-source`. For it the page shows no pairing strip and no "no marketplace is paired" copy: only `CarrierMappingsNotice`, which points to the sales channels where its delivery methods are assigned (#4580).
+
 ### UI Library Policy
 
 No **styled** external UI library (no shadcn/ui, MUI, Mantine, Chakra, Ant Design). Visual opinions are ours — every pixel is vanilla CSS against the tokens in `apps/web/src/index.css`.

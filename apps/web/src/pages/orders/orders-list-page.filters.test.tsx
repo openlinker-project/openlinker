@@ -18,6 +18,11 @@ import type { Connection } from '../../features/connections';
 import type { OrderFilters, OrderRecord, PaginatedOrders } from '../../features/orders/api/orders.types';
 import { OrdersListPage } from './orders-list-page';
 
+/** The orders list's Order cell is a products-menu trigger named after the order. */
+const orderRowName = (ref: string): string => `Products and order ID ${ref}`;
+const findOrderRow = (ref: string): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: orderRowName(ref) });
+
 vi.mock('../../features/demo', () => ({ captureDemoEvent: vi.fn() }));
 
 const connection: Connection = {
@@ -98,7 +103,7 @@ describe('OrdersListPage filter bar', () => {
   it('should open the Filters side panel with its sections when the toggle is pressed', async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     const toggle = screen.getByTestId('orders-filter-toggle');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog', { name: 'All filters' })).not.toBeInTheDocument();
@@ -116,7 +121,7 @@ describe('OrdersListPage filter bar', () => {
   it('should show a chip per active filter and remove only that filter when its × is pressed', async () => {
     const user = userEvent.setup();
     const { list } = setup('/orders?sourceConnectionId=conn_allegro_1&fulfillmentState=not-shipped&offset=20');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     const chips = screen.getByRole('group', { name: 'Active filters' });
     expect(within(chips).getByText('Allegro Store')).toBeInTheDocument();
 
@@ -134,7 +139,7 @@ describe('OrdersListPage filter bar', () => {
   it('should clear every filter in one go when Clear all is pressed', async () => {
     const user = userEvent.setup();
     const { list } = setup('/orders?sourceConnectionId=conn_allegro_1&invoicing=blocked&tag=t1&due=breaching');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     await user.click(
       within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', {
@@ -155,7 +160,7 @@ describe('OrdersListPage filter bar', () => {
   it('should send hasBuyerNote=true to the server from the buyer-note check in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     expect(lastFilters(list).hasBuyerNote).toBeUndefined();
 
     await user.click(screen.getByTestId('orders-filter-toggle'));
@@ -169,7 +174,7 @@ describe('OrdersListPage filter bar', () => {
   it('should read hasBuyerNote from the URL so the filter survives a reload', async () => {
     const user = userEvent.setup();
     const { list } = setup('/orders?hasBuyerNote=true');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     expect(lastFilters(list).hasBuyerNote).toBe(true);
     await user.click(screen.getByTestId('orders-filter-toggle'));
@@ -188,7 +193,7 @@ describe('OrdersListPage filter bar', () => {
       route: '/orders',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     expect((await screen.findAllByTestId('order-buyer-note-hint')).length).toBeGreaterThan(0);
   });
@@ -196,7 +201,7 @@ describe('OrdersListPage filter bar', () => {
   it('should send hidden=true and not by default when "Hidden orders" is checked in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     expect(lastFilters(list).hidden).toBeUndefined();
     await user.click(screen.getByTestId('orders-filter-toggle'));
 
@@ -209,7 +214,7 @@ describe('OrdersListPage filter bar', () => {
 
   it('should read hidden from the URL so the filter survives a reload', async () => {
     const { list } = setup('/orders?hidden=true');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     expect(lastFilters(list).hidden).toBe(true);
   });
@@ -229,7 +234,7 @@ describe('OrdersListPage filter bar', () => {
       route: '/orders?hidden=true',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     // The badge lives in the status details (#4562), one popover per row.
     const user = userEvent.setup();
@@ -253,7 +258,7 @@ describe('OrdersListPage filter bar', () => {
         route: '/orders?hidden=true',
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
-      await screen.findByText('ALG-1');
+      await findOrderRow('ALG-1');
 
       // The mobile card shares the status popover with the table (#4562).
       const user = userEvent.setup();
@@ -267,7 +272,7 @@ describe('OrdersListPage filter bar', () => {
   it('should send packed=false when "Not packed yet" is chosen in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(screen.getByTestId('orders-filter-toggle'));
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Packing' }), 'false');
@@ -280,7 +285,7 @@ describe('OrdersListPage filter bar', () => {
   it('should filter by SLA when a Ship-by segment is chosen in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(screen.getByTestId('orders-filter-toggle'));
 
     await user.click(screen.getByRole('radio', { name: 'Overdue' }));
@@ -292,14 +297,14 @@ describe('OrdersListPage filter bar', () => {
 
   it('should focus the search box when "/" is pressed outside a field', async () => {
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     fireEvent.keyDown(document.body, { key: '/' });
     expect(screen.getByRole('searchbox', { name: 'Search orders' })).toHaveFocus();
   });
 
   it('should open the panel when "F" is pressed and ignore it while typing in search', async () => {
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     const search = screen.getByRole('searchbox', { name: 'Search orders' });
     fireEvent.keyDown(search, { key: 'f' });
@@ -309,13 +314,25 @@ describe('OrdersListPage filter bar', () => {
     expect(await screen.findByRole('dialog', { name: 'All filters' })).toBeInTheDocument();
   });
 
-  it('should keep the header actions on one row inside a button group', async () => {
-    setup();
-    await screen.findByText('ALG-1');
-    const refresh = screen.getByRole('button', { name: /^Refresh/ });
-    const group = refresh.closest('.button-group');
+  it('should keep Export and Sync now on one row inside a button group, with no Refresh', async () => {
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([order])) },
+      connections: {
+        list: vi
+          .fn()
+          .mockResolvedValue([{ ...connection, enabledCapabilities: ['OrderSource'] }]),
+      },
+    });
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: mockApi,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await findOrderRow('ALG-1');
+    const sync = await screen.findByTestId('orders-sync-now');
+    const group = sync.closest('.button-group');
     expect(group).not.toBeNull();
     expect(within(group as HTMLElement).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull();
   });
 
   it('should render no row checkboxes when the viewer cannot write orders (U5)', async () => {
@@ -329,7 +346,7 @@ describe('OrdersListPage filter bar', () => {
         permissions: ['orders:read'],
       }),
     );
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     expect(screen.queryByRole('checkbox', { name: 'Select ol_order_1' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Select all visible orders' })).not.toBeInTheDocument();
   });
@@ -337,7 +354,7 @@ describe('OrdersListPage filter bar', () => {
   it('should offer row checkboxes and an Export N bulk action when the user can write and export', async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_order_1' }));
     expect(screen.getByRole('button', { name: 'Export 1' })).toBeInTheDocument();
   });
@@ -347,7 +364,7 @@ describe('OrdersListPage filter bar', () => {
     try {
       const user = userEvent.setup();
       setup();
-      await screen.findAllByText('ALG-1');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-1') });
       await user.click(screen.getByTestId('orders-filter-toggle'));
       const sheet = await screen.findByRole('dialog', { name: 'All filters' });
       expect(within(sheet).getByText('Source & dates')).toBeInTheDocument();

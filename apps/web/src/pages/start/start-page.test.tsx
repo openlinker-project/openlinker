@@ -10,7 +10,6 @@ import {
   renderWithProviders,
   sampleConnection,
 } from '../../test/test-utils';
-import { cumulativeRevenue, localDay, revenueUntil } from './start-page.lib';
 import { StartPage } from './start-page';
 
 type Overrides = Parameters<typeof createMockApiClient>[0];
@@ -39,19 +38,7 @@ function client(overrides: Overrides = {}): ReturnType<typeof createMockApiClien
   return createMockApiClient({
     ...overrides,
     analyticsTrust: { getTrust: vi.fn().mockResolvedValue(quietTrust), ...overrides.analyticsTrust },
-    automations: {
-      listAll: vi.fn().mockResolvedValue({ items: [], droppedCount: 0, envelopeUnreadable: false }),
-      ...overrides.automations,
-    },
     customers: { count: vi.fn().mockResolvedValue({ total: 3 }), ...overrides.customers },
-    listings: {
-      count: vi.fn().mockResolvedValue({
-        total: 12,
-        lifecycleCounts: { Active: 12, Invalid: 0, Draft: 0, Ended: 0, Unsynced: 0 },
-      }),
-      ...overrides.listings,
-    },
-    products: { count: vi.fn().mockResolvedValue({ total: 40 }), ...overrides.products },
   } as Overrides);
 }
 
@@ -73,7 +60,14 @@ function busyOverrides(): Overrides {
         { ...sampleConnection, id: 'conn-1', name: 'Sklep główny', platformType: 'allegro', status: 'needs_reauth' },
       ]),
     },
-    syncJobs: { list: vi.fn().mockResolvedValue({ items: [], total: 3, limit: 1, offset: 0 }) },
+    syncJobs: {
+      list: vi.fn().mockResolvedValue({
+        items: [{ id: 'job-1', status: 'dead', lastError: 'Shoper rate limit (429)', updatedAt: new Date().toISOString() }],
+        total: 3,
+        limit: 1,
+        offset: 0,
+      }),
+    },
   } as Overrides;
 }
 
@@ -99,17 +93,21 @@ describe('StartPage', () => {
     expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /did not reach the shop/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Sign in again/ })).not.toBeInTheDocument();
-    expect(await screen.findByText('All passed')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: '40 products' })).toHaveAttribute('href', '/products');
+    // Nothing broken: the connections card is not there at all, and nothing says "Working".
+    expect(screen.queryByRole('link', { name: 'Connections and sync' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Working')).not.toBeInTheDocument();
+    for (const gone of ['Sales', 'Catalogue and offers', 'Automations']) {
+      expect(screen.queryByRole('link', { name: gone })).not.toBeInTheDocument();
+    }
   });
 
-  it('should list every live connection, with the trust read adding times only where it has them', async () => {
+  it('should list only broken connections, each with a cross that explains it', async () => {
     const list = vi.fn().mockResolvedValue([
-      { ...sampleConnection, id: 'conn-1', name: 'Sklep główny', platformType: 'allegro' },
+      { ...sampleConnection, id: 'conn-1', name: 'Sklep główny', platformType: 'allegro', status: 'needs_reauth', enabledCapabilities: ['OrderSource'] },
       { ...sampleConnection, id: 'conn-2', name: 'Magazyn', platformType: 'prestashop' },
       { ...sampleConnection, id: 'conn-3', name: 'Kurier', platformType: 'inpost', status: 'disabled' },
       { ...sampleConnection, id: 'conn-4', name: 'Stary sklep', platformType: 'prestashop', status: 'archived' },
-      { ...sampleConnection, id: 'conn-5', name: 'Sklep Erli', platformType: 'erli', status: 'error' },
+      { ...sampleConnection, id: 'conn-5', name: 'Sklep Erli', platformType: 'erli', status: 'error', enabledCapabilities: [] },
     ]);
     renderWithProviders(<StartPage />, {
       apiClient: client({ connections: { list } } as Overrides),
@@ -118,83 +116,90 @@ describe('StartPage', () => {
 
     const tile = (await screen.findByRole('link', { name: 'Connections and sync' })).closest('section');
     if (!tile) throw new Error('connections tile missing');
-    const row = async (name: string): Promise<HTMLElement> => {
-      const el = (await within(tile).findByText(name)).closest('li');
-      if (!el) throw new Error(`${name} row missing`);
-      return el;
-    };
-    expect(within(await row('Sklep główny')).getByText(/^Orders /)).toBeInTheDocument();
-    expect(within(await row('Magazyn')).getByText('Working')).toBeInTheDocument();
-    expect(within(await row('Kurier')).getByText('Turned off')).toBeInTheDocument();
-    expect(within(tile).queryByText('Stary sklep')).not.toBeInTheDocument();
-    expect(within(await row('Sklep Erli')).getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/connections/conn-5');
-    expect(await screen.findByText(/, as of .+\. 1 thing to do, 1 urgent\./)).toBeInTheDocument();
+    for (const healthy of ['Magazyn', 'Kurier', 'Stary sklep']) expect(within(tile).queryByText(healthy)).not.toBeInTheDocument();
+    // No dead jobs: no background-jobs row either.
+    expect(within(tile).queryByText('Background jobs')).not.toBeInTheDocument();
+    expect(within(tile).getAllByRole('link', { name: 'Sign in again' }).map((l) => l.getAttribute('href'))).toEqual([
+      '/connections/conn-1',
+      '/connections/conn-5',
+    ]);
+
+    await userEvent.hover(within(tile).getByRole('button', { name: 'Not working: Sklep główny: needs signing in' }));
+    expect(await screen.findByText('The platform rejects the sign-in details')).toBeInTheDocument();
+    expect(screen.getByText('New orders from Sklep główny are not coming in')).toBeInTheDocument();
+    // The trust read has an import time for conn-1, so the last order is named.
+    expect(screen.getByText('Last order')).toBeInTheDocument();
+
+    expect(within(tile).getByRole('button', { name: 'Not working: Sklep Erli: connection error' })).toBeInTheDocument();
+    expect(await screen.findByText(/, as of .+\. 2 things to do, 2 urgent\./)).toBeInTheDocument();
   });
 
-  it('should label an empty sales figure with the reporting currency', async () => {
+  it('should show the background-jobs row with its latest error only when jobs died', async () => {
+    renderWithProviders(<StartPage />, { apiClient: client(busyOverrides()), sessionAdapter: createAuthenticatedSessionAdapter() });
+
+    const check = await screen.findByRole('link', { name: 'Check 3' });
+    await userEvent.hover(screen.getByRole('button', { name: 'Not working: 3 background jobs did not pass' }));
+    expect(await screen.findByText('Shoper rate limit (429)')).toBeInTheDocument();
+    expect(check).toHaveAttribute('href', '/jobs-logs?status=dead');
+  });
+
+  it('should show a retry in the connections card when its read fails', async () => {
     renderWithProviders(<StartPage />, {
-      apiClient: client({
-        analyticsSettings: {
-          getSettings: vi.fn().mockResolvedValue({
-            displayCurrency: 'PLN',
-            displayCurrencySource: 'default',
-            rateBasis: 'current',
-            includeBackfilledTaxRatesInNetSales: false,
-            netGrossBasis: 'gross',
-            trackMargin: true,
-            updatedAt: null,
-            updatedByUserId: null,
-          }),
-        },
-      } as Overrides),
+      apiClient: client({ connections: { list: vi.fn().mockRejectedValue(new ApiError('boom', 500, null)) } } as Overrides),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const sales = (await screen.findByRole('link', { name: 'Sales' })).closest('section');
-    if (!sales) throw new Error('sales tile missing');
-    expect(await within(sales).findByText(/^PLN\s?0\.00$/)).toBeInTheDocument();
+    const tile = (await screen.findByRole('link', { name: 'Connections and sync' })).closest('section');
+    if (!tile) throw new Error('connections tile missing');
+    expect(await within(tile).findByText('Could not load this.')).toBeInTheDocument();
+    expect(within(tile).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('should show a retry instead of a zero when a tile read fails, and recover on retry', async () => {
-    const count = vi
+  it('should show three guides from the Help page and link to all of help', async () => {
+    renderWithProviders(<StartPage />, { apiClient: client(), sessionAdapter: createAuthenticatedSessionAdapter() });
+
+    const help = (await screen.findByRole('link', { name: 'Help' })).closest('section');
+    if (!help) throw new Error('help card missing');
+    expect(within(help).getByRole('link', { name: 'All help' })).toHaveAttribute('href', '/help');
+    expect(within(help).getAllByRole('article')).toHaveLength(3);
+    expect(within(help).getAllByRole('button', { name: 'Open the guide' })).toHaveLength(3);
+  });
+
+  it('should recover on retry and keep focus in the card', async () => {
+    const pipelineSummary = vi
       .fn()
       .mockRejectedValueOnce(new ApiError('boom', 500, null))
-      .mockResolvedValue({ total: 40 });
+      .mockResolvedValue({ new: 1, toPack: 0, packed: 0, shipped: 0, delivered: 0, failed: 0, dueToday: 0 });
     renderWithProviders(<StartPage />, {
-      apiClient: client({ products: { count } } as Overrides),
+      apiClient: client({ orders: { pipelineSummary } } as Overrides),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const catalog = (await screen.findByRole('link', { name: 'Catalogue and offers' })).closest('section');
-    if (!catalog) throw new Error('catalogue tile missing');
-    expect(await within(catalog).findByText('Could not load this.')).toBeInTheDocument();
-    expect(within(catalog).queryByText(/^0/)).not.toBeInTheDocument();
-
-    await userEvent.click(within(catalog).getByRole('button', { name: 'Try again' }));
-    // The retry button unmounts; focus stays in the tile on its heading link.
-    expect(within(catalog).getByRole('link', { name: 'Catalogue and offers' })).toHaveFocus();
-    expect(await within(catalog).findByRole('link', { name: '40 products' })).toBeInTheDocument();
+    const orders = (await screen.findByRole('link', { name: "Today's orders" })).closest('section');
+    if (!orders) throw new Error('orders tile missing');
+    await userEvent.click(await within(orders).findByRole('button', { name: 'Try again' }));
+    // The retry button unmounts; focus stays in the card on its heading link.
+    expect(within(orders).getByRole('link', { name: "Today's orders" })).toHaveFocus();
+    expect(await within(orders).findByText(/1 order by/)).toBeInTheDocument();
   });
 
   it('should show a 403 as a fact about the role, with no retry', async () => {
     renderWithProviders(<StartPage />, {
-      apiClient: client({ products: { count: vi.fn().mockRejectedValue(new ApiError('no', 403, null)) } } as Overrides),
+      apiClient: client({ orders: { pipelineSummary: vi.fn().mockRejectedValue(new ApiError('no', 403, null)) } } as Overrides),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const catalog = (await screen.findByRole('link', { name: 'Catalogue and offers' })).closest('section');
-    if (!catalog) throw new Error('catalogue tile missing');
-    expect(await within(catalog).findByText('Your role cannot see this.')).toBeInTheDocument();
-    expect(within(catalog).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    const orders = (await screen.findByRole('link', { name: "Today's orders" })).closest('section');
+    if (!orders) throw new Error('orders tile missing');
+    expect(await within(orders).findByText('Your role cannot see this.')).toBeInTheDocument();
+    expect(within(orders).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('should show a retry and no zero when the orders read fails, and keep the summary to the date', async () => {
-    renderWithProviders(<StartPage />, {
-      apiClient: client({
-        orders: { pipelineSummary: vi.fn().mockRejectedValue(new ApiError('boom', 500, null)) },
-      } as Overrides),
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
+    const apiClient = client({
+      orders: { pipelineSummary: vi.fn().mockRejectedValue(new ApiError('boom', 500, null)) },
+    } as Overrides);
+    renderWithProviders(<StartPage />, { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() });
 
     const orders = (await screen.findByRole('link', { name: "Today's orders" })).closest('section');
     if (!orders) throw new Error('orders tile missing');
@@ -203,8 +208,9 @@ describe('StartPage', () => {
     expect(within(orders).queryByText(/^0$/)).not.toBeInTheDocument();
     expect(within(orders).queryByText(/orders? by/)).not.toBeInTheDocument();
     // Every other read answered, but "nothing is waiting" from a failed read would be false.
-    await screen.findByText('All passed');
-    expect(screen.queryByText(/Nothing is waiting|to do/)).not.toBeInTheDocument();
+    await waitFor(() => expect(apiClient.syncJobs.list).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByText(/Nothing is waiting|\d+ things? to do/)).not.toBeInTheDocument();
   });
 
   it('should show a skeleton while the orders read is loading', async () => {
@@ -251,7 +257,6 @@ describe('StartPage', () => {
       from: '2026-12-14T00:00:00.000Z',
       to: '2026-12-15T00:00:00.000Z',
     });
-    const salesCalls = vi.mocked(apiClient.analytics.getSales).mock.calls.length;
     const jobsCalls = vi.mocked(apiClient.syncJobs.list).mock.calls.length;
 
     // Same day, one tick later: the counts are read again and the "by" time is the time of that read.
@@ -263,7 +268,6 @@ describe('StartPage', () => {
       from: '2026-12-14T00:00:00.000Z',
       to: '2026-12-15T00:00:00.000Z',
     });
-    expect(vi.mocked(apiClient.analytics.getSales).mock.calls.length).toBeGreaterThan(salesCalls);
     expect(vi.mocked(apiClient.syncJobs.list).mock.calls.length).toBeGreaterThan(jobsCalls);
     await waitFor(() => expect(screen.getByText(/92 orders by/).textContent).not.toBe(before));
 
@@ -276,24 +280,30 @@ describe('StartPage', () => {
         to: '2026-12-16T00:00:00.000Z',
       }),
     );
-    expect(apiClient.analytics.getSales).toHaveBeenCalledWith(expect.objectContaining({ from: '2026-12-15', to: '2026-12-15' }));
   });
 
-  it('should replace the page with the first steps on a new install', async () => {
+  it('should put the four first steps above the orders on a new install', async () => {
     renderWithProviders(<StartPage />, {
       apiClient: client({ connections: { list: vi.fn().mockResolvedValue([]) } } as Overrides),
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByRole('heading', { name: 'First steps' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Choose a shop' })).toHaveAttribute('href', '/adapters');
+    expect(await screen.findByRole('heading', { name: 'Not sure where to start?' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').filter((li) => li.classList.contains('start-step'))).toHaveLength(4);
+    expect(screen.getByRole('link', { name: 'Connect a shop' })).toHaveAttribute('href', '/adapters');
+    expect(screen.getByRole('link', { name: 'Connect a shop' })).toHaveClass('button--primary');
+    expect(screen.getByRole('link', { name: 'Add a carrier' })).toHaveClass('button--secondary');
     expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/settings/sales-documents');
+    expect(screen.queryByText('Create an account')).not.toBeInTheDocument();
     expect(screen.getByText(/4 steps left before the first order/)).toBeInTheDocument();
-    expect(screen.queryByText("Today's orders")).not.toBeInTheDocument();
+    // The rest of Start still renders below; nothing is broken, so no connections card.
+    expect(await screen.findByRole('link', { name: "Today's orders" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Connections and sync' })).not.toBeInTheDocument();
   });
 
-  it('should hide the automations tile and write buttons from a viewer', async () => {
-    const viewerPermissions = PermissionValues.filter((p) => p.endsWith(':read') && p !== 'automations:read');
+  it('should hide write buttons from a viewer', async () => {
+    const viewerPermissions = PermissionValues.filter((p) => p.endsWith(':read'));
     renderWithProviders(<StartPage />, {
       apiClient: client(busyOverrides()),
       sessionAdapter: createAuthenticatedSessionAdapter({
@@ -307,7 +317,6 @@ describe('StartPage', () => {
 
     expect(await screen.findByRole('link', { name: '2 did not reach the shop' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Needs signing in')).toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: 'Automations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Pack \d/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in again' })).not.toBeInTheDocument();
   });
@@ -331,18 +340,15 @@ describe('StartPage in Europe/Warsaw', () => {
     const apiClient = client();
     renderWithProviders(<StartPage />, { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() });
     await waitFor(() => expect(apiClient.orders.pipelineSummary).toHaveBeenCalled());
-    await waitFor(() => expect(apiClient.analytics.getSales).toHaveBeenCalledTimes(2));
     return apiClient;
   }
 
-  it('should send the local day, not the UTC day, to the pipeline and sales reads', async () => {
+  it('should send the local day, not the UTC day, to the pipeline read', async () => {
     const apiClient = await windowsAt('2026-12-14T09:00:00Z');
     expect(apiClient.orders.pipelineSummary).toHaveBeenCalledWith({
       from: '2026-12-13T23:00:00.000Z',
       to: '2026-12-14T23:00:00.000Z',
     });
-    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-12-13', to: '2026-12-14', granularity: 'hour' });
-    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-12-06', to: '2026-12-07', granularity: 'hour' });
   });
 
   it('should send a 23-hour window on the spring clock change', async () => {
@@ -351,39 +357,5 @@ describe('StartPage in Europe/Warsaw', () => {
       from: '2026-03-28T23:00:00.000Z',
       to: '2026-03-29T22:00:00.000Z',
     });
-    expect(apiClient.analytics.getSales).toHaveBeenCalledWith({ from: '2026-03-28', to: '2026-03-29', granularity: 'hour' });
-    expect(cumulativeRevenue([], localDay(new Date())).hours).toBe(23);
-  });
-});
-
-describe('revenueUntil', () => {
-  it('should prorate the hour that holds the cut-off, so last week does not get the rest of that hour', () => {
-    const day = localDay(new Date(2026, 11, 7, 12));
-    const hour = (h: number): string => new Date(day.start.getTime() + h * 3_600_000).toISOString();
-    const trend = [
-      { hour: hour(1), revenue: 100, orderCount: 1 },
-      { hour: hour(13), revenue: 120, orderCount: 1 },
-      { hour: hour(14), revenue: 500, orderCount: 1 },
-    ];
-    expect(revenueUntil(trend, day, new Date(day.start.getTime() + 13.25 * 3_600_000))).toBeCloseTo(130);
-    expect(revenueUntil(trend, day, day.end)).toBe(720);
-  });
-});
-
-describe('cumulativeRevenue', () => {
-  it('should sum UTC-hour buckets into the local day and stop at the given moment', () => {
-    const day = localDay(new Date(2026, 11, 14, 15, 30));
-    const hour = (h: number): string => new Date(day.start.getTime() + h * 3_600_000).toISOString();
-    const trend = [
-      { hour: new Date(day.start.getTime() - 3_600_000).toISOString(), revenue: 999, orderCount: 1 },
-      { hour: hour(1), revenue: 100, orderCount: 1 },
-      { hour: hour(3), revenue: 50, orderCount: 1 },
-      { hour: hour(16), revenue: 70, orderCount: 1 },
-    ];
-    const series = cumulativeRevenue(trend, day, new Date(day.start.getTime() + 15.5 * 3_600_000));
-    expect(series.points).toHaveLength(16);
-    expect(series.points[0]).toBe(0);
-    expect(series.points[1]).toBe(100);
-    expect(series.points[15]).toBe(150);
   });
 });

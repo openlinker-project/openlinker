@@ -205,7 +205,7 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
       'narrowed the destination fan-out in an ATTENTION-WORTHY way, false keeps only the rest, ' +
       'omitted does not filter. Attention-worthy EXCLUDES "routed-to-no-destination" (a working ' +
       'router deciding an order goes nowhere is a decision, not a fault) and ' +
-      '"no-destination-configured" (#3959, a shop with nothing to copy its orders to), so true ' +
+      '"no-destination-configured" (#3959, a source with nothing to copy its orders to), so true ' +
       'does not return those and false does. Same subset the destinationRoutingBlocked count ' +
       'reports, so the two always agree. An INDEPENDENT axis that composes with `health`: such ' +
       'an order is usually also needs_attention, so folding them would hide one behind the other.',

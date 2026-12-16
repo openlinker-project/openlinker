@@ -155,19 +155,12 @@ export function OrderIdentityCell({
   thumbnailSize = 'sm',
   thumbnailBadge,
 }: OrderIdentityCellProps): ReactElement {
-  const giftCopy = useMessages('gifts');
-  const bundleCopy = useMessages('bundles');
   const copy = useMessages('orders').identityCell;
   const plural = usePlural();
-  const tagsCopy = useMessages('orders').orderTags;
   if (!orderId) return <EmptyValue />;
 
-  // Trim what is RENDERED, not just what is tested: a padded order number would
-  // otherwise reach the DOM and the `title` verbatim, and accessible-name
-  // normalisation hides that from a `getByRole` assertion.
-  const trimmedNumber = orderNumber?.trim() || null;
+  const { trimmedNumber, displayName, copyLabel, copiedLabel } = orderRefLabels(orderId, orderNumber, copy);
   const itemName = firstItemName?.trim() || null;
-  const displayName = trimmedNumber ? formatOrderRef(trimmedNumber) : shortenId(orderId);
   const totalItems = typeof itemCount === 'number' && itemCount > 0 ? itemCount : 0;
   // `+N` counts what is NOT shown, so a single-item order renders no chip at
   // all — it must never read as though something is hidden.
@@ -175,22 +168,6 @@ export function OrderIdentityCell({
   // `+4` alone leaves an operator (and a screen reader) to guess what is being
   // counted — lines, not units — so the chip states both facts on hover.
   const moreCountTitle = plural(moreCount, copy.moreLineItems, { total: totalItems });
-  const hiddenTagNames = (tags ?? []).slice(TAGS_LINE_MAX_VISIBLE).map((tag) => tag.name);
-  const moreTagsText = plural(hiddenTagNames.length, tagsCopy.moreTags, {
-    names: hiddenTagNames.join(', '),
-  });
-  // Copy writes the INTERNAL id, so the button must say so. Naming it after the
-  // order number (as this cell first did) made it assert one identifier while
-  // delivering another — an operator pasting into a marketplace search would get
-  // an `ol_order_…` string the marketplace never issued. The row is still named,
-  // so a button list distinguishes rows: reading out a bare 41-character id per
-  // row is not an accessible name either.
-  const copyLabel = trimmedNumber
-    ? interpolate(copy.copyForNumber, { number: trimmedNumber })
-    : interpolate(copy.copyForId, { id: displayName });
-  const copiedLabel = trimmedNumber
-    ? interpolate(copy.copiedForNumber, { number: trimmedNumber })
-    : interpolate(copy.copiedForId, { id: displayName });
   const classes = ['order-cell', className].filter(Boolean).join(' ');
 
   return (
@@ -224,12 +201,7 @@ export function OrderIdentityCell({
             onNavigate={onNavigate}
           />
         </span>
-        {hasBundle || hasGift ? (
-          <span className="orders-marks-line">
-            {hasBundle ? <MarkChip kind="bundle" text={bundleCopy.order.bundleMark} label={giftCopy.filter.bundleRowIcon} hint={bundleCopy.order.bundleTooltip} testId={`orders-bundle-row-icon-${orderId}`} /> : null}
-            {hasGift ? <MarkChip kind="gift" text={bundleCopy.order.giftMark} label={giftCopy.filter.rowIcon} testId={`orders-gift-row-icon-${orderId}`} /> : null}
-          </span>
-        ) : null}
+        <OrderCellMarks orderId={orderId} hasGift={hasGift} hasBundle={hasBundle} />
         {itemName ? (
           <span className="orders-items-line">
             <span className="text-muted orders-cell-sub orders-items-preview" title={itemName}>
@@ -249,30 +221,101 @@ export function OrderIdentityCell({
              since there is no count worth stating. */
           <span className="text-muted orders-cell-sub">{plural(totalItems, copy.lineItems)}</span>
         ) : null}
-        {tags && tags.length > 0 ? (
-          <span className="orders-tags-line">
-            {tags.slice(0, TAGS_LINE_MAX_VISIBLE).map((tag) => (
-              <OrderTagChip key={tag.id} tag={tag} small />
-            ))}
-            {tags.length > TAGS_LINE_MAX_VISIBLE ? (
-              /* The hidden names ride on `title` for a pointer and on sr-only
-                 text for a screen reader — `aria-label` on a bare `<span>` is
-                 prohibited on the generic role and dropped by some readers. */
-              <span
-                className="orders-more-count"
-                title={moreTagsText}
-              >
-                <span aria-hidden="true">+{tags.length - TAGS_LINE_MAX_VISIBLE}</span>
-                <span className="sr-only">
-                  {moreTagsText}
-                </span>
-              </span>
-            ) : null}
-          </span>
-        ) : null}
+        <OrderCellTags tags={tags} />
       </span>
     </span>
   );
+}
+
+/** The gift and bundle marks line (#3940/#3935), shared with the orders list's products cell. */
+export function OrderCellMarks({
+  orderId,
+  hasGift,
+  hasBundle,
+}: {
+  orderId: string;
+  hasGift: boolean;
+  hasBundle: boolean;
+}): ReactElement | null {
+  const giftCopy = useMessages('gifts');
+  const bundleCopy = useMessages('bundles');
+  if (!hasBundle && !hasGift) return null;
+  return (
+    <span className="orders-marks-line">
+      {hasBundle ? <MarkChip kind="bundle" text={bundleCopy.order.bundleMark} label={giftCopy.filter.bundleRowIcon} hint={bundleCopy.order.bundleTooltip} testId={`orders-bundle-row-icon-${orderId}`} /> : null}
+      {hasGift ? <MarkChip kind="gift" text={bundleCopy.order.giftMark} label={giftCopy.filter.rowIcon} testId={`orders-gift-row-icon-${orderId}`} /> : null}
+    </span>
+  );
+}
+
+/** The tags line (#3532/#3533): max two chips plus "+N", shared with the products cell. */
+export function OrderCellTags({
+  tags,
+}: {
+  tags: readonly Pick<OrderTag, 'id' | 'name' | 'color'>[] | undefined;
+}): ReactElement | null {
+  const plural = usePlural();
+  const tagsCopy = useMessages('orders').orderTags;
+  const hiddenTagNames = (tags ?? []).slice(TAGS_LINE_MAX_VISIBLE).map((tag) => tag.name);
+  const moreTagsText = plural(hiddenTagNames.length, tagsCopy.moreTags, {
+    names: hiddenTagNames.join(', '),
+  });
+  if (!tags || tags.length === 0) return null;
+  return (
+    <span className="orders-tags-line">
+      {tags.slice(0, TAGS_LINE_MAX_VISIBLE).map((tag) => (
+        <OrderTagChip key={tag.id} tag={tag} small />
+      ))}
+      {tags.length > TAGS_LINE_MAX_VISIBLE ? (
+        /* The hidden names ride on `title` for a pointer and on sr-only
+           text for a screen reader — `aria-label` on a bare `<span>` is
+           prohibited on the generic role and dropped by some readers. */
+        <span
+          className="orders-more-count"
+          title={moreTagsText}
+        >
+          <span aria-hidden="true">+{tags.length - TAGS_LINE_MAX_VISIBLE}</span>
+          <span className="sr-only">
+            {moreTagsText}
+          </span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The order reference exactly as this cell renders it, and the Copy button's
+ * words. Exported so the orders list's products menu shows the same
+ * pill without a second copy of the rules.
+ *
+ * Trim what is RENDERED, not just what is tested: a padded order number would
+ * otherwise reach the DOM and the `title` verbatim, and accessible-name
+ * normalisation hides that from a `getByRole` assertion.
+ *
+ * Copy writes the INTERNAL id, so the button must say so. Naming it after the
+ * order number alone made it assert one identifier while delivering another -
+ * an operator pasting into a marketplace search would get an `ol_order_...`
+ * string the marketplace never issued. The row is still named, so a button
+ * list distinguishes rows.
+ */
+export function orderRefLabels(
+  orderId: string,
+  orderNumber: string | null | undefined,
+  copy: { copyForNumber: string; copyForId: string; copiedForNumber: string; copiedForId: string },
+): { trimmedNumber: string | null; displayName: string; copyLabel: string; copiedLabel: string } {
+  const trimmedNumber = orderNumber?.trim() || null;
+  const displayName = trimmedNumber ? formatOrderRef(trimmedNumber) : shortenId(orderId);
+  return {
+    trimmedNumber,
+    displayName,
+    copyLabel: trimmedNumber
+      ? interpolate(copy.copyForNumber, { number: trimmedNumber })
+      : interpolate(copy.copyForId, { id: displayName }),
+    copiedLabel: trimmedNumber
+      ? interpolate(copy.copiedForNumber, { number: trimmedNumber })
+      : interpolate(copy.copiedForId, { id: displayName }),
+  };
 }
 
 /** Longest order number rendered verbatim before it reads as noise. */

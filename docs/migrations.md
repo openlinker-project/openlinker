@@ -265,8 +265,13 @@ node node_modules/.bin/typeorm migration:run \
 
 The `production` image (the one the api runs from) carries everything the
 migrations need. The Dockerfile's `migrate` stage is that image plus this
-command as its `CMD`, so it shares every layer with the api; the demo compose
-and the CD workflows run migrations from it. The command, if you run it in the
+command as its `CMD`, so it shares almost every layer with the api; the demo
+compose and the CD workflows run migrations from it. In that stage the api's
+`migration:run` package script is also pointed at the compiled migrations, so a
+compose file that still runs `pnpm --filter @openlinker/api migration:run` (as a
+`command:` or an `entrypoint:`, written for the old base-stage image) runs the
+same thing. Any other command, such as `migration:show` or `migration:revert`
+through the CLI below, runs as given. The command, if you run it in the
 api image by hand:
 
 ```bash

@@ -329,11 +329,20 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         defaultVisible: true,
         width: '17%',
         align: 'right',
-        // #2538/#2555 - Total, payment, the document line, the dates.
+        // #2538/#2555 - Total (carrying the payment state), the document line, the dates.
         lines: 5,
         parts: [
           { id: 'amount', label: labels.total, sort: 'total', headerLabel: labels.total, render: cells.moneyTotal },
-          { id: 'payment', label: labels.payment, sort: 'payment', headerLabel: labels.payment, render: cells.moneyPayment },
+          // The amount carries the payment state now; the badge stays one switch away
+          // so a stored view that lists this part keeps working.
+          {
+            id: 'payment',
+            label: labels.payment,
+            sort: 'payment',
+            headerLabel: labels.payment,
+            defaultHidden: true,
+            render: cells.moneyPayment,
+          },
           { id: 'document', label: labels.document, render: cells.moneyDocument },
           { id: 'placed', label: labels.placed, sort: 'placedAt', headerLabel: labels.placed, render: cells.moneyPlaced },
           // One date per row - when the buyer placed it; the sync date is one switch away.

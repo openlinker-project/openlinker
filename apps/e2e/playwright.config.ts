@@ -58,6 +58,10 @@
  *   - `orders`       - orders list/detail UI coverage (#2148). Read-only:
  *                      every spec narrows with URL params that cannot match and
  *                      asserts on copy and URL state. `retries: 1`.
+ *   - `ui-cleanup`   - Start, orders and products cleanup (15.12 brainstorm):
+ *                      broken-only connections, first steps, Help card,
+ *                      payment-coloured totals, coloured stock, movable SKU.
+ *                      READ-ONLY (edge states are patched responses).
  *   - `catalog-cleanup` - catalog and orders cleanup (#4566): list toolbar,
  *                      Views menu, field layout, products/bundles lists, peek,
  *                      product page, orders status popover, Help, connection
@@ -267,6 +271,18 @@ export default defineConfig({
       // fresh, uniquely-named viewer (no double-mutation of shared state).
       name: 'access-control',
       testMatch: /access-control\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // UI cleanup from the 15.12 brainstorm: Start shows only what is broken,
+      // four first steps on a fresh install and a Help card; orders lead with
+      // products and colour the total by payment; products show stock as a
+      // coloured number and a movable SKU. READ-ONLY: every edge state is a
+      // patched API response, so a retry is harmless.
+      name: 'ui-cleanup',
+      testMatch: /tests\/ui-cleanup\/.*\.spec\.ts/,
       retries: 1,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },

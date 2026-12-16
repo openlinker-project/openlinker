@@ -504,22 +504,73 @@
 .ship-pop__fact-value { text-align: right; color: var(--text-primary); }
 .sales-doc-popover .sales-doc-fact__value { font-family: var(--font-sans); font-size: 13px; color: var(--text-primary); }
 
-/* Products list (#4526): the master count in brackets is a hover target, quiet until asked;
-   the SKU label and its mono value share one baseline. */
-.products-stock-master {
-  padding: 0 2px;
+/* Products list: the stock cell is the number alone, tinted when low or gone; its one
+   hover card explains the colour and carries the master count (#4526). */
+.products-stock-num {
+  display: inline-block;
+  padding: 1px 6px;
   border: 0;
   border-radius: var(--radius-inner);
   background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.75rem;
+  color: var(--text-primary);
+  font-weight: 600;
   cursor: help;
-  text-decoration: underline dotted;
+}
+button.products-stock-num--ok {
+  border-radius: 0;
+  padding-inline: 0;
+  text-decoration: underline dotted var(--border-strong);
   text-underline-offset: 3px;
 }
-.products-stock-master:hover { color: var(--text-primary); }
-.products-stock-master:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.products-stock-num--low { background: var(--status-warning-soft); color: var(--status-warning-fg); }
+.products-stock-num--zero { background: var(--status-error-soft); color: var(--status-error-fg); }
+button.products-stock-num:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.products-stock-pop { display: grid; gap: var(--space-2); font-size: 13px; line-height: 1.45; }
+.products-stock-pop__row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.products-stock-pop__row > span { color: var(--text-secondary); }
+.products-stock-pop__note { margin: 0; color: var(--text-secondary); }
+.products-stock-pop__legend {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.products-stock-pop__legend li { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 6px; }
+.products-stock-pop__legend li .products-stock-num { justify-self: start; cursor: default; }
+.products-stock-pop__legend li .products-stock-num--ok { padding-inline: 0; }
+.products-stock-pop__legend li[data-current] { color: var(--text-primary); font-weight: 600; }
+
+/* Products list: the deleted-at-source mark pinned to the thumbnail's corner, like
+   the orders list's fault mark (#4531). */
+.products-thumb {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.products-thumb__badge {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: inline-flex;
+}
+.products-thumb__badge .icon-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 0 0 1.5px var(--bg-surface-elevated), 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.products-thumb__badge .icon-tip svg {
+  width: 12px;
+  height: 12px;
+}
 .products-stale-hint { margin: 0; font-size: 13px; line-height: 1.45; }
 .products-cell-sub:has(> .mono-text) {
   display: inline-flex;

@@ -155,7 +155,7 @@ test.describe('navigation: sidebar', () => {
 });
 
 test.describe('navigation: Start page', () => {
-  test('renders the orders card and the tiles', async ({ page }) => {
+  test('renders the orders card and the Help card', async ({ page }) => {
     await gotoWhenAppMounted(page, '/');
     await expect(page.getByRole('heading', { name: 'Start', exact: true })).toBeVisible();
     const orders = page.getByRole('region', { name: "Today's orders" });
@@ -166,9 +166,11 @@ test.describe('navigation: Start page', () => {
         stage
       );
     }
-    for (const tile of ['Connections and sync', 'Sales', 'Catalogue and offers', 'Automations']) {
-      await expect(page.getByRole('region', { name: tile, exact: true })).toBeVisible();
+    // The Sales, Catalogue and Automations tiles left Start; Help took their place.
+    for (const gone of ['Sales', 'Catalogue and offers', 'Automations']) {
+      await expect(page.getByRole('region', { name: gone, exact: true })).toHaveCount(0);
     }
+    await expect(page.getByRole('region', { name: 'Help', exact: true })).toBeVisible();
   });
 
   test('shows a skeleton while the orders read is in flight', async ({ page }) => {
