@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Keep the old server override working when an image stops carrying what it ran
+
+**Context**: #4587 slimmed the `openlinker-migrate` image to compiled output only (no bash, ts-node or source tree).
+
+**Problem**: the staging and production compose files live on the servers, not in this repo, and the deploy workflow does not sync them. They override the `migrate` service with `pnpm --filter @openlinker/api migration:run`, which needed exactly what the slim image dropped. `migrate` exited 1, `api` and `worker` stayed Created, and staging was down on main. No CI job built the `migrate` target, so nothing caught it before staging did.
+
+**Rule**: before changing what a deployed image contains, assume a server compose file may override its `command:` or `entrypoint:` with the old one. Either keep that old command working in the new image, or change the server first and then the image. Build every image target the deploy workflows ship in CI (`docker-migrate-smoke` does this for `migrate`).
+
+**Applies to**: `Dockerfile` stages shipped by `.github/workflows/staging.yml` and `cd.yml`, server-side compose files.
+
+**Source**: PR #4600, follow-up #4602
+
 ## Run a migration path from the image that ships, and count what it applied
 
 **Context**: plugin-owned migrations (Allegro, OMS) are found through globs built in `apps/api/src/plugin-migrations.ts` from `__dirname` (#4585).
