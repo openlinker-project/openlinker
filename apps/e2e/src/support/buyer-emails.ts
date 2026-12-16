@@ -49,13 +49,17 @@ export async function findBuyerEmailRule(
 function writeInput(
   rule: AutomationRuleView,
   isActive: boolean,
-  senders?: Record<string, string>
+  senders?: Record<string, string>,
+  everyChannel = false
 ): AutomationRuleWriteInput {
   return {
     name: rule.name,
     trigger: rule.trigger,
     triggerConfig: rule.triggerConfig,
-    conditions: rule.conditions,
+    // #4472: arming drops the rule's channel list, so the test's channel is in scope.
+    conditions: everyChannel
+      ? rule.conditions.filter((c) => !(isRecord(c) && c.field === 'sourceConnection'))
+      : rule.conditions,
     actions:
       senders === undefined
         ? rule.actions
@@ -75,7 +79,7 @@ export async function armRule(
   /** #4472: the rule's per-connection senders; `'none'` switches a channel off. Absent keeps them. */
   senders?: Record<string, string>
 ): Promise<() => Promise<void>> {
-  await api.automations.replace(rule.id, writeInput(rule, true, senders));
+  await api.automations.replace(rule.id, writeInput(rule, true, senders, true));
   return async () => {
     await api.automations.replace(rule.id, writeInput(rule, rule.isActive));
   };

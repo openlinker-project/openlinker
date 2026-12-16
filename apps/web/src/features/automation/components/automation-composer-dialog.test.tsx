@@ -135,7 +135,7 @@ describe('AutomationComposerDialog', () => {
     expect(stepOptions()).toEqual([getMessages('automation').actions['send-email']]);
   });
 
-  it('should offer only the condition fields legal for the trigger', async () => {
+  it('should offer only the condition fields legal for the trigger, never the channel (#4472)', async () => {
     const user = userEvent.setup();
     renderComposerWith(api());
 
@@ -143,7 +143,6 @@ describe('AutomationComposerDialog', () => {
     const fieldSelect = screen.getByLabelText(COPY.onlyIfLabel);
 
     expect(within(fieldSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Order comes from',
       'Delivery country is',
       'Order value (gross)',
     ]);

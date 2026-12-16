@@ -51,6 +51,8 @@ export interface AutomationEmailChannelsProps {
   senders: Record<string, string>;
   onSendersChange: (next: Record<string, string>) => void;
   disabled?: boolean;
+  /** False in the rule composer, where the rule's own channels decide where it acts (#4472). */
+  allowOff?: boolean;
 }
 
 export function AutomationEmailChannels({
@@ -60,6 +62,7 @@ export function AutomationEmailChannels({
   senders,
   onSendersChange,
   disabled = false,
+  allowOff = true,
 }: AutomationEmailChannelsProps): ReactElement {
   const COPY = useMessages('buyer-emails').editor.channels;
   const plural = usePlural();
@@ -166,7 +169,7 @@ export function AutomationEmailChannels({
       ),
     },
     { id: 'name', header: COPY.colChannel, cell: (c) => <span className="email-editor__cname">{c.name}</span> },
-    { id: 'sends', header: COPY.colSends, width: '110px', cell: sendSwitch },
+    ...(allowOff ? [{ id: 'sends', header: COPY.colSends, width: '110px', cell: sendSwitch }] : []),
     { id: 'from', header: COPY.colFrom, width: '300px', cell: fromCell },
   ];
 
@@ -212,7 +215,7 @@ export function AutomationEmailChannels({
             options={[
               { value: 'all', label: interpolate(COPY.filterAll, { n: channels.length }) },
               { value: 'sends', label: interpolate(COPY.filterSends, { n: counts.sends }) },
-              { value: 'off', label: interpolate(COPY.filterOff, { n: counts.off }) },
+              ...(allowOff ? [{ value: 'off' as const, label: interpolate(COPY.filterOff, { n: counts.off }) }] : []),
               { value: 'no-address', label: interpolate(COPY.filterNoAddress, { n: counts['no-address'] }) },
             ]}
           />
@@ -241,9 +244,11 @@ export function AutomationEmailChannels({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button tone="secondary" className="button--sm" onClick={() => applyToSelected(NO_MAILBOX)}>
-                {COPY.turnOff}
-              </Button>
+              {allowOff ? (
+                <Button tone="secondary" className="button--sm" onClick={() => applyToSelected(NO_MAILBOX)}>
+                  {COPY.turnOff}
+                </Button>
+              ) : null}
               <Button tone="ghost" className="button--sm" onClick={() => setSelected(new Set())}>
                 {COPY.unselect}
               </Button>
@@ -270,12 +275,13 @@ export function AutomationEmailChannels({
               ariaLabel={interpolate(COPY.selectOne, { name: c.name })}
             />
           ),
-          summary: (c) => (
-            <div className="email-editor__cardrow">
-              <span>{COPY.colSends}</span>
-              {sendSwitch(c)}
-            </div>
-          ),
+          summary: (c) =>
+            allowOff ? (
+              <div className="email-editor__cardrow">
+                <span>{COPY.colSends}</span>
+                {sendSwitch(c)}
+              </div>
+            ) : null,
           detail: fromCell,
         }}
         emptyState={<p className="muted-text">{COPY.noMatch}</p>}

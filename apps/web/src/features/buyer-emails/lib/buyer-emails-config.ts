@@ -9,6 +9,7 @@
  */
 import {
   AUTOMATION_MERGE_FIELDS,
+  withChannelScope,
   type AutomationRule,
   type AutomationRuleWriteInput,
   type AutomationTrigger,
@@ -71,6 +72,8 @@ export interface BuyerEmailRuleContent {
   body: string;
   bodyFormat: 'text' | 'html';
   senders: Record<string, string>;
+  /** #4472: the channels the email goes out on (`null`: every channel); absent keeps the rule's list. */
+  scope?: readonly string[] | null;
 }
 
 export function readRuleEmail(rule: AutomationRule): BuyerEmailRuleContent {
@@ -102,7 +105,7 @@ export function withRuleEmail(
     name: rule.name,
     trigger: rule.trigger,
     triggerConfig: rule.triggerConfig,
-    conditions: rule.conditions,
+    conditions: content.scope === undefined ? rule.conditions : withChannelScope(rule.conditions, content.scope),
     actions: rule.actions.map((action) => {
       if (!(isRecord(action) && action.action === 'send-email' && 'buyerEmailTemplate' in action)) return action;
       const next: Record<string, unknown> = {

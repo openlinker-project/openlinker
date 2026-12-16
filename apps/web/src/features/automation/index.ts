@@ -163,6 +163,7 @@ export {
   newConditionDraft,
   toActionInput,
   toConditionInput,
+  toConditionsInput,
 } from './lib/automation-composer.schema';
 export type {
   AutomationActionDraft,
@@ -203,3 +204,4 @@ export {
 } from './lib/email-body';
 export * from './lib/email-channels';
 export { AutomationEmailChannels } from './components/automation-email-channels';
+export * from './lib/channel-scope';

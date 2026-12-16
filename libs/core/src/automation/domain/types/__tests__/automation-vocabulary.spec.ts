@@ -95,6 +95,13 @@ describe('automation condition narrowing', () => {
     expect(AutomationConditionFieldValues).toHaveLength(4);
   });
 
+  it('should accept a channel list and refuse an empty one (#4472)', () => {
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: ['c-1', 'c-2'] })).toBe(true);
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: [] })).toBe(false);
+    expect(isAutomationCondition({ field: 'sourceConnection', op: 'in', value: ['c-1', ''] })).toBe(false);
+    expect(isAutomationCondition({ field: 'orderCountry', op: 'in', value: ['PL'] })).toBe(false);
+  });
+
   it('should accept a well-formed condition of each field when narrowed', () => {
     expect(isAutomationCondition({ field: 'sourceConnection', op: 'eq', value: 'conn-1' })).toBe(
       true,

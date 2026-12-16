@@ -65,6 +65,31 @@ test('a new rule edits its email content in a modal, with a preview and a real t
   await shot(page, 'e2e-23-rule-step-filled');
 });
 
+test('a rule picks its channels in its own section, and the email step lists only those', async ({ page }) => {
+  await page.goto('/automations/order.shipped');
+  await page.getByRole('button', { name: 'Nowa reguła' }).first().click();
+  const composer = page.getByRole('dialog').first();
+  const scope = composer.getByTestId('automation-channel-scope');
+  await expect(scope.getByRole('radio', { name: 'Wszystkie kanały' })).toBeChecked();
+
+  await test.step('"order comes from" is no longer an "only if" condition', async () => {
+    await composer.getByRole('button', { name: 'Dodaj warunek' }).click();
+    const options = await composer.getByRole('combobox', { name: 'Tylko jeśli' }).locator('option').allTextContents();
+    expect(options.join('|')).not.toMatch(/pochodzi z/i);
+  });
+
+  await scope.getByRole('radio', { name: 'Wybrane' }).click();
+  const rows = scope.locator('[data-testid^="automation-channel-"]');
+  await expect(rows.first()).toBeVisible();
+  const firstId = ((await rows.first().getAttribute('data-testid')) ?? '').replace('automation-channel-', '');
+  await rows.first().getByRole('checkbox').check();
+  await composer.getByRole('combobox', { name: 'Wtedy 1' }).selectOption({ label: 'Wyślij e-mail' });
+  const table = composer.getByTestId('buyer-email-channels');
+  await expect(table.locator('[data-testid^="buyer-email-channel-"][data-testid$="' + firstId + '"]').first()).toBeVisible();
+  await expect(table.getByRole('switch')).toHaveCount(0);
+  await shot(page, 'e2e-26-rule-channel-scope');
+});
+
 test('a seeded buyer-email rule opens in the composer and its step links to the email editor', async ({ page }) => {
   await page.goto('/automations/order.shipped');
   const card = page.locator('article.auto-rule', { hasText: 'E-mail do kupującego: zamówienie wysłane' });

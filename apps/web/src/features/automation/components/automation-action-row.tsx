@@ -186,6 +186,7 @@ export function AutomationActionRow({
                 mailboxes={mailboxes}
                 senders={draft.senders}
                 onSendersChange={onSendersChange}
+                allowOff={false}
               />
             ) : null}
             <div className="auto-mail__summary" data-testid="automation-email-summary">

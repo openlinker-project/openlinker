@@ -52,6 +52,9 @@ import {
   channelsFor,
   countOutcomes,
   outcomeOf,
+  readChannelScope,
+  scopeAsOff,
+  splitOff,
   textToEditorHtml,
   type AutomationRule,
   type EmailChannel,
@@ -112,6 +115,7 @@ function EditorForm({
   const [tab, setTab] = useState<Tab>('content');
 
   const stored = readRuleEmail(rule);
+  const channelIds = channels.map((c) => c.id);
   const schema = useMemo(() => buildBuyerEmailEditorSchema(), [locale]);
   const testSchema = useMemo(() => buildBuyerEmailTestFormSchema(), [locale]);
   const form = useForm<BuyerEmailEditorFormValues>({
@@ -119,7 +123,8 @@ function EditorForm({
       isActive: rule.isActive,
       subject: stored.subject,
       body: stored.bodyFormat === 'html' ? stored.body : textToEditorHtml(stored.body),
-      senders: stored.senders,
+      // The table's "Sends" switch is the rule's channel list; off reads as `'none'` there.
+      senders: scopeAsOff(stored.senders, readChannelScope(rule.conditions), channelIds),
     },
     resolver: zodResolver(schema),
     mode: 'onChange',
@@ -151,11 +156,22 @@ function EditorForm({
   };
 
   const onSave = form.handleSubmit((values) => {
+    const split = splitOff(values.senders, channelIds);
+    if (split.scope !== null && split.scope.length === 0) {
+      showToast({ description: COPY.channels.noneOn, tone: 'error' });
+      return;
+    }
     save.mutate(
       {
         rule,
         isActive: values.isActive,
-        content: { subject: values.subject, body: values.body, bodyFormat: 'html', senders: values.senders },
+        content: {
+          subject: values.subject,
+          body: values.body,
+          bodyFormat: 'html',
+          senders: split.senders,
+          scope: split.scope,
+        },
       },
       {
         onSuccess: () => {

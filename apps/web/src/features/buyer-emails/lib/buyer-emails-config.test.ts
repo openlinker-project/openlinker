@@ -82,6 +82,15 @@ describe('buyer emails config helpers (#3555)', () => {
     expect(readRuleEmail(found)).toMatchObject({ bodyFormat: 'text', senders: {} });
   });
 
+  it('should write the channels the email goes out on as the channel list of the rule (#4472)', () => {
+    const found = rule('shipped');
+    const content = { subject: 'S', body: 'B', bodyFormat: 'text' as const, senders: {} };
+    expect(withRuleEmail(found, { ...content, scope: ['c-1'] }, true).conditions).toEqual([
+      { field: 'sourceConnection', op: 'in', value: ['c-1'] },
+    ]);
+    expect(withRuleEmail(found, { ...content, scope: null }, true).conditions).toEqual([]);
+  });
+
   it('should fill known variables in the preview and leave unknown ones', () => {
     expect(renderPreview('Order {order.reference} {foo}')).toBe('Order SHOP-4821 {foo}');
   });

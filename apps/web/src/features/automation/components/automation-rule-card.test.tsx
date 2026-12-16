@@ -38,17 +38,20 @@ function render(props: Partial<AutomationRuleCardProps> = {}) {
 }
 
 describe('AutomationRuleCard', () => {
-  it('should read as a sentence with the conditions joined', () => {
+  it('should name the channels apart from the conditions (#4472)', () => {
     render({
       rule: testRule({
         conditions: [
-          { field: 'sourceConnection', op: 'eq', value: 'c1' },
+          { field: 'sourceConnection', op: 'in', value: ['c1'] },
+          { field: 'orderCountry', op: 'eq', value: 'PL' },
           { field: 'orderTotalGross', op: 'gte', amount: '2000', currency: 'PLN' },
         ],
       }),
     });
 
-    expect(screen.getByText(/from Main shop and at least 2000,00 PLN|from Main shop and at least 2,000.00 PLN/)).toBeInTheDocument();
+    expect(screen.getByText('Channels')).toBeInTheDocument();
+    expect(screen.getByText(/Main shop/)).toBeInTheDocument();
+    expect(screen.getByText(/at least 2000,00 PLN|at least 2,000.00 PLN/)).toBeInTheDocument();
   });
 
   it('should say every order when there are no conditions', () => {

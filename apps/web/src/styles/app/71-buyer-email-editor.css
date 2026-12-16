@@ -43,6 +43,10 @@
 .auto-rule__email-note span { flex: 1; }
 a.auto-rule__name { color: var(--text-primary); text-decoration: none; }
 a.auto-rule__name:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* The rule composer's Channels section: one column, the table full width. */
+.auto-sent__body.auto-channel-scope { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+.auto-channel-scope > [role='radiogroup'] { justify-self: start; }
+
 /* The rule composer's "Send email" step: a summary of the content and the modal that edits it. */
 .auto-mail__summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 10px 12px; border-radius: var(--radius-surface); background: var(--bg-surface-muted); }
 .auto-mail__summary-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; }

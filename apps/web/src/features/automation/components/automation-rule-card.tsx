@@ -110,7 +110,14 @@ export function AutomationRuleCard({
 
   const conditionText = useConditionText(connectionName);
 
-  const sentence = conditions.map(conditionText).join(copy.joinAnd);
+  // #4472: the channels are the rule's own scope, shown apart from its "only if" conditions.
+  const channelView = conditions.find((c) => c.field === 'sourceConnection');
+  const channelNames =
+    channelView?.field === 'sourceConnection'
+      ? channelView.connectionIds.map((id) => connectionName(id) ?? copy.cond.unknownConnection).join(', ')
+      : null;
+  const onlyIf = conditions.filter((c) => c.field !== 'sourceConnection');
+  const sentence = onlyIf.map(conditionText).join(copy.joinAnd);
 
   const last = rule.lastRun;
   const lastLabel = last
@@ -178,16 +185,21 @@ export function AutomationRuleCard({
               </>
             ) : null}
             {!showTrigger && hours !== null ? interpolate(copy.afterHours, { n: hours }) : null}
-            {conditions.length > 0 ? (
+            {channelNames !== null ? (
+              <>
+                <span className="auto-rule__k">{copy.channels}</span> {channelNames}{' '}
+              </>
+            ) : null}
+            {onlyIf.length > 0 ? (
               <>
                 <span className="auto-rule__k">
                   {hours !== null && !showTrigger ? copy.onlyIfAfter : copy.onlyIf}
                 </span>{' '}
                 {sentence}
               </>
-            ) : (
+            ) : channelNames === null ? (
               copy.everyOrderLine
-            )}
+            ) : null}
           </p>
           <AutomationStepChain steps={steps} vocabulary={vocabulary} connectionName={connectionName} />
           {rule.isActive ? <small className="auto-rule__hint">{copy.hint}</small> : null}

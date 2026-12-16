@@ -83,6 +83,17 @@
     "amountAria": "Kwota",
     "appliesFrom": "Obowiązuje od",
     "cancel": "Anuluj",
+    "channels": {
+      "all": "Wszystkie kanały",
+      "allHint": "Reguła działa na każdym kanale, także na dodanym później.",
+      "colChannel": "Kanał",
+      "label": "Kanały",
+      "pickOne": "Reguła działa na {name}",
+      "pickVisible": "Zaznacz widoczne kanały",
+      "search": "Szukaj kanału",
+      "some": "Wybrane",
+      "someHint": "Wybrano {n} z {total}. To stała lista: kanał dodany później trzeba zaznaczyć samemu."
+    },
     "chooseCarrier": "Wybierz przewoźnika",
     "chooseConnection": "Wybierz połączenie",
     "chooseReason": "Wybierz powód",
@@ -187,6 +198,7 @@
     "amountShape": "Kwota: same cyfry, do dwóch miejsc po przecinku, np. 199,99.",
     "bodyRequired": "Wpisz treść wiadomości.",
     "carrierRequired": "Wybierz przewoźnika.",
+    "channelsRequired": "Wybierz co najmniej jeden kanał.",
     "countryShape": "Dwuliterowy kod kraju, np. PL.",
     "currencyShape": "Waluta: trzy litery, np. PLN.",
     "effectiveFromRequired": "Podaj, od kiedy reguła obowiązuje.",
@@ -394,6 +406,7 @@
   },
   "ruleCard": {
     "afterHours": "Po {n} h, ",
+    "channels": "Kanały",
     "cond": {
       "connection": "z {name}",
       "country": "dostawa do {country}",

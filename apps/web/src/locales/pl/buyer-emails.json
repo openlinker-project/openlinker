@@ -27,6 +27,7 @@
       "noAddressRow": "Brak adresu, kupujący nie dostaną e-maila",
       "noMatch": "Żaden kanał nie pasuje do wyszukiwania.",
       "none": "Żadne połączenie nie przyjmuje zamówień, więc ten e-mail nie ma gdzie wychodzić.",
+      "noneOn": "Włącz co najmniej jeden kanał albo wyłącz cały e-mail.",
       "offText": "Nie wysyła",
       "pickAddress": "Wybierz adres",
       "search": "Szukaj kanału",

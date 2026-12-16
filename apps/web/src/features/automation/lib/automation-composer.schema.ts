@@ -179,6 +179,9 @@ export function createAutomationComposerSchema(
     name: z.string().trim().min(1, copy.nameRequired).max(200, copy.nameTooLong),
     trigger: z.string().min(1, copy.triggerRequired),
     triggerConfigValue: z.string(),
+    /** #4472: the channels the rule acts on - every channel, or the picked ones. */
+    channelScope: z.enum(['all', 'some']),
+    channelIds: z.array(z.string()),
     conditions: z.array(createAutomationConditionDraftSchema(copy)),
     actions: z.array(createAutomationActionDraftSchema(copy)).min(1, copy.actionsRequired),
     isActive: z.boolean(),
@@ -187,6 +190,9 @@ export function createAutomationComposerSchema(
     effectiveTo: z.string(),
     })
     .check((ctx) => {
+      if (ctx.value.channelScope === 'some' && ctx.value.channelIds.length === 0) {
+        ctx.issues.push({ code: 'custom', input: ctx.value.channelIds, path: ['channelIds'], message: copy.channelsRequired });
+      }
       // Only a clock event carries hours; the trigger decides, not the value.
       if (options.requiresHours !== true) return;
       const hours = Number(ctx.value.triggerConfigValue);
@@ -230,6 +236,18 @@ export function newActionDraft(): AutomationActionDraft {
 }
 
 /** Project one condition draft onto the wire shape the narrower accepts. */
+/** The rule's conditions on the wire: the "only if" rows plus its channel list (#4472). */
+export function toConditionsInput(values: {
+  conditions: readonly AutomationConditionDraft[];
+  channelScope: 'all' | 'some';
+  channelIds: readonly string[];
+}): Record<string, unknown>[] {
+  const rows = values.conditions.map(toConditionInput);
+  return values.channelScope === 'some' && values.channelIds.length > 0
+    ? [...rows, { field: 'sourceConnection', op: 'in', value: [...values.channelIds] }]
+    : rows;
+}
+
 export function toConditionInput(draft: AutomationConditionDraft): Record<string, unknown> {
   if (draft.field === 'orderTotalGross') {
     return {

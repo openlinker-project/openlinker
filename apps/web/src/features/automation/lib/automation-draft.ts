@@ -18,6 +18,7 @@ import type {
   AutomationComposerValues,
   AutomationConditionDraft,
 } from './automation-composer.schema';
+import { readChannelScope } from './channel-scope';
 import { newActionDraft, newConditionDraft } from './automation-composer.schema';
 import { readSenders } from './buyer-email-senders';
 
@@ -31,12 +32,16 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** The channel list is read as the rule's scope, never as an "only if" row (#4472). */
+function isChannelCondition(raw: unknown): boolean {
+  return record(raw)?.field === 'sourceConnection';
+}
+
 function readCondition(raw: unknown): AutomationConditionDraft | null {
   const c = record(raw);
   if (c === null) return null;
   const base = newConditionDraft();
   switch (c.field) {
-    case 'sourceConnection':
     case 'orderCountry':
     case 'holdReason':
       return str(c.value).length > 0 ? { ...base, field: c.field, value: str(c.value) } : null;
@@ -93,7 +98,7 @@ export function isRuleEditable(rule: AutomationRule): boolean {
   // #4472: a seeded buyer-email rule is editable too - its template marker
   // rides through the draft unchanged.
   return (
-    rule.conditions.every((c) => readCondition(c) !== null) &&
+    rule.conditions.every((c) => (isChannelCondition(c) ? readChannelScope([c]) !== null : readCondition(c) !== null)) &&
     rule.actions.length > 0 &&
     rule.actions.every((a) => readAction(a) !== null)
   );
@@ -110,11 +115,16 @@ export function ruleToValues(
 ): AutomationComposerValues | null {
   if (!isRuleEditable(rule)) return null;
   const configured = configKey === null ? undefined : rule.triggerConfig[configKey];
+  const scope = readChannelScope(rule.conditions);
   return {
     name: rule.name,
     trigger: rule.trigger,
     triggerConfigValue: typeof configured === 'number' ? String(configured) : '24',
-    conditions: rule.conditions.map((c) => readCondition(c) as AutomationConditionDraft),
+    channelScope: scope === null ? 'all' : 'some',
+    channelIds: scope ?? [],
+    conditions: rule.conditions
+      .filter((c) => !isChannelCondition(c))
+      .map((c) => readCondition(c) as AutomationConditionDraft),
     actions: rule.actions.map((a) => readAction(a) as AutomationActionDraft),
     isActive: rule.isActive,
     // Pre-ticked when the rule was already acknowledged; the tick is still

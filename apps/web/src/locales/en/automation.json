@@ -81,6 +81,17 @@
     "amountAria": "Amount",
     "appliesFrom": "Applies from",
     "cancel": "Cancel",
+    "channels": {
+      "all": "All channels",
+      "allHint": "The rule acts on every channel, including ones added later.",
+      "colChannel": "Channel",
+      "label": "Channels",
+      "pickOne": "The rule acts on {name}",
+      "pickVisible": "Select visible channels",
+      "search": "Search channels",
+      "some": "Selected",
+      "someHint": "{n} of {total} selected. This list is fixed: a channel added later has to be ticked here."
+    },
     "chooseCarrier": "Choose a carrier",
     "chooseConnection": "Choose a connection",
     "chooseReason": "Choose a reason",
@@ -181,6 +192,7 @@
     "amountShape": "Amount: digits only, up to two decimals, e.g. 199.99.",
     "bodyRequired": "Write the message.",
     "carrierRequired": "Choose a carrier.",
+    "channelsRequired": "Pick at least one channel.",
     "countryShape": "A two-letter country code, e.g. PL.",
     "currencyShape": "Currency: three letters, e.g. PLN.",
     "effectiveFromRequired": "Enter the date the rule applies from.",
@@ -384,6 +396,7 @@
   },
   "ruleCard": {
     "afterHours": "After {n} h, ",
+    "channels": "Channels",
     "cond": {
       "connection": "from {name}",
       "country": "delivered to {country}",

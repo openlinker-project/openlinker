@@ -253,7 +253,7 @@ test('a buyer email opens from its automation card in the email editor', async (
   await shot(page, 'e2e-13-editor-content');
 });
 
-test('the Channels tab sets the sender per channel, for many at once, and switches one off', async ({
+test('the Channels tab sets the sender per channel, for many at once, and switches one off (the rule leaves that channel)', async ({
   page,
   api,
 }) => {
@@ -330,9 +330,12 @@ test('the Channels tab sets the sender per channel, for many at once, and switch
     expect(step?.bodyFormat).toBe('html');
     expect(String(step?.body)).toMatch(/^<p>/);
     const senders = (step?.senders ?? {}) as Record<string, string>;
-    expect(senders[allegro.id]).toBe(othersSending === 0 ? shipping.id : 'none');
-    expect(Object.entries(senders).filter(([id]) => id !== allegro.id).every(([, v]) => v === shipping.id)).toBe(
-      true,
+    // A channel switched off leaves the rule's channel list; it is never written as a sender.
+    expect(Object.values(senders).every((v) => v === shipping.id)).toBe(true);
+    const scope = saved.conditions.find(
+      (c): c is Record<string, unknown> => isRecord(c) && c.field === 'sourceConnection'
     );
+    if (othersSending === 0) expect(scope).toBeUndefined();
+    else expect(scope?.value).not.toContain(allegro.id);
   });
 });

@@ -4,25 +4,27 @@
  * Until now a buyer email went out only when three switches agreed: the rule was
  * active, the connection's `config.buyerEmails.enabled` was true, and the
  * template's own `enabled` flag was true. The gate no longer reads the two
- * connection switches, so this migration moves them onto the rule, where the
- * editor shows them: for every rule step that sends a buyer email, each
- * order-taking connection whose switches said "off" for that template gets
- * `senders[connection] = 'none'`. Nothing that was not sent before is sent
- * after. A sender the rule already names for a connection is kept.
+ * connection switches, so this migration moves them onto the rule's channel
+ * list (`sourceConnection` `in`), which the composer and the email editor show:
+ * a rule that sends a buyer email keeps only the order-taking connections whose
+ * switches said "on" for its template. Nothing that was not sent before is sent
+ * after. A rule that already names channels keeps only those that were on; a
+ * rule left with none is switched off, since a channel list cannot be empty.
+ * A rule whose every connection was on is not touched (no list = all channels).
  *
  * `config.buyerEmails` is left in place (its `mailboxId` is still read); the
  * per-template `replyTo` is no longer read: the mailbox's own reply-to applies.
  *
- * `down()` removes the `'none'` entries for exactly the connections whose
- * switches still say "off", which is the set `up()` wrote unless an operator
- * has since edited the rule.
+ * `down()` removes the channel list that matches what `up()` computes from the
+ * switches still in place. It cannot tell a rule `up()` switched off from one
+ * that was off before, so it leaves `isActive` alone (lossy, and in the safe
+ * direction: nothing starts sending).
  *
- * The definition-hash canonicalisation is COPIED (see 1967447200000).
+ * The definition-hash canonicalisation is COPIED (see 1967447200000), including
+ * the channel-list sort the core canonicaliser applies.
  */
 import { createHash } from 'node:crypto';
 import type { MigrationInterface, QueryRunner } from 'typeorm';
-
-const NO_MAILBOX = 'none';
 
 function withSortedKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withSortedKeys);
@@ -36,11 +38,12 @@ function withSortedKeys(value: unknown): unknown {
 function definitionHash(rule: {
   trigger: string;
   triggerConfig: unknown;
-  conditions: Array<{ field: string }>;
+  conditions: Condition[];
   actions: unknown[];
 }): string {
   const conditions = [...rule.conditions]
     .sort((a, b) => a.field.localeCompare(b.field))
+    .map((c) => (c.field === 'sourceConnection' && c.op === 'in' && Array.isArray(c.value) ? { ...c, value: [...(c.value as unknown[])].sort() } : c))
     .map(withSortedKeys);
   const canonical = JSON.stringify({
     trigger: rule.trigger,
@@ -55,12 +58,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+interface Condition {
+  field: string;
+  op?: string;
+  value?: unknown;
+}
+
 interface RuleRow {
   id: string;
   trigger: string;
   triggerConfig: unknown;
-  conditions: Array<{ field: string }>;
+  conditions: Condition[];
   actions: unknown[];
+}
+
+/** The rule's buyer-email template, when it sends one. */
+function buyerTemplateOf(actions: unknown[]): string | null {
+  for (const action of actions) {
+    if (isRecord(action) && action.action === 'send-email' && typeof action.buyerEmailTemplate === 'string') {
+      return action.buyerEmailTemplate;
+    }
+  }
+  return null;
+}
+
+/** The channels a rule's existing condition names, or null for all channels. */
+function namedChannels(conditions: Condition[]): string[] | null {
+  const c = conditions.find((x) => x.field === 'sourceConnection');
+  if (!c) return null;
+  if (c.op === 'in' && Array.isArray(c.value)) return c.value.filter((v): v is string => typeof v === 'string');
+  return typeof c.value === 'string' ? [c.value] : null;
 }
 
 /** True when the connection's old switches did NOT send this template. */
@@ -76,51 +103,49 @@ export class MoveBuyerEmailSwitchesIntoRules1967447300000 implements MigrationIn
   name = 'MoveBuyerEmailSwitchesIntoRules1967447300000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await this.rewrite(queryRunner, (senders, offIds) => {
-      const next = { ...senders };
-      for (const id of offIds) if (next[id] === undefined) next[id] = NO_MAILBOX;
-      return next;
-    });
+    const connections = await this.orderTakers(queryRunner);
+    for (const rule of await this.rules(queryRunner)) {
+      const template = buyerTemplateOf(rule.actions);
+      if (template === null) continue;
+      const on = connections.filter((c) => !wasOff(c.config, template)).map((c) => c.id);
+      const named = namedChannels(rule.conditions);
+      const keep = named === null ? on : named.filter((id) => on.includes(id));
+      if (named === null && keep.length === connections.length) continue;
+      if (named !== null && keep.length === named.length) continue;
+      const others = rule.conditions.filter((c) => c.field !== 'sourceConnection');
+      const conditions = keep.length > 0 ? [...others, { field: 'sourceConnection', op: 'in', value: keep }] : rule.conditions;
+      await queryRunner.query(
+        `UPDATE "automation_rules" SET "conditions" = $2::jsonb, "definitionHash" = $3${keep.length === 0 ? ', "isActive" = false' : ''} WHERE "id" = $1`,
+        [rule.id, JSON.stringify(conditions), definitionHash({ ...rule, conditions })],
+      );
+    }
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await this.rewrite(queryRunner, (senders, offIds) => {
-      const next = { ...senders };
-      for (const id of offIds) if (next[id] === NO_MAILBOX) delete next[id];
-      return next;
-    });
-  }
-
-  private async rewrite(
-    queryRunner: QueryRunner,
-    apply: (senders: Record<string, string>, offIds: string[]) => Record<string, string>
-  ): Promise<void> {
-    const connections = (await queryRunner.query(
-      `SELECT "id", "config" FROM "connections" WHERE "enabledCapabilities" ? 'OrderSource'`
-    )) as Array<{ id: string; config: unknown }>;
-    const rules = (await queryRunner.query(
-      `SELECT "id", "trigger", "triggerConfig", "conditions", "actions" FROM "automation_rules"`
-    )) as RuleRow[];
-    for (const rule of rules) {
-      let changed = false;
-      const actions = rule.actions.map((action) => {
-        if (!isRecord(action) || action.action !== 'send-email') return action;
-        const template = action.buyerEmailTemplate;
-        if (typeof template !== 'string') return action;
-        const before = isRecord(action.senders) ? (action.senders as Record<string, string>) : {};
-        const offIds = connections.filter((c) => wasOff(c.config, template)).map((c) => c.id);
-        const after = apply(before, offIds);
-        if (JSON.stringify(withSortedKeys(after)) === JSON.stringify(withSortedKeys(before))) return action;
-        changed = true;
-        const rest: Record<string, unknown> = { ...action };
-        delete rest.senders;
-        return Object.keys(after).length > 0 ? { ...rest, senders: after } : rest;
-      });
-      if (!changed) continue;
+    const connections = await this.orderTakers(queryRunner);
+    for (const rule of await this.rules(queryRunner)) {
+      const template = buyerTemplateOf(rule.actions);
+      if (template === null) continue;
+      const on = connections.filter((c) => !wasOff(c.config, template)).map((c) => c.id).sort();
+      const named = namedChannels(rule.conditions);
+      if (named === null || JSON.stringify([...named].sort()) !== JSON.stringify(on)) continue;
+      const conditions = rule.conditions.filter((c) => c.field !== 'sourceConnection');
       await queryRunner.query(
-        `UPDATE "automation_rules" SET "actions" = $2::jsonb, "definitionHash" = $3 WHERE "id" = $1`,
-        [rule.id, JSON.stringify(actions), definitionHash({ ...rule, actions })]
+        `UPDATE "automation_rules" SET "conditions" = $2::jsonb, "definitionHash" = $3 WHERE "id" = $1`,
+        [rule.id, JSON.stringify(conditions), definitionHash({ ...rule, conditions })],
       );
     }
+  }
+
+  private async orderTakers(queryRunner: QueryRunner): Promise<Array<{ id: string; config: unknown }>> {
+    return (await queryRunner.query(
+      `SELECT "id", "config" FROM "connections" WHERE "enabledCapabilities" ? 'OrderSource'`,
+    )) as Array<{ id: string; config: unknown }>;
+  }
+
+  private async rules(queryRunner: QueryRunner): Promise<RuleRow[]> {
+    return (await queryRunner.query(
+      `SELECT "id", "trigger", "triggerConfig", "conditions", "actions" FROM "automation_rules"`,
+    )) as RuleRow[];
   }
 }

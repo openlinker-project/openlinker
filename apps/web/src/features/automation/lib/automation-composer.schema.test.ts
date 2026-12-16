@@ -246,6 +246,8 @@ describe('composer rules added in the redesign (#4402)', () => {
     name: 'Rule',
     trigger: 'order.on_hold_for',
     triggerConfigValue: '48',
+    channelScope: 'all' as const,
+    channelIds: [] as string[],
     conditions: [],
     actions: [{ ...newActionDraft(), action: 'relay-status-to-source' as const }],
     isActive: false,
