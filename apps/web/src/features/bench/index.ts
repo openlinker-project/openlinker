@@ -63,18 +63,12 @@ export {
 export type { BenchLayout, BenchStationLayout } from './hooks/use-bench-layout';
 
 // #2421 — Surface H and C4 are BEHAVIOUR of the parcel view, not a component a
-// caller composes, so nothing new leaves this barrel. The reachability hook and
-// the in-flight ledger are deliberately private: a second consumer of the
-// reachability hook would be a second answer to "can this bench reach
-// OpenLinker" with its own recovery rule.
-//
-// #831 - the courier handover panel scans with the same camera and sounds the
-// same notes, so `CameraScan` and `playScanSound` leave. C4 still holds there:
-// the panel renders the visible answer to every read and the sound only follows
-// it. A new caller must do the same - never sound a refusal the screen does not show.
-export { CameraScan } from './components/camera-scan';
-export type { CameraScanProps } from './components/camera-scan';
-export { playScanSound } from './lib/bench-scan-sound';
+// caller composes, so nothing new leaves this barrel. The reachability hook,
+// the sound module and the in-flight ledger are deliberately private: a second
+// consumer of the reachability hook would be a second answer to "can this bench
+// reach OpenLinker" with its own recovery rule, and a caller reaching
+// `playScanSound` directly could sound a refusal the surface never showed —
+// which is precisely the audio-instead-of-visible arrangement C4 forbids.
 
 export type { BenchWork, BenchWorkList as BenchWorkListData } from './api/bench-work.types';
 export type { BenchParcel, BenchParcelLine } from './api/bench-parcel.types';

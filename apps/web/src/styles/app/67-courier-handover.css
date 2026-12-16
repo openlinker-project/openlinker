@@ -390,11 +390,6 @@
   color: var(--status-error-fg);
 }
 
-/* The bench's own scan field; it only needs room around it here. */
-.courier-scan .bench-codebox {
-  margin-bottom: 0;
-}
-
 /* The parcels, as the protocol lists them, in one surface with a head that counts them. */
 .courier-parcels {
   min-width: 0;
@@ -1012,110 +1007,18 @@
   color: var(--text-secondary);
 }
 
-/* handover panel: scan-first (#831) */
-.handover-panel__count {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  min-height: 48px;
-  text-align: center;
-}
-.handover-panel__count p {
-  margin: 0;
-}
-.handover-panel__count-big {
-  font-size: 48px;
-  line-height: 1;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.handover-panel__count-label {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.handover-panel__count-done {
-  display: inline-flex;
+/* handover panel (#831): what leaves, with one line saying how much. */
+.handover-panel__bar {
+  display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--status-success-border);
-  border-radius: var(--radius-pill);
-  background: var(--status-success-soft);
-  color: var(--status-success-fg);
-  font-size: 1.125rem;
+  justify-content: space-between;
+  gap: 12px;
+}
+.handover-panel__tally {
+  margin: 0;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-.handover-panel .bench-dock__camera {
-  flex: none;
-  width: 100%;
-  min-height: 52px;
-}
-.handover-panel .bench-dock__camera:focus-visible,
-.handover-panel .handover-panel__all:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-/* Above the SidePanel (41/61), and filling it rather than sitting under the app top bar. */
-.handover-panel .bench-camera {
-  z-index: 62;
-  inset: 0;
-}
-.camera-scan__reason {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-.handover-panel__feedback {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-inner);
-  background: var(--bg-surface-muted);
-  font-size: 0.875rem;
-  font-weight: 560;
-}
-.handover-panel__feedback.is-ok {
-  border-color: var(--status-success-border);
-  color: var(--status-success-fg);
-}
-.handover-panel__feedback.is-error {
-  border-color: var(--status-error-border);
-  background: var(--status-error-soft);
-  color: var(--status-error-fg);
-}
-.handover-panel__all {
-  width: 100%;
-  min-height: 48px;
-}
-.handover-panel__list li {
-  position: relative;
-  isolation: isolate;
-}
-/* A read row lights up once and fades; only opacity moves. */
-.handover-panel__list li.is-flash::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--status-success-soft);
-  opacity: 0;
-  pointer-events: none;
-  animation: handover-row-flash 900ms var(--ease-out);
-}
-@keyframes handover-row-flash {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .handover-panel__list li.is-flash::after {
-    animation: none;
-  }
 }
 .handover-panel__foot .button {
   min-height: 48px;

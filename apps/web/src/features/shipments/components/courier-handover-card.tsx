@@ -10,7 +10,7 @@
  *
  * @module features/shipments/components
  */
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import {
   AbsentValue,
   Alert,
@@ -70,8 +70,6 @@ export interface CourierHandoverCardProps {
   /** Controlled handover panel, so the page's "courier is here" bar can open it. */
   handoverOpen?: boolean;
   onHandoverOpenChange?: (open: boolean) => void;
-  /** Codes of the other cards' parcels, to tell a parcel scanned at the wrong courier. */
-  foreignCodes?: ReadonlyMap<string, string>;
   /** On a phone, the way back to the list of carrier accounts. */
   onBack?: () => void;
 }
@@ -114,9 +112,6 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   const [ownHandover, setOwnHandover] = useState({ open: false, round: 0 });
   const [dropOffPanel, setDropOffPanel] = useState({ open: false, round: 0 });
   const [handoverRound, setHandoverRound] = useState(0);
-  const [scanned, setScanned] = useState('');
-  const [pendingCode, setPendingCode] = useState<string | undefined>(undefined);
-  const [scanFocus, setScanFocus] = useState(false);
   const handoverOpen = props.handoverOpen ?? ownHandover.open;
   const setHandoverOpen = (open: boolean): void => {
     if (open) setHandoverRound((r) => r + 1);
@@ -156,14 +151,6 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   });
   const issuesProtocol = capabilities.data?.issuesProtocol;
 
-  const scanToHandover = (e: FormEvent): void => {
-    e.preventDefault();
-    if (!scanned.trim() || parcels.length === 0 || props.readOnly) return;
-    setPendingCode(scanned);
-    setScanned('');
-    setHandoverOpen(true);
-  };
-
   const handButton = (primary: boolean): ReactElement | null =>
     parcels.length > 0 ? (
       <ReadOnlyLock active={props.readOnly} message={copy.readOnly}>
@@ -172,7 +159,9 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           disabled={props.readOnly}
           onClick={() => setHandoverOpen(true)}
         >
-          {interpolate(copy.handover.openCount, { n: String(parcels.length) })}
+          {interpolate(issuesProtocol === false ? copy.handover.openCount : copy.handover.printCount, {
+            n: String(parcels.length),
+          })}
         </Button>
       </ReadOnlyLock>
     ) : null;
@@ -306,24 +295,6 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
       )}
 
       {parcels.length > 0 ? (
-        <form className="courier-scan" onSubmit={scanToHandover}>
-          <label className={scanFocus ? 'bench-codebox is-focus' : 'bench-codebox'}>
-            <BenchIcon.Scan size={18} />
-            <input
-              value={scanned}
-              onChange={(e) => setScanned(e.target.value)}
-              onFocus={() => setScanFocus(true)}
-              onBlur={() => setScanFocus(false)}
-              placeholder={copy.scanLine.placeholder}
-              aria-label={copy.scanLine.label}
-              disabled={props.readOnly}
-            />
-            <span className="bench-codebox__k">{copy.scanLine.key}</span>
-          </label>
-        </form>
-      ) : null}
-
-      {parcels.length > 0 ? (
         <div className="courier-parcels">
           <div className="courier-parcels__head">
             <h3>{copy.manifest.title}</h3>
@@ -409,15 +380,11 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
         <CourierHandoverPanel
           key={`handover-${handoverRound}`}
           open={handoverOpen}
-          onOpenChange={(open) => {
-            if (!open) setPendingCode(undefined);
-            setHandoverOpen(open);
-          }}
+          onOpenChange={setHandoverOpen}
           connectionId={props.connectionId}
           kicker={kicker}
           parcels={parcels}
-          foreignCodes={props.foreignCodes}
-          initialCode={pendingCode}
+          issuesProtocol={issuesProtocol}
           onResult={onResult}
         />
       ) : null}

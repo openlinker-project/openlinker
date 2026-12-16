@@ -9,7 +9,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
 import type { UseBarcodeCameraResult } from '../hooks/use-barcode-camera';
@@ -21,8 +21,6 @@ export interface BenchCameraSheetProps {
   /** The error chip is showing (the packer tapped the button, or the start failed). */
   readonly showProblem: boolean;
   readonly onDismissProblem: () => void;
-  /** Replaces the "keep scanning" note at the foot of the view. */
-  readonly note?: ReactNode;
 }
 
 export function BenchCameraSheet({
@@ -30,7 +28,6 @@ export function BenchCameraSheet({
   problem,
   showProblem,
   onDismissProblem,
-  note,
 }: BenchCameraSheetProps): ReactElement | null {
   const copy = useMessages('bench').parcel;
   if (!camera.active && !(showProblem && problem !== null)) return null;
@@ -75,7 +72,7 @@ export function BenchCameraSheet({
                   {copy.mobile.lastRead} <code>{camera.lastValue}</code>
                 </p>
               )}
-              <p className="bench-camera__note">{note ?? copy.mobile.keepScanning}</p>
+              <p className="bench-camera__note">{copy.mobile.keepScanning}</p>
             </div>
           </>
         )}

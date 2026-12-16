@@ -64,7 +64,7 @@
       "title": "Nadajesz sam w paczkomacie"
     },
     "dropOffPanel": {
-      "description": "Zaznacz paczki, które już są w paczkomacie. Niezaznaczone zostają na liście.",
+      "description": "Wszystkie paczki są zaznaczone. Odznacz te, których jeszcze nie ma w paczkomacie.",
       "submit": {
         "few": "Oznacz {n} paczki jako nadane",
         "many": "Oznacz {n} paczek jako nadane",
@@ -83,6 +83,7 @@
       "none": "Nic nie czeka na przekazanie.",
       "open": "Przekaż kurierowi",
       "openCount": "Przekaż kurierowi ({n})",
+      "printCount": "Drukuj protokół ({n})",
       "waiting": {
         "few": "{n} paczki czekają na kuriera.",
         "many": "{n} paczek czeka na kuriera.",
@@ -130,19 +131,9 @@
       "weight": "Waga"
     },
     "panel": {
-      "allDone": "Wszystkie {n} gotowe",
-      "cameraKeepScanning": "Skanuj kolejne paczki. Kamera zostaje włączona, aż ją zamkniesz.",
-      "cameraScan": "Skanuj aparatem",
       "cancel": "Anuluj",
       "clearAll": "Odznacz wszystkie",
-      "counterLabel": "paczek zaznaczonych",
-      "description": "Zaznacz paczki, które kurier zabiera. Niezaznaczone zostają na następny odbiór.",
-      "scanAdded": "Dodano: zam. {order}",
-      "scanAlready": "Ta paczka jest już zaznaczona",
-      "scanForeign": "To paczka {carrier}. Odłóż ją na odbiór {carrier}.",
-      "scanHint": "Zeskanuj kod z etykiety albo wpisz numer i naciśnij Enter.",
-      "scanLabel": "Numer przesyłki albo zamówienia",
-      "scanNotFound": "Tej paczki nie ma na liście do odbioru: {code}",
+      "description": "Wszystkie paczki są zaznaczone. Odznacz te, których kurier nie zabiera.",
       "selectAll": "Zaznacz wszystkie ({n})",
       "submit": {
         "few": "Przekaż {n} paczki",
@@ -151,7 +142,14 @@
         "other": "Przekaż {n} paczki"
       },
       "submitNone": "Zaznacz paczki",
-      "title": "Kurier przyjechał",
+      "submitProtocol": {
+        "few": "Przekaż {n} paczki i pobierz protokół",
+        "many": "Przekaż {n} paczek i pobierz protokół",
+        "one": "Przekaż {n} paczkę i pobierz protokół",
+        "other": "Przekaż {n} paczki i pobierz protokół"
+      },
+      "tally": "{n} z {of} paczek",
+      "title": "Przekaż kurierowi",
       "warning": "Po przekazaniu kanały sprzedaży dostaną informację o nadaniu. Tego nie da się cofnąć."
     },
     "parcelLabel": "Paczka {order}",
@@ -305,11 +303,6 @@
     },
     "readOnly": "Twoja rola pozwala tylko oglądać przesyłki.",
     "refusedTitle": "Przewoźnik nie wydał protokołu",
-    "scanLine": {
-      "key": "Enter",
-      "label": "Numer przesyłki do przekazania",
-      "placeholder": "Zeskanuj albo wpisz numer przesyłki"
-    },
     "side": {
       "courier": "Kurier",
       "handedOut": "przekazane",

@@ -31,7 +31,6 @@ import {
 } from '../../features/shipments/components/courier-handover-rail';
 import { useCourierHandoversQueries } from '../../features/shipments/hooks/use-courier-handover';
 import { findCardPickup } from '../../features/shipments/components/courier-pickup';
-import { codesOf } from '../../features/shipments/lib/handover-codes';
 import {
   useCourierPickupCapabilitiesQueries,
   useCourierPickupsQueries,
@@ -154,15 +153,6 @@ export function CourierHandoverPage(): ReactElement {
   const carrierLabelOf = (carrier: string | null): string =>
     getCarrierDisplayName(carrier) ?? copy.carrierUnknown;
 
-  // Every card's parcel codes, so a parcel scanned at the wrong courier is named, not just unknown.
-  const codeOwner = new Map<string, { key: string; label: string }>();
-  for (const g of rawGroups) {
-    for (const shipment of g.shipments) {
-      for (const code of codesOf(shipment)) codeOwner.set(code, { key: g.key, label: carrierLabelOf(g.carrier) });
-    }
-  }
-  const foreignCodesOf = (key: string): ReadonlyMap<string, string> =>
-    new Map([...codeOwner].filter(([, owner]) => owner.key !== key).map(([code, owner]) => [code, owner.label]));
 
   // The courier at the door, for the phone's bottom bar: a booked pickup due today.
   const today = new Date();
@@ -264,7 +254,6 @@ export function CourierHandoverPage(): ReactElement {
         anchorId={cardAnchor(group.key)}
         handoverOpen={handoverFor === group.key}
         onHandoverOpenChange={(open) => setHandoverFor(open ? group.key : null)}
-        foreignCodes={handoverFor === group.key ? foreignCodesOf(group.key) : undefined}
         connectionId={group.connectionId}
         connectionName={connectionName(group.connectionId)}
         carrier={group.carrier}

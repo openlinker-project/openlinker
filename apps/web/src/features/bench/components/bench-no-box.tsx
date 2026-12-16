@@ -28,7 +28,8 @@ import { describeQueueDeadline } from '../lib/bench-queue-deadline';
 import { playScanSound } from '../lib/bench-scan-sound';
 import { hasNothingToPack } from '../lib/bench-work-presentation';
 import { useBenchStationLayout } from '../hooks/use-bench-layout';
-import { CameraScan } from './camera-scan';
+import { useBarcodeCamera } from '../hooks/use-barcode-camera';
+import { BenchCameraButton, BenchCameraSheet } from './bench-camera-sheet';
 import { BenchWorkEmpty } from './bench-work-empty';
 import { BenchAnswerRow } from './bench-answer-row';
 import { BenchIcon } from './bench-icons';
@@ -60,6 +61,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
   const [seen, setSeen] = useState<string | null>(null);
   const fieldRef = useRef<HTMLInputElement | null>(null);
   const phone = useBenchStationLayout() === 'phone';
+  const [camProblem, setCamProblem] = useState(false);
 
   const read = (value: string, viaScanner: boolean): void => {
     if (viaScanner) {
@@ -254,6 +256,8 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
           onRead={(value) => {
             read(value, false);
           }}
+          problemOpen={camProblem}
+          setProblemOpen={setCamProblem}
         />
       ) : null}
     </>
@@ -264,21 +268,50 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
 function IdleDock({
   offline,
   onRead,
+  problemOpen,
+  setProblemOpen,
 }: {
   readonly offline: boolean;
   readonly onRead: (value: string) => void;
+  readonly problemOpen: boolean;
+  readonly setProblemOpen: (open: boolean) => void;
 }): ReactElement {
   const mobile = useMessages('bench').parcel.mobile;
+  const camera = useBarcodeCamera({ onRead });
+  const problem =
+    camera.error === 'permission-denied'
+      ? mobile.cameraDenied
+      : camera.error === 'no-device' || camera.support === 'no-camera'
+        ? mobile.cameraNoDevice
+        : camera.error === 'failed'
+          ? mobile.cameraFailed
+          : camera.support === 'no-detector'
+            ? mobile.cameraUnsupported
+            : null;
   return (
-    <CameraScan
-      label={mobile.scanIdle}
-      waiting={offline}
-      onRead={onRead}
-      wrap={(button) => (
-        <div className="bench-dock bench-dock--idle" data-testid="bench-dock-idle">
-          {button}
-        </div>
-      )}
-    />
+    <>
+      <BenchCameraSheet
+        camera={camera}
+        problem={problem}
+        showProblem={problem !== null && (problemOpen || camera.error !== null)}
+        onDismissProblem={() => {
+          setProblemOpen(false);
+        }}
+      />
+      <div className="bench-dock bench-dock--idle" data-testid="bench-dock-idle">
+        <BenchCameraButton
+          label={mobile.scanIdle}
+          waiting={offline}
+          onClick={() => {
+            if (camera.support === 'ready') {
+              setProblemOpen(false);
+              camera.start();
+            } else {
+              setProblemOpen(true);
+            }
+          }}
+        />
+      </div>
+    </>
   );
 }

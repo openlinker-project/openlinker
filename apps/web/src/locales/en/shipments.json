@@ -62,7 +62,7 @@
       "title": "You drop these off at a locker"
     },
     "dropOffPanel": {
-      "description": "Tick the parcels that are already in the locker. Unticked parcels stay on the list.",
+      "description": "Every parcel is ticked. Untick the ones not yet in the locker.",
       "submit": {
         "few": "Mark {n} parcels as sent",
         "many": "Mark {n} parcels as sent",
@@ -81,6 +81,7 @@
       "none": "Nothing is waiting to be handed over.",
       "open": "Hand over to the courier",
       "openCount": "Hand over to the courier ({n})",
+      "printCount": "Print protocol ({n})",
       "waiting": {
         "few": "{n} parcels wait for the courier.",
         "many": "{n} parcels wait for the courier.",
@@ -126,19 +127,9 @@
       "weight": "Weight"
     },
     "panel": {
-      "allDone": "All {n} ready",
-      "cameraKeepScanning": "Scan the next parcel. The camera stays on until you close it.",
-      "cameraScan": "Scan with camera",
       "cancel": "Cancel",
       "clearAll": "Untick all",
-      "counterLabel": "parcels ticked",
-      "description": "Tick the parcels the courier takes. Unticked parcels stay for the next pickup.",
-      "scanAdded": "Added: order {order}",
-      "scanAlready": "This parcel is already ticked",
-      "scanForeign": "This is a {carrier} parcel. Put it aside for the {carrier} pickup.",
-      "scanHint": "Scan the label barcode or type a number and press Enter.",
-      "scanLabel": "Waybill or order number",
-      "scanNotFound": "This parcel is not on the pickup list: {code}",
+      "description": "Every parcel is ticked. Untick the ones the courier does not take.",
       "selectAll": "Tick all ({n})",
       "submit": {
         "few": "Hand over {n} parcels",
@@ -147,7 +138,14 @@
         "other": "Hand over {n} parcels"
       },
       "submitNone": "Tick the parcels",
-      "title": "The courier is here",
+      "submitProtocol": {
+        "few": "Hand over {n} parcels and get the protocol",
+        "many": "Hand over {n} parcels and get the protocol",
+        "one": "Hand over {n} parcel and get the protocol",
+        "other": "Hand over {n} parcels and get the protocol"
+      },
+      "tally": "{n} of {of} parcels",
+      "title": "Hand over to the courier",
       "warning": "After the handover we tell the sales channels the parcels were sent. You cannot undo this."
     },
     "parcelLabel": "Parcel {order}",
@@ -299,11 +297,6 @@
     },
     "readOnly": "Your role can only view shipments.",
     "refusedTitle": "The carrier did not issue the protocol",
-    "scanLine": {
-      "key": "Enter",
-      "label": "Tracking number to hand over",
-      "placeholder": "Scan or type a tracking number"
-    },
     "side": {
       "courier": "Courier",
       "handedOut": "handed over",
