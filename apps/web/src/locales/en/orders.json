@@ -1303,6 +1303,15 @@
     }
   },
   "listPage": {
+    "amountPop": {
+      "aria": "{amount}, {status}",
+      "awaitingNote": "Shipping waits until the buyer pays.",
+      "codNote": "The courier collects {amount} on delivery. You can ship it.",
+      "method": "Method",
+      "products": "Products",
+      "shipping": "Shipping",
+      "waitingSince": "Waiting since"
+    },
     "bulk": {
       "clear": "Clear",
       "dispatch": "Dispatch {count}",
@@ -1323,7 +1332,6 @@
       "document": "Document",
       "packed": "Packed",
       "packing": "Packing",
-      "payment": "Payment",
       "return": "Return",
       "shipment": "Shipment",
       "stock": "Stock",
@@ -1382,10 +1390,25 @@
     "exportSelected": "Export {count}",
     "eyebrow": "Operations",
     "generateLabel": "Generate label",
+    "itemsMenu": {
+      "lineQuantity": "{n} × {price}",
+      "moreProducts": {
+        "one": "and {n} other product",
+        "other": "and {n} other products"
+      },
+      "open": "Open order",
+      "productsSection": "Products · {n} pcs",
+      "quantityName": "{n} × {name}",
+      "triggerAria": "Products and order ID {ref}"
+    },
     "loadError": "Unable to load orders",
     "loading": "Loading orders…",
     "overdueBy": "Late by {hours} h",
-    "refresh": "Refresh",
+    "placedPop": {
+      "aria": "Placed {time}",
+      "placedInChannel": "Placed in the channel",
+      "receivedInOpenLinker": "Reached OpenLinker"
+    },
     "retry": {
       "action": "Retry",
       "failedTitle": "Retry failed",

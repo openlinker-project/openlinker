@@ -411,7 +411,7 @@ export function SidebarNav({
           <ScrollChevron />
         </span>
       </button>
-      <nav ref={navRef} className="shell-nav" aria-label={ariaLabel}>
+      <nav ref={navRef} className="shell-nav" aria-label={ariaLabel} data-tour="shell-sidebar">
         {pinsAfter === -1 ? pinsSection : null}
         {groups.map((group, index) => (
           <Fragment key={group.label}>

@@ -146,7 +146,7 @@ describe('OrdersListPage saved views (#4241)', () => {
   it('should apply the built-in All view to the address, with the sort in the list\'s own spelling', async () => {
     setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await waitFor(() => expect(params().get('view')).toBe('all'));
     expect(params().get('sort')).toBe('placedAt');
     expect(params().get('dir')).toBe('desc');
@@ -156,7 +156,7 @@ describe('OrdersListPage saved views (#4241)', () => {
   it('should show the health buckets as views with the summary counts and no health tabs', async () => {
     setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     const menu = await viewMenu();
     await waitFor(() => expect(menu.getByRole('button', { name: /^Needs attention/ })).toHaveTextContent('11'));
     expect(menu.getByRole('button', { name: /^Awaiting dispatch/ })).toHaveTextContent('40');
@@ -170,7 +170,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     const { list } = setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     await pickView(/^Late to ship/, user);
 
@@ -182,7 +182,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     const { list } = setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     await pickView(/^Awaiting dispatch/, user);
 
@@ -198,7 +198,7 @@ describe('OrdersListPage saved views (#4241)', () => {
   it('should keep a bookmark with sort and dir as the list reads it', async () => {
     const { list } = setup({ route: '/orders?sort=total&dir=asc&health=needs_attention' });
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await waitFor(() => expect(lastFilters(list)).toMatchObject({ health: 'needs_attention', sort: 'total', dir: 'asc' }));
     expect(params().get('sort')).toBe('total');
     expect(params().get('dir')).toBe('asc');
@@ -210,7 +210,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     setup({ route: '/orders?health=synced&offset=20' });
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     await pickView(/^Source deleted/, user);
 
@@ -222,7 +222,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     expect(await screen.findByRole('columnheader', { name: /Channel/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
@@ -241,7 +241,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     setup();
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     await user.click(await screen.findByRole('button', { name: /Columns & sort/ }));
     // Move Total beside the money column, then back under it: it lands below Payment.
@@ -260,7 +260,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     const user = userEvent.setup();
     setup({ user: OPERATOR });
 
-    await screen.findByText('NUM-ol_1');
+    await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
     await settle();
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_1' }));
     expect(await screen.findByTestId('orders-bulk-bar')).toBeInTheDocument();
@@ -275,7 +275,7 @@ describe('OrdersListPage saved views (#4241)', () => {
       window.localStorage.setItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY, JSON.stringify(['money', 'customer']));
       setup();
 
-      await screen.findByText('NUM-ol_1');
+      await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Channel/ })).toBeNull());
       expect(screen.getByRole('columnheader', { name: /Customer/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY)).toBeNull();
@@ -285,7 +285,7 @@ describe('OrdersListPage saved views (#4241)', () => {
       window.localStorage.setItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY, JSON.stringify(['retired', 'status']));
       setup();
 
-      await screen.findByText('NUM-ol_1');
+      await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Customer/ })).toBeNull());
       expect(window.localStorage.getItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY)).toBeNull();
     });
@@ -306,7 +306,7 @@ describe('OrdersListPage saved views (#4241)', () => {
       } as unknown as SavedView;
       setup({ savedViews: [mine] });
 
-      await screen.findByText('NUM-ol_1');
+      await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await waitFor(() => expect(params().get('view')).toBe('sv-mine'));
       expect(screen.getByRole('columnheader', { name: /Channel/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY)).toBeNull();
@@ -321,7 +321,7 @@ describe('OrdersListPage saved views (#4241)', () => {
     it('should render the previous list: health tabs, the column control and no view in the address', async () => {
       setup();
 
-      await screen.findByText('NUM-ol_1');
+      await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await settle();
       expect(await screen.findByRole('tab', { name: /Needs attention/ })).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Views' })).toBeNull();
@@ -335,7 +335,7 @@ describe('OrdersListPage saved views (#4241)', () => {
       window.localStorage.setItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY, JSON.stringify(['money']));
       setup();
 
-      await screen.findByText('NUM-ol_1');
+      await screen.findByRole('button', { name: 'Products and order ID NUM-ol_1' });
       await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Channel/ })).toBeNull());
       expect(window.localStorage.getItem(LEGACY_VISIBLE_COLUMNS_STORAGE_KEY)).not.toBeNull();
     });

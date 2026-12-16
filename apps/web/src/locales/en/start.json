@@ -1,56 +1,28 @@
 {
-  "automations": {
-    "enabled": {
-      "one": "rule on",
-      "other": "rules on"
-    },
-    "lastRun": "Last: \"{name}\", {when}.",
-    "neverRan": "No rule has run yet.",
-    "title": "Automations"
-  },
-  "catalog": {
-    "bundles": {
-      "one": "{n} bundle",
-      "other": "{n} bundles"
-    },
-    "channels": {
-      "one": "in {n} channel",
-      "other": "in {n} channels"
-    },
-    "invalid": {
-      "one": "{n} offer with an error",
-      "other": "{n} offers with an error"
-    },
-    "offers": {
-      "one": "active offer",
-      "other": "active offers"
-    },
-    "offersIn": {
-      "one": "active offer {channels}",
-      "other": "active offers {channels}"
-    },
-    "products": {
-      "one": "{n} product",
-      "other": "{n} products"
-    },
-    "promotions": {
-      "one": "{n} promotion running",
-      "other": "{n} promotions running"
-    },
-    "title": "Catalogue and offers"
-  },
   "connections": {
-    "checkedAgo": "Checked {when}",
-    "disabled": "Turned off",
+    "effectOrders": "New orders from {name} are not coming in",
+    "effectSync": "Sync with {name} has stopped",
+    "errorTitle": "{name}: connection error",
     "jobs": "Background jobs",
-    "jobsAllPassed": "All passed",
     "jobsCheck": "Check {n}",
     "jobsKind": "sync",
+    "jobsTitle": {
+      "one": "{n} background job did not pass",
+      "other": "{n} background jobs did not pass"
+    },
     "needsSignIn": "Needs signing in",
-    "ordersAgo": "Orders {when}",
+    "problemLabel": "Not working: {title}",
+    "reasonReauth": "The platform rejects the sign-in details",
     "reauth": "Sign in again",
+    "reauthTitle": "{name}: needs signing in",
     "title": "Connections and sync",
-    "working": "Working"
+    "why": {
+      "effect": "Effect",
+      "lastError": "Last error",
+      "lastOrder": "Last order",
+      "latest": "Latest",
+      "reason": "Reason"
+    }
   },
   "description": {
     "asOf": "as of {time}",
@@ -70,6 +42,10 @@
     },
     "withTasks": "{date}. {tasks}.",
     "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "help": {
+    "all": "All help",
+    "title": "Help"
   },
   "orders": {
     "customers": "Customers",
@@ -103,41 +79,32 @@
       "other": "{n} orders by {time}"
     }
   },
-  "sales": {
-    "chartLabel": "Cumulative sales: today {today} by {time}, a week ago at this time {lastWeek}",
-    "lastWeek": "A week ago at this time {amount}",
-    "legendLastWeek": "{weekday} a week ago",
-    "legendToday": "Today",
-    "title": "Sales"
-  },
   "setup": {
+    "lede": "Four steps, after which the first order comes in on its own.",
+    "stepTitle": "{n}. {title}",
     "steps": {
-      "account": {
-        "detail": "Done",
-        "title": "Create an account"
-      },
       "carrier": {
-        "cta": "Add",
-        "detail": "To print labels from the order list",
+        "cta": "Add a carrier",
+        "detail": "To print labels from the order list.",
         "title": "Add a carrier"
       },
       "marketplace": {
         "cta": "Choose a marketplace",
-        "detail": "Allegro, Erli and others: orders come in from here",
+        "detail": "Allegro, Erli: orders come in from here. You set up mappings in the wizard.",
         "title": "Connect a marketplace"
       },
       "salesDocuments": {
         "cta": "Set up",
-        "detail": "Invoice or receipt, and in which system",
+        "detail": "Invoice or receipt, and in which system.",
         "title": "Set up sales documents"
       },
       "shop": {
-        "cta": "Choose a shop",
-        "detail": "OpenLinker takes products and stock from here",
-        "title": "Connect a shop or wholesaler"
+        "cta": "Connect a shop",
+        "detail": "Products and stock come from here.",
+        "title": "Connect a shop"
       }
     },
-    "title": "First steps"
+    "title": "Not sure where to start?"
   },
   "tile": {
     "denied": "Your role cannot see this.",

@@ -86,11 +86,12 @@ describe('buildNavGroups', () => {
           : []
       );
       expect(shape).toEqual([
-        ['Start', 'Analytics > Analytics, Gift cost', 'Automations > Automations, Run history'],
+        ['Start', 'Analytics > Analytics, Gift cost'],
         ['Orders > Orders, Failed, At risk', 'Returns', 'Customers', 'Sales documents'],
         ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments', 'Stock movements'],
         [
+          'Automations > Automations, Run history',
           'Connections > Connections, Available integrations, System health',
           'Diagnostics > Background jobs, Webhooks, Sync progress, Duplicate stock',
           'Settings > Settings, Users, MCP tokens, Prompt templates, Provider settings',
@@ -476,11 +477,11 @@ describe('buildNavGroups', () => {
     it('uses the group heading for a page under a headed group', () => {
       expect(sectionOf('/orders/failed')).toBe('sales');
       expect(sectionOf('/settings/mcp-tokens')).toBe('administration');
+      expect(sectionOf('/automations/activity')).toBe('administration');
     });
 
     it('uses the submenu, else the block itself, under the headless top block', () => {
       expect(sectionOf('/analytics/gifts')).toBe('analytics');
-      expect(sectionOf('/automations/activity')).toBe('automations');
       expect(sectionOf('/')).toBe('start');
     });
   });

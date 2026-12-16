@@ -73,29 +73,6 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
           { to: '/analytics/gifts', page: 'giftCost', requiresRole: READERS },
         ],
       },
-      // No `countKey`: `GET /automations/summary` reports rule counts per
-      // trigger, not an attention count. Permission-gated (#2358 review I5):
-      // `AutomationsController` is `@Roles('admin', 'operator')`, and
-      // `automations:read` is held by exactly admin + operator.
-      {
-        kind: 'parent',
-        section: 'automations',
-        icon: 'automation',
-        children: [
-          {
-            to: '/automations',
-            page: 'automations',
-            index: true,
-            requiresPermission: 'automations:read',
-          },
-          {
-            to: '/automations/activity',
-            page: 'runLog',
-            navLabel: 'automationRuns',
-            requiresPermission: 'automations:read',
-          },
-        ],
-      },
     ],
   },
   {
@@ -197,6 +174,29 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
     kind: 'live',
     section: 'administration',
     items: [
+      // No `countKey`: `GET /automations/summary` reports rule counts per
+      // trigger, not an attention count. Permission-gated (#2358 review I5):
+      // `AutomationsController` is `@Roles('admin', 'operator')`, and
+      // `automations:read` is held by exactly admin + operator.
+      {
+        kind: 'parent',
+        section: 'automations',
+        icon: 'automation',
+        children: [
+          {
+            to: '/automations',
+            page: 'automations',
+            index: true,
+            requiresPermission: 'automations:read',
+          },
+          {
+            to: '/automations/activity',
+            page: 'runLog',
+            navLabel: 'automationRuns',
+            requiresPermission: 'automations:read',
+          },
+        ],
+      },
       // System health shows OpenLinker's own services, so it sits with the
       // connections that feed them.
       {

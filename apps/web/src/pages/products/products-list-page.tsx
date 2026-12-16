@@ -19,9 +19,9 @@
  * Bundles are not listed here: `scope="bundles"` renders the same page scoped
  * to bundles only (its own route, #4559); the default scope excludes them.
  *
- * Row identity follows the shared cells (#2092, epic #2086): the sub-line under
- * the product name is a labelled `SKU: <value>` (a bare mono string does not say
- * which kind of identifier it is), and the Source column renders the shared
+ * Row identity follows the shared cells (#2092, epic #2086): the bare mono SKU
+ * sits under the product name until the Columns panel gives it its own column,
+ * and the Source column renders the shared
  * `ConnectionCell` with the channel pill as its adornment — resolved name over a
  * shortened, copyable connection id, fed from ONE batched connections read.
  *
@@ -63,9 +63,6 @@ import {
   useListView,
 } from '../../features/saved-views';
 import {
-  deriveStockStatus,
-  STOCK_STATUS_BADGE_TONE,
-  STOCK_STATUS_LABEL,
   useProductCountProbes,
   useProductRowsQuery,
   useProductsTotal,
@@ -76,16 +73,15 @@ import {
   productImagePath,
   VariantThumbnail,
 } from '../../features/products';
-import { deriveAtpStatus } from '../../features/inventory';
 import {
   interpolate,
-  renderRich,
   useFormat,
   useMessages,
   usePlural,
 } from '../../shared/i18n';
 import { ProductPeek, type ProductPeekView } from './product-peek';
 import { formatPrice, useProductCells } from './use-product-cells';
+import { ProductStockNumber } from './product-stock-number';
 import { ProductsFilterBar } from './products-filter-bar';
 import { useSaleHoldAttentionCountQuery } from '../../features/listings';
 import { OfferProductPickerModal } from '../../features/listings/components/offer-product-picker-modal';
@@ -463,6 +459,119 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
   );
 
 
+  // The product cell is outside the registry so the table can drop the SKU line
+  // once the operator gives SKU its own column in the Columns panel.
+  const renderProductCell = useCallback(
+    (product: Product, showSku: boolean): ReactNode => {
+      const origin = product.externalIds?.[0];
+      const staleBadge = renderStalenessBadge(product);
+      return (
+        <span className="product-row">
+          {/* #4526 / #4531 - the deleted-at-source mark rides on the thumbnail's
+              corner, as the orders list pins its faults, instead of crowding the name. */}
+          <span className="products-thumb">
+            {product.bundle && !product.images?.[0] ? (
+              <span className="cx-mosaic" aria-hidden="true">
+                <i className="t-a" />
+                <i className="t-d" />
+                <i className="t-b" />
+                <i className="t-c" />
+              </span>
+            ) : (
+              <VariantThumbnail src={productImagePath(product)} name={product.name} size="md" />
+            )}
+            {staleBadge ? <span className="products-thumb__badge">{staleBadge}</span> : null}
+          </span>
+          <span className="products-cell-stack">
+            <span className="ds-row products-name-row">
+              <Link
+                to={product.id}
+                className="product-row__name product-row__name--link"
+                data-testid={`stock-list-open-${product.sku ?? product.id}`}
+              >
+                {product.name}
+              </Link>
+              {product.bundle && !isBundles ? (
+                <span className="cx-tag">
+                  <svg className="pm-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />
+                  </svg>
+                  {bundleCopy.list.bundleMark}
+                </span>
+              ) : null}
+              {(product.variantCount ?? 0) > 1 ? (
+                <StatusBadge tone="neutral" compact>
+                  {plural(product.variantCount ?? 0, copy.row.variantsBadge)}
+                </StatusBadge>
+              ) : null}
+              {product.hasPackingSteps === true ? (
+                <span
+                  className="cx-tag cx-tag--quiet"
+                  data-testid={`product-has-packing-steps-${product.sku ?? product.id}`}
+                  title={copy.row.packingStepsTitle}
+                >
+                  {copy.row.packingStepsMark}
+                </span>
+              ) : null}
+            </span>
+            {/* The SKU sits under the name, bare and mono, until the operator gives
+                it its own column. `.mono-text` truncates at 20ch inside a table
+                cell, so the full value rides in `title`. No EAN line: it lives on
+                the variant, so a product row could only carry one for a single variant. */}
+            {showSku && product.sku ? (
+              <span className="text-muted products-cell-sub">
+                <span className="mono-text" title={product.sku} data-testid={`product-sku-line-${product.id}`}>
+                  {product.sku}
+                </span>
+              </span>
+            ) : null}
+            {/* #3624 - a bundle row says what limits it; its composition opens
+                in the peek (ProductPeekBody). */}
+            {product.bundle?.limitedBy ? (
+              <span
+                className="products-cell-sub products-limit-line"
+                title={limitedByText(product.bundle.limitedBy)}
+                data-testid={`bundle-list-row-${product.sku ?? product.id}`}
+              >
+                <StatusBadge
+                  tone="warning"
+                  compact
+                  data-testid={`bundle-list-limiting-${product.sku ?? product.id}`}
+                >
+                  {limitedByText(product.bundle.limitedBy)}
+                </StatusBadge>
+              </span>
+            ) : null}
+            {/* The Source column is `hideBelow: 1024`, so below that width the
+                product's origin would vanish. It folds here instead (#2094):
+                a product's source connection is this identity column's own
+                subject. `display: none` above the breakpoint means exactly one
+                of the two renderings is exposed at any width. */}
+            {origin ? (
+              <ConnectionFold
+                connectionId={origin.connectionId}
+                connection={connectionById.get(origin.connectionId) ?? null}
+                loading={connectionsQuery.isLoading}
+                channel={originChipChannel(origin)}
+              />
+            ) : null}
+          </span>
+        </span>
+      );
+    },
+    [
+      isBundles,
+      bundleCopy,
+      plural,
+      copy.row,
+      renderStalenessBadge,
+      limitedByText,
+      connectionById,
+      connectionsQuery.isLoading,
+      originChipChannel,
+    ],
+  );
+
   const productColumnLabel = isBundles ? bundleCopy.list.columnBundle : copy.columns.product;
   const registry = useMemo(
     () =>
@@ -519,117 +628,15 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
         ),
         cells: {
           // #2538 - Thumbnail, name and a meta line.
-          product: (product): ReactNode => {
-          const origin = product.externalIds?.[0];
-            return (
-              <span className="product-row">
-                {product.bundle && !product.images?.[0] ? (
-                  <span className="cx-mosaic" aria-hidden="true">
-                    <i className="t-a" />
-                    <i className="t-d" />
-                    <i className="t-b" />
-                    <i className="t-c" />
-                  </span>
-                ) : (
-                  <VariantThumbnail
-                    src={productImagePath(product)}
-                    name={product.name}
-                    size="md"
-                  />
-                )}
-                <span className="products-cell-stack">
-                  <span className="ds-row products-name-row">
-                    <Link
-                      to={product.id}
-                      className="product-row__name product-row__name--link"
-                      data-testid={`stock-list-open-${product.sku ?? product.id}`}
-                    >
-                      {product.name}
-                    </Link>
-                    {product.bundle && !isBundles ? (
-                      <span className="cx-tag">
-                        <svg className="pm-ico" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />
-                        </svg>
-                        {bundleCopy.list.bundleMark}
-                      </span>
-                    ) : null}
-                    {(product.variantCount ?? 0) > 1 ? (
-                      <StatusBadge tone="neutral" compact>
-                        {plural(product.variantCount ?? 0, copy.row.variantsBadge)}
-                      </StatusBadge>
-                    ) : null}
-                    {product.hasPackingSteps === true ? (
-                      <span
-                        className="cx-tag cx-tag--quiet"
-                        data-testid={`product-has-packing-steps-${product.sku ?? product.id}`}
-                        title={copy.row.packingStepsTitle}
-                      >
-                        {copy.row.packingStepsMark}
-                      </span>
-                    ) : null}
-                    {renderStalenessBadge(product)}
-                  </span>
-                  {/* Labelled, not a bare mono string (#2092): unlabelled, an
-                      identifier under the product name reads as "some id" and the
-                      operator has to know by convention that it is the SKU rather
-                      than an EAN, an internal id or an external reference. The
-                      label is body text, the value stays mono — and `.mono-text`
-                      inside a table cell truncates at 20ch, which is why the
-                      `title` sits on the VALUE and not on the wrapper (a wrapper
-                      title would describe "SKU: …" and leave the truncated value
-                      unreachable). No EAN line: it lives on the variant, so a
-                      product row could only ever carry one when the product
-                      resolves to a single variant. */}
-                  {product.sku ? (
-                    <span className="text-muted products-cell-sub">
-                      {renderRich(
-                        copy.row.sku,
-                        {
-                          value: (text: string) => (
-                            <span className="mono-text" title={text}>
-                              {text}
-                            </span>
-                          ),
-                        },
-                        { sku: product.sku },
-                      )}
-                    </span>
-                  ) : null}
-                  {/* #3624 - a bundle row says what limits it; its composition opens
-                      in the peek (ProductPeekBody). */}
-                  {product.bundle?.limitedBy ? (
-                    <span
-                      className="products-cell-sub products-limit-line"
-                      title={limitedByText(product.bundle.limitedBy)}
-                      data-testid={`bundle-list-row-${product.sku ?? product.id}`}
-                    >
-                      <StatusBadge
-                        tone="warning"
-                        compact
-                        data-testid={`bundle-list-limiting-${product.sku ?? product.id}`}
-                      >
-                        {limitedByText(product.bundle.limitedBy)}
-                      </StatusBadge>
-                    </span>
-                  ) : null}
-                  {/* The Source column is `hideBelow: 1024`, so below that width the
-                      product's origin would vanish. It folds here instead (#2094):
-                      a product's source connection is this identity column's own
-                      subject. `display: none` above the breakpoint means exactly one
-                      of the two renderings is exposed at any width. */}
-                  {origin ? (
-                    <ConnectionFold
-                      connectionId={origin.connectionId}
-                      connection={connectionById.get(origin.connectionId) ?? null}
-                      loading={connectionsQuery.isLoading}
-                      channel={originChipChannel(origin)}
-                    />
-                  ) : null}
-                </span>
+          product: (product) => renderProductCell(product, true),
+          sku: (product) =>
+            product.sku ? (
+              <span className="mono-text products-sku-cell" title={product.sku}>
+                {product.sku}
               </span>
-            );
-          },
+            ) : (
+              <span className="text-muted">-</span>
+            ),
           // #2538 - ConnectionCell stacks the name over its status.
           source: (product): ReactNode => {
           const origin = product.externalIds?.[0];
@@ -697,13 +704,10 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     [
       scope,
       hasProductMaster,
-      isBundles,
       productColumnLabel,
-      bundleCopy,
-      limitedByText,
+      renderProductCell,
       renderStockCell,
       renderCoveragePills,
-      renderStalenessBadge,
       connectionById,
       connectionsQuery.isLoading,
       originChipChannel,
@@ -712,7 +716,6 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
       handleCreateOffersForProduct,
       copy,
       format,
-      plural,
     ],
   );
 
@@ -778,14 +781,20 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
     }),
     [copy.peek],
   );
-  const { toColumns } = view;
+  const { toColumns, layout } = view;
+  // With SKU placed in its own column, the product cell stops repeating it under the name.
+  const skuHasOwnColumn = layout.some((column) => column.includes('sku'));
   const columns = useMemo<DataTableColumn<Product>[]>(
     () => [
       selectColumn,
-      ...toColumns(),
+      ...toColumns().map((column) =>
+        column.id === registry.locked.id && skuHasOwnColumn
+          ? { ...column, cell: (product: Product) => renderProductCell(product, false) }
+          : column,
+      ),
       peekColumn,
     ],
-    [selectColumn, toColumns, peekColumn],
+    [selectColumn, toColumns, peekColumn, registry.locked.id, skuHasOwnColumn, renderProductCell],
   );
 
 
@@ -1129,37 +1138,25 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
               listTestId: 'stock-list-cards',
               attributes: (product) => ({ 'data-testid': `stock-list-row-${product.sku ?? product.id}` }),
               select: (product) => renderSelectCheckbox(product),
-              title: (product) => (
-                <span className="product-row">
-                  <VariantThumbnail
-                    src={productImagePath(product)}
-                    name={product.name}
-                    size="sm"
-                  />
-                  {/* Unlike the desktop column cell, the card has no fixed
-                      width to truncate against - wrap the full name instead
-                      of clipping it with no visible ellipsis (#1720 review). */}
-                  <span className="product-row__name product-row__name--wrap">{product.name}</span>
-                </span>
-              ),
-              // Same labelled form as the desktop sub-line, and nothing at all
-              // when there is no SKU: an unlabelled identifier reads as "some
-              // id" on a card exactly as it does in a row, and the AC's "never
-              // `SKU: -`" is a statement about the fact, not about one surface.
-              // Text-only by choice, not by necessity — this table sets no
-              // `rowHref`, so `DataTableCard` does NOT wrap the card's title and
-              // subtitle in a row link and hosting a cell here would be legal.
-              // The card simply has no need of a second copy control.
+              title: (product) => {
+                const staleBadge = renderStalenessBadge(product);
+                return (
+                  <span className="product-row">
+                    <span className="products-thumb">
+                      <VariantThumbnail src={productImagePath(product)} name={product.name} size="sm" />
+                      {staleBadge ? <span className="products-thumb__badge">{staleBadge}</span> : null}
+                    </span>
+                    {/* Unlike the desktop column cell, the card has no fixed
+                        width to truncate against - wrap the full name instead
+                        of clipping it with no visible ellipsis (#1720 review). */}
+                    <span className="product-row__name product-row__name--wrap">{product.name}</span>
+                  </span>
+                );
+              },
+              // The bare SKU, as under the desktop name, and nothing at all when
+              // there is none (never "-"). Cards have no columns, so it always shows.
               subtitle: (product) =>
-                product.sku ? (
-                  <>
-                    {renderRich(
-                      copy.row.sku,
-                      { value: (text: string) => <span className="mono-text">{text}</span> },
-                      { sku: product.sku },
-                    )}
-                  </>
-                ) : null,
+                product.sku ? <span className="mono-text">{product.sku}</span> : null,
               meta: (product) => (
                 <span className="data-table__badge-row">
                   {product.price !== null ? (
@@ -1167,35 +1164,24 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                       {formatPrice(product.price, product.currency, copy.price.currencyUnknown, format)}
                     </span>
                   ) : null}
-                  {product.availableToPromise !== undefined ? (
-                    <StatusBadge
-                      tone={
-                        deriveAtpStatus(product.availableToPromise) === 'unknown'
-                          ? 'neutral'
-                          : STOCK_STATUS_BADGE_TONE[deriveStockStatus(product.availableToPromise as number)]
-                      }
-                      withDot
-                      compact
+                  {product.availableToPromise === null ? (
+                    <span
+                      className="av-unknown"
+                      title={copy.stock.notKnownTitle}
                       data-testid={`stock-list-cell-${product.sku ?? product.id}`}
                     >
-                      {product.availableToPromise === null
-                        ? copy.stock.notKnown
-                        : interpolate(copy.stock.toSellWithStatus, {
-                            n: format.number(product.availableToPromise),
-                            status: STOCK_STATUS_LABEL[deriveStockStatus(product.availableToPromise)],
-                          })}
-                    </StatusBadge>
-                  ) : product.totalAvailable !== undefined ? (
-                    <StatusBadge
-                      tone={STOCK_STATUS_BADGE_TONE[deriveStockStatus(product.totalAvailable)]}
-                      withDot
-                      compact
-                    >
-                      {STOCK_STATUS_LABEL[deriveStockStatus(product.totalAvailable)]}
-                    </StatusBadge>
+                      {copy.stock.notKnown}
+                    </span>
+                  ) : product.availableToPromise !== undefined || product.totalAvailable !== undefined ? (
+                    <span data-testid={`stock-list-cell-${product.sku ?? product.id}`}>
+                      <ProductStockNumber
+                        quantity={product.availableToPromise ?? product.totalAvailable ?? 0}
+                        master={product.availableToPromise !== undefined ? product.totalAvailable : undefined}
+                        reserved={product.availableToPromise === undefined ? product.totalReserved : undefined}
+                      />
+                    </span>
                   ) : null}
                   {renderCoveragePills(product)}
-                  {renderStalenessBadge(product)}
                 </span>
               ),
             }}

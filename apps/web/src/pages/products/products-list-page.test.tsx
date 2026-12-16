@@ -253,7 +253,37 @@ describe('ProductsListPage', () => {
     );
   });
 
-  it('renders the aggregated stock badge and reserved sub-line from totalAvailable', async () => {
+  it('renders stock as a bare number tinted by its level, with no stock badge', async () => {
+    const mockApi = createMockApiClient({
+      products: {
+        list: vi.fn().mockResolvedValue({
+          ...sampleProducts,
+          items: [
+            ...sampleProducts.items,
+            { ...sampleProducts.items[1]!, id: 'ol_product_zero', name: 'Empty Product', totalAvailable: 0 },
+          ],
+          total: 3,
+        }),
+      },
+    });
+
+    renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
+
+    await screen.findByText('Test Product');
+    const table = screen.getByRole('table');
+    // 12 → neutral; 3 → yellow (threshold 5); 0 → red.
+    expect(within(table).getByRole('button', { name: '12 pcs, In stock' })).toHaveAttribute('data-tone', 'ok');
+    expect(within(table).getByRole('button', { name: '3 pcs, Low stock' })).toHaveAttribute('data-tone', 'low');
+    expect(within(table).getByRole('button', { name: '0 pcs, Out of stock' })).toHaveAttribute('data-tone', 'zero');
+    // The status words and the reserved line moved into the hover card.
+    expect(within(table).queryByText('In stock')).toBeNull();
+    expect(within(table).queryByText('Low stock')).toBeNull();
+    expect(within(table).queryByText('reserved 2')).toBeNull();
+    expect(within(table).queryByText('to sell')).toBeNull();
+  });
+
+  it('explains the stock colour, the threshold and the reserved units on hover', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const mockApi = createMockApiClient({
       products: { list: vi.fn().mockResolvedValue(sampleProducts) },
     });
@@ -261,11 +291,14 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    const table = screen.getByRole('table');
-    // 12 available → In stock; 3 available → Low stock (threshold 5).
-    expect(within(table).getByText('In stock')).toBeInTheDocument();
-    expect(within(table).getByText('Low stock')).toBeInTheDocument();
-    expect(within(table).getByText('reserved 2')).toBeInTheDocument();
+    await user.hover(screen.getByRole('button', { name: '12 pcs, In stock' }));
+    const panel = await screen.findByRole('region', { name: '12 pcs, In stock' });
+    expect(within(panel).getByText('On hand').nextSibling).toHaveTextContent('12 pcs');
+    expect(within(panel).getByText('Reserved').nextSibling).toHaveTextContent('2 pcs');
+    expect(within(panel).getByText('Low-stock threshold').nextSibling).toHaveTextContent('5 pcs');
+    expect(within(panel).getByText('neutral: in stock').closest('li')).toHaveAttribute('data-current', 'true');
+    expect(within(panel).getByText('yellow: at the threshold or below').closest('li')).not.toHaveAttribute('data-current');
+    expect(within(panel).getByText('red: none left')).toBeInTheDocument();
   });
 
   it('renders the stock badge from what can be sold and never shows null as out of stock', async () => {
@@ -286,9 +319,7 @@ describe('ProductsListPage', () => {
     await screen.findByText('Test Product');
     const table = screen.getByRole('table');
     // Master says 40 (would read "In stock"); available to promise is 3.
-    expect(within(table).getByText('Low stock')).toBeInTheDocument();
-    // #4526 - the master count sits in brackets beside "to sell", explained on hover.
-    expect(within(table).getByRole('button', { name: '40 in stock in the master system' })).toHaveTextContent('(40)');
+    expect(within(table).getByRole('button', { name: '3 pcs, Low stock' })).toHaveAttribute('data-tone', 'low');
     expect(within(table).getAllByText('Not known').length).toBeGreaterThan(0);
     // "Unknown" is still the name a connection chip falls back to for an
     // unresolved connection; what must never carry it is a stock badge.
@@ -722,7 +753,10 @@ describe('ProductsListPage', () => {
 
     await screen.findByText('Test Product');
     // #4526 - a warning triangle; its name carries the words, the panel explains them.
-    expect(screen.getByRole('button', { name: '1 of 3 variants deleted at source' })).toBeInTheDocument();
+    const mark = screen.getByRole('button', { name: '1 of 3 variants deleted at source' });
+    // Pinned to the thumbnail's corner, not beside the name.
+    expect(mark.closest('.products-thumb__badge')).not.toBeNull();
+    expect(mark.closest('.products-name-row')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deleted at source' })).toBeNull();
   });
 
@@ -741,7 +775,26 @@ describe('ProductsListPage', () => {
     renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
 
     await screen.findByText('Test Product');
-    expect(screen.getByRole('button', { name: 'Deleted at source' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deleted at source' }).closest('.products-thumb__badge')).not.toBeNull();
+  });
+
+  it('pins the deleted-at-source mark to the card thumbnail on a phone', async () => {
+    const { restore } = mockMobileViewport();
+    try {
+      const products: PaginatedProducts = {
+        ...sampleProducts,
+        items: [{ ...sampleProducts.items[0], variantCount: 2, staleVariantCount: 2 }],
+      };
+      renderWithProviders(<ProductsListPage />, {
+        apiClient: createMockApiClient({ products: { list: vi.fn().mockResolvedValue(products) } }),
+      });
+
+      await screen.findByText('Test Product');
+      const card = screen.getByTestId('stock-list-row-SKU-001');
+      expect(within(card).getByRole('button', { name: 'Deleted at source' }).closest('.products-thumb__badge')).not.toBeNull();
+    } finally {
+      restore();
+    }
   });
 
   // ── Toolbar, Filters panel and pills (#4027) ────────────────────────
@@ -856,7 +909,8 @@ describe('ProductsListPage', () => {
     });
   });
 
-  it('should say to sell on the desktop row and never to promise', async () => {
+  it('should fold the master count into the one stock hover card, never a second trigger', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const mockApi = createMockApiClient({
       products: {
         list: vi.fn().mockResolvedValue({
@@ -870,12 +924,16 @@ describe('ProductsListPage', () => {
 
     await screen.findByText('Test Product');
     const cell = screen.getByTestId('stock-list-cell-SKU-001');
-    expect(cell).toHaveTextContent('3');
-    expect(cell).toHaveTextContent('to sell');
-    expect(cell).not.toHaveTextContent('promise');
+    expect(cell).toHaveTextContent(/^3$/);
+    expect(within(cell).getAllByRole('button')).toHaveLength(1);
+    await user.hover(within(cell).getByRole('button', { name: '3 pcs, Low stock' }));
+    const panel = await screen.findByRole('region', { name: '3 pcs, Low stock' });
+    expect(within(panel).getByText('In the master system').nextSibling).toHaveTextContent('40 pcs');
+    expect(panel).toHaveTextContent('On hand is what is left after reservations and the safety buffer.');
+    expect(within(panel).getByText('yellow: at the threshold or below').closest('li')).toHaveAttribute('data-current', 'true');
   });
 
-  it('should give a mobile card the same row and cell test ids as the desktop row, and say to sell', async () => {
+  it('should give a mobile card the same row and cell test ids as the desktop row, and a bare stock number', async () => {
     const { restore } = mockMobileViewport();
     try {
       const mockApi = createMockApiClient({
@@ -895,7 +953,9 @@ describe('ProductsListPage', () => {
       await screen.findByText('Test Product');
       expect(screen.getByTestId('stock-list-cards')).toBeInTheDocument();
       const card = screen.getByTestId('stock-list-row-SKU-001');
-      expect(within(card).getByTestId('stock-list-cell-SKU-001')).toHaveTextContent('3 to sell · Low stock');
+      const stock = within(card).getByTestId('stock-list-cell-SKU-001');
+      expect(stock).toHaveTextContent(/^3$/);
+      expect(within(stock).getByRole('button', { name: '3 pcs, Low stock' })).toHaveAttribute('data-tone', 'low');
       const unknownCard = screen.getByTestId('stock-list-row-ol_product_def456');
       expect(within(unknownCard).getByTestId('stock-list-cell-ol_product_def456')).toHaveTextContent('Not known');
     } finally {
@@ -1240,20 +1300,44 @@ describe('ProductsListPage', () => {
       });
     }
 
-    it('labels the identifier sub-line "SKU:" with the value in mono', async () => {
+    it('shows the bare SKU under the name, mono, with no "SKU:" label', async () => {
       renderWithProviders(<ProductsListPage />, { apiClient: identityApi() });
 
       await screen.findByText('Test Product');
-      const sku = screen.getByText('SKU-001');
+      const sku = within(rowOf('Test Product')).getByTestId('product-sku-line-ol_product_abc123');
       // The value carries the mono treatment (and, inside a table cell, its
-      // 20ch ellipsis) — so the `title` has to sit here, not on the wrapper.
+      // 20ch ellipsis), so the full value rides in its `title`.
       expect(sku).toHaveClass('mono-text');
       expect(sku).toHaveAttribute('title', 'SKU-001');
-      // The wrapper reads as one labelled line; the label itself is body text.
-      const line = sku.parentElement;
-      expect(line).not.toBeNull();
-      expect(line).not.toHaveClass('mono-text');
-      expect(line?.textContent?.replace(/\s+/g, ' ')).toBe('SKU: SKU-001');
+      expect(sku.parentElement?.textContent).toBe('SKU-001');
+      expect(within(rowOf('Test Product')).queryByText(/SKU:/)).toBeNull();
+    });
+
+    it('moves the SKU out from under the name when the Columns panel gives it its own column', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      try {
+        renderWithProviders(<ProductsListPage />, { apiClient: identityApi() });
+
+        await screen.findByText('Test Product');
+        // Not a column by default: it sits under the name.
+        expect(screen.queryByRole('columnheader', { name: /^SKU$/ })).toBeNull();
+        expect(within(rowOf('Test Product')).getByTestId('product-sku-line-ol_product_abc123')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
+        await user.click(await screen.findByRole('button', { name: 'Show field SKU' }));
+
+        await waitFor(() => {
+          expect(within(rowOf('Test Product')).queryByTestId('product-sku-line-ol_product_abc123')).toBeNull();
+        });
+        expect(within(rowOf('Test Product')).getByText('SKU-001')).toHaveClass('products-sku-cell');
+
+        await user.click(screen.getByRole('button', { name: 'Hide field SKU' }));
+        await waitFor(() => {
+          expect(within(rowOf('Test Product')).getByTestId('product-sku-line-ol_product_abc123')).toBeInTheDocument();
+        });
+      } finally {
+        window.localStorage.clear();
+      }
     });
 
     it('renders no EAN on the row, even for a single-variant product that has one', async () => {
@@ -1293,13 +1377,13 @@ describe('ProductsListPage', () => {
       expect(within(row).queryByText(/EAN/i)).toBeNull();
     });
 
-    it('renders no identifier line at all for a product with no SKU (never "SKU: -")', async () => {
+    it('renders no identifier line at all for a product with no SKU (never "-")', async () => {
       renderWithProviders(<ProductsListPage />, { apiClient: identityApi() });
 
       // The second fixture product has `sku: null`.
       await screen.findByText('Another Product');
       const row = rowOf('Another Product');
-      expect(within(row).queryByText(/^SKU:/)).toBeNull();
+      expect(within(row).queryByTestId('product-sku-line-ol_product_def456')).toBeNull();
       // Scoped to the name cell's sub-line: `.mono-text` is not SKU-specific —
       // `CopyableId` emits it too, so an unscoped query would pass here only
       // because this fixture happens to carry no `externalIds` and therefore no
@@ -1546,12 +1630,11 @@ describe('ProductsListPage', () => {
       expect(container.querySelector('.data-table__container.products-table')).not.toBeNull();
     });
 
-    it('labels the card SKU too and keeps the card free of the shared cell', async () => {
-      // The card hosts no `ConnectionCell` — the Source column does not render at
-      // card width — but it DOES carry the SKU, and "never `SKU: -`" is a claim
-      // about the fact rather than about one surface, so the labelled form has to
-      // hold here too. Pinned separately from the desktop assertions above
-      // because checking one surface and generalising is how #2090 shipped a bug.
+    it('shows the bare card SKU too and keeps the card free of the shared cell', async () => {
+      // The card hosts no `ConnectionCell` - the Source column does not render at
+      // card width - but it DOES carry the SKU, bare like the desktop sub-line.
+      // Pinned separately from the desktop assertions above because checking
+      // one surface and generalising is how #2090 shipped a bug.
       const viewport = mockMobileViewport();
       try {
         const { container } = renderWithProviders(<ProductsListPage />, {
@@ -1567,7 +1650,7 @@ describe('ProductsListPage', () => {
         expect(title.closest('a')).toBeNull();
 
         const subtitle = container.querySelector('.data-table__card-subtitle');
-        expect(subtitle?.textContent).toBe('SKU: SKU-001');
+        expect(subtitle?.textContent).toBe('SKU-001');
         expect(subtitle?.querySelector('.mono-text')?.textContent).toBe('SKU-001');
       } finally {
         viewport.restore();

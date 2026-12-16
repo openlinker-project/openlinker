@@ -1,12 +1,11 @@
 /* Lazy page CSS joins the app layer so it ranks exactly like the rest of the app (see index.css). */
 @layer app {
-/* Start page (#4553), ported from the approved mockup "5. Przepływ i obszary": the order flow on top, area tiles
-   below. App screen: no reveal on load, hover/press/focus are the only motion. */
+/* Start page (#4553): first steps on a new install, the order flow, what is broken, then help. Full width like every
+   other page. App screen: no reveal on load, hover/press/focus are the only motion. */
 .start-page {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: 1180px;
   min-width: 0;
 }
 
@@ -20,11 +19,6 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--elev-soft-2);
 }
-.start-orders { grid-column: 1 / -1; }
-.start-conn-tile { grid-column: span 7; }
-.start-sales-tile { grid-column: span 5; }
-.start-cat-tile { grid-column: span 6; }
-.start-auto-tile { grid-column: span 6; }
 
 .start-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .start-card__title { margin: 0; font: 600 15px/1.3 var(--font-sans); color: var(--text-primary); }
@@ -40,7 +34,6 @@
 
 .start-quiet { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
 .start-big { font: 600 28px/1.05 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
-.start-figure { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
 
 .start-page a { -webkit-tap-highlight-color: transparent; }
 .start-page a:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; border-radius: var(--radius-control); }
@@ -105,53 +98,46 @@
 .start-conns { list-style: none; margin: 0; padding: 0; display: grid; }
 .start-conn { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 40px; padding: var(--space-1) 0; }
 .start-conn + .start-conn { border-top: 1px solid var(--border-subtle); }
-.start-conn__name { display: inline-flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: 550; min-width: 0; }
+.start-conn__name { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: 550; min-width: 0; }
 .start-conn__kind { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
 .start-conn[data-tone='error'] .start-conn__name { color: var(--status-error-fg); }
 
-/* sales */
-.start-sales { display: grid; gap: var(--space-2); }
-.start-sales__fig { display: grid; gap: var(--space-1); }
-.start-chart { width: 100%; height: auto; display: block; overflow: visible; }
-.start-chart__last { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 4; }
-.start-chart__today { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.start-chart__now { fill: var(--accent-primary); }
-.start-legend { display: flex; gap: var(--space-4); font-size: 12px; color: var(--text-secondary); }
-.start-legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
-.start-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--text-primary); }
-.start-legend .start-legend__last { border-top: 2px dashed var(--border-strong); }
-
-/* new install: first steps */
-.start-setup { display: grid; gap: var(--space-3); max-width: 880px; }
-.start-setup__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); overflow: clip; }
-.start-setup__list > li + li { border-top: 1px solid var(--border-subtle); }
-.start-step { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--bg-surface); }
-.start-step__mark {
-  justify-self: end;
-  display: grid;
+/* broken row: a cross that explains itself, label over value in the hover card */
+.start-bad {
+  display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border-subtle);
-  font: 500 13px/1 var(--font-sans);
-  color: var(--text-muted);
+  color: var(--status-error-fg);
+  background: var(--status-error-soft);
+  cursor: help;
 }
-.start-step[data-done] .start-step__mark { border-color: transparent; background: var(--status-success-soft); color: var(--status-success-fg); }
-.start-step[data-done] .start-step__mark::before { content: '\2713'; }
-.start-step[data-done] .start-step__label { color: var(--text-muted); }
-.start-step[data-next] .start-step__mark { border-color: var(--accent-primary); color: var(--accent-primary); }
-.start-step__text { display: grid; gap: var(--space-1); min-width: 0; }
+.start-bad:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
+.start-why { display: grid; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 13px; }
+.start-why dt { font-size: 12px; line-height: 16px; color: var(--text-secondary); }
+.start-why dd { margin: 2px 0 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.start-why dt + dd + dt { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+
+/* new install: four step cards */
+.start-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.start-step { display: grid; gap: var(--space-1); align-content: start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-surface); box-shadow: inset 0 0 0 1px var(--border-subtle); }
 .start-step__label { font: 600 14px/1.3 var(--font-sans); overflow-wrap: break-word; color: var(--text-primary); }
-.start-step__reason { font: 400 13px/1.35 var(--font-sans); color: var(--text-muted); }
+.start-step__reason { font: 400 13px/1.45 var(--font-sans); color: var(--text-secondary); }
+.start-step > .button { justify-self: start; margin-top: var(--space-1); }
+
+/* help: three guides from the Help page */
+.start-help .start-help__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.start-help__item { display: grid; min-width: 0; }
 
 @media (max-width: 1100px) {
-  .start-conn-tile, .start-sales-tile, .start-cat-tile, .start-auto-tile { grid-column: span 6; }
-  .start-conn-tile { grid-column: 1 / -1; }
+  .start-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .start-page { grid-template-columns: minmax(0, 1fr); }
-  .start-page > .start-card { grid-column: auto; }
+  .start-help .start-help__grid { grid-template-columns: minmax(0, 1fr); }
   .start-pipe { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .start-pipe__stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: var(--space-1); }
   .start-pipe__link,
@@ -167,15 +153,15 @@
   .start-pipe__note, .start-pipe__stage:first-child .start-pipe__note { padding: 0 var(--space-3) var(--space-2); }
 }
 @media (max-width: 640px) {
-  .start-step { grid-template-columns: 40px minmax(0, 1fr); }
-  .start-step > .button { grid-column: 2; justify-self: start; }
+  .start-steps { grid-template-columns: minmax(0, 1fr); }
 }
 @media (hover: none) and (pointer: coarse) {
   .start-pipe__link { min-height: 44px; }
   .start-link, .start-tonelink { display: inline-flex; align-items: center; min-height: 44px; }
-  .start-page .button, .start-setup .button { min-height: 44px; }
+  .start-page .button { min-height: 44px; }
+  .start-bad { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .start-page *, .start-setup * { transition: none !important; animation: none !important; }
+  .start-page * { transition: none !important; animation: none !important; }
 }
 }
