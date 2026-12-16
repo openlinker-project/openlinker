@@ -180,9 +180,11 @@ const lazyRoutes = collectLazyRoutes([
  * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
  *
  * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
- * "Mail" settings dialog, from 104 to 105.
+ * "Mail" settings dialog, from 104 to 105. Buyer emails then move into
+ * Automations: the two `settings/buyer-emails` routes become redirects and the
+ * email editor (`automations/emails/:template`) is added, from 105 to 104.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 105;
+const EXPECTED_LAZY_ROUTE_COUNT = 104;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

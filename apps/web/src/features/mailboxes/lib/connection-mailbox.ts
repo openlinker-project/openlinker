@@ -31,11 +31,6 @@ export function withConnectionMailbox(
   return { ...config, buyerEmails: next };
 }
 
-/** True when buyer emails are switched on for the connection. */
-export function areBuyerEmailsEnabled(config: Record<string, unknown>): boolean {
-  return isRecord(config.buyerEmails) && config.buyerEmails.enabled === true;
-}
-
 interface SendingConnection {
   status: string;
   enabledCapabilities: readonly string[];
@@ -57,7 +52,8 @@ export function connectionsMissingMailbox<T extends SendingConnection>(
   mailboxIds: ReadonlySet<string>,
 ): T[] {
   return connections.filter((connection) => {
-    if (!takesOrders(connection) || !areBuyerEmailsEnabled(connection.config)) return false;
+    // #4472: every order-taking connection may send buyer emails, so each needs a mailbox.
+    if (!takesOrders(connection)) return false;
     const id = readConnectionMailboxId(connection.config);
     return id === null || !mailboxIds.has(id);
   });

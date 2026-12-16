@@ -14,7 +14,6 @@ import { ReleaseCenterRow, SyncPacingTile } from '../../features/settings';
 import { InventoryLocationsTile } from '../../features/inventory';
 import { OrderTagsSettingsTile } from '../../features/orders/components/order-tags-settings-tile';
 import { BuyerDataTile } from '../../features/buyer-data';
-import { BuyerEmailsTile } from '../../features/buyer-emails';
 import { LoginPageSettingsTile } from '../../features/login-page-settings';
 import { SettingsFactsBar, SettingsIndexList, SettingsPageFrame } from '@openlinker/ui';
 import type { SettingsPageSection } from '@openlinker/ui';
@@ -116,7 +115,6 @@ export function SettingsPage(): ReactElement {
       // Also NOT locked: an operator and a viewer can read connections, so they can read the rules.
       <PackingRulesTile key="packing" />,
       <OrderTagsSettingsTile key="tags" locked={locked} />,
-      <BuyerEmailsTile key="emails" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,
       <MailboxesTile key="mailer" locked={locked} />,
     ]),

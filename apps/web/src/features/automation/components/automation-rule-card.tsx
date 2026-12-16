@@ -90,6 +90,11 @@ export function AutomationRuleCard({
   const { conditions } = readRuleConditions(rule.conditions);
   const hours = readRuleHours(rule);
   const seeded = isSeededBuyerEmailRule(rule);
+  const emailTemplate = rule.actions
+    .map((action) => (typeof action === 'object' && action !== null ? (action as Record<string, unknown>) : {}))
+    .find((action) => typeof action.buyerEmailTemplate === 'string')?.buyerEmailTemplate as string | undefined;
+  // #4472: a buyer email is edited in its own editor, never in the generic composer.
+  const emailHref = `/automations/emails/${encodeURIComponent(emailTemplate ?? '')}`;
   const moneyAction = rule.hasIrreversibleAction
     ? (steps.find((step) => vocabulary.actions.find((entry) => entry.action === step.action)?.irreversible)
         ?.action ?? 'other')
@@ -130,8 +135,8 @@ export function AutomationRuleCard({
   });
 
   const menuItems: { key: string; label: string; run: () => void }[] = [];
-  if (canEditHere && onEdit) menuItems.push({ key: 'edit', label: actionCopy.edit, run: () => onEdit(rule) });
-  if (canEditHere && onDuplicate)
+  if (canEditHere && onEdit && !seeded) menuItems.push({ key: 'edit', label: actionCopy.edit, run: () => onEdit(rule) });
+  if (canEditHere && onDuplicate && !seeded)
     menuItems.push({ key: 'dup', label: actionCopy.duplicate, run: () => onDuplicate(rule) });
   menuItems.push({
     key: 'history',
@@ -155,7 +160,11 @@ export function AutomationRuleCard({
         </ReadOnlyLock>
         <div className="auto-rule__main">
           <h3>
-            {canEditHere && onEdit ? (
+            {canWrite && seeded ? (
+              <Link className="auto-rule__name" to={emailHref}>
+                {displayName}
+              </Link>
+            ) : canEditHere && onEdit ? (
               <button type="button" className="auto-rule__name" onClick={() => onEdit(rule)}>
                 {displayName}
               </button>
@@ -206,7 +215,7 @@ export function AutomationRuleCard({
               {menuItems.map((item) =>
                 item.key === 'buyer' ? (
                   <DropdownMenuItem key={item.key} asChild>
-                    <Link to="/settings/buyer-emails">{item.label}</Link>
+                    <Link to={emailHref}>{item.label}</Link>
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem key={item.key} onSelect={item.run}>
@@ -236,12 +245,13 @@ export function AutomationRuleCard({
         </AutomationNote>
       ) : null}
       {seeded ? (
-        <AutomationNote icon={<AutomationIcon.Mail size={14} />}>
-          {copy.seededNote}{' '}
-          <Link className="auto-inline-link" to="/settings/buyer-emails">
+        <div className="auto-rule__email-note">
+          <AutomationIcon.Mail size={14} />
+          <span>{copy.seededNote}</span>
+          <Link className="button button--secondary button--sm" to={emailHref} data-testid="automation-rule-edit-email">
             {copy.seededLink}
           </Link>
-        </AutomationNote>
+        </div>
       ) : null}
       {clash ? (
         <AutomationNote tone="warn" icon={<AutomationIcon.Alert size={14} />}>

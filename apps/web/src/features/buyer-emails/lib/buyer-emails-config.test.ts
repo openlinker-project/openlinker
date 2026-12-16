@@ -2,16 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { AutomationRule } from '../../automation';
 import {
   BUYER_EMAIL_MERGE_FIELDS,
-  channelKindOf,
   findTemplateRule,
   isSingleEmailAddress,
-  readBuyerEmailsSettings,
+  readRuleEmail,
   readRuleWording,
   renderPreview,
-  templatesFor,
-  withBuyerEmailsSettings,
-  withRuleWording,
-  withTemplateSettings,
+  withRuleEmail,
 } from './buyer-emails-config';
 
 function rule(template: string, isActive = false): AutomationRule {
@@ -45,51 +41,6 @@ function rule(template: string, isActive = false): AutomationRule {
 }
 
 describe('buyer emails config helpers (#3555)', () => {
-  it('should read an absent or malformed config as off', () => {
-    expect(readBuyerEmailsSettings({})).toEqual({ enabled: false, templates: {} });
-    expect(readBuyerEmailsSettings({ buyerEmails: 'yes' })).toEqual({ enabled: false, templates: {} });
-  });
-
-  it('should drop an unknown template and keep the rest', () => {
-    const settings = readBuyerEmailsSettings({
-      buyerEmails: { enabled: true, templates: { marketing: { enabled: true }, shipped: { enabled: true, replyTo: 'a@b.pl' } } },
-    });
-    expect(settings).toEqual({ enabled: true, templates: { shipped: { enabled: true, replyTo: 'a@b.pl' } } });
-  });
-
-  it('should write the settings back without touching other config keys', () => {
-    const next = withBuyerEmailsSettings({ baseUrl: 'x' }, { enabled: true, templates: {} });
-    expect(next).toEqual({ baseUrl: 'x', buyerEmails: { enabled: true, templates: {} } });
-  });
-
-  it('should trim the reply-to and drop an empty one', () => {
-    const next = withTemplateSettings({ enabled: true, templates: {} }, 'shipped', {
-      enabled: true,
-      replyTo: '  shop@x.pl ',
-    });
-    expect(next.templates.shipped).toEqual({ enabled: true, replyTo: 'shop@x.pl' });
-    expect(
-      withTemplateSettings({ enabled: true, templates: {} }, 'shipped', { enabled: true, replyTo: '   ' }).templates.shipped,
-    ).toEqual({ enabled: true });
-  });
-
-  it('should keep the default mailbox through a read and a write (#4472)', () => {
-    const config = { buyerEmails: { enabled: true, templates: {}, mailboxId: 'mb-1' } };
-    const settings = readBuyerEmailsSettings(config);
-    expect(withBuyerEmailsSettings(config, { ...settings, enabled: false }).buyerEmails).toEqual({
-      enabled: false,
-      templates: {},
-      mailboxId: 'mb-1',
-    });
-  });
-
-  it('should read OfferManager without ProductMaster as a marketplace, and hide order-confirmed there', () => {
-    expect(channelKindOf(['OfferManager', 'OrderSource'])).toBe('marketplace');
-    expect(channelKindOf(['ProductMaster', 'OfferManager', 'OrderSource'])).toBe('shop');
-    expect(templatesFor('marketplace')).not.toContain('order-confirmed');
-    expect(templatesFor('shop')).toContain('order-confirmed');
-  });
-
   it('should accept one bare address only', () => {
     expect(isSingleEmailAddress('a@b.pl')).toBe(true);
     expect(isSingleEmailAddress('a@b.pl, c@d.pl')).toBe(false);
@@ -103,15 +54,32 @@ describe('buyer emails config helpers (#3555)', () => {
     expect(found.id).toBe('rule-shipped');
     expect(readRuleWording(found)).toEqual({ subject: 'Hi {order.reference}', body: 'Body' });
 
-    const write = withRuleWording(found, { subject: 'New', body: 'New body' }, true);
+    const write = withRuleEmail(
+      found,
+      { subject: 'New', body: '<p>New body</p>', bodyFormat: 'html', senders: { 'c-1': 'none' } },
+      true,
+    );
     expect(write.actions[0]).toEqual({
       action: 'send-email',
       recipient: { kind: 'buyer' },
       subject: 'New',
-      body: 'New body',
+      body: '<p>New body</p>',
+      bodyFormat: 'html',
+      senders: { 'c-1': 'none' },
       buyerEmailTemplate: 'shipped',
     });
     expect(write.isActive).toBe(true);
+    expect(readRuleEmail({ ...found, actions: write.actions })).toMatchObject({
+      bodyFormat: 'html',
+      senders: { 'c-1': 'none' },
+    });
+  });
+
+  it('should drop the senders key when no channel differs from its default (#4472)', () => {
+    const found = rule('shipped');
+    const write = withRuleEmail(found, { subject: 'S', body: 'B', bodyFormat: 'text', senders: {} }, false);
+    expect(write.actions[0]).not.toHaveProperty('senders');
+    expect(readRuleEmail(found)).toMatchObject({ bodyFormat: 'text', senders: {} });
   });
 
   it('should fill known variables in the preview and leave unknown ones', () => {

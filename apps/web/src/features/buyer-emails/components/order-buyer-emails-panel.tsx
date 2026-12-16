@@ -18,12 +18,11 @@ import { isMailboxSuppressionReason, type BuyerEmailDelivery } from '../api/buye
 import { useOrderBuyerEmailsQuery } from '../hooks/use-order-buyer-emails-query';
 import { useMessages } from '../../../shared/i18n';
 import { templateLabel } from '../lib/buyer-email-template-label';
-import { BUYER_EMAIL_TEMPLATE_TRIGGER } from '../lib/buyer-emails-config';
 
 /** The page listing the rule that sends this email; the index when the key is not one we know. */
 function ruleLink(templateKey: string): string {
-  const trigger = (BUYER_EMAIL_TEMPLATE_TRIGGER as Record<string, string>)[templateKey];
-  return trigger ? `/automations/${trigger}` : '/automations';
+  // #4472: the email's editor, where each channel's sender is set.
+  return `/automations/emails/${encodeURIComponent(templateKey)}`;
 }
 
 function panelState(rows: readonly BuyerEmailDelivery[]): string | undefined {

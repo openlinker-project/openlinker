@@ -1,35 +1,95 @@
 {
   "editor": {
-    "back": "Buyer emails",
+    "back": "Automations",
     "bodyLabel": "Message",
     "bodyRequired": "Enter a message.",
     "cancel": "Cancel",
-    "enabledLabel": "Send this email",
-    "eyebrow": "Settings",
+    "channels": {
+      "changedAddress": "Changed for this email",
+      "colChannel": "Channel",
+      "colFrom": "From address",
+      "colSends": "Sends",
+      "defaultAddress": "Channel's default address",
+      "defaultEach": "Each channel's default address",
+      "filterAll": "All {n}",
+      "filterLabel": "Show channels",
+      "filterNoAddress": "No address {n}",
+      "filterOff": "Does not send {n}",
+      "filterSends": "Sends {n}",
+      "fromAria": "Sender address for {name}",
+      "marketplaceNote": "Marketplaces ({n}) send the order confirmation themselves, so they are not listed here.",
+      "noAddress": {
+        "one": "{n} channel has no address",
+        "other": "{n} channels have no address"
+      },
+      "noAddressRow": "No address, buyers will not get this email",
+      "noMatch": "No channel matches the search.",
+      "none": "No connection takes orders, so this email has nowhere to go out.",
+      "offText": "Does not send",
+      "pickAddress": "Pick an address",
+      "search": "Search channels",
+      "selectOne": "Select {name}",
+      "selectVisible": "Select visible channels",
+      "selected": {
+        "one": "{n} channel selected",
+        "other": "{n} channels selected"
+      },
+      "sendsOff": "{name}: does not send",
+      "sendsOn": "{name}: sends",
+      "setAddress": "Set sender address",
+      "summary": {
+        "one": "Sends to buyers on {sends} of {n} channel.",
+        "other": "Sends to buyers on {sends} of {n} channels."
+      },
+      "turnOff": "Switch off",
+      "unselect": "Clear selection"
+    },
+    "envFrom": "From",
+    "envSubject": "Subject",
+    "envTo": "To",
+    "insert": "Insert:",
     "invalidAddress": "Enter one email address.",
+    "loadError": "Try again.",
+    "loadErrorTitle": "Could not load this email",
     "loading": "Loading…",
-    "noRule": "The ready-made rule for this email is missing, so it cannot be switched on and its wording cannot be edited here. The reply-to address still saves.",
-    "notAllowed": "This email is not offered on a marketplace connection.",
-    "previewTitle": "Preview",
-    "replyToLabel": "Reply-to address",
+    "noPreview": "No channel sends this email right now. Switch a channel on in the Channels tab.",
+    "noRule": "The rule for this email is missing, so it cannot be edited here.",
+    "off": "Off",
+    "on": "On",
+    "previewFor": "Preview for channel",
+    "previewLabel": "Preview",
     "retry": "Try again",
-    "rulesLoadError": "The wording of this email could not be loaded. Nothing has changed in your settings - try again.",
-    "rulesLoadErrorTitle": "Could not load this email",
-    "save": "Save changes",
-    "saveSettingsFailed": "Nothing was saved. {reason}",
-    "saveWordingFailed": "The switch and reply-to address were saved, but the subject and message were not. {reason}",
-    "sharedWording": "The subject and message are shared by every connection. The switch and reply-to address apply to this connection only. The mailbox the email goes out from is picked in the automation rule or on the connection page.",
+    "sampleTo": "Anna Kowalska <anna.kowalska@example.com>",
+    "save": "Save",
+    "saveFailed": "Nothing was saved. {reason}",
+    "saved": "Saved.",
     "subjectLabel": "Subject",
     "subjectRequired": "Enter a subject.",
+    "tabChannels": "Channels",
+    "tabContent": "Content",
+    "tabMeta": "sends on {sends} of {total}",
+    "tabNoAddress": "{n} without an address",
+    "tabsLabel": "Email settings",
+    "testFailed": "The test was not sent. {reason}",
+    "testHint": "The test sends exactly this preview, on a sample order.",
     "testRateLimited": "Too many test emails in a short time. Wait a few minutes and try again.",
-    "testSend": "Send test email",
-    "testSenderUnsaved": "The test uses the saved settings. Save your reply-to change first to test it.",
-    "testSent": "Test email sent to {to}.",
-    "testSentDetail": "It matches the preview: the subject and message with sample values in place of the variables. Real emails go out through the mailbox the rule picks for this connection.",
-    "testTitle": "Send a test",
-    "testToLabel": "Send to",
-    "variablesHint": "Click to insert into the message.",
-    "variablesTitle": "Variables"
+    "testSend": "Send test",
+    "testSentBody": "This preview, from {from}.",
+    "testSentTitle": "Test sent to {to}",
+    "testTo": "Send a test to",
+    "titles": {
+      "document-issued": "Invoice or receipt issued",
+      "order-confirmed": "Order received",
+      "return-received": "Return received",
+      "shipped": "Order shipped"
+    },
+    "unknownTemplate": "There is no such email.",
+    "whens": {
+      "document-issued": "When an invoice or receipt is issued. Once per document.",
+      "order-confirmed": "When a new order comes in. Once per order.",
+      "return-received": "When a return reaches the warehouse. Once per return.",
+      "shipped": "When an order is shipped. Once per order."
+    }
   },
   "order": {
     "bounced": "Bounced",
@@ -54,27 +114,6 @@
     },
     "title": "Buyer emails"
   },
-  "page": {
-    "adminOnly": "Only an administrator can change buyer emails.",
-    "connectionLabel": "Connection",
-    "description": "Automatic emails sent to buyers as their order moves through fulfilment.",
-    "edit": "Edit",
-    "loadError": "Could not load the connection.",
-    "loadingConnections": "Loading connections…",
-    "marketplaceNote": "This is a marketplace connection. Only transactional emails can be sent here, to the address the marketplace provides on the order. \"Order confirmed\" is the shop's own message and is not offered.",
-    "masterLabel": "Send buyer emails for this connection",
-    "noConnections": "No connection that takes orders exists yet.",
-    "offNote": "Off by default. The channel already notifies its buyers about their orders, so these emails are an addition, not a replacement - turn them on only if you want buyers to hear from you as well.",
-    "saved": "Buyer emails updated.",
-    "settings": "Settings",
-    "statusHeader": "Status",
-    "statusInactiveBecauseMaster": "Off (emails are off for this connection)",
-    "statusNoRule": "Not available (ready-made rule missing)",
-    "statusOff": "Off",
-    "statusOn": "On",
-    "templateHeader": "Email",
-    "title": "Buyer emails"
-  },
   "templateFallback": "Buyer email",
   "templates": {
     "document-issued": {
@@ -93,11 +132,5 @@
       "description": "Sent once the order's parcels are with the carrier and the tracking number is known, or 30 minutes after the carrier takes the parcel if none arrives.",
       "label": "Shipped"
     }
-  },
-  "tile": {
-    "description": "Choose which emails buyers get from you, per connection, and edit their wording.",
-    "eyebrow": "Orders",
-    "link": "Set up buyer emails",
-    "title": "Buyer emails"
   }
 }

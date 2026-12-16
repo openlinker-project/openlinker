@@ -27,6 +27,10 @@ const automationActivityCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'runLog' },
 };
 
+const buyerEmailCrumb: RouteCrumbHandle = {
+  crumb: { group: 'operations', page: 'buyerEmail' },
+};
+
 const automationTriggerCrumb: RouteCrumbHandle = {
   crumb: { group: 'operations', page: 'automationRules' },
 };
@@ -50,6 +54,15 @@ export const automationsRoute: RouteObject = {
           '../../pages/automations/automation-activity-page'
         );
         return { Component: AutomationActivityPage };
+      },
+    },
+    {
+      // #4472: one buyer email (one automation rule): content and channels.
+      path: 'emails/:template',
+      handle: buyerEmailCrumb,
+      lazy: async () => {
+        const { BuyerEmailEditorPage } = await import('../../pages/automations/buyer-email-editor-page');
+        return { Component: BuyerEmailEditorPage };
       },
     },
     // Gift rules moved to Promotions (#3935); the old addresses redirect.

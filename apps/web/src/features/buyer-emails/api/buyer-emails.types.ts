@@ -83,4 +83,8 @@ export interface SendBuyerEmailTestInput {
   to: string;
   subject: string;
   body: string;
+  /** `'html'`: `body` is the formatted editor content (#4472). */
+  bodyFormat?: 'text' | 'html';
+  /** The editor's senders, saved or not, so the test leaves from the address on screen. */
+  senders?: Record<string, string>;
 }

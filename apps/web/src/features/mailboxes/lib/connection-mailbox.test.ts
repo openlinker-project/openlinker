@@ -49,7 +49,7 @@ describe('connectionsMissingMailbox', () => {
     config,
   });
 
-  it('should list only sending connections with no default or a deleted one', () => {
+  it('should list every order-taking connection with no default or a deleted one, whatever its old switch', () => {
     const result = connectionsMissingMailbox(
       [
         conn('ok', { buyerEmails: { enabled: true, mailboxId: 'mb-1' } }),
@@ -61,6 +61,6 @@ describe('connectionsMissingMailbox', () => {
       ],
       new Set(['mb-1']),
     );
-    expect(result.map((c) => c.id)).toEqual(['none', 'gone']);
+    expect(result.map((c) => c.id)).toEqual(['none', 'gone', 'off']);
   });
 });

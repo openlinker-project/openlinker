@@ -30,12 +30,12 @@ export {
   BuyerEmailSaveError,
   type SaveBuyerEmailTemplateInput,
 } from './hooks/use-save-buyer-email-template-mutation';
+export * from './lib/buyer-email-channels';
+export { BuyerEmailChannelsTab } from './components/buyer-email-channels-tab';
 export {
   buildBuyerEmailEditorSchema,
   buildBuyerEmailTestFormSchema,
   type BuyerEmailEditorFormValues,
   type BuyerEmailTestFormValues,
 } from './lib/buyer-email-editor.schema';
-export { useSetBuyerEmailsEnabledMutation } from './hooks/use-set-buyer-emails-enabled-mutation';
 export { OrderBuyerEmailsPanel } from './components/order-buyer-emails-panel';
-export { BuyerEmailsTile } from './components/buyer-emails-tile';
