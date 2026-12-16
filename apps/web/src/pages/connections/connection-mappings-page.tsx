@@ -450,7 +450,7 @@ export function ConnectionMappingsPage(): ReactElement {
           backTo={backTo}
           eyebrow={copy.eyebrow}
           title={copy.title}
-          description={interpolate(copy.noSource.carrierDescription, { name: pairing.master.name })}
+          description={copy.noSource.carrierDescription}
         >
           <CarrierMappingsNotice connection={pairing.master} />
         </PageLayout>

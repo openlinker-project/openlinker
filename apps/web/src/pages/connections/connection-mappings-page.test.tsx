@@ -290,9 +290,11 @@ describe('ConnectionMappingsPage', () => {
       expect(
         await screen.findByText('InPost OL Test is a carrier account, not a sales channel'),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText('Which delivery methods InPost OL Test ships is set on each sales channel.'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('A carrier account has no mappings of its own.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open Main Allegro' })).toHaveAttribute(
+        'href',
+        '/connections/alg_1/mappings?tab=fulfillment',
+      );
       expect(screen.queryByText(/No supported marketplace is paired/i)).toBeNull();
       expect(screen.queryByRole('group', { name: 'Connection pairing' })).toBeNull();
       expect(screen.queryByText('No marketplace paired')).toBeNull();
