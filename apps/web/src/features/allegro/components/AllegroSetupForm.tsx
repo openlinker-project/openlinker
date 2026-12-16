@@ -142,8 +142,17 @@ export function AllegroSetupForm(): ReactElement {
       event.preventDefault();
       event.returnValue = '';
     }
+    // Back from Allegro's consent page can restore this page from the
+    // back/forward cache with the flag still set; re-arm the guard.
+    function handlePageShow(event: PageTransitionEvent): void {
+      if (event.persisted) leavingForOAuthRef.current = false;
+    }
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, [form.formState.isDirty]);
 
   const validationMessages = Object.values(form.formState.errors).flatMap((fieldError) =>
