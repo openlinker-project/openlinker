@@ -421,20 +421,27 @@ export class DhlShippingAdapter
         'DHL books a courier for a date and hours; choose a pickup window first',
       );
     }
-    // DHL books one courier per label day and per pickup place (fault 111
-    // otherwise): one order per day in the same window, joined into one booking
-    // the operator sees. A parcel labelled from another address is named before
-    // anything is booked, so the screen can say which one it is (#831).
+    // DHL refuses one courier order for parcels of different label days, or
+    // mixing parcels for a DHL point with door parcels (fault 111, "the same
+    // place of posting"). One order per such group, in the same window, joined
+    // into the one booking the operator sees. A parcel labelled from another
+    // address is named before anything is booked (#831).
     const labels = input.providerShipmentIds.length > 1 ? await this.getLabelsData([...input.providerShipmentIds]) : [];
     this.refuseOtherSenders(labels);
-    const byDay = groupByShipmentDate(input.providerShipmentIds, labels);
+    const groups = groupForBooking(input.providerShipmentIds, labels);
     const orderIds: string[] = [];
     try {
-      for (const ids of byDay) {
-        const result = await this.soap.call<DhlItemList<string> | ''>(
-          'bookCourier',
-          buildBookCourierBody({ ...input, providerShipmentIds: ids }, window),
-        );
+      for (const ids of groups) {
+        const result = await this.soap
+          .call<DhlItemList<string> | ''>('bookCourier', buildBookCourierBody({ ...input, providerShipmentIds: ids }, window))
+          .catch((error: unknown) => {
+            // Name the group DHL refused, so the screen marks those parcels.
+            if (!(error instanceof ShippingProviderRejectionException) || groups.length < 2) throw error;
+            throw new ShippingProviderRejectionException('dhl', error.providerCode, error.message, {
+              ...error.providerDetails,
+              [REJECTED_PROVIDER_SHIPMENT_IDS]: ids,
+            });
+          });
         const booked = toOrderIds(result);
         if (booked.length === 0) {
           throw new ShippingProviderRejectionException(
@@ -568,14 +575,22 @@ function allowedDateAfter(error: unknown, requested: string): string | null {
   return allowed.find((date) => date > requested) ?? allowed[0] ?? null;
 }
 
-/** The shipments per label day, oldest first; one group when DHL reports no dates. */
-function groupByShipmentDate(providerShipmentIds: readonly string[], labels: readonly DhlLabelData[]): string[][] {
+/**
+ * The shipments DHL takes in one courier order: same label day, and all for a
+ * DHL point or all for a door. Oldest day first; one group when DHL says nothing.
+ */
+function groupForBooking(providerShipmentIds: readonly string[], labels: readonly DhlLabelData[]): string[][] {
   if (providerShipmentIds.length < 2) return [[...providerShipmentIds]];
-  const dateOf = new Map(labels.map((d) => [d.shipmentId, d.shipmentTime?.shipmentDate ?? '']));
+  const keyOf = new Map(
+    labels.map((d) => [
+      d.shipmentId,
+      `${d.shipmentTime?.shipmentDate ?? ''}|${d.servicepoint?.servicePointAccountNumber ? 'point' : 'door'}`,
+    ]),
+  );
   const groups = new Map<string, string[]>();
   for (const id of providerShipmentIds) {
-    const day = dateOf.get(id) ?? '';
-    groups.set(day, [...(groups.get(day) ?? []), id]);
+    const key = keyOf.get(id) ?? '';
+    groups.set(key, [...(groups.get(key) ?? []), id]);
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, ids]) => ids);
 }

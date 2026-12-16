@@ -60,6 +60,8 @@ export interface DhlLabelData {
   shipmentTime?: { shipmentDate?: string };
   /** Where the parcel is sent from, as printed on the label. */
   shipper?: { postalCode?: string; city?: string; street?: string; houseNumber?: string };
+  /** Set when the parcel goes to a DHL point (POP) rather than a door. */
+  servicepoint?: { servicePointAccountNumber?: string };
 }
 
 export interface DhlShipmentBasic {

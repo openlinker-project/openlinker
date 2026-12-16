@@ -259,6 +259,31 @@ describe('DhlShippingAdapter courier pickup', () => {
       expect(sent('bookCourier')).toHaveLength(0);
     });
 
+    it('should book parcels for a DHL point apart from door parcels, and name the group DHL refuses', async () => {
+      const item = (id: string, point: boolean): string =>
+        `<item><shipmentId>${id}</shipmentId><shipmentTime><shipmentDate>2026-12-14</shipmentDate></shipmentTime>` +
+        `${point ? '<servicepoint><servicePointAccountNumber>4501493</servicePointAccountNumber></servicepoint>' : ''}</item>`;
+      const replies = [
+        envelope('bookCourier', '<item>DOOR</item>'),
+        '<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"><SOAP-ENV:Body><SOAP-ENV:Fault><faultcode>111</faultcode><faultstring>Błędy walidacji zamówienia: inne miejsce nadania</faultstring></SOAP-ENV:Fault></SOAP-ENV:Body></SOAP-ENV:Envelope>',
+      ];
+      const { adapter, sent } = makeAdapter({
+        getLabelsData: envelope('getLabelsData', item('90041425303', false) + item('90041425314', true)),
+        bookCourier: () => replies.shift() as string,
+        cancelCourierBooking: envelope('cancelCourierBooking', '<item><id>DOOR</id><result>true</result></item>'),
+      });
+
+      const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
+
+      expect(sent('bookCourier')).toHaveLength(2);
+      expect(error).toMatchObject({
+        providerCode: 'dhl.fault.111',
+        providerDetails: { rejectedProviderShipmentIds: ['90041425314'] },
+      });
+      // The door order DHL accepted is called off, so no half-booking is left behind.
+      expect(sent('cancelCourierBooking')).toHaveLength(1);
+    });
+
     it('should keep every order id DHL returns, so all can be cancelled', async () => {
       const { adapter } = makeAdapter({
         bookCourier: envelope('bookCourier', '<item>90015941226WWW</item><item>90016211226WWW</item>'),
