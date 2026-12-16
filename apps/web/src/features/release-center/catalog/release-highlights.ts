@@ -45,6 +45,16 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     '6d40c25', // Furgonetka cash on delivery, default insurance, handover protocol from the connection (#4513)
     'c12ae04', // clearer connection page (#4514)
   ],
+  '0.24': [
+    '52a646b', // new sidebar with groups and submenus, and a new Start page (#4567)
+    '91e147f', // fetch one order from its source, with a preview (#4541)
+    'fa021db', // a second parcel or a replacement label for an order (#4538)
+    'cb7dbaf', // match an unmatched order line to a product, or process it without one (#4544)
+    'be4f1fb', // sign in to Allegro or Shopify again in one click (#4572)
+    '568dfed', // connection test names every missing permission (#4539)
+    '282804a', // each sales channel chooses when it gets the tracking number (#4546)
+    'bc0390c', // send an already-ingested order to packing (#4540)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */

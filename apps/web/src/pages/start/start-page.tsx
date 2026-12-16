@@ -82,7 +82,7 @@ export function StartPage(): ReactElement {
       {fresh ? (
         <Setup />
       ) : (
-        <div className="start-page">
+        <div className="start-page" data-tour="start-page">
           <OrdersCard pipeline={pipeline} now={now} asOf={asOf} />
           <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
           <SalesTile now={now} />

@@ -269,6 +269,20 @@
       },
       "title": "Dokumenty sprzedaży według kanału",
       "why": "Reguły dla kraju dostawy i kanału sprzedaży, ostatni wiersz dla zamówień bez pasującej reguły i sprawdzenie, co dostanie każde zamówienie."
+    },
+    "sidebar-and-start": {
+      "stops": {
+        "0": {
+          "body": "Strony są w grupach: Zamówienia, Katalog, Magazyn i wysyłka, Połączenia i inne. Najedź na pozycję i kliknij gwiazdkę, żeby przypiąć ją na górze.",
+          "title": "Menu według obszarów"
+        },
+        "1": {
+          "body": "Dzisiejsze zamówienia idą od Nowych do Doręczonych, a każda liczba otwiera zamówienia, które za nią stoją. Niżej są Połączenia i synchronizacja, Sprzedaż, Katalog i oferty oraz Automatyzacje.",
+          "title": "Strona Start"
+        }
+      },
+      "title": "Nowe menu i strona Start",
+      "why": "Menu jest podzielone na obszary, a najczęściej używane strony możesz przypiąć. Po zalogowaniu trafiasz na Start, który pokazuje dzisiejsze zamówienia i wszystkie obszary na jednym ekranie."
     }
   },
   "steps": {
