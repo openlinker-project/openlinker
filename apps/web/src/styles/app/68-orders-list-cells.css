@@ -1,0 +1,44 @@
+/* Orders list cells: the products menu, the amount and the placed time, with
+   their hover panels. Loaded right after the status word (#4562). */
+/* The "Order" cell leads with the products; the order number lives in the menu. */
+.orders-items-cell { flex-direction: column; gap: 4px; }
+.orders-items-cell__main { position: relative; display: inline-flex; max-width: 100%; min-width: 0; }
+/* The routing mark sits on the photo's bottom-right corner, outside the trigger
+   button (it is a control of its own). 18px badge, 7px overhang. */
+.orders-items-cell__badge { right: auto; bottom: auto; left: calc(2rem - 11px); top: calc(2rem - 11px); }
+.orders-items-trigger { all: unset; box-sizing: border-box; display: inline-flex; align-items: flex-start; gap: var(--space-2); max-width: 100%; min-width: 0; cursor: pointer; border-radius: var(--radius-control); color: var(--text-primary); text-align: left; }
+.orders-items-trigger:focus-visible { box-shadow: var(--shadow-focus); }
+.orders-items-trigger__text { display: grid; min-width: 0; padding-top: 1px; }
+.orders-items-trigger__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+.orders-items-trigger:hover .orders-items-trigger__name { text-decoration: underline; }
+.orders-items-trigger__more { font-size: 0.75rem; line-height: 1rem; color: var(--text-secondary); }
+
+/* The menu: the account menu's frame (shell-user-chip__* inside), wider. */
+.orders-items-menu { width: 340px; max-height: calc(var(--radix-dropdown-menu-content-available-height, 100dvh) / var(--ui-zoom, 1) - 8px); overflow-y: auto; overscroll-behavior: contain; }
+.orders-items-menu__head { display: block; min-height: 0; padding: 10px 12px; font-family: inherit; text-transform: none; letter-spacing: 0; color: var(--text-primary); }
+.orders-items-menu__head .shell-user-chip__identity { gap: 6px; }
+.orders-items-menu__head .copy-pill { display: flex; width: 100%; }
+.orders-items-menu__head .copy-pill__content { flex: 1; min-width: 0; }
+.orders-items-menu__head .entity-label__name { font-size: 0.875rem; font-weight: 600; }
+.orders-items-menu__line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px; }
+.orders-items-menu__name { display: grid; min-width: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-primary); }
+.orders-items-menu__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orders-items-menu__name small { font-size: 0.75rem; line-height: 1rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orders-items-menu__qty { font-size: 0.8125rem; color: var(--text-secondary); white-space: nowrap; }
+.orders-items-menu__open { justify-content: space-between; min-height: 34px; }
+
+/* The total says the payment state: unpaid yellow, cash on delivery violet. */
+.orders-amount { all: unset; box-sizing: border-box; cursor: help; padding: 1px 6px; margin-right: -6px; border-radius: var(--radius-control); font-weight: 640; font-size: 0.875rem; color: var(--text-primary); white-space: nowrap; }
+.orders-amount:focus-visible { box-shadow: var(--shadow-focus); }
+.orders-amount[data-tone='warning'] { color: var(--status-warning-fg); background: var(--status-warning-soft); }
+.orders-amount[data-tone='review'] { color: var(--status-review-fg); background: var(--status-review-soft); }
+.orders-when { all: unset; cursor: help; font-size: 0.8125rem; color: var(--text-secondary); text-decoration: underline dotted var(--border-strong); text-underline-offset: 3px; white-space: nowrap; }
+.orders-when:focus-visible { box-shadow: var(--shadow-focus); border-radius: var(--radius-control); }
+
+/* Hover panels: label small on top, value bold, a hairline between pairs. */
+.orders-pop { display: grid; gap: 10px; }
+.orders-pop-facts { display: grid; margin: 0; font-size: 0.8125rem; }
+.orders-pop-facts__pair + .orders-pop-facts__pair { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.orders-pop-facts dt { font-size: 0.75rem; line-height: 1rem; color: var(--text-secondary); }
+.orders-pop-facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; }
+.orders-pop__note { margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--text-secondary); }
