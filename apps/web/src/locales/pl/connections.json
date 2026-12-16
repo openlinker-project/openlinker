@@ -560,6 +560,7 @@
       "unavailable": "To połączenie działa bez katalogu produktów, więc statusy zamówień, przewoźnicy, płatności i reguły atrybutów nie mają się do czego mapować. <link>Powiąż katalog</link>, aby z nich korzystać."
     },
     "noSource": {
+      "carrierDescription": "Konto przewoźnika nie ma własnych mapowań.",
       "description": "Z {name} nie jest jeszcze powiązany żaden obsługiwany marketplace.",
       "goToConnections": "Przejdź do połączeń",
       "message": "Mapowania zamówień konfiguruje się po stronie marketplace. Otwórz połączenie z obsługiwanym marketplace i ustaw ten sklep jako jego katalog, aby je powiązać.",

@@ -174,6 +174,8 @@ export function OrderLineItemsPanel({
                     <StatusBadge tone="neutral" compact>
                       {copy.notInCatalogue.label}
                     </StatusBadge>
+                    {/* `title` is hover-only; keyboard and screen-reader users get the hint here. */}
+                    <span className="sr-only">{copy.notInCatalogue.hint}</span>
                   </span>
                 ) : null)}
               {bundleByLine.has(item.id) ? (
