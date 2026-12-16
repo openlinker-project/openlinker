@@ -492,7 +492,11 @@ describe('AllegroSetupForm', () => {
         expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=b');
       });
 
-      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      // The test environment's PageTransitionEvent ignores the `persisted` init
+      // field (it reads undefined), so set it on a plain event instead.
+      const restored = new Event('pageshow');
+      Object.defineProperty(restored, 'persisted', { value: true });
+      window.dispatchEvent(restored);
 
       expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
     });
