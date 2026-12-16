@@ -1027,6 +1027,7 @@
 .courier-pickup-panel__order span,
 .handover-panel__order span {
   min-width: 0;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
