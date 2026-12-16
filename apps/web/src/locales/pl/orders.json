@@ -1476,6 +1476,7 @@
     "generateLabel": "Wygeneruj etykietę",
     "itemsMenu": {
       "lineQuantity": "{n} × {price}",
+      "loading": "Wczytywanie produktów…",
       "moreProducts": {
         "few": "i {n} inne produkty",
         "many": "i {n} innych produktów",

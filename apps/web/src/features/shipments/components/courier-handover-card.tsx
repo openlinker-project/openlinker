@@ -11,7 +11,6 @@
  * @module features/shipments/components
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AbsentValue,
   Alert,
@@ -23,7 +22,7 @@ import { BenchIcon } from '../../bench';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { formatOrderRef } from '../../orders';
+import { OrderSummaryMenuCell } from '../../orders';
 import type {
   CourierHandover,
   CourierHandoverResult,
@@ -470,26 +469,21 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
       template && isLockerTemplate(template)
         ? interpolate(t.gabaryt, { size: LOCKER_TEMPLATE_GABARYT[template] })
         : null;
-    const order = s.orderSummary?.orderNumber;
-    const more = (s.orderSummary?.itemCount ?? 1) - 1;
     return (
       <tr key={s.id}>
         <td className="handover-manifest__order-cell">
           <div className="handover-manifest__order">
-            <span className="handover-manifest__line1">
-              {s.orderId ? (
-                <Link to={`/orders/${s.orderId}`} className="handover-manifest__ref" title={order ?? undefined}>
-                  {formatOrderRef(order ?? s.orderId)}
-                </Link>
-              ) : null}
-              {who ? <span className="handover-manifest__who">{who}</span> : null}
-            </span>
-            {s.orderSummary?.firstItemName ? (
-              <span className="handover-manifest__item">
-                {s.orderSummary.firstItemName}
-                {more > 0 ? <span className="handover-manifest__more">{`+${more}`}</span> : null}
-              </span>
+            {s.orderId ? (
+              <OrderSummaryMenuCell
+                orderId={s.orderId}
+                orderNumber={s.orderSummary?.orderNumber}
+                firstItemName={s.orderSummary?.firstItemName}
+                itemCount={s.orderSummary?.itemCount}
+                buyer={s.shipTo?.name}
+                city={s.shipTo?.city}
+              />
             ) : null}
+            {who ? <span className="handover-manifest__who">{who}</span> : null}
           </div>
         </td>
         <td className="handover-manifest__waybill" data-label={t.waybill}>
