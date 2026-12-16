@@ -23,7 +23,7 @@ pnpm install
 pnpm dev:stack:up
 ```
 
-> **No demo shop needed?** For a marketplace-only setup (for example Allegro with no product catalogue), start only PostgreSQL and Redis with `docker compose up -d postgres redis`. Then skip the PrestaShop steps in this guide (the rest of §1 and §4).
+> **No demo shop needed?** For a marketplace-only setup (for example Allegro with no product catalogue), start only PostgreSQL and Redis with `docker compose up -d postgres redis`. Then skip the PrestaShop steps (the rest of §1 and §4), choose **No catalog** in §5.2, and skip §6 to §8. In §9, place the test order on an offer you listed on Allegro yourself, and check the order in OpenLinker only (§9.3 and the OpenLinker part of §9.4).
 
 > **pnpm 11+ users:** After `pnpm install`, run `pnpm approve-builds` to allow lifecycle
 > scripts required by some dependencies. pnpm 11 blocks these by default as a security
@@ -154,14 +154,14 @@ Open that link in your browser, enter a new password, and log in normally.
 3. In **Verify credentials**, check the shop URL and the masked key.
 4. In **Capabilities**, keep the suggested roles.
 5. If the connection reads orders, choose where order sync starts in **Order history** (see §9.2).
-6. In **Review & connect**, click **Create connection**. You are redirected to the connection detail page.
+6. In **Review & connect**, click **Create connection**. A **Connection created** screen opens. Click **Go to connection** to open the connection detail page.
 
 ### 4.3 Verify
 
 Open the connection detail page. On the **Overview** tab you should see:
 
-- The **Connection roles** panel. It shows the roles you enabled in the **Capabilities** step, for example **Product catalog**, **Stock levels** and **Order destination**. Each role has a toggle.
-- The **Connection details** card: platform `prestashop`, adapter `prestashop.webservice.v1`.
+- The **Connection roles** panel. It lists every role the platform supports, for example **Product catalog**, **Stock levels**, **Order destination** and **Order source**. Each role has a toggle that shows if it is on or off.
+- The **Connection details** card: platform **PrestaShop**, adapter `prestashop.webservice.v1`.
 
 The **Config** tab shows the stored configuration, for example `{ "baseUrl": "http://localhost:8080/" }`.
 
@@ -197,7 +197,7 @@ The result shows if the webservice key is valid and if it has every permission t
 | `allegro:api:shipments:read` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
 | `allegro:api:shipments:write` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
 
-If you add a scope later, re-authenticate the connection so that Allegro issues a token with the new scope. To find a missing scope, open the connection's **Actions** tab and click **Test** in **Test the connection**. The result lists every missing permission.
+If you add a scope later, re-authenticate the connection so that Allegro issues a token with the new scope. To find a missing scope, open the connection's **Actions** tab and click **Test** in **Test the connection**. The result lists every missing scope that the connection's enabled roles need. A missing `allegro:api:payments:read` is shown as optional, not missing.
 
 ### 5.2 Create the connection in OpenLinker
 
@@ -237,14 +237,14 @@ The **Sales documents** step decides how the delivery line appears on receipts a
 Open the connection detail page. On the **Overview** tab you should see:
 
 - The **Connection roles** panel, with the **Order source** and **Marketplace offers** toggles.
-- The **Connection details** card: platform `allegro`, adapter `allegro.publicapi.v1`.
+- The **Connection details** card: platform **Allegro**, adapter `allegro.publicapi.v1`.
 
 To test the connection:
 
 1. Open the **Actions** tab.
 2. In **Test the connection**, click **Test**.
 
-The result shows if the token is valid and lists every Allegro scope that is missing (see §5.1).
+The result shows if the token is valid and lists every missing scope that the connection's enabled roles need (see §5.1).
 
 > **Category Mappings** on the Allegro connection detail is hidden — category mapping is driven from the PrestaShop (source) side, see §7.
 
