@@ -22,6 +22,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
 import type { DataTableColumn, FactRow } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
@@ -35,6 +36,7 @@ import {
   usePlural,
 } from '../../shared/i18n';
 import { useOrderRowsQuery } from '../../features/orders/hooks/use-orders-query';
+import { ordersQueryKeys } from '../../features/orders/api/orders.query-keys';
 import { useOrdersTotal } from '../../features/orders/hooks/use-orders-total';
 import { useOrderStatusSummaryQuery } from '../../features/orders/hooks/use-order-status-summary-query';
 import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-sla-summary-query';
@@ -155,6 +157,9 @@ import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/
 import { SyncNowAction } from '../../features/sync-jobs';
 import { usePlatforms } from '../../shared/plugins';
 import { describeApiError } from '../../shared/api/describe-api-error';
+
+/** How often the open list re-reads its rows and counts. */
+const ORDERS_LIST_REFRESH_MS = 60_000;
 
 const PAGE_SIZE = 20;
 
@@ -319,6 +324,19 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   // be self-filtered by the phase they set.
   const lifecycleSummaryQuery = useOrderLifecycleSummaryQuery(summaryScope);
   const lifecycleSummary = lifecycleSummaryQuery.data;
+
+  // The list has no Refresh button, and "Sync now" only queues a job with no
+  // finish signal, so the rows and every count re-read on a timer while the tab
+  // is visible. A hidden tab catches up through refetch-on-focus.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void queryClient.invalidateQueries({ queryKey: ordersQueryKeys.all });
+      }
+    }, ORDERS_LIST_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [queryClient]);
 
   const retryMutation = useRetryOrderDestinationMutation();
   const demoMode = useDemoMode();
