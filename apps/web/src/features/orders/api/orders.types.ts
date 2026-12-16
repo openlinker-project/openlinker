@@ -189,7 +189,7 @@ export type SalesDocumentUnresolvedReasonValue =
 // fails `pnpm check:invariants` on any drift in either direction, VALUE AND ORDER.
 //
 // `'routed-to-no-destination'` is a working router making a DECISION and
-// `'no-destination-configured'` (#3959) a shop with nothing to copy its orders
+// `'no-destination-configured'` (#3959) a source with nothing to copy its orders
 // to; both are rendered neutrally. The rest are outstanding work and are counted
 // - see `DESTINATION_ROUTING_ATTENTION_REASONS` in `../lib/destination-routing`.
 export const DestinationRoutingBlockReasonValues = [
