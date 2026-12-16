@@ -35,6 +35,7 @@ export interface AutomationComposerStepsProps {
   vocabulary: AutomationVocabulary;
   carriers: readonly Connection[];
   orderSources: readonly Connection[];
+  channelsScoped?: boolean;
   autoDispatchOn: boolean;
   errors: FieldErrors<AutomationComposerValues>['actions'];
   register: UseFormRegister<AutomationComposerValues>;
@@ -51,6 +52,7 @@ export function AutomationComposerSteps({
   vocabulary,
   carriers,
   orderSources,
+  channelsScoped = false,
   autoDispatchOn,
   errors,
   register,
@@ -85,6 +87,7 @@ export function AutomationComposerSteps({
           holdReasons={vocabulary.holdReasons}
           carriers={carriers}
           orderSources={orderSources}
+          channelsScoped={channelsScoped}
           autoDispatchOn={autoDispatchOn}
           errors={{
             action: errors?.[index]?.action?.message,

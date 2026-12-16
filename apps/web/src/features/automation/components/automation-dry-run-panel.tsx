@@ -18,10 +18,10 @@
  * @module apps/web/src/features/automation/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
-import { Button, shortenId } from '@openlinker/ui';
-import { getBcp47Locale, interpolate, useActiveLocale, useFormat, useMessages } from '../../../shared/i18n';
+import { Button } from '@openlinker/ui';
+import { getBcp47Locale, useActiveLocale, useFormat, useMessages } from '../../../shared/i18n';
 import { useConnectionsQuery } from '../../connections';
-import { useOrdersQuery, type OrderRecord } from '../../orders';
+import { useOrdersQuery } from '../../orders';
 import type { AutomationDryRunResult, AutomationVerdict } from '../api/automation.types';
 import { useConditionText } from '../hooks/use-condition-text';
 import { describeNonFiringReason, describeVerdict, siblingVerdicts, subjectVerdict } from '../lib/dry-run-verdict';
@@ -29,6 +29,7 @@ import { readRuleConditions } from '../lib/automation-rule-view';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
 import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { AutoIcon } from './automation-icons';
+import { AutomationOrderPicker } from './automation-order-picker';
 import { AutomationNote } from './automation-note';
 
 /** Spec §5.6: "pick any order from the last 30 days". */
@@ -53,12 +54,6 @@ function windowStart(): string {
   const from = new Date();
   from.setDate(from.getDate() - DRY_RUN_WINDOW_DAYS);
   return from.toISOString();
-}
-
-/** The order number is not PII; anything else in the snapshot may be, so it is not read. */
-function orderNumber(order: OrderRecord): string {
-  const value = order.orderSnapshot.orderNumber;
-  return typeof value === 'string' && value.length > 0 ? value : shortenId(order.internalOrderId);
 }
 
 export function AutomationDryRunPanel({
@@ -137,23 +132,13 @@ export function AutomationDryRunPanel({
         ) : null}
       </header>
       <p className="auto-fine">{needsTest ? copy.introMoney : copy.intro}</p>
-      <div className="auto-step__row">
-        <select
-          className="auto-select auto-wide"
-          aria-label={copy.orderLabel}
-          value={selected}
-          onChange={(event) => setOrderId(event.target.value)}
-        >
-          {orders.map((order) => (
-            <option key={order.internalOrderId} value={order.internalOrderId}>
-              {interpolate(copy.orderOption, {
-                number: orderNumber(order),
-                when: shortWhen(order.createdAt),
-                source: sourceName(order.sourceConnectionId) ?? '',
-              })}
-            </option>
-          ))}
-        </select>
+      <div className="auto-dry__pick">
+        <AutomationOrderPicker
+          orders={orders}
+          selected={selected}
+          onSelect={setOrderId}
+          sourceName={sourceName}
+        />
         <Button
           tone="secondary"
           className="auto-btn auto-btn--quiet"

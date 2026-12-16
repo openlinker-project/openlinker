@@ -360,7 +360,7 @@ export function AutomationComposerDialog({
       onOpenChange={onOpenChange}
       title={editing ? copy.editTitle : copy.createTitle}
       description={editing ? copy.editTitle : copy.createTitle}
-      width={720}
+      width={760}
       closeIcon
       closeLabel={copy.close}
       className="auto-composer"
@@ -477,6 +477,7 @@ export function AutomationComposerDialog({
                   orderSources={
                     channelScope === 'all' ? orderSources : orderSources.filter((c) => channelIds.includes(c.id))
                   }
+                  channelsScoped={channelScope === 'some'}
                   autoDispatchOn={lookup.autoDispatchOn}
                   errors={formState.errors.actions}
                   register={register}

@@ -53,6 +53,8 @@ export interface AutomationEmailChannelsProps {
   disabled?: boolean;
   /** False in the rule composer, where the rule's own channels decide where it acts (#4472). */
   allowOff?: boolean;
+  /** What to say when no channel is listed; defaults to "no channel takes orders". */
+  emptyText?: string;
 }
 
 export function AutomationEmailChannels({
@@ -63,6 +65,7 @@ export function AutomationEmailChannels({
   onSendersChange,
   disabled = false,
   allowOff = true,
+  emptyText,
 }: AutomationEmailChannelsProps): ReactElement {
   const COPY = useMessages('buyer-emails').editor.channels;
   const plural = usePlural();
@@ -174,7 +177,7 @@ export function AutomationEmailChannels({
   ];
 
   if (channels.length === 0) {
-    return <p className="muted-text email-editor__channels">{COPY.none}</p>;
+    return <p className="muted-text email-editor__channels">{emptyText ?? COPY.none}</p>;
   }
 
   return (

@@ -46,6 +46,8 @@ interface AutomationActionRowProps {
   carriers: readonly Connection[];
   /** Connections orders come from: a buyer email picks its sender per connection. */
   orderSources: readonly Connection[];
+  /** The rule acts on picked channels only (#4472), so an empty list means none is picked yet. */
+  channelsScoped?: boolean;
   autoDispatchOn: boolean;
   errors: Partial<Record<keyof AutomationActionDraft, string>>;
   register: UseFormRegister<AutomationComposerValues>;
@@ -65,6 +67,7 @@ export function AutomationActionRow({
   holdReasons,
   carriers,
   orderSources,
+  channelsScoped = false,
   autoDispatchOn,
   errors,
   register,
@@ -187,6 +190,7 @@ export function AutomationActionRow({
                 senders={draft.senders}
                 onSendersChange={onSendersChange}
                 allowOff={false}
+                emptyText={channelsScoped ? copy.channels.noneInScope : undefined}
               />
             ) : null}
             <div className="auto-mail__summary" data-testid="automation-email-summary">
