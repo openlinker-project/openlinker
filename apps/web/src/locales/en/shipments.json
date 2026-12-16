@@ -332,47 +332,47 @@
     },
     "title": "Courier pickup",
     "today": {
-      "byCarrier": "Confirmed by the carrier",
-      "carrierNoProtocol": "This carrier issues no protocol",
       "checkAgain": "Check again",
+      "detail": {
+        "carrier": "The carrier confirmed the pickup, with no protocol.",
+        "failed": "The carrier did not issue a protocol.",
+        "later": "The protocol is not ready yet.",
+        "none": "This handover has no protocol.",
+        "ready": "The carrier's protocol is ready.",
+        "reason": "The carrier said: {message}",
+        "title": "Handed over at {time}"
+      },
       "empty": {
         "today": "Nothing handed over yet today.",
         "week": "Nothing handed over in the last 7 days.",
         "yesterday": "Nothing was handed over that day."
       },
-      "handovers": {
-        "one": "{n} handover",
-        "other": "{n} handovers"
-      },
-      "lastAt": "last {time}",
       "loadError": "Could not load handovers: {names}.",
       "loading": "Loading handovers...",
-      "noProtocol": "no protocol",
       "noTracking": "no number",
-      "orderLink": "Order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
       },
-      "protocolFailed": "The carrier issued no protocol",
-      "protocolLater": "Protocol not ready yet",
       "range": {
         "label": "Date range",
         "today": "Today",
         "week": "7 days",
         "yesterday": "Yesterday"
       },
-      "summary": {
-        "today": "Today: {parcels}, {handovers}",
-        "week": "7 days: {parcels}, {handovers}",
-        "yesterday": "Yesterday: {parcels}, {handovers}"
+      "state": {
+        "carrier": "Confirmed by the carrier",
+        "carrierNone": "Carrier issues no protocol",
+        "failed": "No protocol",
+        "later": "Protocol later",
+        "none": "No protocol",
+        "ready": "Protocol ready"
       },
       "title": {
         "today": "Handed over today",
         "week": "Handed over in the last 7 days",
         "yesterday": "Handed over yesterday"
       },
-      "trackingNumber": "Tracking number",
       "tryAgain": "Try again"
     },
     "truncated": "Showing the first {n} of {total} parcels. Hand them over to see the rest.",

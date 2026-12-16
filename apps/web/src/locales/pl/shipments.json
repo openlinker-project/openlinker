@@ -338,51 +338,49 @@
     },
     "title": "Odbiór kuriera",
     "today": {
-      "byCarrier": "Potwierdził przewoźnik",
-      "carrierNoProtocol": "Ten przewoźnik nie wydaje protokołu",
       "checkAgain": "Sprawdź ponownie",
+      "detail": {
+        "carrier": "Odbiór potwierdził przewoźnik, bez protokołu.",
+        "failed": "Przewoźnik nie wydał protokołu.",
+        "later": "Protokół jeszcze niegotowy.",
+        "none": "Do tego przekazania nie ma protokołu.",
+        "ready": "Protokół od przewoźnika jest gotowy.",
+        "reason": "Odpowiedź przewoźnika: {message}",
+        "title": "Przekazane o {time}"
+      },
       "empty": {
         "today": "Dziś nic jeszcze nie przekazano.",
         "week": "W ostatnich 7 dniach nic nie przekazano.",
         "yesterday": "Tego dnia nic nie przekazano."
       },
-      "handovers": {
-        "few": "{n} przekazania",
-        "many": "{n} przekazań",
-        "one": "{n} przekazanie",
-        "other": "{n} przekazania"
-      },
-      "lastAt": "ost. {time}",
       "loadError": "Nie udało się wczytać przekazań: {names}.",
       "loading": "Wczytuję przekazania...",
-      "noProtocol": "bez protokołu",
       "noTracking": "brak numeru",
-      "orderLink": "Zamówienie",
       "parcels": {
         "few": "{n} paczki",
         "many": "{n} paczek",
         "one": "{n} paczka",
         "other": "{n} paczki"
       },
-      "protocolFailed": "Przewoźnik nie wydał protokołu",
-      "protocolLater": "Protokół jeszcze niegotowy",
       "range": {
         "label": "Zakres dni",
         "today": "Dziś",
         "week": "7 dni",
         "yesterday": "Wczoraj"
       },
-      "summary": {
-        "today": "Dziś: {parcels}, {handovers}",
-        "week": "7 dni: {parcels}, {handovers}",
-        "yesterday": "Wczoraj: {parcels}, {handovers}"
+      "state": {
+        "carrier": "Potwierdził przewoźnik",
+        "carrierNone": "Przewoźnik nie wydaje protokołu",
+        "failed": "Brak protokołu",
+        "later": "Protokół później",
+        "none": "Bez protokołu",
+        "ready": "Protokół gotowy"
       },
       "title": {
         "today": "Przekazane dziś",
         "week": "Przekazane w ostatnich 7 dniach",
         "yesterday": "Przekazane wczoraj"
       },
-      "trackingNumber": "Numer przesyłki",
       "tryAgain": "Spróbuj ponownie"
     },
     "truncated": "Pokazujemy pierwsze {n} z {total} paczek. Przekaż je, żeby zobaczyć resztę.",

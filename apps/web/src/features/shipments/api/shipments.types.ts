@@ -557,6 +557,8 @@ export interface HandoverParcel {
   shipmentId: string;
   trackingNumber: string | null;
   orderId: string;
+  /** The parcel's order (number, first product); absent when it could not be read. */
+  orderSummary?: OrderSummary | null;
 }
 
 export interface CreateCourierHandoverInput {

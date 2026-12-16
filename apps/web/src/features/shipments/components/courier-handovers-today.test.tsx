@@ -1,11 +1,17 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
-import { mockMobileViewport } from '../../../test/viewport';
 import type { Connection } from '../../connections';
 import type { CourierHandover } from '../api/shipments.types';
-import { CourierHandoversToday, handoverRangeWindow } from './courier-handovers-today';
+import {
+  HandedOverDetail,
+  HandedOverList,
+  handoverRangeWindow,
+  useHandedOver,
+  type HandoverDayRange,
+} from './courier-handovers-today';
 
 afterEach(cleanup);
 
@@ -27,41 +33,64 @@ function handover(id: string, connectionId: string, overrides: Partial<CourierHa
   };
 }
 
+/** The tab as the page wires it: the list in the rail, the picked handover beside it. */
+function HandedTab(props: { connections: Connection[] }): ReactElement {
+  const [range, setRange] = useState<HandoverDayRange>('today');
+  const [dayStart] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [selected, setSelected] = useState<string | null>(null);
+  const data = useHandedOver(props.connections, range, dayStart);
+  const entry = data.entries.find((e) => e.id === selected) ?? data.entries[0] ?? null;
+  return (
+    <>
+      <HandedOverList data={data} range={range} onRangeChange={setRange} selectedId={entry?.id ?? null} onSelect={setSelected} />
+      {entry ? <HandedOverDetail entry={entry} /> : null}
+    </>
+  );
+}
+
 function render(
   byConnection: Record<string, CourierHandover[]>,
+  extra: Record<string, unknown> = {},
   connections = [dhl, inpost]
 ): ReturnType<typeof vi.fn> {
   const listHandovers = vi.fn((connectionId: string) => Promise.resolve(byConnection[connectionId] ?? []));
-  renderWithProviders(<CourierHandoversToday connections={connections} />, {
-    apiClient: createMockApiClient({ shipments: { listHandovers } }),
+  renderWithProviders(<HandedTab connections={connections} />, {
+    apiClient: createMockApiClient({ shipments: { listHandovers, ...extra } }),
   });
   return listHandovers;
 }
 
-describe('CourierHandoversToday', () => {
-  it('should stay on screen with the empty copy when nothing was handed over', async () => {
+describe('Handed-over tab', () => {
+  it('should say nothing was handed over yet when the day is empty', async () => {
     render({});
 
     expect(await screen.findByText('Nothing handed over yet today.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Handed over today' })).toBeInTheDocument();
   });
 
-  it('should group handovers per carrier account with totals and say once that a carrier issues no protocol', async () => {
+  it('should list one row per handover with its protocol state, and show the picked one beside it', async () => {
     render({
-      'conn-dhl': [handover('a', 'conn-dhl'), handover('b', 'conn-dhl')],
+      'conn-dhl': [handover('a', 'conn-dhl', { shipmentIds: ['s1', 's2'] })],
       'conn-inpost': [handover('c', 'conn-inpost', { hasProtocol: false, protocolContentType: null })],
     });
 
-    expect(await screen.findByText('Today: 3 parcels, 3 handovers')).toBeInTheDocument();
-    const dhlGroup = screen.getByRole('region', { name: /DHL firma/ });
-    expect(within(dhlGroup).getByText('2 handovers, 2 parcels')).toBeInTheDocument();
-    expect(within(dhlGroup).getAllByRole('button', { name: 'Download protocol' })).toHaveLength(2);
-    const inpostGroup = screen.getByRole('region', { name: /InPost paczkomaty/ });
-    expect(within(inpostGroup).getByText('This carrier issues no protocol')).toBeInTheDocument();
-    expect(within(inpostGroup).queryByText('no protocol')).not.toBeInTheDocument();
+    const rows = await screen.findAllByRole('button', { name: /DHL firma|InPost paczkomaty/ });
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText('Protocol ready')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download protocol' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /InPost paczkomaty/ }));
+
+    const detail = screen.getByRole('region', { name: 'InPost, InPost paczkomaty' });
+    expect(within(detail).getByText('Carrier issues no protocol')).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Download protocol' })).toBeNull();
+    expect(within(detail).getByText('WB-c')).toBeInTheDocument();
   });
 
-  it('should show the parcels a carrier reported collected as one row, with no protocol to fetch', async () => {
+  it('should merge the parcels a carrier reported collected into one row with nothing to fetch', async () => {
     const byCarrier = { source: 'carrier' as const, hasProtocol: false, protocolContentType: null };
     render({
       'conn-inpost': [
@@ -71,43 +100,31 @@ describe('CourierHandoversToday', () => {
       ],
     });
 
-    const group = await screen.findByRole('region', { name: /InPost paczkomaty/ });
-    expect(within(group).getByText('1 handover, 3 parcels')).toBeInTheDocument();
-    expect(within(group).getByText('Confirmed by the carrier')).toBeInTheDocument();
-    expect(within(group).queryByText('This carrier issues no protocol')).not.toBeInTheDocument();
-    expect(within(group).queryByRole('button', { name: 'Download protocol' })).not.toBeInTheDocument();
+    const row = await screen.findByRole('button', { name: /InPost paczkomaty/ });
+    expect(within(row).getByText('3 parcels')).toBeInTheDocument();
+    expect(within(row).getByText('Confirmed by the carrier')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download protocol' })).toBeNull();
   });
 
-  it('should offer a check again for a protocol that is not ready yet', async () => {
-    render({ 'conn-dhl': [handover('a', 'conn-dhl', { hasProtocol: false, protocolContentType: null, protocolIssue: 'later' })] });
+  it('should show the carrier\'s own words for a refused protocol and ask it again', async () => {
+    const retryHandoverProtocol = vi.fn().mockResolvedValue(handover('a', 'conn-dhl'));
+    render(
+      {
+        'conn-dhl': [
+          handover('a', 'conn-dhl', {
+            hasProtocol: false,
+            protocolContentType: null,
+            protocolIssue: 'failed',
+            protocolIssueMessage: 'These shipments are booked for different days',
+          }),
+        ],
+      },
+      { retryHandoverProtocol }
+    );
 
-    expect(await screen.findByText('Protocol not ready yet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
-  });
-
-  it('should expand a handover to its tracking numbers without another request', async () => {
-    const listHandovers = render({
-      'conn-dhl': [
-        handover('a', 'conn-dhl', {
-          shipmentIds: ['s1', 's2'],
-          parcels: [
-            { shipmentId: 's1', trackingNumber: 'WB-1', orderId: 'ol_order_1' },
-            { shipmentId: 's2', trackingNumber: 'WB-2', orderId: 'ol_order_2' },
-          ],
-        }),
-      ],
-    });
-    const toggle = await screen.findByRole('button', { expanded: false, name: /2 parcels/ });
-    const calls = listHandovers.mock.calls.length;
-
-    fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '') as HTMLElement;
-    expect(within(panel).getByText('WB-1')).toBeInTheDocument();
-    expect(within(panel).getByText('WB-2')).toBeInTheDocument();
-    expect(within(panel).getAllByRole('link', { name: 'Order' })[0]).toHaveAttribute('href', '/orders/ol_order_1');
-    expect(listHandovers.mock.calls.length).toBe(calls);
+    expect(await screen.findByText('The carrier said: These shipments are booked for different days')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('a'));
   });
 
   it('should ask for yesterday with an exclusive upper bound when the day picker changes', async () => {
@@ -119,21 +136,6 @@ describe('CourierHandoversToday', () => {
     expect(await screen.findByText('Nothing was handed over that day.')).toBeInTheDocument();
     const last = listHandovers.mock.calls.at(-1) as unknown as [string, string, string];
     expect(new Date(last[2]).getTime() - new Date(last[1]).getTime()).toBeGreaterThan(0);
-  });
-
-  it('should start groups closed on a phone and open them on tap', async () => {
-    const viewport = mockMobileViewport();
-    try {
-      render({ 'conn-dhl': [handover('a', 'conn-dhl')] });
-      const head = await screen.findByRole('button', { name: /DHL firma/, expanded: false });
-      expect(screen.queryByRole('button', { name: 'Download protocol' })).not.toBeInTheDocument();
-
-      fireEvent.click(head);
-
-      expect(screen.getByRole('button', { name: 'Download protocol' })).toBeInTheDocument();
-    } finally {
-      viewport.restore();
-    }
   });
 });
 

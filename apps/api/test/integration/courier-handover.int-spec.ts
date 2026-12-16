@@ -200,7 +200,8 @@ describe('Courier handover claim (#831)', () => {
       expect(body).toHaveLength(1);
       expect(body[0].shipmentIds).toEqual(['ol_shipment_p1']);
       expect(body[0].parcels).toEqual([
-        { shipmentId: 'ol_shipment_p1', trackingNumber: '0000123456789', orderId: 'ol_order_1042' },
+        // No order record in this spec, so its summary is null rather than missing.
+        { shipmentId: 'ol_shipment_p1', trackingNumber: '0000123456789', orderId: 'ol_order_1042', orderSummary: null },
       ]);
     });
 

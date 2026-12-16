@@ -10,7 +10,7 @@
  *
  * @module features/shipments/components
  */
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { BenchIcon } from '../../bench';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import type { CardFacts } from '../lib/courier-handover-day';
@@ -42,6 +42,8 @@ export interface CourierHandoverRailProps {
   onTabChange: (tab: RailTab) => void;
   /** How many parcels left today, for the second tab. */
   handedCount: number | null;
+  /** What the second tab lists: the handovers, built by the page. */
+  handedContent?: ReactNode;
 }
 
 type RailState = keyof ReturnType<typeof useMessages<'shipments'>>['courierHandover']['rail']['state'];
@@ -184,7 +186,9 @@ export function CourierHandoverRail(props: CourierHandoverRailProps): ReactEleme
             {group(t.rail.groups.done, done)}
           </>
         )
-      ) : null}
+      ) : (
+        props.handedContent
+      )}
     </nav>
   );
 }

@@ -30,6 +30,15 @@ import {
   type ICourierHandoverService,
 } from '@openlinker/core/shipping';
 
+import {
+  buildOrderSummary,
+  ORDER_RECORD_SERVICE_TOKEN,
+  type IOrderRecordService,
+  type OrderSummary,
+} from '@openlinker/core/orders';
+
+import { Logger } from '@openlinker/shared/logging';
+
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -49,9 +58,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @ApiTags('shipments')
 @Controller('courier-handovers')
 export class CourierHandoverController {
+  private readonly logger = new Logger(CourierHandoverController.name);
+
   constructor(
     @Inject(COURIER_HANDOVER_SERVICE_TOKEN)
     private readonly handovers: ICourierHandoverService,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN)
+    private readonly orders: IOrderRecordService,
   ) {}
 
   @Post()
@@ -95,7 +108,24 @@ export class CourierHandoverController {
       throw new BadRequestException(`until must be after since and at most ${COURIER_HANDOVER_MAX_RANGE_DAYS} days later`);
     }
     const listed = await this.handovers.listHandovers(query.connectionId, since, until);
-    return listed.map(({ handover, parcels }) => CourierHandoverResponseDto.fromDomain(handover, parcels));
+    const summaries = await this.orderSummaries(listed.flatMap(({ parcels }) => parcels.map((p) => p.orderId)));
+    return listed.map(({ handover, parcels }) => CourierHandoverResponseDto.fromDomain(handover, parcels, summaries));
+  }
+
+  /** One batched read; a failure leaves the summaries out rather than the list. */
+  private async orderSummaries(orderIds: string[]): Promise<Map<string, OrderSummary | null>> {
+    const distinct = [...new Set(orderIds)];
+    if (distinct.length === 0) return new Map();
+    try {
+      const records = await this.orders.findByIds(distinct);
+      const byId = new Map(records.map((record) => [record.internalOrderId, record]));
+      return new Map(distinct.map((id) => [id, buildOrderSummary(byId.get(id))]));
+    } catch (error) {
+      this.logger.warn(
+        `courier_handover_order_summaries_failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return new Map();
+    }
   }
 
   @Get(':id/protocol')

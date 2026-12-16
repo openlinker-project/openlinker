@@ -27,6 +27,9 @@ import {
   type HandoverParcel,
   type HandoverShipmentOutcome,
 } from '@openlinker/core/shipping';
+import type { OrderSummary } from '@openlinker/core/orders';
+
+import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 
 /** The widest window one list call may ask for. */
 export const COURIER_HANDOVER_MAX_RANGE_DAYS = 31;
@@ -73,6 +76,12 @@ export class HandoverParcelResponseDto {
   @ApiProperty() shipmentId!: string;
   @ApiProperty({ type: String, nullable: true }) trackingNumber!: string | null;
   @ApiProperty() orderId!: string;
+  @ApiPropertyOptional({
+    type: OrderSummaryProjectionDto,
+    nullable: true,
+    description: "The parcel's order: number, first product and how many lines (#1995 projection).",
+  })
+  orderSummary?: OrderSummaryProjectionDto | null;
 }
 
 export class CourierHandoverResponseDto {
@@ -104,7 +113,11 @@ export class CourierHandoverResponseDto {
   })
   parcels?: HandoverParcelResponseDto[];
 
-  static fromDomain(handover: CourierHandover, parcels?: readonly HandoverParcel[]): CourierHandoverResponseDto {
+  static fromDomain(
+    handover: CourierHandover,
+    parcels?: readonly HandoverParcel[],
+    orderSummaries?: ReadonlyMap<string, OrderSummary | null>,
+  ): CourierHandoverResponseDto {
     return {
       id: handover.id,
       connectionId: handover.connectionId,
@@ -115,7 +128,17 @@ export class CourierHandoverResponseDto {
       protocolIssueMessage: handover.protocolIssueMessage,
       createdAt: handover.createdAt.toISOString(),
       source: handover.source,
-      ...(parcels ? { parcels: parcels.map((parcel) => ({ ...parcel })) } : {}),
+      ...(parcels
+        ? {
+            parcels: parcels.map((parcel) => {
+              const summary = orderSummaries?.get(parcel.orderId) ?? null;
+              return {
+                ...parcel,
+                ...(orderSummaries ? { orderSummary: summary ? OrderSummaryProjectionDto.fromSummary(summary) : null } : {}),
+              };
+            }),
+          }
+        : {}),
     };
   }
 }

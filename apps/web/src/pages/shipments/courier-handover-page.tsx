@@ -18,7 +18,12 @@ import { interpolate, useMessages, usePlural } from '../../shared/i18n';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { CourierHandoverCard } from '../../features/shipments/components/courier-handover-card';
-import { CourierHandoversToday } from '../../features/shipments/components/courier-handovers-today';
+import {
+  HandedOverDetail,
+  HandedOverList,
+  useHandedOver,
+  type HandoverDayRange,
+} from '../../features/shipments/components/courier-handovers-today';
 import {
   CourierHandoverRail,
   type RailAccount,
@@ -178,6 +183,12 @@ export function CourierHandoverPage(): ReactElement {
     (c) => isKnownCarrier(c.platformType) || connectionIds.includes(c.id)
   );
 
+  const [handedRange, setHandedRange] = useState<HandoverDayRange>('today');
+  const [dayStart] = useState(() => new Date(todaySince));
+  const handed = useHandedOver(carrierConnections, handedRange, dayStart);
+  const handedId = params.get('przekazanie');
+  const handedEntry = handed.entries.find((e) => e.id === handedId) ?? handed.entries[0] ?? null;
+
   const connectionName = (id: string): string =>
     connections.data?.find((c) => c.id === id)?.name ?? id;
 
@@ -220,7 +231,17 @@ export function CourierHandoverPage(): ReactElement {
       />
     );
   } else if (tab === 'handed') {
-    main = <CourierHandoversToday connections={carrierConnections} />;
+    main = handedEntry ? (
+      <HandedOverDetail
+        key={handedEntry.id}
+        entry={handedEntry}
+        onBack={() => setParam('przekazanie', null)}
+      />
+    ) : (
+      <div className="courier-empty">
+        <EmptyState title={copy.today.title[handedRange]} message={copy.today.empty[handedRange]} />
+      </div>
+    );
   } else if (!selected) {
     main = (
       <div className="courier-empty">
@@ -262,7 +283,7 @@ export function CourierHandoverPage(): ReactElement {
     );
   }
 
-  const detail = chosenKey !== null || tab === 'handed';
+  const detail = tab === 'handed' ? handedId !== null : chosenKey !== null;
   return (
     <section className="page-section page-layout courier-page">
       {/* The breadcrumb names the page; like the pack bench, the work starts at the top edge. */}
@@ -287,6 +308,18 @@ export function CourierHandoverPage(): ReactElement {
             tab={tab}
             onTabChange={(next) => setParam('widok', next === 'handed' ? 'przekazane' : null)}
             handedCount={handedCount}
+            handedContent={
+              <HandedOverList
+                data={handed}
+                range={handedRange}
+                onRangeChange={(next) => {
+                  setHandedRange(next);
+                  setParam('przekazanie', null);
+                }}
+                selectedId={tab === 'handed' ? (handedEntry?.id ?? null) : null}
+                onSelect={(id) => setParam('przekazanie', id)}
+              />
+            }
           />
         </aside>
         <main className="courier-bench__main">{main}</main>

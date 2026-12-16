@@ -266,9 +266,8 @@ describe('CourierHandoverPage', () => {
     });
 
     fireEvent.click(await screen.findByRole('tab', { name: /^Handed over/ }));
-    const today = await screen.findByRole('region', { name: 'Handed over today' });
-    expect(await within(today).findByText('Protocol not ready yet')).toBeInTheDocument();
-    fireEvent.click(within(today).getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('The protocol is not ready yet.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('ho-1'));
   });
 
