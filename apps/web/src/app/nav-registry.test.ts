@@ -477,11 +477,11 @@ describe('buildNavGroups', () => {
     it('uses the group heading for a page under a headed group', () => {
       expect(sectionOf('/orders/failed')).toBe('sales');
       expect(sectionOf('/settings/mcp-tokens')).toBe('administration');
+      expect(sectionOf('/automations/activity')).toBe('administration');
     });
 
     it('uses the submenu, else the block itself, under the headless top block', () => {
       expect(sectionOf('/analytics/gifts')).toBe('analytics');
-      expect(sectionOf('/automations/activity')).toBe('automations');
       expect(sectionOf('/')).toBe('start');
     });
   });
