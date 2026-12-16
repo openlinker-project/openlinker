@@ -515,7 +515,7 @@
     "savedViews": {
       "money": "Price, last sync, created",
       "moneyUpdated": "Last sync",
-      "productFields": "Name, SKU",
+      "productFields": "Name, with the SKU under it until you give the SKU its own place",
       "sourceFields": "Connection, status",
       "views": {
         "noTaxRate": "No tax rate"
@@ -535,14 +535,18 @@
         "one": "{n} set",
         "other": "{n} sets"
       },
-      "masterAria": "{n} in stock in the master system",
-      "masterHint": "{n} in stock in the master system. \"To sell\" is what is left after reservations and the safety buffer.",
+      "legendLow": "yellow: at the threshold or below",
+      "legendOk": "neutral: in stock",
+      "legendZero": "red: none left",
+      "masterNote": "On hand is what is left after reservations and the safety buffer.",
       "masterTitle": "In the master system",
       "notKnown": "Not known",
       "notKnownTitle": "OpenLinker doesn't know. Not zero.",
-      "reserved": "reserved {n}",
-      "toSell": "to sell",
-      "toSellWithStatus": "{n} to sell · {status}"
+      "numberAria": "{n} pcs, {status}",
+      "onHand": "On hand",
+      "reservedLabel": "Reserved",
+      "threshold": "Low-stock threshold",
+      "units": "{n} pcs"
     },
     "syncNow": {
       "action": "Sync now",
