@@ -20,7 +20,7 @@ import type {
 } from '../../domain/ports/courier-handover-repository.port';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
-import type { LabelDocument } from '../../domain/types/label-document.types';
+import type { LabelDocument, ProtocolDocument } from '../../domain/types/label-document.types';
 
 const DPD = 'conn-dpd';
 const PDF: LabelDocument = { contentType: 'application/pdf', body: new Uint8Array([0x25, 0x50]) };
@@ -60,7 +60,7 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
   readonly claims = new Map<string, string>();
   readonly rows = new Map<
     string,
-    CreateCourierHandoverInput & { protocol: LabelDocument | null; issue: HandoverProtocolIssue | null; message: string | null }
+    CreateCourierHandoverInput & { protocol: ProtocolDocument[] | null; issue: HandoverProtocolIssue | null; message: string | null }
   >();
 
   createWithClaims(input: CreateCourierHandoverInput): Promise<string[]> {
@@ -71,9 +71,9 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
     }
     return Promise.resolve(won);
   }
-  saveProtocol(handoverId: string, document: LabelDocument): Promise<void> {
+  saveProtocol(handoverId: string, documents: readonly ProtocolDocument[]): Promise<void> {
     const row = this.rows.get(handoverId);
-    if (row) Object.assign(row, { protocol: document, issue: null, message: null });
+    if (row) Object.assign(row, { protocol: [...documents], issue: null, message: null });
     return Promise.resolve();
   }
   recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void> {
@@ -90,17 +90,18 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
         row.id,
         row.connectionId,
         ids,
-        row.protocol?.contentType ?? null,
+        row.protocol?.[0]?.contentType ?? null,
         null,
         row.createdAt,
         row.issue,
         row.message,
         row.source ?? 'operator',
+        (row.protocol ?? []).map((d, part) => ({ part, label: d.label })),
       ),
     );
   }
-  findProtocol(handoverId: string): Promise<LabelDocument | null> {
-    return Promise.resolve(this.rows.get(handoverId)?.protocol ?? null);
+  findProtocol(handoverId: string, part: number): Promise<ProtocolDocument | null> {
+    return Promise.resolve(this.rows.get(handoverId)?.protocol?.[part] ?? null);
   }
   findByConnection(): Promise<CourierHandover[]> {
     return Promise.all([...this.rows.keys()].map((id) => this.findById(id))).then((all) =>
@@ -166,6 +167,22 @@ describe('CourierHandoverService', () => {
       payload: { schemaVersion: 1, shipmentId: 's1', moment: 'on-handover' },
       options: { dedupeKey: 'shipment:handoverRelay:s1' },
     });
+  });
+
+  it('should keep each part of a protocol the carrier splits by day, and serve each one', async () => {
+    const second: ProtocolDocument = { contentType: 'application/pdf', body: new Uint8Array([0x31]), label: '2026-12-16' };
+    Object.assign(adapter, {
+      generateProtocols: jest.fn().mockResolvedValue([{ ...PDF, label: '2026-12-08' }, second]),
+    });
+
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1', 's2'], actorUserId: null });
+
+    expect(result.handover?.protocolParts).toEqual([
+      { part: 0, label: '2026-12-08' },
+      { part: 1, label: '2026-12-16' },
+    ]);
+    expect(await service.getProtocol(result.handover!.id, 1)).toEqual(second);
+    expect(adapter.generateProtocol).not.toHaveBeenCalled();
   });
 
   it('should never put one parcel on two handovers', async () => {

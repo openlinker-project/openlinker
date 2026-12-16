@@ -15,13 +15,15 @@ import {
   CourierHandover,
   HandoverProtocolIssueValues,
   type HandoverProtocolIssue,
+  type HandoverProtocolPart,
 } from '../../../domain/entities/courier-handover.entity';
 import type {
   CourierHandoverRepositoryPort,
   CreateCourierHandoverInput,
 } from '../../../domain/ports/courier-handover-repository.port';
-import type { LabelDocument } from '../../../domain/types/label-document.types';
+import type { ProtocolDocument } from '../../../domain/types/label-document.types';
 import { CourierHandoverOrmEntity } from '../entities/courier-handover.orm-entity';
+import { CourierHandoverProtocolOrmEntity } from '../entities/courier-handover-protocol.orm-entity';
 import { CourierHandoverShipmentOrmEntity } from '../entities/courier-handover-shipment.orm-entity';
 
 @Injectable()
@@ -31,6 +33,8 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     private readonly handovers: Repository<CourierHandoverOrmEntity>,
     @InjectRepository(CourierHandoverShipmentOrmEntity)
     private readonly claims: Repository<CourierHandoverShipmentOrmEntity>,
+    @InjectRepository(CourierHandoverProtocolOrmEntity)
+    private readonly protocols: Repository<CourierHandoverProtocolOrmEntity>,
   ) {}
 
   async createWithClaims(input: CreateCourierHandoverInput): Promise<string[]> {
@@ -40,7 +44,6 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
         id: input.id,
         connectionId: input.connectionId,
         protocolContentType: null,
-        protocolBody: null,
         createdByUserId: input.createdByUserId,
         createdAt: input.createdAt,
         source: input.source ?? 'operator',
@@ -59,16 +62,26 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     });
   }
 
-  async saveProtocol(handoverId: string, document: LabelDocument): Promise<void> {
-    await this.handovers.update(
-      { id: handoverId },
-      {
-        protocolContentType: document.contentType,
-        protocolBody: Buffer.from(document.body),
-        protocolIssue: null,
-        protocolIssueMessage: null,
-      },
-    );
+  async saveProtocol(handoverId: string, documents: readonly ProtocolDocument[]): Promise<void> {
+    if (documents.length === 0) return;
+    await this.handovers.manager.transaction(async (manager) => {
+      await manager.delete(CourierHandoverProtocolOrmEntity, { handoverId });
+      await manager.insert(
+        CourierHandoverProtocolOrmEntity,
+        documents.map((document, part) => ({
+          handoverId,
+          part,
+          label: document.label,
+          contentType: document.contentType,
+          body: Buffer.from(document.body),
+        })),
+      );
+      await manager.update(
+        CourierHandoverOrmEntity,
+        { id: handoverId },
+        { protocolContentType: documents[0]?.contentType ?? null, protocolIssue: null, protocolIssueMessage: null },
+      );
+    });
   }
 
   async recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void> {
@@ -85,13 +98,10 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     return handover ?? null;
   }
 
-  async findProtocol(handoverId: string): Promise<LabelDocument | null> {
-    const row = await this.handovers.findOne({
-      where: { id: handoverId },
-      select: ['id', 'protocolContentType', 'protocolBody'],
-    });
-    if (!row?.protocolBody || !row.protocolContentType) return null;
-    return { contentType: row.protocolContentType, body: new Uint8Array(row.protocolBody) };
+  async findProtocol(handoverId: string, part: number): Promise<ProtocolDocument | null> {
+    const row = await this.protocols.findOne({ where: { handoverId, part } });
+    if (!row) return null;
+    return { contentType: row.contentType, body: new Uint8Array(row.body), label: row.label };
   }
 
   async findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]> {
@@ -119,6 +129,16 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
     for (const claim of claims) {
       byHandover.set(claim.handoverId, [...(byHandover.get(claim.handoverId) ?? []), claim.shipmentId]);
     }
+    // The parts without their bytes: the list names them, the download fetches one.
+    const parts = await this.protocols.find({
+      where: { handoverId: In(rows.map((row) => row.id)) },
+      select: ['handoverId', 'part', 'label'],
+      order: { part: 'ASC' },
+    });
+    const partsByHandover = new Map<string, HandoverProtocolPart[]>();
+    for (const p of parts) {
+      partsByHandover.set(p.handoverId, [...(partsByHandover.get(p.handoverId) ?? []), { part: p.part, label: p.label }]);
+    }
     return rows.map(
       (row) =>
         new CourierHandover(
@@ -131,6 +151,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
           isHandoverProtocolIssue(row.protocolIssue) ? row.protocolIssue : null,
           row.protocolIssueMessage,
           row.source === 'carrier' ? 'carrier' : 'operator',
+          partsByHandover.get(row.id) ?? [],
         ),
     );
   }

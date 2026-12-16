@@ -550,6 +550,17 @@ export interface CourierHandover {
   source?: 'operator' | 'carrier';
   /** Each parcel with its waybill and order; on `GET /courier-handovers` only. */
   parcels?: HandoverParcel[];
+  /**
+   * The stored protocol parts, in order: one for most carriers, one per label
+   * day for DHL, whose protocol cannot cover two days at once.
+   */
+  protocols?: HandoverProtocolPart[];
+}
+
+export interface HandoverProtocolPart {
+  part: number;
+  /** What tells the parts apart (DHL: the label day `2026-12-08`); null for a single protocol. */
+  label: string | null;
 }
 
 /** One parcel on a listed handover. */

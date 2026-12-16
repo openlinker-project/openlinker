@@ -26,6 +26,7 @@ import {
   useRetryHandoverProtocolMutation,
 } from '../hooks/use-courier-handover';
 import { getCarrierDisplayName } from '../lib/carrier-tracking-url';
+import { HandoverProtocolButtons } from './handover-protocol-buttons';
 
 export const HANDOVER_DAY_RANGES = ['today', 'yesterday', 'week'] as const;
 export type HandoverDayRange = (typeof HANDOVER_DAY_RANGES)[number];
@@ -285,10 +286,7 @@ export function HandedOverDetail(props: HandedOverDetailProps): ReactElement {
           </div>
           <div className="courier-desk__actions">
             {state === 'ready' ? (
-              <Button tone="primary" disabled={protocol.isDownloading} onClick={() => void protocol.download(h.id)}>
-                <BenchIcon.Printer size={16} />
-                {protocol.isDownloading ? copy.done.downloading : copy.done.download}
-              </Button>
+              <HandoverProtocolButtons handover={h} protocol={protocol} tone="primary" />
             ) : state === 'failed' || state === 'later' ? (
               <Button tone="secondary" disabled={retry.isPending} onClick={() => retry.mutate(h.id)}>
                 {retrying ? copy.protocolIssue.retrying : state === 'later' ? t.checkAgain : t.tryAgain}

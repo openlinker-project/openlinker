@@ -10,7 +10,7 @@
 import type { Shipment } from '../../domain/entities/shipment.entity';
 import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
 import type { HandoverParcel, HandoverShipmentResult } from '../../domain/types/courier-handover.types';
-import type { LabelDocument } from '../../domain/types/label-document.types';
+import type { ProtocolDocument } from '../../domain/types/label-document.types';
 
 export interface CourierHandoverInput {
   /** The carrier account; one handover never spans two. */
@@ -44,7 +44,8 @@ export interface ICourierHandoverService {
   /** Newest first, `since` inclusive, `until` exclusive. */
   listHandovers(connectionId: string, since: Date, until?: Date): Promise<ListedCourierHandover[]>;
   /** Throws `CourierHandoverProtocolNotFoundException` when there is none. */
-  getProtocol(handoverId: string): Promise<LabelDocument>;
+  /** `part` picks one of a split protocol (DHL: one per label day); 0 = the first. */
+  getProtocol(handoverId: string, part?: number): Promise<ProtocolDocument>;
   /** The subset of `shipmentIds` already handed over. */
   /** Ask the carrier again for a handover that has no protocol yet. */
   retryProtocol(handoverId: string): Promise<CourierHandover>;

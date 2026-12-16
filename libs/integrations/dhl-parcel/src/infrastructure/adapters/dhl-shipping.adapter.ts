@@ -23,6 +23,7 @@ import {
   type GenerateLabelCommand,
   type GenerateLabelResult,
   type LabelDocument,
+  type ProtocolDocument,
   type LabelDocumentReader,
   type ListPickupWindowsInput,
   type ParcelRequirements,
@@ -234,24 +235,48 @@ export class DhlShippingAdapter
    * DHL's handover protocol (`getPnp`) is per DAY, not per shipment list: it
    * covers every parcel the account has booked for that shipment date. The
    * requested shipments' date is read back with `getLabelsData`, and shipments
-   * spanning several dates are refused rather than silently reported for one.
+   * spanning several dates are refused rather than silently reported for one;
+   * `generateProtocols` gives one protocol per date instead.
    */
   async generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument> {
-    const labelsData = await this.getLabelsData(input.providerShipmentIds);
-    const dates = [
-      ...new Set(labelsData.map((d) => d.shipmentTime?.shipmentDate).filter((d): d is string => !!d)),
-    ];
+    const dates = await this.shipmentDates(input.providerShipmentIds);
     if (dates.length !== 1) {
       throw new ShippingProviderRejectionException(
         'dhl',
         'dhl.protocol-date',
-        dates.length === 0
-          ? 'DHL returned no shipment date for these shipments, so no handover protocol can be produced'
-          : `These shipments are booked for different days (${dates.join(', ')}); DHL produces ` +
-              'one handover protocol per day, so generate one per day',
+        `These shipments are booked for different days (${dates.join(', ')}); DHL produces ` +
+          'one handover protocol per day, so generate one per day',
       );
     }
-    const [date] = dates;
+    return this.protocolFor(dates[0]);
+  }
+
+  /** One protocol per label day, oldest day first, each labelled with its date (#831). */
+  async generateProtocols(input: { providerShipmentIds: string[] }): Promise<ProtocolDocument[]> {
+    const dates = await this.shipmentDates(input.providerShipmentIds);
+    const documents: ProtocolDocument[] = [];
+    for (const date of [...dates].sort()) {
+      documents.push({ ...(await this.protocolFor(date)), label: date });
+    }
+    return documents;
+  }
+
+  private async shipmentDates(providerShipmentIds: string[]): Promise<string[]> {
+    const labelsData = await this.getLabelsData(providerShipmentIds);
+    const dates = [
+      ...new Set(labelsData.map((d) => d.shipmentTime?.shipmentDate).filter((d): d is string => !!d)),
+    ];
+    if (dates.length === 0) {
+      throw new ShippingProviderRejectionException(
+        'dhl',
+        'dhl.protocol-date',
+        'DHL returned no shipment date for these shipments, so no handover protocol can be produced',
+      );
+    }
+    return dates;
+  }
+
+  private async protocolFor(date: string): Promise<LabelDocument> {
     let result: DhlPnpResult | undefined;
     try {
       result = await this.soap.call<DhlPnpResult>(

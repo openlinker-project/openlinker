@@ -1,9 +1,9 @@
 /**
  * Create `courier_handovers` + `courier_handover_shipments` (#831)
  *
- * A handover of a batch of parcels from one carrier account, with the signed
- * protocol stored as bytes (`protocolBody`, null for a carrier that issues
- * none). `source` says whether the operator handed the parcels over or the
+ * A handover of a batch of parcels from one carrier account. Its signed
+ * protocol is stored as bytes in `courier_handover_protocols`, one row per
+ * part (DHL issues one per label day), and none for a carrier that issues none. `source` says whether the operator handed the parcels over or the
  * carrier reported the pickup itself. The shipment-keyed claim table makes a parcel handed over at most once.
  * No FK to `shipments`: a reference by value.
  *
@@ -20,7 +20,6 @@ export class CreateCourierHandovers1966935180000 implements MigrationInterface {
         "id" text NOT NULL,
         "connectionId" uuid NOT NULL,
         "protocolContentType" text,
-        "protocolBody" bytea,
         "protocolIssue" varchar(16),
         "protocolIssueMessage" text,
         "createdByUserId" uuid,
@@ -44,9 +43,22 @@ export class CreateCourierHandovers1966935180000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE INDEX IF NOT EXISTS "IDX_courier_handover_shipments_handover" ON "courier_handover_shipments" ("handoverId")`,
     );
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "courier_handover_protocols" (
+        "handoverId" text NOT NULL,
+        "part" integer NOT NULL,
+        "label" varchar(32),
+        "contentType" text NOT NULL,
+        "body" bytea NOT NULL,
+        CONSTRAINT "PK_courier_handover_protocols" PRIMARY KEY ("handoverId", "part"),
+        CONSTRAINT "FK_courier_handover_protocols_handover" FOREIGN KEY ("handoverId")
+          REFERENCES "courier_handovers" ("id") ON DELETE CASCADE
+      )
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "courier_handover_protocols"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "courier_handover_shipments"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "courier_handovers"`);
   }

@@ -14,7 +14,7 @@ import {
   type PaginatedShipments,
   type ShipmentFilters,
   type CourierHandover,
-  type LabelDocument,
+  type ProtocolDocument,
 } from '@openlinker/core/shipping';
 
 import { loginAsViewer } from './helpers/test-auth.helper';
@@ -37,10 +37,10 @@ interface HandoverRepo {
     createdAt: Date;
     source?: 'operator' | 'carrier';
   }): Promise<string[]>;
-  saveProtocol(id: string, document: LabelDocument): Promise<void>;
+  saveProtocol(id: string, documents: ProtocolDocument[]): Promise<void>;
   recordProtocolIssue(id: string, issue: 'later' | 'failed', message: string): Promise<void>;
   findById(id: string): Promise<CourierHandover | null>;
-  findProtocol(id: string): Promise<LabelDocument | null>;
+  findProtocol(id: string, part: number): Promise<ProtocolDocument | null>;
   findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]>;
   findHandedOver(ids: string[]): Promise<Set<string>>;
 }
@@ -132,17 +132,23 @@ describe('Courier handover claim (#831)', () => {
     expect(pending?.protocolIssue).toBe('later');
     expect(pending?.protocolIssueMessage).toBe('not before the shipment day');
 
-    await repo.saveProtocol('ol_courierhandover_a', {
-      contentType: 'application/pdf',
-      body: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
-    });
+    await repo.saveProtocol('ol_courierhandover_a', [
+      { contentType: 'application/pdf', body: new Uint8Array([0x25, 0x50, 0x44, 0x46]), label: '2026-12-08' },
+      { contentType: 'application/pdf', body: new Uint8Array([0x31]), label: '2026-12-16' },
+    ]);
 
     const handover = await repo.findById('ol_courierhandover_a');
     expect(handover?.hasProtocol).toBe(true);
     // A stored protocol clears the earlier issue.
     expect(handover?.protocolIssue).toBeNull();
     expect([...(handover?.shipmentIds ?? [])].sort()).toEqual(['s1', 's2']);
-    expect(Array.from((await repo.findProtocol('ol_courierhandover_a'))?.body ?? [])).toEqual([0x25, 0x50, 0x44, 0x46]);
+    // DHL's protocol comes one part per label day: both are kept, in order, and each downloads alone.
+    expect(handover?.protocolParts).toEqual([
+      { part: 0, label: '2026-12-08' },
+      { part: 1, label: '2026-12-16' },
+    ]);
+    expect(Array.from((await repo.findProtocol('ol_courierhandover_a', 0))?.body ?? [])).toEqual([0x25, 0x50, 0x44, 0x46]);
+    expect(Array.from((await repo.findProtocol('ol_courierhandover_a', 1))?.body ?? [])).toEqual([0x31]);
     expect(await repo.findByConnection(CONNECTION_ID, new Date(Date.now() - 60_000))).toHaveLength(1);
     expect((await repo.findHandedOver(['s1', 's2'])).size).toBe(2);
   });

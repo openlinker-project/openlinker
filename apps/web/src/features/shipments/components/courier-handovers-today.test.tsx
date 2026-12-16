@@ -79,7 +79,10 @@ describe('Handed-over tab', () => {
 
     const rows = await screen.findAllByRole('button', { name: /DHL firma|InPost paczkomaty/ });
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]).getByText('Protocol ready')).toBeInTheDocument();
+    const dhlRow = screen.getByRole('button', { name: /DHL firma/ });
+    expect(within(dhlRow).getByText('Protocol ready')).toBeInTheDocument();
+
+    fireEvent.click(dhlRow);
     expect(screen.getByRole('button', { name: 'Download protocol' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /InPost paczkomaty/ }));
@@ -88,6 +91,28 @@ describe('Handed-over tab', () => {
     expect(within(detail).getByText('Carrier issues no protocol')).toBeInTheDocument();
     expect(within(detail).queryByRole('button', { name: 'Download protocol' })).toBeNull();
     expect(within(detail).getByText('WB-c')).toBeInTheDocument();
+  });
+
+  it('should offer one protocol per label day when the carrier split it', async () => {
+    const download = vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25])]));
+    render(
+      {
+        'conn-dhl': [
+          handover('a', 'conn-dhl', {
+            protocols: [
+              { part: 0, label: '2026-12-08' },
+              { part: 1, label: '2026-12-16' },
+            ],
+          }),
+        ],
+      },
+      { downloadHandoverProtocol: download }
+    );
+
+    const buttons = await screen.findAllByRole('button', { name: /^Protocol for/ });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]);
+    await waitFor(() => expect(download).toHaveBeenCalledWith('a', 1));
   });
 
   it('should merge the parcels a carrier reported collected into one row with nothing to fetch', async () => {

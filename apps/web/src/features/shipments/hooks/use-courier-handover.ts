@@ -75,7 +75,10 @@ export function useCourierHandoversQueries(
 }
 
 interface UseHandoverProtocolDownload {
-  download: (handoverId: string) => Promise<void>;
+  /** One part of the protocol; `label` names the file (DHL: the day). */
+  download: (handoverId: string, part?: number, label?: string | null) => Promise<void>;
+  /** Every part, one file each: what the courier signs after a handover. */
+  downloadAll: (handover: CourierHandover) => Promise<void>;
   isDownloading: boolean;
   error: Error | null;
 }
@@ -85,12 +88,13 @@ export function useHandoverProtocolDownload(): UseHandoverProtocolDownload {
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const download = useCallback(
-    async (handoverId: string): Promise<void> => {
+    async (handoverId: string, part = 0, label: string | null = null): Promise<void> => {
       setIsDownloading(true);
       setError(null);
       try {
-        const blob = await apiClient.shipments.downloadHandoverProtocol(handoverId);
-        triggerBlobDownload(blob, `ol-handover-protocol.${extensionForBlob(blob)}`);
+        const blob = await apiClient.shipments.downloadHandoverProtocol(handoverId, part);
+        const suffix = label ? `-${label}` : '';
+        triggerBlobDownload(blob, `ol-handover-protocol${suffix}.${extensionForBlob(blob)}`);
       } catch (caught) {
         setError(caught instanceof Error ? caught : new Error(String(caught)));
       } finally {
@@ -99,5 +103,12 @@ export function useHandoverProtocolDownload(): UseHandoverProtocolDownload {
     },
     [apiClient]
   );
-  return { download, isDownloading, error };
+  const downloadAll = useCallback(
+    async (handover: CourierHandover): Promise<void> => {
+      const parts = handover.protocols?.length ? handover.protocols : [{ part: 0, label: null }];
+      for (const p of parts) await download(handover.id, p.part, p.label);
+    },
+    [download]
+  );
+  return { download, downloadAll, isDownloading, error };
 }

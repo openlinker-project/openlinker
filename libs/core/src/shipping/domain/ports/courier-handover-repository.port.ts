@@ -12,7 +12,7 @@ import type {
   HandoverProtocolIssue,
   HandoverSource,
 } from '../entities/courier-handover.entity';
-import type { LabelDocument } from '../types/label-document.types';
+import type { ProtocolDocument } from '../types/label-document.types';
 
 export interface CreateCourierHandoverInput {
   id: string;
@@ -31,12 +31,13 @@ export interface CourierHandoverRepositoryPort {
    * persisted.
    */
   createWithClaims(input: CreateCourierHandoverInput): Promise<string[]>;
-  /** Store the protocol; clears any earlier protocol issue. */
-  saveProtocol(handoverId: string, document: LabelDocument): Promise<void>;
+  /** Store the protocol's parts in order, replacing any earlier ones; clears any protocol issue. */
+  saveProtocol(handoverId: string, documents: readonly ProtocolDocument[]): Promise<void>;
   /** The carrier gave no protocol: the handover stands, and says why. */
   recordProtocolIssue(handoverId: string, issue: HandoverProtocolIssue, message: string): Promise<void>;
   findById(handoverId: string): Promise<CourierHandover | null>;
-  findProtocol(handoverId: string): Promise<LabelDocument | null>;
+  /** One part of the stored protocol, 0 for the first. */
+  findProtocol(handoverId: string, part: number): Promise<ProtocolDocument | null>;
   /** Newest first; `since` inclusive, `until` exclusive. */
   findByConnection(connectionId: string, since: Date, until?: Date): Promise<CourierHandover[]>;
   /** The subset of `shipmentIds` already handed over. */

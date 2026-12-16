@@ -84,6 +84,16 @@ export class HandoverParcelResponseDto {
   orderSummary?: OrderSummaryProjectionDto | null;
 }
 
+export class HandoverProtocolPartDto {
+  @ApiProperty({ description: 'Pass as ?part= to download this part.' }) part!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What tells the parts apart, e.g. the label day DHL issued it for; null for a single protocol.',
+  })
+  label!: string | null;
+}
+
 export class CourierHandoverResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() connectionId!: string;
@@ -107,6 +117,11 @@ export class CourierHandoverResponseDto {
       'operator = handed over at the desk; carrier = the carrier reported the pickup itself (no protocol, nobody clicked).',
   })
   source!: HandoverSource;
+  @ApiProperty({
+    type: [HandoverProtocolPartDto],
+    description: 'The stored protocol parts, in order: one for most carriers, one per label day for DHL.',
+  })
+  protocols!: HandoverProtocolPartDto[];
   @ApiPropertyOptional({
     type: [HandoverParcelResponseDto],
     description: 'Each parcel with its waybill and order. Present on the list only.',
@@ -128,6 +143,7 @@ export class CourierHandoverResponseDto {
       protocolIssueMessage: handover.protocolIssueMessage,
       createdAt: handover.createdAt.toISOString(),
       source: handover.source,
+      protocols: handover.protocolParts.map((p) => ({ part: p.part, label: p.label })),
       ...(parcels
         ? {
             parcels: parcels.map((parcel) => {

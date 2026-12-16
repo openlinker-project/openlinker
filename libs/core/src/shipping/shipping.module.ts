@@ -36,6 +36,7 @@ import { ShipmentLineOrmEntity } from './infrastructure/persistence/entities/shi
 import { ShipmentLineEventOrmEntity } from './infrastructure/persistence/entities/shipment-line-event.orm-entity';
 import { CourierHandoverOrmEntity } from './infrastructure/persistence/entities/courier-handover.orm-entity';
 import { CourierHandoverShipmentOrmEntity } from './infrastructure/persistence/entities/courier-handover-shipment.orm-entity';
+import { CourierHandoverProtocolOrmEntity } from './infrastructure/persistence/entities/courier-handover-protocol.orm-entity';
 import { CourierHandoverRepository } from './infrastructure/persistence/repositories/courier-handover.repository';
 import { CourierHandoverService } from './application/services/courier-handover.service';
 import { CourierPickupOrmEntity } from './infrastructure/persistence/entities/courier-pickup.orm-entity';
@@ -103,6 +104,7 @@ import {
       ShipmentLineEventOrmEntity,
       CourierHandoverOrmEntity,
       CourierHandoverShipmentOrmEntity,
+      CourierHandoverProtocolOrmEntity,
       CourierPickupOrmEntity,
       CourierPickupShipmentOrmEntity,
     ]),

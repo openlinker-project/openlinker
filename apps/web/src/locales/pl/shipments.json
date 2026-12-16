@@ -39,6 +39,7 @@
         "other": "Przekazano {n} paczki o {time}."
       },
       "download": "Pobierz protokół",
+      "downloadDay": "Protokół z {day}",
       "downloading": "Pobieram...",
       "noProtocol": "Ten przewoźnik nie wydaje protokołu dla tych paczek.",
       "nothing": "Żadna z zaznaczonych paczek nie została przekazana.",

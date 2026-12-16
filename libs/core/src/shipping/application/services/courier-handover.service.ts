@@ -39,13 +39,16 @@ import { CourierHandoverProtocolNotFoundException } from '../../domain/exception
 import { DispatchProtocolNotReadyException } from '../../domain/exceptions/dispatch-protocol-not-ready.exception';
 import { DispatchProtocolNotSupportedException } from '../../domain/exceptions/dispatch-protocol-not-supported.exception';
 import { InvalidProtocolBatchException } from '../../domain/exceptions/invalid-protocol-batch.exception';
-import { isDispatchProtocolReader } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
+import {
+  generateDispatchProtocols,
+  isDispatchProtocolReader,
+} from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { CourierHandoverRepositoryPort } from '../../domain/ports/courier-handover-repository.port';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { HandoverShipmentResult } from '../../domain/types/courier-handover.types';
-import type { LabelDocument } from '../../domain/types/label-document.types';
+import type { ProtocolDocument } from '../../domain/types/label-document.types';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { COURIER_HANDOVER_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 
@@ -171,8 +174,8 @@ export class CourierHandoverService implements ICourierHandoverService {
     }));
   }
 
-  async getProtocol(handoverId: string): Promise<LabelDocument> {
-    const document = await this.handovers.findProtocol(handoverId);
+  async getProtocol(handoverId: string, part = 0): Promise<ProtocolDocument> {
+    const document = await this.handovers.findProtocol(handoverId, part);
     if (!document) {
       throw new CourierHandoverProtocolNotFoundException(handoverId);
     }
@@ -221,11 +224,11 @@ export class CourierHandoverService implements ICourierHandoverService {
       return;
     }
     try {
-      const document = await adapter.generateProtocol({
+      const documents = await generateDispatchProtocols(adapter, {
         // Non-null: eligibility kept only rows with a provider id.
         providerShipmentIds: collected.map((s) => s.providerShipmentId as string),
       });
-      await this.handovers.saveProtocol(handoverId, document);
+      await this.handovers.saveProtocol(handoverId, documents);
     } catch (error) {
       if (error instanceof DispatchProtocolNotSupportedException) {
         return;

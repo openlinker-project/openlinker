@@ -11,16 +11,18 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   HttpCode,
   HttpStatus,
   Inject,
   Param,
+  ParseIntPipe,
   Post,
   Query,
   Res,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiProduces, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import {
   COURIER_HANDOVER_SERVICE_TOKEN,
@@ -133,14 +135,26 @@ export class CourierHandoverController {
   @ApiOperation({ summary: 'Download the protocol stored with a courier handover' })
   @ApiProduces('application/pdf')
   @ApiResponse({ status: 200, description: 'Protocol bytes as the carrier issued them' })
+  @ApiQuery({
+    name: 'part',
+    required: false,
+    type: Number,
+    description: 'Which part of a split protocol (DHL issues one per label day); 0 = the first.',
+  })
   @ApiResponse({ status: 404, description: 'No such handover, or its carrier issued no protocol' })
-  async downloadProtocol(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async downloadProtocol(
+    @Param('id') id: string,
+    @Query('part', new DefaultValuePipe(0), ParseIntPipe) part: number,
+    @Res() res: Response,
+  ): Promise<void> {
     try {
-      const { contentType, body } = await this.handovers.getProtocol(id);
+      const { contentType, body, label } = await this.handovers.getProtocol(id, part);
       res.setHeader('Content-Type', contentType);
+      // The label is a carrier day like 2026-12-08: safe in a filename.
+      const suffix = label ? `-${label.replace(/[^0-9A-Za-z-]/g, '')}` : '';
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="ol-handover-protocol.${extensionForContentType(contentType)}"`,
+        `attachment; filename="ol-handover-protocol${suffix}.${extensionForContentType(contentType)}"`,
       );
       res.send(Buffer.from(body));
     } catch (error) {

@@ -41,6 +41,7 @@ import { useLabelDownload } from '../hooks/use-label-download';
 import { buildCarrierTrackingUrl } from '../lib/carrier-tracking-url';
 import { cardHasProblem, daysWaiting, LIVE_PICKUP } from '../lib/courier-handover-day';
 import { isLockerTemplate, LOCKER_TEMPLATE_GABARYT } from '../lib/parcel-templates';
+import { HandoverProtocolButtons } from './handover-protocol-buttons';
 import { CourierHandoverPanel } from './courier-handover-panel';
 import {
   CarrierMessage,
@@ -127,7 +128,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     setHandoverOpen(false);
     props.onResult(result);
     // The courier signs it while he waits, so it should not take another click.
-    if (result.handover?.hasProtocol) void protocol.download(result.handover.id);
+    if (result.handover?.hasProtocol) void protocol.downloadAll(result.handover);
   };
 
   // A parcel the seller drops off at a locker needs no courier and is on no protocol.
@@ -665,13 +666,7 @@ function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
           </span>
           {handover.hasProtocol ? (
             <div className="handover-step__actions">
-              <Button
-                tone="secondary"
-                disabled={protocol.isDownloading}
-                onClick={() => void protocol.download(handover.id)}
-              >
-                {protocol.isDownloading ? copy.done.downloading : copy.done.download}
-              </Button>
+              <HandoverProtocolButtons handover={handover} protocol={protocol} />
             </div>
           ) : handover.protocolIssue ? (
             <ProtocolIssue handover={handover} protocol={protocol} />
@@ -724,13 +719,7 @@ function ProtocolIssue(props: ProtocolIssueProps): ReactElement {
   if (handover.hasProtocol) {
     return (
       <div className="handover-step__actions">
-        <Button
-          tone="primary"
-          disabled={props.protocol.isDownloading}
-          onClick={() => void props.protocol.download(handover.id)}
-        >
-          {props.protocol.isDownloading ? copy.done.downloading : copy.done.download}
-        </Button>
+        <HandoverProtocolButtons handover={handover} protocol={props.protocol} tone="primary" />
       </div>
     );
   }

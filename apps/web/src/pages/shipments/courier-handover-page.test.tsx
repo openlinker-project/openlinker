@@ -197,7 +197,7 @@ describe('CourierHandoverPage', () => {
     const done = await within(card).findByTestId('courier-handover-done');
     expect(done).toHaveTextContent('1 parcel');
     expect(done).toHaveTextContent('We will tell the sales channel that 1 parcel was sent.');
-    await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
+    await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1', 0));
     fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol' }));
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledTimes(2));
   });
@@ -221,7 +221,7 @@ describe('CourierHandoverPage', () => {
     fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol again' }));
     await waitFor(() => expect(retryHandoverProtocol).toHaveBeenCalledWith('ho-1'));
     fireEvent.click(await within(done).findByRole('button', { name: 'Download protocol' }));
-    await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1'));
+    await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledWith('ho-1', 0));
   });
 
   it('should list locker drop-offs apart, with no courier and no protocol, and mark them as sent', async () => {

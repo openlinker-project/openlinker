@@ -24,6 +24,11 @@ export type HandoverSource = (typeof HandoverSourceValues)[number];
 
 export type HandoverProtocolIssue = (typeof HandoverProtocolIssueValues)[number];
 
+export interface HandoverProtocolPart {
+  part: number;
+  label: string | null;
+}
+
 export class CourierHandover {
   constructor(
     public readonly id: string,
@@ -37,6 +42,8 @@ export class CourierHandover {
     /** The carrier's own words when `protocolIssue` is set. */
     public readonly protocolIssueMessage: string | null = null,
     public readonly source: HandoverSource = 'operator',
+    /** The stored protocol parts, in order; one for most carriers, one per label day for DHL. */
+    public readonly protocolParts: readonly HandoverProtocolPart[] = [],
   ) {}
 
   get hasProtocol(): boolean {

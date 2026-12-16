@@ -37,6 +37,7 @@
         "other": "Handed over {n} parcels at {time}."
       },
       "download": "Download protocol",
+      "downloadDay": "Protocol for {day}",
       "downloading": "Downloading...",
       "noProtocol": "This carrier issues no protocol for these parcels.",
       "nothing": "None of the selected parcels was handed over.",

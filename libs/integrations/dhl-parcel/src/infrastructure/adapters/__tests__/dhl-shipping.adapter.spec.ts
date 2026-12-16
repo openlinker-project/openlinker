@@ -333,6 +333,25 @@ describe('DhlShippingAdapter', () => {
       });
     });
 
+    it('should give one protocol per label day, oldest first, each named by its day', async () => {
+      const { adapter, call } = makeAdapter({
+        getLabelsData: () => ({
+          item: [
+            { shipmentId: '1', shipmentTime: { shipmentDate: '2026-12-16' } },
+            { shipmentId: '2', shipmentTime: { shipmentDate: '2026-12-08' } },
+            { shipmentId: '3', shipmentTime: { shipmentDate: '2026-12-16' } },
+          ],
+        }),
+        getPnp: () => ({ fileName: 'pnp.pdf', fileData: PDF_BASE64 }),
+      });
+
+      const docs = await adapter.generateProtocols({ providerShipmentIds: ['1', '2', '3'] });
+
+      expect(docs.map((d) => d.label)).toEqual(['2026-12-08', '2026-12-16']);
+      expect(call).toHaveBeenCalledWith('getPnp', '<date>2026-12-08</date><type>ALL</type>', expect.anything());
+      expect(call).toHaveBeenCalledWith('getPnp', '<date>2026-12-16</date><type>ALL</type>', expect.anything());
+    });
+
     it('should report an empty day as a protocol that comes later, not a broken request', async () => {
       const { adapter } = makeAdapter({
         getLabelsData: () => ({ item: [{ shipmentId: '1', shipmentTime: { shipmentDate: '2026-12-08' } }] }),

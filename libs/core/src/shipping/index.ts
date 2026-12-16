@@ -192,6 +192,7 @@ export { isLabelDocumentReader } from './domain/ports/capabilities/label-documen
 export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export {
   expectsDispatchProtocol,
+  generateDispatchProtocols,
   isDispatchProtocolReader,
 } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
@@ -200,7 +201,7 @@ export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/s
 export { isShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
 export type { ShippingServiceOption } from './domain/types/shipping-service.types';
 export type { ReconciledShipment } from './domain/types/reconciled-shipment.types';
-export type { LabelDocument } from './domain/types/label-document.types';
+export type { LabelDocument, ProtocolDocument } from './domain/types/label-document.types';
 
 // `FulfillmentStatusReader` (#834) lives in `@openlinker/core/orders`
 // alongside `OrderFulfillmentUpdater` (#858) — both are sub-capabilities of
@@ -229,7 +230,7 @@ export { dropOffShippingMethodsOf } from './domain/ports/capabilities/drop-off-m
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
 export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
 export { CourierHandover, HandoverProtocolIssueValues, HandoverSourceValues } from './domain/entities/courier-handover.entity';
-export type { HandoverProtocolIssue, HandoverSource } from './domain/entities/courier-handover.entity';
+export type { HandoverProtocolIssue, HandoverProtocolPart, HandoverSource } from './domain/entities/courier-handover.entity';
 export { CourierPickup } from './domain/entities/courier-pickup.entity';
 export {
   CourierPickupNotFoundException,

@@ -91,7 +91,8 @@ export interface ShipmentsApi {
   listHandovers: (connectionId: string, since?: string, until?: string) => Promise<CourierHandover[]>;
 
   /** `GET /courier-handovers/:id/protocol` (#831) - the stored protocol bytes. */
-  downloadHandoverProtocol: (handoverId: string) => Promise<Blob>;
+  /** `part` picks one of a split protocol (DHL: one per label day); 0 = the first. */
+  downloadHandoverProtocol: (handoverId: string, part?: number) => Promise<Blob>;
   /** `POST /courier-handovers/:id/protocol/retry` (#831) - ask the carrier again for a missing protocol. */
   retryHandoverProtocol: (handoverId: string) => Promise<CourierHandover>;
 
@@ -215,8 +216,9 @@ export function createShipmentsApi(
       if (until) params.set('until', until);
       return request<CourierHandover[]>(`/courier-handovers?${params.toString()}`);
     },
-    downloadHandoverProtocol(handoverId): Promise<Blob> {
-      return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol`);
+    downloadHandoverProtocol(handoverId, part = 0): Promise<Blob> {
+      const query = part > 0 ? `?part=${part}` : '';
+      return requestBlob(`/courier-handovers/${encodeURIComponent(handoverId)}/protocol${query}`);
     },
     retryHandoverProtocol(handoverId): Promise<CourierHandover> {
       return request<CourierHandover>(

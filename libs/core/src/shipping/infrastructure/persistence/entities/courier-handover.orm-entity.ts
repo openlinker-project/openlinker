@@ -1,10 +1,8 @@
 /**
  * Courier Handover ORM Entity (#831)
  *
- * The protocol is stored, not re-rendered on download: the courier signs one
- * specific paper, and DHL's protocol covers a whole day, so a later render is
- * not the same document. First `bytea` column in the repo; protocols are tens
- * of KB.
+ * The protocol itself lives in `courier_handover_protocols` (one row per part);
+ * `protocolContentType` here only says that one was stored.
  *
  * @module libs/core/src/shipping/infrastructure/persistence/entities
  */
@@ -21,9 +19,6 @@ export class CourierHandoverOrmEntity {
 
   @Column({ type: 'text', nullable: true })
   protocolContentType!: string | null;
-
-  @Column({ type: 'bytea', nullable: true })
-  protocolBody!: Buffer | null;
 
   /** `later` | `failed` when the carrier gave no protocol for this handover. */
   @Column({ type: 'varchar', length: 16, nullable: true })
