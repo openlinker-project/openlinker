@@ -27,6 +27,7 @@
  *
  * @module apps/web/src/features/automation/lib
  */
+import { emailBodyHasText } from './email-body';
 import { z } from 'zod/v4';
 import {
   AUTOMATION_AMOUNT_OP_VALUES,
@@ -94,6 +95,11 @@ export function createAutomationConditionDraftSchema(copy: AutomationComposerSch
   });
 }
 
+/** The body's text for the required check: empty when the formatted editor holds no words. */
+function emailBodyText(body: string): string {
+  return emailBodyHasText(body) ? body : '';
+}
+
 export function createAutomationActionDraftSchema(copy: AutomationComposerSchemaCopy) {
   return z
   .object({
@@ -104,6 +110,8 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
     address: z.string(),
     subject: z.string(),
     body: z.string(),
+    /** #4472: 'html' once the body was written in the formatted editor; 'text' for an older plain body. */
+    bodyFormat: z.enum(['text', 'html']),
     holdReason: z.string(),
     note: z.string(),
     /** #4472: per-connection sender for a buyer email - a mailbox id, 'none', or '' for the connection default. */
@@ -135,7 +143,8 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
         // `subject` is deliberately NOT required: the narrower accepts an empty
         // string, and a subject-less email is a real (if odd) choice. `body` is
         // required because the narrower rejects an empty one.
-        require('body', draft.body, copy.bodyRequired);
+        // A cleared formatted editor still holds an empty paragraph, so the check reads the text.
+        require('body', draft.bodyFormat === 'html' ? emailBodyText(draft.body) : draft.body, copy.bodyRequired);
         return;
       case 'place-hold':
         require('holdReason', draft.holdReason, copy.holdReasonRequired);
@@ -211,6 +220,7 @@ export function newActionDraft(): AutomationActionDraft {
     address: '',
     subject: '',
     body: '',
+    bodyFormat: 'html',
     holdReason: '',
     note: '',
     senders: {},
@@ -256,6 +266,7 @@ export function toActionInput(draft: AutomationActionDraft): Record<string, unkn
             : { kind: 'address', address: draft.address.trim() },
         subject: draft.subject,
         body: draft.body,
+        ...(draft.bodyFormat === 'html' ? { bodyFormat: 'html' } : {}),
         ...(draft.recipientKind === 'buyer' && Object.keys(senders).length > 0 ? { senders } : {}),
         ...(draft.buyerEmailTemplate !== '' ? { buyerEmailTemplate: draft.buyerEmailTemplate } : {}),
       };

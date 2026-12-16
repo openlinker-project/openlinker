@@ -8,7 +8,7 @@
  *
  * @module apps/web/src/features/automation/components
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { UseFormRegister } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Button } from '@openlinker/ui';
@@ -16,12 +16,13 @@ import { useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import type { AutomationVocabulary } from '../api/automation.types';
 import { describeActionReason, isActionWorking } from '../lib/action-availability';
+import { emailBodySnippet } from '../lib/email-body';
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
 } from '../lib/automation-composer.schema';
 import { AutoIcon } from './automation-icons';
-import { AutomationMergeFields } from './automation-merge-fields';
+import { AutomationEmailContentDialog, type AutomationEmailContent } from './automation-email-content-dialog';
 import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
 import { AutomationSenderField } from './automation-sender-field';
@@ -46,8 +47,8 @@ interface AutomationActionRowProps {
   autoDispatchOn: boolean;
   errors: Partial<Record<keyof AutomationActionDraft, string>>;
   register: UseFormRegister<AutomationComposerValues>;
-  /** Appends a merge token to this step's body. */
-  onAppendToBody: (token: string) => void;
+  /** #4472: the email's subject and formatted body, from the content dialog. */
+  onEmailContentChange: (content: AutomationEmailContent) => void;
   onSendersChange: (next: Record<string, string>) => void;
   onRemove: () => void;
   canRemove: boolean;
@@ -65,7 +66,7 @@ export function AutomationActionRow({
   autoDispatchOn,
   errors,
   register,
-  onAppendToBody,
+  onEmailContentChange,
   onSendersChange,
   onRemove,
   canRemove,
@@ -73,6 +74,9 @@ export function AutomationActionRow({
   const messages = useMessages('automation');
   const copy = messages.composer;
   const works = isActionWorking(vocabulary, draft.action);
+  const [contentOpen, setContentOpen] = useState(false);
+  // A seeded buyer email keeps its content and channels on its own editor page.
+  const seededEmail = draft.action === 'send-email' && draft.buyerEmailTemplate !== '';
   const reason = describeActionReason(vocabulary, draft.action);
   const money = vocabulary.actions.find((entry) => entry.action === draft.action)?.irreversible === true;
   const error =
@@ -165,23 +169,47 @@ export function AutomationActionRow({
                 />
               ) : null}
             </div>
-            {draft.recipientKind === 'buyer' ? (
+            {draft.recipientKind === 'buyer' && !seededEmail ? (
               <AutomationSenderField connections={orderSources} value={draft.senders} onChange={onSendersChange} />
             ) : null}
-            <input
-              className="auto-in auto-wide"
-              placeholder={copy.subject}
-              aria-label={copy.subject}
-              {...register(`actions.${index}.subject`)}
-            />
-            <textarea
-              className="auto-in auto-wide"
-              rows={3}
-              placeholder={copy.message}
-              aria-label={copy.messageAria}
-              {...register(`actions.${index}.body`)}
-            />
-            <AutomationMergeFields onInsert={onAppendToBody} />
+            <div className="auto-mail__summary" data-testid="automation-email-summary">
+              <div className="auto-mail__summary-text">
+                <strong>{draft.subject.trim() !== '' ? draft.subject : copy.emailContent.noSubject}</strong>
+                <span className="muted-text">{emailBodySnippet(draft.body) || copy.emailContent.noBody}</span>
+              </div>
+              {seededEmail ? (
+                <Link
+                  className="button button--secondary button--sm"
+                  to={`/automations/emails/${encodeURIComponent(draft.buyerEmailTemplate)}`}
+                  data-testid="automation-step-edit-email"
+                >
+                  {copy.emailContent.editEmail}
+                </Link>
+              ) : (
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  onClick={() => setContentOpen(true)}
+                  data-testid="automation-step-edit-content"
+                >
+                  {copy.emailContent.edit}
+                </Button>
+              )}
+            </div>
+            {seededEmail ? <p className="auto-fine">{copy.emailContent.seededNote}</p> : null}
+            {!seededEmail ? (
+              <AutomationEmailContentDialog
+                open={contentOpen}
+                onOpenChange={setContentOpen}
+                subject={draft.subject}
+                body={draft.body}
+                bodyFormat={draft.bodyFormat}
+                recipientKind={draft.recipientKind}
+                senders={draft.senders}
+                orderSources={orderSources}
+                onApply={onEmailContentChange}
+              />
+            ) : null}
           </div>
         ) : null}
 

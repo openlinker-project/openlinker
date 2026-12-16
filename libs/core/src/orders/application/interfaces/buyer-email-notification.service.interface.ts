@@ -64,8 +64,10 @@ export type SendBuyerEmailResult =
 export interface SendBuyerEmailTestInput {
   /** The signed-in user asking for the test. Scopes the limit and the audit line. */
   actorUserId: string;
-  connectionId: string;
-  templateKey: BuyerEmailTemplate;
+  /** The channel whose sender the test uses. Absent: the account-email mailbox (a rule emailing a fixed address, #4472). */
+  connectionId?: string;
+  /** One of the four buyer emails; absent for any other rule's email (#4472). */
+  templateKey?: BuyerEmailTemplate;
   to: string;
   subject: string;
   text: string;

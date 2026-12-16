@@ -13,13 +13,23 @@ import {
 } from '@openlinker/core/identifier-mapping';
 
 export class SendBuyerEmailTestDto {
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    format: 'uuid',
+    required: false,
+    description: "The channel whose sender the test uses. Absent: the account-email mailbox (#4472).",
+  })
+  @IsOptional()
   @IsUUID()
-  connectionId!: string;
+  connectionId?: string;
 
-  @ApiProperty({ enum: BuyerEmailTemplateValues })
+  @ApiProperty({
+    enum: BuyerEmailTemplateValues,
+    required: false,
+    description: 'One of the buyer emails; absent for any other rule email (#4472).',
+  })
+  @IsOptional()
   @IsIn(BuyerEmailTemplateValues)
-  templateKey!: BuyerEmailTemplate;
+  templateKey?: BuyerEmailTemplate;
 
   @ApiProperty({ description: 'One address to send the test to.' })
   @IsString()

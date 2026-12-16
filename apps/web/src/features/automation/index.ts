@@ -193,3 +193,11 @@ export { hasLabelClash, LABEL_CLASH_TRIGGERS } from './lib/label-clash';
 export type { LabelClashRule } from './lib/label-clash';
 
 export { useRuleDisplayName } from './hooks/use-rule-display-name';
+export {
+  EMAIL_FORMAT,
+  appendMergeField,
+  emailBodyHasText,
+  emailBodySnippet,
+  renderEmailPreview,
+  textToEditorHtml,
+} from './lib/email-body';

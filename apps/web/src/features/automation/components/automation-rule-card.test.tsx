@@ -104,7 +104,7 @@ describe('AutomationRuleCard', () => {
     expect(screen.getByText('Has not run yet')).toBeInTheDocument();
   });
 
-  it('should mark a buyer-email rule as the system’s and open it in the email editor, not the composer (#4472)', () => {
+  it('should mark a buyer-email rule as the system’s, open it in the composer and link to the email editor (#4472)', () => {
     render({
       rule: testRule({
         actions: [{ action: 'send-email', recipient: { kind: 'buyer' }, buyerEmailTemplate: 'shipped' }],
@@ -112,11 +112,7 @@ describe('AutomationRuleCard', () => {
     });
 
     expect(screen.getByText('Buyer email')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Packed: tell the marketplace' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Packed: tell the marketplace' })).toHaveAttribute(
-      'href',
-      '/automations/emails/shipped',
-    );
+    expect(screen.getByRole('button', { name: 'Packed: tell the marketplace' })).toBeInTheDocument();
     expect(screen.getByTestId('automation-rule-edit-email')).toHaveAttribute('href', '/automations/emails/shipped');
   });
 

@@ -93,7 +93,7 @@ export function AutomationRuleCard({
   const emailTemplate = rule.actions
     .map((action) => (typeof action === 'object' && action !== null ? (action as Record<string, unknown>) : {}))
     .find((action) => typeof action.buyerEmailTemplate === 'string')?.buyerEmailTemplate as string | undefined;
-  // #4472: a buyer email is edited in its own editor, never in the generic composer.
+  // #4472: a buyer email's content and channels live on its own editor page.
   const emailHref = `/automations/emails/${encodeURIComponent(emailTemplate ?? '')}`;
   const moneyAction = rule.hasIrreversibleAction
     ? (steps.find((step) => vocabulary.actions.find((entry) => entry.action === step.action)?.irreversible)
@@ -135,8 +135,8 @@ export function AutomationRuleCard({
   });
 
   const menuItems: { key: string; label: string; run: () => void }[] = [];
-  if (canEditHere && onEdit && !seeded) menuItems.push({ key: 'edit', label: actionCopy.edit, run: () => onEdit(rule) });
-  if (canEditHere && onDuplicate && !seeded)
+  if (canEditHere && onEdit) menuItems.push({ key: 'edit', label: actionCopy.edit, run: () => onEdit(rule) });
+  if (canEditHere && onDuplicate)
     menuItems.push({ key: 'dup', label: actionCopy.duplicate, run: () => onDuplicate(rule) });
   menuItems.push({
     key: 'history',
@@ -160,11 +160,7 @@ export function AutomationRuleCard({
         </ReadOnlyLock>
         <div className="auto-rule__main">
           <h3>
-            {canWrite && seeded ? (
-              <Link className="auto-rule__name" to={emailHref}>
-                {displayName}
-              </Link>
-            ) : canEditHere && onEdit ? (
+            {canEditHere && onEdit ? (
               <button type="button" className="auto-rule__name" onClick={() => onEdit(rule)}>
                 {displayName}
               </button>

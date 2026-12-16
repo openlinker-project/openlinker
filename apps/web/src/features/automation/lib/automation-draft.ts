@@ -74,6 +74,7 @@ function readAction(raw: unknown): AutomationActionDraft | null {
         address: str(recipient.address),
         subject: str(a.subject),
         body: str(a.body),
+        bodyFormat: a.bodyFormat === 'html' ? 'html' : 'text',
         senders: readSenders(a.senders),
         buyerEmailTemplate: str(a.buyerEmailTemplate),
       };

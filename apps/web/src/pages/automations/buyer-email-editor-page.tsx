@@ -36,7 +36,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  type DescriptionFormat,
 } from '@openlinker/ui';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { AccessGate } from '../../shared/ui/access-gate';
@@ -47,7 +46,7 @@ import { interpolate, useActiveLocale, useMessages } from '../../shared/i18n';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
 import { readConnectionMailboxId, takesOrders, useMailboxesQuery } from '../../features/mailboxes';
-import type { AutomationRule } from '../../features/automation';
+import { EMAIL_FORMAT, textToEditorHtml, type AutomationRule } from '../../features/automation';
 import { AutoIcon } from '../../features/automation/components/automation-icons';
 import {
   BUYER_EMAIL_MERGE_FIELDS,
@@ -62,7 +61,6 @@ import {
   outcomeOf,
   readRuleEmail,
   renderPreview,
-  textToEditorHtml,
   useBuyerEmailRules,
   useSaveBuyerEmailTemplateMutation,
   useSendBuyerEmailTestMutation,
@@ -72,20 +70,6 @@ import {
   type EmailChannel,
   type EmailSender,
 } from '../../features/buyer-emails';
-
-/** What a buyer's mail client renders without surprises: paragraphs, emphasis, lists, links. */
-const EMAIL_FORMAT: DescriptionFormat = {
-  shape: 'html',
-  allowedTags: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li'],
-  allowedAttributes: { a: ['href'] },
-  contentModel: null,
-  rewrites: [],
-  requiresBlockOpener: true,
-  selfClosingVoids: false,
-  maxBytes: null,
-  declared: true,
-  resolvedVia: null,
-};
 
 type Tab = 'content' | 'channels';
 

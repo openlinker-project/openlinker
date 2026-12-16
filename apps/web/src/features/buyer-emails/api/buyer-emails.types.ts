@@ -78,8 +78,10 @@ export interface BuyerEmailDelivery {
 }
 
 export interface SendBuyerEmailTestInput {
-  connectionId: string;
-  templateKey: BuyerEmailTemplate;
+  /** The channel whose sender the test uses; absent: the account-email mailbox (#4472). */
+  connectionId?: string;
+  /** One of the buyer emails; absent for any other rule's email (#4472). */
+  templateKey?: BuyerEmailTemplate;
   to: string;
   subject: string;
   body: string;

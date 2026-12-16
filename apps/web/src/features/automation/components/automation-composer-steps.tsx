@@ -95,11 +95,10 @@ export function AutomationComposerSteps({
             note: errors?.[index]?.note?.message,
           }}
           register={register}
-          onAppendToBody={(token) => {
-            const current = values[index]?.body ?? '';
-            setValue(`actions.${index}.body`, `${current}${current.length > 0 ? ' ' : ''}${token}`, {
-              shouldDirty: true,
-            });
+          onEmailContentChange={(content) => {
+            setValue(`actions.${index}.subject`, content.subject, { shouldDirty: true });
+            setValue(`actions.${index}.body`, content.body, { shouldDirty: true, shouldValidate: true });
+            setValue(`actions.${index}.bodyFormat`, 'html', { shouldDirty: true });
           }}
           onSendersChange={(next) => setValue(`actions.${index}.senders`, next, { shouldDirty: true })}
           onRemove={() => onRemove(index)}

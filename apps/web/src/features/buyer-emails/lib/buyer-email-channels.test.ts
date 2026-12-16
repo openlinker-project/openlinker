@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, countOutcomes, outcomeOf, textToEditorHtml, withSender } from './buyer-email-channels';
+import { channelsFor, countOutcomes, outcomeOf, withSender } from './buyer-email-channels';
 
 const boxes = [
   { id: 'mb-shop', fromAddress: 'kontakt@shop.pl', fromName: 'Shop' },
@@ -48,11 +48,5 @@ describe('countOutcomes / withSender', () => {
   it('should drop the key when the pick is the channel default', () => {
     expect(withSender({ 'c-shop': 'mb-inv' }, shop, 'mb-shop')).toEqual({});
     expect(withSender({}, shop, 'mb-inv')).toEqual({ 'c-shop': 'mb-inv' });
-  });
-});
-
-describe('textToEditorHtml', () => {
-  it('should turn paragraphs and line breaks into html and escape markup', () => {
-    expect(textToEditorHtml('Hi <b>\nline\n\nBye')).toBe('<p>Hi &lt;b&gt;<br>line</p><p>Bye</p>');
   });
 });

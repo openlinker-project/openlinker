@@ -68,8 +68,8 @@ export class BuyerEmailsController {
   ): Promise<SendBuyerEmailTestResponseDto> {
     const result = await this.service.sendTest({
       actorUserId: user.id,
-      connectionId: dto.connectionId,
-      templateKey: dto.templateKey,
+      ...(dto.connectionId ? { connectionId: dto.connectionId } : {}),
+      ...(dto.templateKey ? { templateKey: dto.templateKey } : {}),
       to: dto.to.trim(),
       subject: dto.subject,
       text: dto.body,
@@ -80,7 +80,7 @@ export class BuyerEmailsController {
       switch (result.reason) {
         case 'connection-not-found':
           throw codedHttpError(HttpStatus.NOT_FOUND, 'CONNECTION_NOT_FOUND', result.message, {
-            connectionId: dto.connectionId,
+            connectionId: dto.connectionId ?? '',
           });
         case 'rate-limited':
           throw codedHttpError(
@@ -102,7 +102,7 @@ export class BuyerEmailsController {
             HttpStatus.BAD_REQUEST,
             'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
             result.message,
-            { templateKey: dto.templateKey }
+            { templateKey: dto.templateKey ?? '' }
           );
         case 'no-mailbox':
           throw codedHttpError(

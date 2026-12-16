@@ -85,13 +85,3 @@ export function withSender(
   else next[channel.id] = value;
   return next;
 }
-
-/** A stored plain-text body opens in the formatted editor as paragraphs. */
-export function textToEditorHtml(text: string): string {
-  const escape = (s: string): string =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return text
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escape(paragraph).split('\n').join('<br>')}</p>`)
-    .join('');
-}

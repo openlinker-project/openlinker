@@ -247,6 +247,18 @@ describe('BuyerEmailNotificationService.sendTest (#3555)', () => {
     expect(mailer.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('should send a test with no connection from the account-email mailbox (a rule emailing a fixed address)', async () => {
+    const { connectionId: _connection, templateKey: _template, ...rest } = testInput;
+    void _connection;
+    void _template;
+
+    const result = await service.sendTest(rest);
+
+    expect(result).toEqual({ status: 'sent' });
+    expect(connections.get).not.toHaveBeenCalled();
+    expect(mailer.sendEmail.mock.calls[0][0]).not.toHaveProperty('mailboxId');
+  });
+
   it('should send a formatted test as sanitized html with a plain-text part', async () => {
     connections.get.mockResolvedValue(connection(withMailbox, ['ProductMaster']));
 
