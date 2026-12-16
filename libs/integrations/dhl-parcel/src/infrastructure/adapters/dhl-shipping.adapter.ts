@@ -420,19 +420,50 @@ export class DhlShippingAdapter
         'DHL books a courier for a date and hours; choose a pickup window first',
       );
     }
-    const result = await this.soap.call<DhlItemList<string> | ''>(
-      'bookCourier',
-      buildBookCourierBody(input, window),
-    );
-    const orderIds = toOrderIds(result);
-    if (orderIds.length === 0) {
-      throw new ShippingProviderRejectionException(
-        'dhl',
-        'command.missing-pickup-order-id',
-        `DHL answered the courier booking for ${input.reference} without an order number`,
-      );
+    // DHL books one courier per label day (fault 111 otherwise): one order per
+    // day, same window, joined into one booking the operator sees (#831).
+    const byDay = await this.groupByShipmentDate(input.providerShipmentIds);
+    const orderIds: string[] = [];
+    try {
+      for (const ids of byDay) {
+        const result = await this.soap.call<DhlItemList<string> | ''>(
+          'bookCourier',
+          buildBookCourierBody({ ...input, providerShipmentIds: ids }, window),
+        );
+        const booked = toOrderIds(result);
+        if (booked.length === 0) {
+          throw new ShippingProviderRejectionException(
+            'dhl',
+            'command.missing-pickup-order-id',
+            `DHL answered the courier booking for ${input.reference} without an order number`,
+          );
+        }
+        orderIds.push(...booked);
+      }
+    } catch (error) {
+      // A day already booked must not stay behind a booking reported as refused.
+      if (orderIds.length > 0) {
+        await this.soap
+          .call('cancelCourierBooking', buildCancelCourierBookingBody(orderIds))
+          .catch(() => undefined);
+      }
+      throw error;
     }
     return toConfirmedSnapshot(joinOrderIds(orderIds), window);
+  }
+
+  /** The shipments per label day, oldest first; one group when DHL reports no dates. */
+  private async groupByShipmentDate(providerShipmentIds: readonly string[]): Promise<string[][]> {
+    if (providerShipmentIds.length < 2) return [[...providerShipmentIds]];
+    const dateOf = new Map(
+      (await this.getLabelsData([...providerShipmentIds])).map((d) => [d.shipmentId, d.shipmentTime?.shipmentDate ?? '']),
+    );
+    const groups = new Map<string, string[]>();
+    for (const id of providerShipmentIds) {
+      const day = dateOf.get(id) ?? '';
+      groups.set(day, [...(groups.get(day) ?? []), id]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, ids]) => ids);
   }
 
   /**

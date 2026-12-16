@@ -45,6 +45,20 @@ const SATURDAY = new Date('2026-12-12T09:00:00Z');
 
 const NS = 'https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1';
 
+/** `getLabelsData` naming each shipment's label day; unlisted ids get one shared day. */
+function labelsData(days: Record<string, string>, ids = ['90041425303', '90041425314']): string {
+  const all = [...new Set([...ids, ...Object.keys(days)])];
+  return envelope(
+    'getLabelsData',
+    all
+      .map(
+        (id) =>
+          `<item><shipmentId>${id}</shipmentId><shipmentTime><shipmentDate>${days[id] ?? '2026-12-14'}</shipmentDate></shipmentTime></item>`,
+      )
+      .join(''),
+  );
+}
+
 function envelope(method: string, result: string): string {
   return (
     '<?xml version="1.0" encoding="UTF-8"?>' +
@@ -73,7 +87,8 @@ function postalServices(from: string, to: string): string {
   );
 }
 
-type Reply = string | Error;
+/** A function answers each call afresh, for a method called more than once. */
+type Reply = string | Error | (() => string);
 
 function makeAdapter(
   responses: Partial<Record<DhlSoapMethod, Reply>>,
@@ -82,7 +97,8 @@ function makeAdapter(
   const fetchMock = jest.fn((_url: string, init: RequestInit) => {
     const soapAction = (init.headers as Record<string, string>).SOAPAction;
     const method = soapAction.slice(soapAction.lastIndexOf('#') + 1, -1) as DhlSoapMethod;
-    const reply = responses[method];
+    const given = responses[method] ?? (method === 'getLabelsData' ? labelsData({}) : undefined);
+    const reply = typeof given === 'function' ? given() : given;
     if (reply === undefined) {
       return Promise.reject(new Error(`unexpected DHL call ${method}`));
     }
@@ -205,6 +221,22 @@ describe('DhlShippingAdapter courier pickup', () => {
       expect(body).toContain(
         '<shipmentIdList><item>90041425303</item><item>90041425314</item></shipmentIdList>',
       );
+    });
+
+    it('should book one courier per label day in the same window, since DHL refuses mixed days', async () => {
+      const replies = [envelope('bookCourier', '<item>AAA</item>'), envelope('bookCourier', '<item>BBB</item>')];
+      const { adapter, sent } = makeAdapter({
+        getLabelsData: labelsData({ '90041425303': '2026-12-15', '90041425314': '2026-12-08' }),
+        bookCourier: () => replies.shift() as string,
+      });
+
+      const snapshot = await adapter.bookPickup(bookInput());
+
+      expect(snapshot.ref.pickupId).toBe('AAA,BBB');
+      const bodies = sent('bookCourier');
+      expect(bodies).toHaveLength(2);
+      expect(bodies[0]).toContain('<shipmentIdList><item>90041425314</item></shipmentIdList>');
+      expect(bodies[1]).toContain('<shipmentIdList><item>90041425303</item></shipmentIdList>');
     });
 
     it('should keep every order id DHL returns, so all can be cancelled', async () => {

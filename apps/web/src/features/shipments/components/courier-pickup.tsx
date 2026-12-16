@@ -251,6 +251,15 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
           <dd>{when(pickup.window)}</dd>
         </div>
       ) : null}
+      {/* What support asks for first: the carrier's own code for the refusal. */}
+      {pickup.providerCode && (pickup.status === 'refused' || pickup.status === 'failed') ? (
+        <div>
+          <dt>{t.ticket.errorCode}</dt>
+          <dd>
+            <CopyableId id={pickup.providerCode} copyLabel={t.ticket.copyErrorCode} />
+          </dd>
+        </div>
+      ) : null}
     </dl>
   ) : null;
   const badgeOf = (tone: 'success' | 'error' | 'warning' | 'info', label: string, pulse = false): ReactElement => (

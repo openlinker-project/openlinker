@@ -263,13 +263,15 @@ describe('CourierHandoverPage courier pickup', () => {
         listPickups: vi
           .fn()
           .mockResolvedValue([
-            pickup({ status: 'refused', errorMessage: 'No courier at 12:00-16:00' }),
+            pickup({ status: 'refused', errorMessage: 'No courier at 12:00-16:00', providerCode: 'dhl.fault.111' }),
           ]),
       }
     );
 
     const line = await pickupLine();
     expect(await within(line).findByText('No courier at 12:00-16:00')).toBeInTheDocument();
+    // The code is what the carrier's support asks for.
+    expect(within(line).getByText('dhl.fault.111')).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'Book again' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
