@@ -36,7 +36,11 @@ export interface CourierPickupRepositoryPort {
   /** One transaction. Throws `ShipmentAlreadyInPickupException` when a parcel is taken. */
   create(input: CreateCourierPickupInput): Promise<CourierPickup>;
   findById(id: string): Promise<CourierPickup | null>;
-  /** Newest first. */
+  /**
+   * Newest first: the pickups made since `since`, plus every pickup still
+   * holding a parcel, whenever it was made. A courier booked last evening for
+   * today is on today's desk (#831).
+   */
   listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]>;
   /**
    * Move a pickup only from one of `from`. `refused` and `cancelled` release

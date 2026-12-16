@@ -35,6 +35,7 @@ interface PickupRepo {
     createdAt: Date;
   }): Promise<CourierPickup>;
   transition(id: string, from: CourierPickupStatus[], patch: { status: CourierPickupStatus }): Promise<boolean>;
+  listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]>;
 }
 
 describe('Courier pickup claim (#831)', () => {
@@ -54,8 +55,21 @@ describe('Courier pickup claim (#831)', () => {
     await teardownTestHarness();
   });
 
-  const create = (id: string, shipmentIds: string[]): Promise<CourierPickup> =>
-    repo.create({ id, connectionId: CONNECTION_ID, carrier: 'dpd', shipmentIds, window: null, createdByUserId: null, createdAt: new Date() });
+  const create = (id: string, shipmentIds: string[], createdAt = new Date()): Promise<CourierPickup> =>
+    repo.create({ id, connectionId: CONNECTION_ID, carrier: 'dpd', shipmentIds, window: null, createdByUserId: null, createdAt });
+
+  it('should list a pickup booked yesterday while it still holds parcels, and drop it once it lets them go', async () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const midnight = new Date(Date.now() - 60 * 60 * 1000);
+    await create('ol_courierpickup_old', ['s1'], yesterday);
+    await create('ol_courierpickup_old_done', ['s2'], yesterday);
+    await repo.transition('ol_courierpickup_old_done', ['draft'], { status: 'cancelled' });
+    await create('ol_courierpickup_today', ['s3']);
+
+    const listed = await repo.listByConnection(CONNECTION_ID, midnight);
+
+    expect(listed.map((p) => p.id)).toEqual(['ol_courierpickup_today', 'ol_courierpickup_old']);
+  });
 
   it('should refuse a second live pickup for a parcel and name it', async () => {
     await create('ol_courierpickup_a', ['s1', 's2']);

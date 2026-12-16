@@ -9,7 +9,7 @@
  */
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThanOrEqual, QueryFailedError, Repository } from 'typeorm';
+import { Brackets, In, QueryFailedError, Repository } from 'typeorm';
 
 import { CourierPickup } from '../../../domain/entities/courier-pickup.entity';
 import { ShipmentAlreadyInPickupException } from '../../../domain/exceptions/courier-pickup.exceptions';
@@ -88,10 +88,19 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
   }
 
   async listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]> {
-    const rows = await this.pickups.find({
-      where: { connectionId, createdAt: MoreThanOrEqual(since) },
-      order: { createdAt: 'DESC' },
-    });
+    const rows = await this.pickups
+      .createQueryBuilder('pickup')
+      .where('pickup.connectionId = :connectionId', { connectionId })
+      .andWhere(
+        new Brackets((when) =>
+          when.where('pickup.createdAt >= :since', { since }).orWhere(
+            `EXISTS (SELECT 1 FROM courier_pickup_shipments link
+               WHERE link."courierPickupId" = pickup.id AND link.active = true)`,
+          ),
+        ),
+      )
+      .orderBy('pickup.createdAt', 'DESC')
+      .getMany();
     return this.toDomain(rows);
   }
 

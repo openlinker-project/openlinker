@@ -101,7 +101,8 @@ export function useBookCourierPickupMutation(): UseMutationResult<CourierPickup,
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input) => apiClient.shipments.bookPickup(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PICKUPS_PREFIX }),
+    // A refusal because a parcel already has a courier means the desk is stale: show what is booked.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PICKUPS_PREFIX }),
   });
 }
 
