@@ -478,6 +478,9 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
                 orderId={s.orderId}
                 orderNumber={s.orderSummary?.orderNumber}
                 firstItemName={s.orderSummary?.firstItemName}
+                firstItemImageUrl={s.orderSummary?.firstItemImageUrl}
+                firstItemVariantId={s.orderSummary?.firstItemVariantId}
+                firstItemProductId={s.orderSummary?.firstItemProductId}
                 itemCount={s.orderSummary?.itemCount}
                 buyer={s.shipTo?.name}
                 city={s.shipTo?.city}

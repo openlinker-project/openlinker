@@ -2,7 +2,7 @@
  * Order summary menu cell - the orders-list "Order" menu for a row that holds
  * only an order summary, such as a parcel on the courier handover desk (#831).
  *
- * The trigger renders from the summary (first product, line count); the order
+ * The trigger renders from the summary (first product with its picture, line count); the order
  * itself loads when the menu first opens, so a desk of thirty parcels sends no
  * order request until someone asks for one.
  *
@@ -19,6 +19,10 @@ export interface OrderSummaryMenuCellProps {
   orderId: string;
   orderNumber?: string | null;
   firstItemName?: string | null;
+  /** The first line's picture: the snapshot's own, else the catalogue's. */
+  firstItemImageUrl?: string | null;
+  firstItemVariantId?: string | null;
+  firstItemProductId?: string | null;
   itemCount?: number | null;
   buyer?: string | null;
   city?: string | null;
@@ -34,7 +38,17 @@ export function OrderSummaryMenuCell(props: OrderSummaryMenuCellProps): ReactEle
   });
   const parsed = order.data ? parseOrderSnapshot(order.data.orderSnapshot) : null;
   const firstOnly: ParsedOrderItem[] = props.firstItemName
-    ? [{ id: 'summary', quantity: 1, price: 0, name: props.firstItemName }]
+    ? [
+        {
+          id: 'summary',
+          quantity: 1,
+          price: 0,
+          name: props.firstItemName,
+          imageUrl: props.firstItemImageUrl,
+          variantId: props.firstItemVariantId,
+          productId: props.firstItemProductId,
+        },
+      ]
     : [];
 
   return (
