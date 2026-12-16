@@ -273,7 +273,7 @@
     "sidebar-and-start": {
       "stops": {
         "0": {
-          "body": "Strony są w grupach: Zamówienia, Katalog, Magazyn i wysyłka, Połączenia i inne. Najedź na pozycję i kliknij gwiazdkę, żeby przypiąć ją na górze.",
+          "body": "Strony są w czterech grupach: Sprzedaż, Katalog, Magazyn i wysyłka oraz Administracja. Najedź na pozycję i kliknij gwiazdkę, żeby przypiąć ją na górze.",
           "title": "Menu według obszarów"
         },
         "1": {
