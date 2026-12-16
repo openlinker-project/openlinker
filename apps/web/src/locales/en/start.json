@@ -1,0 +1,149 @@
+{
+  "automations": {
+    "enabled": {
+      "one": "rule on",
+      "other": "rules on"
+    },
+    "lastRun": "Last: \"{name}\", {when}.",
+    "neverRan": "No rule has run yet.",
+    "title": "Automations"
+  },
+  "catalog": {
+    "bundles": {
+      "one": "{n} bundle",
+      "other": "{n} bundles"
+    },
+    "channels": {
+      "one": "in {n} channel",
+      "other": "in {n} channels"
+    },
+    "invalid": {
+      "one": "{n} offer with an error",
+      "other": "{n} offers with an error"
+    },
+    "offers": {
+      "one": "active offer",
+      "other": "active offers"
+    },
+    "offersIn": {
+      "one": "active offer {channels}",
+      "other": "active offers {channels}"
+    },
+    "products": {
+      "one": "{n} product",
+      "other": "{n} products"
+    },
+    "promotions": {
+      "one": "{n} promotion running",
+      "other": "{n} promotions running"
+    },
+    "title": "Catalogue and offers"
+  },
+  "connections": {
+    "checkedAgo": "Checked {when}",
+    "disabled": "Turned off",
+    "jobs": "Background jobs",
+    "jobsAllPassed": "All passed",
+    "jobsCheck": "Check {n}",
+    "jobsKind": "sync",
+    "needsSignIn": "Needs signing in",
+    "ordersAgo": "Orders {when}",
+    "reauth": "Sign in again",
+    "title": "Connections and sync",
+    "working": "Working"
+  },
+  "description": {
+    "asOf": "as of {time}",
+    "clear": "{date}. Nothing is waiting.",
+    "date": "{date}.",
+    "setup": {
+      "one": "{date}. {n} step left before the first order comes in on its own.",
+      "other": "{date}. {n} steps left before the first order comes in on its own."
+    },
+    "tasks": {
+      "one": "{n} thing to do",
+      "other": "{n} things to do"
+    },
+    "urgent": {
+      "one": "{n} urgent",
+      "other": "{n} urgent"
+    },
+    "withTasks": "{date}. {tasks}.",
+    "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "orders": {
+    "customers": "Customers",
+    "customersFact": {
+      "one": "Customers: {n} new this week",
+      "other": "Customers: {n} new this week"
+    },
+    "dueToday": {
+      "one": "Dispatch risk: {n} due today",
+      "other": "Dispatch risk: {n} due today"
+    },
+    "failed": {
+      "one": "{n} did not reach the shop",
+      "other": "{n} did not reach the shop"
+    },
+    "pack": "Pack {n}",
+    "returns": "Returns",
+    "returnsFact": "Returns: {n} to receive",
+    "salesDocuments": "Sales documents",
+    "salesDocumentsFact": "Sales documents: {n} to issue",
+    "stages": {
+      "delivered": "Delivered",
+      "new": "New",
+      "packed": "Packed",
+      "shipped": "Shipped",
+      "toPack": "To pack"
+    },
+    "title": "Today's orders",
+    "totalUntil": {
+      "one": "{n} order by {time}",
+      "other": "{n} orders by {time}"
+    }
+  },
+  "sales": {
+    "chartLabel": "Cumulative sales: today {today} by {time}, a week ago at this time {lastWeek}",
+    "lastWeek": "A week ago at this time {amount}",
+    "legendLastWeek": "{weekday} a week ago",
+    "legendToday": "Today",
+    "title": "Sales"
+  },
+  "setup": {
+    "steps": {
+      "account": {
+        "detail": "Done",
+        "title": "Create an account"
+      },
+      "carrier": {
+        "cta": "Add",
+        "detail": "To print labels from the order list",
+        "title": "Add a carrier"
+      },
+      "marketplace": {
+        "cta": "Choose a marketplace",
+        "detail": "Allegro, Erli and others: orders come in from here",
+        "title": "Connect a marketplace"
+      },
+      "salesDocuments": {
+        "cta": "Set up",
+        "detail": "Invoice or receipt, and in which system",
+        "title": "Set up sales documents"
+      },
+      "shop": {
+        "cta": "Choose a shop",
+        "detail": "OpenLinker takes products and stock from here",
+        "title": "Connect a shop or wholesaler"
+      }
+    },
+    "title": "First steps"
+  },
+  "tile": {
+    "denied": "Your role cannot see this.",
+    "error": "Could not load this.",
+    "loading": "Loading",
+    "retry": "Try again"
+  },
+  "title": "Start"
+}

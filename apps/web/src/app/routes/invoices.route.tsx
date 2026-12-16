@@ -22,11 +22,11 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const invoicesListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'invoices' },
+  crumb: { group: 'sales', page: 'invoices' },
 };
 
 const invoiceDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'invoice' },
+  crumb: { group: 'sales', page: 'invoice' },
 };
 
 export const invoicesRoute: RouteObject = {

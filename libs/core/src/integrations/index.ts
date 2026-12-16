@@ -122,6 +122,7 @@ export { AdapterNotFoundException } from './domain/exceptions/adapter-not-found.
 export { CapabilityNotSupportedException } from './domain/exceptions/capability-not-supported.exception';
 export { CapabilityNotEnabledException } from './domain/exceptions/capability-not-enabled.exception';
 export { CredentialNotFoundException } from './domain/exceptions/credential-not-found.exception';
+export { CredentialUnreadableException } from './domain/exceptions/credential-unreadable.exception';
 export { DuplicateAdapterKeyException } from './domain/exceptions/duplicate-adapter-key.exception';
 export { DuplicatePlatformDefaultException } from './domain/exceptions/duplicate-platform-default.exception';
 export { InvalidConnectionConfigException } from './domain/exceptions/invalid-connection-config.exception';

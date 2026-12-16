@@ -154,6 +154,7 @@
     "candidateDisabled": "{name} ({platform}) - disabled",
     "configure": "Configure",
     "groupLabel": "Connection pairing",
+    "noCatalogue": "No catalog",
     "noSource": "No marketplace paired",
     "noSourceMeta": "Pairing is set on the marketplace connection.",
     "notLinked": "Not linked",

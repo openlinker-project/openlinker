@@ -78,6 +78,16 @@ export interface SalesDocumentBatchOverview {
   runningRun: SalesDocumentBatchRun | null;
 }
 
+/**
+ * Documents waiting for a batch run across every connection (#4552) - the sum
+ * of each connection's {@link SalesDocumentBatchOverview.queueCounts}.
+ */
+export interface SalesDocumentQueueSummary {
+  waiting: number;
+  /** One row per connection with at least one waiting document, largest first. */
+  byConnection: Array<{ connectionId: string; waiting: number }>;
+}
+
 export type RequestSalesDocumentBatchRunResult =
   | { status: 'enqueued'; jobId: string; documentKinds: SalesDocumentKind[] }
   | { status: 'refused'; reason: SalesDocumentBatchRunRefusal };
@@ -103,6 +113,9 @@ export interface ISalesDocumentBatchService {
    * slots come from the same pure rules the worker's tick fires on.
    */
   getOverview(connectionId: string, now: Date): Promise<SalesDocumentBatchOverview | null>;
+
+  /** Waiting documents across every connection, in one aggregate read (#4552). */
+  getQueueSummary(): Promise<SalesDocumentQueueSummary>;
 
   /**
    * "Run now": refuse with a stated reason, or enqueue the SAME

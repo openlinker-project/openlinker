@@ -20,6 +20,8 @@ describe('useNavCounts', () => {
     expect(snapshots[0]).toEqual({
       connections: null,
       customers: null,
+      dispatchRisk: null,
+      failedOrders: null,
       jobsFailed: null,
       listings: null,
       orders: null,
@@ -71,6 +73,36 @@ describe('useNavCounts', () => {
       expect(latest.jobsFailed).toBe(9);
       expect(latest.webhooksFailed).toBe(4);
     });
+  });
+
+  it('reads failed orders and dispatch risk from the summaries their pages use (#4551)', async () => {
+    const snapshots: NavCounts[] = [];
+    const slaSummary = vi
+      .fn()
+      .mockResolvedValue({ total: 10, onTrack: 5, atRisk: 3, overdue: 2, none: 0 });
+    const apiClient = createMockApiClient({
+      orders: {
+        statusSummary: vi.fn().mockResolvedValue({
+          total: 10,
+          awaitingMapping: 4,
+          needsAttention: 1,
+          synced: 5,
+          awaitingDispatch: 0,
+        }),
+        slaSummary,
+      },
+    });
+
+    renderWithProviders(<Probe onCounts={(c) => snapshots.push(c)} />, { apiClient });
+
+    await waitFor(() => {
+      const latest = snapshots[snapshots.length - 1];
+      expect(latest.failedOrders).toBe(4);
+      // Overdue plus at risk: the dispatch-risk page's two warning tabs.
+      expect(latest.dispatchRisk).toBe(5);
+    });
+    // Same scope as the dispatch-risk page, so a cancelled order never counts.
+    expect(slaSummary).toHaveBeenCalledWith({ cancelled: false });
   });
 
   it('keeps the failing probe at null while the others settle', async () => {

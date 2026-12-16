@@ -881,6 +881,11 @@ The recipe in three edits:
      [`scripts/plugin-migration-dirs.json`](../scripts/plugin-migration-dirs.json).
    - `scripts/check-migration-timestamps.mjs` cross-checks the two
      lists; drift fails `pnpm lint`.
+   - The directory must be `<package>/src/migrations` (compiled to
+     `<package>/dist/migrations`), and the package's `dist` must be
+     COPY-ed into the `production` stage of the `Dockerfile`. The migrate
+     image runs only the compiled files, so either mistake skips the
+     plugin's migrations; the same script fails `pnpm lint` on both.
 
 A plugin in `plugins.ts` whose migration globs are *not* also in
 `plugin-migrations.ts` will boot, register its adapter, and then crash
