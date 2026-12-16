@@ -112,6 +112,11 @@ export function AllegroSetupForm(): ReactElement {
   // Set once the operator picks a catalogue mode, so the "no ProductMaster yet"
   // preselection below never overrides an explicit choice.
   const catalogueModeTouched = useRef(false);
+  // Set right before the redirect to Allegro's consent screen. The setup data
+  // has already reached the API by then, so leaving is not a loss.
+  // `formState.isDirty` cannot serve here: it updates on the next render, after
+  // `beforeunload` has already fired (#4576).
+  const leavingForOAuthRef = useRef(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<ReadonlySet<number>>(new Set());
 
@@ -133,12 +138,21 @@ export function AllegroSetupForm(): ReactElement {
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
-      if (!form.formState.isDirty) return;
+      if (leavingForOAuthRef.current || !form.formState.isDirty) return;
       event.preventDefault();
       event.returnValue = '';
     }
+    // Back from Allegro's consent page can restore this page from the
+    // back/forward cache with the flag still set; re-arm the guard.
+    function handlePageShow(event: PageTransitionEvent): void {
+      if (event.persisted) leavingForOAuthRef.current = false;
+    }
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, [form.formState.isDirty]);
 
   const validationMessages = Object.values(form.formState.errors).flatMap((fieldError) =>
@@ -197,9 +211,7 @@ export function AllegroSetupForm(): ReactElement {
       const { authorizationUrl } = await startOAuth.mutateAsync(
         toStartOAuthInput(values, redirectUri, reauthConnectionId, suggestions)
       );
-      // Clear the dirty flag so abandon-prevention doesn't pop a native
-      // "leave page?" confirm when we navigate to Allegro's consent screen.
-      form.reset(values, { keepValues: true, keepDirty: false });
+      leavingForOAuthRef.current = true;
       window.location.assign(authorizationUrl);
     } catch {
       return;

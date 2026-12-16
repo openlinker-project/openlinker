@@ -97,13 +97,14 @@ export const DestinationRoutingBlockReasonValues = [
    * No routing filter, and no connection OTHER than the source can create
    * orders at all, in any status (#3959).
    *
-   * **Not a fault.** A shop connected on its own, using OpenLinker for sales
-   * documents, labels or the OMS, has nothing to copy its orders to. Before
+   * **Not a fault.** A source (shop or marketplace) connected on its own,
+   * using OpenLinker for sales documents, labels or the OMS, has nothing to
+   * copy its orders to. Before
    * #3959 this threw, and the throw ended ingestion before the sales-document
    * step, so such an install never got an automatic invoice or receipt. It is
    * now a "nothing to mirror" outcome: `syncOrder` returns `[]`, and the order
    * says so neutrally. Neutral, not counted, for the same reason as
-   * `routed-to-no-destination`: on a single-shop install it is true of EVERY
+   * `routed-to-no-destination`: on a single-source install it is true of EVERY
    * order, so a count would put a permanent warning on a healthy install. It
    * still states the fact per order, which is what keeps an operator who
    * forgot to add a destination from reading the order as copied.

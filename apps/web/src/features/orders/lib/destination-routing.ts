@@ -9,7 +9,7 @@
  * ## Two tones, and the split is the whole point of #2703
  *
  * `'routed-to-no-destination'` is a **working router making a decision** and
- * `'no-destination-configured'` (#3959) a shop with nothing to copy its orders
+ * `'no-destination-configured'` (#3959) a source with nothing to copy its orders
  * to - both are rendered NEUTRALLY and never counted. Every other reason is
  * outstanding work (a destination OpenLinker could not reach) and renders as a
  * warning. Collapsing the two would restore
@@ -53,7 +53,7 @@ export const DESTINATION_ROUTING_REASON_TONE = {
   'routed-destinations-unavailable': 'attention',
   'routed-destinations-partially-unavailable': 'attention',
   'routed-to-source-only': 'attention',
-  // #3959 - true of every order on a single-shop install, so it must stay
+  // #3959 - true of every order on a single-source install, so it must stay
   // neutral; a warning here would sit on every row of a healthy install.
   'no-destination-configured': 'decision',
   'no-active-destination': 'attention',

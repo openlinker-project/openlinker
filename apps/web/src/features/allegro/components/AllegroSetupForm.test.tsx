@@ -420,4 +420,81 @@ describe('AllegroSetupForm', () => {
       expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=y');
     });
   });
+
+  describe('leave-page guard (#4576)', () => {
+    function dispatchBeforeUnload(): Event {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    }
+
+    it('should block leaving the page when the form is dirty and no redirect is in progress', () => {
+      const { container } = renderWithProviders(<AllegroSetupForm />, {
+        apiClient: defaultApiClient(),
+      });
+      fillCredentialsStep(container);
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it('should not block the redirect to Allegro when startOAuth succeeds', async () => {
+      // A browser fires `beforeunload` inside `assign()`, before React renders again.
+      let unloadDuringAssign: Event | undefined;
+      const assignMock = vi.fn(() => {
+        unloadDuringAssign = dispatchBeforeUnload();
+      });
+      vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: assignMock });
+      const apiClient = defaultApiClient({
+        allegro: {
+          startOAuth: vi.fn().mockResolvedValue({
+            authorizationUrl: 'https://allegro.pl/auth?state=z',
+            state: 'z',
+          }),
+        },
+      });
+
+      const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+      fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
+
+      await waitFor(() => {
+        expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=z');
+      });
+      expect(unloadDuringAssign?.defaultPrevented).toBe(false);
+    });
+
+    it('should guard again when the page is restored from the back/forward cache', async () => {
+      const assignMock = vi.fn();
+      vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: assignMock });
+      const apiClient = defaultApiClient({
+        allegro: {
+          startOAuth: vi.fn().mockResolvedValue({
+            authorizationUrl: 'https://allegro.pl/auth?state=b',
+            state: 'b',
+          }),
+        },
+      });
+
+      const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+      fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
+      await waitFor(() => {
+        expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=b');
+      });
+
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+  });
 });
