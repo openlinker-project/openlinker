@@ -10,6 +10,9 @@ import { AutomationActionExecutorRegistry } from '../../automation-action-execut
 import type { AutomationDelegateResolverService } from '../../automation-delegate-resolver.service';
 import { RelayStatusToSourceExecutorService } from '../relay-status-to-source-executor.service';
 import { SendEmailExecutorService } from '../send-email-executor.service';
+import { DispatchShipmentExecutorService } from '../dispatch-shipment-executor.service';
+import { HoldExecutorService } from '../hold-executor.service';
+import { IssueSalesDocumentExecutorService } from '../issue-sales-document-executor.service';
 import {
   AUTOMATION_UNAVAILABLE_ACTION_REASONS,
   UnavailableActionExecutorService,
@@ -43,26 +46,142 @@ function input(action: AutomationAction, facts: AutomationSubjectFacts = FACTS) 
 }
 
 describe('UnavailableActionExecutorService', () => {
-  const executor = new UnavailableActionExecutorService();
-
-  it.each([
-    ['issue-sales-document'],
-    ['dispatch-shipment'],
-    ['place-hold'],
-    ['release-hold'],
-  ])('should fail %s with a reason naming the blocking gap', async (action) => {
-    const result = await executor.execute(
-      input({ action } as unknown as AutomationAction),
+  it('should fail an action this build has no executor for, saying so', async () => {
+    const result = await new UnavailableActionExecutorService().execute(
+      input({ action: 'teleport-parcel' } as unknown as AutomationAction),
     );
     expect(result.status).toBe('failed');
-    expect(result.unavailableReason).toBeDefined();
-    expect(result.unavailableReason).toBe(result.detail);
+    expect(result.reasonCode).toBe('action-unavailable');
+    expect(result.detail).toContain('no executor');
   });
 
-  it('should say the automation step is missing, not the holds, for both hold actions', () => {
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).toContain('automation step');
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['release-hold']).toContain('automation step');
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).not.toContain('#2339');
+  it('should have no declared-unavailable action left (#4472)', () => {
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS).toEqual({});
+  });
+});
+
+describe('HoldExecutorService (#4472)', () => {
+  const holdOn = (overrides: Record<string, unknown> = {}) => ({
+    place: jest.fn().mockResolvedValue({}),
+    release: jest.fn().mockResolvedValue({}),
+    getOpenHold: jest.fn().mockResolvedValue({ id: 'h1', reason: 'payment-review' }),
+    ...overrides,
+  });
+
+  it('should place a hold as the automation service', async () => {
+    const holds = holdOn();
+    const result = await new HoldExecutorService(stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds })).execute(
+      input({ action: 'place-hold', reason: 'payment-review', note: 'n' } as AutomationAction),
+    );
+    expect(result.status).toBe('done');
+    expect(holds.place).toHaveBeenCalledWith({
+      internalOrderId: 'ol_order_1',
+      reason: 'payment-review',
+      note: 'n',
+      placedBy: { kind: 'service', service: 'automation' },
+    });
+  });
+
+  it('should report an order already on hold as nothing to do', async () => {
+    const error = Object.assign(new Error('on hold'), { name: 'OrderAlreadyOnHoldError' });
+    const holds = holdOn({ place: jest.fn().mockRejectedValue(error) });
+    const result = await new HoldExecutorService(stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds })).execute(
+      input({ action: 'place-hold', reason: 'payment-review', note: '' } as AutomationAction),
+    );
+    expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: 'hold-already-open' });
+  });
+
+  it('should release a matching hold and resume provisioning', async () => {
+    const holds = holdOn();
+    const resume = { resume: jest.fn().mockResolvedValue({ status: 'enqueued', jobId: 'j', jobType: 'x' }) };
+    const result = await new HoldExecutorService(
+      stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds, ORDER_PROVISIONING_RESUME_SERVICE_TOKEN: resume }),
+    ).execute(input({ action: 'release-hold', holdReason: 'payment-review', note: '' } as AutomationAction));
+    expect(result.status).toBe('done');
+    expect(holds.release).toHaveBeenCalledWith({ holdId: 'h1', note: '', releasedBy: { kind: 'service', service: 'automation' } });
+    expect(resume.resume).toHaveBeenCalledWith('ol_order_1');
+  });
+
+  it('should leave a hold for another reason alone', async () => {
+    const holds = holdOn();
+    const result = await new HoldExecutorService(stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds })).execute(
+      input({ action: 'release-hold', holdReason: 'address-invalid', note: '' } as AutomationAction),
+    );
+    expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: 'hold-other-reason' });
+    expect(holds.release).not.toHaveBeenCalled();
+  });
+});
+
+describe('IssueSalesDocumentExecutorService (#4472)', () => {
+  const record = { sourceConnectionId: 'c1', taxRateEra: null, buyerTaxId: null };
+  const build = (outcome: unknown) => {
+    const records = { getOrderRecord: jest.fn().mockResolvedValue(record), markSalesDocumentBlock: jest.fn() };
+    const gate = { onOrderTransition: jest.fn().mockResolvedValue(outcome) };
+    const resolver = {
+      resolve: (ref: { tokenName: string }) =>
+        ({ ORDER_RECORD_SERVICE_TOKEN: records, AUTO_ISSUE_TRIGGER_SERVICE_TOKEN: gate })[ref.tokenName] ?? null,
+      resolveExport: () => () => ({ id: 'ol_order_1' }),
+    } as unknown as AutomationDelegateResolverService;
+    return { executor: new IssueSalesDocumentExecutorService(resolver), records, gate };
+  };
+
+  it('should run the gate as an explicit instruction and report the enqueue', async () => {
+    const { executor, gate, records } = build({ kind: 'none', enqueued: { jobId: 'j' } });
+    const result = await executor.execute(input({ action: 'issue-sales-document' }));
+    expect(result.status).toBe('done');
+    expect(gate.onOrderTransition).toHaveBeenCalledWith(
+      expect.anything(), 'c1', undefined, null, null, undefined, { explicit: true },
+    );
+    expect(records.markSalesDocumentBlock).toHaveBeenCalledWith('ol_order_1', null, { action: 'set', matchedRuleId: null });
+  });
+
+  it('should fail with the block reason when the gate blocks', async () => {
+    const { executor } = build({ kind: 'blocked', block: { reason: 'unresolved-routing' } });
+    const result = await executor.execute(input({ action: 'issue-sales-document' }));
+    expect(result).toMatchObject({ status: 'failed', reasonCode: 'document-blocked' });
+  });
+});
+
+describe('DispatchShipmentExecutorService (#4472)', () => {
+  const ACTION = { action: 'dispatch-shipment', carrierId: 'carrier-1', serviceId: null, packagePresetId: null, cashOnDelivery: false } as AutomationAction;
+  const build = (resolution: Record<string, unknown>, parcel: unknown = { weightGrams: 500 }) => {
+    const shipping = { dispatch: jest.fn().mockResolvedValue({ kind: 'dispatched', shipment: {} }) };
+    const services: Record<string, unknown> = {
+      ORDER_RECORD_SERVICE_TOKEN: { getOrderRecord: jest.fn().mockResolvedValue({ sourceConnectionId: 'c1', sourceDeliveryMethodId: 'd1', physicalItems: [{ variantId: 'v1', quantity: 1 }] }) },
+      FULFILLMENT_ROUTING_SERVICE_TOKEN: { resolve: jest.fn().mockResolvedValue({ processorKind: 'ol_managed_carrier', processorConnectionId: 'carrier-1', parcelProfile: null, ...resolution }) },
+      PRODUCTS_SERVICE_TOKEN: { getVariantsByIds: jest.fn().mockResolvedValue([{ id: 'v1', weightGrams: 500 }]) },
+      SHIPMENT_DISPATCH_SERVICE_TOKEN: shipping,
+    };
+    const exports: Record<string, unknown> = {
+      orderFromReadySnapshot: () => ({ totals: { total: 10, currency: 'PLN' } }),
+      resolveOrderDispatchTarget: () => ({ deliveryIntent: 'courier', recipient: { name: 'A' }, paczkomatId: undefined }),
+      resolveAutoDispatchParcel: () => parcel,
+      mergeAutoDispatchParcelOptions: () => ({}),
+    };
+    const resolver = {
+      resolve: (ref: { tokenName: string }) => services[ref.tokenName] ?? null,
+      resolveExport: (_barrel: string, name: string) => exports[name] ?? null,
+    } as unknown as AutomationDelegateResolverService;
+    return { executor: new DispatchShipmentExecutorService(resolver), shipping };
+  };
+
+  it('should buy the label through the dispatch seam', async () => {
+    const { executor, shipping } = build({});
+    const result = await executor.execute(input(ACTION));
+    expect(result.status).toBe('done');
+    expect(shipping.dispatch).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'ol_order_1', parcel: { weightGrams: 500 } }));
+  });
+
+  it('should buy nothing when routing picks another carrier', async () => {
+    const { executor, shipping } = build({ processorConnectionId: 'carrier-2' });
+    expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-other-carrier' });
+    expect(shipping.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('should refuse rather than guess when an item has no weight', async () => {
+    const { executor, shipping } = build({}, null);
+    expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-no-weight' });
+    expect(shipping.dispatch).not.toHaveBeenCalled();
   });
 });
 
@@ -554,7 +673,9 @@ describe('AutomationActionExecutorRegistry', () => {
   const registry = new AutomationActionExecutorRegistry(
     new RelayStatusToSourceExecutorService(stubResolver({})),
     new SendEmailExecutorService(stubResolver({})),
-    new UnavailableActionExecutorService(),
+    new HoldExecutorService(stubResolver({})),
+    new IssueSalesDocumentExecutorService(stubResolver({})),
+    new DispatchShipmentExecutorService(stubResolver({})),
   );
 
   it('should cover every declared action', () => {

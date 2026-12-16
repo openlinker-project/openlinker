@@ -100,6 +100,31 @@ export const AutomationStepReasonCodeValues = [
   // #4472: no mailbox for the order's connection / the rule chose not to send.
   'email-no-mailbox',
   'email-mailbox-off',
+  // #4472: hold, sales-document and label steps.
+  'hold-not-for-return',
+  'hold-unavailable',
+  'hold-none-open',
+  'hold-other-reason',
+  'hold-resume-failed',
+  'hold-already-open',
+  'hold-placed-by-person',
+  'hold-failed',
+  'document-not-for-return',
+  'document-unavailable',
+  'document-order-missing',
+  'document-already-issued',
+  'document-not-routed',
+  'document-blocked',
+  'document-indeterminate',
+  'document-failed',
+  'shipment-not-for-return',
+  'shipment-unavailable',
+  'shipment-order-missing',
+  'shipment-marketplace-ships',
+  'shipment-other-carrier',
+  'shipment-no-weight',
+  'shipment-no-address',
+  'shipment-failed',
 ] as const;
 export type AutomationStepReasonCode = (typeof AutomationStepReasonCodeValues)[number];
 

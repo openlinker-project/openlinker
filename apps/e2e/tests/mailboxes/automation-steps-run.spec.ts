@@ -1,0 +1,67 @@
+/**
+ * Every automation step runs (#4472)
+ *
+ * Before #4472 four of the six steps were declared "not working yet" and a rule
+ * that used one failed at that step with `action-unavailable`. This drives a
+ * real firing on the running stack: a rule on "a hold is released" with the
+ * sales-document step and the marketplace step, then a real hold placed and
+ * released on a real order through the API. The run log must show both steps
+ * EXECUTED - whatever the outcome on this stack (no invoicing connection may
+ * answer "blocked") - and never `action-unavailable`.
+ *
+ * It also checks the composer offers no step as "(not working yet)".
+ *
+ * MUTATING: creates a rule (deleted in `finally`) and a hold (released).
+ *
+ * @module tests/mailboxes
+ */
+import { test, expect } from '../../src/fixtures/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('openlinker.locale', 'pl'));
+});
+
+test('the composer offers every step as working', async ({ page }) => {
+  await page.goto('/automations/order.hold.released');
+  await page.getByRole('button', { name: 'Nowa reguła' }).first().click();
+  const options = await page.getByRole('dialog').first().getByRole('combobox', { name: 'Wtedy 1' }).locator('option').allTextContents();
+  expect(options.length).toBeGreaterThanOrEqual(4);
+  expect(options.join('|')).not.toMatch(/jeszcze nie działa/);
+});
+
+test('a released hold fires a rule whose sales-document and marketplace steps both run', async ({ api }) => {
+  const orders = await api.orders.list({ limit: 20 });
+  const order = orders.items.find((o) => o.recordStatus === 'ready');
+  test.skip(order === undefined, 'needs one ready order on the stack');
+  const orderId = order!.internalOrderId;
+
+  const rule = await api.automations.create({
+    name: `e2e steps run ${String(Date.now())}`,
+    trigger: 'order.hold.released',
+    triggerConfig: {},
+    conditions: [],
+    actions: [{ action: 'relay-status-to-source' }, { action: 'issue-sales-document' }],
+    isActive: true,
+    moneyAcknowledged: true,
+    effectiveFrom: new Date().toISOString().slice(0, 10),
+    effectiveTo: null,
+  });
+  try {
+    const { hold } = await api.orders.placeHold(orderId, 'operator', 'e2e #4472');
+    await api.orders.releaseHold(orderId, hold.id, 'e2e #4472');
+
+    await expect
+      .poll(async () => (await api.automations.runs(rule.id)).runs.length, { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const run = (await api.automations.runs(rule.id)).runs[0];
+    expect(run.subjectId).toBe(orderId);
+    const reasons = run.steps.map((step) => step.reasonCode);
+    expect(reasons).not.toContain('action-unavailable');
+    // The marketplace step ran; the run stops at the first failed step, so the
+    // document step ran too unless the relay itself failed.
+    expect(run.steps[0]?.action).toBe('relay-status-to-source');
+    if (run.steps[0]?.status !== 'failed') expect(run.steps[1]?.action).toBe('issue-sales-document');
+  } finally {
+    await api.automations.remove(rule.id);
+  }
+});

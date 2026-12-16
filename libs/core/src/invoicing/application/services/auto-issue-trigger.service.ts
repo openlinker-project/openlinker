@@ -213,7 +213,6 @@ import type {
 import type { IAutoIssueTriggerService } from './auto-issue-trigger.service.interface';
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import type {
-  AutoIssueBatchRunScope,
   AutoIssueOptions,
   InvoiceTriggerModel,
   TriggerGateOutcome,
@@ -530,7 +529,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     bundleDocument?: BundleDocumentPresentation,
     options?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
-    const batchRun = options?.batchRun;
+    const issueOptions = options;
     // D8: only ACTIVE connections receive issuance jobs. The scheduler's
     // `status: 'active'` filter already excludes disabled/error/needs_reauth
     // connections. #2156: a candidate needs EITHER capability, not just
@@ -641,7 +640,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           taxRateEra,
           buyerTaxId,
           bundleDocument,
-          batchRun,
+          issueOptions,
         );
     }
   }
@@ -981,7 +980,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     taxRateEra?: string | null,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     const connection = connections.find((candidate) => candidate.id === decision.connectionId);
     if (
@@ -1017,7 +1016,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         decision.ruleId,
         buyerTaxId,
         bundleDocument,
-        batchRun,
+        issueOptions,
       );
     }
     if (decision.documentKind === 'fiscal-receipt') {
@@ -1031,7 +1030,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         decision.ruleId,
         buyerTaxId,
         bundleDocument,
-        batchRun,
+        issueOptions,
       );
     }
 
@@ -1077,7 +1076,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     const { supported, acceptsZeroValueLine } = await this.connectionSupportsInvoiceDocumentType(
       connection.id,
@@ -1173,7 +1172,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         order,
         triggerModel,
         connection.id,
-        isInBatchRun(batchRun, connection.id, 'invoice'),
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'invoice'),
+        issueOptions?.explicit === true,
       );
       if (gate.kind === 'waiting') {
         return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
@@ -1287,7 +1287,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
     buyerTaxId?: string | null,
     bundleDocument?: BundleDocumentPresentation,
-    batchRun?: AutoIssueBatchRunScope,
+    issueOptions?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
       // #3582: the receipt's own model, so a connection may batch invoices and
@@ -1347,7 +1347,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         order,
         triggerModel,
         connection.id,
-        isInBatchRun(batchRun, connection.id, 'fiscal-receipt'),
+        isInBatchRun(issueOptions?.batchRun, connection.id, 'fiscal-receipt'),
+        issueOptions?.explicit === true,
       );
       if (gate.kind === 'waiting') {
         return matchedRuleId !== undefined ? { kind: 'none', matchedRuleId } : { kind: 'none' };
@@ -1552,7 +1553,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     triggerModel: InvoiceTriggerModel,
     connectionId: string,
     inBatchRun = false,
+    explicit = false,
   ): TriggerGateOutcome {
+    // #4472: an automation step is the instruction to issue now, whatever the trigger model says.
+    if (explicit) return { kind: 'proceed' };
     switch (triggerModel) {
       case 'auto-on-paid': {
         // D3 level-evaluated: qualifies iff the order is currently paid. An unpaid
