@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { waitFor, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../test/test-utils';
+import { useCustomerRowsQuery } from '../../features/customers/hooks/use-customers-query';
+import { useListingRowsQuery } from '../../features/listings/hooks/use-listings-query';
 import { useOrderRowsQuery, useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import { NAV_COUNT_RESYNC_MIN_AGE_MS, useNavCounts, type NavCounts } from './use-nav-counts';
 
@@ -13,13 +15,30 @@ function Probe({ onCounts }: { onCounts: (counts: NavCounts) => void }): null {
 
 function OrdersListRead({
   offset = 0,
+  search,
   onSettled,
 }: {
   offset?: number;
+  search?: string;
   onSettled?: () => void;
 }): null {
-  const rows = useOrderRowsQuery({ sort: 'placedAt', dir: 'desc' }, { limit: 50, offset });
+  const rows = useOrderRowsQuery({ sort: 'placedAt', dir: 'desc', search }, { limit: 50, offset });
   if (rows.isSuccess) onSettled?.();
+  return null;
+}
+
+// The filters each list page builds on an unfiltered landing, so the resync
+// is pinned to the key shape the page really reads.
+function CustomersListRead(): null {
+  useCustomerRowsQuery({ search: undefined, lastSourceConnectionId: undefined }, { limit: 50, offset: 0 });
+  return null;
+}
+
+function ListingsListRead(): null {
+  useListingRowsQuery(
+    { search: undefined, connectionId: undefined, lifecycle: 'Active', includeLifecycleCounts: true },
+    { limit: 50, offset: 0 },
+  );
   return null;
 }
 
@@ -178,18 +197,22 @@ describe('useNavCounts', () => {
     expect(ordersList).toHaveBeenCalledWith(undefined, { limit: 1 });
   });
 
-  it('shows the new orders total once the orders list loads after an import', async () => {
+  it.each([
+    { resource: 'orders', list: <OrdersListRead /> },
+    { resource: 'customers', list: <CustomersListRead /> },
+    { resource: 'listings', list: <ListingsListRead /> },
+  ] as const)('shows the new $resource total once its list loads after an import', async ({ resource, list }) => {
     const now = vi.spyOn(Date, 'now');
     const start = Date.UTC(2026, 11, 14, 16, 0, 0);
     now.mockReturnValue(start);
 
     const snapshots: NavCounts[] = [];
-    const ordersList = vi
+    const probeList = vi
       .fn()
       .mockResolvedValueOnce({ items: [], total: 0, limit: 1, offset: 0 })
       .mockResolvedValue({ items: [], total: 71, limit: 1, offset: 0 });
     const listRows = vi.fn().mockResolvedValue({ items: [], limit: 50, offset: 0 });
-    const apiClient = createMockApiClient({ orders: { list: ordersList, listRows } });
+    const apiClient = createMockApiClient({ [resource]: { list: probeList, listRows } });
     const onCounts = (c: NavCounts): void => {
       snapshots.push(c);
     };
@@ -198,15 +221,15 @@ describe('useNavCounts', () => {
       <SidebarWithList list={null} onCounts={onCounts} />,
       { apiClient }
     );
-    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(0));
+    await waitFor(() => expect(snapshots[snapshots.length - 1][resource]).toBe(0));
 
     now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
-    rerender(<SidebarWithList list={<OrdersListRead />} onCounts={onCounts} />);
+    rerender(<SidebarWithList list={list} onCounts={onCounts} />);
 
     await waitFor(() => expect(listRows).toHaveBeenCalled());
-    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(71));
-    expect(ordersList).toHaveBeenCalledTimes(2);
-    expect(ordersList).toHaveBeenLastCalledWith(undefined, { limit: 1 });
+    await waitFor(() => expect(snapshots[snapshots.length - 1][resource]).toBe(71));
+    expect(probeList).toHaveBeenCalledTimes(2);
+    expect(probeList).toHaveBeenLastCalledWith(undefined, { limit: 1 });
   });
 
   it('does not refetch a probe that is younger than the resync floor', async () => {
@@ -224,9 +247,49 @@ describe('useNavCounts', () => {
     );
     await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(3));
 
-    rerender(<SidebarWithList list={<OrdersListRead />} onCounts={onCounts} />);
-    await waitFor(() => expect(listRows).toHaveBeenCalled());
+    const onSettled = vi.fn();
+    rerender(
+      <SidebarWithList list={<OrdersListRead onSettled={onSettled} />} onCounts={onCounts} />
+    );
+    // Wait for the rows to SUCCEED: the subscriber only reacts to a success,
+    // so asserting before it would pass with the floor removed.
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
+    expect(ordersList).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch the probe when a filtered orders list loads', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const start = Date.UTC(2026, 11, 14, 16, 0, 0);
+    now.mockReturnValue(start);
+
+    const snapshots: NavCounts[] = [];
+    const ordersList = vi.fn().mockResolvedValue({ items: [], total: 120, limit: 1, offset: 0 });
+    const listRows = vi.fn().mockResolvedValue({ items: [], limit: 50, offset: 0 });
+    const apiClient = createMockApiClient({ orders: { list: ordersList, listRows } });
+    const onCounts = (c: NavCounts): void => {
+      snapshots.push(c);
+    };
+    const onSettled = vi.fn();
+
+    const { rerender } = renderWithProviders(
+      <SidebarWithList list={null} onCounts={onCounts} />,
+      { apiClient }
+    );
+    await waitFor(() => expect(snapshots[snapshots.length - 1].orders).toBe(120));
+
+    // A search cannot change the unfiltered total, so typing must not re-run it.
+    now.mockReturnValue(start + NAV_COUNT_RESYNC_MIN_AGE_MS + 60_000);
+    rerender(
+      <SidebarWithList
+        list={<OrdersListRead search="kowalski" onSettled={onSettled} />}
+        onCounts={onCounts}
+      />
+    );
+
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(ordersList).toHaveBeenCalledTimes(1);
   });
 
