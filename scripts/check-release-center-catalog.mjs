@@ -335,6 +335,10 @@ function selfCheck() {
     [{ ...base, strict: true, entries: [{ ...base.entries[0], introducedIn: '0.21.0' }] }, 1],
     [{ ...base, entries: [{ ...base.entries[0], introducedIn: '0.22.0' }] }, 1],
     [{ ...base, routes: new Set() }, 1],
+    // '' is the index route: accepted when declared, refused when not, and a missing route still fails.
+    [{ ...base, routes: new Set(['']), entries: [{ ...base.entries[0], routePattern: '' }] }, 0],
+    [{ ...base, entries: [{ ...base.entries[0], routePattern: '' }] }, 1],
+    [{ ...base, routes: new Set(['']), entries: [{ ...base.entries[0], routePattern: undefined }] }, 1],
     [{ ...base, tourTargets: new Set() }, 1],
     [{ ...base, highlights: { map: {}, from: '0.20' } }, 1],
     [{ ...base, highlights: { map: { '0.20': ['deadbee'] }, from: '0.20' } }, 1],
