@@ -1176,6 +1176,7 @@ function ProductsListPageBody({ scope }: { scope: ProductsListScope }): ReactEle
                     <span data-testid={`stock-list-cell-${product.sku ?? product.id}`}>
                       <ProductStockNumber
                         quantity={product.availableToPromise ?? product.totalAvailable ?? 0}
+                        basis={product.availableToPromise !== undefined ? 'toSell' : 'onHand'}
                         master={product.availableToPromise !== undefined ? product.totalAvailable : undefined}
                         reserved={product.availableToPromise === undefined ? product.totalReserved : undefined}
                       />

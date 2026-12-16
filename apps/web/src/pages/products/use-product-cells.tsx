@@ -185,7 +185,7 @@ export function useProductCells() {
               </span>
             ) : (
               // #4526 - the master's own count is folded into the number's one hover card.
-              <ProductStockNumber quantity={product.availableToPromise} master={product.totalAvailable} />
+              <ProductStockNumber quantity={product.availableToPromise} basis="toSell" master={product.totalAvailable} />
             )}
             {!product.bundle ? null : atpStatus === 'unknown' ? (
               <StatusBadge tone="neutral" withDot compact>

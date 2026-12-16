@@ -580,7 +580,7 @@
       "legendLow": "żółty: zostało tyle co próg albo mniej",
       "legendOk": "neutralny: jest towar",
       "legendZero": "czerwony: brak",
-      "masterNote": "Na stanie to tyle, ile zostaje po odjęciu rezerwacji i zapasu bezpieczeństwa.",
+      "masterNote": "Do sprzedaży to tyle, ile zostaje po odjęciu rezerwacji i zapasu bezpieczeństwa.",
       "masterTitle": "W systemie głównym",
       "notKnown": "Nieznany",
       "notKnownTitle": "OpenLinker nie zna tej wartości. To nie jest zero.",
@@ -588,6 +588,7 @@
       "onHand": "Na stanie",
       "reservedLabel": "Zarezerwowane",
       "threshold": "Próg niskiego stanu",
+      "toSell": "Do sprzedaży",
       "units": "{n} szt."
     },
     "syncNow": {

@@ -38,12 +38,23 @@ const LEGEND_SAMPLES: Record<StockTone, number> = {
 
 export interface ProductStockNumberProps {
   readonly quantity: number;
+  /**
+   * What `quantity` counts. `toSell` is available-to-promise (after reservations
+   * and the safety buffer); `onHand` is the physical count, which is what "On
+   * hand" means everywhere else (`inventory.json`).
+   */
+  readonly basis?: 'toSell' | 'onHand';
   /** The master system's own count, shown only when it differs from `quantity`. */
   readonly master?: number;
   readonly reserved?: number;
 }
 
-export function ProductStockNumber({ quantity, master, reserved }: ProductStockNumberProps): ReactElement {
+export function ProductStockNumber({
+  quantity,
+  basis = 'onHand',
+  master,
+  reserved,
+}: ProductStockNumberProps): ReactElement {
   const copy = useMessages('products').productsListPage.stock;
   const format = useFormat();
   const status = deriveStockStatus(quantity);
@@ -76,7 +87,7 @@ export function ProductStockNumber({ quantity, master, reserved }: ProductStockN
     >
       <div className="products-stock-pop">
         <div className="products-stock-pop__row">
-          <span>{copy.onHand}</span>
+          <span>{basis === 'toSell' ? copy.toSell : copy.onHand}</span>
           <strong>{units(quantity)}</strong>
         </div>
         {master !== undefined && master !== quantity ? (

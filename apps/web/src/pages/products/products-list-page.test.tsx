@@ -929,7 +929,10 @@ describe('ProductsListPage', () => {
     await user.hover(within(cell).getByRole('button', { name: '3 pcs, Low stock' }));
     const panel = await screen.findByRole('region', { name: '3 pcs, Low stock' });
     expect(within(panel).getByText('In the master system').nextSibling).toHaveTextContent('40 pcs');
-    expect(panel).toHaveTextContent('On hand is what is left after reservations and the safety buffer.');
+    // Available-to-promise is "To sell"; "On hand" keeps its physical-count meaning.
+    expect(within(panel).getByText('To sell').nextSibling).toHaveTextContent('3 pcs');
+    expect(within(panel).queryByText('On hand')).toBeNull();
+    expect(panel).toHaveTextContent('To sell is what is left after reservations and the safety buffer.');
     expect(within(panel).getByText('yellow: at the threshold or below').closest('li')).toHaveAttribute('data-current', 'true');
   });
 

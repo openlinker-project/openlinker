@@ -538,7 +538,7 @@
       "legendLow": "yellow: at the threshold or below",
       "legendOk": "neutral: in stock",
       "legendZero": "red: none left",
-      "masterNote": "On hand is what is left after reservations and the safety buffer.",
+      "masterNote": "To sell is what is left after reservations and the safety buffer.",
       "masterTitle": "In the master system",
       "notKnown": "Not known",
       "notKnownTitle": "OpenLinker doesn't know. Not zero.",
@@ -546,6 +546,7 @@
       "onHand": "On hand",
       "reservedLabel": "Reserved",
       "threshold": "Low-stock threshold",
+      "toSell": "To sell",
       "units": "{n} pcs"
     },
     "syncNow": {
