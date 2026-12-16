@@ -533,10 +533,17 @@
   font-weight: 600;
 }
 .handover-manifest__col-waybill {
-  width: 17rem;
+  width: 15rem;
 }
 .handover-manifest__col-age {
-  width: 5rem;
+  width: 4.5rem;
+}
+/* A locker parcel's number is 24 digits, and the courier reads all of them. */
+.handover-manifest__table--locker .handover-manifest__col-waybill {
+  width: 17.5rem;
+}
+.handover-manifest__table--locker .handover-manifest__code {
+  font-size: 12.5px;
 }
 .handover-manifest__col-num {
   width: 5.5rem;
@@ -560,7 +567,12 @@
   min-width: 0;
 }
 .handover-manifest__ref {
-  flex: none;
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--text-primary);
   text-decoration: none;
@@ -735,8 +747,8 @@
   .handover-manifest__table tbody tr,
   .handover-manifest__table tfoot tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'order weight' 'waybill age' 'cod print';
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'order order weight' 'order order age' 'waybill waybill print' 'cod cod cod';
     align-items: center;
     gap: 4px 8px;
     height: auto;
@@ -747,7 +759,7 @@
     padding: 12px 16px 4px;
   }
   .handover-manifest__table tfoot tr {
-    grid-template-areas: 'label weight' 'label cod';
+    grid-template-areas: 'label label weight' 'label label cod';
   }
   .handover-manifest__table td,
   .handover-manifest__table th,

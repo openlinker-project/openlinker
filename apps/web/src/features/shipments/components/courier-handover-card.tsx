@@ -479,7 +479,7 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
             <span className="handover-manifest__line1">
               {s.orderId ? (
                 <Link to={`/orders/${s.orderId}`} className="handover-manifest__ref" title={order ?? undefined}>
-                  {order ? formatOrderRef(order) : t.orderLink}
+                  {formatOrderRef(order ?? s.orderId)}
                 </Link>
               ) : null}
               {who ? <span className="handover-manifest__who">{who}</span> : null}
@@ -573,7 +573,11 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
 
   const groups = props.groups;
   return (
-    <table className="handover-manifest__table">
+    <table
+      className={
+        props.locker ? 'handover-manifest__table handover-manifest__table--locker' : 'handover-manifest__table'
+      }
+    >
       <thead>
         <tr>
           <th scope="col">{t.order}</th>

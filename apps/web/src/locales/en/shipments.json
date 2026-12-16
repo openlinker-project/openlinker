@@ -111,7 +111,6 @@
       "noWeight": "no weight",
       "oldest": "Oldest waits {n} days",
       "order": "Order",
-      "orderLink": "order",
       "parcels": {
         "one": "{n} parcel",
         "other": "{n} parcels"
