@@ -145,8 +145,12 @@ describe('OrderPeekDetail', () => {
     expect(within(row).getByText('Not in catalogue')).toBeInTheDocument();
     expect(within(row).queryByText('Not linked to a catalogue product yet')).toBeNull();
     expect(within(row).queryByRole('button')).toBeNull();
-    expect(container.querySelector('img')).toBeNull();
-    expect(within(row).getByText('A')).toBeInTheDocument();
+    // The channel's own image, never the catalogue proxy for a synthetic id.
+    const imgs = Array.from(container.querySelectorAll('img'));
+    expect(imgs.map((img) => img.getAttribute('src'))).toEqual([
+      'https://a.allegroimg.com/original/pot.jpg',
+    ]);
+    expect(imgs.some((img) => img.getAttribute('src')?.includes('/products/'))).toBe(false);
 
     await userEvent.click(screen.getByText('Ceramic pot'));
     expect(onOpenProduct).not.toHaveBeenCalled();

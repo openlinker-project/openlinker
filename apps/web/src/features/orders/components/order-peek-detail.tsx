@@ -101,7 +101,7 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
                 name={name}
                 size="sm"
               />
-            ) : item.imageUrl && !unmatched ? (
+            ) : item.imageUrl ? (
               <ProductThumbnail name={name} src={item.imageUrl} size="sm" />
             ) : (
               <span className="peek-panel__thumb" aria-hidden="true">
@@ -118,6 +118,8 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct }: OrderPeekD
                   <StatusBadge tone="neutral" compact>
                     {notInCatalogue.label}
                   </StatusBadge>
+                  {/* `title` is hover-only; keyboard and screen-reader users get the hint here. */}
+                  <span className="sr-only">{notInCatalogue.hint}</span>
                 </span>
               ) : item.productId ? null : (
                 <span className="peek-panel__item-unmapped">{COPY.itemUnmapped}</span>
