@@ -4,6 +4,7 @@ import type {
   OrderHealthSummaryFilters,
   OrderPipelineSummaryFilters,
 } from './orders.types';
+import { hasNoFilter, isFirstPage } from '../../../shared/api/list-load';
 
 export const ordersQueryKeys = {
   all: ['orders'] as const,
@@ -82,4 +83,20 @@ export function orderMembershipFilters(filters?: OrderFilters): Omit<OrderFilter
   delete (membership as Partial<OrderFilters>).sort;
   delete (membership as Partial<OrderFilters>).dir;
   return membership;
+}
+
+/**
+ * True for a read the orders list makes when it opens unfiltered: the first
+ * page of `rows`, or the `count`, with no membership filter (#4577).
+ *
+ * The sidebar badge resyncs its probe on this. A later page, a filtered or
+ * searched read, and a scoped `list` lookup cannot change the unfiltered
+ * total, so they are left out. Lives beside the factory so the key layout is
+ * read in one place.
+ */
+export function isUnfilteredOrdersListLoad(queryKey: readonly unknown[]): boolean {
+  const [resource, read, filters, pagination] = queryKey;
+  if (resource !== ordersQueryKeys.all[0]) return false;
+  if (read !== 'rows' && read !== 'count') return false;
+  return isFirstPage(pagination) && hasNoFilter(filters, ['sort', 'dir']);
 }
