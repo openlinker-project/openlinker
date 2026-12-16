@@ -35,6 +35,7 @@ interface HandoverRepo {
     shipmentIds: string[];
     createdByUserId: string | null;
     createdAt: Date;
+    source?: 'operator' | 'carrier';
   }): Promise<string[]>;
   saveProtocol(id: string, document: LabelDocument): Promise<void>;
   recordProtocolIssue(id: string, issue: 'later' | 'failed', message: string): Promise<void>;
@@ -80,6 +81,21 @@ describe('Courier handover claim (#831)', () => {
 
     expect(second).toEqual([]);
     expect(await repo.findById('ol_courierhandover_b')).toBeNull();
+  });
+
+  it('should keep who said the parcels left: the operator by default, or the carrier', async () => {
+    await create('ol_courierhandover_a', ['s1']);
+    await repo.createWithClaims({
+      id: 'ol_courierhandover_b',
+      connectionId: CONNECTION_ID,
+      shipmentIds: ['s2'],
+      createdByUserId: null,
+      createdAt: new Date(),
+      source: 'carrier',
+    });
+
+    expect((await repo.findById('ol_courierhandover_a'))?.source).toBe('operator');
+    expect((await repo.findById('ol_courierhandover_b'))?.source).toBe('carrier');
   });
 
   it('should list only parcels still waiting for the courier', async () => {

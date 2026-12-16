@@ -7,6 +7,7 @@
  *
  * @module libs/core/src/shipping/application/interfaces
  */
+import type { Shipment } from '../../domain/entities/shipment.entity';
 import type { CourierHandover } from '../../domain/entities/courier-handover.entity';
 import type { HandoverParcel, HandoverShipmentResult } from '../../domain/types/courier-handover.types';
 import type { LabelDocument } from '../../domain/types/label-document.types';
@@ -33,6 +34,13 @@ export interface ListedCourierHandover {
 
 export interface ICourierHandoverService {
   handOver(input: CourierHandoverInput): Promise<CourierHandoverResult>;
+  /**
+   * The carrier reported that it has the parcel (a locker drop-off, a courier
+   * scan): record that as a handover of its own, with no protocol and no
+   * notice (the status sync tells the channels). True when this call recorded
+   * it; false when the parcel was already handed over or is not on the desk.
+   */
+  recordCarrierPickup(shipment: Shipment, at: Date): Promise<boolean>;
   /** Newest first, `since` inclusive, `until` exclusive. */
   listHandovers(connectionId: string, since: Date, until?: Date): Promise<ListedCourierHandover[]>;
   /** Throws `CourierHandoverProtocolNotFoundException` when there is none. */

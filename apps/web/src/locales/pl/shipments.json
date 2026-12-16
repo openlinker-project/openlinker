@@ -336,6 +336,7 @@
     },
     "title": "Odbiór kuriera",
     "today": {
+      "byCarrier": "Potwierdził przewoźnik",
       "carrierNoProtocol": "Ten przewoźnik nie wydaje protokołu",
       "checkAgain": "Sprawdź ponownie",
       "empty": {

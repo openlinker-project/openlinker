@@ -7,7 +7,11 @@
  *
  * @module libs/core/src/shipping/domain/ports
  */
-import type { CourierHandover, HandoverProtocolIssue } from '../entities/courier-handover.entity';
+import type {
+  CourierHandover,
+  HandoverProtocolIssue,
+  HandoverSource,
+} from '../entities/courier-handover.entity';
 import type { LabelDocument } from '../types/label-document.types';
 
 export interface CreateCourierHandoverInput {
@@ -16,6 +20,8 @@ export interface CreateCourierHandoverInput {
   shipmentIds: readonly string[];
   createdByUserId: string | null;
   createdAt: Date;
+  /** Defaults to `operator`. */
+  source?: HandoverSource;
 }
 
 export interface CourierHandoverRepositoryPort {

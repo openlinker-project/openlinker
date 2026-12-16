@@ -3,7 +3,8 @@
  *
  * A handover of a batch of parcels from one carrier account, with the signed
  * protocol stored as bytes (`protocolBody`, null for a carrier that issues
- * none). The shipment-keyed claim table makes a parcel handed over at most once.
+ * none). `source` says whether the operator handed the parcels over or the
+ * carrier reported the pickup itself. The shipment-keyed claim table makes a parcel handed over at most once.
  * No FK to `shipments`: a reference by value.
  *
  * @module apps/api/src/migrations
@@ -23,6 +24,7 @@ export class CreateCourierHandovers1966935180000 implements MigrationInterface {
         "protocolIssue" varchar(16),
         "protocolIssueMessage" text,
         "createdByUserId" uuid,
+        "source" varchar(16) NOT NULL DEFAULT 'operator',
         "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL,
         CONSTRAINT "PK_courier_handovers" PRIMARY KEY ("id")
       )

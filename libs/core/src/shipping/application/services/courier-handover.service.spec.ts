@@ -95,6 +95,7 @@ class InMemoryHandovers implements CourierHandoverRepositoryPort {
         row.createdAt,
         row.issue,
         row.message,
+        row.source ?? 'operator',
       ),
     );
   }
@@ -294,6 +295,34 @@ describe('CourierHandoverService', () => {
 
       expect(listed.handover.shipmentIds).toEqual(['s1']);
       expect(listed.parcels).toEqual([]);
+    });
+  });
+
+  describe('recordCarrierPickup', () => {
+    it('should record the parcel as handed over by the carrier, with no protocol and no notice', async () => {
+      const at = new Date('2026-12-15T09:12:00Z');
+
+      await expect(service.recordCarrierPickup(makeShipment('s1'), at)).resolves.toBe(true);
+
+      const [row] = [...handovers.rows.values()];
+      expect(row).toMatchObject({ shipmentIds: ['s1'], createdByUserId: null, createdAt: at, source: 'carrier' });
+      expect(handovers.claims.get('s1')).toBe(row.id);
+      expect(adapter.generateProtocol).not.toHaveBeenCalled();
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('should leave a parcel the operator already handed over alone', async () => {
+      await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: 'u1' });
+
+      await expect(service.recordCarrierPickup(makeShipment('s1'), new Date())).resolves.toBe(false);
+      expect(handovers.rows.size).toBe(1);
+    });
+
+    it('should not record a parcel that is no longer on the desk', async () => {
+      await expect(
+        service.recordCarrierPickup(makeShipment('s1', { status: 'in-transit' }), new Date()),
+      ).resolves.toBe(false);
+      expect(handovers.rows.size).toBe(0);
     });
   });
 });

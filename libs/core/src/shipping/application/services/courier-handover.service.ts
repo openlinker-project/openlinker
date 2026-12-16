@@ -137,6 +137,26 @@ export class CourierHandoverService implements ICourierHandoverService {
     };
   }
 
+  async recordCarrierPickup(shipment: Shipment, at: Date): Promise<boolean> {
+    if (
+      shipment.direction !== 'outbound' ||
+      shipment.providerShipmentId === null ||
+      shipment.supersededAt !== null ||
+      !ELIGIBLE_STATUSES.has(shipment.status)
+    ) {
+      return false;
+    }
+    const claimed = await this.handovers.createWithClaims({
+      id: formatInternalId('CourierHandover'),
+      connectionId: shipment.connectionId,
+      shipmentIds: [shipment.id],
+      createdByUserId: null,
+      createdAt: at,
+      source: 'carrier',
+    });
+    return claimed.length > 0;
+  }
+
   async listHandovers(connectionId: string, since: Date, until?: Date): Promise<ListedCourierHandover[]> {
     const handovers = await this.handovers.findByConnection(connectionId, since, until);
     const ids = [...new Set(handovers.flatMap((handover) => handover.shipmentIds))];

@@ -260,6 +260,9 @@ export class AllegroDeliveryShippingAdapter
     // joint atomicity, so either may show up alone on intermediate polls.
     return {
       status: mapShipmentStateToStatus(resource),
+      // The resource has no carrier scan: its `dispatched` means a waybill
+      // exists, not that a courier has the parcel (#831).
+      scanned: false,
       providerStatus: describeShipmentState(resource),
       trackingNumber: extractCarrierWaybill(resource),
       carrier: extractCarrierId(resource),

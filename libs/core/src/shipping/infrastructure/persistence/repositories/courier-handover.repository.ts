@@ -43,6 +43,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
         protocolBody: null,
         createdByUserId: input.createdByUserId,
         createdAt: input.createdAt,
+        source: input.source ?? 'operator',
       });
       const rows: Array<{ shipmentId: string }> = await manager.query(
         `INSERT INTO "courier_handover_shipments" ("shipmentId", "handoverId")
@@ -77,7 +78,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
   async findById(handoverId: string): Promise<CourierHandover | null> {
     const row = await this.handovers.findOne({
       where: { id: handoverId },
-      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt'],
+      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt', 'source'],
     });
     if (!row) return null;
     const [handover] = await this.toDomain([row]);
@@ -99,7 +100,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
         connectionId,
         createdAt: until ? And(MoreThanOrEqual(since), LessThan(until)) : MoreThanOrEqual(since),
       },
-      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt'],
+      select: ['id', 'connectionId', 'protocolContentType', 'protocolIssue', 'protocolIssueMessage', 'createdByUserId', 'createdAt', 'source'],
       order: { createdAt: 'DESC' },
     });
     return this.toDomain(rows);
@@ -129,6 +130,7 @@ export class CourierHandoverRepository implements CourierHandoverRepositoryPort 
           row.createdAt,
           isHandoverProtocolIssue(row.protocolIssue) ? row.protocolIssue : null,
           row.protocolIssueMessage,
+          row.source === 'carrier' ? 'carrier' : 'operator',
         ),
     );
   }

@@ -114,9 +114,28 @@ function groupByDay(
 const parcelCount = (handovers: readonly CourierHandover[]): number =>
   handovers.reduce((sum, h) => sum + h.shipmentIds.length, 0);
 
-/** The carrier gave no protocol for anything here and never said why: it does not issue them. */
-const issuesNoProtocol = (handovers: readonly CourierHandover[]): boolean =>
-  handovers.every((h) => !h.hasProtocol && h.protocolIssue === null);
+/** The carrier gave no protocol for anything handed over here and never said why: it does not issue them. */
+const issuesNoProtocol = (handovers: readonly CourierHandover[]): boolean => {
+  const atDesk = handovers.filter((h) => h.source !== 'carrier');
+  return atDesk.length > 0 && atDesk.every((h) => !h.hasProtocol && h.protocolIssue === null);
+};
+
+/**
+ * The carrier reports each parcel it collects on its own, so the pickups it
+ * confirmed read as one row of the account rather than one row per parcel.
+ */
+function mergeCarrierPickups(handovers: readonly CourierHandover[]): CourierHandover[] {
+  const byCarrier = handovers.filter((h) => h.source === 'carrier');
+  if (byCarrier.length < 2) return [...handovers];
+  const merged: CourierHandover = {
+    ...byCarrier[0],
+    shipmentIds: byCarrier.flatMap((h) => h.shipmentIds),
+    parcels: byCarrier.flatMap((h) => h.parcels ?? []),
+  };
+  return [merged, ...handovers.filter((h) => h.source !== 'carrier')].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
 
 export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
@@ -146,6 +165,9 @@ export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactE
   const isLoading = all.length === 0 && results.some((r) => r.isLoading);
 
   const action = (h: CourierHandover, carrierIssuesNone: boolean): ReactNode => {
+    if (h.source === 'carrier') {
+      return <span className="muted-text">{today.byCarrier}</span>;
+    }
     if (h.hasProtocol) {
       return (
         <Button tone="ghost" disabled={protocol.isDownloading} onClick={() => void protocol.download(h.id)}>
@@ -187,7 +209,13 @@ export function CourierHandoversToday(props: CourierHandoversTodayProps): ReactE
         <p className="handover-today__summary">
           {interpolate(today.summary[range], {
             parcels: plural(parcelCount(all), today.parcels),
-            handovers: plural(all.length, today.handovers),
+            handovers: plural(
+              days.reduce(
+                (n, d) => n + d.groups.reduce((m, g) => m + mergeCarrierPickups(g.handovers).length, 0),
+                0
+              ),
+              today.handovers
+            ),
           })}
         </p>
       ) : null}
@@ -264,7 +292,7 @@ function HandoverGroupCard(props: {
             <span className="handover-today__account">{connection.name}</span>
           </span>
           <span className="handover-today__tally">
-            {plural(handovers.length, today.handovers)}, {parcels}
+            {plural(mergeCarrierPickups(handovers).length, today.handovers)}, {parcels}
           </span>
         </div>
       )}
@@ -272,7 +300,7 @@ function HandoverGroupCard(props: {
         <div id={bodyId}>
           {noProtocol ? <p className="handover-today__note">{today.carrierNoProtocol}</p> : null}
           <ul className="handover-today__rows">
-            {handovers.map((h) => (
+            {mergeCarrierPickups(handovers).map((h) => (
               <HandoverRow key={h.id} handover={h} action={props.action(h, noProtocol)} />
             ))}
           </ul>

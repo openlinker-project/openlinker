@@ -330,6 +330,7 @@
     },
     "title": "Courier pickup",
     "today": {
+      "byCarrier": "Confirmed by the carrier",
       "carrierNoProtocol": "This carrier issues no protocol",
       "checkAgain": "Check again",
       "empty": {

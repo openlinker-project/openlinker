@@ -35,6 +35,10 @@ export class CourierHandoverOrmEntity {
   @Column({ type: 'uuid', nullable: true })
   createdByUserId!: string | null;
 
+  /** `operator` (handed over at the desk) | `carrier` (the carrier reported the pickup). */
+  @Column({ type: 'varchar', length: 16, default: 'operator' })
+  source!: string;
+
   @Column({ type: 'timestamptz' })
   createdAt!: Date;
 }

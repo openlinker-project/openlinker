@@ -61,6 +61,23 @@ describe('CourierHandoversToday', () => {
     expect(within(inpostGroup).queryByText('no protocol')).not.toBeInTheDocument();
   });
 
+  it('should show the parcels a carrier reported collected as one row, with no protocol to fetch', async () => {
+    const byCarrier = { source: 'carrier' as const, hasProtocol: false, protocolContentType: null };
+    render({
+      'conn-inpost': [
+        handover('a', 'conn-inpost', byCarrier),
+        handover('b', 'conn-inpost', byCarrier),
+        handover('c', 'conn-inpost', byCarrier),
+      ],
+    });
+
+    const group = await screen.findByRole('region', { name: /InPost paczkomaty/ });
+    expect(within(group).getByText('1 handover, 3 parcels')).toBeInTheDocument();
+    expect(within(group).getByText('Confirmed by the carrier')).toBeInTheDocument();
+    expect(within(group).queryByText('This carrier issues no protocol')).not.toBeInTheDocument();
+    expect(within(group).queryByRole('button', { name: 'Download protocol' })).not.toBeInTheDocument();
+  });
+
   it('should offer a check again for a protocol that is not ready yet', async () => {
     render({ 'conn-dhl': [handover('a', 'conn-dhl', { hasProtocol: false, protocolContentType: null, protocolIssue: 'later' })] });
 

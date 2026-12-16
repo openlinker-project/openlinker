@@ -349,6 +349,7 @@ describe('AllegroDeliveryShippingAdapter', () => {
 
       await expect(adapter.getTracking({ providerShipmentId: 'allegro-ship-1' })).resolves.toEqual({
         status: 'dispatched',
+        scanned: false,
         providerStatus: 'waybill-assigned',
         trackingNumber: '6800000001',
         carrier: 'inpost',

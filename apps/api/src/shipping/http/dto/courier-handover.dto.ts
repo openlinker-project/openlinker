@@ -19,7 +19,9 @@ import {
 import {
   HandoverProtocolIssueValues,
   HandoverShipmentOutcomeValues,
+  HandoverSourceValues,
   type HandoverProtocolIssue,
+  type HandoverSource,
   type CourierHandover,
   type CourierHandoverResult,
   type HandoverParcel,
@@ -90,6 +92,12 @@ export class CourierHandoverResponseDto {
   @ApiProperty({ type: String, nullable: true, description: "The carrier's own words when protocolIssue is set." })
   protocolIssueMessage!: string | null;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({
+    enum: HandoverSourceValues,
+    description:
+      'operator = handed over at the desk; carrier = the carrier reported the pickup itself (no protocol, nobody clicked).',
+  })
+  source!: HandoverSource;
   @ApiPropertyOptional({
     type: [HandoverParcelResponseDto],
     description: 'Each parcel with its waybill and order. Present on the list only.',
@@ -106,6 +114,7 @@ export class CourierHandoverResponseDto {
       protocolIssue: handover.protocolIssue,
       protocolIssueMessage: handover.protocolIssueMessage,
       createdAt: handover.createdAt.toISOString(),
+      source: handover.source,
       ...(parcels ? { parcels: parcels.map((parcel) => ({ ...parcel })) } : {}),
     };
   }

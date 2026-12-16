@@ -543,6 +543,11 @@ export interface CourierHandover {
   /** The carrier's own words when `protocolIssue` is set. */
   protocolIssueMessage: string | null;
   createdAt: string;
+  /**
+   * `carrier` when the carrier reported the pickup itself (a locker drop-off,
+   * a courier scan) and nobody clicked; absent reads as `operator`.
+   */
+  source?: 'operator' | 'carrier';
   /** Each parcel with its waybill and order; on `GET /courier-handovers` only. */
   parcels?: HandoverParcel[];
 }

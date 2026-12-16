@@ -228,8 +228,8 @@ export type { DropOffMethodsReader } from './domain/ports/capabilities/drop-off-
 export { dropOffShippingMethodsOf } from './domain/ports/capabilities/drop-off-methods.capability';
 export { InvalidProtocolBatchException } from './domain/exceptions/invalid-protocol-batch.exception';
 export { CourierHandoverProtocolNotFoundException } from './domain/exceptions/courier-handover-protocol-not-found.exception';
-export { CourierHandover, HandoverProtocolIssueValues } from './domain/entities/courier-handover.entity';
-export type { HandoverProtocolIssue } from './domain/entities/courier-handover.entity';
+export { CourierHandover, HandoverProtocolIssueValues, HandoverSourceValues } from './domain/entities/courier-handover.entity';
+export type { HandoverProtocolIssue, HandoverSource } from './domain/entities/courier-handover.entity';
 export { CourierPickup } from './domain/entities/courier-pickup.entity';
 export {
   CourierPickupNotFoundException,
