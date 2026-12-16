@@ -32,14 +32,13 @@ import { ModuleRef } from '@nestjs/core';
 import { Logger } from '@openlinker/shared/logging';
 import { CACHE_PORT_TOKEN, type CachePort } from '@openlinker/shared/cache';
 import { getEnvBoolean } from '@openlinker/shared/config';
+import { htmlToText, sanitizeStoredHtml } from '@openlinker/shared/html';
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
   MarketplaceBuyerEmailTemplateValues,
   buyerEmailChannelKindOf,
   isSingleEmailAddress,
-  readBuyerEmailTemplateSender,
-  readBuyerEmailsDefaultMailbox,
   resolveBuyerEmailMailbox,
   type Connection,
   type ConnectionPort,
@@ -98,7 +97,6 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
     }
 
     const decision = decideBuyerEmail({
-      connectionConfig: connection.config,
       templateKey: input.templateKey,
       buyerAddress: input.recipient,
       channelKind: buyerEmailChannelKindOf(connection.enabledCapabilities),
@@ -153,8 +151,8 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
         to,
         subject: input.subject,
         text: input.text,
+        ...(input.html !== undefined ? { html: input.html } : {}),
         mailboxId: mailbox.mailboxId,
-        ...(decision.replyTo ? { replyTo: decision.replyTo } : {}),
       });
     } catch (error) {
       if (isRecipientRejectedError(error)) {
@@ -212,17 +210,23 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
         message: 'This email is not sent on a marketplace connection.',
       };
     }
-    // Not `readBuyerEmailsConfig`: that reads an opted-out connection as having
-    // no templates, and a test send is what an operator does before opting in.
-    const sender = readBuyerEmailTemplateSender(connection.config, input.templateKey);
-    const mailboxId = readBuyerEmailsDefaultMailbox(connection.config);
-    if (mailboxId === null) {
+    const mailbox = resolveBuyerEmailMailbox({
+      senders: input.senders,
+      connectionId: input.connectionId,
+      connectionConfig: connection.config,
+    });
+    if (mailbox.kind !== 'mailbox') {
       return {
         status: 'refused',
         reason: 'no-mailbox',
-        message: 'This connection has no default mailbox. Set one on the connection page.',
+        message:
+          mailbox.kind === 'off'
+            ? 'This email is switched off for this connection.'
+            : 'This connection has no default mailbox. Set one on the connection page.',
       };
     }
+    const mailboxId = mailbox.mailboxId;
+    const html = input.bodyFormat === 'html' ? sanitizeStoredHtml(input.text) : undefined;
     const mailer = this.resolveMailer();
     if (mailer === null) {
       return { status: 'failed', message: 'No email sender is configured in this process.' };
@@ -231,9 +235,8 @@ export class BuyerEmailNotificationService implements IBuyerEmailNotificationSer
       await mailer.sendEmail({
         to: input.to,
         subject: input.subject,
-        text: input.text,
+        ...(html !== undefined ? { text: htmlToText(html), html } : { text: input.text }),
         mailboxId,
-        ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
       });
       this.logger.log(
         `Buyer email test sent: actor=${input.actorUserId} connection=${input.connectionId} ` +

@@ -99,6 +99,10 @@ export type AutomationEmailRecipient =
  * choose it is a second answer that can disagree with the first), and the relay
  * sends what OL knows rather than an operator-picked status vocabulary.
  */
+/** How a `send-email` body is written (#4472). Absent means plain text. */
+export const AutomationEmailBodyFormatValues = ['text', 'html'] as const;
+export type AutomationEmailBodyFormat = (typeof AutomationEmailBodyFormatValues)[number];
+
 export type AutomationAction =
   | { readonly action: 'issue-sales-document' }
   | {
@@ -128,6 +132,8 @@ export type AutomationAction =
        * uses its default mailbox. Only for the `buyer` recipient.
        */
       readonly senders?: Readonly<Record<string, string>>;
+      /** `'html'`: the body is formatted HTML, sent with a plain-text part. Absent = text. */
+      readonly bodyFormat?: AutomationEmailBodyFormat;
     }
   | { readonly action: 'place-hold'; readonly reason: HoldReason; readonly note: string }
   | {
@@ -183,7 +189,9 @@ export function isAutomationAction(value: unknown): value is AutomationAction {
           (isBuyerEmailTemplate(value.buyerEmailTemplate) &&
             value.recipient.kind === 'buyer')) &&
         (value.senders === undefined ||
-          (isSenders(value.senders) && value.recipient.kind === 'buyer'))
+          (isSenders(value.senders) && value.recipient.kind === 'buyer')) &&
+        (value.bodyFormat === undefined ||
+          (AutomationEmailBodyFormatValues as readonly unknown[]).includes(value.bodyFormat))
       );
     case 'place-hold':
       return isHoldReason(value.reason) && typeof value.note === 'string';

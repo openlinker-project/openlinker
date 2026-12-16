@@ -44,6 +44,7 @@ import {
   renderAutomationTemplate,
   templateUsesMergeField,
 } from '../../../domain/domain-services/render-automation-template';
+import { renderEmailBody } from '../../../domain/domain-services/render-email-body';
 import { availabilityForAction } from '../../../domain/types/automation-action-availability.types';
 import type {
   AutomationActionExecutionInput,
@@ -176,7 +177,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       await mailer.sendEmail({
         to,
         subject: renderAutomationTemplate(subject, context),
-        text: renderAutomationTemplate(body, context),
+        ...renderEmailBody(body, input.action.bodyFormat, context),
         ...(mailboxId ? { mailboxId } : {}),
       });
       return { ...step, status: 'done', detail: `To ${to}` };
@@ -273,7 +274,12 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       subjectRef: input.facts.subjectId,
       recipient: record.buyerEmail,
       subject: renderAutomationTemplate(input.action.subject, context, BUYER_EMAIL_FALLBACK_OVERRIDES),
-      text: renderAutomationTemplate(input.action.body, context, BUYER_EMAIL_FALLBACK_OVERRIDES),
+      ...renderEmailBody(
+        input.action.body,
+        input.action.bodyFormat,
+        context,
+        BUYER_EMAIL_FALLBACK_OVERRIDES
+      ),
       ...(input.action.senders ? { senders: input.action.senders } : {}),
     });
     return this.toStepResult(step, result);

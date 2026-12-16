@@ -6,7 +6,7 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import {
   BuyerEmailTemplateValues,
   type BuyerEmailTemplate,
@@ -38,6 +38,21 @@ export class SendBuyerEmailTestDto {
   @IsNotEmpty()
   @MaxLength(20000)
   body!: string;
+
+  @ApiProperty({ enum: ['text', 'html'], required: false, description: '`html`: the body is formatted (#4472).' })
+  @IsOptional()
+  @IsIn(['text', 'html'])
+  bodyFormat?: 'text' | 'html';
+
+  @ApiProperty({
+    required: false,
+    description: "The editor's senders per connection, saved or not: a mailbox id or 'none' (#4472).",
+    type: 'object',
+    additionalProperties: { type: 'string' },
+  })
+  @IsOptional()
+  @IsObject()
+  senders?: Record<string, string>;
 }
 
 export class SendBuyerEmailTestResponseDto {

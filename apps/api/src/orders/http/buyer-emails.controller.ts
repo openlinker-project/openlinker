@@ -73,6 +73,8 @@ export class BuyerEmailsController {
       to: dto.to.trim(),
       subject: dto.subject,
       text: dto.body,
+      ...(dto.bodyFormat ? { bodyFormat: dto.bodyFormat } : {}),
+      ...(dto.senders ? { senders: dto.senders } : {}),
     });
     if (result.status === 'refused') {
       switch (result.reason) {

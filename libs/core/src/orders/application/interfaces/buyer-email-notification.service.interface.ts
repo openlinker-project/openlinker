@@ -7,7 +7,7 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
-import type { BuyerEmailTemplate } from '@openlinker/core/identifier-mapping';
+import type { BuyerEmailSenders, BuyerEmailTemplate } from '@openlinker/core/identifier-mapping';
 import type { BuyerEmailDelivery } from '../../domain/entities/buyer-email-delivery.entity';
 import type {
   BuyerEmailSuppressionReason,
@@ -28,6 +28,8 @@ export interface SendBuyerEmailInput {
   recipient: string | null | undefined;
   subject: string;
   text: string;
+  /** Formatted twin of `text`, already rendered and sanitized (#4472). Absent = text only. */
+  html?: string;
   /**
    * The rule step's per-connection mailbox picks (#4472). Absent = the
    * connection's default mailbox for every connection.
@@ -67,6 +69,13 @@ export interface SendBuyerEmailTestInput {
   to: string;
   subject: string;
   text: string;
+  /** `'html'`: `text` is formatted HTML; it is sanitized and sent with a plain-text part (#4472). */
+  bodyFormat?: 'text' | 'html';
+  /**
+   * The senders on the editor screen, saved or not (#4472), so the test leaves
+   * from the address the operator sees for this connection. Absent = the default.
+   */
+  senders?: BuyerEmailSenders;
 }
 
 export type SendBuyerEmailTestResult =
