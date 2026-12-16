@@ -17,6 +17,8 @@ import type { Connection } from '../../connections';
 import type { AutomationVocabulary } from '../api/automation.types';
 import { describeActionReason, isActionWorking } from '../lib/action-availability';
 import { emailBodySnippet } from '../lib/email-body';
+import type { EmailChannel } from '../lib/email-channels';
+import { readConnectionMailboxId, useMailboxesQuery } from '../../mailboxes';
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
@@ -25,7 +27,7 @@ import { AutoIcon } from './automation-icons';
 import { AutomationEmailContentDialog, type AutomationEmailContent } from './automation-email-content-dialog';
 import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
-import { AutomationSenderField } from './automation-sender-field';
+import { AutomationEmailChannels } from './automation-email-channels';
 
 const LABEL_CLASH_TRIGGERS: readonly string[] = [
   'order.packed',
@@ -75,6 +77,14 @@ export function AutomationActionRow({
   const copy = messages.composer;
   const works = isActionWorking(vocabulary, draft.action);
   const [contentOpen, setContentOpen] = useState(false);
+  const mailboxes = useMailboxesQuery().data?.mailboxes ?? [];
+  // A rule's own email may go out on every channel that takes orders; marketplaces are not excluded.
+  const channels: EmailChannel[] = orderSources.map((connection) => ({
+    id: connection.id,
+    name: connection.name,
+    marketplace: false,
+    defaultMailboxId: readConnectionMailboxId(connection.config),
+  }));
   // A seeded buyer email keeps its content and channels on its own editor page.
   const seededEmail = draft.action === 'send-email' && draft.buyerEmailTemplate !== '';
   const reason = describeActionReason(vocabulary, draft.action);
@@ -170,7 +180,13 @@ export function AutomationActionRow({
               ) : null}
             </div>
             {draft.recipientKind === 'buyer' && !seededEmail ? (
-              <AutomationSenderField connections={orderSources} value={draft.senders} onChange={onSendersChange} />
+              <AutomationEmailChannels
+                channels={channels}
+                marketplaceCount={0}
+                mailboxes={mailboxes}
+                senders={draft.senders}
+                onSendersChange={onSendersChange}
+              />
             ) : null}
             <div className="auto-mail__summary" data-testid="automation-email-summary">
               <div className="auto-mail__summary-text">

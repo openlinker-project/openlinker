@@ -163,17 +163,6 @@
     "save": "Save the rule",
     "saveFailed": "The rule was not saved. Try again.",
     "saving": "Saving…",
-    "sender": {
-      "addLink": "Add a mailbox in Mailboxes",
-      "addPrompt": "Missing an address?",
-      "aria": "Sender for {name}",
-      "legend": "Sender for each connection",
-      "missingNote": "Orders from {name} will not get this email. Pick a mailbox or set a default on the connection page.",
-      "noDefault": "No default mailbox",
-      "none": "No mailbox (do not send)",
-      "offNote": "Buyers from {name} will not get this email.",
-      "useDefault": "Connection default ({address})"
-    },
     "stepsHint": "Steps run in order. When one fails, the next ones do not run.",
     "subject": "Subject",
     "switchOn": "Switch on after saving",

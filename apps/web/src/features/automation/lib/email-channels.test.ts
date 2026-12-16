@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, countOutcomes, outcomeOf, withSender } from './buyer-email-channels';
+import { channelsFor, countOutcomes, outcomeOf, withSender } from './email-channels';
 
 const boxes = [
   { id: 'mb-shop', fromAddress: 'kontakt@shop.pl', fromName: 'Shop' },
@@ -32,11 +32,11 @@ describe('outcomeOf', () => {
 
 describe('channelsFor', () => {
   it('should leave marketplaces out of the order confirmation', () => {
-    expect(channelsFor([shop, erli], 'order-confirmed')).toEqual({ listed: [shop], marketplaceCount: 1 });
+    expect(channelsFor([shop, erli], false)).toEqual({ listed: [shop], marketplaceCount: 1 });
   });
 
   it('should list every channel for a template a marketplace may send', () => {
-    expect(channelsFor([shop, erli], 'shipped').listed).toHaveLength(2);
+    expect(channelsFor([shop, erli], true).listed).toHaveLength(2);
   });
 });
 

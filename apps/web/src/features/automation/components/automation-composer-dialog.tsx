@@ -122,7 +122,7 @@ export function seedActions(
   return [
     first === undefined
       ? draft
-      : ({ ...draft, action: first, recipientKind: 'address' } as AutomationActionDraft),
+      : ({ ...draft, action: first } as AutomationActionDraft),
   ];
 }
 

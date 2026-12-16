@@ -201,3 +201,5 @@ export {
   renderEmailPreview,
   textToEditorHtml,
 } from './lib/email-body';
+export * from './lib/email-channels';
+export { AutomationEmailChannels } from './components/automation-email-channels';

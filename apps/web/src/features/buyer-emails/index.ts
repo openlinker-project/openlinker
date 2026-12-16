@@ -30,8 +30,7 @@ export {
   BuyerEmailSaveError,
   type SaveBuyerEmailTemplateInput,
 } from './hooks/use-save-buyer-email-template-mutation';
-export * from './lib/buyer-email-channels';
-export { BuyerEmailChannelsTab } from './components/buyer-email-channels-tab';
+
 export {
   buildBuyerEmailEditorSchema,
   buildBuyerEmailTestFormSchema,

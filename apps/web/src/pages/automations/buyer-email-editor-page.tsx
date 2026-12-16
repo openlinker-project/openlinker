@@ -8,7 +8,7 @@
  *   merge fields, a preview for a chosen channel - its From is the address
  *   that channel really sends from - and a test send of exactly that preview.
  * - Channels: per sales channel, whether the email goes out and from which
- *   address ({@link BuyerEmailChannelsTab}).
+ *   address ({@link AutomationEmailChannels}).
  *
  * The header switch is the rule's `isActive`: the only on/off this email has.
  * Saving writes the rule once (subject, body, `bodyFormat: 'html'`, senders,
@@ -46,19 +46,26 @@ import { interpolate, useActiveLocale, useMessages } from '../../shared/i18n';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
 import { readConnectionMailboxId, takesOrders, useMailboxesQuery } from '../../features/mailboxes';
-import { EMAIL_FORMAT, textToEditorHtml, type AutomationRule } from '../../features/automation';
+import {
+  AutomationEmailChannels,
+  EMAIL_FORMAT,
+  channelsFor,
+  countOutcomes,
+  outcomeOf,
+  textToEditorHtml,
+  type AutomationRule,
+  type EmailChannel,
+  type EmailSender,
+} from '../../features/automation';
 import { AutoIcon } from '../../features/automation/components/automation-icons';
 import {
   BUYER_EMAIL_MERGE_FIELDS,
-  BuyerEmailChannelsTab,
+  MARKETPLACE_BUYER_EMAIL_TEMPLATES,
   buildBuyerEmailEditorSchema,
   buildBuyerEmailTestFormSchema,
   channelKindOf,
-  channelsFor,
-  countOutcomes,
   isBuyerEmailTemplate,
   isBuyerEmailTestRateLimitedError,
-  outcomeOf,
   readRuleEmail,
   renderPreview,
   useBuyerEmailRules,
@@ -67,8 +74,6 @@ import {
   type BuyerEmailEditorFormValues,
   type BuyerEmailTemplate,
   type BuyerEmailTestFormValues,
-  type EmailChannel,
-  type EmailSender,
 } from '../../features/buyer-emails';
 
 type Tab = 'content' | 'channels';
@@ -369,7 +374,7 @@ function EditorForm({
             control={form.control}
             name="senders"
             render={({ field }) => (
-              <BuyerEmailChannelsTab
+              <AutomationEmailChannels
                 channels={channels}
                 marketplaceCount={marketplaceCount}
                 mailboxes={mailboxes}
@@ -426,7 +431,7 @@ function EditorBody(): ReactElement {
   if (!rule) return <Alert tone="warning">{COPY.noRule}</Alert>;
 
   const all = (connectionsQuery.data ?? []).filter(takesOrders).map(toChannel);
-  const { listed, marketplaceCount } = channelsFor(all, template);
+  const { listed, marketplaceCount } = channelsFor(all, MARKETPLACE_BUYER_EMAIL_TEMPLATES.includes(template));
   const mailboxes: EmailSender[] = (mailboxesQuery.data?.mailboxes ?? []).map((m) => ({
     id: m.id,
     fromAddress: m.fromAddress,

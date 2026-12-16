@@ -27,7 +27,11 @@ test('a new rule edits its email content in a modal, with a preview and a real t
   await page.getByRole('button', { name: 'Nowa reguła' }).first().click();
   const composer = page.getByRole('dialog').first();
   await composer.getByRole('combobox', { name: 'Wtedy 1' }).selectOption({ label: 'Wyślij e-mail' });
+  // A new email step starts on the buyer, with the same channels table as the email editor.
+  await expect(composer.getByTestId('buyer-email-channels')).toBeVisible();
+  await shot(page, 'e2e-25-rule-step-channels');
   await composer.getByRole('combobox', { name: 'Do kupującego' }).selectOption('address');
+  await expect(composer.getByTestId('buyer-email-channels')).toBeHidden();
   await composer.getByRole('textbox', { name: 'Adres e-mail' }).fill('zespol@kwiatowy.pl');
   await expect(composer.getByTestId('automation-email-summary')).toContainText('Brak treści');
   await shot(page, 'e2e-20-rule-step-summary');

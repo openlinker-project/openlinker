@@ -1,5 +1,5 @@
 /**
- * Buyer Email Channels (#4472)
+ * Email Channels (#4472)
  *
  * What a buyer email does on each sales channel, read off the rule's
  * per-connection `senders` and the connection's default mailbox: it sends from
@@ -8,10 +8,9 @@
  * the connection default, else nothing. The editor's Channels tab renders
  * exactly this, so nothing has to be worked out from layered settings.
  *
- * @module apps/web/src/features/buyer-emails/lib
+ * @module apps/web/src/features/automation/lib
  */
 import { NO_MAILBOX } from '../../mailboxes/api/mailboxes.types';
-import { MARKETPLACE_BUYER_EMAIL_TEMPLATES, type BuyerEmailTemplate } from '../api/buyer-emails.types';
 
 /** A sales channel as the editor needs it. */
 export interface EmailChannel {
@@ -49,14 +48,15 @@ export function outcomeOf(
     : { kind: 'no-address' };
 }
 
-/** A marketplace never sends the shop's own order confirmation, so it is not listed for it. */
+/**
+ * The channels an email is listed on. `marketplaceAllowed: false` (the shop's own
+ * order confirmation) leaves marketplaces out, since they send it themselves.
+ */
 export function channelsFor(
   channels: readonly EmailChannel[],
-  template: BuyerEmailTemplate,
+  marketplaceAllowed: boolean,
 ): { listed: EmailChannel[]; marketplaceCount: number } {
-  if (MARKETPLACE_BUYER_EMAIL_TEMPLATES.includes(template)) {
-    return { listed: [...channels], marketplaceCount: 0 };
-  }
+  if (marketplaceAllowed) return { listed: [...channels], marketplaceCount: 0 };
   const listed = channels.filter((c) => !c.marketplace);
   return { listed, marketplaceCount: channels.length - listed.length };
 }

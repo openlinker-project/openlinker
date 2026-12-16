@@ -67,25 +67,12 @@
 .buyer-mailbox-rules li > span { font-size: 13.5px; font-weight: 500; }
 .buyer-mailbox-rules small { font-size: 12.5px; color: var(--text-muted); }
 
-/* automation "Send email" step: sender per connection */
-.mailbox-sender { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
-.mailbox-sender__label { font-size: 13px; color: var(--text-secondary); }
-.mailbox-sender__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.mailbox-sender__list li { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 4px 12px; align-items: center; font-size: 13.5px; }
-.mailbox-sender__list li small { grid-column: 2; font-size: 12.5px; color: var(--status-warning-fg); }
-.mailbox-sender__list li.is-missing select { box-shadow: inset 0 0 0 1px var(--status-warning-border); }
-.mailbox-sender__list li.is-off small { color: var(--text-secondary); }
-
 @media (max-width: 760px) {
   .mailboxes-account { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .mailbox-provider__opts { grid-template-columns: minmax(0, 1fr); }
   .mailbox-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .mailbox-row__act { justify-self: start; }
   .mailbox-panel__pair, .mailbox-panel__pair--port { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 600px) {
-  .mailbox-sender__list li { grid-template-columns: minmax(0, 1fr); }
-  .mailbox-sender__list li small { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mailbox-panel__other { animation: none; }

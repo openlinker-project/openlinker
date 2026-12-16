@@ -216,7 +216,8 @@ export function newActionDraft(): AutomationActionDraft {
     action: 'relay-status-to-source',
     carrierId: '',
     cashOnDelivery: false,
-    recipientKind: 'address',
+    // #4472: a new email step starts on the buyer, with its channels table open.
+    recipientKind: 'buyer',
     address: '',
     subject: '',
     body: '',

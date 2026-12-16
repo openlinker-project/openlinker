@@ -1,5 +1,5 @@
 /**
- * Buyer Email Channels Tab (#4472)
+ * Automation Email Channels (#4472)
  *
  * One row per sales channel: does this email go out there, and from which
  * address. The default is the channel's own default mailbox; a row may pick
@@ -10,7 +10,7 @@
  * Search and the outcome filter appear once the list is long (more than ten
  * channels); the table virtualizes past sixty rows and turns into cards on a phone.
  *
- * @module apps/web/src/features/buyer-emails/components
+ * @module apps/web/src/features/automation/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import {
@@ -37,14 +37,14 @@ import {
   type ChannelOutcomeKind,
   type EmailChannel,
   type EmailSender,
-} from '../lib/buyer-email-channels';
+} from '../lib/email-channels';
 
 type Filter = 'all' | ChannelOutcomeKind;
 
 const SEARCH_FROM = 10;
 const VIRTUALIZE_FROM = 60;
 
-export interface BuyerEmailChannelsTabProps {
+export interface AutomationEmailChannelsProps {
   channels: readonly EmailChannel[];
   marketplaceCount: number;
   mailboxes: readonly EmailSender[];
@@ -53,14 +53,14 @@ export interface BuyerEmailChannelsTabProps {
   disabled?: boolean;
 }
 
-export function BuyerEmailChannelsTab({
+export function AutomationEmailChannels({
   channels,
   marketplaceCount,
   mailboxes,
   senders,
   onSendersChange,
   disabled = false,
-}: BuyerEmailChannelsTabProps): ReactElement {
+}: AutomationEmailChannelsProps): ReactElement {
   const COPY = useMessages('buyer-emails').editor.channels;
   const plural = usePlural();
   const [query, setQuery] = useState('');
