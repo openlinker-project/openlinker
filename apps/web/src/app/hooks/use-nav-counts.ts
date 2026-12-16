@@ -17,6 +17,12 @@
  * sidebar can render an empty slot instead of an arbitrary placeholder.
  * Failure counts (jobs, webhooks) are scoped to the terminal states that
  * need operator attention ('dead' / 'failed' / 'deadlettered').
+ *
+ * The two order attention counts (#4551) read the summary endpoints the
+ * failed-orders and dispatch-risk pages are built on, with the same scope, so
+ * the badge and the page agree: failed = `awaitingMapping` (the page lists
+ * `recordStatus = awaiting_mapping`), dispatch risk = `overdue + atRisk` of
+ * non-cancelled orders (the page's two warning tabs).
  */
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +32,8 @@ import { useCustomersQuery } from '../../features/customers/hooks/use-customers-
 import { listingsQueryKeys } from '../../features/listings/api/listings.query-keys';
 import { useListingsQuery } from '../../features/listings/hooks/use-listings-query';
 import { ordersQueryKeys } from '../../features/orders/api/orders.query-keys';
+import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-sla-summary-query';
+import { useOrderStatusSummaryQuery } from '../../features/orders/hooks/use-order-status-summary-query';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import { useSyncJobsQuery } from '../../features/sync-jobs/hooks/use-sync-jobs-query';
 import { useWebhookDeliveriesQuery } from '../../features/webhook-deliveries/hooks/use-webhook-deliveries-query';
@@ -33,6 +41,8 @@ import { useWebhookDeliveriesQuery } from '../../features/webhook-deliveries/hoo
 export interface NavCounts {
   connections: number | null;
   customers: number | null;
+  dispatchRisk: number | null;
+  failedOrders: number | null;
   jobsFailed: number | null;
   listings: number | null;
   orders: number | null;
@@ -40,6 +50,7 @@ export interface NavCounts {
 }
 
 const PROBE = { limit: 1 } as const;
+const NOT_CANCELLED = { cancelled: false } as const;
 
 /**
  * The youngest a probe may be and still be refetched by a list read.
@@ -112,6 +123,8 @@ export function useNavCounts(): NavCounts {
   const listings = useListingsQuery(undefined, PROBE);
   const jobsFailed = useSyncJobsQuery({ status: 'dead' }, PROBE);
   const webhooksFailed = useWebhookDeliveriesQuery({ status: 'failed' }, PROBE);
+  const statusSummary = useOrderStatusSummaryQuery();
+  const slaSummary = useOrderSlaSummaryQuery(NOT_CANCELLED);
 
   return {
     connections: connections.data?.length ?? null,
@@ -120,5 +133,7 @@ export function useNavCounts(): NavCounts {
     listings: listings.data?.total ?? null,
     jobsFailed: jobsFailed.data?.total ?? null,
     webhooksFailed: webhooksFailed.data?.total ?? null,
+    failedOrders: statusSummary.data?.awaitingMapping ?? null,
+    dispatchRisk: slaSummary.data ? slaSummary.data.overdue + slaSummary.data.atRisk : null,
   };
 }

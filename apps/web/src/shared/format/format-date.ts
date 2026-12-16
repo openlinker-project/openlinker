@@ -41,6 +41,16 @@ export function formatAbsoluteTime(iso: string, locale?: SupportedLocale): strin
   return formatWith(iso, { timeStyle: 'short' }, locale);
 }
 
+/** The day of the week, spelled out ("Saturday", "sobota"). */
+export function formatWeekday(iso: string, locale?: SupportedLocale): string {
+  return formatWith(iso, { weekday: 'long' }, locale);
+}
+
+/** Weekday, day and month with no year ("Saturday 28 March", "sobota, 28 marca"). */
+export function formatLongDate(iso: string, locale?: SupportedLocale): string {
+  return formatWith(iso, { weekday: 'long', day: 'numeric', month: 'long' }, locale);
+}
+
 /**
  * A date and time that leaves the year out while it is the current one ("27 lis, 16:05"),
  * and spells it out otherwise. For cards where the year is noise for a recent event; the

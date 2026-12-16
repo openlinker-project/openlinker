@@ -1,4 +1,9 @@
-import type { OrderFilters, OrderPagination, OrderHealthSummaryFilters } from './orders.types';
+import type {
+  OrderFilters,
+  OrderPagination,
+  OrderHealthSummaryFilters,
+  OrderPipelineSummaryFilters,
+} from './orders.types';
 
 export const ordersQueryKeys = {
   all: ['orders'] as const,
@@ -26,6 +31,8 @@ export const ordersQueryKeys = {
     ['orders', 'sla-summary', filters ?? {}] as const,
   lifecycleSummary: (filters?: OrderHealthSummaryFilters) =>
     ['orders', 'lifecycle-summary', filters ?? {}] as const,
+  pipelineSummary: (filters?: OrderPipelineSummaryFilters) =>
+    ['orders', 'pipeline-summary', filters ?? {}] as const,
   detail: (internalOrderId: string) => ['orders', 'detail', internalOrderId] as const,
   /** An order's operator changes: cancel requests and credit proposals (#3541). */
   changes: (internalOrderId: string) => ['orders', 'changes', internalOrderId] as const,
