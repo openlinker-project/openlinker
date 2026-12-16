@@ -51,6 +51,14 @@ export const shopifyPlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
+    // One click from the connection page; the server reuses the stored store and app credentials (#4568, #4569).
+    oauthReauth: {
+      callbackPath: '/integrations/shopify/connect/callback',
+      start(api, input) {
+        if (!api.shopify) throw new Error('Shopify API namespace is not registered');
+        return api.shopify.startOAuth(input);
+      },
+    },
     StructuredConfigSection: ShopifyStructuredSection,
     connectionConfig: shopifyConnectionConfig,
     ConnectionActions: ShopifyConnectionActions,

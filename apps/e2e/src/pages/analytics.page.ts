@@ -87,16 +87,10 @@ export class AnalyticsPage {
     if (options.rateBasis) params.set('rateBasis', options.rateBasis);
     if (options.netGrossBasis) params.set('netGrossBasis', options.netGrossBasis);
     const query = params.toString();
-    // `/analytics` is a LEGACY bookmark-compat shim (`<Navigate to="/"
-    // replace />`, `analytics.route.tsx`) — react-router's `<Navigate to>`
-    // takes a bare literal path and drops the current URL's search params
-    // entirely. Every from/to/displayCurrency/rateBasis this method builds
-    // was silently discarded on the redirect hop, so every step in this
-    // page's own consumer was actually exercising the DEFAULT 30d range
-    // with no display-currency override, whatever was requested here.
-    // Analytics owns `/` since #2740 — that is the real route with the
-    // search-param-reading logic, so navigate there directly.
-    await this.page.goto(`/${query ? `?${query}` : ''}`);
+    // Analytics owned `/` from #2740 until the Start page took the index
+    // (#4553); `/analytics` is the real route again and reads these search
+    // params, so navigate there directly.
+    await this.page.goto(`/analytics${query ? `?${query}` : ''}`);
     await expect(this.page.getByRole('heading', { name: /^Analytics\b/ })).toBeVisible();
   }
 

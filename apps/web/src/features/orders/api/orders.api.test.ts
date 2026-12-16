@@ -213,6 +213,21 @@ describe('orders api — lifecycle phase (#2310)', () => {
     expect(paths[2]).toContain('hidden=true');
     expect(paths[3]).not.toContain('hidden');
   });
+
+  it('sends the pipeline window only when given (#4552)', async () => {
+    const { api, paths } = recordingApi();
+
+    await api.pipelineSummary({
+      from: '2026-12-12T23:00:00.000Z',
+      to: '2026-12-13T23:00:00.000Z',
+    });
+    await api.pipelineSummary();
+
+    expect(paths[0]).toBe(
+      '/orders/pipeline-summary?from=2026-12-12T23%3A00%3A00.000Z&to=2026-12-13T23%3A00%3A00.000Z',
+    );
+    expect(paths[1]).toBe('/orders/pipeline-summary');
+  });
 });
 
 describe('orders api — retryRouting (#3558)', () => {

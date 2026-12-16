@@ -48,10 +48,13 @@ import type { StructuredError } from '../types/structured-error.types';
  * that group; an unknown label creates a new group at the end of the sidebar.
  *
  * Soft contract: contributors should prefer matching one of the existing
- * groups. Name a core group by its section key (`'operations'`,
- * `'diagnostics'`, `'platform'`): the group's label follows the operator's
+ * groups. Name a core group by its section key (`'sales'`, `'catalog'`,
+ * `'warehouse'`, `'administration'`): the group's label follows the operator's
  * language, so the key is the spelling that matches in every language. The
- * English label (`'Operations'`) still matches too, for existing plugins.
+ * English label (`'Sales'`) still matches too, and a section name from before
+ * #4551 (`'operations'`, `'diagnostics'`, `'platform'`, `'ai'`, any case) maps
+ * onto the group that absorbed it. A contribution is appended to
+ * the group as a plain row, never into a submenu.
  * Tightening to a closed union is a follow-up if group sprawl becomes a
  * problem.
  *
@@ -78,6 +81,31 @@ export interface NavContribution {
    * gets a compile error now instead of a gate that silently does nothing.
    */
   requiresRole?: GroupRoleGate;
+}
+
+/** Input of {@link PlatformOAuthReauth.start}. */
+export interface OAuthReauthStartInput {
+  connectionId: string;
+  /** Where the provider sends the operator back: the origin plus `callbackPath`. */
+  redirectUri: string;
+  /** Only when the operator typed new app credentials; omitted, the stored pair is used. */
+  clientId?: string;
+  clientSecret?: string;
+}
+
+/**
+ * One-click OAuth re-authentication of a platform's connections (#4569). The
+ * host owns the button, the pending state and the app-credentials dialog; the
+ * plugin only says where its provider returns and how to ask its own API for
+ * the login URL, so no host code branches on a platform name.
+ */
+export interface PlatformOAuthReauth {
+  /** The front-end route the provider redirects back to, e.g. `/integrations/allegro/connect/callback`. */
+  callbackPath: string;
+  start: (
+    api: Partial<PluginApiNamespaces>,
+    input: OAuthReauthStartInput,
+  ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
 /**
@@ -920,6 +948,14 @@ export interface PlatformContribution {
    * `setupCard.description`). Omitted, the generic "Update credentials" is used.
    */
   reauthActionLabel?: string;
+  /**
+   * Connection-detail: one-click re-authentication of an OAuth connection
+   * (#4569). When set, "log in again" starts the provider login straight from
+   * the connection page instead of opening the setup wizard; the server reuses
+   * the app credentials stored on the connection (#4568). Omitted, the
+   * platform keeps the `requiresExternalAuthRedirect` wizard path.
+   */
+  oauthReauth?: PlatformOAuthReauth;
   /**
    * Sync dialog, "One order": how this platform names the id to paste, an
    * example, and where to find it (#4458). Resolved in the operator's language

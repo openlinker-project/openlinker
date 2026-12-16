@@ -60,7 +60,7 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const benchCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'packBench' },
+  crumb: { group: 'warehouse', page: 'packBench' },
 };
 
 export const benchRoute: RouteObject = {

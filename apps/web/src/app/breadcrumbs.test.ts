@@ -37,12 +37,12 @@ describe('resolveCrumbFromMatches', () => {
   it('returns the deepest match that carries a crumb-shaped handle', () => {
     const matches: Match[] = [
       match('root', undefined),
-      match('orders', { crumb: { group: 'operations', page: 'orders' } }),
-      match('order-detail', { crumb: { group: 'operations', page: 'order' } }),
+      match('orders', { crumb: { group: 'sales', page: 'orders' } }),
+      match('order-detail', { crumb: { group: 'sales', page: 'order' } }),
     ];
 
     expect(resolveCrumbFromMatches(matches)).toEqual({
-      group: 'Operations',
+      group: 'Sales',
       title: 'Order',
     });
   });
@@ -70,14 +70,21 @@ describe('resolveCrumbFromMatches', () => {
     expect(resolveCrumbFromMatches(matches)).toEqual(DEFAULT_CRUMB);
   });
 
+  it('puts the Start page under the brand instead of repeating "Start / Start"', () => {
+    expect(resolveCrumbFromMatches([match('start', { crumb: { group: 'start', page: 'start' } })])).toEqual({
+      group: 'OpenLinker',
+      title: 'Start',
+    });
+  });
+
   it('skips a non-crumb handle deeper in the chain and uses a valid one above', () => {
     const matches: Match[] = [
-      match('root', { crumb: { group: 'operations', title: 'Dashboard' } }),
+      match('root', { crumb: { group: 'sales', title: 'Dashboard' } }),
       match('child', 'bogus-handle'),
     ];
 
     expect(resolveCrumbFromMatches(matches)).toEqual({
-      group: 'Operations',
+      group: 'Sales',
       title: 'Dashboard',
     });
   });
@@ -106,12 +113,12 @@ describe('resolveCrumbFromMatches', () => {
     const app = getMessages('app');
     const copy = {
       ...app,
-      sections: { ...app.sections, operations: 'Operacje' },
+      sections: { ...app.sections, sales: 'Sprzedaż' },
       pages: { ...app.pages, orders: 'Zamówienia' },
     };
-    const matches: Match[] = [match('orders', { crumb: { group: 'operations', page: 'orders' } })];
+    const matches: Match[] = [match('orders', { crumb: { group: 'sales', page: 'orders' } })];
 
-    expect(resolveCrumbFromMatches(matches, copy)).toEqual({ group: 'Operacje', title: 'Zamówienia' });
+    expect(resolveCrumbFromMatches(matches, copy)).toEqual({ group: 'Sprzedaż', title: 'Zamówienia' });
   });
 
   it('returns a fresh object on every call', () => {

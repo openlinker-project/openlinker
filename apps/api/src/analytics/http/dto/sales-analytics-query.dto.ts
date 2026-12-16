@@ -28,6 +28,9 @@ import {
   type DisplayCurrencyRateBasis,
 } from '@openlinker/core/orders';
 
+export const SALES_ANALYTICS_GRANULARITY_VALUES = ['day', 'hour'] as const;
+export type SalesAnalyticsGranularity = (typeof SALES_ANALYTICS_GRANULARITY_VALUES)[number];
+
 export class SalesAnalyticsQueryDto {
   @ApiProperty({ description: 'Range start, inclusive (ISO 8601). Bucketed by placedAt.' })
   @IsNotEmpty()
@@ -87,4 +90,17 @@ export class SalesAnalyticsQueryDto {
   @IsOptional()
   @IsIn(NetGrossBasisValues)
   basis?: NetGrossBasis;
+
+  @ApiPropertyOptional({
+    description:
+      "Trend granularity (#4552). 'day' (default) leaves the response unchanged. 'hour' additionally " +
+      'returns `headline.hourlyTrend`, one zero-filled point per UTC hour of the range; the range ' +
+      'is then capped at 8 days (plus 2 hours, so a local week spanning a clock change still fits). ' +
+      'JSON only - ignored for CSV.',
+    enum: SALES_ANALYTICS_GRANULARITY_VALUES,
+    default: 'day',
+  })
+  @IsOptional()
+  @IsIn(SALES_ANALYTICS_GRANULARITY_VALUES)
+  granularity?: SalesAnalyticsGranularity;
 }

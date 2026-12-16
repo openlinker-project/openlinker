@@ -146,19 +146,26 @@ export class ShopifyController {
   async connect(@Body() dto: ShopifyOAuthConnectDto): Promise<{ authorizationUrl: string; state: string }> {
     // The whole seed is checked now, not after the merchant approved the app:
     // the same parser refuses it again when the callback creates the connection.
-    const seed: Record<string, unknown> = {
-      storeDomain: dto.storeDomain,
+    // A reauth that names no store keeps the connection's own (#4568): the
+    // service lays the seed over the stored config, the way Allegro's
+    // environment is, so only the fields the reauth does send are checked.
+    const reauthFromStored = Boolean(dto.connectionId) && dto.storeDomain === undefined;
+    const overrides: Record<string, unknown> = {
       ...(dto.apiVersion ? { apiVersion: dto.apiVersion } : {}),
       ...(dto.locationId ? { locationId: dto.locationId } : {}),
     };
+    const seed: Record<string, unknown> = { storeDomain: dto.storeDomain, ...overrides };
     const parsed = parseShopifyConfig(seed);
-    if (!parsed.ok) {
+    const issues = parsed.ok
+      ? []
+      : parsed.issues.filter(({ path }) => !(reauthFromStored && path === 'storeDomain'));
+    if (issues.length > 0) {
       // Same envelope a config save answers with (VALIDATION_FAILED + fields).
       throw new BadRequestException(
         toConfigShapeErrorBody(
           new InvalidConnectionConfigException(
             'Shopify',
-            parsed.issues.map(({ path, message }) => ({ path, message })),
+            issues.map(({ path, message }) => ({ path, message })),
           ),
         ),
       );
@@ -193,20 +200,20 @@ export class ShopifyController {
         );
       }
     }
-    const storeDomain = parsed.config.storeDomain;
+    const storeDomain = parsed.ok ? parsed.config.storeDomain : undefined;
     return this.oauthService.generateAuthorizationUrl({
       adapterKey: SHOPIFY_ADAPTER_KEY,
       platformType: SHOPIFY_PLATFORM_TYPE,
       clientId: dto.clientId,
       clientSecret: dto.clientSecret,
       redirectUri: dto.redirectUri,
-      connectionName: dto.connectionName || `Shopify ${storeDomain}`,
+      connectionName: dto.connectionName || `Shopify ${storeDomain ?? ''}`.trim(),
       connectionId: dto.connectionId,
       ...(dto.enabledCapabilities ? { enabledCapabilities: dto.enabledCapabilities } : {}),
       ...(orderSyncStart ? { orderSyncStart } : {}),
       // A reauth rotates credentials only, so the config seed is used to reach
       // the store and is not written over the connection's config (#3911).
-      initialConfig: { ...seed, storeDomain },
+      initialConfig: storeDomain ? { ...seed, storeDomain } : overrides,
     });
   }
 

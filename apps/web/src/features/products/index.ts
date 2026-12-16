@@ -32,6 +32,7 @@ export { useProductsQuery, useProductRowsQuery } from './hooks/use-products-quer
 // #4027 - the products cockpit (pages/products) reads these through the barrel
 // rather than reaching into the feature's internals.
 export { useProductsTotal } from './hooks/use-products-total';
+export { useProductsCountQuery } from './hooks/use-products-count-query';
 export {
   useProductCountProbes,
   PRODUCT_COUNT_PROBE_STALE_TIME_MS,
