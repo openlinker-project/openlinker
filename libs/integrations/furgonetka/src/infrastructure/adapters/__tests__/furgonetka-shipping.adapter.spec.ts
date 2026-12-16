@@ -596,4 +596,15 @@ describe('FurgonetkaShippingAdapter', () => {
       );
     });
   });
+
+  it('should say the courier comes to the sender address, and nothing when it is not set (#831)', () => {
+    expect(new FurgonetkaShippingAdapter(fakeHttp({}).http, config).pickupAddress()).toEqual({
+      name: 'Anna Nadawca',
+      street: 'Marszałkowska 10',
+      postalCode: '00-590',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    });
+    expect(new FurgonetkaShippingAdapter(fakeHttp({}).http, { ...config, senderAddress: null }).pickupAddress()).toBeNull();
+  });
 });

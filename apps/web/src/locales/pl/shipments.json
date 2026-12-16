@@ -143,7 +143,6 @@
       "scanLabel": "Numer przesyłki albo zamówienia",
       "scanNotFound": "Tej paczki nie ma na liście do odbioru: {code}",
       "selectAll": "Zaznacz wszystkie ({n})",
-      "stays": "Zostaje",
       "submit": {
         "few": "Przekaż {n} paczki",
         "many": "Przekaż {n} paczek",
@@ -200,6 +199,7 @@
       "notBookedHint": "Zamów odbiór albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
       "panel": {
         "address": "Adres odbioru",
+        "addressChange": "Zmień",
         "addressLink": "Zmień adres w połączeniu",
         "addressNote": "Kurier przyjedzie pod adres nadawcy zapisany w połączeniu {name}.",
         "bookFailed": "Nie udało się zamówić kuriera",
@@ -216,10 +216,12 @@
           "one": "Kurier odbierze {n} paczkę.",
           "other": "Kurier odbierze {n} paczki."
         },
+        "hideParcels": "Ukryj paczki",
         "hours": "Godziny",
         "noCancel": "Tego zlecenia nie odwołasz z OpenLinkera.",
         "noWindows": "Przewoźnik nie ma wolnych godzin w tym dniu. Wybierz inny dzień.",
         "pickHint": "Wybierz godziny odbioru.",
+        "showParcels": "Pokaż paczki",
         "submit": "Zamów odbiór",
         "submitWhen": "Zamów odbiór: {when}",
         "submitting": "Zamawiam...",

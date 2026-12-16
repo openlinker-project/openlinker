@@ -312,4 +312,14 @@ describe('DhlShippingAdapter courier pickup', () => {
       ).rejects.toMatchObject({ providerCode: 'pickup.refused' });
     });
   });
+
+  it('should say the courier comes to the sender address, house number on the street line (#831)', () => {
+    expect(makeAdapter().adapter.pickupAddress()).toEqual({
+      name: 'Jan Nadawca',
+      street: 'Osmańska 2',
+      postalCode: '02-495',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    });
+  });
 });

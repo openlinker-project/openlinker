@@ -271,6 +271,14 @@ describe('CourierPickupService', () => {
     expect(cancelPickup).not.toHaveBeenCalled();
   });
 
+  it('should say where the courier comes when the adapter knows, and nothing when it does not', async () => {
+    expect((await service.describeCapabilities(CONN)).pickupAddress).toBeNull();
+
+    const address = { name: 'Sklep Kowalski', street: 'Polna 5/2', postalCode: '00-001', city: 'Warszawa', countryCode: 'PL' };
+    build({ ...adapter, pickupAddress: jest.fn().mockReturnValue(address) });
+    expect((await service.describeCapabilities(CONN)).pickupAddress).toEqual(address);
+  });
+
   it('should say whether a protocol comes, asking the adapter for the carrier when it can tell', async () => {
     expect((await service.describeCapabilities(CONN, 'dpd')).issuesProtocol).toBe(false);
 

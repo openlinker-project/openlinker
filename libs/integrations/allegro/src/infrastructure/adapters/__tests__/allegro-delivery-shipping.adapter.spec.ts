@@ -860,4 +860,14 @@ describe('AllegroDeliveryShippingAdapter', () => {
       });
     });
   });
+
+  it('should say the courier comes to the sender address (#831)', () => {
+    expect(adapter.pickupAddress()).toEqual({
+      name: 'Sklep',
+      street: 'ul. Testowa 3',
+      postalCode: '02-222',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    });
+  });
 });

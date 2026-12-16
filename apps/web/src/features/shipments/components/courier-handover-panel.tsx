@@ -14,6 +14,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { CameraScan, playScanSound } from '../../bench';
+import { formatOrderRef } from '../../orders';
 import type { CourierHandoverResult, Shipment } from '../api/shipments.types';
 import { useCourierHandoverMutation } from '../hooks/use-courier-handover';
 import { codesOf, normalizeHandoverCode } from '../lib/handover-codes';
@@ -191,7 +192,7 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
         <CameraScan
           label={t.cameraScan}
           onRead={read}
-          whenUnsupported="show-reason"
+          whenUnsupported="hide"
           note={feedback?.text ?? t.cameraKeepScanning}
         />
         <form className="handover-panel__scan" onSubmit={onScan}>
@@ -242,13 +243,15 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
                     onChange={() => toggle(p.id)}
                     aria-label={interpolate(copy.parcelLabel, { order })}
                   />
-                  <span className="handover-panel__order">{order}</span>
+                  <span className="handover-panel__order">
+                    <b title={order}>{formatOrderRef(order)}</b>
+                    {p.shipTo?.name ? <span>{p.shipTo.name}</span> : null}
+                  </span>
                   <span className="handover-panel__waybill">
                     {p.trackingNumber ?? p.providerShipmentId ?? (
                       <AbsentValue label={copy.manifest.noWaybill} />
                     )}
                   </span>
-                  <span className="handover-panel__state">{on ? null : t.stays}</span>
                 </label>
               </li>
             );

@@ -846,11 +846,9 @@
   margin: 0;
 }
 .courier-pickup-panel__summary {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
   background: var(--bg-surface-muted);
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
 }
 .courier-pickup-panel__label {
   font-size: 0.8125rem;
@@ -923,23 +921,122 @@
 .handover-panel__list li:not(.is-on) .handover-panel__order {
   color: var(--text-secondary);
 }
-details.courier-pickup-panel__summary summary {
-  cursor: pointer;
-  list-style-position: inside;
-}
-details.courier-pickup-panel__summary ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  font-weight: 400;
-}
-details.courier-pickup-panel__summary li {
+.courier-pickup-panel__address {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
-  font-size: 0.8125rem;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+.courier-pickup-panel__address address {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-style: normal;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.courier-pickup-panel__address strong {
+  font-weight: 600;
+}
+.courier-pickup-panel__address a {
+  flex: none;
+  font-size: 13.5px;
+}
+.courier-pickup-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.courier-pickup-panel__toggle:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.courier-pickup-panel__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.courier-pickup-panel__toggle-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__toggle-label svg.is-open {
+  transform: rotate(90deg);
+}
+.courier-pickup-panel__parcels {
+  display: grid;
+  margin: 0;
+  padding: 0 16px 8px;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+.courier-pickup-panel__parcels li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.courier-pickup-panel__parcels li:last-child {
+  border-bottom: 0;
+}
+.courier-pickup-panel__order,
+.handover-panel__order {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.courier-pickup-panel__order b,
+.handover-panel__order b {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.courier-pickup-panel__order span,
+.handover-panel__order span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.courier-pickup-panel__waybill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
 }
 
 /* handover panel: scan-first (#831) */

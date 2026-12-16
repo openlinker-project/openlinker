@@ -689,4 +689,14 @@ describe('InpostShippingAdapter', () => {
       expect(request).not.toHaveBeenCalled();
     });
   });
+
+  it('should say the courier comes to the sender address (#831)', () => {
+    expect(makeAdapter().adapter.pickupAddress()).toEqual({
+      name: 'Shop',
+      street: 'Czerniakowska 87A',
+      postalCode: '00-718',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    });
+  });
 });

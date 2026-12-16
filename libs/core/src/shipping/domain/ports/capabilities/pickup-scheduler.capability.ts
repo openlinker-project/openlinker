@@ -14,6 +14,7 @@
 import type { ShippingProviderManagerPort } from '../shipping-provider-manager.port';
 import type {
   BookPickupInput,
+  PickupAddress,
   PickupBookingSnapshot,
   PickupProviderRef,
 } from '../../types/courier-pickup.types';
@@ -21,6 +22,18 @@ import type {
 export interface PickupScheduler {
   bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot>;
   getPickupStatus(input: { ref: PickupProviderRef }): Promise<PickupBookingSnapshot>;
+  /**
+   * The address the courier comes to, from the connection's own settings, so
+   * the operator sees it before booking (#831). Null when the settings lack it;
+   * an adapter that does not answer shows no address.
+   */
+  pickupAddress?(): PickupAddress | null;
+}
+
+/** The pickup address an adapter declares, probed rather than trusted (ADR-046). */
+export function pickupAddressOf(adapter: ShippingProviderManagerPort): PickupAddress | null {
+  if (!isPickupScheduler(adapter) || typeof adapter.pickupAddress !== 'function') return null;
+  return adapter.pickupAddress();
 }
 
 export function isPickupScheduler(

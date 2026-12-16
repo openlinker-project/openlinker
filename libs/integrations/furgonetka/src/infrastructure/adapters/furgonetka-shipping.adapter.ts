@@ -67,6 +67,7 @@ import {
   type ShippingServiceCatalogReader,
   type ShippingServiceOption,
   type TrackingSnapshot,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 
 import { FURGONETKA_PLATFORM_TYPE } from '../../furgonetka.constants';
@@ -294,6 +295,19 @@ export class FurgonetkaShippingAdapter
 
   async listPickupWindows(input: ListPickupWindowsInput): Promise<readonly PickupWindow[]> {
     return toPickupWindows(await this.loadPickupProposals(input.providerShipmentIds, input.readyDate));
+  }
+
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const a = this.config.senderAddress;
+    if (!a?.street || !a.city || !a.postcode) return null;
+    return {
+      name: a.company || a.name || null,
+      street: a.street,
+      postalCode: a.postcode,
+      city: a.city,
+      countryCode: (a.countryCode || 'PL').toUpperCase(),
+    };
   }
 
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {

@@ -95,3 +95,16 @@ export interface PickupBookingSnapshot {
 
 /** Delays (seconds) between status reads of a `requested` pickup; length = max attempts. */
 export const COURIER_PICKUP_POLL_DELAYS_SECONDS = [60, 300, 900, 1800, 3600] as const;
+
+/**
+ * Where the courier comes (#831): the sender address the connection books
+ * pickups at, as the carrier will read it. `street` is one line, house and flat
+ * numbers included, because carriers do not agree on splitting it.
+ */
+export interface PickupAddress {
+  name: string | null;
+  street: string;
+  postalCode: string;
+  city: string;
+  countryCode: string;
+}

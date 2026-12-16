@@ -41,6 +41,7 @@ import {
   type ShippingProviderManagerPort,
   ShippingProviderRejectionException,
   type TrackingSnapshot,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import type { DpdConnectionConfig } from '../../domain/types/dpd-config.types';
@@ -189,6 +190,19 @@ export class DpdShippingAdapter
    * and weight at the sender address, not by waybill, and answers
    * synchronously, so a success is `confirmed` at once.
    */
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const a = this.config.senderAddress;
+    if (!a?.address || !a.city || !a.postalCode) return null;
+    return {
+      name: a.company || a.name || null,
+      street: a.address,
+      postalCode: a.postalCode,
+      city: a.city,
+      countryCode: (a.countryCode || 'PL').toUpperCase(),
+    };
+  }
+
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
     const params = buildPickupInsertParams(input, this.config);
     const ret = await this.pickupClient.packagesPickupCall(params);

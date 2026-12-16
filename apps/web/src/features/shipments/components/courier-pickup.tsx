@@ -30,6 +30,8 @@ import {
   usePlural,
 } from '../../../shared/i18n';
 import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
+import { BenchIcon } from '../../bench';
+import { formatOrderRef } from '../../orders';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type {
   CourierPickup,
@@ -431,6 +433,7 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const when = useWhen();
   const [days] = useState(() => nextWorkingDays(new Date(), DAYS_OFFERED));
   const [day, setDay] = useState(days[0]);
+  const [showParcels, setShowParcels] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const book = useBookCourierPickupMutation();
   const proposes = props.capabilities.proposesWindows;
@@ -532,17 +535,39 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
       }
     >
       <div className="courier-pickup-panel">
-        <details className="courier-pickup-panel__summary">
-          <summary>{summary}</summary>
-          <ul>
-            {props.parcels.map((p) => (
-              <li key={p.id}>
-                <span>{p.orderSummary?.orderNumber ?? p.orderId}</span>
-                <span className="muted-text">{p.trackingNumber ?? p.providerShipmentId}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <div className="courier-pickup-panel__summary">
+          <button
+            type="button"
+            className="courier-pickup-panel__toggle"
+            aria-expanded={showParcels}
+            onClick={() => setShowParcels((v) => !v)}
+          >
+            <span>{summary}</span>
+            <span className="courier-pickup-panel__toggle-label">
+              {showParcels ? t.hideParcels : t.showParcels}
+              <BenchIcon.Chevron size={14} className={showParcels ? 'is-open' : undefined} />
+            </span>
+          </button>
+          {showParcels ? (
+            <ul className="courier-pickup-panel__parcels">
+              {props.parcels.map((p) => {
+                const order = p.orderSummary?.orderNumber ?? p.orderId;
+                const who = [p.shipTo?.name, p.shipTo?.city].filter(Boolean).join(', ');
+                return (
+                  <li key={p.id}>
+                    <span className="courier-pickup-panel__order">
+                      <b title={order}>{formatOrderRef(order)}</b>
+                      {who ? <span>{who}</span> : null}
+                    </span>
+                    <span className="courier-pickup-panel__waybill">
+                      {p.trackingNumber ?? p.providerShipmentId}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
         {book.error ? (
           <Alert tone="error" title={t.bookFailed}>
             {describeApiError(book.error)}
@@ -550,10 +575,28 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
         ) : null}
         <section>
           <span className="courier-pickup-panel__label">{t.address}</span>
-          <p className="muted-text">
-            {interpolate(t.addressNote, { name: props.connectionName })}{' '}
-            <Link to={`/connections/${props.connectionId}`}>{t.addressLink}</Link>
-          </p>
+          {props.capabilities.pickupAddress ? (
+            <div className="courier-pickup-panel__address">
+              <address>
+                {props.capabilities.pickupAddress.name ? (
+                  <strong>{props.capabilities.pickupAddress.name}</strong>
+                ) : null}
+                <span>{props.capabilities.pickupAddress.street}</span>
+                <span>
+                  {props.capabilities.pickupAddress.postalCode} {props.capabilities.pickupAddress.city}
+                  {props.capabilities.pickupAddress.countryCode !== 'PL'
+                    ? `, ${props.capabilities.pickupAddress.countryCode}`
+                    : null}
+                </span>
+              </address>
+              <Link to={`/connections/${props.connectionId}`}>{t.addressChange}</Link>
+            </div>
+          ) : (
+            <p className="muted-text">
+              {interpolate(t.addressNote, { name: props.connectionName })}{' '}
+              <Link to={`/connections/${props.connectionId}`}>{t.addressLink}</Link>
+            </p>
+          )}
         </section>
         {proposes ? (
           <>

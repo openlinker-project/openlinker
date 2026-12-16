@@ -39,6 +39,7 @@ import {
   type PickupBookingSnapshot,
   type PickupProviderRef,
   type DropOffMethodsReader,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
 import type {
@@ -219,6 +220,20 @@ export class InpostShippingAdapter
    * surfaces as `InpostAmbiguousWriteException` instead of a silent re-POST.
    * Acceptance is asynchronous; a `new`/`sent` answer is read again by `getPickupStatus`.
    */
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const contact = this.config.senderAddress;
+    const a = contact?.address;
+    if (!a?.street || !a.city || !a.postCode) return null;
+    return {
+      name: contact.name || null,
+      street: [a.street, a.buildingNumber].filter(Boolean).join(' '),
+      postalCode: a.postCode,
+      city: a.city,
+      countryCode: (a.countryCode || 'PL').toUpperCase(),
+    };
+  }
+
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
     const order = await this.http.request<ShipXDispatchOrder>({
       method: 'POST',

@@ -582,6 +582,14 @@ export interface CourierPickupCapabilities {
   canCancelConfirmed: boolean;
   /** Shipping methods whose parcels the seller drops off at a locker: no courier, no protocol. */
   dropOffMethods: string[];
+  /** Where the courier comes, from the connection's settings; null when they lack it. */
+  pickupAddress: {
+    name: string | null;
+    street: string;
+    postalCode: string;
+    city: string;
+    countryCode: string;
+  } | null;
 }
 
 /** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */

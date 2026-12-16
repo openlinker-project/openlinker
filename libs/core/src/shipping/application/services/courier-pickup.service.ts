@@ -40,7 +40,7 @@ import { ShippingProviderRejectionException } from '../../domain/exceptions/ship
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { cancelsConfirmedPickup, isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
-import { isPickupScheduler, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
+import { isPickupScheduler, pickupAddressOf, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
 import {
   acceptsDayOnlyPickup,
   isPickupWindowProposer,
@@ -98,6 +98,7 @@ export class CourierPickupService implements ICourierPickupService {
       canCancelConfirmed: cancelsConfirmedPickup(adapter),
       issuesProtocol: expectsDispatchProtocol(adapter, carrier),
       dropOffMethods: [...dropOffShippingMethodsOf(adapter)],
+      pickupAddress: pickupAddressOf(adapter),
     };
   }
 

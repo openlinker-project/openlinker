@@ -42,6 +42,7 @@ import {
   type ShippingProviderManagerPort,
   type TrackingSnapshot,
   DispatchProtocolNotReadyException,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -371,6 +372,20 @@ export class DhlShippingAdapter
    * `DhlAmbiguousWriteException`, which core records as `failed`), and a manual
    * retry may book a second courier. Upgrade when DHL offers a booking read.
    */
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const a = this.config.senderAddress;
+    if (!a?.street || !a.city || !a.postalCode) return null;
+    const number = [a.houseNumber, a.apartmentNumber].filter(Boolean).join('/');
+    return {
+      name: a.company || a.name || null,
+      street: [a.street, number].filter(Boolean).join(' '),
+      postalCode: a.postalCode,
+      city: a.city,
+      countryCode: 'PL',
+    };
+  }
+
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
     const window = input.window;
     if (!window) {

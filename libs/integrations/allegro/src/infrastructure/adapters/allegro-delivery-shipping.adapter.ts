@@ -46,6 +46,7 @@ import {
   type ShippingMethod,
   type ShippingProviderManagerPort,
   type TrackingSnapshot,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 import type { AllegroSenderContact } from '../../domain/types/allegro-config.types';
 import type { Connection } from '@openlinker/core/identifier-mapping';
@@ -464,6 +465,19 @@ export class AllegroDeliveryShippingAdapter
       commandId,
     );
     return toPickupSnapshot(commandId, result, null);
+  }
+
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const a = this.sender?.address;
+    if (!this.sender || !a?.street || !a.city || !a.postCode) return null;
+    return {
+      name: this.sender.company || this.sender.name || null,
+      street: [a.street, a.buildingNumber].filter(Boolean).join(' '),
+      postalCode: a.postCode,
+      city: a.city,
+      countryCode: (a.countryCode || 'PL').toUpperCase(),
+    };
   }
 
   /** The courier comes to the connection's sender address. */

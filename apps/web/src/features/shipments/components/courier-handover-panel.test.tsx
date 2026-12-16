@@ -123,13 +123,11 @@ describe('CourierHandoverPanel', () => {
     expect(screen.getByRole('button', { name: 'Untick all' })).toBeInTheDocument();
   });
 
-  it('should explain instead of offering a camera button when the browser cannot read barcodes', () => {
+  it('should show no camera at all when the browser cannot read barcodes, as a desktop with a USB scanner', () => {
     renderPanel();
 
     expect(screen.queryByRole('button', { name: 'Scan with camera' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('camera-scan-reason')).toHaveTextContent(
-      'This browser cannot read a barcode from the camera.'
-    );
+    expect(screen.queryByTestId('camera-scan-reason')).not.toBeInTheDocument();
   });
 
   it('should offer a full-width camera button when the browser can read barcodes', () => {

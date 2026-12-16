@@ -24,6 +24,7 @@ import {
   CourierPickupStatusValues,
   type CourierPickup,
   type CourierPickupStatus,
+  type PickupAddress,
   type PickupCapabilities,
   type PickupWindow,
   type PickupWindowsAnswer,
@@ -91,6 +92,15 @@ export class ListCourierPickupsQueryDto extends CourierPickupConnectionQueryDto 
   since?: string;
 }
 
+export class PickupAddressDto implements PickupAddress {
+  @ApiProperty({ type: String, nullable: true, description: 'Company or person on the sender address.' })
+  name!: string | null;
+  @ApiProperty({ description: 'One line, house and flat numbers included.' }) street!: string;
+  @ApiProperty() postalCode!: string;
+  @ApiProperty() city!: string;
+  @ApiProperty() countryCode!: string;
+}
+
 export class PickupCapabilitiesResponseDto implements PickupCapabilities {
   @ApiProperty() canBook!: boolean;
   @ApiProperty({ description: 'False = the carrier picks the time itself.' }) proposesWindows!: boolean;
@@ -108,6 +118,12 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
     description: 'Shipping methods whose parcels the seller drops off at a locker or point: no courier, no protocol.',
   })
   dropOffMethods!: string[];
+  @ApiProperty({
+    type: PickupAddressDto,
+    nullable: true,
+    description: "Where the courier comes, from the connection's settings; null when they lack it.",
+  })
+  pickupAddress!: PickupAddress | null;
 }
 
 export class CourierPickupResponseDto {

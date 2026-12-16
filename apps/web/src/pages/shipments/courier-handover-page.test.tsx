@@ -158,7 +158,7 @@ describe('CourierHandoverPage', () => {
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByRole('button', { name: 'Tick the parcels' })).toBeDisabled();
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Parcel #a' }));
-    expect(within(panel).getByText('Stays')).toBeInTheDocument();
+    expect(within(panel).getByRole('checkbox', { name: 'Parcel #b' })).not.toBeChecked();
     fireEvent.click(within(panel).getByRole('button', { name: 'Hand over 1 parcel' }));
 
     await waitFor(() =>

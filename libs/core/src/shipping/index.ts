@@ -246,13 +246,18 @@ export {
   type BookPickupInput,
   type CourierPickupStatus,
   type ListPickupWindowsInput,
+  type PickupAddress,
   type PickupBookingSnapshot,
   type PickupParcelSummary,
   type PickupProviderRef,
   type PickupWindow,
   type PickupWindowsAnswer,
 } from './domain/types/courier-pickup.types';
-export { isPickupScheduler, type PickupScheduler } from './domain/ports/capabilities/pickup-scheduler.capability';
+export {
+  isPickupScheduler,
+  pickupAddressOf,
+  type PickupScheduler,
+} from './domain/ports/capabilities/pickup-scheduler.capability';
 export {
   acceptsDayOnlyPickup,
   isPickupWindowProposer,

@@ -139,7 +139,6 @@
       "scanLabel": "Waybill or order number",
       "scanNotFound": "This parcel is not on the pickup list: {code}",
       "selectAll": "Tick all ({n})",
-      "stays": "Stays",
       "submit": {
         "few": "Hand over {n} parcels",
         "many": "Hand over {n} parcels",
@@ -196,6 +195,7 @@
       "notBookedHint": "Book a pickup, or hand the parcels over if a courier comes every day.",
       "panel": {
         "address": "Pickup address",
+        "addressChange": "Change",
         "addressLink": "Change the address in the connection",
         "addressNote": "The courier comes to the sender address saved in the {name} connection.",
         "bookFailed": "Unable to book the courier",
@@ -210,10 +210,12 @@
           "one": "The courier collects {n} parcel.",
           "other": "The courier collects {n} parcels."
         },
+        "hideParcels": "Hide parcels",
         "hours": "Hours",
         "noCancel": "You cannot cancel this booking from OpenLinker.",
         "noWindows": "The carrier has no free hours on this day. Choose another day.",
         "pickHint": "Choose the pickup hours.",
+        "showParcels": "Show parcels",
         "submit": "Book a pickup",
         "submitWhen": "Book a pickup: {when}",
         "submitting": "Booking...",

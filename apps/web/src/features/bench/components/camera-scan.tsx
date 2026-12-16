@@ -26,8 +26,10 @@ export interface CameraScanProps {
   /**
    * `explain-on-tap` (bench): the button is always there and a tap shows why the camera
    * cannot work. `show-reason`: no button, the reason is shown in its place.
+   * `hide`: nothing at all, for a screen where typing or a USB scanner is the
+   * ordinary way in and a camera is only a bonus (a desktop browser).
    */
-  readonly whenUnsupported?: 'explain-on-tap' | 'show-reason';
+  readonly whenUnsupported?: 'explain-on-tap' | 'show-reason' | 'hide';
   /** Replaces the sheet's "keep scanning" note, e.g. with the answer to the last read. */
   readonly note?: ReactNode;
 }
@@ -53,6 +55,9 @@ export function CameraScan({
           : camera.support === 'no-detector'
             ? mobile.cameraUnsupported
             : null;
+  if (whenUnsupported === 'hide' && camera.support !== 'ready') {
+    return <></>;
+  }
   if (whenUnsupported === 'show-reason' && camera.support !== 'ready') {
     return (
       <p className="camera-scan__reason" data-testid="camera-scan-reason">

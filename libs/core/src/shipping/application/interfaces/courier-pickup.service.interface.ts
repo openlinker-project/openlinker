@@ -8,7 +8,11 @@
  * @module libs/core/src/shipping/application/interfaces
  */
 import type { CourierPickup } from '../../domain/entities/courier-pickup.entity';
-import type { PickupWindow, PickupWindowsAnswer } from '../../domain/types/courier-pickup.types';
+import type {
+  PickupAddress,
+  PickupWindow,
+  PickupWindowsAnswer,
+} from '../../domain/types/courier-pickup.types';
 
 export interface PickupCapabilities {
   canBook: boolean;
@@ -21,6 +25,8 @@ export interface PickupCapabilities {
   issuesProtocol: boolean | null;
   /** Shipping methods whose parcels the seller drops off: no courier booking, no protocol. */
   dropOffMethods: string[];
+  /** Where the courier comes, from the connection's settings; null when not known. */
+  pickupAddress: PickupAddress | null;
 }
 
 export interface PickupBatchInput {

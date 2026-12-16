@@ -313,4 +313,15 @@ describe('DpdShippingAdapter courier pickup', () => {
       );
     });
   });
+
+  it('should say the courier comes to the sender address (#831)', () => {
+    expect(build().pickupAddress()).toEqual({
+      name: 'Sklep ACME',
+      street: 'Magazynowa 1',
+      postalCode: '02-274',
+      city: 'Warszawa',
+      countryCode: 'PL',
+    });
+    expect(build(makeConfig({ city: '' })).pickupAddress()).toBeNull();
+  });
 });
