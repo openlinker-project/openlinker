@@ -175,6 +175,7 @@ export function OrderItemsMenuCell({
                   onNavigate={onNavigate}
                 />
                 {subline ? <span className="shell-user-chip__menu-email">{subline}</span> : null}
+                {hasBundle ? <OrderCellMarks orderId={orderId} hasGift={false} hasBundle /> : null}
               </span>
             </DropdownMenuLabel>
             {items.length > 0 ? (
@@ -218,7 +219,8 @@ export function OrderItemsMenuCell({
           <span className="order-cell__thumb-badge orders-items-cell__badge">{thumbnailBadge}</span>
         ) : null}
       </span>
-      <OrderCellMarks orderId={orderId} hasGift={hasGift} hasBundle={hasBundle} />
+      {/* The bundle mark lives in the menu header: in the row it read as a second product name. */}
+      <OrderCellMarks orderId={orderId} hasGift={hasGift} hasBundle={false} />
       <OrderCellTags tags={tags} />
     </span>
   );
