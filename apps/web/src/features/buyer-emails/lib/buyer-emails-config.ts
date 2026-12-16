@@ -32,6 +32,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export type BuyerEmailChannelKind = 'marketplace' | 'shop';
+
+/** `OfferManager` without `ProductMaster` is a marketplace - the server's rule, never `platformType`. */
+export function channelKindOf(enabledCapabilities: readonly string[]): BuyerEmailChannelKind {
+  return enabledCapabilities.includes('OfferManager') && !enabledCapabilities.includes('ProductMaster')
+    ? 'marketplace'
+    : 'shop';
+}
+
 /** The `send-email` step of a buyer-email rule, if the rule is one. */
 function buyerEmailStep(rule: AutomationRule): Record<string, unknown> | null {
   const step = rule.actions.find(

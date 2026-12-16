@@ -54,6 +54,7 @@ import {
   BuyerEmailChannelsTab,
   buildBuyerEmailEditorSchema,
   buildBuyerEmailTestFormSchema,
+  channelKindOf,
   channelsFor,
   countOutcomes,
   isBuyerEmailTemplate,
@@ -88,18 +89,11 @@ const EMAIL_FORMAT: DescriptionFormat = {
 
 type Tab = 'content' | 'channels';
 
-function isMarketplace(connection: Connection): boolean {
-  return (
-    connection.enabledCapabilities.includes('OfferManager') &&
-    !connection.enabledCapabilities.includes('ProductMaster')
-  );
-}
-
 function toChannel(connection: Connection): EmailChannel {
   return {
     id: connection.id,
     name: connection.name,
-    marketplace: isMarketplace(connection),
+    marketplace: channelKindOf(connection.enabledCapabilities) === 'marketplace',
     defaultMailboxId: readConnectionMailboxId(connection.config),
   };
 }
@@ -337,7 +331,9 @@ function EditorForm({
                     </FormField>
                     <dl className="email-editor__envelope">
                       <dt>{COPY.envFrom}</dt>
-                      <dd data-testid="buyer-email-preview-from">{`${from.fromName} <${from.fromAddress}>`}</dd>
+                      <dd data-testid="buyer-email-preview-from">
+                        {from.fromName.trim() ? `${from.fromName} <${from.fromAddress}>` : from.fromAddress}
+                      </dd>
                       <dt>{COPY.envTo}</dt>
                       <dd>{COPY.sampleTo}</dd>
                       <dt>{COPY.envSubject}</dt>

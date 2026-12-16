@@ -11,7 +11,7 @@
 .email-editor__card { display: grid; gap: var(--space-3); align-content: start; padding: 20px 22px; background: var(--bg-surface); border-radius: var(--radius-panel); box-shadow: var(--elev-2); }
 .email-editor__side { position: sticky; top: var(--space-4); }
 .email-editor__vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
-.email-editor__var { font-family: var(--font-mono); font-size: 12px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
+.email-editor__var { font-family: var(--font-mono); font-size: 12px; padding: 4px 8px; border-radius: var(--radius-control); border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
 .email-editor__var:hover { background: var(--bg-hover-soft); }
 .email-editor__var:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .email-editor__var:disabled { cursor: not-allowed; opacity: 0.5; }
