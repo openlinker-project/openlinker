@@ -51,6 +51,7 @@ const MIGRATIONS_DIR = resolve(ROOT, 'apps/api/src/migrations');
 // apps/api/src/plugin-migrations.ts. Drift fails `pnpm lint`.
 const PLUGIN_MIGRATION_DIRS_MANIFEST = resolve(ROOT, 'scripts/plugin-migration-dirs.json');
 const PLUGIN_MIGRATIONS_TS = resolve(ROOT, 'apps/api/src/plugin-migrations.ts');
+const DOCKERFILE = resolve(ROOT, 'Dockerfile');
 
 const FILENAME_RE = /^(\d+)-(.+)\.ts$/;
 const CANONICAL_TIMESTAMP_LEN = 13;
@@ -277,6 +278,35 @@ export function validatePluginMigrationDirsDrift({ manifestDirs, tsSource }) {
 }
 
 /**
+ * The compiled path (#4585). The migrate image runs `dist/migrations/*.js` of
+ * each plugin, so every plugin migration directory must be
+ * `<package>/src/migrations` (compiled to `<package>/dist/migrations`), and the
+ * package's `dist` must be COPY-ed into the Dockerfile's `production` stage.
+ * Either mistake makes `migration:run` skip that plugin's migrations and exit
+ * 0, which nothing else in CI notices. Pure, so the self-check can drive it.
+ */
+export function validatePluginMigrationImageCopies({ dirs, dockerfile }) {
+  const stage = /FROM\s+\S+\s+AS\s+production\b([\s\S]*?)(?=\nFROM\s|$)/i.exec(dockerfile);
+  const productionStage = stage ? stage[1] : '';
+  const violations = [];
+  for (const dir of dirs) {
+    if (!dir.endsWith('/src/migrations')) {
+      violations.push(`plugin-migrations: ${dir} must be <package>/src/migrations; the image reads <package>/dist/migrations`);
+      continue;
+    }
+    const pkg = dir.slice(0, -'/src/migrations'.length);
+    const copy = new RegExp(`COPY\\s+--from=base\\b[^\\n]*\\s/app/${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/dist\\s`);
+    if (!copy.test(productionStage)) {
+      violations.push(
+        `plugin-migrations: Dockerfile production stage does not COPY ${pkg}/dist, so the migrate image would skip ${dir}. ` +
+          `Add: COPY --from=base --chown=node:node /app/${pkg}/dist ./${pkg}/dist`,
+      );
+    }
+  }
+  return violations;
+}
+
+/**
  * Load the plugin migration directory list from
  * `scripts/plugin-migration-dirs.json` (the lint-side manifest) and
  * cross-check it against the same list inlined inside
@@ -493,6 +523,13 @@ function runAgainstTree() {
   // pass over the union catches cross-set timestamp collisions (Allegro
   // + a hypothetical Shopify picking the same prefix would fail here).
   const pluginDirs = loadPluginMigrationDirsWithDriftCheck();
+  const imageViolations = validatePluginMigrationImageCopies({
+    dirs: pluginDirs,
+    dockerfile: readFileSync(DOCKERFILE, 'utf8'),
+  });
+  if (imageViolations.length > 0) {
+    throw new Error(imageViolations.join('\n'));
+  }
   const allDirs = [MIGRATIONS_DIR, ...pluginDirs.map((d) => resolve(ROOT, d))];
 
   const entries = allDirs.flatMap((dir) => loadMigrationsFromDisk(dir));
@@ -898,6 +935,28 @@ function runSelfCheck() {
     null,
     ''
   );
+
+  // --- Plugin migrations reach the image (#4585) ---
+  const dockerfile = [
+    'FROM node AS base',
+    'COPY --from=base --chown=node:node /app/libs/oms/dist ./libs/oms/dist',
+    'FROM node AS production',
+    'COPY --from=base --chown=node:node /app/libs/integrations/allegro/dist ./libs/integrations/allegro/dist',
+    'FROM production AS migrate',
+    '',
+  ].join('\n');
+  const imageCase = (label, dirs, expectedSubstring) => {
+    const violations = validatePluginMigrationImageCopies({ dirs, dockerfile });
+    const got = violations.join('\n');
+    const ok = expectedSubstring === null ? violations.length === 0 : got.includes(expectedSubstring);
+    if (!ok) {
+      console.error(`self-check FAIL: "${label}" expected ${expectedSubstring ?? 'no violation'}, got:\n  ${got}`);
+      process.exit(1);
+    }
+  };
+  imageCase('image: dist copied into production', ['libs/integrations/allegro/src/migrations'], null);
+  imageCase('image: dist copied only into another stage', ['libs/oms/src/migrations'], 'does not COPY libs/oms/dist');
+  imageCase('image: directory not named src/migrations', ['libs/oms/db/migrations'], 'must be <package>/src/migrations');
 
   console.log('migration-timestamps: self-check OK');
 }

@@ -32,6 +32,7 @@ import type {
   ChannelSalesAnalytics,
   CurrentRateConversionResult,
   DailyTrendPoint,
+  HourlyTrendPoint,
   OrderDateConversionResult,
   SalesAnalyticsHeadline,
   SalesAndChannelAnalytics,
@@ -185,6 +186,25 @@ export class DailyTrendPointDto {
   }
 }
 
+export class HourlyTrendPointDto {
+  @ApiProperty({ description: 'ISO 8601 instant the UTC hour bucket starts' })
+  hour!: string;
+
+  @ApiProperty({ description: 'Same population and currency as the daily trend revenue' })
+  revenue!: number;
+
+  @ApiProperty()
+  orderCount!: number;
+
+  static fromDomain(point: HourlyTrendPoint): HourlyTrendPointDto {
+    const dto = new HourlyTrendPointDto();
+    dto.hour = point.hour;
+    dto.revenue = point.revenue;
+    dto.orderCount = point.orderCount;
+    return dto;
+  }
+}
+
 export class SalesAnalyticsHeadlineDto {
   @ApiProperty()
   revenue!: number;
@@ -283,6 +303,15 @@ export class SalesAnalyticsHeadlineDto {
 
   @ApiProperty({ type: [DailyTrendPointDto] })
   trend!: DailyTrendPointDto[];
+
+  @ApiPropertyOptional({
+    type: [HourlyTrendPointDto],
+    description:
+      'Present only when the request carried `granularity=hour` (#4552): one zero-filled point ' +
+      'per UTC hour of the range, not broken down per channel; filtered by `sourceConnectionId` ' +
+      'when given. Absent otherwise.',
+  })
+  hourlyTrend?: HourlyTrendPointDto[];
 
   @ApiProperty({
     description:

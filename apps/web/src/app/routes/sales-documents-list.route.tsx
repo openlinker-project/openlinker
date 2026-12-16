@@ -18,11 +18,11 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const salesDocumentsListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'salesDocuments' },
+  crumb: { group: 'sales', page: 'salesDocuments' },
 };
 
 const fiscalReceiptDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'fiscalReceipt' },
+  crumb: { group: 'sales', page: 'fiscalReceipt' },
 };
 
 export const salesDocumentsListRoute: RouteObject = {

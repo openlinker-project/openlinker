@@ -272,6 +272,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Sidebar and Start page (#4555). Touches only this browser's own
+      // localStorage, so a retry is harmless.
+      name: 'navigation',
+      testMatch: /navigation\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Furgonetka broker against its live sandbox (#4502). `retries: 0`: every
       // case buys or cancels a real sandbox label.
       name: 'furgonetka',

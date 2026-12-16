@@ -108,8 +108,11 @@ jobs:
       - name: Export openlinker-api as tar
         run: docker save -o openlinker-api.tar openlinker-api
 
+      # The `migrate` stage is the api image plus the migration command, so this
+      # build is a cache hit on the layers above and the server stores those
+      # layers once. It used to be the `base` stage (whole repo + dev deps).
       - name: Build migrate
-        run: docker build -f Dockerfile --target base . --tag openlinker-migrate
+        run: docker build -f Dockerfile --target migrate . --tag openlinker-migrate
 
       - name: Export openlinker-migrate as tar
         run: docker save -o openlinker-migrate.tar openlinker-migrate

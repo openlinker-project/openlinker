@@ -623,6 +623,76 @@ describe('ConnectionMappingsPage', () => {
       await waitFor(() => expect(api.mappings.getOrderStateMappings).toHaveBeenCalledWith('ps_1'));
     });
   });
+  describe('"No catalog" source (#4575)', () => {
+    const NO_CATALOGUE = marketplace({
+      id: 'alg_nc',
+      name: 'Allegro without catalog',
+      platformType: 'allegro',
+      config: { catalogueMode: 'none' },
+    });
+
+    function noCatalogueApi(): ReturnType<typeof buildApiClient> {
+      // Fresh fetcher mocks: other tests already called the shared ones.
+      return buildApiClient({
+        mappings: {
+          getStatusMappings: vi.fn().mockResolvedValue([]),
+          getCarrierMappings: vi.fn().mockResolvedValue([]),
+          getPaymentMappings: vi.fn().mockResolvedValue([]),
+        },
+        connectionList: [NO_CATALOGUE],
+        byId: { alg_nc: NO_CATALOGUE },
+      });
+    }
+
+    it('opens the source-keyed tabs and disables the catalogue tabs', async () => {
+      const api = noCatalogueApi();
+      renderAt(api, '/connections/alg_nc/mappings');
+
+      const fulfillment = await screen.findByRole('tab', { name: 'Fulfilment' });
+      expect(fulfillment).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Delivery on documents' })).toBeEnabled();
+      for (const name of ['Order statuses', 'Carriers', 'Payments']) {
+        const tab = screen.getByRole('tab', { name });
+        expect(tab).toBeDisabled();
+        expect(tab).toHaveAccessibleDescription(/works without a product catalog/i);
+      }
+      expect(screen.queryByText(getMessages('connections').connectionMappingsPage.error.title)).toBeNull();
+      expect(screen.getByText('No catalog')).toBeInTheDocument();
+
+      // The catalogue tabs never fetch their mapping data.
+      expect(api.mappings.getStatusMappings).not.toHaveBeenCalled();
+      expect(api.mappings.getCarrierMappings).not.toHaveBeenCalled();
+      expect(api.mappings.getPaymentMappings).not.toHaveBeenCalled();
+    });
+
+    it('opens Delivery on documents when deep-linked', async () => {
+      renderAt(noCatalogueApi(), '/connections/alg_nc/mappings?tab=delivery-on-documents');
+
+      const tab = await screen.findByRole('tab', { name: 'Delivery on documents' });
+      expect(tab).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('falls back to Fulfilment when the deep link names a catalogue tab', async () => {
+      renderAt(noCatalogueApi(), '/connections/alg_nc/mappings?tab=carriers');
+
+      const tab = await screen.findByRole('tab', { name: 'Fulfilment' });
+      expect(tab).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('keeps the error for a linked source without a catalog, in its own words', async () => {
+      const unlinked = marketplace({ id: 'alg_un', platformType: 'allegro', config: {} });
+      renderAt(
+        buildApiClient({ connectionList: [unlinked], byId: { alg_un: unlinked } }),
+        '/connections/alg_un/mappings',
+      );
+
+      expect(
+        await screen.findByText(getMessages('mappings').useMappingPairing.notLinked),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Fulfilment' })).toBeNull();
+    });
+  });
+
   describe('Delivery on documents tab (#3908)', () => {
     it('shows the tab when the source supports OrderSource', async () => {
       renderAt(buildApiClient());
