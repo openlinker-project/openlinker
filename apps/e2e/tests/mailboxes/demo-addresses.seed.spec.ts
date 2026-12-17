@@ -113,9 +113,9 @@ test('a new "order paid" rule emails the buyer from Accounting', async ({ page, 
   const modal = page.getByTestId('automation-email-content-dialog');
   await modal.getByTestId('automation-email-subject').fill('Dziękujemy za wpłatę do zamówienia {order.reference}');
   await modal.getByRole('textbox', { name: 'Wiadomość' }).click();
-  // "Insert field" appends at the end, so the field goes last.
-  await page.keyboard.type('Fakturę wyślemy osobno. Otrzymaliśmy płatność za zamówienie ');
+  await page.keyboard.type('Otrzymaliśmy płatność za zamówienie ');
   await modal.getByRole('button', { name: '{order.reference}' }).click();
+  await page.keyboard.type('. Fakturę wyślemy osobno.');
   await modal.getByTestId('automation-email-test-to').fill(TEST_TO);
   await modal.getByTestId('automation-email-test-send').click();
   await expect(modal.getByTestId('automation-email-test-sent')).toContainText(TEST_TO);

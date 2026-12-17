@@ -17,7 +17,7 @@
  *
  * @module apps/web/src/pages/automations
  */
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,6 +30,7 @@ import {
   Input,
   LoadingState,
   RichTextEditor,
+  type RichTextEditorHandle,
   RichTextView,
   Switch,
   Tabs,
@@ -119,6 +120,7 @@ function EditorForm({
   const channelIds = channels.map((c) => c.id);
   const schema = useMemo(() => buildBuyerEmailEditorSchema(), [locale]);
   const testSchema = useMemo(() => buildBuyerEmailTestFormSchema(), [locale]);
+  const editorRef = useRef<RichTextEditorHandle>(null);
   const form = useForm<BuyerEmailEditorFormValues>({
     defaultValues: {
       isActive: rule.isActive,
@@ -151,6 +153,11 @@ function EditorForm({
 
   const insertVariable = (field: string): void => {
     const token = `{${field}}`;
+    // At the caret, with focus back in the message (#4472); appended only before the editor exists.
+    if (editorRef.current) {
+      editorRef.current.insertText(token);
+      return;
+    }
     const current = form.getValues('body');
     const next = /<\/p>$/.test(current) ? current.replace(/<\/p>$/, ` ${token}</p>`) : `${current}<p>${token}</p>`;
     form.setValue('body', next, { shouldDirty: true, shouldValidate: true });
@@ -288,6 +295,7 @@ function EditorForm({
                   name="body"
                   render={({ field }) => (
                     <RichTextEditor
+                      editorRef={editorRef}
                       format={EMAIL_FORMAT}
                       value={field.value}
                       onChange={field.onChange}

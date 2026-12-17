@@ -52,6 +52,7 @@ import { useAutomationConnectionLookup } from '../hooks/use-automation-connectio
 import { useCreateAutomationMutation } from '../hooks/use-create-automation-mutation';
 import { useEvaluateAutomationMutation } from '../hooks/use-evaluate-automation-mutation';
 import { useReplaceAutomationMutation } from '../hooks/use-replace-automation-mutation';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import {
   AUTOMATION_CARRIER_CAPABILITY,
   type AutomationRule,
@@ -170,6 +171,9 @@ export function AutomationComposerDialog({
   const evaluate = useEvaluateAutomationMutation();
 
   const editing = rule !== undefined;
+  // A seeded rule's stored name is English; the field shows it in the operator's
+  // language, and an untouched field saves the stored name back so it stays seeded.
+  const displayName = useRuleDisplayName();
   const [droppedNote, setDroppedNote] = useState<string | null>(null);
   // The draft the dry run was evidence FOR. Cleared with the form: evidence
   // about a discarded draft is evidence about nothing.
@@ -224,7 +228,7 @@ export function AutomationComposerDialog({
         ? duplicateOf && !rule
           ? {
               ...fromRule,
-              name: interpolate(copy.copySuffix, { name: source.name }),
+              name: interpolate(copy.copySuffix, { name: displayName(source.name) }),
               // A copy is not the seeded rule: only one rule may carry a template's wording.
               actions: fromRule.actions.map((action) => ({ ...action, buyerEmailTemplate: '' })),
               isActive: false,
@@ -232,7 +236,7 @@ export function AutomationComposerDialog({
               effectiveFrom: today(),
               effectiveTo: '',
             }
-          : fromRule
+          : { ...fromRule, name: displayName(fromRule.name) }
         : blankValues(initialTrigger, sourceVocab?.legalActions ?? legalActions, prefillSuggested, messages.suggestions.ruleName);
     reset(values);
     setActiveTrigger(values.trigger as AutomationTrigger);
@@ -325,7 +329,8 @@ export function AutomationComposerDialog({
   function onSubmit(values: AutomationComposerValues): void {
     if (blocked) return;
     const input = {
-      name: values.name.trim(),
+      name:
+        rule !== undefined && values.name.trim() === displayName(rule.name) ? rule.name : values.name.trim(),
       trigger: values.trigger as AutomationTrigger,
       triggerConfig: configKey === null ? {} : { [configKey]: Number(values.triggerConfigValue) || 0 },
       conditions: toConditionsInput(values),

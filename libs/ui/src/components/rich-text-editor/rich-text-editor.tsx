@@ -24,7 +24,17 @@
  * @module apps/web/src/shared/ui
  */
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { Button } from '../button/button';
 import {
@@ -36,6 +46,16 @@ import {
 import type { DescriptionFormat } from '../rich-text-types/rich-text.types';
 import { interpolate } from '../../labels/interpolate';
 import { useUiFormat, useUiLabels, useUiPlural, type UiLabelGroup } from '../../labels/ui-labels';
+
+/** What a caller may do to the editor from outside, through `editorRef`. */
+export interface RichTextEditorHandle {
+  /**
+   * Insert plain text where the caret is and give the editor focus back, so
+   * typing carries on after it. Before the operator has clicked into the
+   * editor there is no caret of theirs, so the text goes at the end.
+   */
+  insertText: (text: string) => void;
+}
 
 export interface RichTextEditorProps {
   /**
@@ -66,6 +86,8 @@ export interface RichTextEditorProps {
   className?: string;
   /** Overrides for single labels on this instance; the rest come from UiLabelsProvider. */
   labels?: Partial<UiLabelGroup<'richText'>>;
+  /** Insert text at the caret from outside (merge-field buttons beside the editor). */
+  editorRef?: Ref<RichTextEditorHandle>;
 }
 
 interface ToolbarButton {
@@ -215,6 +237,7 @@ export function RichTextEditor({
   id,
   className = '',
   labels,
+  editorRef,
 }: RichTextEditorProps): ReactElement {
   const copy = useUiLabels('richText', labels);
   const { number } = useUiFormat();
@@ -271,6 +294,8 @@ export function RichTextEditor({
   const appliedHtml = useRef(value ?? '');
   /** Whether the mount-time restatement has been absorbed. See `onUpdate`. */
   const baselineAccepted = useRef(false);
+  /** Whether the operator has put a caret in the editor; before that, an insert goes at the end. */
+  const everFocused = useRef(false);
   // A call site whose override field is optional can hand us `undefined` at
   // runtime even where the prop type says `string`. Normalising here keeps the
   // byte counter and the sync effect from throwing on it.
@@ -283,6 +308,9 @@ export function RichTextEditor({
       editable: !disabled,
       // The base ProseMirror CSS ships layered in styles/vendor/prosemirror.css; the injected copy would be unlayered and win over the app.
       injectCSS: false,
+      onFocus: () => {
+        everFocused.current = true;
+      },
       onUpdate: ({ editor: instance }) => {
         const html = instance.getHTML();
 
@@ -349,6 +377,28 @@ export function RichTextEditor({
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
+
+  useImperativeHandle(
+    editorRef,
+    () => ({
+      insertText: (text: string) => {
+        if (sourceMode) {
+          setSourceDraft((draft) => draft + text);
+          return;
+        }
+        if (editor === null || disabled) return;
+        // A text node, never parsed as HTML: a merge field is literal text.
+        editor
+          .chain()
+          .focus(everFocused.current ? undefined : 'end')
+          .insertContent({ type: 'text', text })
+          .run();
+        // Tiptap's `focus()` lands a frame later; a key pressed in that frame would be lost.
+        editor.view.focus();
+      },
+    }),
+    [editor, disabled, sourceMode],
+  );
 
   useEffect(() => {
     // The editor is destroyed and rebuilt when the contract changes, and the new

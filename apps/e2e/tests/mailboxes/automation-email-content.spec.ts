@@ -43,7 +43,9 @@ test('a new rule edits its email content in a modal, with a preview and a real t
   await modal.getByRole('textbox', { name: 'Wiadomość' }).click();
   await page.keyboard.type('Paczka do zamówienia ');
   await modal.getByRole('button', { name: '{order.reference}' }).click();
-  await expect(modal.getByTestId('automation-email-preview')).toContainText('SHOP-4821');
+  // The field lands at the caret and focus is back in the message, so typing carries on after it.
+  await page.keyboard.type(' jest w drodze.');
+  await expect(modal.getByTestId('automation-email-preview')).toContainText('Paczka do zamówienia SHOP-4821 jest w drodze.');
   await shot(page, 'e2e-21-rule-email-modal');
 
   await test.step('the test send arrives in Mailpit as html with a text part', async () => {
@@ -61,7 +63,7 @@ test('a new rule edits its email content in a modal, with a preview and a real t
   await expect(modal).toBeHidden();
   const summary = composer.getByTestId('automation-email-summary');
   await expect(summary).toContainText('Zamówienie {order.reference} wysłane');
-  await expect(summary).toContainText('Paczka do zamówienia {order.reference}');
+  await expect(summary).toContainText('Paczka do zamówienia {order.reference} jest w drodze.');
   await shot(page, 'e2e-23-rule-step-filled');
 });
 
@@ -95,6 +97,8 @@ test('a seeded buyer-email rule opens in the composer and its step links to the 
   const card = page.locator('article.auto-rule', { hasText: 'E-mail do kupującego: zamówienie wysłane' });
   await card.locator('.auto-rule__name').click();
   const composer = page.getByRole('dialog').first();
+  // The stored name is English; the field shows it in the operator's language.
+  await expect(composer.getByRole('textbox').first()).toHaveValue('E-mail do kupującego: zamówienie wysłane');
   const link = composer.getByTestId('automation-step-edit-email');
   await expect(link).toHaveAttribute('href', '/automations/emails/shipped');
   await shot(page, 'e2e-24-seeded-rule-composer');

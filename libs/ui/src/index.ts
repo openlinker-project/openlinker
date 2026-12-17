@@ -119,7 +119,7 @@ export type { InlineDisclosureProps } from './components/inline-disclosure/inlin
 
 // ── Access (#1993) ───────────────────────────────────────────────────
 export { RichTextEditor } from './components/rich-text-editor/rich-text-editor';
-export type { RichTextEditorProps } from './components/rich-text-editor/rich-text-editor';
+export type { RichTextEditorHandle, RichTextEditorProps } from './components/rich-text-editor/rich-text-editor';
 export { RichTextView } from './components/rich-text-view/rich-text-view';
 export type { RichTextViewProps } from './components/rich-text-view/rich-text-view';
 export { deriveRichTextProfile, byteLength, exceedsDescriptionCap } from './components/rich-text-profiles/rich-text-profiles';

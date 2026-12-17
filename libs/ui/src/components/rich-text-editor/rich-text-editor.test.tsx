@@ -13,10 +13,11 @@
  *
  * @module apps/web/src/shared/ui
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RichTextEditor } from './rich-text-editor';
+import { RichTextEditor, type RichTextEditorHandle } from './rich-text-editor';
 import type { DescriptionFormat } from '../rich-text-types/rich-text.types';
 
 function format(overrides: Partial<DescriptionFormat> = {}): DescriptionFormat {
@@ -282,5 +283,33 @@ describe('RichTextEditor', () => {
 
     expect(screen.queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument();
     expect(screen.getByText(/Loading the destination/)).toBeInTheDocument();
+  });
+
+  it('should insert text through editorRef, at the end before any caret was placed', async () => {
+    const onChange = vi.fn();
+    const ref = createRef<RichTextEditorHandle>();
+    render(<RichTextEditor format={format()} value="<p>Order</p>" onChange={onChange} editorRef={ref} aria-label="Message" />);
+    await screen.findByRole('textbox', { name: 'Message' });
+
+    await act(async () => {
+      ref.current?.insertText(' {order.reference}');
+      await Promise.resolve();
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith('<p>Order {order.reference}</p>');
+  });
+
+  it('should insert nothing while disabled', async () => {
+    const onChange = vi.fn();
+    const ref = createRef<RichTextEditorHandle>();
+    render(<RichTextEditor format={format()} value="<p>Order</p>" onChange={onChange} editorRef={ref} disabled aria-label="Message" />);
+    await screen.findByRole('textbox', { name: 'Message' });
+
+    await act(async () => {
+      ref.current?.insertText('{x}');
+      await Promise.resolve();
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

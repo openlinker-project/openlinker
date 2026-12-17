@@ -16,7 +16,7 @@
  *
  * @module apps/web/src/features/automation/components
  */
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import {
   Alert,
   Button,
@@ -28,6 +28,7 @@ import {
   FormField,
   Input,
   RichTextEditor,
+  type RichTextEditorHandle,
   RichTextView,
   Select,
 } from '@openlinker/ui';
@@ -97,6 +98,7 @@ function DialogBody({
   const mailboxes = mailboxesQuery.data?.mailboxes ?? [];
   const [subject, setSubject] = useState(initialSubject);
   const [body, setBody] = useState(bodyFormat === 'html' ? initialBody : textToEditorHtml(initialBody));
+  const editorRef = useRef<RichTextEditorHandle>(null);
   const [bodyError, setBodyError] = useState(false);
 
   // Which address each channel sends from for this step; a channel switched off is left out.
@@ -165,12 +167,19 @@ function DialogBody({
               }}
               aria-label={copy.body}
               aria-invalid={bodyError}
+              editorRef={editorRef}
             />
           </FormField>
           <div className="email-editor__vars">
             <span className="muted-text">{copy.insert}</span>
             {AUTOMATION_MERGE_FIELDS.map(({ token }) => (
-              <button key={token} type="button" className="email-editor__var" onClick={() => setBody(appendMergeField(body, token))}>
+              <button
+                key={token}
+                type="button"
+                className="email-editor__var"
+                // At the caret, with focus back in the message; appended only before the editor exists.
+                onClick={() => (editorRef.current ? editorRef.current.insertText(token) : setBody(appendMergeField(body, token)))}
+              >
                 {token}
               </button>
             ))}
