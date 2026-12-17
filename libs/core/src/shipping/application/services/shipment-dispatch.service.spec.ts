@@ -292,6 +292,7 @@ describe('ShipmentDispatchService', () => {
       getCurrencyMismatchOrdersByConnection: jest.fn(),
       getProductMatchingErrorOrders: jest.fn(),
       notifyOrderReceived: jest.fn(),
+      notifyIngestionTransitions: jest.fn().mockResolvedValue(undefined),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),

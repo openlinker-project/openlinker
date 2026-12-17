@@ -227,6 +227,7 @@ describe('OrdersController', () => {
       redactBuyerData: jest.fn(),
       isBuyerDataRedacted: jest.fn().mockResolvedValue(false),
       claimShippedNotification: jest.fn(),
+      enterDelivered: jest.fn().mockResolvedValue(false),
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
       findHeldByReasonCode: jest.fn(),

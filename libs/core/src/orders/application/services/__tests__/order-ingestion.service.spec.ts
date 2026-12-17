@@ -168,6 +168,7 @@ describe('OrderIngestionService', () => {
         .fn()
         .mockImplementation((_id: string, e: unknown) => Promise.resolve(e)),
       notifyOrderReceived: jest.fn().mockResolvedValue(undefined),
+      notifyIngestionTransitions: jest.fn().mockResolvedValue(undefined),
       findMany: jest.fn(),
       findByIds: jest.fn(),
       markItemResolutionFailure: jest.fn().mockResolvedValue(undefined),

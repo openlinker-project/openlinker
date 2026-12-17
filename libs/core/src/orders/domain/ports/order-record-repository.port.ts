@@ -642,6 +642,13 @@ export interface OrderRecordRepositoryPort {
   ): Promise<boolean>;
 
   /**
+   * Move the order into `delivered` (#4472). A single guarded UPDATE on
+   * `fulfillmentState IS DISTINCT FROM 'delivered'`, so of racing recomputes
+   * exactly one gets `true` - the one that fires `order.delivered`.
+   */
+  enterDelivered(internalOrderId: string): Promise<boolean>;
+
+  /**
    * Claim the one-time `order.shipped` announcement (#3554). A single guarded
    * UPDATE on `shippedNotifiedAt IS NULL` AND a shipped `fulfillmentState`, so
    * of any number of racing callers exactly one gets `true`, and an order that

@@ -577,6 +577,14 @@
       "description": "Gdy rezerwacje przekroczą stan magazynowy.",
       "label": "Sprzedano więcej, niż jest na stanie"
     },
+    "order.cancelled": {
+      "description": "Gdy kupujący albo kanał sprzedaży anuluje zamówienie. Raz na zamówienie.",
+      "label": "Zamówienie zostaje anulowane"
+    },
+    "order.delivered": {
+      "description": "Gdy przewoźnik potwierdzi doręczenie wszystkich paczek zamówienia.",
+      "label": "Zamówienie zostaje doręczone"
+    },
     "order.dispatch_deadline_near": {
       "description": "Sprawdzane co 15 minut. Raz na zamówienie.",
       "label": "Zbliża się termin nadania"
@@ -604,6 +612,10 @@
     "order.packed": {
       "description": "Ostatni skan na stanowisku albo przełącznik „spakowane” w zamówieniu. Raz na zamówienie.",
       "label": "Zamówienie zostaje oznaczone jako spakowane"
+    },
+    "order.paid": {
+      "description": "Gdy kanał sprzedaży zgłosi, że zamówienie jest opłacone. Raz na zamówienie.",
+      "label": "Zamówienie zostaje opłacone"
     },
     "order.received": {
       "description": "Raz, gdy zamówienie pierwszy raz trafia do OpenLinker.",

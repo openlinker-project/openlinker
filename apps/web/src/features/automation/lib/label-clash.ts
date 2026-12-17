@@ -15,6 +15,7 @@ export const LABEL_CLASH_TRIGGERS: readonly AutomationTrigger[] = [
   'order.packed',
   'order.hold.released',
   'order.dispatch_deadline_near',
+  'order.paid',
 ];
 
 export const DISPATCH_SHIPMENT_ACTION = 'dispatch-shipment';

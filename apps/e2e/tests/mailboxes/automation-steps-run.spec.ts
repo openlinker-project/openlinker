@@ -65,3 +65,45 @@ test('a released hold fires a rule whose sales-document and marketplace steps bo
     await api.automations.remove(rule.id);
   }
 });
+
+test('the paid, cancelled and delivered events each have a page and accept the steps they allow', async ({
+  page,
+  api,
+}) => {
+  await page.goto('/automations');
+  for (const label of ['Zamówienie zostaje opłacone', 'Zamówienie zostaje anulowane', 'Zamówienie zostaje doręczone']) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+
+  // The write path checks the legality matrix, so a save proves the pairing.
+  const rule = await api.automations.create({
+    name: `e2e paid ${String(Date.now())}`,
+    trigger: 'order.paid',
+    triggerConfig: {},
+    conditions: [],
+    actions: [
+      { action: 'release-hold', holdReason: 'payment-review', note: 'paid' },
+      { action: 'issue-sales-document' },
+    ],
+    isActive: false,
+    moneyAcknowledged: true,
+    effectiveFrom: new Date().toISOString().slice(0, 10),
+    effectiveTo: null,
+  });
+  try {
+    await page.goto('/automations/order.paid');
+    await expect(page.getByText(rule.name).first()).toBeVisible();
+    await page.goto('/automations/order.cancelled');
+    await page.getByRole('button', { name: 'Nowa reguła' }).first().click();
+    const options = await page
+      .getByRole('dialog')
+      .first()
+      .getByRole('combobox', { name: 'Wtedy 1' })
+      .locator('option')
+      .allTextContents();
+    expect(options.join('|')).toMatch(/Wyślij e-mail/);
+    expect(options.join('|')).not.toMatch(/Wystaw fakturę/);
+  } finally {
+    await api.automations.remove(rule.id);
+  }
+});

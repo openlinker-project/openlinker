@@ -567,6 +567,14 @@
       "description": "When reservations exceed the stock.",
       "label": "More was sold than is in stock"
     },
+    "order.cancelled": {
+      "description": "When the buyer or the sales channel cancels the order. Once per order.",
+      "label": "An order is cancelled"
+    },
+    "order.delivered": {
+      "description": "When the carrier confirms every parcel of the order was delivered.",
+      "label": "An order is delivered"
+    },
     "order.dispatch_deadline_near": {
       "description": "Checked every 15 minutes. Once per order.",
       "label": "The dispatch deadline is near"
@@ -594,6 +602,10 @@
     "order.packed": {
       "description": "The last scan at the bench or the “packed” switch on the order. Once per order.",
       "label": "An order is marked as packed"
+    },
+    "order.paid": {
+      "description": "When the sales channel reports the order as paid. Once per order.",
+      "label": "An order is paid"
     },
     "order.received": {
       "description": "Once, when an order first reaches OpenLinker.",

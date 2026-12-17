@@ -38,6 +38,7 @@ const LABEL_CLASH_TRIGGERS: readonly string[] = [
   'order.packed',
   'order.hold.released',
   'order.dispatch_deadline_near',
+  'order.paid',
 ];
 
 export interface AutomationRuleCardProps {

@@ -343,7 +343,7 @@ describe('AutomationDryRunService', () => {
     expect(verdict.nonFiringReason).toBe('condition-fact-unknown');
   });
 
-  it('should report per-step availability so a green verdict never implies a step that cannot run', async () => {
+  it('should report per-step availability, now that every step runs (#4472)', async () => {
     const subject = rule('rule-1', { actions: [LABEL_STEP] });
     rules.getRule.mockResolvedValue(subject);
     rules.listRulesByTrigger.mockResolvedValue([subject]);
@@ -351,8 +351,9 @@ describe('AutomationDryRunService', () => {
     const verdict = (await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-1' }))
       .verdicts[0];
 
-    expect(verdict.stepAvailability[0].availability).toBe('unavailable');
-    expect(verdict.stepAvailability[0].reason).toContain('package presets');
+    expect(verdict.stepAvailability[0]).toEqual(
+      expect.objectContaining({ availability: 'available', reason: null })
+    );
   });
 
   it('should project only the evaluator facts — never the order snapshot', async () => {
