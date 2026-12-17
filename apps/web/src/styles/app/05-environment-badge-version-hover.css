@@ -996,12 +996,20 @@
    one, so the search gives up width before the breadcrumb does. */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
   .shell-topbar__search {
-    min-width: 180px;
+    min-width: 140px;
   }
 
+  /* A long section name gives way too, or the bar outgrows the screen and the
+     account chip slides off it (1024px on "Magazyn i wysylka / Odbior kuriera"). */
   .shell-crumbs {
-    flex-shrink: 0;
+    flex-shrink: 1;
     max-width: 40%;
+  }
+
+  .shell-crumbs__group {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
