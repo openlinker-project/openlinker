@@ -70,6 +70,8 @@ export interface CardFacts {
   pickup: CourierPickup | null;
   /** Parcels outside any live booking. */
   uncoveredCount: number;
+  /** The bookings could not be read: the card's booking is unknown, not absent. */
+  unknown?: boolean;
 }
 
 /** Whether the card needs the operator now: a refusal, no answer, a missed courier or a window gone by. */

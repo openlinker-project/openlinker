@@ -192,11 +192,16 @@
       "confirmed": "Kurier zamówiony",
       "covers": "Odbiór obejmuje {n} z {of} paczek.",
       "errors": {
+        "alreadyBooked": "{carrier} ma już zamówionego kuriera dla paczek oznaczonych na liście ({n}), z innego zlecenia. Ten kurier po nie przyjedzie: przekaż mu je, a dla pozostałych zamów kuriera bez nich.",
         "senderAddressMismatch": "{carrier} wysyła kuriera tylko pod jeden adres. Paczki oznaczone na liście ({n}) mają na etykiecie inny adres nadania niż adres odbioru. Zamów kuriera bez nich albo wygeneruj dla nich etykiety od nowa."
       },
       "failed": "Brak odpowiedzi przewoźnika",
       "failedShort": "Przewoźnik nie odpowiedział.",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
+      "loadErrorBadge": "Brak danych",
+      "loadErrorRetry": "Spróbuj ponownie",
+      "loadErrorText": "Nie wiemy, czy kurier jest zamówiony. Spróbuj ponownie, zanim zamówisz kolejnego.",
+      "loadErrorTitle": "Nie udało się wczytać stanu kuriera",
       "missed": "Kurier nie przyjechał",
       "missedText": "Paczki dalej czekają. Zamów odbiór na inny termin.",
       "noWindowWhen": "godzinę ustala przewoźnik",
@@ -237,6 +242,7 @@
         "windowsHint": "Przedziały podaje przewoźnik na wybrany dzień.",
         "windowsLoading": "Pobieram godziny od przewoźnika..."
       },
+      "partial": "{carrier} przyjął zlecenie, ale pominął część paczek ({n}). Są oznaczone na liście: zamów dla nich kuriera osobno.",
       "reference": "zlecenie {ref}",
       "refused": "Przewoźnik odmówił",
       "refusedShort": "Przewoźnik odrzucił zlecenie.",
@@ -244,6 +250,8 @@
       "requested": "Czeka na potwierdzenie",
       "requestedWhen": "Zlecenie na {when}.",
       "ticket": {
+        "alreadyBookedTitle": "{carrier} ma już kuriera dla części paczek",
+        "badgeAlreadyBooked": "Kurier już zamówiony",
         "badgeMissed": "Nieodebrany",
         "booked": "Zamówiony {when}",
         "bookedLabel": "Zlecono",
@@ -304,7 +312,8 @@
         "missed": "Kurier nie przyjechał",
         "none": "Kurier niezamówiony",
         "refused": "Przewoźnik odmówił",
-        "requested": "Czeka na potwierdzenie"
+        "requested": "Czeka na potwierdzenie",
+        "unknown": "Nie wczytano stanu"
       },
       "toPickup": "Do odbioru",
       "today": "dziś",

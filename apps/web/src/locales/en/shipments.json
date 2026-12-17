@@ -188,11 +188,16 @@
       "confirmed": "Courier booked",
       "covers": "The pickup covers {n} of {of} parcels.",
       "errors": {
+        "alreadyBooked": "{carrier} already has a courier booked for the marked parcels ({n}), from another order. That courier will collect them: hand them over to him, and book the rest without them.",
         "senderAddressMismatch": "{carrier} sends a courier to one address only. The marked parcels ({n}) carry another sender address on the label than the pickup address. Book the courier without them, or make their labels again."
       },
       "failed": "No answer from the carrier",
       "failedShort": "The carrier did not answer.",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
+      "loadErrorBadge": "No data",
+      "loadErrorRetry": "Try again",
+      "loadErrorText": "We do not know whether a courier is booked. Try again before you book another one.",
+      "loadErrorTitle": "Could not load the courier status",
       "missed": "The courier did not come",
       "missedText": "The parcels are still waiting. Book a pickup for another time.",
       "noWindowWhen": "the carrier sets the time",
@@ -231,6 +236,7 @@
         "windowsHint": "The carrier proposes these hours for the chosen day.",
         "windowsLoading": "Getting the hours from the carrier..."
       },
+      "partial": "{carrier} took the booking but left out some parcels ({n}). They are marked on the list: book a courier for them separately.",
       "reference": "booking {ref}",
       "refused": "Carrier refused",
       "refusedShort": "The carrier refused the booking.",
@@ -238,6 +244,8 @@
       "requested": "Awaiting confirmation",
       "requestedWhen": "Booking for {when}.",
       "ticket": {
+        "alreadyBookedTitle": "{carrier} already has a courier for some parcels",
+        "badgeAlreadyBooked": "Courier already booked",
         "badgeMissed": "Missed",
         "booked": "Booked {when}",
         "bookedLabel": "Ordered",
@@ -298,7 +306,8 @@
         "missed": "Courier did not come",
         "none": "No courier booked",
         "refused": "Carrier refused",
-        "requested": "Awaiting confirmation"
+        "requested": "Awaiting confirmation",
+        "unknown": "Status not loaded"
       },
       "toPickup": "To pick up",
       "today": "today",

@@ -148,10 +148,11 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
       if (moved && patch.rejectedShipmentIds !== undefined) {
         await manager.update(CourierPickupShipmentOrmEntity, { courierPickupId: id }, { rejected: false });
         if (patch.rejectedShipmentIds.length > 0) {
+          // A refused parcel is free to be booked again, whatever the booking's status.
           await manager.update(
             CourierPickupShipmentOrmEntity,
             { courierPickupId: id, shipmentId: In([...patch.rejectedShipmentIds]) },
-            { rejected: true },
+            { rejected: true, active: false },
           );
         }
       }
@@ -164,8 +165,12 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
     const links = await this.links.find({ where: { courierPickupId: In(rows.map((row) => row.id)) } });
     const byPickup = new Map<string, string[]>();
     const rejectedByPickup = new Map<string, string[]>();
+    const activeByPickup = new Map<string, string[]>();
     for (const link of links) {
       byPickup.set(link.courierPickupId, [...(byPickup.get(link.courierPickupId) ?? []), link.shipmentId]);
+      if (link.active) {
+        activeByPickup.set(link.courierPickupId, [...(activeByPickup.get(link.courierPickupId) ?? []), link.shipmentId]);
+      }
       if (link.rejected) {
         rejectedByPickup.set(link.courierPickupId, [...(rejectedByPickup.get(link.courierPickupId) ?? []), link.shipmentId]);
       }
@@ -191,6 +196,7 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
           row.updatedAt,
           row.readyDate,
           rejectedByPickup.get(row.id) ?? [],
+          activeByPickup.get(row.id) ?? [],
         ),
     );
   }

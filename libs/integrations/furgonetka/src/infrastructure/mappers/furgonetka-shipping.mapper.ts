@@ -533,10 +533,20 @@ export function toPickupWindows(hashes: Map<string, string>): PickupWindow[] {
   return [...hashes.keys()].sort().map(parsePickupWindowKey);
 }
 
+/** The package ids a pickup command ordered, from either field Furgonetka fills. */
+function orderedPackageIds(command: FurgonetkaPickupCommand): string[] {
+  return [
+    ...new Set([
+      ...(command.successfully_ordered_packages ?? []).map(String),
+      ...(command.pickup_details ?? []).flatMap((d) => (d.package_ids ?? []).map(String)),
+    ]),
+  ];
+}
+
 /**
  * A pickup command as the neutral booking. `pickup_details[].pickup_id` is the
  * carrier's pickup number; a command not terminal yet is `requested`.
- * `partial_success` books some packages, so the courier is coming: confirmed.
+ * `partial_success` books some packages: confirmed, with the others named as left out.
  */
 export function toPickupBookingSnapshot(
   uuid: string,
@@ -554,8 +564,16 @@ export function toPickupBookingSnapshot(
   };
   switch (command.status) {
     case 'successful':
-    case 'partial_success':
       return { ...base, status: 'confirmed' };
+    case 'partial_success':
+      // The courier comes for the packages Furgonetka ordered; the rest are
+      // named as left out, so they are never shown as covered (#831).
+      return {
+        ...base,
+        status: 'confirmed',
+        bookedProviderShipmentIds: orderedPackageIds(command),
+        refusalReason: command.errors?.length ? toCommandRejection(command, 'book the courier').message : null,
+      };
     case 'error':
       return { ...base, status: 'refused', refusalReason: toCommandRejection(command, 'book the courier').message };
     case 'cancelled':

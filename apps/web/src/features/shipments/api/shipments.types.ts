@@ -645,6 +645,8 @@ export interface CourierPickup {
   errorMessage: string | null;
   /** The parcels the carrier named when it refused; empty when it named none. */
   rejectedShipmentIds?: string[];
+  /** The parcels this booking still holds; fewer than `shipmentIds` once some were released. */
+  activeShipmentIds?: string[];
   createdAt: string;
   updatedAt: string;
 }

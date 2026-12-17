@@ -66,6 +66,15 @@ import { COURIER_PICKUP_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../.
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
 /** Allegro's documented cap for one pickup proposal. */
 const MAX_PICKUP_PARCELS = 100;
+/**
+ * A booking still `draft` this long after its last write was cut off around the
+ * carrier call (a restart): whether the carrier got it is unknown, as for `failed`.
+ */
+const STUCK_DRAFT_MS = 2 * 60 * 1000;
+
+function isStuckDraft(pickup: CourierPickup, now = Date.now()): boolean {
+  return pickup.status === 'draft' && now - pickup.updatedAt.getTime() > STUCK_DRAFT_MS;
+}
 const PICKABLE_STATUSES: ReadonlySet<string> = new Set([
   SHIPMENT_STATUS.Generated,
   SHIPMENT_STATUS.Dispatched,
@@ -150,13 +159,13 @@ export class CourierPickupService implements ICourierPickupService {
 
   async retry(pickupId: string): Promise<CourierPickup> {
     const pickup = await this.require(pickupId);
-    if (pickup.status !== 'failed') return pickup;
+    if (pickup.status !== 'failed' && !isStuckDraft(pickup)) return pickup;
     const batch = await this.loadBatch(pickup.connectionId, [...pickup.shipmentIds], pickupId);
     const adapter = await this.adapterFor(pickup.connectionId);
     if (!isPickupScheduler(adapter)) {
       throw new PickupSchedulingNotSupportedException(pickup.connectionId);
     }
-    return this.callCarrier(adapter, pickup, batch, pickup.window, pickup.readyDate, ['failed']);
+    return this.callCarrier(adapter, pickup, batch, pickup.window, pickup.readyDate, [pickup.status]);
   }
 
   async refreshStatus(pickupId: string): Promise<CourierPickup> {
@@ -167,7 +176,7 @@ export class CourierPickupService implements ICourierPickupService {
     const snapshot = await adapter.getPickupStatus({
       ref: { commandId: pickup.providerCommandId, pickupId: pickup.providerPickupId },
     });
-    await this.applySnapshot(pickup.id, ['requested'], snapshot);
+    await this.applySnapshot(pickup.id, ['requested'], snapshot, pickup.shipmentIds);
     return this.require(pickupId);
   }
 
@@ -237,7 +246,7 @@ export class CourierPickupService implements ICourierPickupService {
       await this.recordFailure(pickup.id, from, error, batch.shipments);
       return this.require(pickup.id);
     }
-    await this.applySnapshot(pickup.id, from, snapshot);
+    await this.applySnapshot(pickup.id, from, snapshot, batch.shipments);
     const result = await this.require(pickup.id);
     if (result.status === 'requested') await this.enqueuePoll(result, 1);
     return result;
@@ -273,8 +282,11 @@ export class CourierPickupService implements ICourierPickupService {
     id: string,
     from: CourierPickupStatus[],
     snapshot: PickupBookingSnapshot,
+    parcels: readonly Shipment[] | readonly string[],
   ): Promise<void> {
+    const left = await this.leftOut(snapshot, parcels);
     await this.pickups.transition(id, from, {
+      ...(left.length > 0 ? { rejectedShipmentIds: left, providerCode: snapshot.rejectionCode ?? null } : {}),
       status: snapshot.status,
       providerCommandId: snapshot.ref.commandId,
       providerPickupId: snapshot.ref.pickupId,
@@ -282,6 +294,20 @@ export class CourierPickupService implements ICourierPickupService {
       ...(snapshot.window ? { window: snapshot.window } : {}),
       errorMessage: snapshot.refusalReason,
     });
+  }
+
+  /** The OpenLinker ids of the parcels a partly booked snapshot left out; none otherwise. */
+  private async leftOut(
+    snapshot: PickupBookingSnapshot,
+    parcels: readonly Shipment[] | readonly string[],
+  ): Promise<string[]> {
+    if (snapshot.status !== 'confirmed' || !snapshot.bookedProviderShipmentIds) return [];
+    const shipments =
+      parcels.length > 0 && typeof parcels[0] === 'string'
+        ? await this.shipments.findByIds(parcels as readonly string[])
+        : (parcels as readonly Shipment[]);
+    const booked = new Set(snapshot.bookedProviderShipmentIds);
+    return shipments.filter((s) => !booked.has(s.providerShipmentId ?? '')).map((s) => s.id);
   }
 
   private async enqueuePoll(pickup: CourierPickup, attempt: number): Promise<void> {

@@ -137,7 +137,10 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
   const courierCard = parcels.length > 0 || dropOff.length === 0;
   // A parcel added after the booking is not in it: the table groups it apart and the ticket books the rest.
   const covered = new Set(
-    (pickups.data ?? []).filter((p) => LIVE_PICKUP.has(p.status)).flatMap((p) => p.shipmentIds)
+    (pickups.data ?? [])
+      .filter((p) => LIVE_PICKUP.has(p.status))
+      // Only what the booking still holds: a parcel left behind or refused is free to book again.
+      .flatMap((p) => p.activeShipmentIds ?? p.shipmentIds)
   );
   const uncovered = parcels.filter((s) => !covered.has(s.id));
   const coveredCount = parcels.length - uncovered.length;
@@ -152,6 +155,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
     dropOffParcels: dropOff,
     pickup,
     uncoveredCount: uncovered.length,
+    unknown: capabilities.isError || pickups.isError,
   });
   const issuesProtocol = capabilities.data?.issuesProtocol;
 
@@ -212,6 +216,11 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           oldestDays={oldest}
           readOnly={props.readOnly}
           onBook={(exclude) => setPickupPanel((prev) => ({ open: true, round: prev.round + 1, exclude }))}
+          loadFailed={capabilities.isError || pickups.isError}
+          onReload={() => {
+            void capabilities.refetch();
+            void pickups.refetch();
+          }}
         >
           {(ticket) => {
             // When the courier is on his way, handing over is the act; until then, booking him is.
@@ -314,9 +323,14 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           </div>
           <ManifestTable
             shipments={parcels}
-            rejected={pickup?.status === 'refused' ? new Set(pickup.rejectedShipmentIds ?? []) : undefined}
+            rejected={
+              // A refused booking, or a confirmed one the carrier took only part of.
+              (pickup?.rejectedShipmentIds?.length ?? 0) > 0
+                ? new Set((pickup?.rejectedShipmentIds ?? []).filter((id) => !covered.has(id)))
+                : undefined
+            }
             rejectedReason={
-              pickup?.status === 'refused'
+              pickup && (pickup.rejectedShipmentIds?.length ?? 0) > 0
                 ? { text: pickup.errorMessage ?? copy.pickup.refusedText, code: pickup.providerCode }
                 : undefined
             }

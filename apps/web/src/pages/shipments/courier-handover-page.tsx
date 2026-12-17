@@ -117,8 +117,11 @@ export function CourierHandoverPage(): ReactElement {
   );
   const pickupQueries = useCourierPickupsQueries(connectionIds, todaySince);
   const capabilityQueries = useCourierPickupCapabilitiesQueries(rawGroups);
-  const settled =
-    pickupQueries.every((q) => !q.isPending) && capabilityQueries.every((q) => !q.isPending);
+  // Answered at least once. A query retried after an error goes back to pending;
+  // falling back to the skeleton then would unmount the card, whose remount
+  // retries again: a loop that fetched ~500 times a second.
+  const answered = (q: { isPending: boolean; isFetched: boolean }): boolean => !q.isPending || q.isFetched;
+  const settled = pickupQueries.every(answered) && capabilityQueries.every(answered);
 
   // What each card holds, by the rules the cards themselves count with.
   const facts = new Map<string, CardFacts>();
@@ -127,7 +130,7 @@ export function CourierHandoverPage(): ReactElement {
     const dropOffMethods = new Set(capabilityQueries[i]?.data?.dropOffMethods ?? []);
     const courierParcels = group.shipments.filter((s) => !dropOffMethods.has(s.shippingMethod));
     const covered = new Set(
-      (pickups ?? []).filter((p) => LIVE_PICKUP.has(p.status)).flatMap((p) => p.shipmentIds)
+      (pickups ?? []).filter((p) => LIVE_PICKUP.has(p.status)).flatMap((p) => p.activeShipmentIds ?? p.shipmentIds)
     );
     const handed = done.get(group.key)?.result.shipments.map((s) => s.shipmentId) ?? [];
     facts.set(group.key, {
@@ -135,6 +138,9 @@ export function CourierHandoverPage(): ReactElement {
       dropOffParcels: group.shipments.filter((s) => dropOffMethods.has(s.shippingMethod)),
       pickup: findCardPickup(pickups, [...group.shipments.map((s) => s.id), ...handed]),
       uncoveredCount: courierParcels.filter((s) => !covered.has(s.id)).length,
+      unknown:
+        (pickupQueries[connectionIds.indexOf(group.connectionId)]?.isError ?? false) ||
+        (capabilityQueries[i]?.isError ?? false),
     });
   });
 

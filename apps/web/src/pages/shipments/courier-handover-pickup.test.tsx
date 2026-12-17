@@ -305,6 +305,69 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(within(panel).getByRole('checkbox', { name: 'Parcel #b' })).not.toBeChecked();
   });
 
+  it('should say a courier already comes for named parcels and never offer a rebook bound to fail', async () => {
+    renderPage(
+      {},
+      {
+        listPickups: vi.fn().mockResolvedValue([
+          pickup({
+            status: 'refused',
+            providerCode: 'pickup.already-booked',
+            errorMessage: 'jest już zamówiony kurier',
+            rejectedShipmentIds: ['a', 'b'],
+          }),
+        ]),
+      }
+    );
+
+    const line = await pickupLine();
+    expect(await within(line).findByText(/already has a courier for some parcels/)).toBeInTheDocument();
+    expect(within(line).getByText(/That courier will collect them/)).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Book again' })).not.toBeInTheDocument();
+  });
+
+  it('should warn on a confirmed booking the carrier took without some parcels', async () => {
+    renderPage(
+      {},
+      {
+        listPickups: vi.fn().mockResolvedValue([
+          pickup({
+            status: 'confirmed',
+            // A window still ahead, so the note is not displaced by "the time has passed".
+            window: { date: '2099-01-01', from: '10:00', to: '14:00' },
+            rejectedShipmentIds: ['b'],
+            activeShipmentIds: ['a'],
+            errorMessage: 'the point order was refused',
+          }),
+        ]),
+      }
+    );
+
+    const line = await pickupLine();
+    expect(await within(line).findByText(/left out some parcels \(1\)/)).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: 'The carrier refused this parcel' })).toHaveLength(1);
+  });
+
+  it('should show a failed read as such, never as no courier booked', async () => {
+    const listPickups = vi.fn().mockRejectedValue(new Error('down'));
+    renderPage({}, { listPickups });
+
+    // The board says the status is unknown, never "no courier booked".
+    expect(await screen.findByText('Status not loaded')).toBeInTheDocument();
+    expect(screen.queryByText('No courier booked')).not.toBeInTheDocument();
+    // A failed read is asked again on demand, never in a loop.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(listPickups.mock.calls.length).toBeLessThan(5);
+  });
+
+  it('should offer to resend or abandon a booking cut off before the carrier answered', async () => {
+    const stale = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'draft', updatedAt: stale })]) });
+
+    const line = await pickupLine();
+    expect(await within(line).findByRole('button', { name: 'Send again' })).toBeInTheDocument();
+  });
+
   it('should send a failed booking again or abandon it', async () => {
     const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'requested' }));
     renderPage(

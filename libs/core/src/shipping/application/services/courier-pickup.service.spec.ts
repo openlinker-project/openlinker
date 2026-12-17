@@ -166,6 +166,21 @@ describe('CourierPickupService', () => {
     expect(pickup.rejectedShipmentIds).toEqual(['s2']);
   });
 
+  it('should keep a partly booked courier and release, marked, the parcels the carrier left out', async () => {
+    adapter.bookPickup.mockResolvedValue({
+      ...confirmed,
+      bookedProviderShipmentIds: ['wb-s1'],
+      refusalReason: 'the second order was refused',
+      rejectionCode: 'dhl.fault.111',
+    });
+
+    const pickup = await book();
+
+    expect(pickup.status).toBe('confirmed');
+    expect(pickup.rejectedShipmentIds).toEqual(['s2']);
+    expect(pickup.providerCode).toBe('dhl.fault.111');
+  });
+
   it('should record an unanswered call as failed, never as a refusal', async () => {
     adapter.bookPickup.mockRejectedValue(new ShippingProviderRejectionException('allegro', 'api.http-503', 'down'));
 

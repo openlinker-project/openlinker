@@ -259,7 +259,7 @@ describe('DhlShippingAdapter courier pickup', () => {
       expect(sent('bookCourier')).toHaveLength(0);
     });
 
-    it('should book parcels for a DHL point apart from door parcels, and name the group DHL refuses', async () => {
+    it('should book parcels for a DHL point apart from door parcels, and keep the door courier when the point order is refused', async () => {
       const item = (id: string, point: boolean): string =>
         `<item><shipmentId>${id}</shipmentId><shipmentTime><shipmentDate>2026-12-14</shipmentDate></shipmentTime>` +
         `${point ? '<servicepoint><servicePointAccountNumber>4501493</servicePointAccountNumber></servicepoint>' : ''}</item>`;
@@ -273,15 +273,18 @@ describe('DhlShippingAdapter courier pickup', () => {
         cancelCourierBooking: envelope('cancelCourierBooking', '<item><id>DOOR</id><result>true</result></item>'),
       });
 
-      const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
+      const snapshot = await adapter.bookPickup(bookInput());
 
       expect(sent('bookCourier')).toHaveLength(2);
-      expect(error).toMatchObject({
-        providerCode: 'dhl.fault.111',
-        providerDetails: { rejectedProviderShipmentIds: ['90041425314'] },
+      // The door courier DHL accepted is coming: it stays booked, and the
+      // point parcel it refused is reported as left out, never cancelled away.
+      expect(snapshot).toMatchObject({
+        status: 'confirmed',
+        carrierPickupReference: 'DOOR',
+        bookedProviderShipmentIds: ['90041425303'],
+        rejectionCode: 'dhl.fault.111',
       });
-      // The door order DHL accepted is called off, so no half-booking is left behind.
-      expect(sent('cancelCourierBooking')).toHaveLength(1);
+      expect(sent('cancelCourierBooking')).toHaveLength(0);
     });
 
     it('should name only the parcel DHL names in its refusal', async () => {
@@ -292,7 +295,10 @@ describe('DhlShippingAdapter courier pickup', () => {
 
       const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
 
-      expect(error).toMatchObject({ providerDetails: { rejectedProviderShipmentIds: ['90041425314'] } });
+      expect(error).toMatchObject({
+        providerCode: 'pickup.already-booked',
+        providerDetails: { rejectedProviderShipmentIds: ['90041425314'] },
+      });
     });
 
     it('should offer the parcel hours, not the narrower freight hours', async () => {

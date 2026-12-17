@@ -34,5 +34,10 @@ export class CourierPickup {
     public readonly readyDate: string | null = null,
     /** The parcels the carrier named when it refused; empty when it named none. */
     public readonly rejectedShipmentIds: readonly string[] = [],
+    /**
+     * The parcels this booking still holds. Fewer than `shipmentIds` once some
+     * were released: left behind at a handover, or refused by the carrier.
+     */
+    public readonly activeShipmentIds: readonly string[] = shipmentIds,
   ) {}
 }

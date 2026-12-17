@@ -89,8 +89,17 @@ export interface PickupBookingSnapshot {
   carrierPickupReference: string | null;
   /** What the carrier confirmed; null when it did not say. */
   window: PickupWindow | null;
-  /** The carrier's text for an asynchronous refusal. */
+  /** The carrier's text for an asynchronous refusal, or for the parcels it left out. */
   refusalReason: string | null;
+  /**
+   * Set when the carrier booked only some of the parcels (a `confirmed`
+   * snapshot): the provider shipment ids it took. The rest are released and
+   * marked as refused, so a courier is never shown as coming for them (#831).
+   * Absent means every parcel was booked.
+   */
+  bookedProviderShipmentIds?: readonly string[];
+  /** The carrier's code for the parcels it left out, when it gave one. */
+  rejectionCode?: string | null;
 }
 
 /** Delays (seconds) between status reads of a `requested` pickup; length = max attempts. */

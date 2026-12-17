@@ -16,6 +16,7 @@
  * @module libs/integrations/dhl-parcel/src/infrastructure/adapters
  */
 import {
+  PICKUP_ALREADY_BOOKED_CODE,
   REJECTED_PROVIDER_SHIPMENT_IDS,
   ShippingProviderRejectionException,
   type BookPickupInput,
@@ -103,6 +104,8 @@ const LABELS_DATA_CHUNK = 50;
 const ISO_DATE = /\d{4}-\d{2}-\d{2}/g;
 /** DHL's text when a booked courier blocks deletion ("... zamówiony już kurier ..."). */
 const COURIER_BOOKED = /kurier/i;
+/** DHL's wording when a parcel already has a courier booked (fault 106, sandbox 2026-12-17). */
+const ALREADY_BOOKED = /jest już zamówiony kurier/i;
 
 export class DhlShippingAdapter
   implements
@@ -430,43 +433,45 @@ export class DhlShippingAdapter
     this.refuseOtherSenders(labels);
     const groups = groupForBooking(input.providerShipmentIds, labels);
     const orderIds: string[] = [];
-    try {
-      for (const ids of groups) {
-        const result = await this.soap
-          .call<DhlItemList<string> | ''>('bookCourier', buildBookCourierBody({ ...input, providerShipmentIds: ids }, window))
-          .catch((error: unknown) => {
-            // Name what DHL refused, so the screen marks those parcels: the ones its
-            // text names ("Po przesyłkę o id 900... jest już zamówiony kurier"), else
-            // the whole group when there is more than one.
-            if (!(error instanceof ShippingProviderRejectionException)) throw error;
-            const named = ids.filter((id) => error.message.includes(id));
-            const rejected = named.length > 0 ? named : groups.length > 1 ? ids : [];
-            if (rejected.length === 0) throw error;
-            throw new ShippingProviderRejectionException('dhl', error.providerCode, error.message, {
-              ...error.providerDetails,
-              [REJECTED_PROVIDER_SHIPMENT_IDS]: rejected,
-            });
-          });
-        const booked = toOrderIds(result);
-        if (booked.length === 0) {
+    const booked: string[] = [];
+    let firstFailure: unknown = null;
+    for (const ids of groups) {
+      try {
+        const result = await this.soap.call<DhlItemList<string> | ''>(
+          'bookCourier',
+          buildBookCourierBody({ ...input, providerShipmentIds: ids }, window),
+        );
+        const orders = toOrderIds(result);
+        if (orders.length === 0) {
           throw new ShippingProviderRejectionException(
             'dhl',
             'command.missing-pickup-order-id',
             `DHL answered the courier booking for ${input.reference} without an order number`,
           );
         }
-        orderIds.push(...booked);
+        orderIds.push(...orders);
+        booked.push(...ids);
+      } catch (error) {
+        firstFailure ??= nameRefusedParcels(error, ids, groups.length);
       }
-    } catch (error) {
-      // A day already booked must not stay behind a booking reported as refused.
-      if (orderIds.length > 0) {
-        await this.soap
-          .call('cancelCourierBooking', buildCancelCourierBookingBody(orderIds))
-          .catch(() => undefined);
-      }
-      throw error;
     }
-    return toConfirmedSnapshot(joinOrderIds(orderIds), window);
+    // Nothing booked: the refusal is the answer. Some booked: those couriers
+    // are coming, so the booking stands and the rest is reported as left out,
+    // never cancelled behind a "refused" the operator would trust (#831).
+    if (orderIds.length === 0) throw firstFailure;
+    const left = firstFailure instanceof ShippingProviderRejectionException ? firstFailure : null;
+    return {
+      ...toConfirmedSnapshot(joinOrderIds(orderIds), window),
+      ...(booked.length < input.providerShipmentIds.length
+        ? {
+            bookedProviderShipmentIds: booked,
+            refusalReason:
+              left?.message ??
+              (firstFailure instanceof Error ? firstFailure.message : 'DHL did not answer for these parcels'),
+            rejectionCode: left?.providerCode ?? null,
+          }
+        : {}),
+    };
   }
 
   /** Refuse, naming them, the parcels whose label sends them from another address than the pickup address. */
@@ -563,6 +568,25 @@ function toConfirmedSnapshot(pickupId: string, window: PickupWindow | null): Pic
     window,
     refusalReason: null,
   };
+}
+
+/**
+ * DHL's refusal of one courier order, naming the parcels it is about: the ones
+ * its text names ("Po przesyłkę o id 900... jest już zamówiony kurier"), else
+ * the whole group when the booking had more than one. "Jest już zamówiony
+ * kurier" is not a refusal of the parcels: a courier comes for them from
+ * another order, so it carries its own code.
+ */
+function nameRefusedParcels(error: unknown, ids: readonly string[], groupCount: number): unknown {
+  if (!(error instanceof ShippingProviderRejectionException)) return error;
+  const named = ids.filter((id) => error.message.includes(id));
+  const rejected = named.length > 0 ? named : groupCount > 1 ? [...ids] : [];
+  if (rejected.length === 0) return error;
+  const code = ALREADY_BOOKED.test(error.message) ? PICKUP_ALREADY_BOOKED_CODE : error.providerCode;
+  return new ShippingProviderRejectionException('dhl', code, error.message, {
+    ...error.providerDetails,
+    [REJECTED_PROVIDER_SHIPMENT_IDS]: rejected,
+  });
 }
 
 /**

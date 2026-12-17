@@ -220,6 +220,7 @@ export { ShipmentCancellationNotSupportedException } from './domain/exceptions/s
 export { PickupPointFinderNotSupportedException } from './domain/exceptions/pickup-point-finder-not-supported.exception';
 export {
   REJECTED_PROVIDER_SHIPMENT_IDS,
+  PICKUP_ALREADY_BOOKED_CODE,
   rejectedProviderShipmentIdsOf,
   ShippingProviderRejectionException,
 } from './domain/exceptions/shipping-provider-rejection.exception';

@@ -57,6 +57,8 @@ function stateOf(a: RailAccount, now: Date): { state: RailState; tone: 'ok' | 'b
     return { state: s === 'refused' ? 'refused' : s === 'failed' ? 'failed' : 'missed', tone: 'bad' };
   }
   const p = f.pickup;
+  // A failed read is not "no courier": saying so would invite a second booking.
+  if (f.unknown) return { state: 'unknown', tone: 'soon' };
   if (!p) return { state: 'none', tone: 'soon' };
   if (p.status === 'confirmed') return { state: 'booked', tone: 'ok' };
   return { state: 'requested', tone: 'soon' };

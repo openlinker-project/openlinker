@@ -143,6 +143,13 @@ export class CourierPickupResponseDto {
     description: 'The parcels the carrier named when it refused; empty when it named none.',
   })
   rejectedShipmentIds!: string[];
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'The parcels this booking still holds: fewer than shipmentIds once some were released (left behind at a handover, or refused by the carrier).',
+  })
+  activeShipmentIds!: string[];
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
 
@@ -158,6 +165,7 @@ export class CourierPickupResponseDto {
       providerCode: pickup.providerCode,
       errorMessage: pickup.errorMessage,
       rejectedShipmentIds: [...pickup.rejectedShipmentIds],
+      activeShipmentIds: [...pickup.activeShipmentIds],
       createdAt: pickup.createdAt.toISOString(),
       updatedAt: pickup.updatedAt.toISOString(),
     };

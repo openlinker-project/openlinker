@@ -153,11 +153,30 @@ interface PickupLineProps {
   readOnly: boolean;
   /** `exclude`: parcels to leave unticked, e.g. the ones the carrier refused. */
   onBook: (exclude?: readonly string[]) => void;
+  /**
+   * The bookings or the carrier's options could not be read. Shown as such:
+   * read as "no booking", it would invite a second courier for parcels one may
+   * already be coming for.
+   */
+  loadFailed?: boolean;
+  onReload?: () => void;
   children: (parts: PickupParts) => ReactElement;
 }
 
 /** Codes a person can be told about in plain words; the carrier's own text stays one click away. */
-const EXPLAINED_CODES = { 'pickup.sender-address-mismatch': 'senderAddressMismatch' } as const;
+/**
+ * A booking still `draft` two minutes on was cut off around the carrier call;
+ * like `failed`, nobody knows if the carrier got it (mirrors the service rule).
+ */
+const STUCK_DRAFT_MS = 2 * 60 * 1000;
+function isStuckDraft(pickup: CourierPickup, now: number): boolean {
+  return pickup.status === 'draft' && now - new Date(pickup.updatedAt).getTime() > STUCK_DRAFT_MS;
+}
+
+const EXPLAINED_CODES = {
+  'pickup.sender-address-mismatch': 'senderAddressMismatch',
+  'pickup.already-booked': 'alreadyBooked',
+} as const;
 
 export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const copy = useMessages('shipments').courierHandover;
@@ -170,6 +189,27 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const action = useCourierPickupActionMutation();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const caps = props.capabilities;
+  if (props.loadFailed) {
+    return props.children({
+      title: t.loadErrorTitle,
+      sub: <span>{t.loadErrorText}</span>,
+      badge: (
+        <StatusBadge tone="warning" withDot>
+          {t.loadErrorBadge}
+        </StatusBadge>
+      ),
+      step: t.loadErrorBadge,
+      details: null,
+      actions: props.onReload ? (
+        <Button tone="primary" onClick={props.onReload}>
+          {t.loadErrorRetry}
+        </Button>
+      ) : null,
+      cancel: null,
+      error: null,
+      attention: true,
+    });
+  }
   if (!caps) {
     return props.children({
       title: '',
@@ -299,10 +339,16 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   } else if (pickup.status === 'confirmed') {
     const over = props.coveredCount > 0 && pickupTimeIsOver(pickup, now);
     const left = countdown(pickup);
+    // The carrier took the booking without some parcels: say so, they are marked on the list.
+    const leftOut = (pickup.rejectedShipmentIds ?? []).length;
     parts = {
       title: windowLine(pickup),
       sub: over ? (
         <span className="courier-stage__warn">{t.timeOver}</span>
+      ) : leftOut > 0 ? (
+        <span className="courier-stage__warn">
+          {interpolate(t.partial, { carrier: props.carrierLabel, n: String(leftOut) })}
+        </span>
       ) : left ? (
         <span className="courier-stage__go">{left}</span>
       ) : null,
@@ -318,9 +364,10 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       ),
       actions: over ? ask('missed', t.action.missed, false) : null,
       cancel: null,
-      attention: over,
+      attention: over || leftOut > 0,
     };
   } else if (pickup.status === 'refused') {
+    const alreadyBooked = pickup.providerCode === 'pickup.already-booked';
     const named = pickup.rejectedShipmentIds ?? [];
     const explained =
       pickup.providerCode && pickup.providerCode in EXPLAINED_CODES
@@ -331,7 +378,9 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
         : null;
     const without = props.parcelCount - named.length;
     parts = {
-      title: interpolate(t.ticket.refusedBy, { carrier: props.carrierLabel }),
+      title: interpolate(alreadyBooked ? t.ticket.alreadyBookedTitle : t.ticket.refusedBy, {
+        carrier: props.carrierLabel,
+      }),
       sub: explained ? (
         <span className="muted-text carrier-message">
           {explained}
@@ -345,14 +394,17 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       ) : (
         <CarrierMessage message={pickup.errorMessage} short={t.refusedShort} empty={t.refusedText} inline />
       ),
-      badge: badgeOf('error', t.refused),
+      badge: alreadyBooked ? badgeOf('warning', t.ticket.badgeAlreadyBooked) : badgeOf('error', t.refused),
       step: t.refused,
       details: facts,
       actions:
         caps.canBook && props.parcelCount > 0
           ? named.length > 0 && without > 0
             ? bookButton(interpolate(t.action.rebookWithout, { n: String(without) }), 'primary', named)
-            : bookButton(t.action.rebook, 'primary')
+            : // Booking parcels a courier already comes for would only be refused again.
+              alreadyBooked
+              ? null
+              : bookButton(t.action.rebook, 'primary')
           : null,
       cancel: null,
       attention: true,
@@ -368,7 +420,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
       cancel: null,
       attention: true,
     };
-  } else if (pickup.status === 'failed') {
+  } else if (pickup.status === 'failed' || isStuckDraft(pickup, now.getTime())) {
     parts = {
       title: t.ticket.titleFailed,
       sub: <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />,
