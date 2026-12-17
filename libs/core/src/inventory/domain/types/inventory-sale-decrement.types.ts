@@ -182,6 +182,20 @@ export function saleDecrementPositionLockKey(
 }
 
 /**
+ * The `workId` of a decrement for an order that was NOT routed (OMS off): the
+ * storefront that sold it, or the destination it was mirrored into. A routed
+ * order uses its fulfilment work's own id instead.
+ */
+export function buildUnroutedSaleWorkId(kind: 'storefront' | 'mirror', connectionId: string): string {
+  return `${kind}:${connectionId}`;
+}
+
+/** Whether a decrement row was written for an unrouted order (see {@link buildUnroutedSaleWorkId}). */
+export function isUnroutedSaleWorkId(workId: string): boolean {
+  return workId.startsWith('storefront:') || workId.startsWith('mirror:');
+}
+
+/**
  * The idempotency key for one line's sale REVERSAL (#3479), exactly as the
  * issue specifies it.
  *

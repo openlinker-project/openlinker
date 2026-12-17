@@ -90,6 +90,7 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
     }
 
     const itemsById = new Map(record.physicalItems.map((item) => [item.id, item]));
+    const commercialById = new Map(record.orderItems.map((item) => [item.id, item]));
     const lines: SaleDecrementLineInput[] = [];
     for (const line of work.lines) {
       const quantity = line.totalQuantity - line.cancelledQuantity;
@@ -122,6 +123,11 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
         productVariantId:
           line.productVariantId === item.productId ? null : line.productVariantId,
         quantity,
+        // A component of a bundle OpenLinker expanded: the shop that sold it
+        // lowered the bundle product, so the service must know which one. A
+        // multipack of the same product is not a different product and keeps
+        // the plain line's treatment.
+        ...bundleProductOf(item, commercialById),
         // A bundle's gift slot is a gift too: it ships with the set but was not sold.
         ...(item.gift !== undefined || item.giftSlot === true
           ? { movementReason: 'gift' as const }
@@ -215,4 +221,15 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
 
     return { schemaVersion: 1, workId, orderId };
   }
+}
+
+/** `{ bundleProductId }` for a component of a bundle of ANOTHER product, else nothing. */
+function bundleProductOf(
+  item: { parentLineId?: string; productId: string },
+  commercialById: ReadonlyMap<string, { productId: string }>
+): { bundleProductId?: string } {
+  if (item.parentLineId === undefined) return {};
+  const parent = commercialById.get(item.parentLineId);
+  if (parent === undefined || parent.productId === item.productId) return {};
+  return { bundleProductId: parent.productId };
 }
