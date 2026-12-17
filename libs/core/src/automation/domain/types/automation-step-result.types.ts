@@ -109,6 +109,9 @@ export const AutomationStepReasonCodeValues = [
   'hold-already-open',
   'hold-placed-by-person',
   'hold-failed',
+  // #4472: done steps carry a code too, so the run log reads in the operator's language.
+  'hold-placed',
+  'hold-released',
   'document-not-for-return',
   'document-unavailable',
   'document-order-missing',
@@ -117,6 +120,7 @@ export const AutomationStepReasonCodeValues = [
   'document-blocked',
   'document-indeterminate',
   'document-failed',
+  'document-sent',
   'shipment-not-for-return',
   'shipment-unavailable',
   'shipment-order-missing',
@@ -125,6 +129,7 @@ export const AutomationStepReasonCodeValues = [
   'shipment-no-weight',
   'shipment-no-address',
   'shipment-failed',
+  'shipment-label-bought',
 ] as const;
 export type AutomationStepReasonCode = (typeof AutomationStepReasonCodeValues)[number];
 

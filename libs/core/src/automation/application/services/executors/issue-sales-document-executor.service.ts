@@ -97,7 +97,7 @@ export class IssueSalesDocumentExecutorService implements AutomationActionExecut
           }
           // The enqueue is idempotent per order and document, so a document issued before is not issued again.
           if (outcome.enqueued) {
-            return { ...step, status: 'done', detail: `Sent the order to ${outcome.enqueued.documentKind} issuing (an order is never issued twice).` };
+            return { ...step, status: 'done', reasonCode: 'document-sent', detail: `Sent the order to ${outcome.enqueued.documentKind} issuing (an order is never issued twice).` };
           }
           return { ...step, status: 'nothing-to-do', reasonCode: 'document-not-routed', detail: 'No sales document applies to this order.' };
         case 'blocked': {

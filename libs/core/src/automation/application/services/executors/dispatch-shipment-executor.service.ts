@@ -131,7 +131,7 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
       if (result.kind === 'omp_fulfilled') {
         return nothing(step, 'shipment-marketplace-ships', 'The marketplace ships this order itself, so no label was bought.');
       }
-      return { ...step, status: 'done', detail: 'Bought the shipping label.' };
+      return { ...step, status: 'done', reasonCode: 'shipment-label-bought', detail: 'Bought the shipping label.' };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Automation "${input.rule.name}" (${input.rule.id}) dispatch-shipment failed for order ${orderId}: ${message}`);

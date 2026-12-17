@@ -79,7 +79,7 @@ export class HoldExecutorService implements AutomationActionExecutorPort {
           note: action.note,
           placedBy: { kind: 'service', service: AUTOMATION_HOLD_SERVICE },
         });
-        return { ...step, status: 'done', detail: `Put the order on hold (${action.reason}).` };
+        return { ...step, status: 'done', reasonCode: 'hold-placed', detail: `Put the order on hold (${action.reason}).` };
       }
 
       const open = await holds.getOpenHold(orderId);
@@ -110,7 +110,7 @@ export class HoldExecutorService implements AutomationActionExecutorPort {
           'Released the hold, but could not restart sending the order on. Retry it from the order page.';
         return { ...step, status: 'failed', reasonCode: 'hold-resume-failed', detail: message, report: { attributedTo: ATTRIBUTION_OPENLINKER, message } };
       }
-      return { ...step, status: 'done', detail: 'Released the hold.' };
+      return { ...step, status: 'done', reasonCode: 'hold-released', detail: 'Released the hold.' };
     } catch (error) {
       const name = error instanceof Error ? error.name : '';
       const message = error instanceof Error ? error.message : String(error);
