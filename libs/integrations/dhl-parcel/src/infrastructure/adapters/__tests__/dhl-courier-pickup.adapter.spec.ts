@@ -7,7 +7,7 @@
  * The `getPostalCodeServices` and `bookCourier` replies are HAND-BUILT from
  * the production WSDL (`https://dhl24.com.pl/webapi2?wsdl`): nothing ran
  * against `sandbox.dhl24.com.pl` for them, and the time format of
- * `drPickupFrom` / `drPickupTo` is documented nowhere. The cancel replies are
+ * `exPickupFrom` / `exPickupTo` is documented nowhere. The cancel replies are
  * the recorded sandbox responses already in `fixtures/`.
  *
  * @module libs/integrations/dhl-parcel/src/infrastructure/adapters/__tests__
@@ -82,8 +82,8 @@ function postalServices(from: string, to: string): string {
     'getPostalCodeServices',
     '<domesticExpress9>false</domesticExpress9><domesticExpress12>true</domesticExpress12>' +
       '<deliveryEvening>true</deliveryEvening><pickupOnSaturday>false</pickupOnSaturday>' +
-      '<deliverySaturday>false</deliverySaturday><exPickupFrom>10:00</exPickupFrom><exPickupTo>14:00</exPickupTo>' +
-      `<drPickupFrom>${from}</drPickupFrom><drPickupTo>${to}</drPickupTo>`,
+      '<deliverySaturday>false</deliverySaturday><drPickupFrom>10:00</drPickupFrom><drPickupTo>17:30</drPickupTo>' +
+      `<exPickupFrom>${from}</exPickupFrom><exPickupTo>${to}</exPickupTo>`,
   );
 }
 
@@ -173,7 +173,7 @@ describe('DhlShippingAdapter courier pickup', () => {
 
     it.each([
       ['empty hours', postalServices('', '')],
-      ['nil hours', envelope('getPostalCodeServices', '<drPickupFrom xsi:nil="true"/><drPickupTo xsi:nil="true"/>')],
+      ['nil hours', envelope('getPostalCodeServices', '<exPickupFrom xsi:nil="true"/><exPickupTo xsi:nil="true"/><drPickupFrom xsi:nil="true"/><drPickupTo xsi:nil="true"/>')],
       ['an empty result', envelope('getPostalCodeServices', '')],
     ])('should return no window when DHL answers %s', async (_label, reply) => {
       const { adapter } = makeAdapter({ getPostalCodeServices: reply });
@@ -293,6 +293,23 @@ describe('DhlShippingAdapter courier pickup', () => {
       const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
 
       expect(error).toMatchObject({ providerDetails: { rejectedProviderShipmentIds: ['90041425314'] } });
+    });
+
+    it('should offer the parcel hours, not the narrower freight hours', async () => {
+      const { adapter } = makeAdapter({
+        getPostalCodeServices: envelope(
+          'getPostalCodeServices',
+          '<exPickupFrom>08:00</exPickupFrom><exPickupTo>19:00</exPickupTo><drPickupFrom>10:00</drPickupFrom><drPickupTo>17:30</drPickupTo>',
+        ),
+      });
+
+      const windows = await adapter.listPickupWindows({
+        providerShipmentIds: ['90041425303'],
+        parcels: { parcelCount: 1, totalWeightGrams: 2000 },
+        readyDate: null,
+      });
+
+      expect(windows).toEqual([{ ...WINDOW, from: '08:00', to: '19:00' }]);
     });
 
     it('should keep every order id DHL returns, so all can be cancelled', async () => {

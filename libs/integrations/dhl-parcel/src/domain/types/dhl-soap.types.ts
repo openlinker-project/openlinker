@@ -119,10 +119,14 @@ export interface DhlServicePoint {
   sunClose?: string;
 }
 
-/** `getPostalCodeServices` - only the standard-parcel ("dr") pickup hours are read. */
+/**
+ * `getPostalCodeServices` - the pickup hours. `ex*` are the hours for parcels
+ * up to 31.5 kg, the ones a shop ships; `dr*` are for heavier freight and are
+ * narrower (sandbox, 02-495: ex 08:00-19:00, dr 10:00-17:30).
+ */
 export interface DhlPostalCodeServices {
-  drPickupFrom?: string;
-  drPickupTo?: string;
+  exPickupFrom?: string;
+  exPickupTo?: string;
 }
 
 export interface DhlPnpResult {

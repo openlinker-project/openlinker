@@ -36,13 +36,16 @@ export function toPickupWindow(
   if (!services) {
     return null;
   }
-  const from = toHhMm(services.drPickupFrom);
-  const to = toHhMm(services.drPickupTo);
+  // Parcel hours only: empty ones mean no parcel pickup that day, and the
+  // freight hours beside them would offer a window that does not exist.
+  const from = toHhMm(services.exPickupFrom);
+  const to = toHhMm(services.exPickupTo);
   return from && to && from < to ? { date, from, to } : null;
 }
 
-function toHhMm(raw: string | undefined): string | null {
-  const match = raw ? TIME.exec(raw.trim()) : null;
+// A nil or empty element arrives from the XML parser as an object, not a string.
+function toHhMm(raw: unknown): string | null {
+  const match = typeof raw === 'string' ? TIME.exec(raw.trim()) : null;
   return match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
 }
 
