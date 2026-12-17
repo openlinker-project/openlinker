@@ -295,7 +295,9 @@ describe('CourierHandoverPage courier pickup', () => {
     expect(
       await within(line).findByText(/The marked parcels \(1\) carry another sender address/)
     ).toBeInTheDocument();
-    expect(await screen.findByText('The carrier refused this parcel')).toBeInTheDocument();
+    // One mark, on the refused parcel only, and it carries the reason and the code.
+    const marks = await screen.findAllByRole('button', { name: 'The carrier refused this parcel' });
+    expect(marks).toHaveLength(1);
 
     fireEvent.click(within(line).getByRole('button', { name: 'Book without them (1)' }));
     const panel = await screen.findByRole('dialog');

@@ -123,6 +123,7 @@
       },
       "printLabel": "Drukuj etykietę",
       "rejected": "Przewoźnik odrzucił tę paczkę",
+      "rejectedCode": "Kod błędu: {code}",
       "selectAll": "Zaznacz wszystkie",
       "title": "Paczki",
       "total": "Razem {parcels}",

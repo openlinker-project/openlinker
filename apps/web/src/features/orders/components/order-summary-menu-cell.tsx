@@ -8,7 +8,7 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ordersQueryKeys } from '../api/orders.query-keys';
@@ -26,6 +26,8 @@ export interface OrderSummaryMenuCellProps {
   itemCount?: number | null;
   buyer?: string | null;
   city?: string | null;
+  /** A mark pinned to the photo's corner, e.g. why a carrier refused the parcel. */
+  thumbnailBadge?: ReactNode;
 }
 
 export function OrderSummaryMenuCell(props: OrderSummaryMenuCellProps): ReactElement {
@@ -62,6 +64,7 @@ export function OrderSummaryMenuCell(props: OrderSummaryMenuCellProps): ReactEle
       buyer={props.buyer}
       city={props.city}
       hasBundle={order.data?.hasBundle === true}
+      thumbnailBadge={props.thumbnailBadge}
       onOpenChange={(open) => {
         if (open) setWanted(true);
       }}

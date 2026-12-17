@@ -284,6 +284,17 @@ describe('DhlShippingAdapter courier pickup', () => {
       expect(sent('cancelCourierBooking')).toHaveLength(1);
     });
 
+    it('should name only the parcel DHL names in its refusal', async () => {
+      const { adapter } = makeAdapter({
+        bookCourier:
+          '<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"><SOAP-ENV:Body><SOAP-ENV:Fault><faultcode>106</faultcode><faultstring>Błędy walidacji przesyłki: Po przesyłkę o id 90041425314 jest już zamówiony kurier</faultstring></SOAP-ENV:Fault></SOAP-ENV:Body></SOAP-ENV:Envelope>',
+      });
+
+      const error = await adapter.bookPickup(bookInput()).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ providerDetails: { rejectedProviderShipmentIds: ['90041425314'] } });
+    });
+
     it('should keep every order id DHL returns, so all can be cancelled', async () => {
       const { adapter } = makeAdapter({
         bookCourier: envelope('bookCourier', '<item>90015941226WWW</item><item>90016211226WWW</item>'),

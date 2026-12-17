@@ -12,6 +12,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import {
+  ErrorPopoverTooltip,
   AbsentValue,
   Alert,
   Button,
@@ -314,6 +315,11 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           <ManifestTable
             shipments={parcels}
             rejected={pickup?.status === 'refused' ? new Set(pickup.rejectedShipmentIds ?? []) : undefined}
+            rejectedReason={
+              pickup?.status === 'refused'
+                ? { text: pickup.errorMessage ?? copy.pickup.refusedText, code: pickup.providerCode }
+                : undefined
+            }
             groups={
               coveredCount > 0 && uncovered.length > 0
                 ? {
@@ -411,6 +417,8 @@ interface ManifestTableProps {
   locker?: boolean;
   /** Parcels the carrier refused in the last booking, marked so the operator sees which. */
   rejected?: ReadonlySet<string>;
+  /** Why: the carrier's words (or their plain reading) and its code, shown on the mark. */
+  rejectedReason?: { text: string; code: string | null };
 }
 
 /**
@@ -459,10 +467,21 @@ function ManifestTable(props: ManifestTableProps): ReactElement {
                 itemCount={s.orderSummary?.itemCount}
                 buyer={s.shipTo?.name}
                 city={s.shipTo?.city}
+                thumbnailBadge={
+                  props.rejected?.has(s.id) ? (
+                    <ErrorPopoverTooltip label={t.rejected} title={t.rejected} width={300}>
+                      <p className="handover-manifest__reason">{props.rejectedReason?.text}</p>
+                      {props.rejectedReason?.code ? (
+                        <p className="handover-manifest__reason-code">
+                          {interpolate(t.rejectedCode, { code: props.rejectedReason.code })}
+                        </p>
+                      ) : null}
+                    </ErrorPopoverTooltip>
+                  ) : undefined
+                }
               />
             ) : null}
             {who ? <span className="handover-manifest__who">{who}</span> : null}
-            {props.rejected?.has(s.id) ? <span className="handover-manifest__rejected">{t.rejected}</span> : null}
           </div>
         </td>
         <td className="handover-manifest__waybill" data-label={t.waybill}>

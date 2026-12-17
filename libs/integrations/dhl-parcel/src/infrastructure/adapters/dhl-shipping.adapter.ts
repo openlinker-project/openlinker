@@ -435,11 +435,16 @@ export class DhlShippingAdapter
         const result = await this.soap
           .call<DhlItemList<string> | ''>('bookCourier', buildBookCourierBody({ ...input, providerShipmentIds: ids }, window))
           .catch((error: unknown) => {
-            // Name the group DHL refused, so the screen marks those parcels.
-            if (!(error instanceof ShippingProviderRejectionException) || groups.length < 2) throw error;
+            // Name what DHL refused, so the screen marks those parcels: the ones its
+            // text names ("Po przesyłkę o id 900... jest już zamówiony kurier"), else
+            // the whole group when there is more than one.
+            if (!(error instanceof ShippingProviderRejectionException)) throw error;
+            const named = ids.filter((id) => error.message.includes(id));
+            const rejected = named.length > 0 ? named : groups.length > 1 ? ids : [];
+            if (rejected.length === 0) throw error;
             throw new ShippingProviderRejectionException('dhl', error.providerCode, error.message, {
               ...error.providerDetails,
-              [REJECTED_PROVIDER_SHIPMENT_IDS]: ids,
+              [REJECTED_PROVIDER_SHIPMENT_IDS]: rejected,
             });
           });
         const booked = toOrderIds(result);

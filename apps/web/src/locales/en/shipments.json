@@ -119,6 +119,7 @@
       },
       "printLabel": "Print label",
       "rejected": "The carrier refused this parcel",
+      "rejectedCode": "Error code: {code}",
       "selectAll": "Select all",
       "title": "Parcels",
       "total": "Total {parcels}",
