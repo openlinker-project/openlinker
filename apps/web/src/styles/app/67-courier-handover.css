@@ -559,6 +559,11 @@
 .handover-manifest__order .orders-items-trigger__name {
   max-width: none;
 }
+/* The refusal mark sits on the photo's outer corner, clear of the name and the lines under it. */
+.handover-manifest__order .orders-items-cell__badge {
+  top: -9px;
+  left: -9px;
+}
 /* Under the product name, past the 32px photo and its 8px gap. */
 .handover-manifest__who {
   min-width: 0;
@@ -664,7 +669,10 @@
   display: none;
 }
 
-@media (max-width: 1280px) {
+/* Two columns while the account still gets a usable width; below that the board
+   and the account are two steps, the phone's flow. 1100px of screen is where the
+   app's menu plus a 260px board would leave the account under ~500px. */
+@media (max-width: 1440px) {
   .courier-bench {
     grid-template-columns: 260px minmax(0, 1fr);
     gap: 16px;
@@ -673,7 +681,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .courier-bench {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -702,65 +710,6 @@
   }
   .courier-desk__cancel {
     margin-left: 0;
-  }
-  .handover-manifest__table,
-  .handover-manifest__table tbody,
-  .handover-manifest__table tfoot {
-    display: block;
-  }
-  .handover-manifest__table thead {
-    display: none;
-  }
-  .handover-manifest__table tbody tr,
-  .handover-manifest__table tfoot tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: 'order order weight' 'order order age' 'waybill waybill print' 'cod cod cod';
-    align-items: center;
-    gap: 4px 8px;
-    height: auto;
-    padding: 12px 16px;
-  }
-  .handover-manifest__table tbody tr.handover-manifest__group {
-    display: block;
-    padding: 12px 16px 4px;
-  }
-  .handover-manifest__table tfoot tr {
-    grid-template-areas: 'label label weight' 'label label cod';
-  }
-  .handover-manifest__table td,
-  .handover-manifest__table th,
-  .handover-manifest__table td:first-child,
-  .handover-manifest__table th:first-child,
-  .handover-manifest__table td:last-child,
-  .handover-manifest__table th:last-child {
-    padding: 0;
-  }
-  .handover-manifest__order-cell {
-    grid-area: order;
-  }
-  .handover-manifest__waybill {
-    grid-area: waybill;
-  }
-  .handover-manifest__age {
-    grid-area: age;
-    text-align: right;
-  }
-  .handover-manifest__weight {
-    grid-area: weight;
-  }
-  .handover-manifest__cod {
-    grid-area: cod;
-  }
-  .handover-manifest__print {
-    grid-area: print;
-  }
-  .handover-manifest__total {
-    grid-area: label;
-  }
-  .handover-manifest__icon {
-    width: 40px;
-    height: 40px;
   }
   .courier-bench.has-door {
     padding-bottom: 120px;
@@ -791,6 +740,120 @@
   }
   .courier-at-door__row .button {
     min-height: 48px;
+  }
+}
+
+/* The parcel list turns into cards when ITS column is narrow, whatever the
+   screen: the menu and the board take a different share at every width, so a
+   screen breakpoint either squeezes the table or gives up a table that fits.
+   A card: the order across the top with the label button at its end, then the
+   number the courier scans, how long it waited and the weight. */
+.courier-parcels {
+  container: parcels / inline-size;
+}
+@container parcels (max-width: 680px) {
+  .handover-manifest__table,
+  .handover-manifest__table tbody,
+  .handover-manifest__table tfoot {
+    display: block;
+  }
+  .handover-manifest__table thead {
+    display: none;
+  }
+  .handover-manifest__table tbody tr,
+  .handover-manifest__table tfoot tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* Cash on delivery takes a row only when the parcel has it (an implicit row, not a reserved one). */
+    grid-template-areas: 'order order print' 'waybill age weight';
+    /* End-aligned, so the waybill sits on the line of the two values beside it. */
+    align-items: end;
+    column-gap: 20px;
+    row-gap: 8px;
+    height: auto;
+    padding: 16px 20px;
+  }
+  .handover-manifest__table tbody tr.handover-manifest__group {
+    display: block;
+    padding: 12px 20px 4px;
+  }
+  .handover-manifest__table tfoot tr {
+    grid-template-areas: 'label label weight';
+  }
+  .handover-manifest__table td,
+  .handover-manifest__table th,
+  .handover-manifest__table td:first-child,
+  .handover-manifest__table th:first-child,
+  .handover-manifest__table td:last-child,
+  .handover-manifest__table th:last-child {
+    padding: 0;
+  }
+  .handover-manifest__order-cell {
+    grid-area: order;
+    min-width: 0;
+  }
+  .handover-manifest__waybill {
+    grid-area: waybill;
+    min-width: 0;
+  }
+  /* The two short facts carry their column's name, which the hidden header no longer gives. */
+  .handover-manifest__age,
+  .handover-manifest__table tbody .handover-manifest__weight {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    text-align: right;
+  }
+  .handover-manifest__age::before,
+  .handover-manifest__table tbody .handover-manifest__weight::before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .handover-manifest__age {
+    grid-area: age;
+  }
+  .handover-manifest__weight {
+    grid-area: weight;
+  }
+  .handover-manifest__cod {
+    grid-column: 1 / -1;
+  }
+  .handover-manifest__print {
+    grid-area: print;
+    align-self: start;
+  }
+  .handover-manifest__total {
+    grid-area: label;
+  }
+  .handover-manifest__table tfoot .handover-manifest__weight {
+    justify-self: end;
+  }
+  .handover-manifest__table tfoot .handover-manifest__print {
+    display: none;
+  }
+  .handover-manifest__icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* A phone-wide card: the waybill is the courier's whole check, so it gets a row
+   of its own and is never cut; the two facts go under it, read left to right. */
+@container parcels (max-width: 440px) {
+  .handover-manifest__table tbody tr:not(.handover-manifest__group) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas: 'order order print' 'waybill waybill waybill' 'age weight .';
+  }
+  .handover-manifest__table tbody .handover-manifest__age,
+  .handover-manifest__table tbody .handover-manifest__weight {
+    justify-items: start;
+    text-align: left;
+  }
+}
+/* On a phone the number the courier scans gets a row of its own: cut short, it is useless. */
+@container parcels (max-width: 460px) {
+  .handover-manifest__table tbody tr {
+    grid-template-areas: 'order order print' 'waybill waybill waybill' '. age weight';
   }
 }
 @media (prefers-reduced-motion: reduce) {
