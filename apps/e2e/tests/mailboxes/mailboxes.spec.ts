@@ -217,9 +217,12 @@ test('a connection gets a default address and other named addresses on its own p
     await card.getByRole('button', { name: /adresy/ }).click();
     const panel = page.getByRole('dialog');
     await panel.getByRole('button', { name: 'Adres domyślny' }).click();
-    await page.getByRole('option', { name: new RegExp(SHOP_ADDRESS.replace(/[+.]/g, '\\$&')) }).click();
+    // The rows' native selects list the same address, so only the dropdown's own option counts.
+    await page.locator('[role="option"]', { hasText: SHOP_ADDRESS }).click();
+    // The connection may already list addresses (demo data), so the new row comes last.
+    const existing = await panel.locator('li[data-testid^="connection-address-"]').count();
     await panel.getByTestId('connection-address-add').click();
-    const row = panel.getByTestId('connection-address-0');
+    const row = panel.getByTestId(`connection-address-${String(existing)}`);
     await row.getByRole('combobox', { name: 'Do czego służy' }).click();
     await page.getByRole('option', { name: 'Wysyłka', exact: true }).click();
     await row.getByRole('combobox', { name: /^Skrzynka/ }).selectOption(shippingId);
@@ -235,9 +238,10 @@ test('a connection gets a default address and other named addresses on its own p
     expect(isRecord(buyerEmails) ? buyerEmails.mailboxId : undefined).toBe(
       await mailboxIdByAddress(api, SHOP_ADDRESS)
     );
-    expect(isRecord(buyerEmails) ? buyerEmails.addresses : undefined).toEqual([
-      { mailboxId: shippingId, label: 'shipping' },
-    ]);
+    expect(isRecord(buyerEmails) ? buyerEmails.addresses : undefined).toContainEqual({
+      mailboxId: shippingId,
+      label: 'shipping',
+    });
     await expect(card.getByText(SHOP_ADDRESS)).toBeVisible();
     await expect(card.getByTestId('buyer-mailbox-addresses')).toContainText('Wysyłka');
     await expect(card.getByTestId('buyer-mailbox-addresses')).toContainText(SHIPPING_ADDRESS);

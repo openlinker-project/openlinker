@@ -16,6 +16,7 @@
  * @module tests/mailboxes
  */
 import { test, expect } from '../../src/fixtures/test';
+import { shot } from '../../src/support/mailboxes';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('openlinker.locale', 'pl'));
@@ -24,12 +25,18 @@ test.beforeEach(async ({ page }) => {
 test('the composer offers every step as working', async ({ page }) => {
   await page.goto('/automations/order.hold.released');
   await page.getByRole('button', { name: 'Nowa reguła' }).first().click();
-  const options = await page.getByRole('dialog').first().getByRole('combobox', { name: 'Wtedy 1' }).locator('option').allTextContents();
+  const composer = page.getByRole('dialog').first();
+  const options = await composer.getByRole('combobox', { name: 'Wtedy 1' }).locator('option').allTextContents();
   expect(options.length).toBeGreaterThanOrEqual(4);
   expect(options.join('|')).not.toMatch(/jeszcze nie działa/);
+  // The test picks an order from a list that says what it is, not a bare id.
+  await composer.getByRole('combobox', { name: 'Wtedy 1' }).selectOption('issue-sales-document');
+  const picker = composer.getByTestId('automation-order-picker');
+  await picker.scrollIntoViewIfNeeded();
+  await shot(page, 'e2e-32-order-picker');
 });
 
-test('a released hold fires a rule whose sales-document and marketplace steps both run', async ({ api }) => {
+test('a released hold fires a rule whose sales-document and marketplace steps both run', async ({ api, page }) => {
   const orders = await api.orders.list({ limit: 20 });
   const order = orders.items.find((o) => o.recordStatus === 'ready');
   test.skip(order === undefined, 'needs one ready order on the stack');
@@ -61,6 +68,9 @@ test('a released hold fires a rule whose sales-document and marketplace steps bo
     // document step ran too unless the relay itself failed.
     expect(run.steps[0]?.action).toBe('relay-status-to-source');
     if (run.steps[0]?.status !== 'failed') expect(run.steps[1]?.action).toBe('issue-sales-document');
+    await page.goto('/automations/order.hold.released');
+    await expect(page.getByText(rule.name).first()).toBeVisible();
+    await shot(page, 'e2e-33-steps-run-log');
   } finally {
     await api.automations.remove(rule.id);
   }
@@ -74,6 +84,9 @@ test('the paid, cancelled and delivered events each have a page and accept the s
   for (const label of ['Zamówienie zostaje opłacone', 'Zamówienie zostaje anulowane', 'Zamówienie zostaje doręczone']) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
+  // The side panel says what each step does, in plain words.
+  await expect(page.getByText('Co może zrobić reguła')).toBeVisible();
+  await shot(page, 'e2e-30-automations-index');
 
   // The write path checks the legality matrix, so a save proves the pairing.
   const rule = await api.automations.create({
@@ -103,6 +116,7 @@ test('the paid, cancelled and delivered events each have a page and accept the s
       .allTextContents();
     expect(options.join('|')).toMatch(/Wyślij e-mail/);
     expect(options.join('|')).not.toMatch(/Wystaw fakturę/);
+    await shot(page, 'e2e-31-cancelled-composer');
   } finally {
     await api.automations.remove(rule.id);
   }
