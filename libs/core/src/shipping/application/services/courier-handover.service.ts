@@ -45,12 +45,17 @@ import {
 } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { CourierHandoverRepositoryPort } from '../../domain/ports/courier-handover-repository.port';
+import { CourierPickupRepositoryPort } from '../../domain/ports/courier-pickup-repository.port';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { HandoverShipmentResult } from '../../domain/types/courier-handover.types';
 import type { ProtocolDocument } from '../../domain/types/label-document.types';
 import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
-import { COURIER_HANDOVER_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
+import {
+  COURIER_HANDOVER_REPOSITORY_TOKEN,
+  COURIER_PICKUP_REPOSITORY_TOKEN,
+  SHIPMENT_REPOSITORY_TOKEN,
+} from '../../shipping.tokens';
 
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
 const ELIGIBLE_STATUSES: ReadonlySet<string> = new Set([
@@ -71,6 +76,8 @@ export class CourierHandoverService implements ICourierHandoverService {
     private readonly integrations: IIntegrationsService,
     @Inject(SYNC_JOB_QUEUE_TOKEN)
     private readonly jobQueue: SyncJobQueuePort,
+    @Inject(COURIER_PICKUP_REPOSITORY_TOKEN)
+    private readonly pickups: CourierPickupRepositoryPort,
   ) {}
 
   async handOver(input: CourierHandoverInput): Promise<CourierHandoverResult> {
@@ -126,6 +133,7 @@ export class CourierHandoverService implements ICourierHandoverService {
     }
 
     if (adapter && claimed.length > 0) {
+      await this.releaseLeftBehind(claimed.map((s) => s.id));
       await this.storeProtocol(handoverId, input.connectionId, adapter, claimed);
       for (const shipment of claimed) {
         const relayQueued =
@@ -239,6 +247,24 @@ export class CourierHandoverService implements ICourierHandoverService {
       this.logger.warn(
         `courier_handover_protocol_${issue} connectionId=${connectionId} handoverId=${handoverId}: ${message}. ` +
           'The parcels stay handed over.',
+      );
+    }
+  }
+
+  /**
+   * Parcels the courier did not take stay on his booking otherwise, so they
+   * could be booked again only by claiming he never came (#831). The handover
+   * is already saved: a failure here is logged, never undoes it.
+   */
+  private async releaseLeftBehind(handedShipmentIds: readonly string[]): Promise<void> {
+    try {
+      const released = await this.pickups.releaseLeftBehind(handedShipmentIds);
+      if (released > 0) {
+        this.logger.log(`Released ${released} parcel(s) the courier left behind`);
+      }
+    } catch (error: unknown) {
+      this.logger.error(
+        `Could not release the parcels left behind: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

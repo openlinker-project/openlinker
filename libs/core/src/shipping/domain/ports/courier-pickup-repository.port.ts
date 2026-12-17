@@ -50,4 +50,10 @@ export interface CourierPickupRepositoryPort {
    * moved it first.
    */
   transition(id: string, from: readonly CourierPickupStatus[], patch: CourierPickupPatch): Promise<boolean>;
+  /**
+   * The courier came: of every booking holding one of `handedShipmentIds`,
+   * release the parcels he did not take, so they can be booked again. The
+   * booking itself keeps its status. Returns how many parcels were released.
+   */
+  releaseLeftBehind(handedShipmentIds: readonly string[]): Promise<number>;
 }

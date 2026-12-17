@@ -18,6 +18,7 @@ import type {
   CourierHandoverRepositoryPort,
   CreateCourierHandoverInput,
 } from '../../domain/ports/courier-handover-repository.port';
+import type { CourierPickupRepositoryPort } from '../../domain/ports/courier-pickup-repository.port';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { LabelDocument, ProtocolDocument } from '../../domain/types/label-document.types';
@@ -118,6 +119,7 @@ describe('CourierHandoverService', () => {
   let shipments: Map<string, Shipment>;
   let adapter: ShippingProviderManagerPort & { generateProtocol?: jest.Mock };
   let jobQueue: { enqueue: jest.Mock };
+  let pickups: { releaseLeftBehind: jest.Mock };
   let service: CourierHandoverService;
 
   function build(withProtocol = true): void {
@@ -137,12 +139,14 @@ describe('CourierHandoverService', () => {
       shipmentRepo,
       integrations,
       jobQueue as unknown as SyncJobQueuePort,
+      pickups as unknown as CourierPickupRepositoryPort,
     );
   }
 
   beforeEach(() => {
     handovers = new InMemoryHandovers();
     jobQueue = { enqueue: jest.fn().mockResolvedValue('job-1') };
+    pickups = { releaseLeftBehind: jest.fn().mockResolvedValue(0) };
     shipments = new Map([
       ['s1', makeShipment('s1')],
       ['s2', makeShipment('s2', { status: 'dispatched' })],
@@ -183,6 +187,21 @@ describe('CourierHandoverService', () => {
     ]);
     expect(await service.getProtocol(result.handover!.id, 1)).toEqual(second);
     expect(adapter.generateProtocol).not.toHaveBeenCalled();
+  });
+
+  it('should free the parcels the courier left behind, so they can be booked again', async () => {
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.handover).not.toBeNull();
+    expect(pickups.releaseLeftBehind).toHaveBeenCalledWith(['s1']);
+  });
+
+  it('should keep the handover when freeing the parcels left behind fails', async () => {
+    pickups.releaseLeftBehind.mockRejectedValue(new Error('db down'));
+
+    const result = await service.handOver({ connectionId: DPD, shipmentIds: ['s1'], actorUserId: null });
+
+    expect(result.handover).not.toBeNull();
   });
 
   it('should never put one parcel on two handovers', async () => {

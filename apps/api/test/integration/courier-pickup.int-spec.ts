@@ -36,6 +36,7 @@ interface PickupRepo {
   }): Promise<CourierPickup>;
   transition(id: string, from: CourierPickupStatus[], patch: { status: CourierPickupStatus }): Promise<boolean>;
   listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]>;
+  releaseLeftBehind(handedShipmentIds: readonly string[]): Promise<number>;
 }
 
 describe('Courier pickup claim (#831)', () => {
@@ -97,6 +98,19 @@ describe('Courier pickup claim (#831)', () => {
     const rebook = await create('ol_courierpickup_b', ['s1']);
 
     expect(rebook.shipmentIds).toEqual(['s1']);
+  });
+
+  it('should free only the parcels the courier left behind, and leave other bookings alone', async () => {
+    await create('ol_courierpickup_a', ['s1', 's2', 's3']);
+    await repo.transition('ol_courierpickup_a', ['draft'], { status: 'confirmed' });
+    await create('ol_courierpickup_other', ['s9']);
+
+    expect(await repo.releaseLeftBehind(['s1', 's2'])).toBe(1);
+
+    // s3 stayed in the warehouse: it can be booked again; s9's booking is untouched.
+    expect((await create('ol_courierpickup_b', ['s3'])).shipmentIds).toEqual(['s3']);
+    await expect(create('ol_courierpickup_c', ['s9'])).rejects.toBeInstanceOf(ShipmentAlreadyInPickupException);
+    await expect(create('ol_courierpickup_d', ['s1'])).rejects.toBeInstanceOf(ShipmentAlreadyInPickupException);
   });
 
   it('should not move a pickup from a status it is no longer in', async () => {

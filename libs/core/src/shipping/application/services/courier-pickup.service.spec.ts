@@ -50,6 +50,9 @@ class InMemoryPickups implements CourierPickupRepositoryPort {
   findById(id: string): Promise<CourierPickup | null> {
     return Promise.resolve(this.rows.get(id) ?? null);
   }
+  releaseLeftBehind(): Promise<number> {
+    return Promise.resolve(0);
+  }
   listByConnection(): Promise<CourierPickup[]> {
     return Promise.resolve([...this.rows.values()]);
   }

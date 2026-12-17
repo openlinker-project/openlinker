@@ -87,6 +87,23 @@ export class CourierPickupRepository implements CourierPickupRepositoryPort {
     return pickup ?? null;
   }
 
+  async releaseLeftBehind(handedShipmentIds: readonly string[]): Promise<number> {
+    if (handedShipmentIds.length === 0) return 0;
+    const result = await this.links
+      .createQueryBuilder()
+      .update(CourierPickupShipmentOrmEntity)
+      .set({ active: false })
+      .where('active = true')
+      .andWhere('"shipmentId" NOT IN (:...handed)')
+      .andWhere(
+        `"courierPickupId" IN (SELECT held."courierPickupId" FROM courier_pickup_shipments held
+           WHERE held.active = true AND held."shipmentId" IN (:...handed))`,
+      )
+      .setParameters({ handed: [...handedShipmentIds] })
+      .execute();
+    return result.affected ?? 0;
+  }
+
   async listByConnection(connectionId: string, since: Date): Promise<CourierPickup[]> {
     const rows = await this.pickups
       .createQueryBuilder('pickup')
