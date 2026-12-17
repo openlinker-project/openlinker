@@ -17,6 +17,13 @@
       "filterOff": "Nie wysyła {n}",
       "filterSends": "Wysyła {n}",
       "fromAria": "Adres nadawcy dla {name}",
+      "labelEach": "{name} każdego kanału",
+      "labelMissing": {
+        "few": "{n} kanały nie mają adresu „{name}”, więc zostały bez zmian.",
+        "many": "{n} kanałów nie ma adresu „{name}”, więc zostały bez zmian.",
+        "one": "{n} kanał nie ma adresu „{name}”, więc został bez zmian.",
+        "other": "{n} kanału nie ma adresu „{name}”, więc zostały bez zmian."
+      },
       "marketplaceNote": "Marketplace'y ({n}) wysyłają potwierdzenie zamówienia same, więc nie ma ich tutaj.",
       "noAddress": {
         "few": "{n} kanały nie mają adresu",
@@ -29,6 +36,7 @@
       "none": "Żadne połączenie nie przyjmuje zamówień, więc ten e-mail nie ma gdzie wychodzić.",
       "noneOn": "Włącz co najmniej jeden kanał albo wyłącz cały e-mail.",
       "offText": "Nie wysyła",
+      "optionDefault": "Domyślny: {address}",
       "pickAddress": "Wybierz adres",
       "search": "Szukaj kanału",
       "selectOne": "Zaznacz {name}",

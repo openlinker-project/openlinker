@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, countOutcomes, outcomeOf, withSender } from './email-channels';
+import {
+  channelSenderOptions,
+  channelsFor,
+  countOutcomes,
+  outcomeOf,
+  withSender,
+  withSenderByLabel,
+} from './email-channels';
 
 const boxes = [
   { id: 'mb-shop', fromAddress: 'kontakt@shop.pl', fromName: 'Shop' },
   { id: 'mb-inv', fromAddress: 'faktury@shop.pl', fromName: 'Shop' },
 ];
-const shop = { id: 'c-shop', name: 'Shop', marketplace: false, defaultMailboxId: 'mb-shop' };
-const erli = { id: 'c-erli', name: 'Erli', marketplace: true, defaultMailboxId: null };
+const shop = { id: 'c-shop', name: 'Shop', marketplace: false, defaultMailboxId: 'mb-shop', addresses: [] };
+const erli = { id: 'c-erli', name: 'Erli', marketplace: true, defaultMailboxId: null, addresses: [] };
 
 describe('outcomeOf', () => {
   it('should send from the channel default when the rule picks nothing', () => {
@@ -48,5 +55,53 @@ describe('countOutcomes / withSender', () => {
   it('should drop the key when the pick is the channel default', () => {
     expect(withSender({ 'c-shop': 'mb-inv' }, shop, 'mb-shop')).toEqual({});
     expect(withSender({}, shop, 'mb-inv')).toEqual({ 'c-shop': 'mb-inv' });
+  });
+});
+
+describe('channelSenderOptions (#4472)', () => {
+  const box = (id: string): { id: string; fromAddress: string; fromName: string } => ({
+    id,
+    fromAddress: `${id}@shop.pl`,
+    fromName: 'Shop',
+  });
+  const all = [box('default'), box('ship'), box('books'), box('other-shop')];
+  const channel = {
+    id: 'c1',
+    name: 'Shop 1',
+    marketplace: false,
+    defaultMailboxId: 'default',
+    addresses: [
+      { mailboxId: 'ship', label: 'shipping' },
+      { mailboxId: 'books', label: 'Księgowość B2B' },
+    ],
+  };
+
+  it('should offer the default first, then only this channel addresses', () => {
+    const options = channelSenderOptions(channel, undefined, all);
+    expect(options.map((o) => [o.mailbox.id, o.label, o.isDefault])).toEqual([
+      ['default', null, true],
+      ['ship', 'shipping', false],
+      ['books', 'Księgowość B2B', false],
+    ]);
+  });
+
+  it('should keep an older pick that the channel no longer lists, so it is not lost', () => {
+    expect(channelSenderOptions(channel, 'other-shop', all).map((o) => o.mailbox.id)).toContain('other-shop');
+  });
+
+  it('should skip an address whose mailbox was deleted', () => {
+    expect(channelSenderOptions(channel, undefined, [box('default')]).map((o) => o.mailbox.id)).toEqual(['default']);
+  });
+});
+
+describe('withSenderByLabel (#4472)', () => {
+  const a = { id: 'a', name: 'A', marketplace: false, defaultMailboxId: 'a-def', addresses: [{ mailboxId: 'a-ship', label: 'shipping' }] };
+  const b = { id: 'b', name: 'B', marketplace: false, defaultMailboxId: 'b-def', addresses: [{ mailboxId: 'b-ship', label: 'shipping' }] };
+  const c = { id: 'c', name: 'C', marketplace: false, defaultMailboxId: 'c-def', addresses: [] };
+
+  it('should send each channel from its own address with that name and count the rest', () => {
+    const { senders, missing } = withSenderByLabel({ c: 'none' }, [a, b, c], 'shipping');
+    expect(senders).toEqual({ a: 'a-ship', b: 'b-ship', c: 'none' });
+    expect(missing).toBe(1);
   });
 });

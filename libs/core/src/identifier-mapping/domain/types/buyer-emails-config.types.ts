@@ -130,6 +130,51 @@ export function readBuyerEmailsDefaultMailbox(
     : null;
 }
 
+/**
+ * The ready-made names for a connection's extra sender addresses (#4472). An
+ * address may also carry the operator's own name; nobody can guess every shop's
+ * needs, so these are suggestions, not a closed list.
+ */
+export const BuyerEmailAddressLabelValues = ['orders', 'shipping', 'accounting', 'returns'] as const;
+export type BuyerEmailAddressLabel = (typeof BuyerEmailAddressLabelValues)[number];
+
+/** Longest own name an address may carry. */
+export const BUYER_EMAIL_ADDRESS_LABEL_MAX = 40;
+/** Most addresses one connection may list, besides its default. */
+export const BUYER_EMAIL_ADDRESSES_MAX = 20;
+
+/** One more address a connection sends from (#4472): a mailbox and what it is for. */
+export interface BuyerEmailAddress {
+  mailboxId: string;
+  /** A {@link BuyerEmailAddressLabel} key, or the operator's own name. */
+  label: string;
+}
+
+/**
+ * The connection's extra sender addresses (#4472), read whether or not buyer
+ * emails are switched on. A malformed or duplicate entry is dropped, and the
+ * default mailbox is never repeated here.
+ */
+export function readBuyerEmailsAddresses(
+  config: ConnectionConfig | null | undefined
+): BuyerEmailAddress[] {
+  const raw = config?.[BUYER_EMAILS_CONFIG_KEY];
+  if (!isRecord(raw) || !Array.isArray(raw.addresses)) return [];
+  const seen = new Set<string>();
+  const fallback = readBuyerEmailsDefaultMailbox(config);
+  if (fallback) seen.add(fallback);
+  const addresses: BuyerEmailAddress[] = [];
+  for (const entry of raw.addresses as unknown[]) {
+    if (!isRecord(entry)) continue;
+    const { mailboxId, label } = entry;
+    if (typeof mailboxId !== 'string' || mailboxId.length === 0 || seen.has(mailboxId)) continue;
+    if (typeof label !== 'string' || label.trim().length === 0) continue;
+    seen.add(mailboxId);
+    addresses.push({ mailboxId, label: label.trim().slice(0, BUYER_EMAIL_ADDRESS_LABEL_MAX) });
+  }
+  return addresses.slice(0, BUYER_EMAIL_ADDRESSES_MAX);
+}
+
 /** A rule's sender value meaning "do not send for this connection" (#4472). */
 export const NO_MAILBOX = 'none';
 

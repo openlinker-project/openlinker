@@ -42,4 +42,17 @@ describe('mailboxUsage', () => {
     expect(isMailboxUsed(mailboxUsage('mb-1', true, [], []))).toBe(true);
     expect(isMailboxUsed(mailboxUsage('mb-1', false, [conn('a')], [rule('r1')]))).toBe(false);
   });
+
+  it('should count a connection that lists the mailbox as one of its other addresses (#4472)', () => {
+    const listing = {
+      id: 'd',
+      name: 'Conn d',
+      config: {
+        buyerEmails: { enabled: false, templates: {}, mailboxId: 'mb-2', addresses: [{ mailboxId: 'mb-1', label: 'shipping' }] },
+      },
+    };
+    const usage = mailboxUsage('mb-1', false, [listing], []);
+    expect(usage.connections).toEqual([{ id: 'd', name: 'Conn d' }]);
+    expect(isMailboxUsed(usage)).toBe(true);
+  });
 });

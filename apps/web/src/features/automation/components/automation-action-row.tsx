@@ -18,7 +18,7 @@ import type { AutomationVocabulary } from '../api/automation.types';
 import { describeActionReason, isActionWorking } from '../lib/action-availability';
 import { emailBodySnippet } from '../lib/email-body';
 import type { EmailChannel } from '../lib/email-channels';
-import { readConnectionMailboxId, useMailboxesQuery } from '../../mailboxes';
+import { readConnectionAddresses, readConnectionMailboxId, useMailboxesQuery } from '../../mailboxes';
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
@@ -88,6 +88,7 @@ export function AutomationActionRow({
     name: connection.name,
     marketplace: false,
     defaultMailboxId: readConnectionMailboxId(connection.config),
+    addresses: readConnectionAddresses(connection.config),
   }));
   // A seeded buyer email keeps its content and channels on its own editor page.
   const seededEmail = draft.action === 'send-email' && draft.buyerEmailTemplate !== '';

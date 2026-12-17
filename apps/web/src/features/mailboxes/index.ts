@@ -11,7 +11,16 @@ export { useMailboxesQuery } from './hooks/use-mailboxes-query';
 export { useTestMailboxMutation } from './hooks/use-test-mailbox-mutation';
 export { useDeleteMailboxMutation, readMailboxUsageConflict } from './hooks/use-delete-mailbox-mutation';
 export { useSetConnectionMailboxMutation } from './hooks/use-set-connection-mailbox-mutation';
-export { readConnectionMailboxId, takesOrders } from './lib/connection-mailbox';
+export {
+  ADDRESS_LABELS,
+  readConnectionAddresses,
+  readConnectionMailboxId,
+  takesOrders,
+  type AddressLabelKey,
+  type ConnectionAddress,
+} from './lib/connection-mailbox';
+export { addressLabelText } from './lib/address-label';
+export { ConnectionAddressesEditor } from './components/connection-addresses-editor';
 export { MailboxesTile } from './components/mailboxes-tile';
 export { MailboxAccountSelect } from './components/mailbox-account-select';
 export { MailboxRow, MailboxListSkeleton, useMailboxErrorText } from './components/mailbox-row';

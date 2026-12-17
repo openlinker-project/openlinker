@@ -19,6 +19,53 @@ export interface EmailChannel {
   marketplace: boolean;
   /** The connection's default mailbox id, or null when it has none. */
   defaultMailboxId: string | null;
+  /** The connection's other addresses, each a mailbox and what it is for (#4472). */
+  addresses: readonly { mailboxId: string; label: string }[];
+}
+
+/**
+ * The addresses a channel row offers (#4472): the channel's default, then its
+ * other addresses, then the rule's current pick if it is none of those (an older
+ * rule may name a mailbox the channel no longer lists). Never every mailbox:
+ * another shop's address is not this channel's to send from.
+ */
+export function channelSenderOptions(
+  channel: EmailChannel,
+  pick: string | undefined,
+  mailboxes: readonly EmailSender[],
+): { mailbox: EmailSender; label: string | null; isDefault: boolean }[] {
+  const byId = new Map(mailboxes.map((m) => [m.id, m]));
+  const out: { mailbox: EmailSender; label: string | null; isDefault: boolean }[] = [];
+  const seen = new Set<string>();
+  const add = (id: string | null | undefined, label: string | null, isDefault: boolean): void => {
+    const mailbox = id ? byId.get(id) : undefined;
+    if (!mailbox || seen.has(mailbox.id)) return;
+    seen.add(mailbox.id);
+    out.push({ mailbox, label, isDefault });
+  };
+  add(channel.defaultMailboxId, null, true);
+  for (const address of channel.addresses) add(address.mailboxId, address.label, false);
+  if (pick !== NO_MAILBOX) add(pick, null, false);
+  return out;
+}
+
+/**
+ * Set every channel that lists an address under this name to send from it
+ * (#4472); a channel without one keeps what it had, and is counted.
+ */
+export function withSenderByLabel(
+  senders: Readonly<Record<string, string>>,
+  channels: readonly EmailChannel[],
+  label: string,
+): { senders: Record<string, string>; missing: number } {
+  let next: Record<string, string> = { ...senders };
+  let missing = 0;
+  for (const channel of channels) {
+    const address = channel.addresses.find((a) => a.label === label);
+    if (address) next = withSender(next, channel, address.mailboxId);
+    else missing += 1;
+  }
+  return { senders: next, missing };
 }
 
 export interface EmailSender {

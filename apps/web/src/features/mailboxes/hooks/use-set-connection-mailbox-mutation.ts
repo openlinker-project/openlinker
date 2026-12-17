@@ -10,12 +10,18 @@ import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/r
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { connectionsQueryKeys, type Connection } from '../../connections';
 import { mailboxesQueryKeys } from '../api/mailboxes.query-keys';
-import { withConnectionMailbox } from '../lib/connection-mailbox';
+import {
+  withConnectionAddresses,
+  withConnectionMailbox,
+  type ConnectionAddress,
+} from '../lib/connection-mailbox';
 
 export interface SetConnectionMailboxInput {
   connectionId: string;
   /** Null clears the default. */
   mailboxId: string | null;
+  /** The connection's extra addresses; absent leaves them as they are. */
+  addresses?: readonly ConnectionAddress[];
 }
 
 export function useSetConnectionMailboxMutation(): UseMutationResult<
@@ -26,9 +32,13 @@ export function useSetConnectionMailboxMutation(): UseMutationResult<
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ connectionId, mailboxId }) => {
+    mutationFn: async ({ connectionId, mailboxId, addresses }) => {
       const { config } = await apiClient.connections.getById(connectionId);
-      return apiClient.connections.update(connectionId, { config: withConnectionMailbox(config, mailboxId) });
+      const next =
+        addresses === undefined
+          ? withConnectionMailbox(config, mailboxId)
+          : withConnectionAddresses(config, mailboxId, addresses);
+      return apiClient.connections.update(connectionId, { config: next });
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: connectionsQueryKeys.all });

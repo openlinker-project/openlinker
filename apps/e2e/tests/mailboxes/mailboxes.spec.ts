@@ -68,6 +68,22 @@ async function mailboxIdByAddress(api: ApiClient, address: string): Promise<stri
   return (await api.mailboxes.list()).mailboxes.find((m) => m.fromAddress === address)?.id;
 }
 
+/** The shipping mailbox two tests share, created once (#4472). */
+async function ensureShippingMailbox(api: ApiClient): Promise<string> {
+  const existing = await mailboxIdByAddress(api, SHIPPING_ADDRESS);
+  if (existing) return existing;
+  const created = await api.mailboxes.create({
+    fromAddress: SHIPPING_ADDRESS,
+    fromName: 'Kwiatowy wysyłka',
+    smtpHost: 'mailpit',
+    smtpPort: 1025,
+    smtpSecure: false,
+    smtpUser: 'wysylka',
+    password: 'mailpit-accepts-any',
+  });
+  return created.id;
+}
+
 test.beforeAll(async ({ api }) => {
   adminEmail = await ensureUserEmail('admin', FALLBACK_ADMIN_EMAIL);
   const connections = await api.connections.list();
@@ -186,34 +202,46 @@ test('choosing the account-email mailbox saves at once', async ({ page, api }) =
   expect(await passwordResetSender(adminEmail)).toBe(SHOP_ADDRESS);
 });
 
-test('a connection gets a default mailbox on its own page', async ({ page, api }) => {
+test('a connection gets a default address and other named addresses on its own page', async ({ page, api }) => {
+  const shippingId = await ensureShippingMailbox(api);
   await page.goto(`/connections/${allegro.id}`);
   const card = page.getByTestId('buyer-mailbox-card');
 
   await test.step('the card shows the default and the rules that use it', async () => {
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByText('Domyślna skrzynka', { exact: true })).toBeVisible();
+    await expect(card.getByText('Adres domyślny', { exact: true })).toBeVisible();
     await shot(page, 'e2e-09-connection-card');
   });
 
-  await test.step('changing it happens in a side panel', async () => {
-    await card.getByRole('button', { name: /domyślną skrzynkę/ }).click();
+  await test.step('the side panel sets the default and adds a "Shipping" address', async () => {
+    await card.getByRole('button', { name: /adresy/ }).click();
     const panel = page.getByRole('dialog');
-    await panel.getByRole('button', { name: 'Domyślna skrzynka' }).click();
+    await panel.getByRole('button', { name: 'Adres domyślny' }).click();
     await page.getByRole('option', { name: new RegExp(SHOP_ADDRESS.replace(/[+.]/g, '\\$&')) }).click();
+    await panel.getByTestId('connection-address-add').click();
+    const row = panel.getByTestId('connection-address-0');
+    await row.getByRole('combobox', { name: 'Do czego służy' }).click();
+    await page.getByRole('option', { name: 'Wysyłka', exact: true }).click();
+    await row.getByRole('combobox', { name: /^Skrzynka/ }).selectOption(shippingId);
     await shot(page, 'e2e-10-connection-panel');
     await panel.getByRole('button', { name: 'Zapisz' }).click();
     // Scoped to the visible toast: Radix renders a second, hidden copy for screen readers.
-    await expect(page.locator('.toast__description', { hasText: 'Domyślna skrzynka zapisana.' })).toBeVisible();
+    await expect(page.locator('.toast__description', { hasText: 'Adresy zapisane.' })).toBeVisible();
   });
 
-  await test.step('the default is written into the connection config', async () => {
+  await test.step('both are written into the connection config and shown on the card', async () => {
     const saved = await api.connections.getById(allegro.id);
     const buyerEmails = isRecord(saved.config) ? saved.config.buyerEmails : undefined;
     expect(isRecord(buyerEmails) ? buyerEmails.mailboxId : undefined).toBe(
       await mailboxIdByAddress(api, SHOP_ADDRESS)
     );
+    expect(isRecord(buyerEmails) ? buyerEmails.addresses : undefined).toEqual([
+      { mailboxId: shippingId, label: 'shipping' },
+    ]);
     await expect(card.getByText(SHOP_ADDRESS)).toBeVisible();
+    await expect(card.getByTestId('buyer-mailbox-addresses')).toContainText('Wysyłka');
+    await expect(card.getByTestId('buyer-mailbox-addresses')).toContainText(SHIPPING_ADDRESS);
+    await shot(page, 'e2e-10b-connection-addresses');
   });
 });
 
@@ -257,14 +285,19 @@ test('the Channels tab sets the sender per channel, for many at once, and switch
   page,
   api,
 }) => {
-  const shipping = await api.mailboxes.create({
-    fromAddress: SHIPPING_ADDRESS,
-    fromName: 'Kwiatowy wysyłka',
-    smtpHost: 'mailpit',
-    smtpPort: 1025,
-    smtpSecure: false,
-    smtpUser: 'wysylka',
-    password: 'mailpit-accepts-any',
+  const shipping = { id: await ensureShippingMailbox(api) };
+  // The channel lists it as its "Shipping" address, so a rule may send from it (#4472).
+  const current = await api.connections.getById(allegro.id);
+  const config = isRecord(current.config) ? current.config : {};
+  const buyerEmails = isRecord(config.buyerEmails) ? config.buyerEmails : { enabled: false, templates: {} };
+  await api.connections.update(allegro.id, {
+    config: {
+      ...config,
+      buyerEmails: {
+        ...buyerEmails,
+        addresses: [{ mailboxId: shipping.id, label: 'shipping' }],
+      },
+    },
   });
   await page.goto('/automations/emails/shipped');
   await page.getByTestId('buyer-email-tab-channels').click();
@@ -272,10 +305,10 @@ test('the Channels tab sets the sender per channel, for many at once, and switch
   await expect(channels.getByTestId(`buyer-email-channel-${allegro.id}`)).toBeVisible();
   await shot(page, 'e2e-14-channels');
 
-  await test.step('select every channel and give them one sender address', async () => {
+  await test.step('select every channel and send each from its own "Shipping" address', async () => {
     await channels.getByRole('checkbox', { name: 'Zaznacz widoczne kanały' }).check();
     await page.getByTestId('buyer-email-channels-set-address').click();
-    await page.getByRole('menuitem', { name: SHIPPING_ADDRESS }).click();
+    await page.getByRole('menuitem', { name: 'Wysyłka każdego kanału' }).click();
     await expect(channels.getByTestId(`buyer-email-channel-from-${allegro.id}`)).toHaveValue(shipping.id);
     await expect(channels.getByText('Zmieniony dla tego e-maila').first()).toBeVisible();
     await shot(page, 'e2e-15-channels-bulk');

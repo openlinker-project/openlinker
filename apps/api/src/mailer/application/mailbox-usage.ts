@@ -1,7 +1,8 @@
 /**
  * Mailbox usage (#4472)
  *
- * What sends from a mailbox: account emails, connections whose default it is,
+ * What sends from a mailbox: account emails, connections whose default or extra
+ * address it is,
  * and automation rules whose send-email step picks it for some connection.
  * Pure, so the list read and the delete guard cannot disagree.
  *
@@ -9,7 +10,10 @@
  */
 import type { AutomationRule } from '@openlinker/core/automation';
 import type { Connection } from '@openlinker/core/identifier-mapping';
-import { readBuyerEmailsDefaultMailbox } from '@openlinker/core/identifier-mapping';
+import {
+  readBuyerEmailsAddresses,
+  readBuyerEmailsDefaultMailbox,
+} from '@openlinker/core/identifier-mapping';
 
 export interface MailboxUsage {
   account: boolean;
@@ -39,7 +43,11 @@ export function mailboxUsage(
   return {
     account: isAccount,
     connections: connections
-      .filter((c) => readBuyerEmailsDefaultMailbox(c.config) === mailboxId)
+      .filter(
+        (c) =>
+          readBuyerEmailsDefaultMailbox(c.config) === mailboxId ||
+          readBuyerEmailsAddresses(c.config).some((a) => a.mailboxId === mailboxId)
+      )
       .map((c) => ({ id: c.id, name: c.name })),
     rules: rules
       .filter((r) => rulePicks(r, mailboxId))

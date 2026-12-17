@@ -75,6 +75,8 @@ import {
   PaymentWritebackModeValues,
   ConnectionInUseException,
   BUYER_EMAILS_CONFIG_KEY,
+  BUYER_EMAIL_ADDRESSES_MAX,
+  BUYER_EMAIL_ADDRESS_LABEL_MAX,
   buyerEmailChannelKindOf,
   MarketplaceBuyerEmailTemplateValues,
   isBuyerEmailTemplate,
@@ -378,6 +380,41 @@ export class ConnectionService implements IConnectionService {
       (typeof body.mailboxId !== 'string' || body.mailboxId.length === 0)
     ) {
       return fail(`${root}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+    }
+    // #4472: the connection's extra sender addresses, each a mailbox and a name.
+    if (body.addresses !== undefined && body.addresses !== null) {
+      if (!Array.isArray(body.addresses)) {
+        return fail(`${root}.addresses`, 'array', 'addresses must be a list');
+      }
+      if (body.addresses.length > BUYER_EMAIL_ADDRESSES_MAX) {
+        return fail(`${root}.addresses`, 'max-items', `at most ${BUYER_EMAIL_ADDRESSES_MAX} addresses`, {
+          max: BUYER_EMAIL_ADDRESSES_MAX,
+        });
+      }
+      const seen = new Set<string>();
+      for (const [index, entry] of (body.addresses as unknown[]).entries()) {
+        const at = `${root}.addresses.${index}`;
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+          return fail(at, 'object', 'each address must be an object');
+        }
+        const { mailboxId, label } = entry as Record<string, unknown>;
+        if (typeof mailboxId !== 'string' || mailboxId.length === 0) {
+          return fail(`${at}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+        }
+        if (seen.has(mailboxId) || mailboxId === body.mailboxId) {
+          return fail(`${at}.mailboxId`, 'unique', 'each mailbox may be listed once per connection');
+        }
+        seen.add(mailboxId);
+        if (
+          typeof label !== 'string' ||
+          label.trim().length === 0 ||
+          label.trim().length > BUYER_EMAIL_ADDRESS_LABEL_MAX
+        ) {
+          return fail(`${at}.label`, 'string', `label must be 1 to ${BUYER_EMAIL_ADDRESS_LABEL_MAX} characters`, {
+            max: BUYER_EMAIL_ADDRESS_LABEL_MAX,
+          });
+        }
+      }
     }
     const templates = body.templates ?? {};
     if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {

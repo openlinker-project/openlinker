@@ -1,4 +1,5 @@
 import {
+  readBuyerEmailsAddresses,
   NO_MAILBOX,
   readBuyerEmailsConfig,
   readBuyerEmailsDefaultMailbox,
@@ -70,5 +71,29 @@ describe('readBuyerEmailsDefaultMailbox (#4472)', () => {
       mailboxId: 'mb-1',
       templates: { shipped: { enabled: true, replyTo: 'r@b.pl' } },
     });
+  });
+});
+
+describe('readBuyerEmailsAddresses (#4472)', () => {
+  it('should read named addresses, never repeating the default or one mailbox twice', () => {
+    expect(
+      readBuyerEmailsAddresses({
+        buyerEmails: {
+          enabled: false,
+          mailboxId: 'def',
+          addresses: [
+            { mailboxId: 'ship', label: ' shipping ' },
+            { mailboxId: 'def', label: 'orders' },
+            { mailboxId: 'ship', label: 'twice' },
+            { mailboxId: 'books', label: '' },
+            null,
+          ],
+        },
+      })
+    ).toEqual([{ mailboxId: 'ship', label: 'shipping' }]);
+  });
+
+  it('should read no addresses from a connection that has none', () => {
+    expect(readBuyerEmailsAddresses({})).toEqual([]);
   });
 });

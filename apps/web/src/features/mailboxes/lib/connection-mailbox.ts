@@ -31,6 +31,49 @@ export function withConnectionMailbox(
   return { ...config, buyerEmails: next };
 }
 
+/** The ready-made names an extra address may carry; anything else is the operator's own. */
+export const ADDRESS_LABELS = ['orders', 'shipping', 'accounting', 'returns'] as const;
+export type AddressLabelKey = (typeof ADDRESS_LABELS)[number];
+
+/** One more address a connection sends from: a mailbox and what it is for. */
+export interface ConnectionAddress {
+  mailboxId: string;
+  label: string;
+}
+
+/** The connection's extra addresses, the server's own reading (`readBuyerEmailsAddresses`). */
+export function readConnectionAddresses(config: Record<string, unknown>): ConnectionAddress[] {
+  const raw = config.buyerEmails;
+  if (!isRecord(raw) || !Array.isArray(raw.addresses)) return [];
+  const fallback = readConnectionMailboxId(config);
+  const seen = new Set<string>(fallback ? [fallback] : []);
+  const out: ConnectionAddress[] = [];
+  for (const entry of raw.addresses as unknown[]) {
+    if (!isRecord(entry)) continue;
+    const { mailboxId, label } = entry;
+    if (typeof mailboxId !== 'string' || mailboxId === '' || seen.has(mailboxId)) continue;
+    if (typeof label !== 'string' || label.trim() === '') continue;
+    seen.add(mailboxId);
+    out.push({ mailboxId, label: label.trim() });
+  }
+  return out;
+}
+
+/** The config with the default and the extra addresses replaced; every other key untouched. */
+export function withConnectionAddresses(
+  config: Record<string, unknown>,
+  mailboxId: string | null,
+  addresses: readonly ConnectionAddress[],
+): Record<string, unknown> {
+  const withDefault = withConnectionMailbox(config, mailboxId);
+  const current = withDefault.buyerEmails as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...current };
+  const kept = addresses.filter((a) => a.mailboxId !== mailboxId && a.label.trim() !== '');
+  if (kept.length === 0) delete next.addresses;
+  else next.addresses = kept.map((a) => ({ mailboxId: a.mailboxId, label: a.label.trim() }));
+  return { ...withDefault, buyerEmails: next };
+}
+
 interface SendingConnection {
   status: string;
   enabledCapabilities: readonly string[];

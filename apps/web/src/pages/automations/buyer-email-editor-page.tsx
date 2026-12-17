@@ -45,7 +45,7 @@ import { useWriteAccess } from '../../shared/auth/use-permission';
 import { interpolate, useActiveLocale, useMessages } from '../../shared/i18n';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
-import { readConnectionMailboxId, takesOrders, useMailboxesQuery } from '../../features/mailboxes';
+import { readConnectionAddresses, readConnectionMailboxId, takesOrders, useMailboxesQuery } from '../../features/mailboxes';
 import {
   AutomationEmailChannels,
   EMAIL_FORMAT,
@@ -87,6 +87,7 @@ function toChannel(connection: Connection): EmailChannel {
     name: connection.name,
     marketplace: channelKindOf(connection.enabledCapabilities) === 'marketplace',
     defaultMailboxId: readConnectionMailboxId(connection.config),
+    addresses: readConnectionAddresses(connection.config),
   };
 }
 

@@ -17,6 +17,11 @@
       "filterOff": "Does not send {n}",
       "filterSends": "Sends {n}",
       "fromAria": "Sender address for {name}",
+      "labelEach": "Each channel’s {name} address",
+      "labelMissing": {
+        "one": "{n} channel has no “{name}” address, so it was left as it was.",
+        "other": "{n} channels have no “{name}” address, so they were left as they were."
+      },
       "marketplaceNote": "Marketplaces ({n}) send the order confirmation themselves, so they are not listed here.",
       "noAddress": {
         "one": "{n} channel has no address",
@@ -27,6 +32,7 @@
       "none": "No connection takes orders, so this email has nowhere to go out.",
       "noneOn": "Switch on at least one channel, or switch the whole email off.",
       "offText": "Does not send",
+      "optionDefault": "Default: {address}",
       "pickAddress": "Pick an address",
       "search": "Search channels",
       "selectOne": "Select {name}",

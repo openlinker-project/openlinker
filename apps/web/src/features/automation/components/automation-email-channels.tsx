@@ -3,8 +3,9 @@
  *
  * One row per sales channel: does this email go out there, and from which
  * address. The default is the channel's own default mailbox; a row may pick
- * another one or switch the channel off, and several selected rows can be set
- * at once. The table shows the outcome, never a rule to work out: a channel
+ * one of that channel's other addresses or switch the channel off, and several
+ * selected rows can be set at once, by the address name they share
+ * ("Shipping" sends each from its own shipping address). The table shows the outcome, never a rule to work out: a channel
  * with no address says that buyers will not get the email.
  *
  * Search and the outcome filter appear once the list is long (more than ten
@@ -30,10 +31,13 @@ import {
 } from '@openlinker/ui';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { NO_MAILBOX } from '../../mailboxes/api/mailboxes.types';
+import { addressLabelText } from '../../mailboxes/lib/address-label';
 import {
+  channelSenderOptions,
   countOutcomes,
   outcomeOf,
   withSender,
+  withSenderByLabel,
   type ChannelOutcomeKind,
   type EmailChannel,
   type EmailSender,
@@ -68,6 +72,8 @@ export function AutomationEmailChannels({
   emptyText,
 }: AutomationEmailChannelsProps): ReactElement {
   const COPY = useMessages('buyer-emails').editor.channels;
+  const labelNames = useMessages('mailboxes').card.labels;
+  const nameOf = (label: string): string => addressLabelText(label, labelNames);
   const plural = usePlural();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -101,6 +107,15 @@ export function AutomationEmailChannels({
     for (const channel of channels) if (selected.has(channel.id)) next = withSender(next, channel, value);
     onSendersChange(next);
   };
+  const selectedChannels = channels.filter((c) => selected.has(c.id));
+  // The address names the selected channels carry, in the order they first appear.
+  const selectedLabels = [...new Set(selectedChannels.flatMap((c) => c.addresses.map((a) => a.label)))];
+  const [labelNote, setLabelNote] = useState<string | null>(null);
+  const applyLabel = (label: string): void => {
+    const { senders: next, missing } = withSenderByLabel(senders, selectedChannels, label);
+    onSendersChange(next);
+    setLabelNote(missing > 0 ? plural(missing, COPY.labelMissing, { name: nameOf(label) }) : null);
+  };
 
   const sendSwitch = (c: EmailChannel): ReactElement => {
     const off = senders[c.id] === NO_MAILBOX;
@@ -133,9 +148,13 @@ export function AutomationEmailChannels({
               {COPY.pickAddress}
             </option>
           ) : null}
-          {mailboxes.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.fromAddress}
+          {channelSenderOptions(c, senders[c.id], mailboxes).map((option) => (
+            <option key={option.mailbox.id} value={option.mailbox.id}>
+              {option.isDefault
+                ? interpolate(COPY.optionDefault, { address: option.mailbox.fromAddress })
+                : option.label
+                  ? `${nameOf(option.label)}: ${option.mailbox.fromAddress}`
+                  : option.mailbox.fromAddress}
             </option>
           ))}
         </Select>
@@ -240,9 +259,9 @@ export function AutomationEmailChannels({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => applyToSelected(undefined)}>{COPY.defaultEach}</DropdownMenuItem>
-                  {mailboxes.map((m) => (
-                    <DropdownMenuItem key={m.id} onSelect={() => applyToSelected(m.id)}>
-                      {m.fromAddress}
+                  {selectedLabels.map((label) => (
+                    <DropdownMenuItem key={label} onSelect={() => applyLabel(label)}>
+                      {interpolate(COPY.labelEach, { name: nameOf(label) })}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -259,6 +278,8 @@ export function AutomationEmailChannels({
           }
         />
       ) : null}
+
+      {labelNote ? <p className="email-editor__fine">{labelNote}</p> : null}
 
       <DataTable<EmailChannel>
         columns={columns}
