@@ -317,7 +317,8 @@ export function CourierHandoverPage(): ReactElement {
             }
           />
         </aside>
-        <main className="courier-bench__main">{main}</main>
+        {/* The app shell already holds the page's <main>; a second one is a nested landmark. */}
+        <div className="courier-bench__main">{main}</div>
         {canWrite && atDoor.length > 0 ? (
           <div className="courier-at-door" role="region" aria-label={copy.atDoor.label}>
             {atDoor.slice(0, 2).map((g) => {

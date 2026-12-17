@@ -31,7 +31,7 @@ import {
 } from '../../../shared/i18n';
 import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
 import { BenchIcon } from '../../bench';
-import { formatOrderRef } from '../../orders';
+import { parcelOrderLabel } from '../lib/parcel-order-label';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type {
   CourierPickup,
@@ -173,6 +173,9 @@ function isStuckDraft(pickup: CourierPickup, now: number): boolean {
   return pickup.status === 'draft' && now - new Date(pickup.updatedAt).getTime() > STUCK_DRAFT_MS;
 }
 
+/** One booking carries at most this many parcels; the service refuses more (Allegro's cap). */
+const MAX_PARCELS_PER_BOOKING = 100;
+
 const EXPLAINED_CODES = {
   'pickup.sender-address-mismatch': 'senderAddressMismatch',
   'pickup.already-booked': 'alreadyBooked',
@@ -183,6 +186,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   const t = copy.pickup;
   const when = useWhen();
   const dayWord = useDayWord();
+  const plural = usePlural();
   const duration = useDuration();
   const format = useFormat();
   const now = useNow(60_000);
@@ -325,7 +329,7 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
           {!caps.canBook
             ? t.ticket.subCannotBook
             : (props.oldestDays ?? 0) >= 2
-              ? interpolate(t.ticket.subOldest, { n: String(props.oldestDays) })
+              ? plural(props.oldestDays ?? 0, t.ticket.subOldest)
               : t.notBookedHint}
         </span>
       ),
@@ -528,7 +532,12 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const dayLabel = useDayLabel();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => {
     const out = new Set(props.exclude ?? []);
-    return new Set(props.parcels.map((p) => p.id).filter((id) => !out.has(id)));
+    return new Set(
+      props.parcels
+        .map((p) => p.id)
+        .filter((id) => !out.has(id))
+        .slice(0, MAX_PARCELS_PER_BOOKING)
+    );
   });
   const chosenParcels = props.parcels.filter((p) => ticked.has(p.id));
   // React Query hashes the key by value, so a fresh array each render asks nothing new.
@@ -564,8 +573,9 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
       : description;
   // No window on a loaded day: the carrier takes the day alone and sets the hour (InPost on Allegro).
   const dayOnly = proposes && windows.isSuccess && offered.length === 0 && windows.data.dayOnly;
+  const overCap = shipmentIds.length > MAX_PARCELS_PER_BOOKING;
   const canSubmit =
-    shipmentIds.length > 0 && !book.isPending && (!proposes || picked !== null || dayOnly);
+    shipmentIds.length > 0 && !overCap && !book.isPending && (!proposes || picked !== null || dayOnly);
   const waitsForHours = proposes && windows.isSuccess && offered.length > 0 && picked === null;
 
   const submit = (): void => {
@@ -631,6 +641,11 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
             <p className="courier-pickup-panel__note">{t.cancelWhileWaiting}</p>
           ) : null}
           {waitsForHours ? <p className="muted-text">{t.pickHint}</p> : null}
+          {props.parcels.length > MAX_PARCELS_PER_BOOKING ? (
+            <p className="courier-pickup-panel__note">
+              {interpolate(t.capNote, { max: String(MAX_PARCELS_PER_BOOKING) })}
+            </p>
+          ) : null}
           <div className="courier-pickup-panel__buttons">
             <Button tone="ghost" onClick={() => props.onOpenChange(false)}>
               {t.cancel}
@@ -677,7 +692,7 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
                           aria-label={interpolate(parcelLabel, { order })}
                         />
                         <span className="courier-pickup-panel__order">
-                          <b title={order}>{formatOrderRef(order)}</b>
+                          <b title={order}>{parcelOrderLabel(p)}</b>
                           {who ? <span>{who}</span> : null}
                         </span>
                         <span className="courier-pickup-panel__waybill">

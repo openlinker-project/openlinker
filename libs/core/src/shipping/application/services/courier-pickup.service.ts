@@ -367,6 +367,7 @@ export class CourierPickupService implements ICourierPickupService {
         totalWeightGrams: weights.every((w): w is number => w !== null)
           ? weights.reduce((sum, w) => sum + w, 0)
           : null,
+        maxParcelWeightGrams: weights.every((w): w is number => w !== null) ? Math.max(0, ...weights) : null,
       },
     };
   }

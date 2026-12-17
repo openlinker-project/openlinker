@@ -55,6 +55,8 @@ export interface PickupParcelSummary {
   parcelCount: number;
   /** Null when any parcel has no recorded weight. */
   totalWeightGrams: number | null;
+  /** The heaviest single parcel; null when any parcel has no recorded weight. */
+  maxParcelWeightGrams?: number | null;
 }
 
 export interface ListPickupWindowsInput {

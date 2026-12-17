@@ -158,6 +158,23 @@ describe('DpdShippingAdapter courier pickup', () => {
   });
 
   describe('bookPickup', () => {
+    it('should send the heaviest parcel, not the batch total, as the max parcel weight', async () => {
+      pickupClient.packagesPickupCall.mockResolvedValue({
+        orderNumber: '20261215124',
+        checkSum: '-1',
+        statusInfo: { status: 'OK' },
+      });
+
+      await adapter.bookPickup(
+        bookInput({ parcels: { parcelCount: 34, totalWeightGrams: 34000, maxParcelWeightGrams: 1000 } }),
+      );
+
+      const sent = pickupClient.packagesPickupCall.mock.calls[0][0] as {
+        pickupCallSimplifiedDetails: { packagesParams: { parcelMaxWeight: number; parcelsWeight: number } };
+      };
+      expect(sent.pickupCallSimplifiedDetails.packagesParams).toMatchObject({ parcelMaxWeight: 1, parcelsWeight: 34 });
+    });
+
     it('should INSERT the window, sender and parcel summary and return a confirmed booking', async () => {
       pickupClient.packagesPickupCall.mockResolvedValue({
         orderNumber: '20261215123',

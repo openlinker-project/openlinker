@@ -127,7 +127,12 @@ export function buildPickupInsertParams(
         doxCount: 0,
         pallet: false,
         palletsCount: 0,
-        parcelMaxWeight: weightKg,
+        // The heaviest parcel, not the batch: 34 parcels of 1 kg read as one of 34 kg,
+        // over DPD's 31.5 kg parcel limit. The total stands in only when it is unknown.
+        parcelMaxWeight:
+          input.parcels.maxParcelWeightGrams != null
+            ? Math.round(input.parcels.maxParcelWeightGrams) / 1000
+            : weightKg,
         parcelsCount: input.parcels.parcelCount,
         parcelsWeight: weightKg,
         standardParcel: true,

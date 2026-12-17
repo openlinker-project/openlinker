@@ -837,19 +837,6 @@
     height: 40px;
   }
 }
-/* A phone-wide card: the waybill is the courier's whole check, so it gets a row
-   of its own and is never cut; the two facts go under it, read left to right. */
-@container parcels (max-width: 440px) {
-  .handover-manifest__table tbody tr:not(.handover-manifest__group) {
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-areas: 'order order print' 'waybill waybill waybill' 'age weight .';
-  }
-  .handover-manifest__table tbody .handover-manifest__age,
-  .handover-manifest__table tbody .handover-manifest__weight {
-    justify-items: start;
-    text-align: left;
-  }
-}
 /* On a phone the number the courier scans gets a row of its own: cut short, it is useless. */
 @container parcels (max-width: 460px) {
   .handover-manifest__table tbody tr {
@@ -961,7 +948,7 @@
 .courier-pickup-panel__parcels input[type='checkbox'] {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-primary);
 }
 .courier-pickup-panel__parcels li.is-off .courier-pickup-panel__order,
 .courier-pickup-panel__parcels li.is-off .courier-pickup-panel__waybill {

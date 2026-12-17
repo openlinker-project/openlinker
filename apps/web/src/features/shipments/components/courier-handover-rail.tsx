@@ -12,7 +12,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { BenchIcon } from '../../bench';
-import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import type { CardFacts } from '../lib/courier-handover-day';
 import {
   cardHasProblem,
@@ -127,7 +127,7 @@ export function CourierHandoverRail(props: CourierHandoverRailProps): ReactEleme
               <span className={`courier-row__state is-${tone}`}>{t.rail.state[state]}</span>
               {parcels > 0 ? <span>{plural(parcels, t.summary)}</span> : null}
               {oldest >= 3 && state !== 'booked' ? (
-                <span className="courier-row__old">{interpolate(t.rail.oldest, { n: String(oldest) })}</span>
+                <span className="courier-row__old">{plural(oldest, t.rail.oldest)}</span>
               ) : null}
             </span>
           </span>

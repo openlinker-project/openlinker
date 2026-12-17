@@ -14,7 +14,7 @@ import { AbsentValue, Alert, Button, SidePanel } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { formatOrderRef } from '../../orders';
+import { parcelOrderLabel } from '../lib/parcel-order-label';
 import type { CourierHandoverResult, Shipment } from '../api/shipments.types';
 import { useCourierHandoverMutation } from '../hooks/use-courier-handover';
 
@@ -127,7 +127,7 @@ export function CourierHandoverPanel(props: CourierHandoverPanelProps): ReactEle
                     aria-label={interpolate(copy.parcelLabel, { order })}
                   />
                   <span className="handover-panel__order">
-                    <b title={order}>{formatOrderRef(order)}</b>
+                    <b title={order}>{parcelOrderLabel(p)}</b>
                     {p.shipTo?.name ? <span>{p.shipTo.name}</span> : null}
                   </span>
                   <span className="handover-panel__waybill">

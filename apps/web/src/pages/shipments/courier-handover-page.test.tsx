@@ -105,7 +105,7 @@ function handed(
 }
 
 /** The card's handover button; its label ends with the count of waiting parcels. */
-const HAND_OVER = /^(Print protocol|Hand over to the courier) \(\d+\)$/;
+const HAND_OVER = /^Hand over to the courier \(\d+\)$/;
 
 /** Opens the card's handover panel, unticks what stays behind (all start ticked) and hands over. */
 async function handOverFrom(card: HTMLElement, submit: string, untick: string[] = []): Promise<void> {
@@ -154,7 +154,7 @@ describe('CourierHandoverPage', () => {
     renderPage({ handOver, downloadHandoverProtocol: stubDownload() });
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    fireEvent.click(within(card).getByRole('button', { name: 'Print protocol (2)' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Hand over to the courier (2)' }));
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByRole('checkbox', { name: 'Parcel #a' })).toBeChecked();
     expect(within(panel).queryByRole('textbox')).toBeNull();
@@ -318,7 +318,7 @@ describe('CourierHandoverPage', () => {
     renderPage({}, { readOnly: true });
 
     const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
-    expect(within(card).getByRole('button', { name: 'Print protocol (2)' })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Hand over to the courier (2)' })).toBeDisabled();
   });
 
   it('should say there is nothing to hand over when no parcel waits', async () => {

@@ -167,7 +167,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
           disabled={props.readOnly}
           onClick={() => setHandoverOpen(true)}
         >
-          {interpolate(issuesProtocol === false ? copy.handover.openCount : copy.handover.printCount, {
+          {interpolate(copy.handover.openCount, {
             n: String(parcels.length),
           })}
         </Button>
@@ -317,7 +317,7 @@ export function CourierHandoverCard(props: CourierHandoverCardProps): ReactEleme
             </span>
             {oldest >= 3 ? (
               <span className="courier-parcels__warn">
-                {interpolate(copy.manifest.oldest, { n: String(oldest) })}
+                {plural(oldest, copy.manifest.oldest)}
               </span>
             ) : null}
           </div>

@@ -83,7 +83,6 @@
       "none": "Nic nie czeka na przekazanie.",
       "open": "Przekaż kurierowi",
       "openCount": "Przekaż kurierowi ({n})",
-      "printCount": "Drukuj protokół ({n})",
       "waiting": {
         "few": "{n} paczki czekają na kuriera.",
         "many": "{n} paczek czeka na kuriera.",
@@ -113,7 +112,12 @@
       "noCodAll": "bez pobrań",
       "noWaybill": "brak numeru przesyłki",
       "noWeight": "brak wagi",
-      "oldest": "Najstarsza czeka {n} dni",
+      "oldest": {
+        "few": "Najstarsza czeka {n} dni",
+        "many": "Najstarsza czeka {n} dni",
+        "one": "Najstarsza czeka {n} dzień",
+        "other": "Najstarsza czeka {n} dnia"
+      },
       "order": "Zamówienie",
       "parcels": {
         "few": "{n} paczki",
@@ -166,14 +170,14 @@
         "retry": "Wyślij ponownie"
       },
       "actionFailed": "Nie udało się",
-      "book": "Zamów odbiór",
-      "bookRest": "Zamów odbiór dla pozostałych ({n})",
+      "book": "Zamów kuriera",
+      "bookRest": "Zamów kuriera dla pozostałych ({n})",
       "cancelAtCarrier": "Przewoźnik przyjął zlecenie. Odwołasz je już tylko w panelu przewoźnika.",
       "cannotBook": "Odbiór zamówisz w panelu przewoźnika.",
       "carrierDetails": "Szczegóły od przewoźnika",
       "confirm": {
         "abandon": {
-          "confirm": "Porzuć zlecenie",
+          "confirm": "Zrezygnuj ze zlecenia",
           "description": "Nie wiemy, czy {carrier} dostał zlecenie, więc kurier może i tak przyjechać. Paczki wrócą na listę bez odbioru.",
           "title": "Porzucić zlecenie?"
         },
@@ -197,16 +201,16 @@
       },
       "failed": "Brak odpowiedzi przewoźnika",
       "failedShort": "Przewoźnik nie odpowiedział.",
-      "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo porzuć.",
+      "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo zrezygnuj z niego.",
       "loadErrorBadge": "Brak danych",
       "loadErrorRetry": "Spróbuj ponownie",
       "loadErrorText": "Nie wiemy, czy kurier jest zamówiony. Spróbuj ponownie, zanim zamówisz kolejnego.",
       "loadErrorTitle": "Nie udało się wczytać stanu kuriera",
       "missed": "Kurier nie przyjechał",
-      "missedText": "Paczki dalej czekają. Zamów odbiór na inny termin.",
+      "missedText": "Paczki dalej czekają. Zamów kuriera na inny termin.",
       "noWindowWhen": "godzinę ustala przewoźnik",
       "notBooked": "Bez zamówionego odbioru",
-      "notBookedHint": "Zamów odbiór albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+      "notBookedHint": "Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
       "panel": {
         "address": "Adres odbioru",
         "addressChange": "Zmień",
@@ -215,6 +219,7 @@
         "bookFailed": "Nie udało się zamówić kuriera",
         "cancel": "Anuluj",
         "cancelWhileWaiting": "Odwołasz je z OpenLinkera tylko, dopóki przewoźnik go nie przyjmie.",
+        "capNote": "Jedno zlecenie obejmuje najwyżej {max} paczek. Zaznaczono pierwsze {max}: dla pozostałych zamów kuriera osobno.",
         "carrierPicks": "Termin odbioru ustala przewoźnik po zamówieniu. Zobaczysz go tutaj, gdy przewoźnik go potwierdzi.",
         "day": "Dzień",
         "dayOnly": "Przewoźnik nie podał godzin na ten dzień. Możesz zamówić odbiór na ten dzień, a godzinę ustali przewoźnik.",
@@ -233,11 +238,11 @@
         "noWindows": "Przewoźnik nie ma wolnych godzin w tym dniu. Wybierz inny dzień.",
         "pickHint": "Wybierz godziny odbioru.",
         "showParcels": "Pokaż paczki",
-        "submit": "Zamów odbiór",
-        "submitWhen": "Zamów odbiór: {when}",
+        "submit": "Zamów kuriera",
+        "submitWhen": "Zamów kuriera: {when}",
         "submitting": "Zamawiam...",
         "term": "Termin",
-        "title": "Zamów odbiór",
+        "title": "Zamów kuriera",
         "windowsError": "Nie udało się pobrać godzin od przewoźnika",
         "windowsHint": "Przedziały podaje przewoźnik na wybrany dzień.",
         "windowsLoading": "Pobieram godziny od przewoźnika..."
@@ -267,7 +272,12 @@
         "refusedBy": "{carrier} odrzucił zlecenie",
         "stepNone": "Odbiór niezamówiony",
         "subCannotBook": "Ten przewoźnik przyjmuje zlecenia tylko w swoim panelu.",
-        "subOldest": "Najstarsza paczka czeka {n} dni. Zamów odbiór albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+        "subOldest": {
+          "few": "Najstarsza paczka czeka {n} dni. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "many": "Najstarsza paczka czeka {n} dni. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "one": "Najstarsza paczka czeka {n} dzień. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie.",
+          "other": "Najstarsza paczka czeka {n} dnia. Zamów kuriera albo przekaż paczki, jeśli kurier przyjeżdża codziennie."
+        },
         "titleFailed": "Przewoźnik nie odpowiedział",
         "titleNone": "Kurier nie jest zamówiony",
         "titleRequested": "Czekamy na potwierdzenie",
@@ -303,7 +313,12 @@
       },
       "handed": "Przekazane",
       "label": "Konta przewoźników",
-      "oldest": "najstarsza {n} dni",
+      "oldest": {
+        "few": "najstarsza {n} dni",
+        "many": "najstarsza {n} dni",
+        "one": "najstarsza {n} dzień",
+        "other": "najstarsza {n} dnia"
+      },
       "state": {
         "booked": "Kurier zamówiony",
         "done": "Wszystko przekazane",

@@ -81,7 +81,6 @@
       "none": "Nothing is waiting to be handed over.",
       "open": "Hand over to the courier",
       "openCount": "Hand over to the courier ({n})",
-      "printCount": "Print protocol ({n})",
       "waiting": {
         "few": "{n} parcels wait for the courier.",
         "many": "{n} parcels wait for the courier.",
@@ -111,7 +110,10 @@
       "noCodAll": "no cash on delivery",
       "noWaybill": "no tracking number",
       "noWeight": "no weight",
-      "oldest": "Oldest waits {n} days",
+      "oldest": {
+        "one": "Oldest waits {n} day",
+        "other": "Oldest waits {n} days"
+      },
       "order": "Order",
       "parcels": {
         "one": "{n} parcel",
@@ -211,6 +213,7 @@
         "bookFailed": "Unable to book the courier",
         "cancel": "Cancel",
         "cancelWhileWaiting": "You can call it off from OpenLinker only until the carrier accepts it.",
+        "capNote": "One booking carries at most {max} parcels. The first {max} are ticked: book a courier for the rest separately.",
         "carrierPicks": "The carrier sets the pickup time after the booking. You will see it here once the carrier confirms it.",
         "day": "Day",
         "dayOnly": "The carrier gave no hours for this day. You can book a pickup for the day, and the carrier sets the hour.",
@@ -261,7 +264,10 @@
         "refusedBy": "{carrier} refused the booking",
         "stepNone": "No pickup booked",
         "subCannotBook": "This carrier takes bookings only in its own panel.",
-        "subOldest": "The oldest parcel has waited {n} days. Book a pickup, or hand the parcels over if a courier comes every day.",
+        "subOldest": {
+          "one": "The oldest parcel has waited {n} day. Book a pickup, or hand the parcels over if a courier comes every day.",
+          "other": "The oldest parcel has waited {n} days. Book a pickup, or hand the parcels over if a courier comes every day."
+        },
         "titleFailed": "The carrier did not answer",
         "titleNone": "No courier booked",
         "titleRequested": "Waiting for confirmation",
@@ -297,7 +303,10 @@
       },
       "handed": "Handed over",
       "label": "Carrier accounts",
-      "oldest": "oldest {n} days",
+      "oldest": {
+        "one": "oldest {n} day",
+        "other": "oldest {n} days"
+      },
       "state": {
         "booked": "Courier booked",
         "done": "All handed over",
