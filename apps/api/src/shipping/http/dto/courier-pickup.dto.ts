@@ -71,6 +71,25 @@ export class BookCourierPickupDto extends PickupBatchDto {
   @ValidateNested()
   @Type(() => PickupWindowDto)
   window?: PickupWindowDto;
+
+  @ApiPropertyOptional({
+    description: 'A phone the courier calls; sent only to a carrier that takes one (acceptsPhone).',
+    maxLength: 20,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @Matches(/^\+?[0-9 ()-]{6,20}$/, { message: 'contactPhone must be a phone number' })
+  contactPhone?: string;
+
+  @ApiPropertyOptional({
+    description: 'A note the courier reads; sent only to a carrier that takes one (acceptsNote).',
+    maxLength: 150,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  note?: string;
 }
 
 export class CourierPickupConnectionQueryDto {
@@ -124,6 +143,10 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
     description: "Where the courier comes, from the connection's settings; null when they lack it.",
   })
   pickupAddress!: PickupAddress | null;
+  @ApiProperty({ description: 'Whether a phone for the courier reaches the carrier.' })
+  acceptsPhone!: boolean;
+  @ApiProperty({ description: 'Whether a note for the courier reaches the carrier.' })
+  acceptsNote!: boolean;
 }
 
 export class CourierPickupResponseDto {

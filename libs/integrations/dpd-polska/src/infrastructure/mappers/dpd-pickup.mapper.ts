@@ -137,7 +137,12 @@ export function buildPickupInsertParams(
         parcelsWeight: weightKg,
         standardParcel: true,
       },
-      pickupCustomer: { customerFullName: name, customerName: name, customerPhone: fields.phone },
+      // The courier calls the contact phone; the operator may give one for this pickup.
+      pickupCustomer: {
+        customerFullName: name,
+        customerName: name,
+        customerPhone: input.contact?.phone?.trim() || fields.phone,
+      },
       // payerName is required by the same internal schema (PayerName or PayerCostCenter).
       pickupPayer: { payerName: name, payerNumber: config.payerFid },
       pickupSender: {

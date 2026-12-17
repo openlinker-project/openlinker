@@ -16,6 +16,7 @@ import type {
   BookPickupInput,
   PickupAddress,
   PickupBookingSnapshot,
+  PickupContactFields,
   PickupProviderRef,
 } from '../../types/courier-pickup.types';
 
@@ -28,6 +29,16 @@ export interface PickupScheduler {
    * an adapter that does not answer shows no address.
    */
   pickupAddress?(): PickupAddress | null;
+  /** Which of a phone and a note this carrier passes to its courier (#831). Absent: neither. */
+  pickupContactFields?(): PickupContactFields;
+}
+
+/** The contact fields an adapter takes, probed rather than trusted (ADR-046). */
+export function pickupContactFieldsOf(adapter: ShippingProviderManagerPort): PickupContactFields {
+  if (!isPickupScheduler(adapter) || typeof adapter.pickupContactFields !== 'function') {
+    return { phone: false, note: false };
+  }
+  return adapter.pickupContactFields();
 }
 
 /** The pickup address an adapter declares, probed rather than trusted (ADR-046). */

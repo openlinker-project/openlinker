@@ -19,6 +19,9 @@ import {
   SegmentedControl,
   SidePanel,
   StatusBadge,
+  FormField,
+  Input,
+  Textarea,
 } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import {
@@ -555,6 +558,8 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   const [day, setDay] = useState(days[0]);
   // A booking that leaves parcels out opens with the list shown, so it is clear which.
   const [showParcels, setShowParcels] = useState((props.exclude?.length ?? 0) > 0);
+  const [contactPhone, setContactPhone] = useState('');
+  const [note, setNote] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   const book = useBookCourierPickupMutation();
   const proposes = props.capabilities.proposesWindows;
@@ -587,6 +592,8 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
         // A carrier that picks the time takes no date either (InPost has no such field).
         ...(proposes ? { readyDate: day } : {}),
         ...(proposes && picked ? { window: picked } : {}),
+        ...(props.capabilities.acceptsPhone && contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+        ...(props.capabilities.acceptsNote && note.trim() ? { note: note.trim() } : {}),
       },
       { onSuccess: props.onBooked }
     );
@@ -737,6 +744,28 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
             </p>
           )}
         </section>
+        {/* Only fields the carrier passes to its courier: a field that goes nowhere would be a promise we break. */}
+        {props.capabilities.acceptsPhone || props.capabilities.acceptsNote ? (
+          <section className="courier-pickup-panel__contact">
+            {props.capabilities.acceptsPhone ? (
+              <FormField name={`pickup-phone-${props.connectionId}`} label={t.phoneLabel} description={t.phoneHint}>
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={20}
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                />
+              </FormField>
+            ) : null}
+            {props.capabilities.acceptsNote ? (
+              <FormField name={`pickup-note-${props.connectionId}`} label={t.noteLabel} description={t.noteHint}>
+                <Textarea rows={2} maxLength={150} value={note} onChange={(e) => setNote(e.target.value)} />
+              </FormField>
+            ) : null}
+          </section>
+        ) : null}
         {proposes ? (
           <>
             <section>

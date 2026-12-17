@@ -74,6 +74,22 @@ export interface BookPickupInput extends ListPickupWindowsInput {
    * carrier's command or client id where one exists, so a retry never books twice.
    */
   reference: string;
+  /**
+   * A phone the courier calls and a note he reads, when the operator gave
+   * them and the carrier takes them (`pickupContactFields`). Absent otherwise.
+   */
+  contact?: PickupContact;
+}
+
+export interface PickupContact {
+  phone: string | null;
+  note: string | null;
+}
+
+/** Which of `PickupContact` a carrier passes to its courier. */
+export interface PickupContactFields {
+  phone: boolean;
+  note: boolean;
 }
 
 /** What the adapter needs to read the booking again. */

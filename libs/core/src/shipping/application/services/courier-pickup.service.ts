@@ -43,7 +43,12 @@ import {
 import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-off-methods.capability';
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { cancelsConfirmedPickup, isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
-import { isPickupScheduler, pickupAddressOf, type PickupScheduler } from '../../domain/ports/capabilities/pickup-scheduler.capability';
+import {
+  isPickupScheduler,
+  pickupAddressOf,
+  pickupContactFieldsOf,
+  type PickupScheduler,
+} from '../../domain/ports/capabilities/pickup-scheduler.capability';
 import {
   acceptsDayOnlyPickup,
   isPickupWindowProposer,
@@ -55,6 +60,7 @@ import { deriveRetryabilityClass } from '../../domain/provider-code-retryability
 import {
   COURIER_PICKUP_POLL_DELAYS_SECONDS,
   type CourierPickupStatus,
+  type BookPickupInput,
   type PickupBookingSnapshot,
   type PickupParcelSummary,
   type PickupWindow,
@@ -111,6 +117,8 @@ export class CourierPickupService implements ICourierPickupService {
       issuesProtocol: expectsDispatchProtocol(adapter, carrier),
       dropOffMethods: [...dropOffShippingMethodsOf(adapter)],
       pickupAddress: pickupAddressOf(adapter),
+      acceptsPhone: pickupContactFieldsOf(adapter).phone,
+      acceptsNote: pickupContactFieldsOf(adapter).note,
     };
   }
 
@@ -154,7 +162,14 @@ export class CourierPickupService implements ICourierPickupService {
       createdByUserId: input.actorUserId,
       createdAt: new Date(),
     });
-    return this.callCarrier(adapter, pickup, batch, input.window, input.readyDate, ['draft']);
+    // shortcut: the phone and note are not stored, so a retry of this booking goes
+    // without them; store them on the pickup if a carrier ever needs them to accept.
+    const accepts = pickupContactFieldsOf(adapter);
+    const phone = accepts.phone ? input.contactPhone?.trim() || null : null;
+    const note = accepts.note ? input.note?.trim() || null : null;
+    return this.callCarrier(adapter, pickup, batch, input.window, input.readyDate, ['draft'], {
+      ...(phone || note ? { contact: { phone, note } } : {}),
+    });
   }
 
   async retry(pickupId: string): Promise<CourierPickup> {
@@ -232,6 +247,7 @@ export class CourierPickupService implements ICourierPickupService {
     window: PickupWindow | null,
     readyDate: string | null,
     from: CourierPickupStatus[],
+    extra: Pick<BookPickupInput, 'contact'> = {},
   ): Promise<CourierPickup> {
     let snapshot: PickupBookingSnapshot;
     try {
@@ -241,6 +257,7 @@ export class CourierPickupService implements ICourierPickupService {
         readyDate,
         window,
         reference: pickup.id,
+        ...extra,
       });
     } catch (error) {
       await this.recordFailure(pickup.id, from, error, batch.shipments);

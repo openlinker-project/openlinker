@@ -40,6 +40,7 @@ import {
   type PickupProviderRef,
   type DropOffMethodsReader,
   type PickupAddress,
+  type PickupContactFields,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
 import type {
@@ -220,6 +221,11 @@ export class InpostShippingAdapter
    * surfaces as `InpostAmbiguousWriteException` instead of a silent re-POST.
    * Acceptance is asynchronous; a `new`/`sent` answer is read again by `getPickupStatus`.
    */
+  /** InPost's dispatch order carries a contact phone and a comment for the courier. */
+  pickupContactFields(): PickupContactFields {
+    return { phone: true, note: true };
+  }
+
   /** The courier comes to the connection's sender address (#831). */
   pickupAddress(): PickupAddress | null {
     const contact = this.config.senderAddress;

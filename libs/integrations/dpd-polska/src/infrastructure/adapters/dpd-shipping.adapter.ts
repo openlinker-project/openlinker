@@ -42,6 +42,7 @@ import {
   ShippingProviderRejectionException,
   type TrackingSnapshot,
   type PickupAddress,
+  type PickupContactFields,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 import type { DpdConnectionConfig } from '../../domain/types/dpd-config.types';
@@ -190,6 +191,11 @@ export class DpdShippingAdapter
    * and weight at the sender address, not by waybill, and answers
    * synchronously, so a success is `confirmed` at once.
    */
+  /** DPD calls a contact phone; its pickup order has no field for a note. */
+  pickupContactFields(): PickupContactFields {
+    return { phone: true, note: false };
+  }
+
   /** The courier comes to the connection's sender address (#831). */
   pickupAddress(): PickupAddress | null {
     const a = this.config.senderAddress;

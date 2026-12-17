@@ -603,6 +603,10 @@ export interface CourierPickupCapabilities {
     city: string;
     countryCode: string;
   } | null;
+  /** Whether a phone for the courier reaches the carrier. */
+  acceptsPhone?: boolean;
+  /** Whether a note for the courier reaches the carrier. */
+  acceptsNote?: boolean;
 }
 
 /** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */
@@ -661,6 +665,9 @@ export interface PickupBatchInput {
 export interface BookCourierPickupInput extends PickupBatchInput {
   /** Required when the carrier proposes windows. */
   window?: PickupWindow;
+  /** For the courier; the panel offers them only when the carrier takes them. */
+  contactPhone?: string;
+  note?: string;
 }
 
 export type CourierPickupAction = 'refresh' | 'retry' | 'cancel' | 'missed';

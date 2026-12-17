@@ -529,6 +529,9 @@ function mapPickupPointStatus(raw?: string): PickupPointStatus {
  * no date or time field, InPost assigns the visit. The OL pickup id goes in
  * `comment`, the only free field, so a duplicate can be recognised in the panel.
  */
+/** ShipX documents no length for `comment`; a short limit keeps the reference legible. */
+const DISPATCH_COMMENT_MAX = 200;
+
 export function buildDispatchOrderRequest(
   input: BookPickupInput,
   config: InpostConnectionConfig,
@@ -552,9 +555,13 @@ export function buildDispatchOrderRequest(
   }
   return {
     shipments: [...input.providerShipmentIds],
-    comment: `OpenLinker ${input.reference}`,
+    // The courier reads the comment; ours stays after the operator's note, which ShipX caps.
+    comment: [input.contact?.note?.trim(), `OpenLinker ${input.reference}`]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, DISPATCH_COMMENT_MAX),
     name,
-    phone: sender.phone,
+    phone: input.contact?.phone?.trim() || sender.phone,
     email: sender.email,
     address: toShipXAddress(sender.address),
   };

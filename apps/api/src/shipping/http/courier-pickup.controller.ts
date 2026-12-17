@@ -86,6 +86,8 @@ export class CourierPickupController {
         shipmentIds: dto.shipmentIds,
         readyDate: dto.readyDate ?? null,
         window: dto.window ?? null,
+        contactPhone: dto.contactPhone ?? null,
+        note: dto.note ?? null,
         actorUserId: user.id,
       }),
     );

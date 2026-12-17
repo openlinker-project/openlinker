@@ -153,6 +153,29 @@ describe('CourierHandoverPage courier pickup', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('should send the phone and note for the courier only to a carrier that takes them', async () => {
+    const bookPickup = vi.fn().mockResolvedValue(pickup({ window: null }));
+    renderPage({ proposesWindows: false, acceptsPhone: true, acceptsNote: true }, { bookPickup });
+
+    fireEvent.click(await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' }));
+    const panel = await screen.findByRole('dialog');
+    fireEvent.change(within(panel).getByLabelText('Phone for the courier'), { target: { value: '600 700 800' } });
+    fireEvent.change(within(panel).getByLabelText('Note for the courier'), { target: { value: 'Gate 2' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Book a pickup' }));
+
+    await waitFor(() => expect(bookPickup).toHaveBeenCalledTimes(1));
+    expect(bookPickup.mock.calls[0][0]).toMatchObject({ contactPhone: '600 700 800', note: 'Gate 2' });
+  });
+
+  it('should not offer a phone or note the carrier would drop', async () => {
+    renderPage({ proposesWindows: false });
+
+    fireEvent.click(await within(await pickupLine()).findByRole('button', { name: 'Book a pickup' }));
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).queryByLabelText('Phone for the courier')).not.toBeInTheDocument();
+    expect(within(panel).queryByLabelText('Note for the courier')).not.toBeInTheDocument();
+  });
+
   it('should book without a window when the carrier picks the time itself', async () => {
     const listPickupWindows = vi.fn();
     const bookPickup = vi.fn().mockResolvedValue(pickup({ window: null }));

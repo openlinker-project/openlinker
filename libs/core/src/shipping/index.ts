@@ -254,6 +254,8 @@ export {
   type ListPickupWindowsInput,
   type PickupAddress,
   type PickupBookingSnapshot,
+  type PickupContact,
+  type PickupContactFields,
   type PickupParcelSummary,
   type PickupProviderRef,
   type PickupWindow,
@@ -262,6 +264,7 @@ export {
 export {
   isPickupScheduler,
   pickupAddressOf,
+  pickupContactFieldsOf,
   type PickupScheduler,
 } from './domain/ports/capabilities/pickup-scheduler.capability';
 export {

@@ -27,6 +27,10 @@ export interface PickupCapabilities {
   dropOffMethods: string[];
   /** Where the courier comes, from the connection's settings; null when not known. */
   pickupAddress: PickupAddress | null;
+  /** Whether a phone for the courier reaches the carrier. */
+  acceptsPhone: boolean;
+  /** Whether a note for the courier reaches the carrier. */
+  acceptsNote: boolean;
 }
 
 export interface PickupBatchInput {
@@ -38,6 +42,9 @@ export interface PickupBatchInput {
 
 export interface BookCourierPickupInput extends PickupBatchInput {
   window: PickupWindow | null;
+  /** For the courier; sent only to a carrier that takes it. */
+  contactPhone?: string | null;
+  note?: string | null;
   actorUserId: string | null;
 }
 

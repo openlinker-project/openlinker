@@ -519,6 +519,26 @@ describe('InpostShippingAdapter', () => {
       expect(isPickupWindowProposer(adapter)).toBe(false);
     });
 
+    it('should give the courier the operator phone and note, keeping the OL reference after the note', async () => {
+      const { adapter, request } = makeAdapter();
+      request.mockResolvedValue({ id: 3223739, status: 'new' });
+
+      await adapter.bookPickup({
+        ...pickupInput,
+        window: { date: '2026-12-15', from: '10:00', to: '14:00' },
+        contact: { phone: '600700800', note: 'Wejście od podwórza' },
+      });
+
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            phone: '600700800',
+            comment: 'Wejście od podwórza | OpenLinker ol_courierpickup_1',
+          }),
+        }),
+      );
+    });
+
     it('should POST a dispatch order to the sender address with the OL reference in the comment', async () => {
       const { adapter, request } = makeAdapter();
       request.mockResolvedValue({ id: 3223738, status: 'new' });

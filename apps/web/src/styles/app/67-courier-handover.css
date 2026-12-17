@@ -954,6 +954,10 @@
 .courier-pickup-panel__parcels li.is-off .courier-pickup-panel__waybill {
   color: var(--text-muted);
 }
+.courier-pickup-panel__contact {
+  display: grid;
+  gap: 16px;
+}
 .courier-pickup-panel__excluded {
   margin: 0 0 8px;
   font-size: 13px;
