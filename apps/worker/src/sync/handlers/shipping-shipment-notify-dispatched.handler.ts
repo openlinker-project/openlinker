@@ -60,17 +60,17 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
-    const { shipmentId } = this.getPayload(job);
+    const { shipmentId, moment } = this.getPayload(job);
 
     // The try wraps ONLY the service call. A decision this handler makes about
     // a returned result must not be re-wrapped by the catch below, which would
     // bury it under "Shipment dispatch notification failed: ...".
     let result: Awaited<ReturnType<IShipmentDispatchNotificationService['notifyDispatched']>>;
     try {
-      // Only a label purchase enqueues this job, so it is the label-time moment:
-      // channels waiting for the handover are left for the pickup or the
-      // operator (#4465).
-      result = await this.notification.notifyDispatched({ shipmentId, moment: 'on-label' });
+      // A label purchase enqueues this job without a moment: the label-time
+      // call, which leaves channels waiting for the handover alone (#4465).
+      // "Przekaż kurierowi" enqueues it with `on-handover` (#831).
+      result = await this.notification.notifyDispatched({ shipmentId, moment: moment ?? 'on-label' });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
@@ -151,6 +151,7 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
         job.connectionId,
       );
     }
-    return { schemaVersion: 1, shipmentId: payload.shipmentId };
+    const moment = payload.moment === 'on-handover' ? 'on-handover' : undefined;
+    return { schemaVersion: 1, shipmentId: payload.shipmentId, ...(moment ? { moment } : {}) };
   }
 }

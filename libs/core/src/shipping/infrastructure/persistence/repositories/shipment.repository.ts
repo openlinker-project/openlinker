@@ -23,6 +23,7 @@ import {
   MoreThan,
   MoreThanOrEqual,
   Not,
+  Raw,
   Repository,
 } from 'typeorm';
 
@@ -40,6 +41,7 @@ import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-n
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
   ReservationConsumeCandidateStatusValues,
+  SHIPMENT_STATUS,
   TerminalShipmentStatusValues,
 } from '../../../domain/types/shipment-status.types';
 import type {
@@ -106,6 +108,12 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
   async findById(id: string): Promise<Shipment | null> {
     const entity = await this.repository.findOne({ where: { id } });
     return entity ? this.toDomain(entity) : null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<Shipment[]> {
+    if (ids.length === 0) return [];
+    const entities = await this.repository.find({ where: { id: In([...ids]) } });
+    return entities.map((entity) => this.toDomain(entity));
   }
 
   async findByOrderId(
@@ -498,6 +506,16 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // where the policy of which number means stuck belongs.
     if (filters.waybillRelayFailureCountAtLeast !== undefined) {
       where.waybillRelayFailureCount = MoreThanOrEqual(filters.waybillRelayFailureCountAtLeast);
+    }
+    if (filters.awaitingHandover === true) {
+      where.direction = 'outbound';
+      where.status = In([SHIPMENT_STATUS.Generated, SHIPMENT_STATUS.Dispatched]);
+      where.providerShipmentId = Not(IsNull());
+      where.supersededAt = IsNull();
+      where.id = Raw(
+        (alias) =>
+          `NOT EXISTS (SELECT 1 FROM "courier_handover_shipments" h WHERE h."shipmentId" = ${alias})`,
+      );
     }
     const { createdFrom, createdTo } = filters;
     if (createdFrom !== undefined && createdTo !== undefined) {

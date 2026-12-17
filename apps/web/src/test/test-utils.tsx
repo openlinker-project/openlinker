@@ -1489,6 +1489,23 @@ export function createMockApiClient(
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       // An empty catalog: the service picker renders nothing unless a test supplies one.
       listShippingServices: vi.fn().mockResolvedValue([]),
+      handOver: vi.fn().mockResolvedValue({ handover: null, shipments: [] }),
+      listHandovers: vi.fn().mockResolvedValue([]),
+      downloadHandoverProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      retryHandoverProtocol: vi.fn().mockRejectedValue(new Error('retryHandoverProtocol not mocked')),
+      // No pickup booking unless a test supplies a carrier that allows it.
+      pickupCapabilities: vi.fn().mockResolvedValue({
+        canBook: false,
+        proposesWindows: false,
+        canCancel: false,
+        canCancelConfirmed: false,
+        issuesProtocol: true,
+        dropOffMethods: [],
+      }),
+      listPickupWindows: vi.fn().mockResolvedValue({ windows: [], dayOnly: false }),
+      bookPickup: vi.fn().mockRejectedValue(new Error('bookPickup not mocked')),
+      listPickups: vi.fn().mockResolvedValue([]),
+      pickupAction: vi.fn().mockRejectedValue(new Error('pickupAction not mocked')),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {

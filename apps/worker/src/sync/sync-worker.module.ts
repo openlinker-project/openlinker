@@ -71,6 +71,7 @@ import { OrderPaymentWritebackHandler } from './handlers/order-payment-writeback
 import { MarketplaceShipmentStatusSyncHandler } from './handlers/marketplace-shipment-status-sync.handler';
 import { MarketplaceShipmentSyncByExternalIdHandler } from './handlers/marketplace-shipment-sync-by-external-id.handler';
 import { ShippingShipmentNotifyDispatchedHandler } from './handlers/shipping-shipment-notify-dispatched.handler';
+import { ShippingCourierPickupStatusPollHandler } from './handlers/shipping-courier-pickup-status-poll.handler';
 import { MarketplaceFulfillmentStatusSyncHandler } from './handlers/marketplace-fulfillment-status-sync.handler';
 import { FulfillmentWorkStatusSyncHandler } from './handlers/fulfillment-work-status-sync.handler';
 import { MasterProductSyncHandler } from './handlers/master-product-sync.handler';
@@ -197,6 +198,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     MarketplaceShipmentStatusSyncHandler,
     MarketplaceShipmentSyncByExternalIdHandler,
     ShippingShipmentNotifyDispatchedHandler,
+    ShippingCourierPickupStatusPollHandler,
     MarketplaceFulfillmentStatusSyncHandler,
     MarketplaceSourceFulfillmentStatusSyncHandler,
     FulfillmentWorkStatusSyncHandler,

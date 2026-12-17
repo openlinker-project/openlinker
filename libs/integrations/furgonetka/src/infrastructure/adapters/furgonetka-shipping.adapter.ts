@@ -23,6 +23,12 @@
  * The whole call stays well under a minute; core holds its dispatch lock for
  * longer than that.
  *
+ * A courier pickup (#831) is the same kind of command: `PUT /pickup-commands/
+ * {uuid}` with a uuid derived from the OpenLinker pickup id, polled inline and
+ * left `requested` when the inline poll runs out (core re-reads it later). The
+ * pickup endpoints follow the official OpenAPI; none of them has been run
+ * against api.sandbox.furgonetka.pl yet.
+ *
  * A package created on a lost-response retry is never ADOPTED here when the
  * order command is unknown: adoption of an already-ordered package is core's
  * job through `findShipmentByReference` (#1917), which core skips when the
@@ -43,6 +49,14 @@ import {
   type LabelDocumentReader,
   type ParcelRequirements,
   type ParcelRequirementsReader,
+  type BookPickupInput,
+  type ListPickupWindowsInput,
+  type PickupBookingSnapshot,
+  type PickupCanceller,
+  type PickupProviderRef,
+  type PickupScheduler,
+  type PickupWindow,
+  type PickupWindowProposer,
   type PickupPoint,
   type PickupPointFinder,
   type ReconciledShipment,
@@ -53,6 +67,7 @@ import {
   type ShippingServiceCatalogReader,
   type ShippingServiceOption,
   type TrackingSnapshot,
+  type PickupAddress,
 } from '@openlinker/core/shipping';
 
 import { FURGONETKA_PLATFORM_TYPE } from '../../furgonetka.constants';
@@ -64,6 +79,9 @@ import type {
   FurgonetkaCommand,
   FurgonetkaPackage,
   FurgonetkaPackagesListResponse,
+  FurgonetkaPickupCommand,
+  FurgonetkaPickupDate,
+  FurgonetkaPickupDateProposalsResponse,
   FurgonetkaPointsMapResponse,
   FurgonetkaTrackingResponse,
 } from '../../domain/types/furgonetka-shipping.types';
@@ -77,6 +95,10 @@ import {
   isShippingService,
   mapFurgonetkaTrackingState,
   packageWaybill,
+  pickupWindowKey,
+  toPickupBookingSnapshot,
+  toPickupProposalHashes,
+  toPickupWindows,
   toCommandRejection,
   toFurgonetkaRejection,
   toGenerateLabelResult,
@@ -90,6 +112,8 @@ const SUPPORTED_METHODS: readonly ShippingMethod[] = ['kurier', 'pickup'];
 const TERMINAL_COMMAND_STATUSES: ReadonlySet<string> = new Set(['successful', 'partial_success', 'error', 'cancelled']);
 const LABEL_RETRY_AFTER_MS = 3_000;
 const REFERENCE_LOOKUP_LIMIT = 20;
+const PICKUP_PROPOSALS_PATH = '/packages/pickup-date-proposals';
+const PICKUP_COMMANDS_PATH = '/pickup-commands';
 
 export interface FurgonetkaShippingAdapterOptions {
   readonly pollIntervalMs?: number;
@@ -99,6 +123,11 @@ export interface FurgonetkaShippingAdapterOptions {
   readonly waybillBudgetMs?: number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
+}
+
+interface PollResult<T> {
+  readonly command: T;
+  readonly terminal: boolean;
 }
 
 interface CommandOutcome {
@@ -116,7 +145,10 @@ export class FurgonetkaShippingAdapter
     PickupPointFinder,
     ShipmentReferenceReconciler,
     ParcelRequirementsReader,
-    ShippingServiceCatalogReader
+    ShippingServiceCatalogReader,
+    PickupWindowProposer,
+    PickupScheduler,
+    PickupCanceller
 {
   private readonly logger = new Logger(FurgonetkaShippingAdapter.name);
   private readonly pollIntervalMs: number;
@@ -256,6 +288,133 @@ export class FurgonetkaShippingAdapter
     return { providerShipmentId: String(matches[0].package_id), trackingNumber: packageWaybill(matches[0]) };
   }
 
+  /** Furgonetka's `PickupDate` requires only `date`, so a day with no proposal can be booked alone. */
+  acceptsDayOnlyPickup(): boolean {
+    return true;
+  }
+
+  async listPickupWindows(input: ListPickupWindowsInput): Promise<readonly PickupWindow[]> {
+    return toPickupWindows(await this.loadPickupProposals(input.providerShipmentIds, input.readyDate));
+  }
+
+  /** The courier comes to the connection's sender address (#831). */
+  pickupAddress(): PickupAddress | null {
+    const a = this.config.senderAddress;
+    if (!a?.street || !a.city || !a.postcode) return null;
+    return {
+      name: a.company || a.name || null,
+      street: a.street,
+      postalCode: a.postcode,
+      city: a.city,
+      countryCode: (a.countryCode || 'PL').toUpperCase(),
+    };
+  }
+
+  async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
+    const uuid = deriveFurgonetkaCommandUuid(`furgonetka-pickup:${input.reference}`);
+    const path = `${PICKUP_COMMANDS_PATH}/${uuid}`;
+    const { window } = input;
+    let pickupDate: FurgonetkaPickupDate;
+    if (window) {
+      // The booking input carries only date/from/to, but Furgonetka wants the
+      // slot's hash back, so the proposals are asked again and the window matched.
+      const hash = (await this.loadPickupProposals(input.providerShipmentIds, window.date)).get(
+        pickupWindowKey(window.date, window.from, window.to),
+      );
+      if (hash === undefined) {
+        return this.followOrRefuse(uuid, path, window);
+      }
+      pickupDate = { date: window.date, min_time: window.from, max_time: window.to, ...(hash ? { hash } : {}) };
+    } else if (input.readyDate) {
+      // `pickup_date` requires only `date`; carriers with no proposals (InPost Kurier) take the day alone.
+      pickupDate = { date: input.readyDate };
+    } else {
+      throw new ShippingProviderRejectionException(
+        FURGONETKA_PLATFORM_TYPE,
+        'preflight.pickup-window-required',
+        'Furgonetka books a courier for a proposed window or a chosen day; choose one first',
+      );
+    }
+    await this.putCommand(path, {
+      packages: input.providerShipmentIds.map((id) => ({ id })),
+      pickup_date: pickupDate,
+    });
+    return this.toPickupSnapshot(uuid, await this.pollUntil<FurgonetkaPickupCommand>(path), window);
+  }
+
+  async getPickupStatus(input: { ref: PickupProviderRef }): Promise<PickupBookingSnapshot> {
+    const uuid = requirePickupCommandId(input.ref);
+    const command = await this.rejecting(() =>
+      this.http.get<FurgonetkaPickupCommand>(`${PICKUP_COMMANDS_PATH}/${uuid}`),
+    );
+    return this.toPickupSnapshot(uuid, { command, terminal: TERMINAL_COMMAND_STATUSES.has(command.status) }, null);
+  }
+
+  /**
+   * `DELETE /pickup-commands/{uuid}` removes an order command still waiting in
+   * Furgonetka's queue (OpenAPI: "Usunięcie zlecenia zamówienia podjazdu
+   * kuriera"). The API has no call that cancels a pickup already ordered at
+   * the carrier: on the sandbox (2026-12-15) it answered `wrongState`,
+   * "Operacja nie istnieje". Such a courier is called off in the Furgonetka panel.
+   */
+  cancelsConfirmedPickup(): boolean {
+    return false;
+  }
+
+  /** A pickup too late to call off answers a 4xx, raised as a rejection with Furgonetka's message. */
+  async cancelPickup(input: { ref: PickupProviderRef }): Promise<void> {
+    const uuid = requirePickupCommandId(input.ref);
+    await this.rejecting(() => this.http.delete(`${PICKUP_COMMANDS_PATH}/${uuid}`));
+  }
+
+  /** Available windows offered for every package, with the hash each booking sends back. */
+  private async loadPickupProposals(packageIds: readonly string[], readyDate: string | null): Promise<Map<string, string>> {
+    const reply = await this.rejecting(() =>
+      this.http.post<FurgonetkaPickupDateProposalsResponse>(
+        PICKUP_PROPOSALS_PATH,
+        { packages: packageIds.map((id) => ({ id })), ...(readyDate ? { ready_date: readyDate } : {}) },
+        { idempotent: true },
+      ),
+    );
+    return toPickupProposalHashes(reply);
+  }
+
+  /**
+   * The chosen window is no longer offered. On a retry whose first attempt
+   * already booked it that is expected, so an existing command is followed;
+   * only when there is none is the booking refused.
+   */
+  private async followOrRefuse(uuid: string, path: string, window: PickupWindow): Promise<PickupBookingSnapshot> {
+    try {
+      return this.toPickupSnapshot(uuid, await this.pollUntil<FurgonetkaPickupCommand>(path), window);
+    } catch (error) {
+      if (!(error instanceof FurgonetkaApiException && error.statusCode < 500)) {
+        throw error;
+      }
+    }
+    throw new ShippingProviderRejectionException(
+      FURGONETKA_PLATFORM_TYPE,
+      'pickup.refused',
+      `Furgonetka no longer offers the pickup window ${window.date} ${window.from}-${window.to}; choose another`,
+    );
+  }
+
+  private toPickupSnapshot(
+    uuid: string,
+    { command, terminal }: PollResult<FurgonetkaPickupCommand>,
+    window: PickupWindow | null,
+  ): PickupBookingSnapshot {
+    if (!terminal && command.status !== 'queueing' && command.status !== 'running') {
+      this.logger.warn(`Unknown Furgonetka pickup command status '${command.status}' for ${uuid}; treating it as requested`);
+    }
+    if (command.status === 'partial_success') {
+      this.logger.warn(
+        `Furgonetka pickup command ${uuid} booked only some packages: ${toCommandRejection(command, 'book them all').message}`,
+      );
+    }
+    return toPickupBookingSnapshot(uuid, command, window);
+  }
+
   /** The Furgonetka `service_id` to buy this label with. */
   private async resolveService(cmd: GenerateLabelCommand): Promise<number> {
     const method = cmd.shippingMethod === 'pickup' ? 'pickup' : 'kurier';
@@ -311,31 +470,43 @@ export class FurgonetkaShippingAdapter
 
   private async runCommand(base: string, seed: string, body: unknown): Promise<CommandOutcome> {
     const path = `${base}/${deriveFurgonetkaCommandUuid(seed)}`;
-    let existed = false;
+    const existed = await this.putCommand(path, body);
+    return { command: await this.pollCommand(path), existed };
+  }
+
+  /** PUTs a command; true when an earlier attempt already used this uuid (`commandExists`). */
+  private async putCommand(path: string, body: unknown): Promise<boolean> {
     try {
       // The uuid is the idempotency key: a repeat answers `commandExists`.
       await this.http.put(path, body, { idempotent: true });
+      return false;
     } catch (error) {
       if (!(error instanceof FurgonetkaApiException && error.findError('commandExists'))) {
         throw toFurgonetkaRejection(error);
       }
-      existed = true;
+      return true;
     }
-    return { command: await this.pollCommand(path), existed };
   }
 
   private async pollCommand(path: string): Promise<FurgonetkaCommand> {
+    const { command, terminal } = await this.pollUntil<FurgonetkaCommand>(path);
+    if (!terminal) {
+      // Plain error, so the job retries: the same uuid resumes this command.
+      throw new Error(
+        `Furgonetka command ${path} is still '${command.status}' after ${this.commandBudgetMs} ms; a retry resumes it`,
+      );
+    }
+    return command;
+  }
+
+  /** Reads a command until it ends or the budget runs out; returns the last read. */
+  private async pollUntil<T extends FurgonetkaCommand>(path: string): Promise<PollResult<T>> {
     const deadline = this.now() + this.commandBudgetMs;
     for (;;) {
-      const command = await this.http.get<FurgonetkaCommand>(path);
-      if (TERMINAL_COMMAND_STATUSES.has(command.status)) {
-        return command;
-      }
-      if (this.now() >= deadline) {
-        // Plain error, so the job retries: the same uuid resumes this command.
-        throw new Error(
-          `Furgonetka command ${path} is still '${command.status}' after ${this.commandBudgetMs} ms; a retry resumes it`,
-        );
+      const command = await this.http.get<T>(path);
+      const terminal = TERMINAL_COMMAND_STATUSES.has(command.status);
+      if (terminal || this.now() >= deadline) {
+        return { command, terminal };
       }
       await this.sleep(this.pollIntervalMs);
     }
@@ -422,6 +593,17 @@ function toLabelDocument(document: FurgonetkaBinaryResponse): LabelDocument {
   // Furgonetka answers `application/pdf; charset=utf-8`; the charset means nothing for a PDF.
   const contentType = document.contentType.split(';')[0].trim();
   return { contentType: contentType || 'application/pdf', body: document.bytes };
+}
+
+function requirePickupCommandId(ref: PickupProviderRef): string {
+  if (!ref.commandId) {
+    throw new ShippingProviderRejectionException(
+      FURGONETKA_PLATFORM_TYPE,
+      'command.missing-command-id',
+      'This Furgonetka pickup has no command id to read or cancel it by',
+    );
+  }
+  return ref.commandId;
 }
 
 function describe(error: unknown): string {

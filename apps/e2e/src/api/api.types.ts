@@ -664,6 +664,62 @@ export interface PickupPointSearchQuery {
 }
 
 /** A raw (binary) response — used for label PDF / UPO retrieval. */
+/** One carrier-offered pickup slot: a calendar day and its hours (#831). */
+export interface PickupWindow {
+  date: string;
+  from: string;
+  to: string;
+}
+
+/** `POST /courier-pickups/windows`: the slots, and whether the day alone can be booked. */
+export interface PickupWindowsAnswer {
+  windows: PickupWindow[];
+  dayOnly: boolean;
+}
+
+/** `GET /courier-pickups/capabilities` for one carrier account (#831). */
+export interface PickupCapabilities {
+  canBook: boolean;
+  proposesWindows: boolean;
+  canCancel: boolean;
+  canCancelConfirmed: boolean;
+  issuesProtocol: boolean | null;
+  dropOffMethods: string[];
+}
+
+/** One courier visit booked for a batch of one carrier account's parcels (#831). */
+export interface CourierPickup {
+  id: string;
+  connectionId: string;
+  carrier: string | null;
+  status: string;
+  shipmentIds: string[];
+  window: PickupWindow | null;
+  carrierPickupReference: string | null;
+  providerCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A recorded handover of parcels to the courier (#831). */
+export interface CourierHandover {
+  id: string;
+  connectionId: string;
+  shipmentIds: string[];
+  hasProtocol: boolean;
+  protocolContentType: string | null;
+  protocolIssue: 'later' | 'failed' | null;
+  protocolIssueMessage: string | null;
+  createdAt: string;
+}
+
+/** `POST /courier-handovers`: the handover, and what happened to each parcel. */
+export interface CourierHandoverResult {
+  handover: CourierHandover | null;
+  shipments: { shipmentId: string; outcome: string; relayQueued: boolean }[];
+}
+
 export interface RawResponse {
   status: number;
   ok: boolean;

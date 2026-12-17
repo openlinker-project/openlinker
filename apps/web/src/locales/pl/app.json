@@ -51,6 +51,7 @@
     "connection": "Połączenie",
     "connections": "Połączenia",
     "costPrices": "Ceny zakupu",
+    "courierHandover": "Odbiór kuriera",
     "cursors": "Postęp synchronizacji",
     "customer": "Klient",
     "customers": "Klienci",
@@ -133,6 +134,7 @@
     "products": "Produkty",
     "sales": "Sprzedaż",
     "settings": "Ustawienia",
+    "shipments": "Przesyłki",
     "start": "Start",
     "warehouse": "Magazyn i wysyłka"
   },
