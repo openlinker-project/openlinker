@@ -50,7 +50,7 @@ import {
   pickupWindowEnd,
   pickupWindowStart,
 } from '../lib/courier-handover-day';
-import { nextWorkingDays, parseLocalYmd, toLocalYmd } from '../lib/pickup-days';
+import { nextWorkingDays, parseLocalYmd, toLocalYmd, warsawToday } from '../lib/pickup-days';
 
 const DAYS_OFFERED = 3;
 
@@ -551,7 +551,7 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
       return next;
     });
   const when = useWhen();
-  const [days] = useState(() => nextWorkingDays(new Date(), DAYS_OFFERED));
+  const [days] = useState(() => nextWorkingDays(warsawToday(), DAYS_OFFERED));
   const [day, setDay] = useState(days[0]);
   // A booking that leaves parcels out opens with the list shown, so it is clear which.
   const [showParcels, setShowParcels] = useState((props.exclude?.length ?? 0) > 0);
@@ -564,8 +564,9 @@ export function CourierPickupPanel(props: PickupPanelProps): ReactElement {
   );
   const offered = windows.data?.windows ?? [];
   const picked = offered.find((w) => windowKey(w) === chosen) ?? null;
-  const today = toLocalYmd(new Date());
-  const tomorrow = toLocalYmd(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const todayDate = warsawToday();
+  const today = toLocalYmd(todayDate);
+  const tomorrow = toLocalYmd(new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + 1));
   const description = plural(shipmentIds.length, t.description);
   const summary =
     grams > 0
