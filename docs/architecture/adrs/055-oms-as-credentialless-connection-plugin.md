@@ -96,9 +96,11 @@ idempotent `order_sale` adjustment (ADR-061 amendment, #3453). This is a propert
 posture, not of the plugin seam: a third-party OMS reached through the same seam is a different
 system, and the destination shops it routes to still receive the order.
 
-Four classes of order stay outside OpenLinker's routing and keep today's path (#3487 source is a
-product master, #3488 `omp_fulfilled`, #3455 already mirrored before the switch), and an order the
-router cannot place is held in OpenLinker rather than mirrored (#3485).
+Three classes of order stay outside OpenLinker's routing and keep today's path: an order from the
+operator's own shop, a product master the operator said packs its own orders (#3487, narrowed by
+#4452), an `omp_fulfilled` order (#3488), and an order already mirrored before the switch (#3455,
+unless the operator takes it over with "send to packing", #4463). The fourth case runs the other
+way: an order the router cannot place is held in OpenLinker rather than mirrored (#3485).
 
 ## References
 

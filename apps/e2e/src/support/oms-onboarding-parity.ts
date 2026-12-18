@@ -8,7 +8,7 @@
  * side by side under one name so a reviewer compares them in the report.
  *
  * A pixel comparison is deliberately not made: the mockup draws 4 steps and
- * the wizard 7, so the stepper alone differs on every screen.
+ * the wizard 8, so the stepper alone differs on every screen.
  *
  * @module support
  */
