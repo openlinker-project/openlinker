@@ -434,6 +434,7 @@ describe('OfferStatusPollService', () => {
       expect(recordId).toBe(RECORD_ID);
       expect(status).toBe('failed');
       expect(errors?.[0]).toMatchObject({ code: 'POLL_TIMEOUT' });
+      expect(errors?.[0].message).not.toContain('Allegro');
       // No iteration-13 poll is enqueued; only a post-terminal snapshot
       // reconcile is scheduled (#1760). Assert no further poll job specifically.
       const scheduledJobTypes = syncJobs.schedule.mock.calls.map(([arg]) => arg.jobType);
@@ -569,6 +570,32 @@ describe('OfferStatusPollService', () => {
         code: 'POLL_TIMEOUT',
         message: expect.stringContaining('did not finish reviewing'),
       });
+    });
+
+    it('should keep the review budget once the review is over and the offer is still being created', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue(
+        statusReader({ publicationStatus: 'activating', validationErrors: [] })
+      );
+
+      const result = await service.pollOnce(pollInput(20));
+
+      expect(result.outcome).toBe('ok');
+      expect(records.updateStatus).not.toHaveBeenCalled();
+      const [input] = syncJobs.schedule.mock.calls[0];
+      expect(input.jobType).toBe('marketplace.offer.pollCreationStatus');
+      expect(input.payload).toMatchObject({ pollAttempt: 21 });
+    });
+
+    it('should time a reviewed record out once the whole review budget is spent', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue(
+        statusReader({ publicationStatus: 'activating', validationErrors: [] })
+      );
+
+      await service.pollOnce(pollInput(12 + OFFER_POLL_REVIEW_MAX_ATTEMPTS));
+
+      const [, status, errors] = records.updateStatus.mock.calls[0];
+      expect(status).toBe('failed');
+      expect(errors?.[0]).toMatchObject({ code: 'POLL_TIMEOUT' });
     });
 
     it('should land the record active once the reviewed offer goes live', async () => {

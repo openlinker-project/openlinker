@@ -6,6 +6,8 @@
 import type { ExecuteRefundCommand } from '@openlinker/core/orders';
 import { InMemoryCacheAdapter } from '@openlinker/shared/cache/testing';
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
+import { MiraklAuthenticationException } from '../../../domain/exceptions/mirakl-authentication.exception';
+import { MiraklRateLimitException } from '../../../domain/exceptions/mirakl-rate-limit.exception';
 import { MiraklRefundInDoubtException } from '../../../domain/exceptions/mirakl-refund-in-doubt.exception';
 import type { MiraklOrder } from '../../../domain/types/mirakl-order.types';
 import { empikOperatorProfile } from '../../../operators/empik.profile';
@@ -162,6 +164,41 @@ describe('MiraklRefundExecutor', () => {
       MiraklRefundInDoubtException
     );
     expect(http.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('should send OR28 as a request the client must not retry', async () => {
+    const http = fakeHttp();
+
+    await executor(http.client).executeRefund(command());
+
+    expect(http.put).toHaveBeenCalledWith('/api/orders/refund', expect.any(Object), {
+      idempotent: false,
+    });
+  });
+
+  it.each([
+    ['a rate limit', new MiraklRateLimitException('slow down')],
+    ['a rejected key', new MiraklAuthenticationException('forbidden', 403)],
+  ])('should deny %s and free the key, because Mirakl wrote nothing', async (_name, error) => {
+    const http = fakeHttp();
+    http.put.mockRejectedValueOnce(error);
+    const cache = new InMemoryCacheAdapter();
+
+    const first = await executor(http.client, cache).executeRefund(command());
+    const second = await executor(http.client, cache).executeRefund(command());
+
+    expect(first.outcome).toBe('denied');
+    expect(second.outcome).toBe('accepted');
+  });
+
+  it('should deny a refund whose order cannot be read, sending nothing', async () => {
+    const http = fakeHttp();
+    http.get.mockRejectedValueOnce(new MiraklRateLimitException('slow down'));
+
+    const result = await executor(http.client).executeRefund(command());
+
+    expect(result.outcome).toBe('denied');
+    expect(http.put).not.toHaveBeenCalled();
   });
 
   it('should deny a 4xx refusal and free the key for a corrected retry', async () => {

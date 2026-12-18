@@ -32,6 +32,7 @@
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  * @implements {OrderSourcePort}
+ * @implements {OrderFeedBootstrap}
  * @implements {OrderStatusWriteback}
  * @implements {OrderFulfillmentReadback}
  * @implements {SourceOptionsReader}
@@ -43,6 +44,7 @@ import type {
   IncomingOrder,
   MappingOption,
   OrderBillingDocumentUploader,
+  OrderFeedBootstrap,
   OrderFeedInput,
   OrderFeedItem,
   OrderFeedOutput,
@@ -66,16 +68,18 @@ import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlin
 import type { CachePort } from '@openlinker/shared/cache';
 import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
+import { MiraklNetworkException } from '../../domain/exceptions/mirakl-network.exception';
 import {
   buildFeedEventKey,
   computeFeedWindow,
+  computeHeadCursor,
   deriveFeedEventType,
   halveFeedWindow,
   INGESTIBLE_ORDER_STATES,
   type MiraklFeedWindow,
 } from '../../domain/policies/mirakl-order-feed.policy';
 import type { MiraklOrderAcceptance } from '../../domain/types/mirakl-connection.types';
-import type { MiraklOrder } from '../../domain/types/mirakl-order.types';
+import type { MiraklOrder, MiraklOrdersPage } from '../../domain/types/mirakl-order.types';
 import type { IMiraklHttpClient } from '../http/mirakl-http-client.interface';
 import { listAllOffset, MIRAKL_MAX_PAGE_SIZE } from '../http/mirakl-pagination';
 import { MiraklFulfillmentReadback } from './mirakl-fulfillment-readback';
@@ -118,14 +122,20 @@ export interface MiraklOrderSourceOptions {
 }
 /**
  * How often a window that does not fit the page budget is halved. Sixteen
- * halvings take the 7-day bootstrap window under a minute; past that the read
- * advances anyway and says so.
+ * halvings take the 7-day bootstrap window under a minute; past that the
+ * window is read whole.
  */
 const MAX_WINDOW_HALVINGS = 16;
+/**
+ * Pages read from a window that halving cannot shrink, past the page budget:
+ * more orders in one poll beats a cursor that skips orders or never moves.
+ */
+const MAX_WHOLE_WINDOW_PAGES = 100;
 
 export class MiraklOrderSourceAdapter
   implements
     OrderSourcePort,
+    OrderFeedBootstrap,
     OrderStatusWriteback,
     OrderFulfillmentReadback,
     SourceOptionsReader,
@@ -181,13 +191,20 @@ export class MiraklOrderSourceAdapter
     let window = computeFeedWindow(input.fromCursor, this.now());
     let orders = await this.readWindow(window, maxPages);
     for (let halvings = 0; orders.truncated && halvings < MAX_WINDOW_HALVINGS; halvings++) {
-      window = halveFeedWindow(window);
+      const shorter = halveFeedWindow(window, input.fromCursor);
+      if (shorter.to.getTime() === window.to.getTime()) {
+        break;
+      }
+      window = shorter;
       orders = await this.readWindow(window, maxPages);
     }
     if (orders.truncated) {
+      orders = await this.readWindow(window, MAX_WHOLE_WINDOW_PAGES);
+    }
+    if (orders.truncated) {
       this.logger.error(
-        `Order feed on connection ${this.connectionId} still did not fit ${maxPages} page(s) ` +
-          `after ${MAX_WINDOW_HALVINGS} halvings (window ${window.from.toISOString()} - ` +
+        `Order feed on connection ${this.connectionId} still did not fit ` +
+          `${MAX_WHOLE_WINDOW_PAGES} page(s) (window ${window.from.toISOString()} - ` +
           `${window.to.toISOString()}); advancing past it, so orders in it may be missed`
       );
     }
@@ -196,6 +213,20 @@ export class MiraklOrderSourceAdapter
       items: this.toFeedItems(orders.items, window, input.eventTypes),
       nextCursor: window.to.toISOString(),
     };
+  }
+
+  /**
+   * Seeds a new connection at "now". The one-order read proves the shop answers
+   * these credentials, so an unreachable shop throws instead of being seeded.
+   */
+  async headCursor(): Promise<string | null> {
+    const { data } = await this.httpClient.get<MiraklOrdersPage>(ORDERS_PATH, {
+      queryParams: { max: 1 },
+    });
+    if (!Array.isArray(data?.orders)) {
+      throw new MiraklNetworkException(`Mirakl ${ORDERS_PATH} returned a page without orders`);
+    }
+    return computeHeadCursor(this.now());
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {

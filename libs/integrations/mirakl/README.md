@@ -162,8 +162,13 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
     job (every 5 minutes) sends queued cards as one P41 file at most every 15
     minutes, follows the import (P42), fails a refused card with Mirakl's
     reason (reports P47 / P44, matched by catalogue code), and sends the
-    queued OF24 once P31 finds the card. A card that fails for good drops
-    the offer mapping the create wrote, so the variant can be listed again.
+    queued OF24 once P31 finds the card, with the stock and price recorded
+    since the card was queued (the stock and price files sent meanwhile
+    failed, because Empik did not know the offer yet). A card not accepted
+    within the poller's 48-hour review budget from when it was queued fails,
+    so no offer goes out after the poller gave up. A card that fails for good
+    drops the offer mapping the create wrote, so the variant can be listed
+    again.
   - The catalogue code is the shop SKU cut to the operator's limit
     (`cardAttributes.catalogCodeMaxLength`; Empik refuses more than 26
     characters).

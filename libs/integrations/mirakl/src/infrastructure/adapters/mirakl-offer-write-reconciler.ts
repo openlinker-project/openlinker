@@ -128,6 +128,7 @@ export class MiraklOfferWriteReconciler {
       case 'failed':
         await this.writes.failImport(
           this.connectionId,
+          kind,
           importId,
           `Import ${importId} ended as ${status.rawStatus ?? 'failed'}`
         );
@@ -141,17 +142,17 @@ export class MiraklOfferWriteReconciler {
 
     const hasErrors = (status.linesInError ?? 0) > 0 || status.hasErrorReport;
     if (!hasErrors) {
-      await this.writes.settleImport(this.connectionId, importId, new Map());
+      await this.writes.settleImport(this.connectionId, kind, importId, new Map());
       return true;
     }
     const lineErrors = await this.importTracker.getErrorReport(importKind, importId);
     if (lineErrors.length === 0 || lineErrors.some((error) => !error.sku)) {
       // Mirakl said lines failed but did not say which offers: fail them all.
       const reason = lineErrors[0]?.reason ?? 'Mirakl reported failed lines without naming them';
-      await this.writes.failImport(this.connectionId, importId, reason);
+      await this.writes.failImport(this.connectionId, kind, importId, reason);
     } else {
       const failures = new Map(lineErrors.map((error) => [error.sku as string, error.reason]));
-      await this.writes.settleImport(this.connectionId, importId, failures);
+      await this.writes.settleImport(this.connectionId, kind, importId, failures);
     }
     this.logger.warn(
       `${kind} import ${importId} on connection ${this.connectionId} finished with ` +

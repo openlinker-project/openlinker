@@ -93,6 +93,8 @@ export function resolveOfferPollCadence(
  */
 export const OFFER_POLL_REVIEW_DELAY_SECONDS = 15 * 60;
 export const OFFER_POLL_REVIEW_MAX_ATTEMPTS = (48 * 60 * 60) / OFFER_POLL_REVIEW_DELAY_SECONDS;
+export const OFFER_POLL_REVIEW_BUDGET_MS =
+  OFFER_POLL_REVIEW_MAX_ATTEMPTS * OFFER_POLL_REVIEW_DELAY_SECONDS * 1000;
 
 /**
  * Delay before poll iteration `pollAttempt` (1-indexed):

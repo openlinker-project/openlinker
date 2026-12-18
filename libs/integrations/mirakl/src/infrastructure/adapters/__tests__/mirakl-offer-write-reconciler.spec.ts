@@ -172,7 +172,7 @@ describe('MiraklOfferWriteReconciler settle', () => {
     const result = await reconciler.reconcile(50);
 
     expect(tracker.getStatus).toHaveBeenCalledWith('stock', 'imp-1');
-    expect(store.settleImport).toHaveBeenCalledWith('conn-1', 'imp-1', new Map());
+    expect(store.settleImport).toHaveBeenCalledWith('conn-1', 'stock', 'imp-1', new Map());
     expect(result.reconciled).toBe(1);
   });
 
@@ -188,6 +188,7 @@ describe('MiraklOfferWriteReconciler settle', () => {
 
     expect(store.settleImport).toHaveBeenCalledWith(
       'conn-1',
+      'stock',
       'imp-1',
       new Map([['SKU-1', 'Offer not found']])
     );
@@ -202,7 +203,7 @@ describe('MiraklOfferWriteReconciler settle', () => {
     await reconciler.reconcile(50);
 
     expect(tracker.getStatus).toHaveBeenCalledWith('prices', 'imp-1');
-    expect(store.failImport).toHaveBeenCalledWith('conn-1', 'imp-1', 'Invalid price');
+    expect(store.failImport).toHaveBeenCalledWith('conn-1', 'price', 'imp-1', 'Invalid price');
     expect(store.settleImport).not.toHaveBeenCalled();
   });
 
@@ -215,6 +216,7 @@ describe('MiraklOfferWriteReconciler settle', () => {
 
     expect(store.failImport).toHaveBeenCalledWith(
       'conn-1',
+      'stock',
       'imp-1',
       expect.stringContaining('FAILED')
     );
@@ -235,7 +237,7 @@ describe('MiraklOfferWriteReconciler settle', () => {
     const result = await reconciler.reconcile(50);
 
     expect(result).toEqual({ reconciled: 1, stillPending: 2 });
-    expect(store.settleImport).toHaveBeenCalledWith('conn-1', 'imp-3', new Map());
+    expect(store.settleImport).toHaveBeenCalledWith('conn-1', 'stock', 'imp-3', new Map());
   });
 
   it('should prune settled rows older than a week', async () => {

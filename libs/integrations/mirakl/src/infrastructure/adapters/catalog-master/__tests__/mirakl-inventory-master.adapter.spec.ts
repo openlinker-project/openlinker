@@ -6,8 +6,9 @@
 import { MasterProductNotFoundError } from '@openlinker/core/products';
 import type { SyncLockPort } from '@openlinker/core/sync';
 import type { CachePort } from '@openlinker/shared/cache';
-import { MiraklApiException } from '../../../../domain/exceptions/mirakl-api.exception';
-import { MiraklConfigException } from '../../../../domain/exceptions/mirakl-config.exception';
+import { isRequestNotSentError } from '@openlinker/shared/http';
+import { MiraklRateLimitException } from '../../../../domain/exceptions/mirakl-rate-limit.exception';
+import { MiraklStockChangeNotSupportedException } from '../../../../domain/exceptions/mirakl-stock-change-not-supported.exception';
 import { MiraklNotSupportedException } from '../../../../domain/exceptions/mirakl-not-supported.exception';
 import type { MiraklOfferWriteRepositoryPort } from '../../../../domain/ports/mirakl-offer-write-repository.port';
 import type { MiraklOfferWriteStatus } from '../../../../domain/types/mirakl-offer-write.types';
@@ -17,6 +18,13 @@ import { MiraklOfferReader } from '../mirakl-offer-reader';
 import { CONNECTION_ID, fakeIdentity, fakeOffers } from './mirakl-master.fixture';
 
 const NOW = new Date('2026-11-23T12:00:00.000Z');
+
+/** Core reads this shape as "refused, nothing written" (correction) and "retry" (sale decrement). */
+function expectNothingQueued(error: unknown): void {
+  expect(error).toBeInstanceOf(MiraklStockChangeNotSupportedException);
+  expect((error as Error).name).toMatch(/NotSupported(Exception|Error)?$/);
+  expect(isRequestNotSentError(error)).toBe(true);
+}
 
 function memoryCache(): CachePort {
   const store = new Map<string, unknown>();
@@ -256,10 +264,58 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
   it('should refuse to write without the queue rather than send directly', async () => {
     const { adapter, http } = setup({ queue: null });
 
-    await expect(
-      adapter.adjustInventory({ productId: 'ol_product_A', quantity: 1 })
-    ).rejects.toBeInstanceOf(MiraklConfigException);
+    const error = await adapter
+      .adjustInventory({ productId: 'ol_product_A', quantity: 1 })
+      .catch((e: unknown) => e);
+
+    expectNothingQueued(error);
     expect(http.postFile).not.toHaveBeenCalled();
+  });
+
+  it('should report a failed OF21 read as a change that queued nothing', async () => {
+    const { adapter, http, queue } = setup();
+    http.get.mockRejectedValueOnce(new MiraklRateLimitException('slow down'));
+
+    const error = await adapter
+      .adjustInventory({ productId: 'ol_product_A', quantity: -1 })
+      .catch((e: unknown) => e);
+
+    expectNothingQueued(error);
+    expect(queue.rows).toEqual([]);
+  });
+
+  it('should report an unmapped product as a change that queued nothing', async () => {
+    const { adapter } = setup();
+
+    const error = await adapter
+      .adjustInventory({ productId: 'other', quantity: -1 })
+      .catch((e: unknown) => e);
+
+    expectNothingQueued(error);
+  });
+
+  it('should keep a deleted offer a not-found refusal', async () => {
+    const { adapter } = setup();
+
+    await expect(
+      adapter.adjustInventory({ productId: 'ol_product_Z', quantity: -1 })
+    ).rejects.toBeInstanceOf(MasterProductNotFoundError);
+  });
+
+  it('should report a lock that cannot be taken as a change that queued nothing', async () => {
+    const lock = {
+      acquire: jest.fn().mockRejectedValue(new Error('redis down')),
+      release: jest.fn(),
+      extend: jest.fn(),
+    } as unknown as SyncLockPort;
+    const { adapter, queue } = setup({ lock });
+
+    const error = await adapter
+      .adjustInventory({ productId: 'ol_product_A', quantity: 1 })
+      .catch((e: unknown) => e);
+
+    expectNothingQueued(error);
+    expect(queue.rows).toEqual([]);
   });
 
   it('should hold the per-offer lock around the read and the queue write', async () => {
@@ -289,9 +345,11 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
       },
     });
 
-    await expect(
-      adapter.adjustInventory({ productId: 'ol_product_A', quantity: 1 })
-    ).rejects.toBeInstanceOf(MiraklApiException);
+    const error = await adapter
+      .adjustInventory({ productId: 'ol_product_A', quantity: 1 })
+      .catch((e: unknown) => e);
+
+    expectNothingQueued(error);
     expect(queue.rows).toEqual([]);
   });
 

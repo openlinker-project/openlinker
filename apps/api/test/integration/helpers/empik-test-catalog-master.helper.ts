@@ -33,6 +33,7 @@ import { MiraklInventoryMasterAdapter } from '@openlinker/integrations-mirakl/in
 import { MiraklMasterIdentity } from '@openlinker/integrations-mirakl/infrastructure/adapters/catalog-master/mirakl-master-identity';
 import { MiraklOfferReader } from '@openlinker/integrations-mirakl/infrastructure/adapters/catalog-master/mirakl-offer-reader';
 import { MiraklProductMasterAdapter } from '@openlinker/integrations-mirakl/infrastructure/adapters/catalog-master/mirakl-product-master.adapter';
+import { MiraklProductMediaReader } from '@openlinker/integrations-mirakl/infrastructure/adapters/catalog-master/mirakl-product-media-reader';
 import { MiraklImportTracker } from '@openlinker/integrations-mirakl/infrastructure/imports/mirakl-import-tracker';
 import { MiraklOfferWriteOrmEntity } from '@openlinker/integrations-mirakl/infrastructure/persistence/entities/mirakl-offer-write.orm-entity';
 import { MiraklOfferWriteRepository } from '@openlinker/integrations-mirakl/infrastructure/persistence/repositories/mirakl-offer-write.repository';
@@ -76,7 +77,13 @@ export function installEmpikCatalogMasterHarness(
         const identity = new MiraklMasterIdentity(connection.id, identifierMapping);
         const adapter =
           capability === 'ProductMaster'
-            ? new MiraklProductMasterAdapter(connection.id, 'Empik', reader, identity)
+            ? new MiraklProductMasterAdapter(
+                connection.id,
+                'Empik',
+                reader,
+                identity,
+                new MiraklProductMediaReader(fake)
+              )
             : new MiraklInventoryMasterAdapter({
                 connectionId: connection.id,
                 brand: 'Empik',

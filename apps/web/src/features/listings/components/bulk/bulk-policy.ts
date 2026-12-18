@@ -684,12 +684,6 @@ export function imageCountForVariant(row: BulkWizardRow, variant: BulkVariantRow
 }
 
 /**
- * Effective per-variant title (#1962) - the sibling's own title override when
- * present, else the shared-base override, else the master product name. Same
- * precedence the submit payload resolves, so a per-variant title an operator
- * shortened clears the blocker for that sibling alone.
- */
-/**
  * Whether the submit carries a description (#4278), following the offer
  * builder: a variant override, else the product override (`null` = cleared),
  * else the master product's description. AI writing it for the batch counts.
@@ -712,6 +706,12 @@ export function descriptionPresentFor(
   return (description ?? '').replace(/<[^>]*>/g, '').trim() !== '';
 }
 
+/**
+ * Effective per-variant title (#1962) - the sibling's own title override when
+ * present, else the shared-base override, else the master product name. Same
+ * precedence the submit payload resolves, so a per-variant title an operator
+ * shortened clears the blocker for that sibling alone.
+ */
 export function titleForVariant(row: BulkWizardRow, variant: BulkVariantRow): string {
   return variant.override.overrides?.title ?? titleForRow(row);
 }

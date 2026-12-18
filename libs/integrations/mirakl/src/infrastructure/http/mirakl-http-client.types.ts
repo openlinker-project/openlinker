@@ -40,9 +40,10 @@ export interface MiraklRequestOptions {
   /** Per-attempt timeout override (ms); defaults to 30 s. */
   timeoutMs?: number;
   /**
-   * Marks a POST safe to retry on 5xx or a transport failure. GET and PUT are
-   * idempotent by HTTP semantics regardless of this flag. File uploads never
-   * retry on those failures: a re-sent import could be applied twice.
+   * Whether a 5xx or a transport failure may be retried. Defaults to `true`
+   * for GET and PUT and `false` for POST; `false` is for a PUT that creates
+   * something with no idempotency key (OR28 refunds). File uploads never retry
+   * on those failures: a re-sent import could be applied twice.
    */
   idempotent?: boolean;
 }

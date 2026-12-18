@@ -18,8 +18,9 @@
  * - **Text bodies.** Import error reports are CSV, read through `getText`.
  *
  * Retry policy: 429 is always retried (honouring `Retry-After`, clamped); 5xx
- * and transport failures only for idempotent requests (GET, PUT, or POST marked
- * `idempotent`). The sync runner is the second retry tier.
+ * and transport failures only for idempotent requests (GET and PUT unless marked
+ * `idempotent: false`, POST only when marked `idempotent: true`). The sync
+ * runner is the second retry tier.
  *
  * Constructed per connection by `MiraklAdapterFactory`; never a DI singleton,
  * because it closes over one connection's key.
@@ -151,8 +152,7 @@ export class MiraklHttpClient implements IMiraklHttpClient {
     options?: MiraklRequestOptions,
   ): Promise<MiraklHttpResponse<T>> {
     const requestId = randomUUID();
-    const idempotent =
-      body.kind !== 'file' && (method !== 'POST' || options?.idempotent === true);
+    const idempotent = body.kind !== 'file' && (options?.idempotent ?? method !== 'POST');
     const url = this.buildUrl(path, options?.queryParams);
     let delay = this.retryConfig.initialDelayMs;
 

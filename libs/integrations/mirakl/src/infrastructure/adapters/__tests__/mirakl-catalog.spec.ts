@@ -315,4 +315,24 @@ describe('MiraklCatalog.resolveCategoriesForBatchByEan', () => {
 
     await expect(catalog(get).readCards(['111'])).rejects.toBeInstanceOf(MiraklApiException);
   });
+
+  it('should read cards 100 EANs per request and merge the answers', async () => {
+    const eans = Array.from({ length: 150 }, (_, index) => String(5900000000000 + index));
+    const get = jest.fn((_path: string, options?: MiraklRequestOptions) => {
+      const references = String(options?.queryParams?.product_references ?? '').split(',');
+      return Promise.resolve({
+        status: 200,
+        data: { products: references.map((ref) => ({ product_id: ref.replace('EAN|', '') })) },
+      });
+    });
+
+    const cards = await catalog(get).readCards(eans);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    for (const [, options] of get.mock.calls) {
+      const references = String(options?.queryParams?.product_references).split(',');
+      expect(references.length).toBeLessThanOrEqual(100);
+    }
+    expect(cards.size).toBe(150);
+  });
 });

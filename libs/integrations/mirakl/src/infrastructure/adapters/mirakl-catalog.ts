@@ -188,19 +188,19 @@ export class MiraklCatalog {
     }
   }
 
-  /** Cards for these EANs, keyed by EAN; a failed read throws. */
+  /** Cards for these EANs, keyed by EAN, read in P31 batches; a failed read throws. */
   async readCards(eans: readonly string[]): Promise<Map<string, MiraklCatalogCard[]>> {
     const cards = new Map<string, MiraklCatalogCard[]>();
-    if (eans.length === 0) {
-      return cards;
-    }
-    const { data } = await this.httpClient.get<{ products?: readonly MiraklCatalogCard[] }>(
-      PRODUCTS_PATH,
-      { queryParams: { product_references: eans.map((ean) => `EAN|${ean}`).join(',') } }
-    );
-    for (const card of data?.products ?? []) {
-      if (!card.product_id) continue;
-      cards.set(card.product_id, [...(cards.get(card.product_id) ?? []), card]);
+    for (let start = 0; start < eans.length; start += P31_BATCH_SIZE) {
+      const chunk = eans.slice(start, start + P31_BATCH_SIZE);
+      const { data } = await this.httpClient.get<{ products?: readonly MiraklCatalogCard[] }>(
+        PRODUCTS_PATH,
+        { queryParams: { product_references: chunk.map((ean) => `EAN|${ean}`).join(',') } }
+      );
+      for (const card of data?.products ?? []) {
+        if (!card.product_id) continue;
+        cards.set(card.product_id, [...(cards.get(card.product_id) ?? []), card]);
+      }
     }
     return cards;
   }

@@ -21,6 +21,11 @@
  *    target for the offer, else OF21 (`mirakl-master-stock.policy.ts`);
  * 4. queues `max(0, current + delta)` in `mirakl_offer_writes`.
  *
+ * A failure in steps 1-3 (no mapping, lock busy or down, OF21 unreadable) has
+ * queued nothing and throws `MiraklStockChangeNotSupportedException`, the
+ * shape core reads as a refusal or a safe retry rather than an unknown
+ * outcome. A failure of the queue write itself stays unknown.
+ *
  * The queue is the #4277 one: `reconcilePendingQuantityAcks` (the scheduled
  * offer-writes pass) sends every queued line as one STO01 file and settles it
  * from the import report, so a refused line is recorded with Mirakl's reason.
@@ -57,10 +62,11 @@ import type {
 import { MasterProductNotFoundError } from '@openlinker/core/products';
 import type { SyncLockPort } from '@openlinker/core/sync';
 import type { CachePort } from '@openlinker/shared/cache';
+import { markRequestNotSent } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
-import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import { MiraklConfigException } from '../../../domain/exceptions/mirakl-config.exception';
 import { MiraklNotSupportedException } from '../../../domain/exceptions/mirakl-not-supported.exception';
+import { MiraklStockChangeNotSupportedException } from '../../../domain/exceptions/mirakl-stock-change-not-supported.exception';
 import {
   computeMiraklStockTarget,
   readMiraklOfferQuantity,
@@ -105,6 +111,16 @@ interface StockPosition {
   readonly quantity: number;
 }
 
+type AdjustmentPlan =
+  | { readonly kind: 'deduplicated'; readonly result: InventoryAdjustmentResult }
+  | {
+      readonly kind: 'queue';
+      readonly store: MiraklOfferWriteRepositoryPort;
+      readonly idempotency: InventoryIdempotencySupport;
+      readonly current: StockPosition;
+      readonly target: number;
+    };
+
 export class MiraklInventoryMasterAdapter
   implements InventoryMasterPort, PendingQuantityAckReconciler
 {
@@ -143,7 +159,9 @@ export class MiraklInventoryMasterAdapter
   // ─── Write ─────────────────────────────────────────────────────────────────
 
   async adjustInventory(adjustment: InventoryAdjustment): Promise<InventoryAdjustmentResult> {
-    const sku = await this.settings.identity.skuOf(adjustment.productId);
+    const sku = await this.beforeQueue(adjustment.productId, () =>
+      this.settings.identity.skuOf(adjustment.productId)
+    );
     return this.withLock(sku, () => this.adjustLocked(sku, adjustment));
   }
 
@@ -173,28 +191,11 @@ export class MiraklInventoryMasterAdapter
     sku: string,
     adjustment: InventoryAdjustment
   ): Promise<InventoryAdjustmentResult> {
-    const store = this.store();
-    const idempotency = this.idempotencySupport(adjustment);
-    if (idempotency === 'honoured' && (await this.hasAppliedKey(adjustment.idempotencyKey))) {
-      this.logger.log(
-        `Skipping already-applied stock adjustment for offer ${sku} ` +
-          `(connection: ${this.connectionId})`
-      );
-      const current = await this.readPosition(adjustment.productId, true);
-      return {
-        ...(await this.toInventory(current)),
-        adjustmentOutcome: { disposition: 'deduplicated', idempotency, appliedAt: null },
-      };
+    const plan = await this.beforeQueue(`offer ${sku}`, () => this.planAdjustment(sku, adjustment));
+    if (plan.kind === 'deduplicated') {
+      return plan.result;
     }
-
-    const current = await this.readPosition(adjustment.productId, true);
-    const { target, clamped } = computeMiraklStockTarget(current.quantity, adjustment.quantity);
-    if (clamped) {
-      this.logger.warn(
-        `Stock adjustment ${adjustment.quantity} on offer ${sku} would go below zero ` +
-          `(current ${current.quantity}); queueing 0 (connection: ${this.connectionId})`
-      );
-    }
+    const { store, idempotency, current, target } = plan;
 
     await store.recordPending(this.connectionId, 'stock', [
       { offerSku: sku, value: formatMiraklQuantity(target) },
@@ -211,6 +212,64 @@ export class MiraklInventoryMasterAdapter
       ...(await this.toInventory({ ...current, quantity: target })),
       adjustmentOutcome: { disposition: 'applied', idempotency, appliedAt: null },
     };
+  }
+
+  /** Everything before the queue write: it reads, and writes nothing. */
+  private async planAdjustment(
+    sku: string,
+    adjustment: InventoryAdjustment
+  ): Promise<AdjustmentPlan> {
+    const store = this.store();
+    const idempotency = this.idempotencySupport(adjustment);
+    if (idempotency === 'honoured' && (await this.hasAppliedKey(adjustment.idempotencyKey))) {
+      this.logger.log(
+        `Skipping already-applied stock adjustment for offer ${sku} ` +
+          `(connection: ${this.connectionId})`
+      );
+      const current = await this.readPosition(adjustment.productId, true);
+      return {
+        kind: 'deduplicated',
+        result: {
+          ...(await this.toInventory(current)),
+          adjustmentOutcome: { disposition: 'deduplicated', idempotency, appliedAt: null },
+        },
+      };
+    }
+
+    const current = await this.readPosition(adjustment.productId, true);
+    const { target, clamped } = computeMiraklStockTarget(current.quantity, adjustment.quantity);
+    if (clamped) {
+      this.logger.warn(
+        `Stock adjustment ${adjustment.quantity} on offer ${sku} would go below zero ` +
+          `(current ${current.quantity}); queueing 0 (connection: ${this.connectionId})`
+      );
+    }
+    return { kind: 'queue', store, idempotency, current, target };
+  }
+
+  /**
+   * Runs a step that precedes the queue write, reporting its failure as a
+   * change that queued nothing; a deleted offer stays a not-found refusal.
+   */
+  private async beforeQueue<T>(target: string, step: () => Promise<T>): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      if (error instanceof MasterProductNotFoundError) {
+        throw error;
+      }
+      throw this.nothingQueued(
+        target,
+        error instanceof Error ? error.message : String(error),
+        error
+      );
+    }
+  }
+
+  private nothingQueued(target: string, reason: string, cause?: unknown): Error {
+    return markRequestNotSent(
+      new MiraklStockChangeNotSupportedException(target, this.settings.brand, reason, cause)
+    );
   }
 
   /** The offer's stock, overlaid with a queued, not yet settled target. */
@@ -260,17 +319,18 @@ export class MiraklInventoryMasterAdapter
     }
     const key = `mirakl:master-stock:${this.connectionId}:${sku}`;
     const deadline = this.now().getTime() + LOCK_WAIT_MS;
-    let token = await lock.acquire(key, LOCK_TTL_MS);
-    while (token === null && this.now().getTime() < deadline) {
-      await this.sleep(LOCK_POLL_MS);
-      token = await lock.acquire(key, LOCK_TTL_MS);
-    }
+    const token = await this.beforeQueue(`offer ${sku}`, async () => {
+      let acquired = await lock.acquire(key, LOCK_TTL_MS);
+      while (acquired === null && this.now().getTime() < deadline) {
+        await this.sleep(LOCK_POLL_MS);
+        acquired = await lock.acquire(key, LOCK_TTL_MS);
+      }
+      return acquired;
+    });
     if (token === null) {
-      // Nothing was read or written; another adjustment of this offer holds it.
-      throw new MiraklApiException(
-        `Another stock change of offer ${sku} is still running; try again`,
-        409,
-        'STOCK_WRITE_CONTENDED'
+      throw this.nothingQueued(
+        `offer ${sku}`,
+        'another stock change of the offer is still running'
       );
     }
     try {

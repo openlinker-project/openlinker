@@ -19,11 +19,10 @@
  *   `card` write together with the OF24 line. The card pass sends queued cards
  *   as one P41 file at most every 15 minutes, follows the operator's review,
  *   and sends the OF24 line once the card is in the catalogue. The create
- *   answers `draft` with a "waiting for the card" note: the operator reviews
- *   cards by hand, which can take longer than the creation poller waits, and a
- *   draft never ends as a timed-out failure. A card refused before it is sent
- *   (a required attribute missing, a value not on the list) refuses the offer
- *   here, naming the attribute.
+ *   answers `validating`; the status read reports the card as under review,
+ *   so the creation poller waits for the operator's hand review at a slow
+ *   pace. A card refused before it is sent (a required attribute missing, a
+ *   value not on the list) refuses the offer here, naming the attribute.
  *
  * Only a definite answer refuses the offer: no EAN, a card that cannot be
  * built, or a 4xx (other than 429) on OF24. A failed P31 or PM11 read, a 429 or

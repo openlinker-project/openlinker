@@ -3,6 +3,7 @@
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
+import { OFFER_POLL_REVIEW_BUDGET_MS } from '@openlinker/core/listings';
 import { MiraklOfferWrite } from '../../../domain/entities/mirakl-offer-write.entity';
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import type { MiraklOfferWriteRepositoryPort } from '../../../domain/ports/mirakl-offer-write-repository.port';
@@ -38,7 +39,8 @@ function card(
   sku: string,
   ean: string,
   status: MiraklOfferWriteStatus,
-  importId: string | null = null
+  importId: string | null = null,
+  createdAt: Date = NOW
 ): MiraklOfferWrite {
   return new MiraklOfferWrite(
     `id-${sku}`,
@@ -51,10 +53,34 @@ function card(
     importId,
     1,
     null,
-    NOW,
-    NOW
+    createdAt,
+    createdAt
   );
 }
+
+function recorded(
+  kind: 'stock' | 'price',
+  sku: string,
+  value: string,
+  at: Date
+): MiraklOfferWrite {
+  return new MiraklOfferWrite(
+    `${kind}-${sku}`,
+    'conn-1',
+    kind,
+    sku,
+    value,
+    kind === 'price' ? 'PLN' : null,
+    'failed',
+    'imp-9',
+    1,
+    'Offer not found',
+    at,
+    at
+  );
+}
+
+const PAST_REVIEW = new Date(NOW.getTime() - OFFER_POLL_REVIEW_BUDGET_MS - 60_000);
 
 function status(overrides: Partial<MiraklImportStatus> = {}): MiraklImportStatus {
   return {
@@ -82,6 +108,7 @@ function setup(options: {
   sent?: MiraklOfferWrite[];
   lastImportAt?: Date | null;
   cards?: string[];
+  latest?: MiraklOfferWrite[];
 }): Harness {
   const writes = {
     findPending: jest.fn().mockResolvedValue(options.queued ?? []),
@@ -91,6 +118,12 @@ function setup(options: {
     failPending: jest.fn().mockResolvedValue(0),
     settleWrites: jest.fn((rows: readonly MiraklOfferWrite[]) => Promise.resolve(rows.length)),
     recordSubmitted: jest.fn().mockResolvedValue(undefined),
+    findLatest: jest.fn((_connectionId: string, kind: string, sku: string) =>
+      Promise.resolve(
+        (options.latest ?? []).find((write) => write.kind === kind && write.offerSku === sku) ??
+          null
+      )
+    ),
   } as unknown as jest.Mocked<MiraklOfferWriteRepositoryPort>;
   const tracker = {
     getStatus: jest.fn().mockResolvedValue(status()),
@@ -296,5 +329,83 @@ describe('MiraklCardCreationPass following sent cards', () => {
 
     await expect(pass.run()).rejects.toBe(failure);
     expect(postFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MiraklCardCreationPass giving up', () => {
+  it('should fail a sent card the operator has not accepted within the review budget', async () => {
+    const sent = [card('OL-1', '111', 'submitted', '30532', PAST_REVIEW)];
+    const { pass, writes, post, deleteMapping } = setup({ sent });
+
+    expect(await pass.run()).toEqual({ settled: 1, waiting: 0 });
+    expect(writes.settleWrites).toHaveBeenCalledWith(
+      sent,
+      'failed',
+      expect.stringContaining('48 hours')
+    );
+    expect(deleteMapping).toHaveBeenCalledWith('Offer', 'OL-1', 'conn-1');
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('should still send the offer of an old card that has arrived in the catalogue', async () => {
+    const sent = [card('OL-1', '111', 'submitted', '30532', PAST_REVIEW)];
+    const { pass, writes, post } = setup({ sent, cards: ['111'] });
+
+    await pass.run();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(writes.settleWrites).toHaveBeenCalledWith(sent, 'applied');
+  });
+
+  it('should fail a queued card still unsent after the review budget instead of sending it', async () => {
+    const queued = [card('OL-1', '111', 'pending', null, PAST_REVIEW)];
+    const { pass, writes, postFile } = setup({ queued });
+
+    await pass.run();
+
+    expect(writes.failPending).toHaveBeenCalledWith(queued, expect.stringContaining('48 hours'));
+    expect(postFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('MiraklCardCreationPass stock and price at go-live', () => {
+  it('should send the stock and price recorded since the card was queued', async () => {
+    const queuedAt = new Date(NOW.getTime() - 60 * 60 * 1000);
+    const sent = [card('OL-1', '111', 'submitted', '30532', queuedAt)];
+    const later = new Date(queuedAt.getTime() + 60_000);
+    const { pass, writes, post } = setup({
+      sent,
+      cards: ['111'],
+      latest: [recorded('stock', 'OL-1', '7', later), recorded('price', 'OL-1', '12.50', later)],
+    });
+
+    await pass.run();
+
+    expect(post).toHaveBeenCalledWith('/api/offers', {
+      offers: [expect.objectContaining({ shop_sku: 'OL-1', quantity: 7, price: '12.50' })],
+    });
+    expect(writes.recordSubmitted).toHaveBeenCalledWith(
+      'conn-1',
+      'offer',
+      [{ offerSku: 'OL-1', value: '12.50' }],
+      '999'
+    );
+  });
+
+  it('should keep the queued stock and price when nothing newer was recorded', async () => {
+    const queuedAt = new Date(NOW.getTime() - 60 * 60 * 1000);
+    const sent = [card('OL-1', '111', 'submitted', '30532', queuedAt)];
+    const earlier = new Date(queuedAt.getTime() - 60_000);
+    const { pass, post } = setup({
+      sent,
+      cards: ['111'],
+      latest: [recorded('stock', 'OL-1', '7', earlier)],
+    });
+
+    await pass.run();
+
+    expect(post).toHaveBeenCalledWith('/api/offers', {
+      offers: [expect.objectContaining({ shop_sku: 'OL-1', quantity: 3, price: '10.00' })],
+    });
   });
 });

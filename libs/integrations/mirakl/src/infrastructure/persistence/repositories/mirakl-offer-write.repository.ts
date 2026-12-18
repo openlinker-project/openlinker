@@ -150,7 +150,7 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
     if (writes.length === 0) return 0;
     const result: unknown = await this.repository.query(
       `UPDATE "mirakl_offer_writes"
-          SET "status" = $1, "error" = $2, "updatedAt" = now()
+          SET "status" = $1, "error" = $2
         WHERE "id" = ANY($3::uuid[]) AND "status" = 'submitted'`,
       [status, reason === undefined ? null : truncate(reason), writes.map((write) => write.id)]
     );
@@ -187,6 +187,7 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
 
   async settleImport(
     connectionId: string,
+    kind: MiraklOfferWriteKind,
     importId: string,
     failures: ReadonlyMap<string, string>
   ): Promise<number> {
@@ -198,10 +199,10 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
         await this.repository.query(
           `UPDATE "mirakl_offer_writes" AS w
               SET "status" = 'failed', "error" = f.reason, "updatedAt" = now()
-             FROM unnest($3::text[], $4::text[]) AS f(sku, reason)
-            WHERE w."connectionId" = $1 AND w."importId" = $2
+             FROM unnest($4::text[], $5::text[]) AS f(sku, reason)
+            WHERE w."connectionId" = $1 AND w."kind" = $2 AND w."importId" = $3
               AND w."status" = 'submitted' AND w."offerSku" = f.sku`,
-          [connectionId, importId, skus, reasons]
+          [connectionId, kind, importId, skus, reasons]
         )
       );
     }
@@ -209,20 +210,25 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
       await this.repository.query(
         `UPDATE "mirakl_offer_writes"
             SET "status" = 'applied', "updatedAt" = now()
-          WHERE "connectionId" = $1 AND "importId" = $2 AND "status" = 'submitted'`,
-        [connectionId, importId]
+          WHERE "connectionId" = $1 AND "kind" = $2 AND "importId" = $3 AND "status" = 'submitted'`,
+        [connectionId, kind, importId]
       )
     );
     return settled;
   }
 
-  async failImport(connectionId: string, importId: string, reason: string): Promise<number> {
+  async failImport(
+    connectionId: string,
+    kind: MiraklOfferWriteKind,
+    importId: string,
+    reason: string
+  ): Promise<number> {
     return affected(
       await this.repository.query(
         `UPDATE "mirakl_offer_writes"
-            SET "status" = 'failed', "error" = $3, "updatedAt" = now()
-          WHERE "connectionId" = $1 AND "importId" = $2 AND "status" = 'submitted'`,
-        [connectionId, importId, truncate(reason)]
+            SET "status" = 'failed', "error" = $4, "updatedAt" = now()
+          WHERE "connectionId" = $1 AND "kind" = $2 AND "importId" = $3 AND "status" = 'submitted'`,
+        [connectionId, kind, importId, truncate(reason)]
       )
     );
   }

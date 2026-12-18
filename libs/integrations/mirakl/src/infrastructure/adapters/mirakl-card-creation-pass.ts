@@ -16,11 +16,16 @@
  *    up by EAN (P31); for every card now in the catalogue, the queued OF24
  *    line is sent (one OF24 call for all of them) and recorded as an `offer`
  *    write, which the status read and the offer-writes pass follow from there.
- *    A card the operator has not accepted yet simply waits: Empik reviews
- *    cards by hand, and nothing here gives up on a slow review.
+ *    The line carries the stock and price recorded since the card was queued:
+ *    the stock and price files sent meanwhile failed, because the operator
+ *    did not know the offer yet. A card the operator has not accepted waits
+ *    (Empik reviews cards by hand), up to the creation poller's review budget
+ *    from when it was queued; then it fails, so no offer goes out for a
+ *    create the poller already gave up on.
  * 3. **Send queued cards.** Mirakl asks for P41 at most every 15 minutes, so
  *    queued cards go out as ONE file, and only when the last card file of the
- *    connection is at least that old.
+ *    connection is at least that old. A card still queued after the review
+ *    budget fails instead.
  *
  * A card that fails for good (refused file, import, card or offer) never
  * became an offer, so the offer mapping the create wrote is dropped with it:
@@ -34,12 +39,13 @@
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
 import { CORE_ENTITY_TYPE, type IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
+import { OFFER_POLL_REVIEW_BUDGET_MS } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 import type { MiraklOfferWrite } from '../../domain/entities/mirakl-offer-write.entity';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
 import { buildMiraklCardFile } from '../../domain/policies/mirakl-card.policy';
 import type { MiraklOfferWriteRepositoryPort } from '../../domain/ports/mirakl-offer-write-repository.port';
-import type { MiraklCardRequest } from '../../domain/types/mirakl-card.types';
+import type { MiraklCardRequest, MiraklOfferLine } from '../../domain/types/mirakl-card.types';
 import type { MiraklCardAttributeCodes } from '../../domain/types/mirakl-operator-profile.types';
 import type { IMiraklHttpClient } from '../http/mirakl-http-client.interface';
 import type { IMiraklImportTracker } from '../imports/mirakl-import-tracker.interface';
@@ -129,8 +135,10 @@ export class MiraklCardCreationPass {
       settled += outcome.settled;
       open.push(...outcome.open);
     }
-    const created = await this.createOffersForArrivedCards(open);
-    return { settled: settled + created, waiting: open.length - created };
+    const { created, notArrived } = await this.createOffersForArrivedCards(open);
+    const expired = notArrived.filter((write) => this.isPastReview(write));
+    const gaveUp = expired.length > 0 ? await this.failCards(expired, this.giveUpReason()) : 0;
+    return { settled: settled + created + gaveUp, waiting: open.length - created - gaveUp };
   }
 
   /** Fails the cards the import refused; returns the rest, still waiting. */
@@ -188,8 +196,13 @@ export class MiraklCardCreationPass {
     return { settled, open };
   }
 
-  /** Sends the offers of the cards now in the catalogue; returns how many. */
-  private async createOffersForArrivedCards(open: readonly MiraklOfferWrite[]): Promise<number> {
+  /**
+   * Sends the offers of the cards now in the catalogue. Returns how many cards
+   * settled, and the cards not in the catalogue yet.
+   */
+  private async createOffersForArrivedCards(
+    open: readonly MiraklOfferWrite[]
+  ): Promise<{ created: number; notArrived: MiraklOfferWrite[] }> {
     const requests = open
       .map((write) => ({ write, request: readRequest(write) }))
       .filter((entry): entry is { write: MiraklOfferWrite; request: MiraklCardRequest } => {
@@ -202,18 +215,27 @@ export class MiraklCardCreationPass {
         return true;
       });
     if (requests.length === 0) {
-      return 0;
+      return { created: 0, notArrived: [...open] };
     }
     const cards = await this.deps.catalog.readCards(requests.map(({ request }) => request.ean));
-    const arrived = requests.filter(({ request }) => (cards.get(request.ean) ?? []).length > 0);
+    const isArrived = (request: MiraklCardRequest): boolean =>
+      (cards.get(request.ean) ?? []).length > 0;
+    const notArrived = open.filter((write) => {
+      const request = readRequest(write);
+      return request === null || !isArrived(request);
+    });
+    const arrived: Array<{ write: MiraklOfferWrite; offer: MiraklOfferLine }> = [];
+    for (const { write, request } of requests.filter((entry) => isArrived(entry.request))) {
+      arrived.push({ write, offer: await this.withLatestStockAndPrice(write, request.offer) });
+    }
     if (arrived.length === 0) {
-      return 0;
+      return { created: 0, notArrived };
     }
 
     let importId: string;
     try {
       const { data } = await this.deps.httpClient.post<{ import_id?: string | number }>(OF24_PATH, {
-        offers: arrived.map(({ request }) => request.offer),
+        offers: arrived.map(({ offer }) => offer),
       });
       if (data?.import_id === undefined || data.import_id === null || data.import_id === '') {
         // The offers may have gone in; the cards stay open and are sent again
@@ -221,16 +243,17 @@ export class MiraklCardCreationPass {
         this.logger.warn(
           `${this.deps.brand} answered the offer import without an import_id; ${arrived.length} card(s) stay open [connectionId=${this.deps.connectionId}]`
         );
-        return 0;
+        return { created: 0, notArrived };
       }
       importId = String(data.import_id);
     } catch (error) {
       if (error instanceof MiraklApiException && isDefiniteRefusal(error)) {
         const reason = `${this.deps.brand} refused the offer: ${describeMiraklFailure(error.statusCode, error.miraklCode)}`;
-        return this.failCards(
+        const failed = await this.failCards(
           arrived.map(({ write }) => write),
           reason
         );
+        return { created: failed, notArrived };
       }
       throw error;
     }
@@ -238,9 +261,9 @@ export class MiraklCardCreationPass {
     await this.deps.writes.recordSubmitted(
       this.deps.connectionId,
       'offer',
-      arrived.map(({ write, request }) => ({
+      arrived.map(({ write, offer }) => ({
         offerSku: write.offerSku,
-        value: request.offer.price,
+        value: offer.price,
       })),
       importId
     );
@@ -251,16 +274,40 @@ export class MiraklCardCreationPass {
     this.logger.log(
       `${arrived.length} ${this.deps.brand} card(s) arrived in the catalogue; offers sent as import ${importId} [connectionId=${this.deps.connectionId}]`
     );
-    return settled;
+    return { created: settled, notArrived };
+  }
+
+  /** The queued offer line, with any stock or price recorded since the card was queued. */
+  private async withLatestStockAndPrice(
+    card: MiraklOfferWrite,
+    offer: MiraklOfferLine
+  ): Promise<MiraklOfferLine> {
+    const [stock, price] = await Promise.all([
+      this.deps.writes.findLatest(this.deps.connectionId, 'stock', card.offerSku),
+      this.deps.writes.findLatest(this.deps.connectionId, 'price', card.offerSku),
+    ]);
+    const isNewer = (write: MiraklOfferWrite | null): write is MiraklOfferWrite =>
+      write !== null && write.createdAt.getTime() >= card.createdAt.getTime();
+    return {
+      ...offer,
+      ...(isNewer(stock) && { quantity: Number(stock.value) }),
+      ...(isNewer(price) && { price: price.value }),
+    };
   }
 
   /** Sends queued cards as one P41 file when the last one is old enough. */
   private async sendQueuedCards(): Promise<number> {
-    const queued = await this.deps.writes.findPending(
+    const found = await this.deps.writes.findPending(
       this.deps.connectionId,
       'card',
       MAX_CARDS_PER_PASS
     );
+    const expired = found.filter((write) => this.isPastReview(write));
+    if (expired.length > 0) {
+      await this.deps.writes.failPending(expired, this.giveUpReason());
+      await this.dropOfferMappings(expired);
+    }
+    const queued = found.filter((write) => !this.isPastReview(write));
     if (queued.length === 0) {
       return 0;
     }
@@ -328,6 +375,15 @@ export class MiraklCardCreationPass {
       `Sent ${submitted} ${this.deps.brand} product card(s) as import ${importId} [connectionId=${this.deps.connectionId}]`
     );
     return submitted;
+  }
+
+  /** The creation poller stops waiting for a review after this budget, so the pass does too. */
+  private isPastReview(write: MiraklOfferWrite): boolean {
+    return this.now().getTime() - write.createdAt.getTime() > OFFER_POLL_REVIEW_BUDGET_MS;
+  }
+
+  private giveUpReason(): string {
+    return `${this.deps.brand} did not accept the product card within ${OFFER_POLL_REVIEW_BUDGET_MS / 3_600_000} hours`;
   }
 
   /** Fails sent cards and drops their offer mappings; returns how many failed. */

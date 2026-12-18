@@ -91,9 +91,8 @@ export function buildMiraklAdapterManifest(profile: MiraklOperatorProfile): Adap
     defaultEnabledCapabilities: [...MIRAKL_DEFAULT_ENABLED_CAPABILITIES],
     // Readable by every role: the orders UI words a refund confirmation by it.
     publicConfigKeys: ['refundsThroughMarketplace'],
-    // No start choice yet (#4265): the order feed starts from its 7-day lookback
-    // on the first poll. "From now" and "from a date" are a follow-up; the feed
-    // cursor is a plain ISO date, so both are cheap to add.
+    // No operator choice yet: the Empik setup form renders no start field, so a
+    // new connection gets the server's default "now" (seeded by headCursor).
     orderSyncStartModes: [],
     displayName: profile.displayName,
     version: profile.version,

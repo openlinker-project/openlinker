@@ -62,6 +62,7 @@ export interface MiraklOfferWriteRepositoryPort {
   /**
    * Settle submitted writes one by one (a card the operator accepted or
    * refused). Each row only while still submitted; returns the rows settled.
+   * `updatedAt` keeps the time the row was sent, which `latestImportAt` reads.
    */
   settleWrites(
     writes: readonly MiraklOfferWrite[],
@@ -69,7 +70,10 @@ export interface MiraklOfferWriteRepositoryPort {
     reason?: string
   ): Promise<number>;
 
-  /** When a file of this kind was last sent for the connection, or null. */
+  /**
+   * When a file of this kind was last sent for the connection, or null. Exact
+   * for cards only, whose rows keep their send time once settled.
+   */
   latestImportAt(connectionId: string, kind: MiraklOfferWriteKind): Promise<Date | null>;
 
   /**
@@ -83,17 +87,24 @@ export interface MiraklOfferWriteRepositoryPort {
   ): Promise<Array<{ importId: string; kind: MiraklOfferWriteKind }>>;
 
   /**
-   * Settle one import: lines named in `failures` fail with their reason, every
-   * other line of the import is applied. Returns the number of rows settled.
+   * Settle one import of this kind (import ids of different kinds can
+   * collide): lines named in `failures` fail with their reason, every other
+   * line of the import is applied. Returns the number of rows settled.
    */
   settleImport(
     connectionId: string,
+    kind: MiraklOfferWriteKind,
     importId: string,
     failures: ReadonlyMap<string, string>
   ): Promise<number>;
 
-  /** Fail every line of one import with the same reason. */
-  failImport(connectionId: string, importId: string, reason: string): Promise<number>;
+  /** Fail every line of one import of this kind with the same reason. */
+  failImport(
+    connectionId: string,
+    kind: MiraklOfferWriteKind,
+    importId: string,
+    reason: string
+  ): Promise<number>;
 
   /** Delete settled rows older than `before`. */
   deleteSettledBefore(connectionId: string, before: Date): Promise<number>;

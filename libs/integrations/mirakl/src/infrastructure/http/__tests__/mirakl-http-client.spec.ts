@@ -267,6 +267,33 @@ describe('MiraklHttpClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('should fail fast on a 5xx when a PUT is marked not idempotent', async () => {
+      fetchMock.mockResolvedValue(fakeResponse({ status: 503 }));
+
+      await expect(
+        makeClient(fetchMock).put('/api/orders/refund', {}, { idempotent: false }),
+      ).rejects.toBeInstanceOf(MiraklNetworkException);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not retry a transport failure when a PUT is marked not idempotent', async () => {
+      fetchMock.mockRejectedValue(new TypeError('socket hang up'));
+
+      await expect(
+        makeClient(fetchMock).put('/api/orders/refund', {}, { idempotent: false }),
+      ).rejects.toBeInstanceOf(MiraklNetworkException);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should still retry a 429 when a PUT is marked not idempotent', async () => {
+      fetchMock
+        .mockResolvedValueOnce(fakeResponse({ status: 429, retryAfter: '0' }))
+        .mockResolvedValueOnce(fakeResponse({ status: 200, body: '{}' }));
+
+      await makeClient(fetchMock).put('/api/orders/refund', {}, { idempotent: false });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('should never retry a file upload on a 5xx even when marked idempotent', async () => {
       fetchMock.mockResolvedValue(fakeResponse({ status: 500 }));
 

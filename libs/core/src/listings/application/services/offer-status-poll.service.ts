@@ -68,6 +68,7 @@ import type { IOfferStatusPollService } from '../interfaces/offer-status-poll.se
 import { IBulkListingProgressService } from './bulk-listing-progress.service.interface';
 import { IOfferStatusSyncService } from './offer-status-sync.service.interface';
 import {
+  OFFER_POLL_REVIEW_BUDGET_MS,
   OFFER_POLL_REVIEW_DELAY_SECONDS,
   OFFER_POLL_REVIEW_MAX_ATTEMPTS,
   offerPollDelaySeconds,
@@ -295,7 +296,10 @@ export class OfferStatusPollService implements IOfferStatusPollService {
     awaitingReview = false
   ): Promise<void> {
     const nextAttempt = current.pollAttempt + 1;
-    const cap = awaitingReview
+    // An attempt past the normal budget was only reachable through a review, so
+    // the record keeps the review budget until the offer is live or refused.
+    const inReviewBudget = awaitingReview || current.pollAttempt > this.cadence.maxAttempts;
+    const cap = inReviewBudget
       ? this.cadence.maxAttempts + OFFER_POLL_REVIEW_MAX_ATTEMPTS
       : this.cadence.maxAttempts;
     if (nextAttempt > cap) {
@@ -303,10 +307,10 @@ export class OfferStatusPollService implements IOfferStatusPollService {
       // POLL_TIMEOUT code and don't enqueue another iteration.
       await this.markFailedAtomically(
         record,
-        awaitingReview
+        inReviewBudget
           ? `The marketplace did not finish reviewing offer ${current.externalOfferId} ` +
-              `within ${(OFFER_POLL_REVIEW_MAX_ATTEMPTS * OFFER_POLL_REVIEW_DELAY_SECONDS) / 3600} hours`
-          : `Allegro never finished validating offer ${current.externalOfferId} after ` +
+              `within ${OFFER_POLL_REVIEW_BUDGET_MS / 3_600_000} hours`
+          : `The marketplace never finished validating offer ${current.externalOfferId} after ` +
               `${this.cadence.maxAttempts} poll iterations`,
         OFFER_CREATION_POLL_TIMEOUT_ERROR_CODE
       );
