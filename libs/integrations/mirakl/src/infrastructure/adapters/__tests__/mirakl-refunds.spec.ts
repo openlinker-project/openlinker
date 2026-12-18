@@ -60,14 +60,14 @@ function command(overrides: Partial<ExecuteRefundCommand> = {}): ExecuteRefundCo
 
 function executor(
   http: IMiraklHttpClient,
-  cache: InMemoryCacheAdapter | undefined = new InMemoryCacheAdapter()
+  cache: InMemoryCacheAdapter | null = new InMemoryCacheAdapter()
 ): MiraklRefundExecutor {
   return new MiraklRefundExecutor(
     'conn-1',
     http,
     'Empik',
     empikOperatorProfile.refundReasonCodes,
-    cache
+    cache ?? undefined
   );
 }
 
@@ -179,7 +179,7 @@ describe('MiraklRefundExecutor', () => {
   it('should send nothing without a cache, an order or a matching currency', async () => {
     const http = fakeHttp();
 
-    expect((await executor(http.client, undefined).executeRefund(command())).outcome).toBe(
+    expect((await executor(http.client, null).executeRefund(command())).outcome).toBe(
       'denied'
     );
     expect((await executor(fakeHttp(null).client).executeRefund(command())).outcome).toBe('denied');
