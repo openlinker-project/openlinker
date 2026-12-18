@@ -30,6 +30,7 @@ import {
   ORDER_POSITION_DEFAULT,
 } from './order-position-field';
 import { useAdaptersQuery } from '../../adapters';
+import { CORE_CAPABILITY_VALUES } from '../../connections';
 import { OrderRangeFields } from './order-range-fields';
 import { prefersMotion } from '../../../shared/ui/prefers-motion';
 import {
@@ -104,6 +105,7 @@ function buildTriggerableJobs(copy: TriggerSyncDialogCopy): TriggerableJob[] {
       // offer-event journal (Allegro) can sync offers this way. Erli (reconciliation
       // -first, #1096 skip) and WooCommerce (quantity-only write-back) would no-op.
       requiredCapability: 'OfferEventReader',
+      requiredEnabledCapability: 'OfferManager',
     },
     {
       jobType: 'marketplace.orders.poll',
@@ -189,12 +191,16 @@ export function TriggerSyncDialog({
     )?.orderWindowImport === true;
   const triggerableJobs = useMemo(
     () =>
-      buildTriggerableJobs(copy).filter(
-        (job) =>
-          !job.requiredCapability ||
-          connection.supportedCapabilities.includes(job.requiredCapability),
-      ),
-    [connection.supportedCapabilities, copy],
+      buildTriggerableJobs(copy).filter((job) => {
+        const required = job.requiredCapability;
+        if (!required) return true;
+        if (!connection.supportedCapabilities.includes(required)) return false;
+        const mustBeEnabled =
+          job.requiredEnabledCapability ??
+          CORE_CAPABILITY_VALUES.find((capability) => capability === required);
+        return !mustBeEnabled || connection.enabledCapabilities.includes(mustBeEnabled);
+      }),
+    [connection.supportedCapabilities, connection.enabledCapabilities, copy],
   );
 
   const [selectedJobType, setSelectedJobType] = useState(triggerableJobs[0]?.jobType ?? '');

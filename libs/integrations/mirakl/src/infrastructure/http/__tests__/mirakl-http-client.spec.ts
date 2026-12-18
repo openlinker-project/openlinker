@@ -13,6 +13,7 @@ import { MiraklAuthenticationException } from '../../../domain/exceptions/mirakl
 import { MiraklConfigException } from '../../../domain/exceptions/mirakl-config.exception';
 import { MiraklNetworkException } from '../../../domain/exceptions/mirakl-network.exception';
 import { MiraklRateLimitException } from '../../../domain/exceptions/mirakl-rate-limit.exception';
+import { Logger } from '@openlinker/shared/logging';
 import { MiraklHttpClient, parseErrorBody } from '../mirakl-http-client';
 
 interface FakeResponseInit {
@@ -256,6 +257,18 @@ describe('MiraklHttpClient', () => {
 
       await makeClient(fetchMock).get('/api/orders');
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('should name the HTTP status in the retry log when a 429 is retried', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      fetchMock
+        .mockResolvedValueOnce(fakeResponse({ status: 429, retryAfter: '0' }))
+        .mockResolvedValueOnce(fakeResponse({ status: 200, body: '{}' }));
+
+      await makeClient(fetchMock).get('/api/offers');
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('failed (429)'));
+      warn.mockRestore();
     });
 
     it('should fail fast on a 5xx when the request is a plain POST', async () => {

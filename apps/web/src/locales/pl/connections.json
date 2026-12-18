@@ -200,8 +200,8 @@
   "connectionCapabilitiesPanel": {
     "catalogueElsewhereHelp": "Wyłączone: produkty, ceny i opisy nie pochodzą z {connection}.",
     "count": "Włączone {enabled} z {total}",
-    "disabledToast": "Wyłączono {capability}.",
-    "enabledToast": "Włączono {capability}.",
+    "disabledToast": "Wyłączono: {capability}.",
+    "enabledToast": "Włączono: {capability}.",
     "errorTitle": "Nie udało się zaktualizować możliwości",
     "hint": "Rola decyduje, co OpenLinker pobiera z tego połączenia i co do niego wysyła.",
     "legacyMasterPublisher": {
@@ -220,7 +220,7 @@
     "roleOff": {
       "cancel": "Zostaw włączone",
       "confirm": "Wyłącz",
-      "disabledToastWithJobs": "Wyłączono {capability}. Usunięte zadania z kolejki: {count}.",
+      "disabledToastWithJobs": "Wyłączono: {capability}. Usunięte zadania z kolejki: {count}.",
       "roles": {
         "InventoryMaster": {
           "body": "OpenLinker przestanie pobierać stany magazynowe z tego połączenia i usunie zadania stanów czekające w kolejce, a stany już zapisane w OpenLinker zostaną, ale nie będą się stąd aktualizować.",
@@ -413,6 +413,7 @@
     }
   },
   "connectionDiagnosticsPanel": {
+    "businessFailureHint": "To uruchomienie zakończyło się bez wykonania swojej pracy.",
     "columns": {
       "attempts": "Próby",
       "jobType": "Typ zadania",
@@ -444,6 +445,7 @@
       "typeLabel": "Typ zadania"
     },
     "jobStatuses": {
+      "businessFailure": "Nie wykonano",
       "dead": "Nieudane",
       "failed": "Nieudane",
       "queued": "W kolejce",

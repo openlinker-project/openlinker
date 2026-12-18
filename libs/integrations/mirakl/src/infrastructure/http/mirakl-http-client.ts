@@ -169,7 +169,7 @@ export class MiraklHttpClient implements IMiraklHttpClient {
         const waitMs =
           error.retryAfterMs !== undefined ? this.clampDelayMs(error.retryAfterMs) : this.jitter(delay);
         this.logger.warn(
-          `Mirakl ${method} ${path} failed (attempt ${attempt + 1}/${this.retryConfig.maxRetries + 1}); retrying in ${waitMs}ms [connectionId=${this.connectionId} requestId=${requestId}]`,
+          `Mirakl ${method} ${path} retry ${attempt + 1}/${this.retryConfig.maxRetries}: ${error.message}; retrying in ${waitMs}ms [connectionId=${this.connectionId} requestId=${requestId}]`,
         );
         await this.sleep(waitMs);
         delay = Math.min(delay * this.retryConfig.backoffMultiplier, this.retryConfig.maxDelayMs);
