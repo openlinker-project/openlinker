@@ -23,6 +23,7 @@ import { MiraklOrderStateValues, type MiraklOrderState } from '../types/mirakl-o
 export const FEED_READ_LAG_MS = 30_000;
 export const FEED_OVERLAP_MS = 120_000;
 export const FEED_BOOTSTRAP_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+export const FEED_MIN_ADVANCE_MS = 1_000;
 
 /** States that are not an order yet: never ingested. */
 const NOT_YET_ORDER_STATES: readonly MiraklOrderState[] = ['STAGING', 'WAITING_ACCEPTANCE'];
@@ -55,10 +56,30 @@ export function computeFeedWindow(cursor: string | null, now: Date): MiraklFeedW
   return { from: new Date(boundedFromMs), to };
 }
 
-/** The first half of a window, read when the whole window did not fit. */
-export function halveFeedWindow(window: MiraklFeedWindow): MiraklFeedWindow {
-  const span = window.to.getTime() - window.from.getTime();
-  return { from: window.from, to: new Date(window.from.getTime() + Math.floor(span / 2)) };
+/** Where a feed seeded at "now" starts: the end of the window a poll would read now. */
+export function computeHeadCursor(now: Date): string {
+  return new Date(now.getTime() - FEED_READ_LAG_MS).toISOString();
+}
+
+/**
+ * A shorter window, read when the whole window did not fit. Only the part after
+ * `cursor` is halved: the overlap before it was already read, and an end behind
+ * the cursor would move the committed cursor back. When halving would advance
+ * less than `FEED_MIN_ADVANCE_MS` past the cursor the window comes back
+ * unchanged, and the caller reads it whole.
+ */
+export function halveFeedWindow(
+  window: MiraklFeedWindow,
+  cursor: string | null = null
+): MiraklFeedWindow {
+  const fromMs = window.from.getTime();
+  const toMs = window.to.getTime();
+  const cursorMs = cursor ? Date.parse(cursor) : Number.NaN;
+  const floorMs = Number.isFinite(cursorMs) ? Math.min(Math.max(cursorMs, fromMs), toMs) : fromMs;
+  const halvedMs = floorMs + Math.floor((toMs - floorMs) / 2);
+  return halvedMs - floorMs < FEED_MIN_ADVANCE_MS
+    ? window
+    : { from: window.from, to: new Date(halvedMs) };
 }
 
 export function isCancelledOrderState(state: string | undefined): boolean {

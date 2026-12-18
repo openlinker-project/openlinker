@@ -6,8 +6,10 @@
 import {
   buildFeedEventKey,
   computeFeedWindow,
+  computeHeadCursor,
   deriveFeedEventType,
   FEED_BOOTSTRAP_LOOKBACK_MS,
+  FEED_MIN_ADVANCE_MS,
   FEED_OVERLAP_MS,
   FEED_READ_LAG_MS,
   halveFeedWindow,
@@ -53,6 +55,34 @@ describe('halveFeedWindow', () => {
       from,
       to: new Date('2026-11-23T11:00:00.000Z'),
     });
+  });
+
+  it('should halve only the part after the cursor, so the end never falls behind it', () => {
+    const cursor = '2026-11-23T11:59:00.000Z';
+    const window = { from: new Date(Date.parse(cursor) - FEED_OVERLAP_MS), to: NOW };
+
+    const halved = halveFeedWindow(window, cursor);
+
+    expect(halved).toEqual({ from: window.from, to: new Date('2026-11-23T11:59:30.000Z') });
+  });
+
+  it('should not shrink a window whose end is already at the cursor', () => {
+    const window = { from: new Date('2026-11-23T11:58:00.000Z'), to: NOW };
+
+    expect(halveFeedWindow(window, NOW.toISOString())).toEqual(window);
+  });
+
+  it('should not shrink a window that would advance less than the minimum past the cursor', () => {
+    const window = { from: new Date('2026-11-23T11:58:00.000Z'), to: NOW };
+    const cursor = new Date(NOW.getTime() - (2 * FEED_MIN_ADVANCE_MS - 2)).toISOString();
+
+    expect(halveFeedWindow(window, cursor)).toEqual(window);
+  });
+});
+
+describe('computeHeadCursor', () => {
+  it('should sit the read lag before now', () => {
+    expect(computeHeadCursor(NOW)).toBe(new Date(NOW.getTime() - FEED_READ_LAG_MS).toISOString());
   });
 });
 

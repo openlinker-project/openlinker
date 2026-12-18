@@ -47,7 +47,13 @@ import {
   type IReturnIngestionService,
 } from '@openlinker/core/returns';
 import { ReturnLineOrmEntity, ReturnOrmEntity } from '@openlinker/core/returns/orm-entities';
-import { SYNC_JOB_QUEUE_TOKEN, type SyncJobQueuePort } from '@openlinker/core/sync';
+import {
+  ORDER_SYNC_START_CURSOR_KEY,
+  SYNC_CURSORS_SERVICE_TOKEN,
+  SYNC_JOB_QUEUE_TOKEN,
+  type ISyncCursorsService,
+  type SyncJobQueuePort,
+} from '@openlinker/core/sync';
 import { MiraklApiException } from '@openlinker/integrations-mirakl';
 import type { MiraklOrder } from '@openlinker/integrations-mirakl/domain/types/mirakl-order.types';
 import {
@@ -155,6 +161,36 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
       ? dataSource.getRepository(OrderRecordOrmEntity).findOne({ where: { internalOrderId } })
       : null;
   }
+
+  it('E0: a connection created with the default "now" start seeds at the head, then ingests only an order accepted after it', async () => {
+    connectionId = await seedEmpikConnection(dataSource, {});
+    await seedOfferMapping();
+    const cursors = harness.getApp().get<ISyncCursorsService>(SYNC_CURSORS_SERVICE_TOKEN);
+    // What ConnectionService.create stores for every order-importing connection.
+    await cursors.advanceCursor(connectionId, ORDER_SYNC_START_CURSOR_KEY, '{"mode":"now"}');
+    empik.fake.putOrder(
+      buildMiraklOrder({
+        order_id: 'E0-OLD',
+        created_date: minutesAgo(70),
+        last_updated_date: minutesAgo(60),
+      })
+    );
+
+    const first = await poll();
+
+    expect(first).toMatchObject({ fetched: 0, enqueued: 0, committed: true });
+    expect(await cursors.getCursor(connectionId, CURSOR_KEY)).not.toBeNull();
+    expect(await cursors.getCursor(connectionId, ORDER_SYNC_START_CURSOR_KEY)).toBeNull();
+
+    empik.fake.putOrder(waitingOrder('E0-A'));
+
+    const second = await poll();
+
+    expect(second).toMatchObject({ fetched: 1, enqueued: 1, committed: true });
+    await ingestion().syncOrderFromSource(connectionId, 'E0-A');
+    expect((await findOrderRecord('E0-A'))?.recordStatus).toBe('ready');
+    expect(await findOrderRecord('E0-OLD')).toBeNull();
+  });
 
   it('E1: accepts a waiting order on the poll and ingests it with lines, VAT, delivery, payment and NIP', async () => {
     connectionId = await seedEmpikConnection(dataSource, {});

@@ -57,6 +57,23 @@ function page(orders: MiraklOrder[]): { orders: MiraklOrder[]; total_count: numb
   return { orders, total_count: orders.length };
 }
 
+/** An OR11 that filters by the update window and pages by `max` / `offset`. */
+function windowed(
+  orders: MiraklOrder[]
+): (query: Query) => { orders: MiraklOrder[]; total_count: number } {
+  return (query) => {
+    const from = Date.parse(String(query.start_update_date));
+    const to = Date.parse(String(query.end_update_date));
+    const inWindow = orders.filter((order) => {
+      const updated = Date.parse(order.last_updated_date ?? '');
+      return updated >= from && updated <= to;
+    });
+    const offset = Number(query.offset ?? 0);
+    const max = Number(query.max ?? 100);
+    return { orders: inWindow.slice(offset, offset + max), total_count: inWindow.length };
+  };
+}
+
 describe('MiraklOrderSourceAdapter.listOrderFeed', () => {
   it('should accept waiting orders before reading the feed', async () => {
     const waiting = buildMiraklOrder({
@@ -154,6 +171,26 @@ describe('MiraklOrderSourceAdapter.listOrderFeed', () => {
     expect(result.items.map((item) => item.externalOrderId)).toEqual(['1001-A']);
   });
 
+  it('should never move the cursor back nor past an unread order when the overlap does not fit a poll', async () => {
+    const cursor = new Date(NOW.getTime() - FEED_READ_LAG_MS - 10_000).toISOString();
+    const dense = Array.from({ length: 150 }, (_, index) =>
+      buildMiraklOrder({
+        order_id: `d-${index}`,
+        last_updated_date: new Date(Date.parse(cursor) - 60_000 + index * 100).toISOString(),
+      })
+    );
+    const { client } = setup(windowed(dense));
+
+    const result = await new MiraklOrderSourceAdapter('conn-1', client, 'off', {
+      now,
+    }).listOrderFeed({ fromCursor: cursor, limit: 100 });
+
+    expect(Date.parse(String(result.nextCursor))).toBeGreaterThanOrEqual(Date.parse(cursor));
+    expect(result.items.map((item) => item.externalOrderId).sort()).toEqual(
+      dense.map((order) => order.order_id).sort()
+    );
+  });
+
   it('should emit one item when the same change is read twice', async () => {
     const { client } = setup(() => page([buildMiraklOrder(), buildMiraklOrder()]));
 
@@ -181,6 +218,26 @@ describe('MiraklOrderSourceAdapter.listOrderFeed', () => {
     });
 
     expect(result.items.map((item) => item.externalOrderId)).toEqual(['1002-A']);
+  });
+});
+
+describe('MiraklOrderSourceAdapter.headCursor', () => {
+  it('should answer the feed position the read lag before now once Mirakl answers', async () => {
+    const { client, get } = setup(() => page([buildMiraklOrder()]));
+
+    const head = await new MiraklOrderSourceAdapter('conn-1', client, 'off', { now }).headCursor();
+
+    expect(head).toBe(new Date(NOW.getTime() - FEED_READ_LAG_MS).toISOString());
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('should throw when Mirakl cannot be read', async () => {
+    const get = jest.fn().mockRejectedValue(new Error('ECONNRESET'));
+    const client = { get } as unknown as IMiraklHttpClient;
+
+    await expect(
+      new MiraklOrderSourceAdapter('conn-1', client, 'off', { now }).headCursor()
+    ).rejects.toThrow('ECONNRESET');
   });
 });
 

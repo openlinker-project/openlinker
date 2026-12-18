@@ -25,8 +25,12 @@
  * is stored. A retry finds the stored result and answers from it; a retry that
  * finds the "being sent" mark throws, because the earlier call may have moved
  * the money (core then blocks further attempts). Without a cache nothing is
- * sent. A refusal Mirakl answers with 4xx wrote nothing, so the mark is dropped
- * and the refusal is `denied`.
+ * sent. A refusal Mirakl answers with 4xx, a 429 that outlived the client's
+ * retries and a rejected key wrote nothing, so the mark is dropped and the
+ * answer is `denied`, the one outcome core lets retry. OR28 is sent as a
+ * non-idempotent request, so the client never re-sends it after a 5xx or a
+ * timeout; those stay in doubt. A failed order read before the call sent
+ * nothing either and is `denied`.
  *
  * OR28 creates the refunds in `WAITING_REFUND`; the operator pays them out
  * later, so a sent refund is `accepted`, never `refunded`.
@@ -64,6 +68,8 @@ import type {
 import type { CachePort } from '@openlinker/shared/cache';
 import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
+import { MiraklAuthenticationException } from '../../domain/exceptions/mirakl-authentication.exception';
+import { MiraklRateLimitException } from '../../domain/exceptions/mirakl-rate-limit.exception';
 import { MiraklRefundInDoubtException } from '../../domain/exceptions/mirakl-refund-in-doubt.exception';
 import type {
   MiraklOrder,
@@ -265,7 +271,15 @@ export class MiraklRefundExecutor {
       );
     }
 
-    const order = await readMiraklOrder(this.httpClient, command.externalOrderId);
+    let order: MiraklOrder | null;
+    try {
+      order = await readMiraklOrder(this.httpClient, command.externalOrderId);
+    } catch (error) {
+      return denied(
+        `${this.brand} order ${command.externalOrderId} could not be read, so nothing was sent: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
     if (!order) {
       return denied(`${this.brand} order ${command.externalOrderId} does not exist.`);
     }
@@ -290,11 +304,22 @@ export class MiraklRefundExecutor {
     await this.cache.set<StoredRefund>(cacheKey, { state: 'sending' }, KEY_TTL_SECONDS);
     let response: MiraklRefundResponse;
     try {
-      ({ data: response } = await this.httpClient.put<MiraklRefundResponse>(REFUND_PATH, {
-        order_tax_mode: order.order_tax_mode ?? 'TAX_INCLUDED',
-        refunds: plan.lines,
-      }));
+      ({ data: response } = await this.httpClient.put<MiraklRefundResponse>(
+        REFUND_PATH,
+        { order_tax_mode: order.order_tax_mode ?? 'TAX_INCLUDED', refunds: plan.lines },
+        { idempotent: false }
+      ));
     } catch (error) {
+      if (
+        error instanceof MiraklRateLimitException ||
+        error instanceof MiraklAuthenticationException
+      ) {
+        // Mirakl turned the request away before processing it: nothing was written.
+        await this.cache.delete(cacheKey);
+        return denied(
+          `${this.brand} did not take the refund (${error.message}); nothing was sent, try again later.`
+        );
+      }
       if (
         error instanceof MiraklApiException &&
         error.statusCode !== undefined &&
