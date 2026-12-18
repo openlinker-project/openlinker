@@ -116,7 +116,9 @@ function setup(options: {
     latestImportAt: jest.fn().mockResolvedValue(options.lastImportAt ?? null),
     markSubmitted: jest.fn((rows: readonly MiraklOfferWrite[]) => Promise.resolve(rows.length)),
     failPending: jest.fn().mockResolvedValue(0),
-    settleWrites: jest.fn((rows: readonly MiraklOfferWrite[]) => Promise.resolve(rows.length)),
+    settleWrites: jest.fn((rows: readonly MiraklOfferWrite[]) =>
+      Promise.resolve(rows.map((row) => row.id))
+    ),
     recordSubmitted: jest.fn().mockResolvedValue(undefined),
     findLatest: jest.fn((_connectionId: string, kind: string, sku: string) =>
       Promise.resolve(
@@ -254,6 +256,27 @@ describe('MiraklCardCreationPass following sent cards', () => {
     const { pass, tracker, deleteMapping } = setup({ sent });
     tracker.getStatus.mockResolvedValue(status({ hasTransformationErrorReport: true }));
     tracker.getProductErrorReports.mockResolvedValue([{ sku: 'OL-2', reason: 'Brak zdjęcia' }]);
+
+    await pass.run();
+
+    expect(deleteMapping).toHaveBeenCalledTimes(1);
+    expect(deleteMapping).toHaveBeenCalledWith('Offer', 'OL-2', 'conn-1');
+  });
+
+  it('should keep the offer mapping of a card the statement did not change when another pass settled it', async () => {
+    const sent = [
+      card('OL-1', '111', 'submitted', '30532'),
+      card('OL-2', '222', 'submitted', '30532'),
+    ];
+    const { pass, writes, tracker, deleteMapping } = setup({ sent });
+    tracker.getStatus.mockResolvedValue(status({ hasTransformationErrorReport: true }));
+    tracker.getProductErrorReports.mockResolvedValue([
+      { sku: 'OL-1', reason: 'Brak zdjęcia' },
+      { sku: 'OL-2', reason: 'Brak zdjęcia' },
+    ]);
+    writes.settleWrites.mockImplementation((rows) =>
+      Promise.resolve(rows.filter((row) => row.offerSku === 'OL-2').map((row) => row.id))
+    );
 
     await pass.run();
 

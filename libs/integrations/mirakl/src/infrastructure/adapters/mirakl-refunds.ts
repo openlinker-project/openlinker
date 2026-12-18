@@ -76,6 +76,7 @@ import type {
   MiraklOrderLine,
   MiraklTax,
 } from '../../domain/types/mirakl-order.types';
+import { isCancelledOrderState } from '../../domain/policies/mirakl-order-feed.policy';
 import type { IMiraklHttpClient } from '../http/mirakl-http-client.interface';
 import { describeMiraklFailure, readMiraklOrder } from './mirakl-order-reader';
 
@@ -289,6 +290,12 @@ export class MiraklRefundExecutor {
       return denied(`The refund is in ${currency} but the order is in ${orderCurrency}.`);
     }
 
+    if (order.order_tax_mode === 'TAX_EXCLUDED') {
+      return denied(
+        `${this.brand} order ${command.externalOrderId} is TAX_EXCLUDED; its amounts are net, so a gross refund cannot be allocated and nothing was sent.`
+      );
+    }
+
     const plan = this.plan(
       order,
       toCents(command.amount),
@@ -357,7 +364,9 @@ export class MiraklRefundExecutor {
   ): { kind: 'ok'; lines: MiraklRefundRequestLine[] } | { kind: 'too-much'; leftCents: number } {
     const lines = (order.order_lines ?? []).filter(
       (line): line is MiraklOrderLine & { order_line_id: string } =>
-        typeof line.order_line_id === 'string' && line.order_line_id !== ''
+        typeof line.order_line_id === 'string' &&
+        line.order_line_id !== '' &&
+        !isCancelledOrderState(line.order_line_state)
     );
     const left = lines.map((line) => ({
       line,

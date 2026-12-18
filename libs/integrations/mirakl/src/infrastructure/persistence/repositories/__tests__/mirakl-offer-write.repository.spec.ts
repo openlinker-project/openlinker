@@ -66,4 +66,17 @@ describe('MiraklOfferWriteRepository card throttle', () => {
     const [sql] = query.mock.calls[0] as [string];
     expect(sql).not.toContain('"updatedAt"');
   });
+
+  it('should return the ids of the rows this statement settled, not the rows it was given', async () => {
+    const { repository, query } = setup();
+    query.mockResolvedValue([[{ id: 'id-2' }], 1]);
+    const row = (id: string): MiraklOfferWrite =>
+      new MiraklOfferWrite(id, 'conn-1', 'card', id, '{}', null, 'submitted', '1', 1, null, new Date(), new Date());
+
+    const settled = await repository.settleWrites([row('id-1'), row('id-2')], 'failed', 'x');
+
+    const [sql] = query.mock.calls[0] as [string];
+    expect(sql).toContain('RETURNING "id"');
+    expect(settled).toEqual(['id-2']);
+  });
 });

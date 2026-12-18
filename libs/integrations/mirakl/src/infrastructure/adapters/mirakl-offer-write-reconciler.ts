@@ -65,7 +65,12 @@ export class MiraklOfferWriteReconciler {
     private readonly httpClient: IMiraklHttpClient,
     private readonly importTracker: IMiraklImportTracker,
     private readonly writes: MiraklOfferWriteRepositoryPort,
-    private readonly now: () => Date = (): Date => new Date()
+    private readonly now: () => Date = (): Date => new Date(),
+    /**
+     * The quantity to send for a queued stock line, read fresh when the file
+     * is built; `null` leaves the line pending for the next pass.
+     */
+    private readonly resolveStockValue?: (write: MiraklOfferWrite) => Promise<string | null>
   ) {}
 
   async reconcile(limit: number): Promise<PendingQuantityAckReconcileResult> {
@@ -167,7 +172,16 @@ export class MiraklOfferWriteReconciler {
     if (pending.length === 0) {
       return 0;
     }
-    const content = buildMiraklOfferFile(kind, pending);
+    const lines = await this.resolveLines(kind, pending);
+    if (lines.length === 0) {
+      return pending.length;
+    }
+    const toSend = lines.map((line) => line.write);
+    const skipped = pending.length - toSend.length;
+    const content = buildMiraklOfferFile(
+      kind,
+      lines.map((line) => ({ offerSku: line.write.offerSku, value: line.value }))
+    );
     let importId: string;
     try {
       const { data } = await this.httpClient.postFile<{ import_id?: string | number }>(
@@ -191,16 +205,34 @@ export class MiraklOfferWriteReconciler {
       importId = String(data.import_id);
     } catch (error) {
       if (error instanceof MiraklApiException) {
-        await this.failRefused(kind, pending, error);
-        return 0;
+        await this.failRefused(kind, toSend, error);
+        return skipped;
       }
       throw error;
     }
-    const submitted = await this.writes.markSubmitted(pending, importId);
+    const submitted = await this.writes.markSubmitted(toSend, importId);
     this.logger.log(
       `Sent ${submitted} ${kind} line(s) to Mirakl as import ${importId} [connectionId=${this.connectionId}]`
     );
-    return submitted;
+    return submitted + skipped;
+  }
+
+  private async resolveLines(
+    kind: MiraklBufferedWriteKind,
+    pending: readonly MiraklOfferWrite[]
+  ): Promise<Array<{ write: MiraklOfferWrite; value: string }>> {
+    const resolve = this.resolveStockValue;
+    if (kind !== 'stock' || !resolve) {
+      return pending.map((write) => ({ write, value: write.value }));
+    }
+    const lines: Array<{ write: MiraklOfferWrite; value: string }> = [];
+    for (const write of pending) {
+      const value = await resolve(write);
+      if (value !== null) {
+        lines.push({ write, value });
+      }
+    }
+    return lines;
   }
 
   private async failRefused(

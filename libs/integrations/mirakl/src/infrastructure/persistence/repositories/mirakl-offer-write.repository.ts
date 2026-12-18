@@ -146,15 +146,16 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
     writes: readonly MiraklOfferWrite[],
     status: 'applied' | 'failed',
     reason?: string
-  ): Promise<number> {
-    if (writes.length === 0) return 0;
-    const result: unknown = await this.repository.query(
+  ): Promise<string[]> {
+    if (writes.length === 0) return [];
+    const rows = (await this.repository.query(
       `UPDATE "mirakl_offer_writes"
           SET "status" = $1, "error" = $2
-        WHERE "id" = ANY($3::uuid[]) AND "status" = 'submitted'`,
+        WHERE "id" = ANY($3::uuid[]) AND "status" = 'submitted'
+        RETURNING "id"`,
       [status, reason === undefined ? null : truncate(reason), writes.map((write) => write.id)]
-    );
-    return affected(result);
+    )) as unknown;
+    return returnedIds(rows);
   }
 
   async latestImportAt(connectionId: string, kind: MiraklOfferWriteKind): Promise<Date | null> {
@@ -267,6 +268,15 @@ function affected(result: unknown): number {
     return result[1];
   }
   return 0;
+}
+
+/** TypeORM answers `UPDATE ... RETURNING` as `[rows, affectedCount]`. */
+function returnedIds(result: unknown): string[] {
+  const rows: unknown = Array.isArray(result) && Array.isArray(result[0]) ? result[0] : result;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((row: unknown) => (row as { id?: unknown } | null)?.id)
+    .filter((id): id is string => typeof id === 'string');
 }
 
 function truncate(reason: string): string {

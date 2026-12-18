@@ -267,10 +267,12 @@ export class MiraklCardCreationPass {
       })),
       importId
     );
-    const settled = await this.deps.writes.settleWrites(
-      arrived.map(({ write }) => write),
-      'applied'
-    );
+    const settled = (
+      await this.deps.writes.settleWrites(
+        arrived.map(({ write }) => write),
+        'applied'
+      )
+    ).length;
     this.logger.log(
       `${arrived.length} ${this.deps.brand} card(s) arrived in the catalogue; offers sent as import ${importId} [connectionId=${this.deps.connectionId}]`
     );
@@ -388,9 +390,9 @@ export class MiraklCardCreationPass {
 
   /** Fails sent cards and drops their offer mappings; returns how many failed. */
   private async failCards(writes: readonly MiraklOfferWrite[], reason: string): Promise<number> {
-    const failed = await this.deps.writes.settleWrites(writes, 'failed', reason);
-    await this.dropOfferMappings(writes);
-    return failed;
+    const failedIds = new Set(await this.deps.writes.settleWrites(writes, 'failed', reason));
+    await this.dropOfferMappings(writes.filter((write) => failedIds.has(write.id)));
+    return failedIds.size;
   }
 
   /**

@@ -4,8 +4,11 @@
  * @module libs/integrations/mirakl/src/domain/policies
  */
 import {
+  accumulateMiraklStockDelta,
   computeMiraklStockTarget,
+  encodeMiraklStockQueueValue,
   readMiraklOfferQuantity,
+  readMiraklStockQueueValue,
   resolveMiraklCurrentStock,
 } from '../mirakl-master-stock.policy';
 
@@ -14,9 +17,18 @@ describe('resolveMiraklCurrentStock', () => {
     expect(resolveMiraklCurrentStock(10, null)).toBe(10);
   });
 
-  it('should read a queued or sent target that Mirakl has not settled yet', () => {
+  it('should add the delta still waiting to be sent to the fresh OF21 number', () => {
+    const pending = { status: 'pending' as const, value: encodeMiraklStockQueueValue(9, -1) };
+    expect(resolveMiraklCurrentStock(7, pending)).toBe(6);
+  });
+
+  it('should read OF21 for a sent write, which must not freeze later adjustments', () => {
+    const submitted = { status: 'submitted' as const, value: encodeMiraklStockQueueValue(6, -4) };
+    expect(resolveMiraklCurrentStock(10, submitted)).toBe(10);
+  });
+
+  it('should read a queued absolute target from before deltas were kept', () => {
     expect(resolveMiraklCurrentStock(10, { status: 'pending', value: '7' })).toBe(7);
-    expect(resolveMiraklCurrentStock(10, { status: 'submitted', value: '6' })).toBe(6);
   });
 
   it('should read OF21 once the write is settled, either way', () => {
@@ -26,6 +38,42 @@ describe('resolveMiraklCurrentStock', () => {
 
   it('should read OF21 when the queued value is not a quantity', () => {
     expect(resolveMiraklCurrentStock(9, { status: 'pending', value: 'abc' })).toBe(9);
+  });
+});
+
+describe('accumulateMiraklStockDelta', () => {
+  it('should start from the new delta when nothing is waiting', () => {
+    expect(accumulateMiraklStockDelta(10, null, -1)).toBe(-1);
+    expect(
+      accumulateMiraklStockDelta(10, { status: 'submitted', value: encodeMiraklStockQueueValue(8, -2) }, -1)
+    ).toBe(-1);
+  });
+
+  it('should sum the deltas not yet sent', () => {
+    const pending = { status: 'pending' as const, value: encodeMiraklStockQueueValue(9, -1) };
+    expect(accumulateMiraklStockDelta(8, pending, -1)).toBe(-2);
+  });
+
+  it('should turn a queued absolute target into the delta it implies against the fresh number', () => {
+    expect(accumulateMiraklStockDelta(10, { status: 'pending', value: '7' }, 2)).toBe(-1);
+  });
+});
+
+describe('mirakl stock queue value', () => {
+  it('should round-trip the target and the delta', () => {
+    expect(readMiraklStockQueueValue(encodeMiraklStockQueueValue(6, -4))).toEqual({
+      target: 6,
+      delta: -4,
+    });
+  });
+
+  it('should read a plain quantity as a target with no delta', () => {
+    expect(readMiraklStockQueueValue('7')).toEqual({ target: 7, delta: null });
+  });
+
+  it('should read nonsense as nothing', () => {
+    expect(readMiraklStockQueueValue('abc')).toBeNull();
+    expect(readMiraklStockQueueValue('{"target":-1,"delta":1}')).toBeNull();
   });
 });
 

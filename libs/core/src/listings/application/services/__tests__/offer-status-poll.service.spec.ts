@@ -559,6 +559,24 @@ describe('OfferStatusPollService', () => {
       expect(delayMs).toBeLessThanOrEqual(OFFER_POLL_REVIEW_DELAY_SECONDS * 1000 + 500);
     });
 
+    it('should carry the review budget to later polls when the review starts before the normal budget ends', async () => {
+      integrations.getCapabilityAdapter.mockResolvedValue(underReview());
+
+      await service.pollOnce(pollInput(2));
+
+      const [input] = syncJobs.schedule.mock.calls[0];
+      expect(input.payload).toMatchObject({ pollAttempt: 13 });
+      syncJobs.schedule.mockClear();
+      integrations.getCapabilityAdapter.mockResolvedValue(
+        statusReader({ publicationStatus: 'activating', validationErrors: [] })
+      );
+
+      await service.pollOnce(pollInput(4));
+
+      expect(records.updateStatus).not.toHaveBeenCalled();
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+    });
+
     it('should time the create out once the review budget is spent', async () => {
       integrations.getCapabilityAdapter.mockResolvedValue(underReview());
 
