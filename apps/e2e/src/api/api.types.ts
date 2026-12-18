@@ -321,17 +321,6 @@ export interface OrderSyncStatus {
 
 export interface OrderRecord {
   internalOrderId: string;
-  /**
-   * Why OpenLinker did NOT route this order to the pack bench while the OMS
-   * is on (#3455/#3487/#3488): `own-shop-order`, `shipped-by-other-system`,
-   * `mirrored-before-routing`, `source-fulfilled`. Not a hold.
-   */
-  fulfillmentRoutingSkipReason?: string | null;
-  /** Why routing is HOLDING the order in OpenLinker (#3485), e.g. `routing-refused`. */
-  fulfillmentBlockReason?: string | null;
-  fulfillmentBlockDetail?: string | null;
-  /** The order's live work objects (#3482); absent when it has none. */
-  handledInOpenLinker?: { stage: string; workCount: number; assignment: string; assignedToUserId: string | null };
   /** The durable cancellation marker; `null` while the order stands. */
   cancelledAt?: string | null;
   customerId: string | null;
