@@ -19,7 +19,7 @@ describe('deriveMiraklCatalogCode', () => {
   it('should cut the SKU to the operator limit and keep a short one as it is', () => {
     const sku = 'OL-e4b98e91340a44edb4892905db8810b1';
 
-    expect(deriveMiraklCatalogCode(sku, 26)).toBe('OL-e4b98e91340a44edb48929');
+    expect(deriveMiraklCatalogCode(sku, 26)).toBe('OL-e4b98e91340a44edb489290');
     expect(deriveMiraklCatalogCode(sku, 26)).toHaveLength(26);
     expect(deriveMiraklCatalogCode('OL-1', 26)).toBe('OL-1');
   });

@@ -128,6 +128,7 @@ describe('MiraklImportTracker', () => {
         state: 'awaiting-operator',
         rawStatus: 'SENT',
         hasErrorReport: false,
+        hasTransformationErrorReport: false,
         linesInError: 0,
         linesInSuccess: 1,
         linesRead: 1,

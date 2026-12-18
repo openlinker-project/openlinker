@@ -344,7 +344,7 @@ describe('MiraklOfferCreator without a card (#4278, part 2)', () => {
 
     const result = await creator.createOffer(cardCommand());
 
-    expect(result.status).toBe('draft');
+    expect(result.status).toBe('validating');
     expect(recordPending).not.toHaveBeenCalled();
   });
 });

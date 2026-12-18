@@ -79,6 +79,8 @@ describe('createMiraklPlugin (Empik)', () => {
         'CategoryBrowser',
         'EanCategoryMatcher',
       ],
+      publicConfigKeys: ['refundsThroughMarketplace'],
+      orderSyncStartModes: [],
       displayName: 'Empik Marketplace',
       version: '0.1.0',
       isDefault: true,
