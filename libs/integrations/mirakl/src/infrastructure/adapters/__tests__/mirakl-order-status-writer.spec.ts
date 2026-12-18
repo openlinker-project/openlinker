@@ -43,6 +43,26 @@ describe('MiraklOrderStatusWriter dispatched', () => {
     ]);
   });
 
+  it('should resolve the real carrier behind a multi-carrier broker, not the broker name', async () => {
+    const { writer, put } = setup(buildMiraklOrder({ order_state: 'SHIPPING' }));
+
+    const result = await writer.write({
+      type: 'dispatched',
+      externalOrderId: '1001-A',
+      trackingNumber: '6200000000001',
+      carrier: { platformType: 'furgonetka', carrier: 'inpost' },
+    });
+
+    expect(result).toEqual({ outcome: 'applied' });
+    expect(put.mock.calls).toEqual([
+      [
+        '/api/orders/1001-A/tracking',
+        { carrier_code: 'paczkomatyinpost', tracking_number: '6200000000001' },
+      ],
+      ['/api/orders/1001-A/ship'],
+    ]);
+  });
+
   it('should ship without tracking when no number is known', async () => {
     const { writer, put } = setup(buildMiraklOrder({ order_state: 'SHIPPING' }));
 

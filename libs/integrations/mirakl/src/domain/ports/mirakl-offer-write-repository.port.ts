@@ -52,6 +52,15 @@ export interface MiraklOfferWriteRepositoryPort {
   /** Fail writes the operator refused to import at all, each at the version read. */
   failPending(writes: readonly MiraklOfferWrite[], reason: string): Promise<number>;
 
+  /**
+   * Same transition as {@link failPending}, returning the ids of the rows
+   * this call actually failed rather than a count. A caller that reacts to
+   * the failure (dropping an offer mapping, say) must act on exactly those
+   * rows: one replaced in between, or already settled by a concurrent pass,
+   * stays untouched here and must not be treated as failed.
+   */
+  failPendingReturningIds(writes: readonly MiraklOfferWrite[], reason: string): Promise<string[]>;
+
   /** Submitted writes of one kind, oldest first (the card pass, #4278). */
   findSubmitted(
     connectionId: string,

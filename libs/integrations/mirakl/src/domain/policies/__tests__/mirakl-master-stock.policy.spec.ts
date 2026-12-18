@@ -22,9 +22,9 @@ describe('resolveMiraklCurrentStock', () => {
     expect(resolveMiraklCurrentStock(7, pending)).toBe(6);
   });
 
-  it('should read OF21 for a sent write, which must not freeze later adjustments', () => {
+  it('should keep overlaying the queued target for a sent write not yet settled', () => {
     const submitted = { status: 'submitted' as const, value: encodeMiraklStockQueueValue(6, -4) };
-    expect(resolveMiraklCurrentStock(10, submitted)).toBe(10);
+    expect(resolveMiraklCurrentStock(10, submitted)).toBe(6);
   });
 
   it('should read a queued absolute target from before deltas were kept', () => {
@@ -44,14 +44,16 @@ describe('resolveMiraklCurrentStock', () => {
 describe('accumulateMiraklStockDelta', () => {
   it('should start from the new delta when nothing is waiting', () => {
     expect(accumulateMiraklStockDelta(10, null, -1)).toBe(-1);
-    expect(
-      accumulateMiraklStockDelta(10, { status: 'submitted', value: encodeMiraklStockQueueValue(8, -2) }, -1)
-    ).toBe(-1);
   });
 
   it('should sum the deltas not yet sent', () => {
     const pending = { status: 'pending' as const, value: encodeMiraklStockQueueValue(9, -1) };
     expect(accumulateMiraklStockDelta(8, pending, -1)).toBe(-2);
+  });
+
+  it('should also sum a sent write not yet settled, not just a pending one', () => {
+    const submitted = { status: 'submitted' as const, value: encodeMiraklStockQueueValue(8, -2) };
+    expect(accumulateMiraklStockDelta(10, submitted, -1)).toBe(-3);
   });
 
   it('should turn a queued absolute target into the delta it implies against the fresh number', () => {

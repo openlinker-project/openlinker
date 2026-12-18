@@ -18,23 +18,38 @@
  * 2. answers a repeated idempotency key from the cache as `deduplicated`
  *    (seven days, the WooCommerce / PrestaShop #2368 shape);
  * 3. reads OF21 fresh and adds the delta still waiting to be sent for the
- *    offer (`mirakl-master-stock.policy.ts`); a sent row does not count;
+ *    offer (`mirakl-master-stock.policy.ts`); a write not yet SETTLED
+ *    (pending, or sent with no confirmed outcome yet) still counts;
  * 4. queues the target and the accumulated delta in `mirakl_offer_writes`.
  *
- * The reconciler recomputes the quantity from a fresh OF21 read plus that
- * delta when it builds the STO01 file, so a sale Empik made meanwhile is kept.
+ * ## Sending: frozen under the same lock, so nothing double-decrements
+ *
+ * `reconcilePendingQuantityAcks` (the scheduled offer-writes pass, #4277)
+ * resolves each queued stock line through `resolveStockLine`, under the SAME
+ * per-offer lock `adjustInventory` takes, held from the OF21 re-read through
+ * the reconciler's `markSubmitted`/`failPending` for that line. Before the
+ * line is sent it is FROZEN: its delta is resolved against a fresh OF21 read
+ * and recorded back as a plain absolute quantity (no delta), so:
+ *
+ * - resending it (no `import_id`, or a timeout after the file crossed the
+ *   wire) sends the SAME number again - idempotent, never a second decrement;
+ * - a concurrent `adjustInventory` call for the same offer blocks on the lock
+ *   until this line is settled, so it can never merge a new delta into a row
+ *   that is already on its way to Mirakl, which is what let an
+ *   already-dispatched delta be re-applied a second time once Mirakl caught
+ *   up with it.
+ *
+ * A lock already held by a running change skips that line for this pass; it
+ * is retried, unchanged, on the next one.
  *
  * A failure in steps 1-3 (no mapping, lock busy or down, OF21 unreadable) has
  * queued nothing and throws `MiraklStockChangeNotSupportedException`, the
  * shape core reads as a refusal or a safe retry rather than an unknown
  * outcome. A failure of the queue write itself stays unknown.
  *
- * The queue is the #4277 one: `reconcilePendingQuantityAcks` (the scheduled
- * offer-writes pass) sends every queued line as one STO01 file and settles it
- * from the import report, so a refused line is recorded with Mirakl's reason.
- * The adjustment therefore returns before Mirakl has the number, with
- * `appliedAt: null`: the same "accepted, confirmed later" contract Allegro's
- * quantity writes have (#2621).
+ * The adjustment returns before Mirakl has the number, with `appliedAt: null`:
+ * the same "accepted, confirmed later" contract Allegro's quantity writes
+ * have (#2621).
  *
  * Known gaps, stated rather than hidden:
  * - a sale made on the marketplace between the OF21 read and Mirakl applying
@@ -45,8 +60,8 @@
  *   queue row with Mirakl's reason and logged by the reconciler; no order is
  *   marked for it (the Allegro #2621 contract has the same shape).
  *
- * Reads overlay the queued target too, so a master sync running before the
- * file is applied does not mirror the old number back.
+ * Reads overlay a write not yet settled too, so a master sync running before
+ * the file is applied does not mirror the old number back.
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters/catalog-master
  * @implements {InventoryMasterPort}
@@ -84,7 +99,10 @@ import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface'
 import type { IMiraklImportTracker } from '../../imports/mirakl-import-tracker.interface';
 import type { MiraklQueuedStock } from '../../../domain/policies/mirakl-master-stock.policy';
 import type { MiraklOfferWrite } from '../../../domain/entities/mirakl-offer-write.entity';
-import { MiraklOfferWriteReconciler } from '../mirakl-offer-write-reconciler';
+import {
+  MiraklOfferWriteReconciler,
+  type MiraklResolvedStockWrite,
+} from '../mirakl-offer-write-reconciler';
 import type { MiraklMasterIdentity } from './mirakl-master-identity';
 import type { MiraklOfferReader } from './mirakl-offer-reader';
 
@@ -94,6 +112,12 @@ const IDEMPOTENCY_TTL_SEC = 7 * 24 * 60 * 60;
 const LOCK_TTL_MS = 30_000;
 const LOCK_WAIT_MS = 10_000;
 const LOCK_POLL_MS = 250;
+/**
+ * The reconciler holds this lock from the OF21 re-read through the shared
+ * file's `postFile` and `markSubmitted`/`failPending` for this one line, so it
+ * needs more headroom than the adjustment's own short critical section.
+ */
+const RECONCILE_LOCK_TTL_MS = 120_000;
 
 /** What the stock master is built from. */
 export interface MiraklInventoryMasterSettings {
@@ -190,23 +214,79 @@ export class MiraklInventoryMasterAdapter
   }
 
   /**
-   * The quantity of a queued stock line, from a fresh OF21 read plus the delta
-   * still waiting; `null` leaves the line pending (offer or read unavailable).
+   * Resolves one queued stock line under the offer's per-offer lock, held
+   * until the caller (the reconciler) settles it. A line already busy with a
+   * running `adjustInventory` call is skipped for this pass (`null`) rather
+   * than waited for, and retried, unchanged, next time.
    */
-  private async resolveStockLine(write: MiraklOfferWrite): Promise<string | null> {
+  private async resolveStockLine(
+    write: MiraklOfferWrite
+  ): Promise<MiraklResolvedStockWrite | null> {
+    const { lock } = this.settings;
+    if (!lock) {
+      const resolved = await this.freezeStockLine(write);
+      return resolved && { ...resolved, release: (): Promise<void> => Promise.resolve() };
+    }
+    const key = this.stockLockKey(write.offerSku);
+    const token = await lock.acquire(key, RECONCILE_LOCK_TTL_MS).catch((error: unknown) => {
+      this.logger.warn(
+        `Could not take the stock lock for offer ${write.offerSku}; its line stays pending: ` +
+          `${error instanceof Error ? error.message : String(error)} [connectionId=${this.connectionId}]`
+      );
+      return null;
+    });
+    if (token === null) {
+      return null;
+    }
+    let released = false;
+    const release = async (): Promise<void> => {
+      if (released) {
+        return;
+      }
+      released = true;
+      await lock.release(key, token).catch((error: unknown) => {
+        this.logger.warn(
+          `Could not release stock lock for offer ${write.offerSku}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      });
+    };
+    const resolved = await this.freezeStockLine(write);
+    if (!resolved) {
+      await release();
+      return null;
+    }
+    return { ...resolved, release };
+  }
+
+  /**
+   * The value of one queued stock line, fresh off OF21 when it still carries
+   * a delta. That value is FROZEN back into the queue as a plain absolute
+   * quantity before it is returned, so a resend after a lost acknowledgement
+   * sends the SAME number rather than re-adding its delta a second time once
+   * Mirakl has caught up with the first send. `null` leaves the line pending
+   * (offer or read unavailable).
+   */
+  private async freezeStockLine(
+    write: MiraklOfferWrite
+  ): Promise<{ write: MiraklOfferWrite; value: string } | null> {
     const queued = readMiraklStockQueueValue(write.value);
     if (!queued) {
       return null;
     }
     if (queued.delta === null) {
-      return write.value;
+      return { write, value: write.value };
     }
     try {
       const offer = await this.settings.reader.readBySku(write.offerSku, { fresh: true });
       if (!offer) {
         return null;
       }
-      return formatMiraklQuantity(readMiraklOfferQuantity(offer.quantity) + queued.delta);
+      const value = formatMiraklQuantity(readMiraklOfferQuantity(offer.quantity) + queued.delta);
+      await this.store().recordPending(this.connectionId, 'stock', [
+        { offerSku: write.offerSku, value },
+      ]);
+      const frozen = await this.store().findLatest(this.connectionId, 'stock', write.offerSku);
+      return frozen ? { write: frozen, value } : null;
     } catch (error) {
       this.logger.warn(
         `Could not read OF21 for offer ${write.offerSku}; its stock line stays pending: ` +
@@ -242,7 +322,16 @@ export class MiraklInventoryMasterAdapter
       { offerSku: sku, value: encodeMiraklStockQueueValue(target, plan.delta) },
     ]);
     if (idempotency === 'honoured') {
-      await this.rememberAppliedKey(adjustment.idempotencyKey);
+      // The queue write already succeeded; a cache blip here must not turn a
+      // real change into a falsely reported `in_doubt` outcome - a repeat
+      // under the same key would just queue the (harmless, re-accumulated)
+      // delta again rather than being recognised as a duplicate.
+      await this.rememberAppliedKey(adjustment.idempotencyKey).catch((error: unknown) => {
+        this.logger.warn(
+          `Could not remember the applied key for offer ${sku}: ` +
+            `${error instanceof Error ? error.message : String(error)} [connectionId=${this.connectionId}]`
+        );
+      });
     }
     this.logger.log(
       `Queued ${this.settings.brand} stock ${target} for offer ${sku} ` +
@@ -355,12 +444,17 @@ export class MiraklInventoryMasterAdapter
     return this.settings.writes;
   }
 
+  /** Shared with the reconciler's per-line lock, so the two serialise against each other. */
+  private stockLockKey(sku: string): string {
+    return `mirakl:master-stock:${this.connectionId}:${sku}`;
+  }
+
   private async withLock<T>(sku: string, work: () => Promise<T>): Promise<T> {
     const { lock } = this.settings;
     if (!lock) {
       return work();
     }
-    const key = `mirakl:master-stock:${this.connectionId}:${sku}`;
+    const key = this.stockLockKey(sku);
     const deadline = this.now().getTime() + LOCK_WAIT_MS;
     const token = await this.beforeQueue(`offer ${sku}`, async () => {
       let acquired = await lock.acquire(key, LOCK_TTL_MS);

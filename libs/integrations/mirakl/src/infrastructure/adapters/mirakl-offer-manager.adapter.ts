@@ -64,6 +64,7 @@ import {
   type UpdateOfferQuantitiesBatchResult,
   type UpdateOfferQuantityCommand,
 } from '@openlinker/core/listings';
+import type { MiraklOfferWrite } from '../../domain/entities/mirakl-offer-write.entity';
 import { MiraklConfigException } from '../../domain/exceptions/mirakl-config.exception';
 import { MiraklUnsupportedFieldException } from '../../domain/exceptions/mirakl-unsupported-field.exception';
 import { mapMiraklInactivityReasons } from '../../domain/policies/mirakl-inactivity-reason.policy';
@@ -294,9 +295,7 @@ export class MiraklOfferManagerAdapter
     });
     const offer = (data?.offers ?? []).find((candidate) => candidate.shop_sku === externalOfferId);
     if (!offer) {
-      const pending =
-        (await this.statusOfCreateImport(externalOfferId)) ??
-        (await this.statusOfCardRequest(externalOfferId));
+      const pending = await this.statusOfPendingCreation(externalOfferId);
       if (pending) {
         return pending;
       }
@@ -319,14 +318,43 @@ export class MiraklOfferManagerAdapter
   }
 
   /**
+   * An offer missing from OF21 is awaiting either its own create import (an
+   * `offer` write) or a product card OpenLinker is creating for it (a `card`
+   * write, #4278 part 2) — both keyed by the same shop SKU. A variant relisted
+   * within the retention window may still carry an older `offer` row (a
+   * previous create, applied or failed) next to a fresh `card` row, so the
+   * NEWER of the two decides: an old `offer` row must never shadow a card
+   * request that superseded it.
+   */
+  private async statusOfPendingCreation(offerSku: string): Promise<OfferStatusReadResult | null> {
+    if (!this.writes) {
+      return null;
+    }
+    const [offerWrite, cardWrite] = await Promise.all([
+      this.writes.findLatest(this.connectionId, 'offer', offerSku),
+      this.writes.findLatest(this.connectionId, 'card', offerSku),
+    ]);
+    if (
+      cardWrite &&
+      (!offerWrite || cardWrite.createdAt.getTime() >= offerWrite.createdAt.getTime())
+    ) {
+      return this.statusOfCardRequest(cardWrite);
+    }
+    if (offerWrite) {
+      return this.statusOfCreateImport(offerWrite, offerSku);
+    }
+    return null;
+  }
+
+  /**
    * An offer whose card OpenLinker is creating (#4278): `activating` and
    * awaiting the marketplace's review while the card is queued or reviewed
    * (so the creation poller waits instead of timing out), refused with
-   * Mirakl's reason when the card was refused.
+   * Mirakl's reason when the card was refused. `null` once the card became an
+   * offer (`'applied'`): its own `offer` write decides from there.
    */
-  private async statusOfCardRequest(offerSku: string): Promise<OfferStatusReadResult | null> {
-    const card = await this.writes?.findLatest(this.connectionId, 'card', offerSku);
-    if (!card || card.status === 'applied') {
+  private statusOfCardRequest(card: MiraklOfferWrite): OfferStatusReadResult | null {
+    if (card.status === 'applied') {
       return null;
     }
     if (card.status === 'failed') {
@@ -338,12 +366,16 @@ export class MiraklOfferManagerAdapter
   /**
    * An offer OpenLinker just created is not in OF21 until its OF24 import has
    * run. While it runs the offer reads `activating`; if the import refused the
-   * offer, `inactive` with the import's reason. `null` when OpenLinker did not
-   * create it, which leaves the not-found answer to the caller.
+   * offer, `inactive` with the import's reason. `null` once the import
+   * applied (`'applied'`): OpenLinker's create succeeded and the offer later
+   * disappeared from OF21, so it reads not found rather than a stale
+   * `activating` for up to the dedup-key's retention window.
    */
-  private async statusOfCreateImport(offerSku: string): Promise<OfferStatusReadResult | null> {
-    const created = await this.writes?.findLatest(this.connectionId, 'offer', offerSku);
-    if (!created?.importId) {
+  private async statusOfCreateImport(
+    created: MiraklOfferWrite,
+    offerSku: string
+  ): Promise<OfferStatusReadResult | null> {
+    if (!created.importId || created.status === 'applied') {
       return null;
     }
     if (created.status === 'failed') {

@@ -13,9 +13,15 @@
  * A queued stock row keeps the DELTA not yet sent beside the target computed
  * from it. "Current" is the fresh OF21 number plus that delta: a sale made on
  * the marketplace since the last OF21 read is only visible there, so the
- * target is never built on the previous target. A sent row does not count:
- * once it is on its way OF21 is the number to read. The reconciler recomputes
- * the quantity from a fresh OF21 read when it builds the file.
+ * target is never built on the previous target. A row counts until it is
+ * SETTLED (`applied`/`failed`) - not merely `pending` - because `submitted`
+ * only means a file is in flight to Mirakl, with no confirmed outcome yet;
+ * reading fresh OF21 as authoritative before then would make the reconciler
+ * (`MiraklOfferWriteReconciler`/`MiraklInventoryMasterAdapter.resolveStockLine`)
+ * re-add a delta already on its way once OF21 catches up, double-applying it.
+ * The reconciler FREEZES a row to its resolved absolute quantity (`delta:
+ * null`) right before sending it, under the offer's lock, so the frozen
+ * target - not a stale delta - is what a later read or adjustment sees.
  *
  * @module libs/integrations/mirakl/src/domain/policies
  */
@@ -71,7 +77,7 @@ export function accumulateMiraklStockDelta(
 }
 
 function pendingMiraklStockDelta(observed: number, queued: MiraklQueuedStock | null): number {
-  if (!queued || queued.status !== 'pending') {
+  if (!queued || (queued.status !== 'pending' && queued.status !== 'submitted')) {
     return 0;
   }
   const value = readMiraklStockQueueValue(queued.value);

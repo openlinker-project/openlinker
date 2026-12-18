@@ -168,7 +168,16 @@ export class MiraklCardCreationPass {
       this.deps.codes.catalogCode,
     ]);
     if (lines.length === 0) {
-      return { settled: 0, open: writes };
+      // Mirakl said lines failed but gave no error report to read them from:
+      // fail every card of the import rather than leaving them open for up to
+      // the 48-hour review budget (MiraklOfferWriteReconciler.settleOne does
+      // the same for stock, price and offer imports).
+      const reason = 'Mirakl reported failed lines without naming them';
+      this.logger.warn(
+        `${this.deps.brand} reported failed lines for product import ${importId} with no error ` +
+          `report; failing its ${writes.length} card(s) [connectionId=${this.deps.connectionId}]`
+      );
+      return { settled: await this.failCards(writes, reason), open: [] };
     }
     if (lines.some((line) => !line.sku)) {
       const reason = lines[0].reason;
@@ -288,11 +297,15 @@ export class MiraklCardCreationPass {
       this.deps.writes.findLatest(this.deps.connectionId, 'stock', card.offerSku),
       this.deps.writes.findLatest(this.deps.connectionId, 'price', card.offerSku),
     ]);
+    // `updatedAt`, not `createdAt`: `recordPending` upserts a pending stock or
+    // price row in place, so a value recorded after the card was queued but
+    // replacing a row created before it would otherwise be missed.
     const isNewer = (write: MiraklOfferWrite | null): write is MiraklOfferWrite =>
-      write !== null && write.createdAt.getTime() >= card.createdAt.getTime();
+      write !== null && write.updatedAt.getTime() >= card.createdAt.getTime();
     return {
       ...offer,
-      ...(isNewer(stock) && { quantity: Number(stock.value) }),
+      ...(isNewer(stock) &&
+        Number.isFinite(Number(stock.value)) && { quantity: Number(stock.value) }),
       ...(isNewer(price) && { price: price.value }),
     };
   }
@@ -306,8 +319,7 @@ export class MiraklCardCreationPass {
     );
     const expired = found.filter((write) => this.isPastReview(write));
     if (expired.length > 0) {
-      await this.deps.writes.failPending(expired, this.giveUpReason());
-      await this.dropOfferMappings(expired);
+      await this.failPendingAndDropMappings(expired, this.giveUpReason());
     }
     const queued = found.filter((write) => !this.isPastReview(write));
     if (queued.length === 0) {
@@ -326,8 +338,7 @@ export class MiraklCardCreationPass {
       );
     const unreadable = queued.filter((write) => readRequest(write) === null);
     if (unreadable.length > 0) {
-      await this.deps.writes.failPending(unreadable, 'The queued card could not be read');
-      await this.dropOfferMappings(unreadable);
+      await this.failPendingAndDropMappings(unreadable, 'The queued card could not be read');
     }
     if (readable.length === 0) {
       return 0;
@@ -358,11 +369,10 @@ export class MiraklCardCreationPass {
     } catch (error) {
       if (error instanceof MiraklApiException && isDefiniteRefusal(error)) {
         const reason = `${this.deps.brand} refused the card file: ${describeMiraklFailure(error.statusCode, error.miraklCode)}`;
-        await this.deps.writes.failPending(
+        await this.failPendingAndDropMappings(
           readable.map(({ write }) => write),
           reason
         );
-        await this.dropOfferMappings(readable.map(({ write }) => write));
         this.logger.warn(`${reason} [connectionId=${this.deps.connectionId}]`);
         return 0;
       }
@@ -393,6 +403,20 @@ export class MiraklCardCreationPass {
     const failedIds = new Set(await this.deps.writes.settleWrites(writes, 'failed', reason));
     await this.dropOfferMappings(writes.filter((write) => failedIds.has(write.id)));
     return failedIds.size;
+  }
+
+  /**
+   * Fails pending (never-sent) cards and drops the offer mapping of exactly
+   * the rows this call failed. A write replaced or already settled by a
+   * concurrent pass is left as it is by the conditional UPDATE underneath;
+   * dropping its mapping too would strand a live card's offer mapping.
+   */
+  private async failPendingAndDropMappings(
+    writes: readonly MiraklOfferWrite[],
+    reason: string
+  ): Promise<void> {
+    const failedIds = new Set(await this.deps.writes.failPendingReturningIds(writes, reason));
+    await this.dropOfferMappings(writes.filter((write) => failedIds.has(write.id)));
   }
 
   /**

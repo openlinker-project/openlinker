@@ -18,6 +18,12 @@ describe('resolveMiraklCarrierCode', () => {
     );
   });
 
+  it('should match a lowercase packstation shipping type too', () => {
+    expect(
+      resolveMiraklCarrierCode({ platformType: 'inpost', shippingTypeCode: 'packstation_pod' })
+    ).toBe('paczkomatyinpost');
+  });
+
   it('should use the built-in table for a known carrier', () => {
     expect(resolveMiraklCarrierCode({ platformType: 'DPD' })).toBe('dpd');
   });

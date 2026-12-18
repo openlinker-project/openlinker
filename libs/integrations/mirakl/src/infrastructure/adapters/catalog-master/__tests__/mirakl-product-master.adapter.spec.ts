@@ -46,7 +46,7 @@ describe('MiraklProductMasterAdapter', () => {
 
     const product = await adapter.getProduct('ol_product_A');
 
-    expect(http.get).toHaveBeenCalledWith('/api/offers', { queryParams: { sku: 'A' } });
+    expect(http.get).toHaveBeenCalledWith('/api/offers', { queryParams: { sku: 'A', max: 100 } });
     expect(product).toMatchObject({ id: 'ol_product_A', name: 'Alpha', sku: 'A', price: 10 });
   });
 

@@ -237,7 +237,14 @@ export class MiraklCatalog {
     return lists;
   }
 
-  /** One VL11 list, or `undefined` when it cannot be read or is too long to send. */
+  /**
+   * One VL11 list, or `undefined` when it cannot be read or is too long to
+   * send - the wizard picker degrades to free text either way. A card create
+   * asks for an attribute's list uncapped (`capped = false`) to translate the
+   * operator's typed label into Mirakl's code, so there a failed read is not
+   * "offer it as free text", it is a card that must not go out carrying a raw
+   * label where Mirakl expects a code; the caller is left to fail the create.
+   */
   private async readValueList(code: string, capped = true): Promise<MiraklValueList | undefined> {
     try {
       const { data } = await this.httpClient.get<{ values_lists?: readonly MiraklValueList[] }>(
@@ -254,6 +261,9 @@ export class MiraklCatalog {
       }
       return list;
     } catch (error) {
+      if (!capped) {
+        throw error;
+      }
       // The attribute is then offered as free text rather than lost. A list
       // past the client's response cap lands here too.
       this.logger.warn(

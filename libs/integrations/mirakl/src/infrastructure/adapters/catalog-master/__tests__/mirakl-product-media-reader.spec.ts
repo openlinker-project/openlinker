@@ -3,6 +3,7 @@
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters/catalog-master
  */
+import { MiraklNetworkException } from '../../../../domain/exceptions/mirakl-network.exception';
 import type { IMiraklHttpClient } from '../../../http/mirakl-http-client.interface';
 import type { MiraklRequestOptions } from '../../../http/mirakl-http-client.types';
 import {
@@ -62,4 +63,18 @@ describe('MiraklProductMediaReader', () => {
     expect((await reader.imagesFor([])).size).toBe(0);
     expect(get).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['an empty object', {}],
+    ['a null body', null],
+    ['a null products field', { products: null }],
+  ])(
+    'should raise a retryable error instead of wiping known pictures when the response is %s (#4284 review)',
+    async (_label, data) => {
+      const get = jest.fn(() => Promise.resolve({ status: 200, data }));
+      const reader = new MiraklProductMediaReader({ get } as unknown as IMiraklHttpClient);
+
+      await expect(reader.imagesFor(['S1'])).rejects.toBeInstanceOf(MiraklNetworkException);
+    }
+  );
 });

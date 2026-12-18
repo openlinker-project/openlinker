@@ -22,12 +22,16 @@
  * time after the feed (one `marketplace.return.sync` job per item), so a feed
  * of N returns would otherwise cost N more RT11 calls within seconds. The feed
  * therefore keeps every return it read in the host cache for
- * {@link FEED_CACHE_TTL_SECONDS}, and `getReturn` answers from it, calling
- * RT11 only for a return the feed did not just read (the status sync's
- * re-reads, a manual re-sync). The feed's copy is as fresh as RT11 itself at
- * that moment, so nothing is lost. The status sync re-reads a small page per
- * pass (see the scheduler tasks), and the client honours `Retry-After` if
- * Mirakl answers 429 anyway. Without a cache every read calls RT11, as before.
+ * {@link FEED_CACHE_TTL_SECONDS}, and `getReturn` answers from it once:
+ * reading a matching entry CONSUMES it (deleted on the way out), so only the
+ * one `marketplace.return.sync` job the feed itself triggers is served from
+ * cache, and everything after it — the status sync's re-reads, a manual
+ * re-sync — calls RT11 live rather than a snapshot that may be stale by then.
+ * The feed's copy is as fresh as RT11 itself at that moment, so nothing is
+ * lost by serving that one read from it. The status sync re-reads a small
+ * page per pass (see the scheduler tasks), and the client honours
+ * `Retry-After` if Mirakl answers 429 anyway. Without a cache every read
+ * calls RT11, as before.
  * - **Terminal states** (`CLOSED`, `REFUSED`, `CANCELED`) are declared so the
  *   status sync stops re-reading them.
  *
@@ -82,7 +86,11 @@ export class MiraklReturnSource {
     let window = computeFeedWindow(input.fromCursor, this.now());
     let page = await this.readWindow(window, maxPages);
     for (let halvings = 0; page.truncated && halvings < MAX_WINDOW_HALVINGS; halvings++) {
-      window = halveFeedWindow(window);
+      const shorter = halveFeedWindow(window, input.fromCursor);
+      if (shorter.to.getTime() === window.to.getTime()) {
+        break;
+      }
+      window = shorter;
       page = await this.readWindow(window, maxPages);
     }
     if (page.truncated) {
@@ -150,9 +158,10 @@ export class MiraklReturnSource {
 
   private async recall(returnId: string): Promise<MiraklReturn | undefined> {
     if (!this.cache) return undefined;
+    let cached: MiraklReturn | undefined;
     try {
-      const cached = await this.cache.get<MiraklReturn>(this.cacheKey(returnId));
-      return cached?.id === returnId ? cached : undefined;
+      const value = await this.cache.get<MiraklReturn>(this.cacheKey(returnId));
+      cached = value?.id === returnId ? value : undefined;
     } catch (error) {
       this.logger.warn(
         `Could not read return ${returnId} from the cache (connection: ${this.connectionId}): ` +
@@ -160,6 +169,20 @@ export class MiraklReturnSource {
       );
       return undefined;
     }
+    if (cached) {
+      // Consume the entry: it serves only the one job the feed just
+      // triggered, so every later read (statusSync, a manual re-sync) goes
+      // to RT11 live instead of this snapshot.
+      try {
+        await this.cache.delete(this.cacheKey(returnId));
+      } catch (error) {
+        this.logger.warn(
+          `Could not clear return ${returnId} from the cache after reading it ` +
+            `(connection: ${this.connectionId}): ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+    return cached;
   }
 
   private readWindow(

@@ -5,6 +5,7 @@
  */
 import type { ExecuteRefundCommand } from '@openlinker/core/orders';
 import { InMemoryCacheAdapter } from '@openlinker/shared/cache/testing';
+import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import { MiraklAuthenticationException } from '../../../domain/exceptions/mirakl-authentication.exception';
 import { MiraklRateLimitException } from '../../../domain/exceptions/mirakl-rate-limit.exception';
@@ -267,6 +268,76 @@ describe('MiraklRefundExecutor', () => {
     );
     expect(http.put).not.toHaveBeenCalled();
   });
+
+  describe('cache faults', () => {
+    it('should deny rather than send when the pre-send cache read fails', async () => {
+      const http = fakeHttp();
+      const cache = new InMemoryCacheAdapter();
+      jest.spyOn(cache, 'get').mockRejectedValue(new Error('redis down'));
+
+      const result = await executor(http.client, cache).executeRefund(command());
+
+      expect(result.outcome).toBe('denied');
+      expect(http.put).not.toHaveBeenCalled();
+    });
+
+    it('should deny rather than send when the "sending" mark cannot be written', async () => {
+      const http = fakeHttp();
+      const cache = new InMemoryCacheAdapter();
+      jest.spyOn(cache, 'set').mockRejectedValueOnce(new Error('redis down'));
+
+      const result = await executor(http.client, cache).executeRefund(command());
+
+      expect(result.outcome).toBe('denied');
+      expect(http.put).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a rate limit', new MiraklRateLimitException('slow down')],
+      ['a rejected key', new MiraklAuthenticationException('forbidden', 403)],
+    ])(
+      'should still deny %s when releasing the key fails, not answer in doubt',
+      async (_name, error) => {
+        const http = fakeHttp();
+        http.put.mockRejectedValueOnce(error);
+        const cache = new InMemoryCacheAdapter();
+        jest.spyOn(cache, 'delete').mockRejectedValueOnce(new Error('redis down'));
+
+        const result = await executor(http.client, cache).executeRefund(command());
+
+        expect(result.outcome).toBe('denied');
+      }
+    );
+
+    it('should still deny a 4xx refusal when releasing the key fails', async () => {
+      const http = fakeHttp();
+      http.put.mockRejectedValueOnce(new MiraklApiException('bad', 400, 'INVALID'));
+      const cache = new InMemoryCacheAdapter();
+      jest.spyOn(cache, 'delete').mockRejectedValueOnce(new Error('redis down'));
+
+      const result = await executor(http.client, cache).executeRefund(command());
+
+      expect(result.outcome).toBe('denied');
+    });
+
+    it('should still report the refund accepted when caching the sent result fails', async () => {
+      const http = fakeHttp();
+      const cache = new InMemoryCacheAdapter();
+      let calls = 0;
+      jest.spyOn(cache, 'set').mockImplementation(() => {
+        calls++;
+        // First write is the pre-send "sending" mark; the post-send "sent"
+        // write (second) is the one that fails here.
+        return calls === 1 ? Promise.resolve() : Promise.reject(new Error('redis down'));
+      });
+
+      const result = await executor(http.client, cache).executeRefund(command());
+
+      expect(result.outcome).toBe('accepted');
+      expect(result.providerRefundId).toBe('OR-1');
+      expect(http.put).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('MiraklRefundReader', () => {
@@ -320,6 +391,61 @@ describe('MiraklRefundReader', () => {
     });
 
     expect(refunds).toEqual([]);
+  });
+
+  it('should report the net amount and warn when the order is TAX_EXCLUDED', async () => {
+    const http = fakeHttp({
+      ...ORDER,
+      order_tax_mode: 'TAX_EXCLUDED',
+      order_lines: [
+        {
+          order_line_id: 'L1',
+          refunds: [{ id: 'R-1', amount: 30, shipping_amount: 5, refund_state: 'REFUNDED' }],
+        },
+      ],
+    });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    const refunds = await new MiraklRefundReader(
+      'conn-1',
+      http.client,
+      new InMemoryCacheAdapter()
+    ).listRefunds({ externalOrderId: '1001-A' });
+
+    expect(refunds).toEqual([
+      { externalRefundId: 'R-1', amount: '35.00', currency: 'PLN', occurredAt: null },
+    ]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('TAX_EXCLUDED'));
+    warn.mockRestore();
+  });
+
+  it('should report an unparseable transaction_date as no instant rather than Invalid Date', async () => {
+    const http = fakeHttp({
+      ...ORDER,
+      order_lines: [
+        {
+          order_line_id: 'L1',
+          refunds: [
+            {
+              id: 'R-1',
+              amount: 30,
+              refund_state: 'REFUNDED',
+              transaction_date: 'not-a-date',
+            },
+          ],
+        },
+      ],
+    });
+
+    const refunds = await new MiraklRefundReader(
+      'conn-1',
+      http.client,
+      new InMemoryCacheAdapter()
+    ).listRefunds({ externalOrderId: '1001-A' });
+
+    expect(refunds).toEqual([
+      { externalRefundId: 'R-1', amount: '30.00', currency: 'PLN', occurredAt: null },
+    ]);
   });
 });
 

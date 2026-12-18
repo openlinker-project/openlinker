@@ -48,11 +48,25 @@ describe('MiraklOrderDocumentUploader', () => {
       contentType: 'application/pdf',
       content: INPUT.content,
       fields: {
-        order_documents: JSON.stringify({
-          order_documents: [{ file_name: 'FV-1-2026.pdf', type_code: 'CUSTOMER_INVOICE' }],
-        }),
+        order_documents: {
+          value: JSON.stringify({
+            order_documents: [{ file_name: 'FV-1-2026.pdf', type_code: 'CUSTOMER_INVOICE' }],
+          }),
+          contentType: 'application/json',
+        },
       },
     });
+  });
+
+  it('should append .pdf without truncating a dotted invoice number', async () => {
+    const { uploader, postFile } = setup();
+
+    await uploader.uploadBillingDocument({ ...INPUT, fileName: 'FV.10.2026' });
+
+    expect(postFile).toHaveBeenCalledWith(
+      '/api/orders/1001-A/documents',
+      expect.objectContaining({ fileName: 'FV.10.2026.pdf' })
+    );
   });
 
   it('should answer already-present when an earlier upload landed', async () => {
@@ -64,7 +78,28 @@ describe('MiraklOrderDocumentUploader', () => {
     expect(postFile).not.toHaveBeenCalled();
   });
 
-  it('should reject a file Mirakl reports as an error despite a 200', async () => {
+  it('should reject a file Mirakl reports as an error despite a 200, reading the real OR74 shape', async () => {
+    const { uploader, postFile } = setup();
+    postFile.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        errors_count: 1,
+        order_documents: [
+          {
+            errors: [{ code: 'INVALID_FILE', field: 'file_name', message: 'Not a valid PDF' }],
+            input: { file_name: 'FV-1-2026.pdf', type_code: 'CUSTOMER_INVOICE' },
+          },
+        ],
+      },
+    });
+
+    expect(await uploader.uploadBillingDocument(INPUT)).toEqual({
+      outcome: 'rejected',
+      detail: 'Empik refused invoice FV/1/2026: INVALID_FILE',
+    });
+  });
+
+  it('should fall back to document_errors when order_documents carries no code', async () => {
     const { uploader, postFile } = setup();
     postFile.mockResolvedValueOnce({
       status: 200,

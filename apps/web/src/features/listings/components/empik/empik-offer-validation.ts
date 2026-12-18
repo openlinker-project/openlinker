@@ -2,9 +2,17 @@
  * Empik offer validation
  *
  * Empik's row checks (#4278), declared once for the bulk Review step and the
- * single-offer wizard. A row without an EAN is already blocked by the host's
- * own "no barcode" check, and a row without a card and without a category by
- * the host's category check, so Empik adds only what a NEW product card needs.
+ * single-offer wizard. A row without a card and without a category is blocked
+ * by the host's own category check, so Empik adds only what a NEW product card
+ * needs plus its own hard EAN requirement.
+ *
+ * Empik requires an EAN on EVERY offer, whatever the category outcome is
+ * (`EAN_REQUIRED` at submit). The host's own `no-ean` chip only fires when the
+ * category check ran (no operator category override and no product-tier
+ * category pin, #4273) - when it did not, the host skips straight past the
+ * barcode question, so `empik:missing-ean` is the only thing left to say so
+ * before the submit fails. It is suppressed by the host (`bulk-policy.ts`)
+ * when `no-ean` already fired, so a row never carries both.
  *
  * A card is created when the card lookup ran for this row's barcode and found
  * nothing (`catalogueConsulted`, never on its absence: an EAN typed in the row
@@ -37,9 +45,10 @@ export const EMPIK_NEW_CARD_NOTICE = 'empik:new-card';
 export const EMPIK_CARD_NO_IMAGE_BLOCKER = 'empik:card-no-image';
 export const EMPIK_CARD_MISSING_PARAMETERS_BLOCKER = 'empik:card-missing-parameters';
 export const EMPIK_CARD_NO_DESCRIPTION_BLOCKER = 'empik:card-no-description';
+export const EMPIK_MISSING_EAN_BLOCKER = 'empik:missing-ean';
 
 function copyOf(
-  key: 'newCard' | 'cardNoImage' | 'cardNoDescription' | 'cardMissingParameters',
+  key: 'newCard' | 'cardNoImage' | 'cardNoDescription' | 'cardMissingParameters' | 'missingEan',
 ): OfferBlockerCopy {
   const copy = getMessages('listings').bulkBlockers.empik[key];
   return { title: copy.title, detail: copy.detail };
@@ -56,6 +65,15 @@ function willCreateCard(input: OfferRowValidationInput): boolean {
 
 export const empikOfferValidation: OfferValidationContribution = {
   blockers: [
+    {
+      id: EMPIK_MISSING_EAN_BLOCKER,
+      tone: 'error',
+      field: 'ean',
+      get label(): string {
+        return getMessages('listings').empikOfferValidation.blockers.missingEan;
+      },
+      describe: (): OfferBlockerCopy => copyOf('missingEan'),
+    },
     {
       id: EMPIK_NEW_CARD_NOTICE,
       tone: 'info',
@@ -93,7 +111,14 @@ export const empikOfferValidation: OfferValidationContribution = {
     },
   ],
   validateRow: (input) => {
-    if (!input.barcode?.trim() || !willCreateCard(input)) {
+    if (!input.barcode?.trim()) {
+      // Empik's own hard requirement (#4273): every offer needs an EAN,
+      // whatever the category outcome is - a bundle offer carries none of its
+      // own and is exempt (its components carry theirs). The host suppresses
+      // this when its own `no-ean` chip already covers the same row.
+      return input.bundle ? [] : [EMPIK_MISSING_EAN_BLOCKER];
+    }
+    if (!willCreateCard(input)) {
       return [];
     }
     const ids = [EMPIK_NEW_CARD_NOTICE];

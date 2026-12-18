@@ -126,6 +126,15 @@ function refundStateOf(refund: { refund_state?: string; state?: string }): strin
   return refund.refund_state ?? refund.state;
 }
 
+/** `transaction_date` parsed, or `null` when absent or not a valid date. */
+function parseRefundTransactionDate(value: string | undefined): Date | null {
+  if (!value) {
+    return null;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function denied(message: string): RefundExecutionResult {
   return { outcome: 'denied', providerRefundId: null, refundedAt: null, providerMessage: message };
 }
@@ -185,6 +194,14 @@ export class MiraklRefundReader {
     private readonly cache: CachePort | undefined
   ) {}
 
+  /**
+   * **Known limitation**: on a `TAX_EXCLUDED` order, `refund.amount` and
+   * `refund.shipping_amount` are net - `MiraklOrderRefund` carries no tax
+   * breakdown of its own (only `MiraklOrderLine` does), so there is nothing
+   * here to add back to report the buyer's actual gross refund. The amount
+   * is reported net rather than guessed at, and the gap is logged so it is
+   * operator-visible instead of silent.
+   */
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     const order = await readMiraklOrder(this.httpClient, input.externalOrderId);
     if (!order) {
@@ -199,12 +216,19 @@ export class MiraklRefundReader {
         if (await this.sentByOpenLinker(refund.id)) {
           continue;
         }
+        if (order.order_tax_mode === 'TAX_EXCLUDED') {
+          this.logger.warn(
+            `Order ${input.externalOrderId} is TAX_EXCLUDED; refund ${refund.id} carries no tax ` +
+              `breakdown of its own, so its reported amount is net, not gross ` +
+              `(connection: ${this.connectionId})`
+          );
+        }
         observations.push({
           externalRefundId: refund.id,
           amount: formatCents(toCents(refund.amount) + toCents(refund.shipping_amount)),
           currency: refund.currency_iso_code ?? order.currency_iso_code ?? '',
-          // The platform's own instant, or none; never our clock.
-          occurredAt: refund.transaction_date ? new Date(refund.transaction_date) : null,
+          // The platform's own instant, or none when absent or unparseable; never our clock.
+          occurredAt: parseRefundTransactionDate(refund.transaction_date),
         });
       }
     }
@@ -256,7 +280,17 @@ export class MiraklRefundExecutor {
     }
 
     const cacheKey = this.cacheKey(command.idempotencyKey);
-    const stored = await this.cache.get<StoredRefund>(cacheKey);
+    let stored: StoredRefund | null;
+    try {
+      stored = await this.cache.get<StoredRefund>(cacheKey);
+    } catch (error) {
+      // Nothing was sent yet: a cache fault here is a pre-send blip, not a
+      // refusal, and must not become a permanent in-doubt block.
+      return denied(
+        `Could not read the idempotency key from the cache, so nothing was sent to ${this.brand}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
     if (stored?.state === 'sent') {
       this.logger.warn(
         `Refund ${cacheKey} was already sent to ${this.brand} order ${command.externalOrderId}; ` +
@@ -308,7 +342,16 @@ export class MiraklRefundExecutor {
       );
     }
 
-    await this.cache.set<StoredRefund>(cacheKey, { state: 'sending' }, KEY_TTL_SECONDS);
+    try {
+      await this.cache.set<StoredRefund>(cacheKey, { state: 'sending' }, KEY_TTL_SECONDS);
+    } catch (error) {
+      // Still nothing sent: without this mark a crash mid-call could not be
+      // told apart from a fresh attempt, so refuse rather than risk it.
+      return denied(
+        `Could not mark the refund as being sent, so nothing was sent to ${this.brand}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
     let response: MiraklRefundResponse;
     try {
       ({ data: response } = await this.httpClient.put<MiraklRefundResponse>(
@@ -322,7 +365,15 @@ export class MiraklRefundExecutor {
         error instanceof MiraklAuthenticationException
       ) {
         // Mirakl turned the request away before processing it: nothing was written.
-        await this.cache.delete(cacheKey);
+        try {
+          await this.cache.delete(cacheKey);
+        } catch (deleteError) {
+          this.logger.warn(
+            `Could not release idempotency key ${cacheKey} after ${this.brand} refused the ` +
+              `refund before processing it (connection: ${this.connectionId}): ` +
+              `${deleteError instanceof Error ? deleteError.message : String(deleteError)}`
+          );
+        }
         return denied(
           `${this.brand} did not take the refund (${error.message}); nothing was sent, try again later.`
         );
@@ -335,7 +386,15 @@ export class MiraklRefundExecutor {
         error.statusCode !== 429
       ) {
         // A 4xx validation answer wrote nothing: the key is free again.
-        await this.cache.delete(cacheKey);
+        try {
+          await this.cache.delete(cacheKey);
+        } catch (deleteError) {
+          this.logger.warn(
+            `Could not release idempotency key ${cacheKey} after ${this.brand} refused the ` +
+              `refund (connection: ${this.connectionId}): ` +
+              `${deleteError instanceof Error ? deleteError.message : String(deleteError)}`
+          );
+        }
         return denied(
           `${this.brand} refused the refund: ${describeMiraklFailure(error.statusCode, error.miraklCode)}`
         );
@@ -348,11 +407,22 @@ export class MiraklRefundExecutor {
       response?.refunds?.find((refund) => refund.refund_id)?.refund_id ??
       null;
     await this.markSentLineRefunds(command.externalOrderId, lineRefundIds(order), response);
-    await this.cache.set<StoredRefund>(
-      cacheKey,
-      { state: 'sent', providerRefundId },
-      KEY_TTL_SECONDS
-    );
+    try {
+      await this.cache.set<StoredRefund>(
+        cacheKey,
+        { state: 'sent', providerRefundId },
+        KEY_TTL_SECONDS
+      );
+    } catch (error) {
+      // The refund already succeeded on Mirakl: report it accepted even
+      // though a retry under this key will not find the stored result.
+      this.logger.warn(
+        `Could not cache the sent result for refund ${cacheKey} on ${this.brand} order ` +
+          `${command.externalOrderId}; a retry under the same key will not find it and may be ` +
+          `answered as in-doubt (connection: ${this.connectionId}): ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
     return this.accepted(providerRefundId);
   }
 

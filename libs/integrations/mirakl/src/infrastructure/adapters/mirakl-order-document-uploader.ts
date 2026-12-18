@@ -64,14 +64,19 @@ export class MiraklOrderDocumentUploader implements OrderBillingDocumentUploader
           contentType: input.contentType,
           content: input.content,
           fields: {
-            order_documents: JSON.stringify({
-              order_documents: [{ file_name: fileName, type_code: this.invoiceTypeCode }],
-            }),
+            order_documents: {
+              value: JSON.stringify({
+                order_documents: [{ file_name: fileName, type_code: this.invoiceTypeCode }],
+              }),
+              contentType: 'application/json',
+            },
           },
         }
       );
       if ((data?.errors_count ?? 0) > 0) {
-        const code = data?.document_errors?.[0]?.code;
+        const code =
+          data?.order_documents?.flatMap((document) => document.errors ?? [])[0]?.code ??
+          data?.document_errors?.[0]?.code;
         return {
           outcome: 'rejected',
           detail: `${this.brand} refused invoice ${input.documentNumber}${code ? `: ${code}` : ''}`,
@@ -119,5 +124,5 @@ function withPdfExtension(fileName: string, contentType: string): string {
   if (contentType !== PDF_CONTENT_TYPE || /\.pdf$/i.test(fileName)) {
     return fileName;
   }
-  return `${fileName.replace(/\.[^./]*$/, '')}.pdf`;
+  return `${fileName}.pdf`;
 }

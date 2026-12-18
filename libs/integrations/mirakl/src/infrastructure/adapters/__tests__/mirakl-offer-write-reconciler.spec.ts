@@ -10,7 +10,10 @@ import type { MiraklImportStatus } from '../../../domain/types/mirakl-import.typ
 import type { MiraklOfferWriteKind } from '../../../domain/types/mirakl-offer-write.types';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import type { IMiraklImportTracker } from '../../imports/mirakl-import-tracker.interface';
-import { MiraklOfferWriteReconciler } from '../mirakl-offer-write-reconciler';
+import {
+  MiraklOfferWriteReconciler,
+  type MiraklResolvedStockWrite,
+} from '../mirakl-offer-write-reconciler';
 
 const NOW = new Date('2026-11-23T12:00:00.000Z');
 
@@ -54,9 +57,18 @@ interface Harness {
   postFile: jest.Mock;
 }
 
+/** A stock line resolved with no lock to hold, matching an unlocked resolver. */
+function resolved(
+  write: MiraklOfferWrite,
+  value: string,
+  release: jest.Mock
+): MiraklResolvedStockWrite {
+  return { write, value, release };
+}
+
 function setup(
   pending: Partial<Record<MiraklOfferWriteKind, MiraklOfferWrite[]>> = {},
-  resolveStockValue?: (write: MiraklOfferWrite) => Promise<string | null>
+  resolveStockValue?: (write: MiraklOfferWrite) => Promise<MiraklResolvedStockWrite | null>
 ): Harness {
   const store = {
     recordPending: jest.fn(),
@@ -109,8 +121,9 @@ describe('MiraklOfferWriteReconciler send', () => {
   it('should send the quantity the resolver computes from a fresh read and leave an unresolved line pending', async () => {
     const first = write('stock', 'SKU-1', '{"target":9,"delta":-1}');
     const second = write('stock', 'SKU-2', '{"target":4,"delta":-1}');
+    const firstRelease = jest.fn().mockResolvedValue(undefined);
     const resolve = jest.fn((row: MiraklOfferWrite) =>
-      Promise.resolve(row.offerSku === 'SKU-1' ? '6' : null)
+      Promise.resolve(row.offerSku === 'SKU-1' ? resolved(row, '6', firstRelease) : null)
     );
     const { reconciler, store, postFile } = setup({ stock: [first, second] }, resolve);
 
@@ -122,6 +135,33 @@ describe('MiraklOfferWriteReconciler send', () => {
     );
     expect(store.markSubmitted).toHaveBeenCalledWith([first], 'imp-9');
     expect(result).toEqual({ reconciled: 0, stillPending: 2 });
+    // The resolved line's lock is released once it is settled; the one the
+    // resolver refused to resolve never took one, so there is nothing to free.
+    expect(firstRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('should release every resolved line even when Mirakl gives no import id', async () => {
+    const line = write('stock', 'SKU-1', '3');
+    const release = jest.fn().mockResolvedValue(undefined);
+    const resolve = jest.fn(() => Promise.resolve(resolved(line, '3', release)));
+    const { reconciler, postFile } = setup({ stock: [line] }, resolve);
+    postFile.mockResolvedValueOnce({ status: 201, data: {} });
+
+    await reconciler.reconcile(50);
+
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('should release every resolved line even when Mirakl refuses the file', async () => {
+    const line = write('stock', 'SKU-1', '3');
+    const release = jest.fn().mockResolvedValue(undefined);
+    const resolve = jest.fn(() => Promise.resolve(resolved(line, '3', release)));
+    const { reconciler, postFile } = setup({ stock: [line] }, resolve);
+    postFile.mockRejectedValueOnce(new MiraklApiException('bad file', 400));
+
+    await reconciler.reconcile(50);
+
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('should send prices through PRI01, never through OF24', async () => {

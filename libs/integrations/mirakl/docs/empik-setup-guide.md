@@ -57,6 +57,7 @@ variable (read by the **worker**):
 | Task | Every | Needs capability | Switch off with |
 |---|---|---|---|
 | `empik-orders-poll` (accepts and reads orders) | 5 min | `OrderSource` | `OL_EMPIK_ORDERS_POLL_SCHEDULER_ENABLED=false` |
+| `empik-source-fulfillment-status-sync` (reads a shipment entered in the Empik panel back into OpenLinker) | 15 min | `OrderSource` | `OL_EMPIK_SOURCE_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED=false` |
 | `empik-offer-writes` (stock and price files) | 5 min | `OfferManager` | `OL_EMPIK_OFFER_WRITES_SCHEDULER_ENABLED=false` |
 | `empik-offers-sync` (links offers by SKU / EAN) | hourly | `OfferManager` | `OL_EMPIK_OFFERS_SYNC_SCHEDULER_ENABLED=false` |
 | `empik-offer-status-sync` (active / inactive and why) | hourly | `OfferManager` | `OL_EMPIK_OFFER_STATUS_SYNC_SCHEDULER_ENABLED=false` |
@@ -245,9 +246,11 @@ then on the connection page use **Replace API key** and paste it.
 
 ### Listing offers
 
-Empik offers sit on Empik's own product cards. OpenLinker lists a product only
-when its EAN **already has a card** on Empik; creating new cards is not
-supported yet.
+Empik offers sit on Empik's own product cards. When a product's EAN already
+has a card, OpenLinker links the offer to it. When it does not, OpenLinker
+creates the card itself - title, description, images, VAT and the category's
+required attributes - and sends the offer once Empik accepts the card, which
+can take a while.
 
 1. Map your categories to Empik's tree (connection -> **Mappings**), so category
    and attribute rules apply.
@@ -255,13 +258,20 @@ supported yet.
    connection.
 3. In the config step set the **lead time** and **logistic class** (prefilled
    from `offerDefaults`). Prices are sent in PLN.
-4. On **Review**, a row without an EAN or without an Empik card is blocked with
-   its reason before anything is sent.
+4. On **Review**, a row without an EAN is blocked before anything is sent,
+   whatever its category is - Empik refuses an offer with none. A row that
+   will create a new card carries an advisory "new card" note, plus a blocker
+   if the card has no image, no description, or is missing a required
+   category attribute.
 
 ![Empik section of the offer wizard](./assets/empik-06-offer-wizard-config.png)
 
-Each offer is created with one Mirakl import. It reads **activating** while
-Empik processes it, then **active**, or **inactive** with Empik's reason.
+Each offer is created with one Mirakl import. A new card is queued and sent
+with the next card import (at most every 15 minutes, `P41`/`P42`); the offer's
+own import (`OF24`) follows once Empik places the card. The record stays
+**validating** while Empik reviews the card or the offer (card review can take
+a while), then reads **active**, or **inactive**/**failed** with Empik's
+reason.
 
 ### What happens to an order
 
@@ -303,8 +313,12 @@ shown once per connection, the second per offer.
 
 ### A row is blocked in the offer wizard
 
-`MIRAKL_PRODUCT_CARD_MISSING`: Empik has no card for that EAN. Check the EAN in
-your catalogue or ask Empik to create the card.
+A row with no EAN is blocked outright - Empik refuses an offer without one,
+whatever the category is. A row that will create a new card is blocked only
+when the card itself is incomplete: no image, no description, or a required
+category attribute with no value (from the operator, a mapping, or an
+attribute rule). Fill in the missing piece in the row editor and the chip
+clears.
 
 ### Stock or price did not change on Empik
 
@@ -341,11 +355,14 @@ Mirakl Seller API calls the plugin uses:
 | `A01` | Connection test |
 | `OR11`, `OR21` | Read and accept orders |
 | `OR23`, `OR24`, `OR29` | Tracking, shipped, cancel |
+| `OR28` | Send a confirmed refund (only with `refundsThroughMarketplace: true`) |
 | `OR72`, `OR74` | Read and upload order documents |
 | `OF21` | Read offers (linking, status, master catalogue) |
 | `OF24` | Create an offer (only here; never for stock or price) |
 | `STO01`, `PRI01` | Stock and price imports |
 | `H11`, `PM11`, `VL11`, `P31` | Categories, attributes, values, card match by EAN |
+| `P11` | Read a card's own data (pictures, in catalogue-master mode) |
+| `P41`, `P42` | Create a missing product card, then follow its import |
 | `RT11` | Returns |
 | `SH12` | Shipping types (delivery methods) |
 

@@ -134,7 +134,13 @@ export class MiraklOrderStatusWriter implements OrderStatusWriteback {
     }
 
     if (event.trackingNumber) {
-      await this.sendTracking(order, event.trackingNumber, event.carrier?.platformType);
+      await this.sendTracking(
+        order,
+        event.trackingNumber,
+        // A multi-carrier broker's `carrier` names the real courier; its
+        // `platformType` names the broker, which Mirakl cannot code (#4496).
+        event.carrier?.carrier ?? event.carrier?.platformType
+      );
     }
     if (!shipped) {
       await this.httpClient.put(miraklOrderPath(orderId, 'ship'));

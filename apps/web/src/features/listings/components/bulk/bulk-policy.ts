@@ -23,6 +23,7 @@ import { getMessages, interpolate } from '../../../../shared/i18n';
 import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
 import type { EanMatchResult, OfferParameter } from '../../api/listings.types';
 import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
+import { EMPIK_MISSING_EAN_BLOCKER } from '../empik/empik-offer-validation';
 import { collapseToInvalidBarcode } from './bulk-blockers';
 import type {
   BulkRowBlocker,
@@ -387,28 +388,34 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
   // unsupplied / card-linked / image count) and the plugin decides + names the
   // blocker - so a new marketplace adds NO host enum entry.
   if (input.platformValidate) {
+    const platformBlockers = input.platformValidate({
+      imageCount: input.imageCount ?? 0,
+      // A set's products carry their own parameters (#3520); the offer-level
+      // product-section requirement describes a single product and would
+      // demand values nobody can enter for a bundle.
+      needsProductParameters: input.bundle ? false : computeNeedsProductParameters(input),
+      willLinkProductCard: input.willLinkProductCard ?? false,
+      title: input.effectiveTitle ?? '',
+      ...(input.hasDescription !== undefined && { hasDescription: input.hasDescription }),
+      categoryParameters: input.categoryParameters,
+      suppliedParameters: effectiveSuppliedParameters(
+        input.suppliedParameters,
+        input.projectedParameters,
+      ),
+      barcode: input.barcode,
+      catalogueConsulted: input.catalogueConsulted,
+      barcodeMatchedCatalogue: input.barcodeMatchedCatalogue,
+      siblingsWithoutCatalogueCard: input.siblingsWithoutCatalogueCard,
+      includedSiblingCount: input.includedSiblingCount,
+      ...(input.bundle ? { bundle: input.bundle } : {}),
+    });
+    // Empik's own hard EAN requirement (#4273) would otherwise duplicate the
+    // host's `no-ean` chip when the latter already fired for the exact same
+    // reason - both would read "missing EAN" on one row.
     blockers.push(
-      ...input.platformValidate({
-        imageCount: input.imageCount ?? 0,
-        // A set's products carry their own parameters (#3520); the offer-level
-        // product-section requirement describes a single product and would
-        // demand values nobody can enter for a bundle.
-        needsProductParameters: input.bundle ? false : computeNeedsProductParameters(input),
-        willLinkProductCard: input.willLinkProductCard ?? false,
-        title: input.effectiveTitle ?? '',
-        ...(input.hasDescription !== undefined && { hasDescription: input.hasDescription }),
-        categoryParameters: input.categoryParameters,
-        suppliedParameters: effectiveSuppliedParameters(
-          input.suppliedParameters,
-          input.projectedParameters,
-        ),
-        barcode: input.barcode,
-        catalogueConsulted: input.catalogueConsulted,
-        barcodeMatchedCatalogue: input.barcodeMatchedCatalogue,
-        siblingsWithoutCatalogueCard: input.siblingsWithoutCatalogueCard,
-        includedSiblingCount: input.includedSiblingCount,
-        ...(input.bundle ? { bundle: input.bundle } : {}),
-      }),
+      ...(blockers.includes('no-ean')
+        ? platformBlockers.filter((id) => id !== EMPIK_MISSING_EAN_BLOCKER)
+        : platformBlockers),
     );
   }
 
@@ -537,6 +544,14 @@ export function selectBulkProductCardId(row: BulkWizardRow): string | undefined 
  * effect). Threads the #808 card-link signal and the #810 required-product-
  * param ids for the row's submit category into `computeBlockers`. Pure (no
  * closure) so the wizard's reconcile effect needs no `rows` dependency.
+ *
+ * `catalogueConsulted` (whether a catalogue lookup ran for this batch, #2211)
+ * and the row's effective barcode are forwarded into `computeBlockers` the
+ * same way `recomputeVariantBlockers` forwards them per sibling, so a
+ * platform's barcode-dependent checks (e.g. Empik's hard EAN requirement,
+ * #4273) see the same inputs on either recompute path.
+ * `barcodeMatchedCatalogue` has no row-level equivalent of the per-variant
+ * `overriddenCard` (set-aside, #3994) and is left unset.
  */
 export function recomputeRowBlockers(
   row: BulkWizardRow,
@@ -544,6 +559,7 @@ export function recomputeRowBlockers(
   requiredByCategory: Map<string, readonly string[]>,
   platformValidate?: (input: OfferRowValidationInput) => string[],
   destinationResolvesCategoryAtSubmit = false,
+  catalogueConsulted = false,
 ): BulkRowBlocker[] {
   // Row level DROPS the card when its category differs from the submit category
   // (`rowProductCardIdFor`); the variant path BLOCKS instead
@@ -569,6 +585,8 @@ export function recomputeRowBlockers(
     hasDescription: descriptionPresentFor(row, null, config),
     platformValidate,
     destinationResolvesCategoryAtSubmit,
+    barcode: effectiveRowEan(row),
+    catalogueConsulted,
   });
 }
 
@@ -642,6 +660,19 @@ export function imageCountForRow(row: BulkWizardRow): number {
  */
 export function titleForRow(row: BulkWizardRow): string {
   return row.override.overrides?.title ?? row.product?.name ?? '';
+}
+
+/**
+ * Effective EAN for a row's primary variant (#4273) - the row's own override
+ * wins over the primary variant's own barcode (`ean ?? gtin`), mirroring
+ * {@link effectiveVariantEan} for the per-sibling fan-out. Feeds a platform's
+ * own barcode-dependent checks (e.g. Empik's hard EAN requirement) when a row
+ * is recomputed outside the per-variant path.
+ */
+export function effectiveRowEan(row: BulkWizardRow): string | null {
+  const raw =
+    row.override.overrides?.ean ?? row.primaryVariant?.ean ?? row.primaryVariant?.gtin ?? null;
+  return raw && raw.trim() !== '' ? raw.trim() : null;
 }
 
 // ── Per-variant helpers (#1741) ──────────────────────────────────────────────

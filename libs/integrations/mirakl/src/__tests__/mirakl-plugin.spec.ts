@@ -81,12 +81,23 @@ describe('createMiraklPlugin (Empik)', () => {
       ],
       publicConfigKeys: ['refundsThroughMarketplace'],
       orderSyncStartModes: [],
+      variantGrouping: 'explicit-group',
       displayName: 'Empik Marketplace',
       version: '0.1.0',
       isDefault: true,
     });
     expect(plugin.manifest).toEqual(buildMiraklAdapterManifest(empikOperatorProfile));
     expect(plugin.manifest).not.toHaveProperty('defaultRateLimit');
+  });
+
+  it('should declare explicit-group variant grouping, so a per-variant category never falls back to parent-child (bug 4)', () => {
+    // Each Mirakl offer is its own card carrying its own category; grouping
+    // is an independent `variantGroup.groupId` attribute. Leaving the field
+    // undeclared would make `resolveVariantGroupingModel` default to the most
+    // restrictive `'parent-child'` shape and strip per-variant overrides.
+    const manifest = buildMiraklAdapterManifest(empikOperatorProfile);
+
+    expect(manifest.variantGrouping).toBe('explicit-group');
   });
 
   it('should register validators, tester, classifiers, normalizer and the poll under the Empik adapter key', () => {

@@ -54,7 +54,7 @@ export function resolveMiraklCarrierCode(input: MiraklCarrierInput): string | un
   const override = input.overrides?.[platformType];
   if (override) return override;
   if (platformType === 'inpost') {
-    return input.shippingTypeCode?.startsWith(LOCKER_SHIPPING_TYPE_PREFIX)
+    return input.shippingTypeCode?.toUpperCase().startsWith(LOCKER_SHIPPING_TYPE_PREFIX)
       ? INPOST_LOCKER_CODE
       : INPOST_COURIER_CODE;
   }

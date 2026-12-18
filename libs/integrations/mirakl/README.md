@@ -254,11 +254,15 @@ target, #1498). Both are off on a new connection, which stays a marketplace.
   seven-day idempotency key. Mirakl takes one STO01 file per shop about every
   30 seconds (a second one inside the window answers 429, measured on Empik
   staging), so changes are never sent one by one: the `empik-master-stock-writes`
-  task (every minute, `marketplace.offerQuantity.reconcile`) sends everything
-  queued as one file and settles it from the import report, the #4277 path.
-  Until a write is settled, the queued number stands in for OF21. Known window:
-  a sale made on the marketplace between that read and Mirakl applying the
-  file is written over.
+  task (every minute, `marketplace.offerQuantity.reconcile`) resolves each
+  queued line under that SAME per-offer lock, FREEZING it to the resolved
+  absolute quantity before it leaves - so a resend after a lost acknowledgement
+  sends the same number again, and a concurrent change for that offer waits for
+  the file rather than merging into a row already on its way - then sends
+  everything queued as one file and settles it from the import report, the
+  #4277 path. Until a write is settled (sent or not), the queued number stands
+  in for OF21. Known window: a sale made on the marketplace between that read
+  and Mirakl applying the file is written over.
 - **Orders**: on such a connection order lines name the product
   (`shop_sku`) instead of the offer.
 - The core master sweeps (every 20 / 15 minutes) drive both; OF21 has no

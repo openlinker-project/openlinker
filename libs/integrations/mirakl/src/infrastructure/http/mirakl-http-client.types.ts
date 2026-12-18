@@ -63,8 +63,15 @@ export interface MiraklFileUpload {
   fileName: string;
   contentType: string;
   content: string | Uint8Array;
-  /** Extra text form fields sent next to the file (OR74 `order_documents`). */
-  fields?: Readonly<Record<string, string>>;
+  /**
+   * Extra form fields sent next to the file (OR74 `order_documents`). A plain
+   * string is sent as a `text/plain` part; OR74's `order_documents` field is a
+   * JSON part, so it needs `{ value, contentType }` to set the part's own
+   * Content-Type.
+   */
+  fields?: Readonly<
+    Record<string, string | { readonly value: string; readonly contentType: string }>
+  >;
 }
 
 /** Offset-paginated list (OR11, OF21, P31): items under a resource key. */

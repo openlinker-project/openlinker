@@ -9,12 +9,18 @@
  * Each card is remembered for the life of this reader (one adapter build), so a
  * product read twice in one job costs one call. A failed call is not swallowed:
  * reporting "no images" would clear the pictures OpenLinker already holds, so
- * the read fails and the sync job retries.
+ * the read fails and the sync job retries - including a malformed response
+ * (a missing or non-array `products` field), which must not be read as "no
+ * cards" either.
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters/catalog-master
  */
+import { MiraklNetworkException } from '../../../domain/exceptions/mirakl-network.exception';
 import { readMiraklProductImages } from '../../../domain/policies/mirakl-product-media.policy';
-import type { MiraklProductsWithOffersPage } from '../../../domain/types/mirakl-offer.types';
+import type {
+  MiraklProductsWithOffersPage,
+  MiraklProductWithOffers,
+} from '../../../domain/types/mirakl-offer.types';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 
 const PRODUCTS_WITH_OFFERS_PATH = '/api/products/offers';
@@ -42,10 +48,19 @@ export class MiraklProductMediaReader {
       PRODUCTS_WITH_OFFERS_PATH,
       { queryParams: { product_ids: skus.join(',') } }
     );
+    const products: unknown = data?.products;
+    // A malformed answer must not read as "no pictures": that would wipe
+    // every card's images OpenLinker already holds instead of leaving them,
+    // retried, on the next sync.
+    if (!Array.isArray(products)) {
+      throw new MiraklNetworkException(
+        `Mirakl ${PRODUCTS_WITH_OFFERS_PATH} returned no "products" array`
+      );
+    }
     for (const sku of skus) {
       this.memo.set(sku, []);
     }
-    for (const product of data?.products ?? []) {
+    for (const product of products as readonly MiraklProductWithOffers[]) {
       if (product.product_sku && this.memo.has(product.product_sku)) {
         this.memo.set(product.product_sku, readMiraklProductImages(product.product_media));
       }

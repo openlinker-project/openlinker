@@ -94,9 +94,14 @@ export function EmpikBulkConfigSection({
             const raw = event.target.value;
             setLeadDraft(raw);
             const next = Number(raw);
-            if (raw.trim() !== '' && isValidEmpikLeadTime(next)) {
-              write({ leadTimeToShip: next });
-            }
+            // A cleared or invalid value must drop the stale one from
+            // `platformParams` too - leaving the last valid number there let
+            // `empikBulkConfigIsComplete` read the batch as ready while the
+            // field itself showed blank or out of range (#4273).
+            write({
+              leadTimeToShip:
+                raw.trim() !== '' && isValidEmpikLeadTime(next) ? next : undefined,
+            });
           }}
           onBlur={() => setLeadDraft(null)}
         />
