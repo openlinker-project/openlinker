@@ -12,6 +12,7 @@
  *
  * @module libs/core/src/inventory/application/services
  */
+import type { ComponentLineRef } from '@openlinker/core/products';
 import type {
   InventorySaleDecrementReason,
   InventorySaleDecrementStatus,
@@ -37,8 +38,29 @@ export interface ReverseLineQuantityInput {
   readonly orderLineId: string;
   /** Units the line was lowered by; the call gives back at most what was decremented. */
   readonly units: number;
+  /**
+   * The line's components when it is a bundle line (#3607): the decrements sit
+   * on the component lines, so each is given back `units * perUnit`.
+   */
+  readonly components?: readonly ComponentLineRef[];
   /** The order change that made the edit; the idempotency identity of the act. */
   readonly changeId: string;
+}
+
+/**
+ * Give back whatever a line's decrements took beyond `targetUnits` (#3961).
+ *
+ * Unlike {@link ReverseLineQuantityInput} it carries no unit delta: the amount
+ * is read from the ledger (decremented, less everything already given back,
+ * less the target), so a second call for a line an operator edit already
+ * lowered gives back nothing. That is what makes it safe to run on every
+ * ingestion of an order the source changed.
+ */
+export interface ReverseLineToTargetInput {
+  readonly internalOrderId: string;
+  readonly orderLineId: string;
+  /** Units the line should end at in the master's ledger. */
+  readonly targetUnits: number;
 }
 
 export interface ReverseLineQuantityResult {
@@ -82,4 +104,7 @@ export interface IInventorySaleReversalService {
    * cancel reverses only what remains.
    */
   reverseLineQuantity(input: ReverseLineQuantityInput): Promise<ReverseLineQuantityResult>;
+
+  /** See {@link ReverseLineToTargetInput}. Same statuses as {@link reverseLineQuantity}. */
+  reverseLineToTarget(input: ReverseLineToTargetInput): Promise<ReverseLineQuantityResult>;
 }

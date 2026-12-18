@@ -196,6 +196,10 @@ export class AutomationRulesService implements IAutomationRulesService {
     return this.ruleRepository.findById(id);
   }
 
+  async listRules(): Promise<AutomationRule[]> {
+    return this.ruleRepository.findAll();
+  }
+
   async listRulesByTrigger(trigger: AutomationTrigger): Promise<AutomationRule[]> {
     return this.ruleRepository.findByTrigger(trigger);
   }

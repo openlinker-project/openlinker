@@ -129,7 +129,7 @@ function paginatedListings(items: OfferMapping[]): PaginatedOfferMappings {
 async function findAvailableKpiCard(): Promise<HTMLElement> {
   const labels = await screen.findAllByText('Available');
   const kpiCard = labels
-    .map((label) => label.closest('.kpi-card'))
+    .map((label) => label.closest('.pm-kpi'))
     .find((card): card is HTMLElement => card !== null);
   if (!kpiCard) {
     throw new Error('Available KpiCard not found');
@@ -275,6 +275,39 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('Loading product')).toBeInTheDocument();
   });
 
+  it('should mount the sales channels section for a product deleted at the source', async () => {
+    const mockApi = createMockApiClient({
+      products: { getById: vi.fn().mockResolvedValue(sampleProduct) },
+      listings: {
+        getProductSaleStatus: vi.fn().mockResolvedValue({
+          productId: sampleProduct.id,
+          deletedAtSource: true,
+          deletedAt: '2026-11-05T09:14:00Z',
+          staleVariantIds: [],
+          staleSkus: [],
+          ordersSinceDeletion: 0,
+          checkedAt: null,
+          rows: [
+            {
+              connectionId: 'c1',
+              entityType: 'Offer',
+              externalId: '1',
+              externalParentId: null,
+              internalVariantId: null,
+              channelStatus: 'ended',
+              quantity: 0,
+              lastCheckedAt: null,
+              hold: { id: 'h1', method: 'stock_zero', outcome: 'applied', outcomeReason: null, appliedAt: '2026-11-05T09:14:00Z' },
+              state: 'off_sale',
+            },
+          ],
+        }),
+      } as never,
+    });
+    renderDetailPage(mockApi);
+    expect(await screen.findByText('Off sale on all 1 channel')).toBeInTheDocument();
+  });
+
   it('should show product detail with variants when data loads', async () => {
     const mockApi = createMockApiClient({
       products: {
@@ -299,8 +332,65 @@ describe('ProductDetailPage', () => {
 
     // Source section (renamed from External IDs) — master origin with ref
     expect(screen.getByRole('heading', { name: 'Source' })).toBeInTheDocument();
-    expect(screen.getByText('prestashop · 10')).toBeInTheDocument();
-    expect(screen.getByText('Master')).toBeInTheDocument();
+    const sourceTable = screen.getByTestId('product-source-table');
+    expect(within(sourceTable).getByText('10')).toBeInTheDocument();
+    expect(within(sourceTable).getByText('Master')).toBeInTheDocument();
+  });
+
+  it('should offer Make a bundle from this, linking with the product as component', async () => {
+    const mockApi = createMockApiClient({
+      products: { getById: vi.fn().mockResolvedValue(sampleProduct) },
+      bundles: { findMany: vi.fn().mockResolvedValue([]), get: vi.fn() },
+    });
+    renderDetailPage(mockApi, true);
+    const action = await screen.findByTestId('product-detail-make-bundle');
+    expect(action).toHaveAttribute(
+      'href',
+      '/products/bundles/new?componentProduct=ol_product_abc123',
+    );
+    // A plain product is asked through the lookup that answers an empty list; the 404 probe is never fired.
+    expect(mockApi.bundles.findMany).toHaveBeenCalled();
+    expect(mockApi.bundles.get).not.toHaveBeenCalled();
+  });
+
+  it('should show the margin under the price once a purchase price is saved from the nudge', async () => {
+    const user = userEvent.setup();
+    const noCost = { variantId: 'ol_product_var1', netUnitCost: null, costCurrency: null, costUpdatedAt: null, costUpdatedByUserId: null };
+    const withCost = { ...noCost, netUnitCost: '60.0000', costCurrency: 'PLN' };
+    const getVariantCosts = vi.fn().mockResolvedValueOnce([noCost]).mockResolvedValue([withCost]);
+    const setVariantCost = vi.fn().mockResolvedValue(withCost);
+    const mockApi = createMockApiClient({
+      products: {
+        getById: vi.fn().mockResolvedValue({ ...sampleProduct, price: 123, currency: 'PLN', taxRate: '23' }),
+        getVariantCosts,
+        setVariantCost,
+      },
+    });
+    renderDetailPage(mockApi, true);
+
+    expect(await screen.findByText('VAT 23%')).toBeInTheDocument();
+    await user.click(await screen.findByTestId('product-set-cost'));
+    await user.type(await screen.findByTestId('product-cost-input'), '60');
+    await user.click(screen.getByTestId('product-cost-save'));
+
+    expect(setVariantCost).toHaveBeenCalledWith('ol_product_var1', { netUnitCost: '60', currency: 'PLN' });
+    // 123 gross at 23% is 100 net, so a 60 cost leaves 40, i.e. 40%.
+    expect(await screen.findByTestId('product-margin')).toHaveTextContent('40%');
+  });
+
+  it('should not offer Make a bundle when the product is itself a bundle', async () => {
+    const mockApi = createMockApiClient({
+      products: { getById: vi.fn().mockResolvedValue(sampleProduct) },
+      bundles: { findMany: vi.fn().mockResolvedValue([{ variantId: 'v', version: 1, components: [] }]), get: vi.fn() },
+    });
+    renderDetailPage(mockApi, true);
+    await screen.findAllByText('Test Product');
+    await waitFor(() => {
+      expect(mockApi.bundles.findMany).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('product-detail-make-bundle')).toBeNull();
+    });
   });
 
   it('should render the product-level Attributes block when the product has features', async () => {
@@ -319,7 +409,7 @@ describe('ProductDetailPage', () => {
     renderDetailPage(mockApi);
 
     const attributesSection = (await screen.findByRole('heading', { name: 'Attributes' })).closest(
-      '.detail-section',
+      '.rule-composer-section',
     ) as HTMLElement;
     expect(within(attributesSection).getByText('Brand')).toBeInTheDocument();
     expect(within(attributesSection).getByText('Acme')).toBeInTheDocument();
@@ -382,7 +472,7 @@ describe('ProductDetailPage', () => {
     renderDetailPage(mockApi, true);
 
     const kpiCard = await findAvailableKpiCard();
-    await waitFor(() => expect(kpiCard).toHaveClass('kpi-card--error'));
+    await waitFor(() => expect(kpiCard).toHaveAttribute('data-tone', 'error'));
     expect(within(kpiCard).getByText('0')).toBeInTheDocument();
   });
 
@@ -401,7 +491,7 @@ describe('ProductDetailPage', () => {
     const kpiCard = await findAvailableKpiCard();
     expect(within(kpiCard).getByTestId('stock-summary-atp')).toHaveTextContent('—');
     expect(within(kpiCard).getByText('not known right now')).toBeInTheDocument();
-    expect(kpiCard).not.toHaveClass('kpi-card--success');
+    expect(kpiCard).not.toHaveAttribute('data-tone', 'success');
     expect(within(kpiCard).queryByText('40')).not.toBeInTheDocument();
   });
 
@@ -575,7 +665,7 @@ describe('ProductDetailPage', () => {
     renderDetailPage(mockApi, true);
 
     const kpiCard = await findAvailableKpiCard();
-    await waitFor(() => expect(kpiCard).toHaveClass('kpi-card--warning'));
+    await waitFor(() => expect(kpiCard).toHaveAttribute('data-tone', 'warning'));
     expect(within(kpiCard).getByTestId('stock-summary-atp')).toHaveTextContent('8');
     expect(within(kpiCard).getByText(/1 short/)).toBeInTheDocument();
     expect(within(kpiCard).queryByText(/oversold/i)).not.toBeInTheDocument();
@@ -776,8 +866,7 @@ describe('ProductDetailPage', () => {
 
     renderDetailPage(mockApi);
 
-    const summary = await screen.findByRole('region', { name: 'Product summary' });
-    expect(within(summary).getByText('Dom i kuchnia › Ceramika')).toBeInTheDocument();
+    expect(await screen.findByText('Dom i kuchnia › Ceramika')).toBeInTheDocument();
   });
 
   it('should render the variants table for a multi-variant product', async () => {
@@ -1169,5 +1258,63 @@ describe('ProductDetailPage', () => {
     await user.click(overlay as Element);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('ProductDetailPage packing tab', () => {
+  function status(sourcing: 'default' | 'resolved'): never {
+    const row = (question: string, state: string): unknown => ({
+      question,
+      state,
+      answer: { kind: 'nobody-to-route' },
+      why: { kind: 'default', code: 'a2-single-origin-nothing-to-choose' },
+      source: state === 'default' ? 'default' : 'operator-config',
+      inactiveClaimantConnectionIds: [],
+    });
+    return {
+      rows: [row('sourcing', sourcing)],
+      attention: { counted: [], routine: [], affectedOrderCount: 0 },
+      presets: [],
+      applied: null,
+    } as never;
+  }
+
+  function renderPacking(getStatus: ReturnType<typeof vi.fn>): void {
+    renderWithProviders(
+      <Routes>
+        <Route path="/products/:id" element={<ProductDetailPage />} />
+      </Routes>,
+      {
+        apiClient: createMockApiClient({
+          products: { getById: vi.fn().mockResolvedValue(sampleProduct) },
+          fulfillmentAuthority: { getStatus } as never,
+        }),
+        route: '/products/ol_product_abc123?view=packing',
+        sessionAdapter: createAuthenticatedSessionAdapter(),
+      },
+    );
+  }
+
+  it('should say packing needs the bench when fulfilment routing is off', async () => {
+    renderPacking(vi.fn().mockResolvedValue(status('default')));
+
+    expect(await screen.findByTestId('product-packing-off')).toBeInTheDocument();
+    expect(screen.queryByText('Packing steps', { selector: 'h2' })).not.toBeInTheDocument();
+  });
+
+  it('should show nothing in the tab while the routing answer is pending', async () => {
+    renderPacking(vi.fn().mockReturnValue(new Promise(() => {})));
+
+    await screen.findByRole('tab', { name: 'Packing' });
+    expect(screen.queryByTestId('product-packing-off')).not.toBeInTheDocument();
+  });
+
+  it('should not show the off message when routing is on', async () => {
+    renderPacking(vi.fn().mockResolvedValue(status('resolved')));
+
+    await screen.findByRole('tab', { name: 'Packing' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('product-packing-off')).not.toBeInTheDocument();
+    });
   });
 });

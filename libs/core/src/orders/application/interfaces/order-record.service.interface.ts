@@ -7,8 +7,10 @@
  *
  * @module libs/core/src/orders/application/interfaces
  */
+import type { LineExpansion } from '@openlinker/core/products';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
+import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
 import type { Order } from '../../domain/types/order.types';
 import type { OrderRecord, OrderSyncStatus } from '../../domain/entities/order-record.entity';
 import type { IncomingOrder } from '../../domain/types/incoming-order.types';
@@ -37,9 +39,14 @@ import type {
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import type {
   TopProductFilters,
   TopProductsResult,
@@ -53,6 +60,12 @@ import type {
 } from '../../domain/types/coverage-detection.types';
 
 export interface IOrderRecordService {
+  /**
+   * Orders placed in OpenLinker since `since` that mention any of the SKUs
+   * (#3962) - matched like the orders list search.
+   */
+  countOrdersForSkusSince(skus: readonly string[], since: Date): Promise<number>;
+
   /**
    * Persist order record with PII-aware snapshot
    *
@@ -98,7 +111,8 @@ export interface IOrderRecordService {
    * Persist raw incoming snapshot before item resolution.
    *
    * Called immediately after ID resolution but before offer→variant mapping.
-   * Sets recordStatus='awaiting_mapping'. On retry, once all items resolve,
+   * Sets recordStatus='awaiting_mapping'. Once all items resolve (on a
+   * retry, or on re-ingestion after an unlisted offer gets mapped, #4040),
    * persistOrder() upserts with recordStatus='ready'.
    *
    * The orderSnapshot stores the raw IncomingOrder — items retain external offer
@@ -148,6 +162,13 @@ export interface IOrderRecordService {
   findByIds(internalOrderIds: string[]): Promise<OrderRecord[]>;
 
   /**
+   * Internal ids of the orders whose source order number is exactly
+   * `orderNumber` (#4416) - the automation run log's exact-number search.
+   * Blank input answers `[]`, never every order.
+   */
+  findInternalIdsByOrderNumber(orderNumber: string, limit?: number): Promise<string[]>;
+
+  /**
    * Batch earliest-order-date lookup by source connection (#2083). The
    * cross-context surface `analytics-trust`'s coverage-window read uses —
    * repository ports are forbidden across context boundaries per
@@ -161,6 +182,17 @@ export interface IOrderRecordService {
    * figure, so no administrative-bucket exclusion applies.
    */
   getEarliestOrderDateByConnection(connectionIds: string[]): Promise<Map<string, Date>>;
+
+  /**
+   * Native payment identifiers a connection's orders carried since `since`
+   * (#3774), grouped case-insensitively, most frequent first, capped at `limit`.
+   * Feeds the operator's payment-method map discovery.
+   */
+  listObservedSourcePaymentMethods(
+    connectionId: string,
+    since: Date,
+    limit: number
+  ): Promise<ObservedSourcePaymentMethod[]>;
 
   /**
    * How many orders carry at least one COUNTED OMS inert state (#2352/#2353)?
@@ -286,7 +318,7 @@ export interface IOrderRecordService {
    * cancel event or a later re-poll can never overwrite an already-recorded
    * instant. No-op (no throw) when no record exists yet for `internalOrderId`.
    */
-  markCancelled(internalOrderId: string, cancelledAt: Date): Promise<void>;
+  markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean>;
 
   /**
    * Durably record that a cancellation arrived for an order OL has not yet
@@ -352,10 +384,7 @@ export interface IOrderRecordService {
    * becoming a DI cycle — the same shape #2100 established for the invoicing
    * gate.
    */
-  markFulfillmentBlock(
-    internalOrderId: string,
-    block: FulfillmentBlock | null
-  ): Promise<void>;
+  markFulfillmentBlock(internalOrderId: string, block: FulfillmentBlock | null): Promise<void>;
 
   /**
    * Persist how a routing decision narrowed this order's destination fan-out
@@ -454,6 +483,12 @@ export interface IOrderRecordService {
   markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord>;
 
   /**
+   * Mark or unmark this order as a present (#4368). Throws
+   * `OrderRecordNotFoundException` for an unknown order; returns the fresh record.
+   */
+  setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord>;
+
+  /**
    * Clear this order's packed fact (#2287), nulling both columns together.
    * Clearing an already-unpacked order is a no-op that returns the record
    * unchanged; an unknown order throws `OrderRecordNotFoundException`.
@@ -469,6 +504,14 @@ export interface IOrderRecordService {
    * such order, not `ready`, or a stale `expectedRev`).
    */
   applyOrderEdit(input: ApplyOrderEditInput): Promise<OrderRecord | null>;
+
+  /** Freeze the bundle expansion once at ingestion (#3607); see the repository port. */
+  freezeLineExpansion(internalOrderId: string, expansion: LineExpansion): Promise<LineExpansion>;
+
+  /** Open orders per frozen version of one bundle (#3624); see the repository port. */
+  countOpenOrdersByBundleVersion(
+    bundleVariantId: string
+  ): Promise<{ version: number; count: number }[]>;
 
   /**
    * Record that the source amended this order after it was already ingested
@@ -518,6 +561,27 @@ export interface IOrderRecordService {
     filters: SalesAnalyticsFilters,
     includeBackfilledPreRollout?: boolean
   ): Promise<SalesAndChannelAnalytics>;
+
+  /**
+   * Zero-filled hourly revenue + order count over `[from, to)` (#4552), not
+   * broken down per connection but filtered by `sourceConnectionId` when given -
+   * the `granularity=hour` companion of the headline `trend`. Same population
+   * and current-era reporting currency as {@link getSalesAndChannelAnalytics}.
+   * Buckets are whole UTC hours, so in a half-hour offset zone (+05:30) the
+   * first bucket starts before local midnight. The caller bounds the range.
+   */
+  getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]>;
+
+  /**
+   * The Start page's order pipeline (#4552). A bound left out defaults to the
+   * current UTC day (`from` = today 00:00 UTC, `to` = `from` + 24 h; one bound
+   * given, the other is 24 h away). A caller that knows the operator's time
+   * zone passes the local day.
+   */
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now?: Date
+  ): Promise<OrderPipelineSummary>;
 
   /**
    * Products ranked by revenue or units for a date range, each carrying its

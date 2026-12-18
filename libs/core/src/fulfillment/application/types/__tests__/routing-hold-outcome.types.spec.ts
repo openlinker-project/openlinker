@@ -39,19 +39,24 @@ describe('deriveRoutingHoldOutcome', () => {
     });
   });
 
-  it.each(['already-routed', 'already-live-elsewhere'] as const)(
-    'should hold an order the #2047 guard refused (%s)',
-    (reason) => {
-      const result = deriveRoutingHoldOutcome({ status: 'skipped', reason });
+  it('should hold an already-routed order with no block (the live work explains it)', () => {
+    expect(deriveRoutingHoldOutcome({ status: 'skipped', reason: 'already-routed' })).toEqual({
+      held: true,
+      block: null,
+      lineAttention: { kind: 'indeterminate' },
+    });
+  });
 
-      expect(result.held).toBe(true);
-      expect(result.block).toEqual({
-        reason: 'routing-already-live-elsewhere',
-        detail: `routing refused: ${reason}`,
-      });
-      expect(result.lineAttention).toEqual({ kind: 'indeterminate' });
-    }
-  );
+  it('should hold an order whose live decision belongs to another router and keep the block', () => {
+    const result = deriveRoutingHoldOutcome({ status: 'skipped', reason: 'already-live-elsewhere' });
+
+    expect(result.held).toBe(true);
+    expect(result.block).toEqual({
+      reason: 'routing-already-live-elsewhere',
+      detail: 'routing refused: already-live-elsewhere',
+    });
+    expect(result.lineAttention).toEqual({ kind: 'indeterminate' });
+  });
 
   it('should not hold a cancelled order and should clear the line attention', () => {
     expect(deriveRoutingHoldOutcome({ status: 'skipped', reason: 'order-cancelled' })).toEqual({
@@ -63,6 +68,14 @@ describe('deriveRoutingHoldOutcome', () => {
 
   // The case #3485 exists for: out of stock at every location. Held, named, and
   // raised as UF-L so it counts in "Needs attention".
+  it('should hold an unpaid order as waiting for payment and leave the lines alone (#4033)', () => {
+    expect(deriveRoutingHoldOutcome({ status: 'skipped', reason: 'awaiting-payment' })).toEqual({
+      held: true,
+      block: { reason: 'routing-awaiting-payment', detail: null },
+      lineAttention: { kind: 'indeterminate' },
+    });
+  });
+
   it('should hold a refused order and raise line-unfulfillable when the plan carried unfulfillable lines', () => {
     const result = deriveRoutingHoldOutcome({
       status: 'refused',

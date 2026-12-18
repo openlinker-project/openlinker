@@ -232,6 +232,19 @@ export interface E2eEnv {
    */
   testSubiekt: boolean;
   /**
+   * Opt-in for `tests/erli/` (#4456/#4493): publishes real offers to an Erli
+   * SANDBOX connection and waits for Erli's read-after-write lag (about twenty
+   * minutes) before reading the status back. Set `E2E_TEST_ERLI_LIVE=true`.
+   */
+  testErliLive: boolean;
+  /**
+   * The products that suite publishes (`E2E_ERLI_LIVE_PRODUCTS`), comma-
+   * separated `ol_product_x=<category>` entries. Each product must be unlisted
+   * on the Erli connection; `<category>` is the leaf picked in the editor,
+   * optionally preceded by ancestors (`Ładowarki samochodowe > Ładowarki USB`).
+   */
+  erliLiveProducts: readonly string[];
+  /**
    * Direct Postgres connection string, used ONLY by `tests/sales-documents/`
    * (#2563 M10) to seed rows for states no HTTP API can put the stack into on
    * demand — a fabricated order in a country nobody has ordered from yet, in
@@ -372,6 +385,11 @@ export function resolveEnv(): E2eEnv {
     testInpostWebhook: process.env.E2E_TEST_INPOST_WEBHOOK?.trim() === 'true',
     allowDestructivePrune: process.env.E2E_ALLOW_DESTRUCTIVE_PRUNE?.trim() === 'true',
     testSubiekt: process.env.E2E_TEST_SUBIEKT?.trim() === 'true',
+    testErliLive: process.env.E2E_TEST_ERLI_LIVE?.trim() === 'true',
+    erliLiveProducts: (process.env.E2E_ERLI_LIVE_PRODUCTS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id !== ''),
     databaseUrl: process.env.E2E_DATABASE_URL?.trim() || DEFAULTS.databaseUrl,
   };
 }

@@ -103,6 +103,15 @@ describe('OrderEditAction (#3544)', () => {
     expect(await screen.findByTestId('order-edit-blocked')).toHaveTextContent(/already packed/);
   });
 
+  it('should say up front why an order whose products are not matched cannot be edited (#4517)', async () => {
+    renderAction({ notReady: true });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId('order-edit-button'));
+
+    expect(await screen.findByTestId('order-edit-blocked')).toHaveTextContent(/not matched yet/);
+  });
+
   it('should keep only the discount editable for a shipped order', async () => {
     renderAction({ shipped: true });
     const user = userEvent.setup();

@@ -47,14 +47,29 @@ Only the token is stored; it is used directly as `Authorization: Bearer <token>`
 ### Permissions to grant
 
 Shoper enforces access per area server-side (`403 insufficient_scope`). In the integration's
-**Obszar sklepu x Zakres dostępu** table grant these areas (the capabilities that use each one arrive with
-the rest of the milestone, so grant them up front to avoid re-visiting the panel). The connection test
-itself needs none of them and its 403 message names none:
+**Obszar sklepu x Zakres dostępu** table grant the areas the capabilities you enable use (read and
+write - "dodawanie/edycja" - for a capability that writes):
 
-produkty, warianty produktów, stany dostępności, kategorie, stawki vat, magazyny, zamówienia, przesyłki,
-statusy zamówień, klienci, webhooki, dostawy, płatności
+| Area | Resources called | Needed by |
+|---|---|---|
+| Produkty | `products`, `product-images`*, `product-safety-*`* | ProductMaster, InventoryMaster, ProductPublisher |
+| Warianty produktów | `product-stocks`, `options`*, `option-values`* | ProductMaster, InventoryMaster |
+| Kategorie | `categories`, `categories-tree` | ProductMaster, ProductPublisher, CategoryProvisioner |
+| Stawki VAT | `taxes` | ProductMaster, OrderProcessorManager |
+| Atrybuty produktów | `attributes`, `attribute-groups` | ProductPublisher |
+| Zamówienia | `orders`, `order-products` | OrderSource, OrderProcessorManager |
+| Przesyłki | `parcels` | OrderSource, OrderProcessorManager |
+| Statusy zamówień | `statuses` | OrderSource, OrderProcessorManager |
+| Klienci | `users` (an order read is refused without it) | OrderSource, OrderProcessorManager |
+| Dostawy | `shippings` | OrderSource, OrderProcessorManager |
+| Płatności | `payments` | OrderSource, OrderProcessorManager |
+| Waluty | `currencies` | OrderSource, OrderProcessorManager |
+| Webhooki (optional) | `webhooks` | OrderSource, ProductMaster |
 
-(`SHOPER_REQUIRED_SCOPES` in `src/shoper.constants.ts` is the same list.)
+\* area not verified against a live shop.
+
+`SHOPER_REQUIRED_PERMISSIONS` in `src/shoper.constants.ts` is the same table; `SHOPER_REQUIRED_SCOPES`
+is its list of area names.
 
 ## Connection test
 
@@ -67,7 +82,11 @@ statusy zamówień, klienci, webhooki, dostawy, płatności
 | `403` | the request was refused; this probe needs no area, so check the integration is active and unrestricted |
 | `404` | host is not a Shoper shop |
 
-A passing test does **not** prove every area above was granted; each capability reports its own missing area.
+When the token works, the test then reads one row (`GET /<resource>?limit=1`) per area in the table above
+that the connection's enabled capabilities need, in parallel through the shop's paced bucket, and names
+every area answered `403 insufficient_scope` (outcome `missing-permissions`; a missing Webhooki only
+warns). A probe failing for any other reason fails the test with its usual outcome. The write level
+cannot be checked without changing data, so it is reported as unchecked. The test sends only GETs.
 
 ## ProductMaster (read)
 
@@ -443,6 +462,12 @@ work a delivery triggers. Enabling `OrderSource` on a connection still opts it i
 - **Feed (`listOrderFeed`)**: an `order_id` keyset - `order=order_id ASC` plus `filters[order_id][>]=<cursor>`
   (both live-verified). The cursor is the highest id seen, so no date, time zone or same-second edge is involved.
   `limit` is capped at 50: Shoper silently answers 10 for anything larger.
+- **Where it starts (#4228, #4265)**: `headCursor` seeds at the highest `order_id`; `cursorForDate` and
+  `listOrdersInWindow` (history newest-first, manual date range) filter by order date. Shoper stores naive shop-local
+  timestamps, so a bare date means that day in the shop's time. Pages are capped at 50 rows. "From a date" assumes order ids rise with dates, so an order with a higher id but an older date is imported, and a later status change on an order older than the start brings it in. Orders OpenLinker created
+  in the shop carry a `notes_priv` marker and are skipped, but the cursor advances over them. Only HTTP 400 and 422
+  from the date filter become a start refusal (`OrderSyncStartUnavailableError`); auth and other errors keep their
+  usual handling.
 - **Order (`getOrder`)**: `GET /orders/:id` plus `GET /order-products?filters[order_id]=:id` - the order row carries
   no lines. A line of another order in the answer proves the filter was ignored and the read is refused.
 - **Status**: `GET /statuses` `type` (1 new, 2 processing, 3 shipped, 4 terminal) becomes

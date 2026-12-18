@@ -9,7 +9,9 @@
  * @module apps/web/src/features/shipments/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { useMessages } from '../../../shared/i18n';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { ShipmentStatus } from '../api/shipments.types';
 
 const TONE: Record<ShipmentStatus, StatusBadgeTone> = {
@@ -29,9 +31,10 @@ interface ShipmentStatusBadgeProps {
 }
 
 export function ShipmentStatusBadge({ status }: ShipmentStatusBadgeProps): ReactElement {
+  const labels: Readonly<Record<string, string>> = useMessages('shipments').shipmentStatusBadge.statuses;
   return (
     <StatusBadge tone={TONE[status] ?? 'neutral'} withDot pulse={PULSE.has(status)}>
-      {status}
+      {labels[status] ?? status}
     </StatusBadge>
   );
 }

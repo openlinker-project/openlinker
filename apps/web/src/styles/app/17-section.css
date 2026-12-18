@@ -1,0 +1,498 @@
+/* ------------------------------------------------------------------------ */
+/* Inventory detail page (#381)                                             */
+/* ------------------------------------------------------------------------ */
+
+/* Hero: thumb + product identity + status badge + meta + id chip */
+.inventory-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem 1.125rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.inventory-hero__thumb {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.125rem;
+  border-radius: var(--radius-control);
+}
+
+.inventory-hero__body {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.inventory-hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.inventory-hero__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-hero__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.inventory-hero__sep {
+  color: var(--text-disabled);
+}
+
+.inventory-hero__id {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* KPI: single compound card (Available primary + reserved/on-hand description) */
+.inventory-detail__kpi {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 600px) {
+  .inventory-detail__kpi {
+    grid-template-columns: minmax(0, 18rem);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Prompt templates (#341)                                                  */
+/* ------------------------------------------------------------------------ */
+
+.prompt-templates-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.prompt-templates-toolbar .form-field {
+  min-width: 12rem;
+}
+
+.prompt-templates-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+/* New-template + archive dialog (#488 / #489)
+   ------------------------------------------ */
+
+.new-prompt-template-dialog {
+  max-width: 599.98px;
+}
+
+.new-prompt-template-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* The `key` field is the durable identity of the template — give it a
+   bit more weight than its sibling fields so the hierarchy is obvious. */
+.new-prompt-template-dialog__key-input {
+  font-weight: 500;
+}
+
+.new-prompt-template-dialog__json-status {
+  margin: -0.25rem 0 0 0;
+  font-size: 0.75rem;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  letter-spacing: -0.005em;
+}
+
+.new-prompt-template-dialog__json-status--ok {
+  color: var(--status-success-strong);
+}
+
+.new-prompt-template-dialog__json-status--error {
+  color: var(--status-error-strong);
+}
+
+.archive-prompt-template-dialog__metadata {
+  padding: 0.75rem;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.archive-prompt-template-dialog__danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  border-top: 3px solid var(--status-warning);
+  border-radius: var(--radius-surface);
+}
+
+.archive-prompt-template-dialog__danger-heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--status-warning-strong);
+}
+
+.archive-prompt-template-dialog__danger-body {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-warning-strong);
+  line-height: 1.5;
+}
+
+.archive-prompt-template-dialog__force {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--status-warning-strong);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.archive-prompt-template-dialog__force input {
+  margin-top: 0.125rem;
+  cursor: pointer;
+}
+
+.prompt-detail-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.prompt-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .prompt-detail-layout {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.prompt-detail-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.prompt-detail-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.prompt-detail-header-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.prompt-detail-textarea {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  min-height: 14rem;
+}
+
+.prompt-variables-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prompt-variables-editor__row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 7rem auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 767.98px) {
+  .prompt-variables-editor__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.prompt-variables-editor__required {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.prompt-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .prompt-preview {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.prompt-preview__values,
+.prompt-preview__output {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.prompt-preview__values-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.prompt-preview__values-input {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  min-height: 8rem;
+}
+
+.prompt-preview__undeclared code {
+  margin-right: 0.25rem;
+}
+
+.prompt-preview__rendered {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-surface);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.prompt-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.prompt-history-list__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.prompt-history-list__row--current {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+}
+
+.prompt-history-list__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.prompt-history-list__actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Content editor (#339 / #342)                                             */
+/* ------------------------------------------------------------------------ */
+
+.content-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.content-editor__conflict-pill {
+  margin-left: 0.5rem;
+}
+
+.content-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.content-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.content-panel__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.content-panel__subtitle {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.content-panel__status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The Content tab's description field is a rich-text editor since ADR-046; the
+   min-height that made the old textarea comfortable still applies to it. */
+.content-panel__editor .rich-text__surface {
+  min-height: 14rem;
+}
+
+.content-panel__meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.content-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.content-panel__footer-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.content-panel__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.content-suggestion__dialog {
+  max-width: 560px;
+}
+
+.content-suggestion__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.content-suggestion__preview {
+  padding: 0.75rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.content-suggestion__preview-title {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* #2200: the suggestion is rendered as rich text, not as a <pre> of markup, so
+   `white-space: pre-wrap` would now double every block gap. */
+.content-suggestion__preview-body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.content-suggestion__preview-meta {
+  margin: 0.5rem 0 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.content-suggestion__alert-link {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.content-suggestion__alert-link:hover,
+.content-suggestion__alert-link:focus-visible {
+  color: var(--accent-primary-hover);
+}
+
+.content-suggestion__scope-warning {
+  padding: 0.625rem 0.75rem;
+  background: var(--status-info-soft);
+  border: 1px solid var(--status-info-border);
+  border-radius: var(--radius-surface);
+  color: var(--status-info-fg);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+

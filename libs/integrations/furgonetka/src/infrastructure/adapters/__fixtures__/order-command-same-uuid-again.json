@@ -1,0 +1,13 @@
+{
+ "http": 400,
+ "body": {
+  "errors": [
+   {
+    "path": "/uuid",
+    "message": "Operacja już istnieje.",
+    "details": "",
+    "code": "commandExists"
+   }
+  ]
+ }
+}

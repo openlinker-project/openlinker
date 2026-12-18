@@ -20,8 +20,10 @@
  * @module apps/web/src/features/sales-documents/hooks
  */
 import { useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useUpdateConnectionMutation } from '../../connections';
+import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-keys';
 import { mergeSalesDocumentConfig } from '../lib/merge-sales-document-config';
 import type { SalesDocumentConfigPatch } from '../api/sales-documents.types';
 
@@ -38,14 +40,16 @@ export interface UseUpdateSalesDocumentMutationResult {
 export function useUpdateSalesDocumentMutation(): UseUpdateSalesDocumentMutationResult {
   const apiClient = useApiClient();
   const updateConnection = useUpdateConnectionMutation();
+  const queryClient = useQueryClient();
 
   const updateField = useCallback(
     async ({ connectionId, patch }: UpdateSalesDocumentFieldInput): Promise<void> => {
       const fresh = await apiClient.connections.getById(connectionId);
       const config = mergeSalesDocumentConfig(fresh.config, patch);
       await updateConnection.mutateAsync({ connectionId, input: { config } });
+      await queryClient.invalidateQueries({ queryKey: salesDocumentRulesQueryKeys.issueModes() });
     },
-    [apiClient, updateConnection],
+    [apiClient, updateConnection, queryClient],
   );
 
   return { updateField, isPending: updateConnection.isPending };

@@ -33,6 +33,7 @@ import { AllegroIntegrationModule } from '@openlinker/integrations-allegro';
 import { AiIntegrationModule } from '@openlinker/integrations-ai';
 import { InpostIntegrationModule } from '@openlinker/integrations-inpost';
 import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommerce';
+import { DhlIntegrationModule } from '@openlinker/integrations-dhl-parcel';
 import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
 import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
@@ -41,6 +42,9 @@ import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openl
 import { InfaktIntegrationModule } from '@openlinker/integrations-infakt';
 import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
 import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
+import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
+import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
+import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -54,6 +58,7 @@ export const workerPlugins: PluginEntry[] = [
   // runs `marketplace.shipment.statusSync` for DPD connections (tracking via
   // SOAP DPDInfoServices, ADR-022). Scheduler runs api-side; worker only drains.
   DpdIntegrationModule,
+  DhlIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,
   // #753: resolve the Subiekt GT 'Invoicing' capability when issuance is
@@ -75,6 +80,18 @@ export const workerPlugins: PluginEntry[] = [
   // #3639: Shoper shop platform, registered worker-side so its sync jobs
   // (catalogue, stock, orders, publish) and auth failure classifier run here.
   ShoperIntegrationModule,
+  // #3741: Amazon SP-API, registered worker-side so its capability jobs
+  // (orders, offers, catalogue, stock, returns) and its retry and auth-failure
+  // classifiers run here.
+  AmazonIntegrationModule,
+  // #3974: Shopify, registered worker-side so its capability jobs (catalogue,
+  // stock, orders, returns, publish) and its retry and auth-failure
+  // classifiers run here.
+  ShopifyIntegrationModule,
+  // #4498: Furgonetka.pl shipping broker - OAuth connection with a rotating,
+  // single-use refresh token (refreshed under a lock), tester and classifiers.
+  // The shipping capability joins with its adapter.
+  FurgonetkaIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB), registered into the
   // core currency registry at boot. Load-bearing here: order ingestion and the
   // FX retry / reconcile-sweep handlers are worker-side. NOT a plugin - no

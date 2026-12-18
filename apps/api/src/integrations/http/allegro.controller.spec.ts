@@ -218,6 +218,49 @@ describe('AllegroController', () => {
       );
     });
 
+    it('seeds catalogueMode none into initialConfig for a new connection (#4280)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        catalogueMode: 'none',
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ initialConfig: { environment: 'sandbox', catalogueMode: 'none' } })
+      );
+    });
+
+    it('leaves linked and re-authentication out of config so the default and existing config stay untouched (#4280)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        catalogueMode: 'linked',
+      });
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        connectionId: 'conn-existing',
+        catalogueMode: 'none',
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+      );
+      // A reauth seeds nothing: the service reads the stored config, environment included (#4568).
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ initialConfig: {} })
+      );
+    });
+
     it('drops deliveryOnDocuments when re-authenticating so config is untouched', async () => {
       oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
 
@@ -230,7 +273,27 @@ describe('AllegroController', () => {
       });
 
       expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
-        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+        expect.objectContaining({ initialConfig: {} })
+      );
+    });
+
+    it('keeps an explicit environment on a reauth and adds none when it is absent (#4568)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        redirectUri: 'https://example.com/callback',
+        connectionId: 'conn-existing',
+        environment: 'production',
+      });
+      await controller.connect({ redirectUri: 'https://example.com/callback', connectionId: 'conn-existing' });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ initialConfig: { environment: 'production' }, clientId: undefined })
+      );
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ initialConfig: {}, clientSecret: undefined })
       );
     });
 

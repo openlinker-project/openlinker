@@ -189,6 +189,8 @@ describe('Fulfillment Work Schema Integration', () => {
         // asserted rather than the column alone - flipping it would make every
         // new parcel exclusive and break nothing else visibly.
         'selfServeEligible boolean NOT NULL DEFAULT true',
+        // #4366. When the gift slip was printed, written by its print route alone.
+        'slipPrintedAt timestamp with time zone NULL',
         "status character varying(32) NOT NULL DEFAULT 'open'::character varying",
         // #3424. Moves in the SAME guarded statement as `assignedToUserId`,
         // never on its own - see the per-column writer table in

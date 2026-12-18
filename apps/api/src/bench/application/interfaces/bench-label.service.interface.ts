@@ -6,7 +6,11 @@
  *
  * @module apps/api/src/bench/application/interfaces
  */
-import type { BenchReplaceLabelInput, BenchReplaceLabelResult } from '../types/bench-label.types';
+import type {
+  BenchReplaceLabelInput,
+  BenchReplaceLabelParcel,
+  BenchReplaceLabelResult,
+} from '../types/bench-label.types';
 
 export const BENCH_LABEL_SERVICE_TOKEN = Symbol('IBenchLabelService');
 
@@ -21,4 +25,15 @@ export interface IBenchLabelService {
    * Every other refusal is a returned `refused` result with nothing changed.
    */
   replaceLabel(input: BenchReplaceLabelInput): Promise<BenchReplaceLabelResult>;
+
+  /**
+   * The same replacement by SHIPMENT id, for the order page (admin and operator). Same validation, refusals,
+   * outcome union and lock; the shipment's own order supplies the recipient. Raises `LabelShipmentNotFoundError`
+   * (controller: 404) when the shipment does not exist or has no live label to find.
+   */
+  replaceLabelForShipment(input: {
+    readonly shipmentId: string;
+    readonly parcel: BenchReplaceLabelParcel;
+    readonly actorUserId: string;
+  }): Promise<BenchReplaceLabelResult>;
 }

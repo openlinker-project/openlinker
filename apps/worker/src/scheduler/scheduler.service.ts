@@ -66,6 +66,12 @@ const OFFLINE_RESUBMIT_DEFAULT_LIMIT = 100;
 const PENDING_RECOVERY_DEFAULT_LIMIT = 100;
 
 /**
+ * Default page size for the in-doubt fiscal registration reconcile fan-out. The
+ * worker handler clamps a payload-supplied `limit` to its own MAX_LIMIT.
+ */
+const FISCAL_RECONCILE_DEFAULT_LIMIT = 50;
+
+/**
  * Default page size for the stale-offer-pause reconcile sweep (#1689). Bounds
  * the per-connection, per-tick query on `OfferMappingRepositoryPort.findStaleMappedVariants`.
  */
@@ -118,7 +124,7 @@ const ORDERS_TAX_RATE_BACKFILL_DEFAULT_LIMIT = 100;
  * turns one descriptor into a `SchedulerTaskConfig` so the `connectionFilter`,
  * idempotency-key, and payload shapes are defined ONCE (#1206 cleanup).
  */
-interface CoreCapabilityTaskDescriptor {
+export interface CoreCapabilityTaskDescriptor {
   /** Stable task id / cron-registry key. */
   readonly taskId: string;
   /** Sync job type enqueued per matching connection. */
@@ -169,7 +175,7 @@ interface CoreCapabilityTaskDescriptor {
  * byte-for-byte the same as the former `register*Task` methods — same taskIds,
  * jobTypes, capabilities, env vars, default crons, key namespaces, and payloads.
  */
-const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
+export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
   {
     // Automation v1's only time-based mode (#2360). Spec §5.2: every 15 minutes.
     // The cron is the TICK, not the cycle — a connection with many candidates
@@ -337,6 +343,20 @@ const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     extraPayload: { limit: PENDING_RECOVERY_DEFAULT_LIMIT },
   },
   {
+    // Re-checks in-doubt fiscal receipts with the provider (the operator's own
+    // reconcile, never a resend - ADR-042 decision 7), for records younger than
+    // `OL_FISCAL_RECONCILE_MAX_AGE_MS` (default 2 h). Default ON: it only reads.
+    taskId: 'fiscal-registration-reconcile',
+    jobType: 'fiscalization.registration.reconcile',
+    capability: 'Fiscalization',
+    enabledEnvVar: 'OL_FISCAL_RECONCILE_ENABLED',
+    cronEnvVar: 'OL_FISCAL_RECONCILE_CRON',
+    defaultCron: '*/15 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `fiscalization:${connectionId}:registration:reconcile:${timestamp}`,
+    extraPayload: { limit: FISCAL_RECONCILE_DEFAULT_LIMIT },
+  },
+  {
     taskId: 'stale-offer-pause-sweep',
     jobType: 'marketplace.offer.pauseStaleSweep',
     capability: 'OfferManager',
@@ -349,6 +369,22 @@ const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     defaultCron: '17 * * * *',
     idempotencyKey: (connectionId, timestamp) =>
       `marketplace:${connectionId}:offer:pauseStaleSweep:${timestamp}`,
+    extraPayload: { limit: STALE_OFFER_PAUSE_DEFAULT_LIMIT },
+  },
+  {
+    // #3962: the same sweep for shop connections. Most of them are
+    // publish-only (no `OfferManager`), so the task above never reached them
+    // and a deleted product kept selling there. Same job type and handler; a
+    // shop that also writes stock is swept by both, which is harmless because
+    // every write and hold is idempotent.
+    taskId: 'stale-shop-product-pause-sweep',
+    jobType: 'marketplace.offer.pauseStaleSweep',
+    capability: 'ProductPublisher',
+    enabledEnvVar: 'OL_STALE_OFFER_PAUSE_ENABLED',
+    cronEnvVar: 'OL_STALE_OFFER_PAUSE_CRON',
+    defaultCron: '17 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `shop:${connectionId}:product:pauseStaleSweep:${timestamp}`,
     extraPayload: { limit: STALE_OFFER_PAUSE_DEFAULT_LIMIT },
   },
   {
@@ -498,6 +534,7 @@ export class SchedulerService implements OnModuleDestroy {
       this.registerFulfillmentRoutingReapSweepTask();
       this.registerSaleDecrementReconcileSweepTask();
       this.registerOrderHoldReconcileTask();
+      this.registerSalesDocumentBatchTickTask();
 
       // Drain plugin-contributed tasks — populated at `onModuleInit`, complete
       // by the time any post-bootstrap start() runs.
@@ -1088,6 +1125,36 @@ export class SchedulerService implements OnModuleDestroy {
    * same minute. The cadence is the TICK, not a cycle: this pass has no cursor,
    * so each tick simply takes the oldest page of whatever is still stalled.
    */
+  /**
+   * Register the batch-issuing tick (#3583).
+   *
+   * Global scope under the nil-UUID system connection: the tick reads every
+   * batched connection's schedule from config and enqueues one
+   * `salesDocument.batch.run` per due slot, each under the batching
+   * connection's own id. Every 5 minutes, which is the precision contract
+   * ("18:00" runs between 18:00 and 18:05).
+   *
+   * **Default ON**, and safe to be: it makes no platform call and enqueues
+   * nothing unless a connection sets a kind to `batched` and gives it a
+   * schedule. The per-tick key is the timestamp; the at-most-once-per-slot
+   * guarantee lives on the run job's slot-derived key, not here.
+   */
+  private registerSalesDocumentBatchTickTask(): void {
+    const systemConnection = this.buildSystemConnection();
+
+    this.tasks.push({
+      taskId: 'sales-document-batch-tick',
+      jobType: 'salesDocument.batch.tick',
+      cronExpression: '*/5 * * * *',
+      enabledEnvVar: 'OL_SALES_DOCUMENT_BATCH_ENABLED',
+      enabledDefault: true,
+      connectionFilter: () => Promise.resolve([systemConnection]),
+      generatePayload: () => ({ schemaVersion: 1 }),
+      generateIdempotencyKey: (_connection, timestamp) =>
+        `salesDocument:batch:tick:${timestamp}`,
+    });
+  }
+
   private registerFulfillmentTimeoutSweepTask(): void {
     const systemConnection = this.buildSystemConnection();
 

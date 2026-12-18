@@ -102,6 +102,8 @@ describe('FulfillmentStatusSyncService', () => {
     shipments = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn().mockResolvedValue([]),
       findActiveByOrderId: jest.fn(),
@@ -111,6 +113,7 @@ describe('FulfillmentStatusSyncService', () => {
       claimWaybillRelay: jest.fn(),
       releaseWaybillRelay: jest.fn(),
       giveUpWaybillRelay: jest.fn(),
+      reopenGivenUpWaybillRelay: jest.fn().mockResolvedValue(false),
       clearWaybillRelayFailures: jest.fn(),
       listDispatchedAwaitingReservationConsume: jest.fn(),
       claimReservationConsume: jest.fn(),
@@ -128,6 +131,7 @@ describe('FulfillmentStatusSyncService', () => {
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -141,11 +145,14 @@ describe('FulfillmentStatusSyncService', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
+      getHourlySalesTrend: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
       getTopProducts: jest.fn(),
       findDispatchDeadlineCandidates: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
@@ -159,6 +166,10 @@ describe('FulfillmentStatusSyncService', () => {
       notifyOrderReceived: jest.fn(),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
+      listObservedSourcePaymentMethods: jest.fn(),
     };
 
     routing = {
@@ -805,6 +816,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -826,6 +838,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -845,6 +858,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],

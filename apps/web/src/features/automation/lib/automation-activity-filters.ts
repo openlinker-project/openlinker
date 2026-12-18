@@ -32,7 +32,7 @@ export const AUTOMATION_ACTIVITY_FILTER_PARAMS = [
   'outcome',
   'from',
   'to',
-  'orderId',
+  'reference',
   // Included so "Clear filters" clears it too — an attention filter left
   // standing after a clear is how an empty table reads as "nothing happened".
   'attentionOnly',
@@ -52,7 +52,8 @@ export interface AutomationActivityFilters {
   outcome?: AutomationRunOutcome;
   from?: string;
   to?: string;
-  orderId?: string;
+  /** The order or return NUMBER an operator reads, matched exactly by the server (#4416). */
+  reference?: string;
 }
 
 function isTrigger(value: string | null): value is AutomationTrigger {
@@ -84,7 +85,7 @@ export function readAutomationActivityFilters(
   const trigger = params.get('trigger');
   const outcome = params.get('outcome');
   const ruleId = params.get('ruleId');
-  const orderId = params.get('orderId');
+  const reference = params.get('reference');
 
   return {
     ruleId: ruleId === null || ruleId.length === 0 ? undefined : ruleId,
@@ -92,7 +93,7 @@ export function readAutomationActivityFilters(
     outcome: isOutcome(outcome) ? outcome : undefined,
     from: readIsoDateParam(params.get('from')),
     to: readIsoDateParam(params.get('to')),
-    orderId: orderId === null || orderId.length === 0 ? undefined : orderId,
+    reference: reference === null || reference.length === 0 ? undefined : reference,
     // Only the literal `true` narrows (#2387), matching the API. Anything else
     // — including `false` — reads as absent, because there is no "only the
     // routine ones" question and a second meaning would be a second vocabulary.

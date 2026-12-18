@@ -48,21 +48,12 @@
  *
  * @module apps/web/src/features/returns/components
  */
-import type { FormEvent, ReactElement } from 'react';
+import { useMemo, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
+import { SearchableSelect } from '../../../shared/ui/searchable-select';
 // Cross-feature imports go through each feature's own barrel — the
 // `match-return-dialog.tsx` / `return-money-panel.tsx` precedent.
 import { useConnectionsQuery } from '../../connections';
@@ -70,9 +61,8 @@ import { describeRefundReason, useOrdersQuery } from '../../orders';
 import { useRecordReturnMutation } from '../hooks/use-record-return-mutation';
 import { RETURN_LINE_REASON_VALUES } from '../api/returns.types';
 import { readRecordRefusalReason } from '../lib/record-error';
-import { RECORD_RETURN_DIALOG_COPY as COPY } from '../lib/record-return-dialog.copy';
 import {
-  recordReturnDialogSchema,
+  createRecordReturnDialogSchema,
   RECORD_RETURN_DIALOG_DEFAULT_VALUES,
   type RecordReturnDialogFormSubmission,
   type RecordReturnDialogFormValues,
@@ -95,6 +85,8 @@ export function RecordReturnDialog({
   onOpenChange,
   onRecorded,
 }: RecordReturnDialogProps): ReactElement {
+  const COPY = useMessages('returns').recordReturnDialog;
+  const schema = useMemo(() => createRecordReturnDialogSchema(COPY.validation), [COPY.validation]);
   const ordersQuery = useOrdersQuery(undefined, { limit: RECENT_ORDERS_LIMIT });
   const orders = ordersQuery.data?.items ?? [];
   const connectionsQuery = useConnectionsQuery();
@@ -110,7 +102,7 @@ export function RecordReturnDialog({
 
   const form = useForm<RecordReturnDialogFormValues, undefined, RecordReturnDialogFormSubmission>({
     defaultValues: RECORD_RETURN_DIALOG_DEFAULT_VALUES,
-    resolver: zodResolver(recordReturnDialogSchema),
+    resolver: zodResolver(schema),
   });
 
   const watchedOrderId = form.watch('internalOrderId');
@@ -155,7 +147,7 @@ export function RecordReturnDialog({
         onError: (error) => {
           const reason = readRecordRefusalReason(error);
           if (reason === 'unknown-order') {
-            form.setError('internalOrderId', { message: COPY.unknownOrder(values.internalOrderId) });
+            form.setError('internalOrderId', { message: interpolate(COPY.unknownOrder, { typed: values.internalOrderId }) });
             return;
           }
           if (reason === 'order-not-on-connection') {
@@ -229,7 +221,7 @@ export function RecordReturnDialog({
             description={COPY.connectionFieldDescription}
             error={form.formState.errors.sourceConnectionId?.message}
           >
-            <Select disabled={connectionsQuery.isPending || connectionsUnavailable} {...form.register('sourceConnectionId')}>
+            <SearchableSelect disabled={connectionsQuery.isPending || connectionsUnavailable} {...form.register('sourceConnectionId')}>
               <option value="">
                 {connectionsQuery.isPending ? COPY.connectionLoadingPlaceholder : COPY.connectionPlaceholder}
               </option>
@@ -238,13 +230,13 @@ export function RecordReturnDialog({
                   {connection.name}
                 </option>
               ))}
-            </Select>
+            </SearchableSelect>
           </FormField>
 
           {connectionsUnavailable ? <Alert tone="error">{COPY.connectionsLoadFailed}</Alert> : null}
 
           {showConnectionMismatch && orderConnection !== null ? (
-            <Alert tone="warning">{COPY.connectionMismatchWarning(orderConnection.name)}</Alert>
+            <Alert tone="warning">{interpolate(COPY.connectionMismatchWarning, { orderConnectionName: orderConnection.name })}</Alert>
           ) : null}
 
           <FormField

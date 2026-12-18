@@ -20,7 +20,7 @@ describe('OrderPhaseOrWaitingBadge', () => {
         order={{ fulfillmentBlockReason: 'routing-refused', lifecyclePhase: 'held' }}
       />
     );
-    expect(screen.getByText('Waiting: stock')).toBeInTheDocument();
+    expect(screen.getByText('Out of stock')).toBeInTheDocument();
     expect(screen.queryByText('On hold')).not.toBeInTheDocument();
   });
 

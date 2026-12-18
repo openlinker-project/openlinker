@@ -1,9 +1,9 @@
 /**
  * Automation Dry-Run Request DTO (#2363, Wave-2 spec §5.6a)
  *
- * Exactly one of `ruleId` / `rule`, enforced by a validator rather than left to
- * the service: a body carrying both would make the endpoint silently pick one,
- * and a body carrying neither has no subject at all.
+ * At least one of `ruleId` / `rule`, enforced by a validator rather than left to
+ * the service: a body carrying neither has no subject at all. Both together is an
+ * EDIT preview (#4420): the draft is judged as the saved rule it would replace.
  *
  * The `rule` (draft) arm is the point of the endpoint. §5.6(a) exists so an
  * operator can test a rule BEFORE arming it; a preview available only after
@@ -26,10 +26,10 @@ import {
 
 import { AutomationRuleDefinitionDto } from './automation-rule.dto';
 
-function ExactlyOneSubject(options?: ValidationOptions) {
+function SomeSubject(options?: ValidationOptions) {
   return function (object: object, propertyName: string): void {
     registerDecorator({
-      name: 'exactlyOneAutomationSubject',
+      name: 'someAutomationSubject',
       target: object.constructor,
       propertyName,
       options,
@@ -38,10 +38,10 @@ function ExactlyOneSubject(options?: ValidationOptions) {
           const dto = args.object as EvaluateAutomationDto;
           const hasId = typeof dto.ruleId === 'string' && dto.ruleId.length > 0;
           const hasDraft = dto.rule !== undefined && dto.rule !== null;
-          return hasId !== hasDraft;
+          return hasId || hasDraft;
         },
         defaultMessage(): string {
-          return 'Provide exactly one of "ruleId" (preview a saved rule) or "rule" (preview a draft).';
+          return 'Provide "ruleId" (preview a saved rule), "rule" (preview a draft), or both (preview an edit of that saved rule).';
         },
       },
     });
@@ -60,10 +60,10 @@ export class EvaluateAutomationDto {
   // decorates, so a check placed on the optional `ruleId` never runs for the
   // "neither was supplied" case — which is precisely the case it exists to catch.
   // `orderId` is required, so its validators always run.
-  @ExactlyOneSubject()
+  @SomeSubject()
   orderId!: string;
 
-  @ApiPropertyOptional({ description: 'Preview a saved rule. Mutually exclusive with `rule`.' })
+  @ApiPropertyOptional({ description: 'Preview a saved rule. With `rule` too, previews that edit against the saved rule\'s identity and creation date (#4420).' })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
@@ -71,7 +71,7 @@ export class EvaluateAutomationDto {
 
   @ApiPropertyOptional({
     type: AutomationRuleDefinitionDto,
-    description: 'Preview an unsaved draft. Mutually exclusive with `ruleId`.',
+    description: 'Preview an unsaved draft, or with `ruleId` an edit of that saved rule.',
   })
   @IsOptional()
   @ValidateNested()

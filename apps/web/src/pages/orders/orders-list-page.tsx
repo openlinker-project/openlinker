@@ -1,25 +1,18 @@
 /**
  * Orders List Page
  *
- * Operator triage queue for the orders backbone (#778, redesigned #929;
- * filter/sort bar + identity-cell fixes #939). Composes:
- * — status segments (5 clickable `MetricCard`s backed by the single
- *   `/orders/status-summary` count endpoint) that **partition** the order set,
- *   so the counts sum to the total and double as the `health` URL-state filter;
- * — the search + filter bar (`OrderListFilterBar`, #3507 / mockup
- *   m4b-orders-filters): search, "Filters (n)" disclosing a grouped panel (a
- *   bottom sheet on a phone), active filter chips and one quick-filter row —
- *   all URL-state-backed through `useOrderListFilters`;
- * — a dense `DataTable` whose rows lead with human identity — the shared
- *   `OrderIdentityCell` since #2091, so this page, Shipments and Invoices answer
- *   "which order is this row?" with one renderer instead of three (#1996) —
- *   surface customer + contents (parsed from `orderSnapshot`, with an email
- *   fallback when the source omits a buyer name — #939), the source→destination
- *   channel, one reconciled health `StatusBadge` (`deriveOrderHealth`, replacing
- *   the per-destination list and the blank "—"), a "Created" time, a **Ship-by**
- *   SLA countdown (#927; server-sorted soonest-first, with a
- *   "breaching ≤24h / overdue" filter chip), a ghost Payment column (#928), and
- *   an inline Retry for failed rows;
+ * Operator triage queue for the orders backbone (#778, redesigned #929, #4562).
+ * Composes:
+ * - built-in views (the health buckets that signal a problem plus the shortcuts
+ *   that replaced the "Needs a look" row) in the Views menu; the legacy list
+ *   keeps the health tabs, its only way to pick a health;
+ * - the toolbar (`OrderListFilterBar` on the shared `ListToolbar`): search,
+ *   Filters (a grouped side panel), Columns & sort, Views - all URL-state-backed
+ *   through `useOrderListFilters`;
+ * - a dense `DataTable` whose rows lead with human identity (the shared
+ *   `OrderIdentityCell`, #2091), the customer, the sales channel, ONE status
+ *   word whose popover holds the other badges and Retry (#4562), the shipment
+ *   state with a late warning, and the money column with the placed date;
  * — loading / error / empty (incl. all-clear) states via shared feedback prims.
  *
  * Pure presentation — all data flows through feature query hooks; no transport
@@ -27,26 +20,22 @@
  *
  * @module pages/orders
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
+import type { DataTableColumn, FactRow } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
-import { CheckboxCell } from '../../shared/ui/checkbox-cell';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { MetricCard, type MetricCardTone } from '../../shared/ui/metric-card';
 import { useToast } from '../../shared/ui/toast-provider';
-import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
-import { useTranslation, getBcp47Locale } from '../../shared/i18n';
-import type { LocaleCode } from '../../shared/i18n';
+import { formatShipBy } from '../../shared/format/format-ship-by';
+import {
+  interpolate,
+  useActiveLocale,
+  useFormat,
+  useMessages,
+  usePlural,
+} from '../../shared/i18n';
 import { useOrderRowsQuery } from '../../features/orders/hooks/use-orders-query';
 import { useOrdersTotal } from '../../features/orders/hooks/use-orders-total';
-import { formatPaginatedTotal } from '../../shared/hooks/use-paginated-total';
-import { ListPagination } from '../../shared/ui/list-pagination';
 import { useOrderStatusSummaryQuery } from '../../features/orders/hooks/use-order-status-summary-query';
 import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-sla-summary-query';
 import { useOrderLifecycleSummaryQuery } from '../../features/orders/hooks/use-order-lifecycle-summary-query';
@@ -55,26 +44,29 @@ import { OrderPhaseOrWaitingBadge } from '../../features/orders/components/order
 import { OrderPackingStage } from '../../features/orders/components/order-packing-stage';
 import {
   derivePackerLabel,
+  derivePackingStage,
   deriveWaiting,
   isHandledInOpenLinker,
   needsPackerNames,
   showsPackingStage,
 } from '../../features/orders/lib/handled-in-openlinker';
 import { usePackersQuery } from '../../features/users';
-import { HANDLED_IN_OPENLINKER_COPY } from '../../features/orders/lib/handled-in-openlinker.copy';
 import { OrderHoldBadge } from '../../features/orders/components/order-hold-badge';
-import { OrderDestinationRoutingBadge } from '../../features/orders/components/order-destination-routing-badge';
+import {
+  OrderDestinationRoutingBadge,
+  type OrderDestinationRoutingDisplay,
+} from '../../features/orders/components/order-destination-routing-badge';
 import { OrderEditedBadge } from '../../features/orders/components/order-edited-badge';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useIsAdmin, useWriteAccess } from '../../shared/auth/use-permission';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../shared/config/demo-mode';
 import { useDemoMode, useStoresPersonalData } from '../../features/system';
 import { captureDemoEvent } from '../../features/demo';
 import { parseOrderSnapshot } from '../../features/orders/api/order-snapshot.schema';
 import { deriveOrderHealth, slaBadge, fulfillmentBadge } from '../../features/orders/lib/order-health';
 import { paymentBadge } from '../../features/orders/lib/order-row';
-import { OrderIdentityCell } from '../../features/orders';
+import { OrderAmount, OrderItemsMenuCell, OrderPlacedTime } from '../../features/orders';
 import { useOrderTagsQuery } from '../../features/orders/hooks/use-order-tags-query';
 import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { TaxRateConflictBadge } from '../../features/orders/components/tax-rate-conflict-badge';
@@ -82,79 +74,89 @@ import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/un
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { StockAtRiskBadge } from '../../features/orders/components/stock-at-risk-badge';
 import { OrderOpenReturnBadge } from '../../features/orders/components/order-open-return-badge';
+import { OrderRefundStateBadge } from '../../features/orders/components/order-refund-state-badge';
 import { OrderPackedTick } from '../../features/orders/components/order-packed-tick';
+import { OrderHiddenBadge } from '../../features/orders/components/order-hidden-badge';
 import { OrderBuyerNoteHint } from '../../features/orders/components/order-buyer-note-hint';
 import { useFulfilmentOwnedConnectionIds } from '../../features/orders/hooks/use-fulfilment-owned-connection-ids';
 import { isFulfilmentOwnedByDestination } from '../../features/orders/lib/fulfilment-ownership';
 import { deriveDeliveryOutcome, hasLiveOlCarrierRoute } from '../../features/orders/lib/delivery-outcome';
 import { DeliveryOutcomeChip } from '../../features/orders/components/delivery-chip';
+import { OrderPaymentMarker } from '../../features/orders/components/order-payment-marker';
+import { PaymentWritebackBulkBar } from '../../features/orders/components/payment-writeback-bulk-bar';
 import { resolveDeliveryOwner } from '../../features/orders/lib/delivery-owner';
 import { capSelectionPerSource } from '../../features/orders/lib/dispatch-input';
 import { BulkDispatchDialog } from '../../features/orders/components/bulk-dispatch-dialog';
 import { BulkTagPopover } from '../../features/orders/components/bulk-tag-popover';
 import { BulkCancelDialog } from '../../features/orders/components/bulk-cancel-dialog';
 import { BulkBuyerNoteReadDialog } from '../../features/orders/components/bulk-buyer-note-read-dialog';
+import { BulkSendToPackingDialog } from '../../features/orders/components/bulk-send-to-packing-dialog';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import {
-  BULK_ACTIONS_COPY,
   BULK_ORDER_ACTION_MAX,
   bulkSelectionBlockReason,
   splitBuyerNoteCandidates,
-} from '../../features/orders/lib/bulk-order-actions.copy';
+} from '../../features/orders/lib/bulk-order-actions';
 import { OrderExportDialog } from '../../features/orders/components/order-export-dialog';
 import { useOrderExportBackgroundToast } from '../../features/orders/hooks/use-order-export';
 import { OrderColumnVisibilityControl } from '../../features/orders/components/order-column-visibility-control';
-import { OrderRowDetail } from '../../features/orders/components/order-row-detail';
+import { OrderPeekDetail } from '../../features/orders/components/order-peek-detail';
+import { ProductPeekById } from '../products/product-peek-by-id';
+import { isSafeHttpUrl } from '../../shared/lib/is-safe-http-url';
 import { BULK_DISPATCH_MAX_ITEMS } from '../../features/shipments';
 import type {
   OrderRecord,
-  OrderHealthValue,
-  OrderHealthSummary,
   OrderSortValue,
   OrderTag,
 } from '../../features/orders/api/orders.types';
 import { ORDER_LIST_COLUMN_IDS } from '../../features/orders/api/orders.types';
+import {
+  ColumnsPanel,
+  EditedBar,
+  RepairBanner,
+  ViewDialogs,
+  ViewsBar,
+  useListView,
+} from '../../features/saved-views';
+import {
+  ORDER_VIEW_IDS,
+  createOrdersListRegistry,
+} from '../../features/orders/lib/orders.list-config';
+import { isOrdersSavedViewsEnabled } from '../../features/orders/lib/orders-saved-views.flag';
+import {
+  clearLegacyVisibleColumns,
+  hasLegacyVisibleColumnsKey,
+  readLegacyVisibleColumns,
+} from '../../features/orders/lib/legacy-visible-columns';
 import { useOrderListFilters } from '../../features/orders/hooks/use-order-list-filters';
 import { OrderListFilterBar } from '../../features/orders/components/order-list-filter-bar';
+import { OrderStatusTabs } from '../../features/orders/components/order-status-tabs';
+import { OrderStatusWord } from '../../features/orders/components/order-status-word';
+import { deriveOrderStatusWord, statusDetailHides } from '../../features/orders/lib/order-status-word';
+import { OrderPeek, type OrderPeekNextStep, type OrderPeekView } from '../../features/orders/components/order-peek';
+import {
+  canOfferGenerateLabel,
+  paymentBlocksDispatch,
+  selectOrderPeekNextKind,
+} from '../../features/orders/lib/order-peek-next';
+import { pickupPointKindLabel } from '../../features/orders/lib/pickup-point-kind';
+import { OrderShipmentPopover } from '../../features/orders/components/order-shipment-popover';
+import { CappedBadges, PeekArrow } from '../../shared/ui/capped-badges';
 import {
   describeOrderFilterScope,
   type OrderFilterChipContext,
 } from '../../features/orders/lib/order-filter-descriptors';
 import {
-  ORDER_HEALTH_LABELS,
-  ORDERS_LIST_FILTERS_COPY,
-} from '../../features/orders/lib/orders-list-filters.copy';
-import { ORDERS_LIST_PAGE_COPY as PAGE_COPY } from '../../features/orders/lib/orders-list-page.copy';
-import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
   type ConnectionChipChannel,
-  type ConnectionEnvironment,
 } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { SyncNowAction } from '../../features/sync-jobs';
 import { usePlatforms } from '../../shared/plugins';
+import { describeApiError } from '../../shared/api/describe-api-error';
 
 const PAGE_SIZE = 20;
-
-/**
- * Status segments — partition the order set (#929). The "All" card carries the
- * total; the four health cards map 1:1 to the `health` URL filter and their
- * counts sum to that total. Tone communicates operational alarm at a glance.
- */
-interface HealthSegment {
-  key: OrderHealthValue;
-  label: string;
-  tone: MetricCardTone;
-  countKey: keyof Omit<OrderHealthSummary, 'total'>;
-}
-
-const HEALTH_SEGMENTS: readonly HealthSegment[] = [
-  { key: 'source_deleted', label: ORDER_HEALTH_LABELS.source_deleted, tone: 'error', countKey: 'sourceDeleted' },
-  { key: 'needs_attention', label: ORDER_HEALTH_LABELS.needs_attention, tone: 'error', countKey: 'needsAttention' },
-  { key: 'awaiting_mapping', label: ORDER_HEALTH_LABELS.awaiting_mapping, tone: 'warning', countKey: 'awaitingMapping' },
-  { key: 'awaiting_dispatch', label: ORDER_HEALTH_LABELS.awaiting_dispatch, tone: 'info', countKey: 'awaitingDispatch' },
-  { key: 'synced', label: ORDER_HEALTH_LABELS.synced, tone: 'success', countKey: 'synced' },
-];
 
 /**
  * Whether the row's delivery rider is one OpenLinker could take over (#1776) —
@@ -167,21 +169,15 @@ function isTakeoverRider(rider: OrderRecord['deliveryRider']): boolean {
   );
 }
 
-/** Map the neutral ship-by urgency level (#927) to a StatusBadge tone. */
-const SHIP_BY_TONE: Record<ShipByLevel, StatusBadgeTone> = {
-  ok: 'info',
-  soon: 'warning',
-  overdue: 'error',
-};
-
 /**
- * Resolve the per-row total via the i18n seam (#612). Currency varies per row
- * so we instantiate per call; locale comes from the LocaleProvider.
+ * Whole hours an overdue order is past its dispatch deadline, `null` unless late.
+ * The list shows no countdown (#4562): only a late order says so.
  */
-function formatCurrency(amount: number, currency: string, locale: LocaleCode): string {
-  return new Intl.NumberFormat(getBcp47Locale(locale), { style: 'currency', currency }).format(
-    amount,
-  );
+function overdueHoursFor(order: OrderRecord): number | null {
+  const dueMs = order.dispatchByAt ? Date.parse(order.dispatchByAt) : Number.NaN;
+  return order.slaState === 'overdue' && Number.isFinite(dueMs)
+    ? Math.max(1, Math.round((Date.now() - dueMs) / 3_600_000))
+    : null;
 }
 
 /**
@@ -197,26 +193,6 @@ function customerName(parsed: ReturnType<typeof parseOrderSnapshot>): string | n
 }
 
 /**
- * Cockpit "data freshness" line — freshest `updatedAt` across visible rows,
- * rendered as a locale-aware HH:MM. Same locale-resolution path as
- * `formatCurrency` so the i18n seam stays single-source-of-truth.
- */
-function formatFreshness(items: readonly OrderRecord[], locale: LocaleCode): string | null {
-  if (items.length === 0) return null;
-  let mostRecentMs = 0;
-  for (const item of items) {
-    const ms = Date.parse(item.updatedAt);
-    if (Number.isFinite(ms) && ms > mostRecentMs) mostRecentMs = ms;
-  }
-  if (mostRecentMs === 0) return null;
-  const time = new Intl.DateTimeFormat(getBcp47Locale(locale), {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(mostRecentMs));
-  return `Synced ${time}`;
-}
-
-/**
  * Does any line record a channel rate that disagreed with the shop's (#2254)?
  *
  * `taxRateChannel` is written ONLY on disagreement, so its presence is the
@@ -227,8 +203,94 @@ function hasTaxRateConflict(parsed: ReturnType<typeof parseOrderSnapshot>): bool
   return parsed.items.some((item) => Boolean(item.taxRateChannel));
 }
 
+/**
+ * The status badges (#4026), shared by the status-word popover and the order
+ * peek. Every badge sits BESIDE health, never instead of it: `OrderHealthValues`
+ * is a partition whose values sum to the health views. `reason` follows
+ * `health` unless set, so the popover can keep the cause while the headline
+ * word already says the health.
+ */
+function renderStatusBadges(
+  order: OrderRecord,
+  options: {
+    phase?: boolean;
+    health?: boolean;
+    reason?: boolean;
+    /** With the phase hidden, still say why OpenLinker holds the order. */
+    waiting?: boolean;
+    routing?: OrderDestinationRoutingDisplay;
+  } = {},
+): ReactElement {
+  const h = deriveOrderHealth(order);
+  // A payment wait is not repeated here: the amount already carries it (#4562).
+  const showWaiting =
+    options.waiting === true &&
+    order.fulfillmentBlockReason !== 'routing-awaiting-payment' &&
+    deriveWaiting(order) !== null;
+  return (
+    <>
+      {/* A successful sync is not news (#4562): only a problem gets a badge. */}
+      {options.health === false || h.key === 'synced' ? null : (
+        <StatusBadge tone={h.tone} withDot compact>
+          {h.label}
+        </StatusBadge>
+      )}
+      {/* #4289 - only visible on the Hidden view; beside health, never inside it. */}
+      <OrderHiddenBadge hiddenAt={order.hiddenAt} personalDataErasedAt={order.personalDataErasedAt} />
+      {/* #2310 — the phase says what stage it is at (ADR-059). */}
+      {options.phase === false && !showWaiting ? null : <OrderPhaseOrWaitingBadge order={order} compact />}
+      {/* #2350 — a stock shortfall is an exception, so a Status badge. */}
+      <StockAtRiskBadge shortfalls={order.reservationShortfalls} />
+      {/* #2998 — neutral: a return is routine, not a failure. */}
+      <OrderOpenReturnBadge openReturn={order.openReturn} />
+      {/* #4130 - derived from refund records; the payment status is the channel's claim. */}
+      <OrderRefundStateBadge refundState={order.refundState} compact />
+      {/* #2342 — a hold is an exception (style guide § order-row signals). */}
+      <OrderHoldBadge reason={order.activeHoldReason} compact />
+      {/* #2703 / #2704 - why routing narrowed the destination fan-out. */}
+      <OrderDestinationRoutingBadge
+        reason={order.destinationRoutingBlockReason}
+        sourceConnectionId={order.sourceConnectionId}
+        display={options.routing ?? 'full'}
+        compact
+      />
+      {/* #3544 - edited here; the channel keeps the original. */}
+      <OrderEditedBadge
+        edited={order.editedInOpenLinker}
+        needsAttention={order.editsNeedAttention}
+        compact
+      />
+      {/* #2356 — an inert OMS state is an exception too. */}
+      <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
+      {/* #3963 - only on a row whose payment did not reach a shop. */}
+      <OrderPaymentMarker entries={order.paymentWriteback} />
+      {h.reason && options.reason !== false ? (
+        <span className="orders-status-reason" title={h.reason}>
+          {h.reason}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The flag is a build-time constant, so `savedViews` never changes while a body
+ * is mounted; keying on it makes that explicit rather than assumed, which is
+ * what lets the body call `useListView` on one path only.
+ */
 export function OrdersListPage(): ReactElement {
-  const { locale } = useTranslation();
+  const savedViews = isOrdersSavedViewsEnabled();
+  return <OrdersListPageBody key={savedViews ? 'views' : 'legacy'} savedViews={savedViews} />;
+}
+
+function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactElement {
+  const locale = useActiveLocale();
+  const format = useFormat();
+  const plural = usePlural();
+  const orders = useMessages('orders');
+  const copy = orders.listPage;
+  const filterCopy = orders.listFilters;
+  const bulkCopy = orders.bulkActions;
   const { showToast } = useToast();
 
   // Every URL filter read/write lives in the hook (#3507); the page is layout.
@@ -324,17 +386,18 @@ export function OrdersListPage(): ReactElement {
     (ymd: string): string => {
       const [y, m, d] = ymd.split('-').map(Number);
       if (!y || !m || !d) return ymd;
-      return new Intl.DateTimeFormat(getBcp47Locale(locale), {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(new Date(y, m - 1, d));
+      return format.date(new Date(y, m - 1, d).toISOString());
     },
-    [locale],
+    [format],
   );
   const chipContext: OrderFilterChipContext = useMemo(
-    () => ({ connectionName: (id) => connectionNames.get(id), tagById: lookupTag, formatDay }),
-    [connectionNames, lookupTag, formatDay],
+    () => ({
+      connectionName: (id) => connectionNames.get(id),
+      tagById: lookupTag,
+      formatDay,
+      copy: orders,
+    }),
+    [connectionNames, lookupTag, formatDay, orders],
   );
   // One human line for the whole view — the filtered empty state and the
   // export dialog's "Current view" card name exactly what the chips name.
@@ -349,31 +412,19 @@ export function OrdersListPage(): ReactElement {
   const channelLabel = (platform: string | undefined): string | undefined =>
     platform ? resolvePlatformLabel(platforms, platform) : undefined;
 
-  // id → sandbox/production for the source chip (#3670): two Allegro connections
-  // share a platform label and a dot hue, so the environment is what tells a
-  // sandbox row from a production one at a glance.
-  const environmentByConnection = useMemo(() => {
-    const map = new Map<string, ConnectionEnvironment | null>();
-    (connectionsQuery.data ?? []).forEach((c) => {
-      map.set(c.id, readConnectionEnvironment(c.config));
-    });
-    return map;
-  }, [connectionsQuery.data]);
-
   const sourceChipChannel = (connectionId: string, label: string): ConnectionChipChannel => {
     const platformType = platformByConnection.get(connectionId);
     return {
       platformType,
       label,
       shortLabel: platformType ? resolvePlatformShortLabel(platforms, platformType) : undefined,
-      environment: environmentByConnection.get(connectionId),
     };
   };
 
   // Resolve a connectionId to a human channel label (never undefined) for the
   // bulk-dispatch per-row source pill.
   const channelLabelForBulk = (connectionId: string): string =>
-    channelLabel(platformByConnection.get(connectionId)) ?? 'Source';
+    channelLabel(platformByConnection.get(connectionId)) ?? copy.sourceFallback;
 
   // ── Bulk dispatch selection (#1109) ───────────────────────────────────────
   // Local Set (not URL state — the URL would balloon on every checkbox toggle).
@@ -403,6 +454,9 @@ export function OrdersListPage(): ReactElement {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkCancelOpen, setBulkCancelOpen] = useState(false);
   const [bulkReadOpen, setBulkReadOpen] = useState(false);
+  // #4463 - "send to packing" only means something while routing is on.
+  const [bulkPackingOpen, setBulkPackingOpen] = useState(false);
+  const omsRouting = useOmsRoutingState();
   const isAdmin = useIsAdmin();
   const [exportOpen, setExportOpen] = useState(false);
   // D35: admin and operator only — a viewer never sees the Export button.
@@ -476,19 +530,29 @@ export function OrdersListPage(): ReactElement {
   const renderOrderIdentity = useCallback(
     (order: OrderRecord): ReactElement => {
       const parsed = parsedFor(order);
-      const firstItem = parsed.items[0];
       const tags = (order.tagIds ?? [])
         .map((id) => tagById.get(id))
         .filter((t): t is OrderTag => t !== undefined);
       return (
-        <OrderIdentityCell
+        <OrderItemsMenuCell
           orderId={order.internalOrderId}
           orderNumber={parsed.orderNumber}
-          firstItemName={firstItem?.name}
-          firstItemImageUrl={firstItem?.imageUrl}
-          itemCount={parsed.items.length}
+          items={parsed.items}
+          currency={parsed.totals?.currency}
+          buyer={customerName(parsed)}
+          city={parsed.shippingAddress?.city}
           onNavigate={() => captureDemoEvent('demo_order_opened', {})}
           tags={tags}
+          hasGift={parsed.items.some((item) => item.gift != null)}
+          hasBundle={order.hasBundle === true}
+          // #4531 - a fault rides on the thumbnail's corner, not as another label.
+          thumbnailBadge={
+            <OrderDestinationRoutingBadge
+              reason={order.destinationRoutingBlockReason}
+              sourceConnectionId={order.sourceConnectionId}
+              display="mark"
+            />
+          }
         />
       );
     },
@@ -528,7 +592,7 @@ export function OrdersListPage(): ReactElement {
   );
   const shippedExcluded = selectedOrders.filter((o) => !isDispatchable(o)).length;
   const overCapExcluded = selectedOrders.length - shippedExcluded - dispatchOrders.length;
-  const selectionBlockReason = bulkSelectionBlockReason(selectedOrders.length);
+  const selectionBlockReason = bulkSelectionBlockReason(selectedOrders.length, bulkCopy);
   const noteSplit = useMemo(() => splitBuyerNoteCandidates(selectedOrders), [selectedOrders]);
   const selectAllTarget = Math.min(items.length, BULK_ORDER_ACTION_MAX);
   const selectedVisibleCount = selectedOrders.length;
@@ -588,8 +652,14 @@ export function OrdersListPage(): ReactElement {
         state={checked ? 'all' : 'none'}
         disabled={disabled}
         onToggle={() => { toggleSelectRow(order); }}
-        ariaLabel={checked ? `Unselect ${order.internalOrderId}` : `Select ${order.internalOrderId}`}
-        tooltip={disabled ? BULK_ACTIONS_COPY.selectionCapTooltip : undefined}
+        ariaLabel={interpolate(checked ? copy.row.unselect : copy.row.select, {
+          id: order.internalOrderId,
+        })}
+        tooltip={
+          disabled
+            ? interpolate(bulkCopy.selectionCapTooltip, { max: BULK_ORDER_ACTION_MAX })
+            : undefined
+        }
       />
     );
   }
@@ -606,20 +676,249 @@ export function OrdersListPage(): ReactElement {
             .join(' ')}
           onClick={() => { applySort(key); }}
           aria-pressed={active}
-          aria-label={
+          aria-label={interpolate(
             active
-              ? `${label}, sorted ${dir === 'asc' ? 'ascending' : 'descending'}`
-              : `${label}, sort`
-          }
+              ? dir === 'asc'
+                ? copy.sort.sortAscending
+                : copy.sort.sortDescending
+              : copy.sort.unsorted,
+            { label },
+          )}
         >
           {label}
           <span className="orders-sortbtn__ind" aria-hidden="true">
-            {active ? (dir === 'asc' ? '▲' : '▼') : '↕'}
+            {active ? (dir === 'asc' ? '↑' : '↓') : '↕'}
           </span>
         </button>
       );
     },
-    [sort, dir, applySort],
+    [sort, dir, applySort, copy],
+  );
+
+  // ── Cell renderers shared by the table and the order peek (#4026) ──────────
+  // The table wraps the badge part in `CappedBadges`; the peek shows them all.
+
+  /** Snapshot-only carrier (#1617/#1776): method name → method id → pickup name. */
+  const carrierFor = useCallback(
+    (order: OrderRecord): string | null => {
+      const parsed = parsedFor(order);
+      return (
+        parsed.shipping?.methodName ?? parsed.shipping?.methodId ?? parsed.pickupPoint?.name ?? null
+      );
+    },
+    [parsedFor],
+  );
+
+  /**
+   * "Generate label" is offered ONLY when OpenLinker has a live own-carrier
+   * route (#1799): fulfillment EXPLICITLY not-shipped, the order isn't
+   * cancelled (#1713), it is not on the pack bench (D46, #3482 — the bench
+   * prints its own label), and routing resolved to an available OL carrier.
+   */
+  const labelHrefFor = useCallback(
+    (order: OrderRecord): string | undefined => {
+      const parsed = parsedFor(order);
+      // #4526 - one rule with the order page: never offer a label the shipping card refuses.
+      const can = canOfferGenerateLabel({
+        fulfillmentState: order.fulfillmentState,
+        cancelled: parsed.status === 'cancelled',
+        onPackBench: isHandledInOpenLinker(order),
+        paymentStatus: parsed.paymentStatus,
+        hasLiveCarrierRoute: hasLiveOlCarrierRoute(order.deliveryResolution),
+      });
+      return can ? `/orders/${order.internalOrderId}#shipment` : undefined;
+    },
+    [parsedFor],
+  );
+
+  const deliveryOutcomeFor = useCallback(
+    (order: OrderRecord) =>
+      deriveDeliveryOutcome({
+        processorKind: order.deliveryResolution?.processorKind,
+        hasMethod: Boolean(order.sourceDeliveryMethodId ?? order.sourceDeliveryMethodName),
+        // Snapshot-only divergence (documented, not silent): the list uses the
+        // rollup `fulfillmentState`; the detail uses booked-shipment presence.
+        isFulfilled:
+          order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
+        processorAvailable: order.deliveryResolution?.processorAvailable,
+        cancelled: parsedFor(order).status === 'cancelled',
+      }),
+    [parsedFor],
+  );
+
+  const renderShipmentBadges = useCallback(
+    (order: OrderRecord): ReactElement => {
+      const f = fulfillmentBadge(order.fulfillmentState, orders);
+      const overdueHours = overdueHoursFor(order);
+      // Mapping-aware delivery chip (#1793): outcome + rider stacked.
+      const deliveryOutcome = deliveryOutcomeFor(order);
+      const canGenerateLabel = labelHrefFor(order) !== undefined;
+      return (
+        <>
+          {/* Packed sits FIRST: the shipment cell reads as time (packed →
+              shipped → due → carrier). */}
+          {isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds) ? null : (
+            <OrderPackedTick packedAt={order.packedAt} layout="stack" emptyFallback={null} />
+          )}
+          {/* #3482 - where an order OpenLinker handles itself has got in packing. */}
+          {showsPackingStage(order) ? (
+            <OrderPackingStage
+              handled={order.handledInOpenLinker}
+              who={derivePackerLabel(order.handledInOpenLinker, packerNameById, orders)}
+            />
+          ) : null}
+          {/* With "Generate label" on offer the passive fulfillment badge
+              steps aside: the CTA resolves the state it would describe. */}
+          {canGenerateLabel ? null : (
+            <StatusBadge tone={f.tone} withDot compact>
+              {f.label}
+            </StatusBadge>
+          )}
+          {overdueHours !== null ? (
+            <StatusBadge tone="warning" withDot compact>
+              {interpolate(copy.overdueBy, { hours: overdueHours })}
+            </StatusBadge>
+          ) : null}
+          {/* The owner badge says who ships; a quiet accent edge + caret marks
+              the rows OpenLinker could take over (#1776). */}
+          <DeliveryOutcomeChip
+            outcome={deliveryOutcome}
+            owner={resolveDeliveryOwner(
+              order.deliveryResolution,
+              order.deliveryRider,
+              connectionInfoById,
+            )}
+            switchable={deliveryOutcome === 'shop-fulfilled' && isTakeoverRider(order.deliveryRider)}
+          />
+        </>
+      );
+    },
+    [parsedFor, labelHrefFor, deliveryOutcomeFor, fulfilmentOwnedIds, packerNameById, connectionInfoById],
+  );
+
+  const renderMoneyBadges = useCallback(
+    (order: OrderRecord): ReactElement => {
+      const parsed = parsedFor(order);
+      return (
+        <>
+          {/* The total carries the payment state (OrderAmount); the routed sales document (#2552, ADR-065), shared verbatim with
+              the mobile card so the two cannot drift. */}
+          <SalesDocumentCell
+            internalOrderId={order.internalOrderId}
+            view={order.salesDocument}
+            layout="stack"
+            hasIssuingCapability={hasIssuingCapability}
+            connectionNames={connectionNames}
+          />
+          {/* #2254 — its own line: a conflict does not stop the invoice. */}
+          {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
+          <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
+          <WarehouseReleaseBadge invoice={parsed.invoice} />
+        </>
+      );
+    },
+    [parsedFor, hasIssuingCapability, connectionNames],
+  );
+
+  // ── Order peek (#4026): replaces the inline expanded row ───────────────────
+  const [peekId, setPeekId] = useState<string | null>(null);
+  // A product opened from an order line, shown on top of the order peek; it
+  // belongs to the order on screen, so stepping or closing the order drops it.
+  const [productPeekId, setProductPeekId] = useState<string | null>(null);
+  useEffect(() => {
+    setProductPeekId(null);
+  }, [peekId]);
+  const openPeek = useCallback((internalOrderId: string): void => {
+    captureDemoEvent('demo_order_opened', {});
+    setPeekId(internalOrderId);
+  }, []);
+  const peekIndex = peekId === null ? -1 : items.findIndex((o) => o.internalOrderId === peekId);
+  // A page, sort or filter change that drops the order closes the peek.
+  useEffect(() => {
+    if (peekId !== null && query.data && peekIndex === -1) setPeekId(null);
+  }, [peekId, peekIndex, query.data]);
+  const navigatePeek = useCallback(
+    (step: -1 | 1): void => {
+      const next = items[peekIndex + step];
+      if (next) setPeekId(next.internalOrderId);
+    },
+    [items, peekIndex],
+  );
+
+  /** The Order cell, shared by the legacy column and the saved-views locked column. */
+  const renderOrderCell = useCallback(
+    (order: OrderRecord): ReactElement => {
+      const sourcePlatform = platformByConnection.get(order.sourceConnectionId);
+      const source = channelLabel(sourcePlatform);
+      return (
+        <span className="orders-cell-stack">
+          {/* Thumbnail + order ref + item name/`+N`, all owned by the shared
+              cell since #2091. The channel fold stays a sibling BELOW it: a
+              row affordance rather than part of the order's identity. Retry
+              lives in the status popover, beside the reason it fixes (#4562). */}
+          {renderOrderIdentity(order)}
+          {/* Channel folds under the order name below the Channel column's
+              hide breakpoint (#1713) — hidden on wide screens where the
+              standalone Channel column is visible. */}
+          {source ? (
+            <span className="orders-order-channel">
+              <ConnectionChip
+                connectionId={order.sourceConnectionId}
+                name={connectionNames.get(order.sourceConnectionId) ?? null}
+                loading={connectionsQuery.isLoading}
+                channel={sourceChipChannel(order.sourceConnectionId, source)}
+              />
+            </span>
+          ) : null}
+        </span>
+      );
+    },
+    [platforms, platformByConnection, connectionNames, connectionsQuery.isLoading, renderOrderIdentity],
+  );
+
+  /**
+   * The Status cell (#4562): one word, details in a popover. The popover hides
+   * the badge the word came from and carries Retry for a failed sync, beside the
+   * reason it would fix.
+   */
+  const renderStatusCell = useCallback(
+    (order: OrderRecord): ReactElement => {
+      const health = deriveOrderHealth(order, orders);
+      const word = deriveOrderStatusWord(order.lifecyclePhase, health, {
+        phases: copy.statusWord.phases,
+        inProgress: copy.statusWord.inProgress,
+      });
+      const failed = order.syncStatus.find((s) => s.status === 'failed');
+      const canRetry =
+        failed !== undefined &&
+        order.recordStatus !== 'awaiting_mapping' &&
+        order.recordStatus !== 'source_deleted' &&
+        retryWrite.visible;
+      const isRetrying =
+        retryMutation.isPending &&
+        retryMutation.variables?.internalOrderId === order.internalOrderId;
+      return (
+        <OrderStatusWord
+          word={word}
+          details={renderStatusBadges(order, { ...statusDetailHides(word.source), waiting: true, routing: 'neutral' })}
+          retry={
+            canRetry && failed ? (
+              <ReadOnlyLock active={retryWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  disabled={isRetrying || retryWrite.demoReadOnly}
+                  onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
+                >
+                  {isRetrying ? copy.retry.retrying : copy.retry.action}
+                </Button>
+              </ReadOnlyLock>
+            ) : null
+          }
+        />
+      );
+    },
+    [orders, copy, retryMutation.isPending, retryMutation.variables, retryWrite.visible, retryWrite.demoReadOnly],
   );
 
   const columns: DataTableColumn<OrderRecord>[] = useMemo(
@@ -632,88 +931,29 @@ export function OrdersListPage(): ReactElement {
             state={headerCheckboxState}
             onToggle={toggleSelectHeader}
             ariaLabel={
-              headerCheckboxState === 'all' ? 'Unselect all visible orders' : 'Select all visible orders'
+              headerCheckboxState === 'all' ? copy.row.unselectAll : copy.row.selectAll
             }
           />
         ),
         cell: (order) => renderSelectCheckbox(order),
         align: 'left',
+        width: '2.5rem',
       },
       {
         id: 'order',
+        width: '20%',
         // #2538 - OrderIdentityCell stacks a thumbnail, the order number and a meta line.
         lines: 2,
-        header: 'Order',
-        cell: (order) => {
-          const sourcePlatform = platformByConnection.get(order.sourceConnectionId);
-          const source = channelLabel(sourcePlatform);
-          const destPlatform = order.syncStatus[0]
-            ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-            : undefined;
-          const dest = channelLabel(destPlatform);
-          // Multi-destination indicator (#1713): an order fanned out to more than
-          // one destination shows `→ Dest +N` where N is the extra destinations.
-          const extraDests = order.syncStatus.length > 1 ? order.syncStatus.length - 1 : 0;
-          // The inline Retry lives under the order name rather than in its own
-          // trailing column (#1713): a column that only ever renders for failed
-          // rows widened the table past the viewport for every other row.
-          const failed = order.syncStatus.find((s) => s.status === 'failed');
-          const canRetry =
-            failed !== undefined &&
-            order.recordStatus !== 'awaiting_mapping' &&
-            order.recordStatus !== 'source_deleted' &&
-            retryWrite.visible;
-          const isRetrying =
-            retryMutation.isPending &&
-            retryMutation.variables?.internalOrderId === order.internalOrderId;
-          return (
-            <span className="orders-cell-stack">
-              {/* Thumbnail + order ref + item name/`+N`, all owned by the shared
-                  cell since #2091. The channel fold and the inline Retry stay
-                  siblings BELOW it: both are row affordances rather than part of
-                  the order's identity, and #2094 owns relocating the fold. */}
-              {renderOrderIdentity(order)}
-              {/* Channel folds under the order name below the Channel column's
-                  hide breakpoint (#1713) — hidden on wide screens where the
-                  standalone Channel column is visible. */}
-              {source ? (
-                <span className="orders-order-channel">
-                  <ConnectionChip
-                    connectionId={order.sourceConnectionId}
-                    name={connectionNames.get(order.sourceConnectionId) ?? null}
-                    loading={connectionsQuery.isLoading}
-                    channel={sourceChipChannel(order.sourceConnectionId, source)}
-                  />
-                  {dest ? (
-                    <span className="text-muted orders-cell-sub">
-                      → {dest}
-                      {extraDests > 0 ? ` +${extraDests}` : ''}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-              {canRetry && failed ? (
-                <ReadOnlyLock active={retryWrite.demoReadOnly} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
-                  <Button
-                    tone="ghost"
-                    className="button--sm orders-row-retry"
-                    disabled={isRetrying || retryWrite.demoReadOnly}
-                    onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
-                  >
-                    {isRetrying ? 'Retrying…' : 'Retry'}
-                  </Button>
-                </ReadOnlyLock>
-              ) : null}
-            </span>
-          );
-        },
+        header: copy.columns.order,
+        cell: renderOrderCell,
       },
       {
         id: 'customer',
+        width: '13%',
         // Non-sortable in react-table's model (#1713) — the header renders the
         // same per-label sort control as the merged columns, routed through
         // `applySort`, so every sortable header shares one affordance.
-        header: <span className="orders-sortstack">{sortLabel('Customer', 'customer')}</span>,
+        header: <span className="orders-sortstack">{sortLabel(copy.columns.customer, 'customer')}</span>,
         cell: (order) => {
           const parsed = parsedFor(order);
           const name = customerName(parsed);
@@ -736,20 +976,14 @@ export function OrdersListPage(): ReactElement {
       },
       {
         id: 'channel',
-        header: 'Channel',
+        width: '13%',
+        header: copy.columns.channel,
         // Folds under the order name below 1024px (#1713) — the order cell then
         // renders the channel pill inline instead.
         hideBelow: 1024,
+        // The sales channel only (#4562); where the order goes is on its page.
         cell: (order) => {
           const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
-          const destPlatform = order.syncStatus[0]
-            ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-            : undefined;
-          // An order OpenLinker handles itself has no destination row; say where it
-          // goes rather than leaving the target empty (#3482).
-          const dest = isHandledInOpenLinker(order)
-            ? HANDLED_IN_OPENLINKER_COPY.channelDestination
-            : channelLabel(destPlatform);
           if (!source) return <span className="text-muted">—</span>;
           return (
             <span className="orders-cell-stack">
@@ -759,294 +993,101 @@ export function OrdersListPage(): ReactElement {
                 loading={connectionsQuery.isLoading}
                 channel={sourceChipChannel(order.sourceConnectionId, source)}
               />
-              {dest ? <span className="text-muted orders-cell-sub">→ {dest}</span> : null}
             </span>
           );
         },
       },
       {
         id: 'status',
+        width: '15%',
         // Non-sortable in react-table's model (#1713) — header uses the shared
         // per-label sort control (see the customer column).
-        header: <span className="orders-sortstack">{sortLabel('Status', 'status')}</span>,
-        cell: (order) => {
-          const h = deriveOrderHealth(order);
-          return (
-            <span className="orders-cell-stack">
-              <StatusBadge tone={h.tone} withDot compact>
-                {h.label}
-              </StatusBadge>
-              {/* #2310 — BESIDE the health badge, never instead of it: health
-                  says "is something wrong", the phase says "what stage is it
-                  at" (ADR-059). */}
-              <OrderPhaseOrWaitingBadge order={order} compact />
-              {/* #2350 — an exception, so a badge, and it belongs in the STATUS
-                  group beside failure reasons (style guide § order-row signal
-                  placement). BESIDE health for the same reason the phase is:
-                  `OrderHealthValues` is a partition whose values sum to the KPI
-                  cards, so a shortfall value there would double-count or hide a
-                  sync failure behind a stock one. Shared verbatim with the
-                  mobile card. */}
-              <StockAtRiskBadge shortfalls={order.reservationShortfalls} />
-              {/* #2998 — the same STATUS group, beside health. Neutral tone: a
-                  return is routine, not a failure. */}
-              <OrderOpenReturnBadge openReturn={order.openReturn} />
-              {/* #2342 — the STATUS group: an exception is a badge and belongs
-                  beside the failure reasons (style guide § Order-row signal
-                  placement rule 2), never in Shipment or Money. */}
-              <OrderHoldBadge reason={order.activeHoldReason} compact />
-              {/* #2703 / #2704 - why routing left the destination fan-out
-                  narrowed. Without it a row reads "No destinations" whatever the
-                  cause. Status group, beside health, for the placement reason
-                  above; shared verbatim with the mobile card. */}
-              <OrderDestinationRoutingBadge reason={order.destinationRoutingBlockReason} compact />
-              {/* #3544 - an operator edited this order here; the channel keeps the original. */}
-              <OrderEditedBadge
-                edited={order.editedInOpenLinker}
-                needsAttention={order.editsNeedAttention}
-                compact
-              />
-              {/* #2356 — an inert state is an EXCEPTION, and rule 2 of the style
-                  guide's order-row signal placement puts exceptions in the
-                  Status group beside failure reasons. It is another badge
-                  vocabulary in that group; the ordinal it originally carried was
-                  dropped on the Wave-2 merge, where #2350's badge claimed the
-                  same one. The guide's composition note is the authority. */}
-              <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
-              {h.reason ? (
-                <span className="orders-status-reason" title={h.reason}>
-                  {h.reason}
-                </span>
-              ) : null}
-            </span>
-          );
-        },
+        header: <span className="orders-sortstack">{sortLabel(copy.columns.status, 'status')}</span>,
+        cell: renderStatusCell,
       },
       {
         id: 'shipment',
-        // Merged dispatch column (#1713): fulfillment status + ship-by SLA (with
-        // the live countdown) + carrier, one per-label sort control each in the
-        // header. Not `sortable` — the header renders its own sort buttons.
+        width: '17%',
+        // Merged dispatch column (#1713): fulfillment status + a late warning +
+        // carrier. Not `sortable` - the header renders its own sort button.
         header: (
           <span className="orders-sortstack orders-sortstack--left">
-            {sortLabel('Shipment', 'fulfillment')}
-            {sortLabel('Ship-by', 'dispatchBy')}
+            {sortLabel(copy.columns.shipment, 'fulfillment')}
           </span>
         ),
         cell: (order) => {
-          const parsed = parsedFor(order);
-          const f = fulfillmentBadge(order.fulfillmentState);
-          // BE-owned SLA bucket drives the badge (#1108); the live countdown
-          // stays client-side, falling back to the client-derived urgency for
-          // older payloads without slaState.
-          const sla = slaBadge(order.slaState);
-          const due = order.dispatchByAt ?? null;
-          const view = formatShipBy(due);
-          // Estimated ship-by qualifier (#1776): a muted "est." label when the
-          // deadline is an OL-side estimate (Erli), absent for authoritative
-          // marketplace commitments (Allegro). Labelled for screen readers +
-          // hover so the convention isn't sight-only, and rendered as the same
-          // "est." text on every surface (order-detail, row-detail, list).
-          const estMark = order.dispatchByEstimated ? (
-            <span
-              className="text-muted"
-              aria-label="Estimated"
-              title="OpenLinker estimate - not a marketplace-confirmed deadline"
-            >
-              est.{' '}
-            </span>
-          ) : null;
-          // Carrier at row level (#1617): the list can't fetch per-order
-          // shipments, so `shipping.methodName` (the source's stated delivery
-          // method) is the best signal, then the raw method id (#1776), then
-          // the pickup-point name. Snapshot-only is the correct ceiling here.
-          const carrier =
-            parsed.shipping?.methodName ??
-            parsed.shipping?.methodId ??
-            parsed.pickupPoint?.name ??
-            null;
-          // Mapping-aware delivery chip (#1793): outcome + rider stacked. The
-          // rider comes straight off the order response (BE-gated to `default`
-          // resolutions).
-          const deliveryOutcome = deriveDeliveryOutcome({
-            processorKind: order.deliveryResolution?.processorKind,
-            // Use the typed #1792 source-method fields (not the snapshot carrier
-            // proxy) so the list agrees with the detail for methodId-only orders.
-            hasMethod: Boolean(order.sourceDeliveryMethodId ?? order.sourceDeliveryMethodName),
-            // Snapshot-only divergence (documented, not silent): the list uses
-            // the rollup `fulfillmentState` because it can't fetch per-row
-            // shipments, whereas the detail uses booked-shipment presence.
-            isFulfilled:
-              order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
-            processorAvailable: order.deliveryResolution?.processorAvailable,
-            cancelled: parsed.status === 'cancelled',
-          });
-          // "Generate label" is offered ONLY when OpenLinker has a live own-carrier
-          // route (#1799): fulfillment EXPLICITLY not-shipped, the order isn't
-          // cancelled (#1713), and routing resolved to an available OL carrier.
-          // Shop-fulfilled / no-method / unmapped / not-connected / disabled-carrier
-          // orders have no OL label to generate — the passive fulfillment badge (and
-          // the delivery rider) show instead, never a dead-end action.
-          const canGenerateLabel =
-            order.fulfillmentState === 'not-shipped' &&
-            parsed.status !== 'cancelled' &&
-            // Work on the pack bench prints its label THERE (D46), so the list
-            // offers no "Generate label" for it (#3482).
-            !isHandledInOpenLinker(order) &&
-            hasLiveOlCarrierRoute(order.deliveryResolution);
+          const generateLabelHref = labelHrefFor(order);
+          const carrier = carrierFor(order);
           return (
             <span className="orders-cell-stack">
-              {/* Packed sits FIRST: the shipment cell reads as time (packed →
-                  shipped → due → carrier), and packing precedes everything else
-                  in it. It is also the one slot that never depends on a sibling —
-                  the fulfillment badge below is conditional. */}
-              {isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds) ? null : (
-                <OrderPackedTick packedAt={order.packedAt} layout="stack" emptyFallback={null} />
-              )}
-              {/* #3482 - where an order OpenLinker handles itself has got in packing.
-                  Absent when no live work was found, so every other row is unchanged;
-                  and absent for a packed order with `packedAt`, whose tick above
-                  already says "Packed" and when. */}
-              {showsPackingStage(order) ? (
-                <OrderPackingStage
-                  handled={order.handledInOpenLinker}
-                  who={derivePackerLabel(order.handledInOpenLinker, packerNameById)}
-                />
-              ) : null}
-              {/* When the row offers "Generate label" the CTA is deferred to sit
-                  directly under the Awaiting-label delivery chip (the state it
-                  resolves), so the top slot only carries the passive fulfillment
-                  badge for non-actionable rows. */}
-              {canGenerateLabel ? null : (
-                <StatusBadge tone={f.tone} withDot compact>
-                  {f.label}
-                </StatusBadge>
-              )}
-              {sla ? (
-                <span className="orders-shipby-row">
-                  <StatusBadge tone={sla.tone} withDot compact>
-                    {sla.label}
-                  </StatusBadge>
-                  {view ? (
-                    <span className="text-muted orders-cell-sub mono tabular">
-                      {estMark}
-                      {view.remaining}
-                    </span>
-                  ) : null}
-                </span>
-              ) : due && view ? (
-                <StatusBadge tone={SHIP_BY_TONE[view.level]} withDot compact>
-                  {estMark}
-                  {view.remaining}
-                </StatusBadge>
-              ) : null}
-              {/* The list carries no rider chip and no button: the owner badge
-                  says who ships, and a quiet accent edge + caret marks the rows
-                  OpenLinker could take over. The actionable banner + fix-it
-                  button live on the order-detail Delivery panel. */}
-              <DeliveryOutcomeChip
-                outcome={deliveryOutcome}
-                owner={resolveDeliveryOwner(
-                  order.deliveryResolution,
-                  order.deliveryRider,
-                  connectionInfoById,
-                )}
-                switchable={deliveryOutcome === 'shop-fulfilled' && isTakeoverRider(order.deliveryRider)}
-              />
-              {canGenerateLabel ? (
-                <Link
-                  className="orders-row-cta"
-                  to={`/orders/${order.internalOrderId}#shipment`}
-                >
+              <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
+                {renderShipmentBadges(order)}
+              </CappedBadges>
+              {generateLabelHref ? (
+                <Link className="orders-row-cta" to={generateLabelHref}>
                   <span className="orders-row-cta__plus" aria-hidden="true">
                     +
                   </span>{' '}
-                  Generate label
+                  {copy.generateLabel}
                 </Link>
               ) : null}
-              {carrier ? (
-                <span className="text-muted orders-cell-sub orders-carrier" title={carrier}>
-                  {carrier}
-                </span>
-              ) : null}
+              {carrier ? renderShipmentPopover(order, carrier) : null}
             </span>
           );
         },
       },
       {
         id: 'money',
+        width: '15%',
         // #2538/#2555 - Total, payment badge, the sales-document line, an
-        // optional tax-rate-conflict badge, and the created date - five
-        // stacked facts at the tallest (a conflicting-rate order), so the
-        // skeleton reserves that height rather than the pre-#2552 count of 4.
+        // optional tax-rate-conflict badge, the placed date (one date, #4562).
         lines: 5,
         align: 'right',
-        // Merged money column (#1713): total + payment pill + created, each an
-        // independent per-label sort control in the header. Not `sortable` — the
-        // header renders its own sort buttons.
+        // Merged money column (#1713): total + payment pill + placed,
+        // each an independent per-label sort control in the header (#4026 adds
+        // Placed). Not `sortable` — the header renders its own sort buttons.
         header: (
           <span className="orders-sortstack orders-sortstack--right">
-            {sortLabel('Total', 'total')}
-            {sortLabel('Payment', 'payment')}
-            {sortLabel('Created', 'createdAt')}
+            {sortLabel(copy.columns.total, 'total')}
+            {sortLabel(copy.columns.payment, 'payment')}
+            {sortLabel(copy.columns.placed, 'placedAt')}
           </span>
         ),
         cell: (order) => {
           const parsed = parsedFor(order);
-          const pay = paymentBadge(parsed.paymentStatus);
           return (
             <span className="orders-cell-stack orders-cell-stack--end">
-              {parsed.totals ? (
-                <span className="mono tabular orders-money-total">
-                  {formatCurrency(parsed.totals.total, parsed.totals.currency, locale)}
-                </span>
-              ) : (
-                <span className="text-muted">—</span>
-              )}
-              {pay ? (
-                <StatusBadge tone={pay.tone} withDot compact>
-                  {pay.label}
-                </StatusBadge>
-              ) : null}
-              {/* The routed sales document (#2552, ADR-065) — kind-aware
-                  (invoice or fiscal receipt), reading the batched
-                  `SalesDocumentView` rather than the invoice-only projection
-                  `OrderInvoicingCell` rendered. Shared verbatim with the
-                  mobile card so the two cannot drift. */}
-              <SalesDocumentCell
-                internalOrderId={order.internalOrderId}
-                view={order.salesDocument}
-                layout="stack"
-                hasIssuingCapability={hasIssuingCapability}
-                connectionNames={connectionNames}
-              />
-              {/* #2254 — its own independent line, never folded into the
-                  document cell above: a conflict does not stop the invoice,
-                  so it can be true alongside any document state. */}
-              {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
-              {/* Same independent-line rule as the conflict badge above, and
-                  for a sharper reason: the document was ISSUED, so anything
-                  keyed on "a document exists" would hide it on every order it
-                  is about. */}
-              <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
-              <WarehouseReleaseBadge invoice={parsed.invoice} />
-              <span className="text-muted orders-cell-sub mono tabular">
-                <TimeDisplay iso={order.createdAt} format="datetime" />
-              </span>
+              <OrderAmount parsed={parsed} />
+              <CappedBadges align="end" onMore={() => { openPeek(order.internalOrderId); }}>
+                {renderMoneyBadges(order)}
+              </CappedBadges>
+              <OrderPlacedTime placedAt={parsed.placedAt} createdAt={order.createdAt} />
             </span>
           );
         },
       },
+      {
+        id: 'peek',
+        width: '3rem',
+        // #4026 — the arrow says the row opens a panel from the right.
+        header: <span className="sr-only">{orders.peek.details}</span>,
+        cell: (order) => (
+          <PeekArrow
+            label={interpolate(orders.peek.detailsAria, { ref: order.internalOrderId })}
+            onOpen={() => { openPeek(order.internalOrderId); }}
+          />
+        ),
+      },
     ],
-    // Deps: columns rebuild when locale, the channel lookup, or the retry
-    // mutation's pending/variables change — the last two so the inline Retry
-    // reflects its in-flight state. `handleRetry` closes over the stable
-    // `mutate` handle, so it doesn't need to be a dep.
+    // Deps: columns rebuild when locale, the channel lookup, or a shared cell
+    // renderer changes (the status cell tracks the retry's in-flight state).
     [
       locale,
+      // Every header, label and badge word reads the `orders` namespace.
+      orders,
+      copy,
+      format,
       platformByConnection,
-      // `sourceChipChannel` reads it, so a connections refetch updates the sandbox mark (#3670).
-      environmentByConnection,
       // `channelLabel` closes over the plugin registry as of #2088. The registry
       // array is referentially stable (a provider-level memo over a module
       // constant), so listing it costs no rebuild — but that invariant lives two
@@ -1054,10 +1095,8 @@ export function OrdersListPage(): ReactElement {
       platforms,
       // #3482 - the packer names under the packing stage.
       packerNameById,
-      retryMutation.isPending,
-      retryMutation.variables,
-      retryWrite.visible,
-      retryWrite.demoReadOnly,
+      renderOrderCell,
+      renderStatusCell,
       // Selection state — the select column re-renders as checkboxes toggle (#1109).
       selectedIds,
       headerCheckboxState,
@@ -1074,6 +1113,12 @@ export function OrdersListPage(): ReactElement {
       // The shared Order cell renderer (#2091) — a `useCallback` over
       // `parsedFor`, so this rebuilds exactly when the parse cache does.
       renderOrderIdentity,
+      // #4026 — the shared cell renderers and the peek opener.
+      renderShipmentBadges,
+      renderMoneyBadges,
+      labelHrefFor,
+      carrierFor,
+      openPeek,
     ],
   );
 
@@ -1091,18 +1136,275 @@ export function OrdersListPage(): ReactElement {
     const optional = visibleColumnIds
       .map((id) => byId.get(id))
       .filter((c): c is DataTableColumn<OrderRecord> => c !== undefined);
-    return [...structural, ...optional];
+    // The peek arrow always closes the row, whatever the column arrangement.
+    const trailing = byId.get('peek');
+    return [...structural, ...optional, ...(trailing ? [trailing] : [])];
   }, [columns, visibleColumnIds, selectionEnabled]);
+
+  // ── Saved views (#4241) ──────────────────────────────────────────────────────
+  // The registry's cells close over query data (connections, packers, retry
+  // state), so it is rebuilt only when that data changes: `useListView` memoizes
+  // everything it derives on the registry's identity.
+  const savedViewsCopy = orders.savedViews;
+  const registry = useMemo(
+    () =>
+      createOrdersListRegistry({
+        labels: {
+          order: copy.columns.order,
+          orderFields: savedViewsCopy.orderFields,
+          customer: orders.listColumns.customer,
+          customerName: savedViewsCopy.customerName,
+          customerCity: savedViewsCopy.customerCity,
+          customerNote: savedViewsCopy.customerNote,
+          channel: orders.listColumns.channel,
+          channelSource: savedViewsCopy.channelSource,
+          channelDestination: savedViewsCopy.channelDestination,
+          status: orders.listColumns.status,
+          statusFields: savedViewsCopy.statusFields,
+          shipment: orders.listColumns.shipment,
+          shipmentState: savedViewsCopy.shipmentState,
+          shipmentCarrier: savedViewsCopy.shipmentCarrier,
+          money: orders.listColumns.money,
+          total: copy.columns.total,
+          payment: copy.columns.payment,
+          document: savedViewsCopy.document,
+          placed: copy.columns.placed,
+          created: copy.columns.created,
+        },
+        viewNames: {
+          [ORDER_VIEW_IDS.all]: orders.listFilters.anyStatus,
+          ...orders.listFilters.healthLabels,
+          [ORDER_VIEW_IDS.late]: orders.listFilters.views.late,
+          [ORDER_VIEW_IDS.blocked]: orders.listFilters.views.blocked,
+          [ORDER_VIEW_IDS.packBench]: orders.listFilters.views.packBench,
+          [ORDER_VIEW_IDS.buyerNote]: orders.listFilters.views.buyerNote,
+          [ORDER_VIEW_IDS.openReturn]: orders.listFilters.views.openReturn,
+        },
+        sortLabels: orders.listFilters.sortOptions,
+        cells: {
+          order: renderOrderCell,
+          customerName: (order) => {
+            const name = customerName(parsedFor(order));
+            if (name) return <span className="orders-cell-stack"><span>{name}</span></span>;
+            // A buyer with no name but a note leaves the note to speak for the row.
+            return order.hasBuyerNote === true ? null : <span className="text-muted">—</span>;
+          },
+          customerCity: (order) => {
+            const city = parsedFor(order).shippingAddress?.city;
+            return city ? (
+              <span className="orders-cell-stack">
+                <span className="text-muted orders-cell-sub">{city}</span>
+              </span>
+            ) : null;
+          },
+          customerNote: (order) =>
+            order.hasBuyerNote === true ? (
+              <span className="orders-cell-stack">
+                <OrderBuyerNoteHint hasBuyerNote={order.hasBuyerNote} preview={order.buyerNotePreview} />
+              </span>
+            ) : null,
+          channelSource: (order) => {
+            const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
+            if (!source) return <span className="text-muted">—</span>;
+            return (
+              <span className="orders-cell-stack">
+                <ConnectionChip
+                  connectionId={order.sourceConnectionId}
+                  name={connectionNames.get(order.sourceConnectionId) ?? null}
+                  loading={connectionsQuery.isLoading}
+                  channel={sourceChipChannel(order.sourceConnectionId, source)}
+                />
+              </span>
+            );
+          },
+          channelDestination: (order) => {
+            const destPlatform = order.syncStatus[0]
+              ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
+              : undefined;
+            // An order OpenLinker handles itself has no destination row; say where it
+            // goes rather than leaving the target empty (#3482).
+            const dest = isHandledInOpenLinker(order)
+              ? orders.handledInOpenLinker.channelDestination
+              : channelLabel(destPlatform);
+            return dest ? (
+              <span className="orders-cell-stack">
+                <span className="text-muted orders-cell-sub">→ {dest}</span>
+              </span>
+            ) : null;
+          },
+          status: renderStatusCell,
+          shipmentState: (order) => {
+            const generateLabelHref = labelHrefFor(order);
+            return (
+              <span className="orders-cell-stack">
+                <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
+                  {renderShipmentBadges(order)}
+                </CappedBadges>
+                {generateLabelHref ? (
+                  <Link className="orders-row-cta" to={generateLabelHref}>
+                    <span className="orders-row-cta__plus" aria-hidden="true">
+                      +
+                    </span>{' '}
+                    {copy.generateLabel}
+                  </Link>
+                ) : null}
+              </span>
+            );
+          },
+          shipmentCarrier: (order) => {
+            const carrier = carrierFor(order);
+            return carrier ? <span className="orders-cell-stack">{renderShipmentPopover(order, carrier)}</span> : null;
+          },
+          moneyTotal: (order) => (
+            <span className="orders-cell-stack orders-cell-stack--end">
+              <OrderAmount parsed={parsedFor(order)} />
+            </span>
+          ),
+          moneyPayment: (order) => {
+            const pay = paymentBadge(parsedFor(order).paymentStatus, orders);
+            return pay ? (
+              <span className="orders-cell-stack orders-cell-stack--end">
+                <StatusBadge tone={pay.tone} withDot compact>
+                  {pay.label}
+                </StatusBadge>
+              </span>
+            ) : null;
+          },
+          moneyDocument: (order) => {
+            const parsed = parsedFor(order);
+            return (
+              <span className="orders-cell-stack orders-cell-stack--end">
+                <CappedBadges align="end" onMore={() => { openPeek(order.internalOrderId); }}>
+                  {/* The routed sales document (#2552, ADR-065), shared verbatim with the mobile card. */}
+                  <SalesDocumentCell
+                    internalOrderId={order.internalOrderId}
+                    view={order.salesDocument}
+                    layout="stack"
+                    hasIssuingCapability={hasIssuingCapability}
+                    connectionNames={connectionNames}
+                  />
+                  {/* #2254 - its own line: a conflict does not stop the invoice. */}
+                  {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
+                  <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
+                  <WarehouseReleaseBadge invoice={parsed.invoice} />
+                </CappedBadges>
+              </span>
+            );
+          },
+          moneyPlaced: (order) => {
+            const placedAt = parsedFor(order).placedAt;
+            return placedAt ? (
+              <span className="orders-cell-stack orders-cell-stack--end">
+                <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
+              </span>
+            ) : null;
+          },
+          moneyCreated: (order) => (
+            <span className="orders-cell-stack orders-cell-stack--end">
+              <span className="text-muted orders-cell-sub mono tabular">
+                <TimeDisplay iso={order.createdAt} format="datetime" />
+              </span>
+            </span>
+          ),
+        },
+      }),
+    // `channelLabel` and `sourceChipChannel` close over these lookups (see the
+    // legacy columns memo above for why the registry array is a safe dep).
+    [
+      orders,
+      copy,
+      savedViewsCopy,
+      format,
+      platforms,
+      platformByConnection,
+      connectionNames,
+      connectionsQuery.isLoading,
+      parsedFor,
+      renderOrderCell,
+      renderStatusCell,
+      renderShipmentBadges,
+      labelHrefFor,
+      carrierFor,
+      openPeek,
+      hasIssuingCapability,
+    ],
+  );
+  const viewCounts = useMemo<Record<string, number | undefined>>(
+    () => ({
+      [ORDER_VIEW_IDS.all]: summary?.total,
+      [ORDER_VIEW_IDS.needsAttention]: summary?.needsAttention,
+      [ORDER_VIEW_IDS.awaitingMapping]: summary?.awaitingMapping,
+      [ORDER_VIEW_IDS.awaitingDispatch]: summary?.awaitingDispatch,
+      [ORDER_VIEW_IDS.sourceDeleted]: summary?.sourceDeleted,
+      [ORDER_VIEW_IDS.late]: slaSummary?.overdue,
+      [ORDER_VIEW_IDS.blocked]: lifecycleSummary?.blocked,
+      [ORDER_VIEW_IDS.packBench]: summary?.onPackBench,
+      [ORDER_VIEW_IDS.buyerNote]: summary?.hasBuyerNote,
+      [ORDER_VIEW_IDS.openReturn]: summary?.openReturn,
+    }),
+    [summary, slaSummary, lifecycleSummary],
+  );
+  // The flag is constant for this body's lifetime (the wrapper keys on it), so
+  // the hook is called on the same path every render.
+  const view = savedViews
+    ? useListView<OrderRecord>({ registry, pageTitle: copy.title, counts: viewCounts })
+    : null;
+
+  // A selection belongs to the rows of one view: switching view swaps the rows underneath it.
+  const activeViewId = view?.activeView.id;
+  useEffect(() => {
+    setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
+  }, [activeViewId]);
+
+  // One-time hand-over of the column choice the list used to keep in
+  // localStorage: it seeds the draft (visible as an edit the operator can save
+  // as a view) and the key is removed either way, so there is one source of
+  // truth. A viewer who already has a view of their own keeps it untouched.
+  const legacyColumnsHandled = useRef(false);
+  const viewReady = view?.isReady === true;
+  useEffect(() => {
+    if (!view || !viewReady || legacyColumnsHandled.current) return;
+    legacyColumnsHandled.current = true;
+    if (!hasLegacyVisibleColumnsKey()) return;
+    const remembered = readLegacyVisibleColumns();
+    clearLegacyVisibleColumns();
+    if (!remembered || view.activeView.scope !== 'system' || view.isEdited) return;
+    const known = new Set<string>(ORDER_LIST_COLUMN_IDS);
+    const ids = remembered.filter((id, index) => known.has(id) && remembered.indexOf(id) === index);
+    if (ids.length === 0 || ids.join() === view.current.columns.join()) return;
+    view.setColumns(ids);
+  }, [view, viewReady]);
+
+  const toViewColumns = view?.toColumns;
+  const viewColumns = useMemo<DataTableColumn<OrderRecord>[]>(() => {
+    if (!toViewColumns) return [];
+    const select = columns.find((c) => c.id === 'select');
+    const peek = columns.find((c) => c.id === 'peek');
+    return [
+      ...(selectionEnabled && select ? [select] : []),
+      ...toViewColumns(),
+      ...(peek ? [peek] : []),
+    ];
+  }, [toViewColumns, columns, selectionEnabled]);
+  const tableColumns = view ? viewColumns : visibleColumns;
 
   function handleRetry(internalOrderId: string, destinationConnectionId: string): void {
     retryMutation.mutate(
       { internalOrderId, destinationConnectionId },
       {
         onSuccess: () => {
-          showToast({ tone: 'success', title: 'Retry queued', description: 'Sync re-enqueued.' });
+          showToast({
+            tone: 'success',
+            title: copy.retry.queuedTitle,
+            description: copy.retry.queuedDescription,
+          });
         },
         onError: (error) => {
-          showToast({ tone: 'error', title: 'Retry failed', description: error.message });
+          showToast({
+            tone: 'error',
+            title: copy.retry.failedTitle,
+            description: describeApiError(error, 'orders'),
+          });
         },
       },
     );
@@ -1111,112 +1413,352 @@ export function OrdersListPage(): ReactElement {
   // Known total needs no page; only the floor ("100+") needs the rows, and only
   // while the total is unknown (#2957 review, S2). `null` = render nothing.
   const resultCount =
-    totalStage.total !== null || query.data
-      ? formatPaginatedTotal(totalStage.total, query.data ? offset + query.data.items.length : null)
-      : null;
+    totalStage.total !== null
+      ? { value: totalStage.total, atLeast: false }
+      : query.data
+        ? { value: offset + query.data.items.length, atLeast: true }
+        : null;
 
-  const freshness = useMemo(
-    () => formatFreshness(query.data?.items ?? [], locale),
-    [query.data?.items, locale],
-  );
+  const dispatchDefaultHint = interpolate(bulkCopy.dispatchDefaultHint, {
+    cap: BULK_DISPATCH_MAX_ITEMS,
+  });
+  const dispatchHint = interpolate(bulkCopy.dispatchHint, {
+    dispatchable: format.number(dispatchOrders.length),
+    selected: format.number(selectedOrders.length),
+    reasons: format.list(
+      [
+        shippedExcluded > 0 ? plural(shippedExcluded, bulkCopy.dispatchHintShipped) : null,
+        overCapExcluded > 0
+          ? plural(overCapExcluded, bulkCopy.dispatchHintOverCap, { cap: BULK_DISPATCH_MAX_ITEMS })
+          : null,
+      ].filter((part): part is string => part !== null),
+      'unit',
+    ),
+  });
 
-  function refreshAll(): void {
-    void query.refetch();
-    void summaryQuery.refetch();
-    void slaSummaryQuery.refetch();
+  const peekOrder = peekIndex >= 0 ? items[peekIndex] : undefined;
+  const peekView: OrderPeekView | null = peekOrder ? buildPeekView(peekOrder) : null;
+
+  /**
+   * The peek's packing row (#4526): where OpenLinker's own packing has got with
+   * the order and who packs it, the time it was packed, or that a shop packs it.
+   */
+  function renderPeekPacking(order: OrderRecord): ReactNode {
+    // An order OpenLinker packs itself links to its packing tasks; the board says who and where.
+    const board = order.handledInOpenLinker ? (
+      <Link className="peek-stack__link" to="/fulfillment">
+        {orders.peek.packingBoard}
+      </Link>
+    ) : null;
+    if (showsPackingStage(order)) {
+      const stage = derivePackingStage(order.handledInOpenLinker, orders);
+      return (
+        <span className="peek-stack">
+          <OrderPackingStage
+            handled={order.handledInOpenLinker}
+            who={derivePackerLabel(order.handledInOpenLinker, packerNameById, orders)}
+          />
+          {stage ? <span className="peek-stack__sub">{stage.hint}</span> : null}
+          {board}
+        </span>
+      );
+    }
+    if (isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds)) {
+      return <span className="text-muted">{orders.peek.packedByShop}</span>;
+    }
+    const packedBy = order.packedByUserId ? packerNameById?.get(order.packedByUserId) : undefined;
+    return (
+      <span className="peek-stack">
+        <span className="peek-stack__line">
+          <OrderPackedTick
+            packedAt={order.packedAt}
+            layout="row"
+            emptyFallback={<span className="text-muted">{orders.packedControl.notPacked}</span>}
+          />
+          {order.packedAt && packedBy ? <span className="text-muted">{packedBy}</span> : null}
+        </span>
+        {board}
+      </span>
+    );
   }
 
-  // `R` keyboard shortcut — operator-cockpit "refresh everything visible".
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        refreshAll();
-      }
-    }
-    document.addEventListener('keydown', onKeydown);
-    return () => { document.removeEventListener('keydown', onKeydown); };
-    // Empty deps: the listener fires `refreshAll`, which closes over the two
-    // React-Query refetch handles (stable per query instance) — no rebind
-    // needed; the handler reads fresh state at fire-time via the closure.
-  }, []);
+  /**
+   * The shipment popover (#4526): the carrier line opens it; it says where the order
+   * stands for shipping in a few facts and offers one action on the shipment section.
+   */
+  function renderShipmentPopover(order: OrderRecord, carrier: string): ReactElement {
+    const parsed = parsedFor(order);
+    const point = parsed.pickupPoint;
+    const pointKind = pickupPointKindLabel(point?.pointType);
+    const due = order.dispatchByAt ?? null;
+    const dueView = formatShipBy(due);
+    const pop = orders.shipmentPopover;
+    const stage = derivePackingStage(order.handledInOpenLinker, orders);
+    const facts = [
+      { key: 'state', label: pop.state, value: fulfillmentBadge(order.fulfillmentState, orders).label },
+      ...(due
+        ? [
+            {
+              key: 'ship-by',
+              label: pop.shipBy,
+              value: (
+                <>
+                  <TimeDisplay iso={due} format="datetime" />
+                  {dueView ? ` (${dueView.remaining})` : null}
+                </>
+              ),
+            },
+          ]
+        : []),
+      ...(point
+        ? [
+            {
+              key: 'pickup',
+              label: pointKind ?? orders.orderDeliveryPanel.pickup.label,
+              value: <span className="mono-text">{point.id}</span>,
+            },
+          ]
+        : []),
+      {
+        key: 'packing',
+        label: pop.packing,
+        value: order.packedAt ? (
+          <TimeDisplay iso={order.packedAt} format="datetime" />
+        ) : stage ? (
+          stage.label
+        ) : (
+          pop.notPacked
+        ),
+      },
+    ];
+    return (
+      <OrderShipmentPopover
+        internalOrderId={order.internalOrderId}
+        carrier={carrier}
+        facts={facts}
+        generateLabelHref={labelHrefFor(order)}
+      />
+    );
+  }
 
-  const segmentCount = (segment: HealthSegment): string =>
-    summary ? String(summary[segment.countKey]) : '—';
+  /**
+   * The next step the peek's card states (#4526): one sentence an operator can act
+   * on, picked in the order that matters - a dead end first, then where the order
+   * stands in shipping. The time left to ship is its badge.
+   */
+  function derivePeekNext(order: OrderRecord): OrderPeekNextStep {
+    const parsed = parsedFor(order);
+    const next = orders.peek.next;
+    const h = deriveOrderHealth(order);
+    const due = order.dispatchByAt ?? null;
+    const deadline = due ? format.dateTime(due) : null;
+    const dueView = formatShipBy(due);
+    const sla = slaBadge(order.slaState, orders);
+    const shipped = order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered';
+    const cancelled = parsed.status === 'cancelled' || order.lifecyclePhase === 'cancelled';
+    const badge =
+      !shipped && !cancelled && dueView ? (
+        <StatusCardBadge tone={sla?.tone === 'error' ? 'err' : sla?.tone === 'warning' ? 'warn' : 'off'}>
+          {dueView.remaining}
+        </StatusCardBadge>
+      ) : undefined;
+    const extras = renderStatusBadges(order, { phase: false, health: false, reason: false });
+    const shipBy = (withDeadline: string, without: string): string =>
+      deadline ? interpolate(withDeadline, { date: deadline }) : without;
+    const stage = showsPackingStage(order) ? derivePackingStage(order.handledInOpenLinker, orders) : null;
+    const kind = selectOrderPeekNextKind({
+      cancelled,
+      needsAttention: h.key === 'needs_attention' || h.key === 'source_deleted' || h.key === 'awaiting_mapping',
+      fulfillmentState: order.fulfillmentState,
+      paymentStatus: parsed.paymentStatus,
+      ownedByDestination: isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds),
+      packedAt: order.packedAt,
+      onPackBench: stage !== null,
+    });
+    switch (kind) {
+      case 'cancelled':
+        return { icon: <ErrorIcon />, title: next.cancelled.title, text: next.cancelled.text, extras };
+      case 'attention':
+        return { icon: <WarningIcon />, title: h.label, text: h.reason ?? next.attention, badge, extras };
+      case 'delivered':
+        return { icon: <CheckIcon />, title: next.delivered.title, text: next.delivered.text, extras };
+      case 'dispatched':
+        return { icon: <TruckIcon />, title: next.dispatched.title, text: next.dispatched.text, extras };
+      case 'unpaid':
+        return { icon: <PauseIcon />, title: next.unpaid.title, text: next.unpaid.text, badge, extras };
+      case 'shop':
+        return { icon: <TruckIcon />, title: next.shop.title, text: next.shop.text, badge, extras };
+      case 'packed':
+        return { icon: <LabelTagIcon />, title: next.packed.title, text: shipBy(next.packed.textBy, next.packed.text), badge, extras };
+      case 'bench':
+        return { icon: <ArchiveIcon />, title: stage?.label ?? next.toPack.title, text: stage?.hint, badge, extras };
+      case 'to-pack':
+        return { icon: <ArchiveIcon />, title: next.toPack.title, text: shipBy(next.toPack.textBy, next.toPack.text), badge, extras };
+    }
+  }
+
+  function buildPeekView(order: OrderRecord): OrderPeekView {
+    const parsed = parsedFor(order);
+    const sourcePlatform = platformByConnection.get(order.sourceConnectionId);
+    const sourceLabel = channelLabel(sourcePlatform);
+    const sourceShort = sourcePlatform
+      ? resolvePlatformShortLabel(platforms, sourcePlatform)
+      : undefined;
+    const facts = orders.peek.facts;
+    const shipTo = parsed.shippingAddress;
+    const buyer = shipTo
+      ? [shipTo.firstName, shipTo.lastName].filter(Boolean).join(' ').trim() || shipTo.company || null
+      : null;
+    const place = shipTo ? [shipTo.city, shipTo.country].filter(Boolean).join(', ') : '';
+    const carrier = carrierFor(order);
+    const point = parsed.pickupPoint;
+    const pointKind = pickupPointKindLabel(point?.pointType);
+    const due = order.dispatchByAt ?? null;
+    const unpaid = paymentBlocksDispatch(parsed.paymentStatus);
+    const rows: FactRow[] = [
+      ...(buyer || place ? [{ key: 'recipient', label: facts.recipient, value: [buyer, place].filter(Boolean).join(', ') }] : []),
+      ...(carrier || point
+        ? [
+            {
+              key: 'delivery',
+              label: facts.delivery,
+              value: (
+                <span className="peek-stack">
+                  {carrier ? renderShipmentPopover(order, carrier) : null}
+                  {point ? (
+                    <span className="peek-stack__sub">
+                      <span>
+                        {pointKind ?? orders.orderDeliveryPanel.pickup.label}{' '}
+                        <span className="mono-text">{point.id}</span>
+                        {point.description ? `, ${point.description}` : null}
+                      </span>
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
+          ]
+        : []),
+      ...(due ? [{ key: 'ship-by', label: facts.shipBy, value: <TimeDisplay iso={due} format="datetime" /> }] : []),
+      // While unpaid the card already says so; the row would repeat it.
+      ...(parsed.paymentStatus && !unpaid
+        ? [{ key: 'payment', label: facts.payment, value: orders.orderDetailHeader.payment[parsed.paymentStatus] }]
+        : []),
+      // Packing says nothing while the buyer has not paid.
+      ...(unpaid ? [] : [{ key: 'packing', label: facts.packing, value: renderPeekPacking(order) }]),
+      {
+        key: 'document',
+        label: facts.document,
+        value: (
+          <span className="peek-stack__line">
+            <SalesDocumentCell
+              internalOrderId={order.internalOrderId}
+              view={order.salesDocument}
+              layout="row"
+              hasIssuingCapability={hasIssuingCapability}
+              connectionNames={connectionNames}
+            />
+            {hasTaxRateConflict(parsed) ? <TaxRateConflictBadge /> : null}
+            <UnlinkedCatalogueLinesBadge invoice={parsed.invoice} />
+            <WarehouseReleaseBadge invoice={parsed.invoice} />
+          </span>
+        ),
+      },
+    ];
+    return {
+      internalOrderId: order.internalOrderId,
+      reference: parsed.orderNumber ?? order.internalOrderId,
+      buyer,
+      source: sourceLabel ? (
+        <ConnectionChip
+          connectionId={order.sourceConnectionId}
+          name={connectionNames.get(order.sourceConnectionId) ?? null}
+          loading={connectionsQuery.isLoading}
+          channel={sourceChipChannel(order.sourceConnectionId, sourceLabel)}
+        />
+      ) : null,
+      placed: parsed.placedAt ? (
+        <TimeDisplay iso={parsed.placedAt} format="datetime" />
+      ) : undefined,
+      next: derivePeekNext(order),
+      facts: rows,
+      hasOpenReturn: order.openReturn != null,
+      generateLabelHref: labelHrefFor(order),
+      channelUrl:
+        parsed.sourceExternalUrl && isSafeHttpUrl(parsed.sourceExternalUrl)
+          ? parsed.sourceExternalUrl
+          : undefined,
+      channelName: sourceLabel,
+      detail: (
+        <OrderPeekDetail
+          order={order}
+          thumbLabel={(sourceShort ?? sourceLabel ?? '').slice(0, 1)}
+          onOpenProduct={setProductPeekId}
+        />
+      ),
+    };
+  }
 
   return (
     <PageLayout
-      eyebrow={freshness ?? 'Operations'}
-      title="Orders"
+      eyebrow={copy.eyebrow}
+      title={copy.title}
       actions={
-        <div className="button-group">
-          {exportAccess.canWrite || exportAccess.demoReadOnly ? (
-            <ReadOnlyLock active={exportAccess.demoReadOnly} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
-              <Button
-                tone="secondary"
-                className="button--sm"
-                disabled={exportAccess.demoReadOnly}
-                onClick={() => {
-                  setExportScope('view');
-                  setExportOpen(true);
-                }}
+        <>
+          <div className="button-group">
+            {exportAccess.canWrite || exportAccess.demoReadOnly ? (
+              <ReadOnlyLock
+                active={exportAccess.demoReadOnly}
+                message={demoReadOnlyActionMessage()}
               >
-                {PAGE_COPY.export}
-              </Button>
-            </ReadOnlyLock>
-          ) : null}
-          {/* The control hides itself on a phone — cards ignore columns. */}
-          <OrderColumnVisibilityControl
-            visibleColumnIds={visibleColumnIds}
-            onVisibleColumnIdsChange={setVisibleColumnIds}
-          />
-          <Button tone="ghost" className="button--sm" onClick={refreshAll}>
-            {PAGE_COPY.refresh}
-            <span className="button__shortcut">R</span>
-          </Button>
-        </div>
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  disabled={exportAccess.demoReadOnly}
+                  onClick={() => {
+                    setExportScope('view');
+                    setExportOpen(true);
+                  }}
+                >
+                  {copy.export}
+                </Button>
+              </ReadOnlyLock>
+            ) : null}
+            {/* The control hides itself on a phone — cards ignore columns. With
+                saved views the Columns panel in the filter row replaces it. */}
+            {view ? null : (
+              <span className="tour-anchor" data-tour="orders-columns">
+                <OrderColumnVisibilityControl
+                  visibleColumnIds={visibleColumnIds}
+                  onVisibleColumnIdsChange={setVisibleColumnIds}
+                />
+              </span>
+            )}
+            <SyncNowAction
+              connections={connectionsQuery.data ?? []}
+              kind="orders"
+              copy={copy.syncNow}
+              testId="orders-sync-now"
+              className="button--sm"
+            />
+          </div>
+        </>
       }
     >
-      {/* Status segments — partition the set; click to filter by `health`. */}
-      <div className="ds-grid orders-segments orders-segments--6">
-        <button
-          type="button"
-          className={['card-button-reset', 'orders-segment', health === undefined ? 'orders-segment--active' : '']
-            .filter(Boolean)
-            .join(' ')}
-          aria-pressed={health === undefined}
-          onClick={() => {
-            filtersApi.setHealth(null);
-          }}
-        >
-          <MetricCard label={PAGE_COPY.allOrders} value={summary ? String(summary.total) : '—'} />
-        </button>
-        {HEALTH_SEGMENTS.map((segment) => (
-          <button
-            key={segment.key}
-            type="button"
-            className={['card-button-reset', 'orders-segment', health === segment.key ? 'orders-segment--active' : '']
-              .filter(Boolean)
-              .join(' ')}
-            aria-pressed={health === segment.key}
-            onClick={() => {
-              filtersApi.setHealth(segment.key);
+      {/* With saved views the health buckets and the old "Needs a look" row
+          are built-in views (#4562). The legacy list keeps its health tabs:
+          there is no other way to pick a health there. */}
+      {view ? null : (
+        <div className="list-statusbar">
+          <OrderStatusTabs
+            value={health}
+            summary={summary}
+            onChange={(next) => {
+              filtersApi.setHealth(next);
             }}
-          >
-            <MetricCard label={segment.label} tone={segment.tone} value={segmentCount(segment)} />
-          </button>
-        ))}
-      </div>
+          />
+        </div>
+      )}
 
       <OrderListFilterBar
         filtersApi={filtersApi}
@@ -1224,20 +1766,36 @@ export function OrdersListPage(): ReactElement {
         tags={tagsQuery.data ?? []}
         tagById={lookupTag}
         summary={summary}
-        slaSummary={slaSummary}
         lifecycleSummary={lifecycleSummary}
         resultCount={resultCount}
         storesPersonalData={storesPersonalData}
         formatDay={formatDay}
+        columns={view ? <ColumnsPanel {...view.columnsPanel} /> : undefined}
+        views={view ? <ViewsBar {...view.viewsBar} /> : undefined}
       />
 
-      {query.isLoading ? (
-        <DataTableSkeleton columns={visibleColumns} rowAction label="Loading orders…" />
+      {view?.editedBar ? (
+        <div className="sv-applied">
+          <EditedBar {...view.editedBar} />
+        </div>
+      ) : null}
+      {view?.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
+
+      {query.isLoading || (view !== null && !view.isReady) ? (
+        <DataTableSkeleton columns={tableColumns} rowAction label={copy.loading} />
       ) : query.error ? (
         <ErrorState
-          title="Unable to load orders"
-          message={query.error.message}
-          action={<Button onClick={() => { void query.refetch(); }}>Retry</Button>}
+          title={copy.loadError}
+          message={describeApiError(query.error, 'orders')}
+          action={
+            <Button
+              onClick={() => {
+                void query.refetch();
+              }}
+            >
+              {copy.retry.action}
+            </Button>
+          }
         />
       ) : (query.data?.items.length ?? 0) === 0 ? (
         health === 'needs_attention' ? (
@@ -1245,13 +1803,9 @@ export function OrdersListPage(): ReactElement {
           // itself the operator-visible signal — no separate announcement is needed.
           <EmptyState
             liveRegion="off"
-            title="All clear — nothing needs your attention"
-            message="No failed syncs or unmapped orders right now. New issues surface here the moment they happen."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                View all orders
-              </Button>
-            }
+            title={copy.empty.allClear.title}
+            message={copy.empty.allClear.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.allClear.action}</Button>}
           />
         ) : filterState.rateConflict ? (
           /*
@@ -1267,13 +1821,9 @@ export function OrdersListPage(): ReactElement {
             segment that already announced itself.
           */
           <EmptyState
-            title="No rate conflicts in this view"
-            message="The other filters are still applied. Clear them to check the whole list."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                Clear filters
-              </Button>
-            }
+            title={copy.empty.rateConflict.title}
+            message={copy.empty.rateConflict.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.rateConflict.action}</Button>}
           />
         ) : filterState.invoicingBlocked ? (
           /*
@@ -1287,13 +1837,9 @@ export function OrdersListPage(): ReactElement {
           */
           <EmptyState
             liveRegion="off"
-            title="Nothing is blocked"
-            message="No order's sales document is waiting on a routing decision right now."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                View all orders
-              </Button>
-            }
+            title={copy.empty.invoicingBlocked.title}
+            message={copy.empty.invoicingBlocked.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.invoicingBlocked.action}</Button>}
           />
         ) : filterState.waitingInOpenLinker ? (
           /*
@@ -1301,24 +1847,16 @@ export function OrdersListPage(): ReactElement {
             up empty. Worded "in this view" because other filters may be on.
           */
           <EmptyState
-            title="Nothing is waiting in OpenLinker in this view"
-            message="No order here is held for missing stock, a missing address or a routing error. Other filters are still applied."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                Clear filters
-              </Button>
-            }
+            title={copy.empty.waiting.title}
+            message={copy.empty.waiting.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.waiting.action}</Button>}
           />
         ) : filterState.onPackBench ? (
           /* #3482 - an empty pack bench is a good outcome too. */
           <EmptyState
-            title="Nothing on the pack bench in this view"
-            message="No order here is waiting to be packed or being packed. Other filters are still applied."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                Clear filters
-              </Button>
-            }
+            title={copy.empty.packBench.title}
+            message={copy.empty.packBench.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.packBench.action}</Button>}
           />
         ) : filterState.routingBlocked ? (
           /*
@@ -1329,13 +1867,9 @@ export function OrdersListPage(): ReactElement {
             above, and worded "in this view" because other filters may be on.
           */
           <EmptyState
-            title="No routing problems in this view"
-            message="No order here was routed to a destination OpenLinker could not reach. Other filters are still applied."
-            action={
-              <Button onClick={filtersApi.clearAll}>
-                Clear filters
-              </Button>
-            }
+            title={copy.empty.routingBlocked.title}
+            message={copy.empty.routingBlocked.message}
+            action={<Button onClick={filtersApi.clearAll}>{copy.empty.routingBlocked.action}</Button>}
           />
         ) : debouncedSearch ? (
           /*
@@ -1347,11 +1881,11 @@ export function OrdersListPage(): ReactElement {
             arm's "clear filters" action.
           */
           <EmptyState
-            title={ORDERS_LIST_FILTERS_COPY.noResultsTitle(debouncedSearch)}
+            title={interpolate(filterCopy.noResults.title, { query: debouncedSearch })}
             message={
               storesPersonalData === false
-                ? ORDERS_LIST_FILTERS_COPY.noResultsMessageNoPii
-                : ORDERS_LIST_FILTERS_COPY.noResultsMessage
+                ? filterCopy.noResults.messageNoPii
+                : filterCopy.noResults.message
             }
             action={
               <Button
@@ -1359,7 +1893,7 @@ export function OrdersListPage(): ReactElement {
                   filtersApi.setSearch('');
                 }}
               >
-                {ORDERS_LIST_FILTERS_COPY.clearSearch}
+                {filterCopy.noResults.clearSearch}
               </Button>
             }
           />
@@ -1381,10 +1915,14 @@ export function OrdersListPage(): ReactElement {
             "polite" default for.
           */
           <EmptyState
-            title={ORDERS_LIST_FILTERS_COPY.noFilterResultsTitle}
-            message={ORDERS_LIST_FILTERS_COPY.noFilterResultsMessage(scopeDescription)}
+            title={filterCopy.noFilterResults.title}
+            message={
+              scopeDescription
+                ? interpolate(filterCopy.noFilterResults.message, { summary: scopeDescription })
+                : filterCopy.noFilterResults.messageNoSummary
+            }
             action={
-              <Button onClick={filtersApi.clearAll}>{ORDERS_LIST_FILTERS_COPY.clearFilters}</Button>
+              <Button onClick={filtersApi.clearAll}>{filterCopy.noFilterResults.clearFilters}</Button>
             }
           />
         ) : (
@@ -1392,65 +1930,71 @@ export function OrdersListPage(): ReactElement {
           // to transition from (an operator landing on an empty, never-synced deployment).
           <EmptyState
             liveRegion="off"
-            title="No orders found"
-            message="No order records have been synced yet."
+            title={copy.empty.noOrders.title}
+            message={copy.empty.noOrders.message}
             action={
               <Link className="button button--primary" to="/connections">
-                Manage connections
+                {copy.empty.noOrders.action}
               </Link>
             }
           />
         )
       ) : (
         <>
+          {/* #3963 - the actions that fix every order the filter shows. */}
+          {filterState.paymentNotSent ? (
+            <PaymentWritebackBulkBar
+              internalOrderIds={(query.data?.items ?? []).map((order) => order.internalOrderId)}
+            />
+          ) : null}
+          <div data-tour="orders-table">
           <DataTable
-            caption="Orders"
-            columns={visibleColumns}
+            caption={copy.tableCaption}
+            columns={tableColumns}
             rows={query.data?.items ?? []}
             rowKey={(order) => order.internalOrderId}
             // Top-aligns every cell in the row (#2091, `.orders-table td`). Row
             // height here comes from the money column's four-item stack, so a
             // middle-aligned Order cell sat below the top-aligned expander and
             // beside a centred checkbox — three anchors in one row.
-            className="orders-table"
+            className="orders-table list-table--fixed list-table--peek"
             stickyLeftColumns={selectionEnabled ? 2 : 1}
+            // #4026 — the peek arrow stays pinned right, like the identity
+            // columns on the left; only the middle columns scroll.
+            stickyRightColumns={1}
             footer={
               selectionEnabled && selectedOrders.length > 0 ? (
               <BulkActionBar
                 data-testid="orders-bulk-bar"
                 count={selectedOrders.length}
-                itemNoun="order"
+                selectedLabel={copy.bulk.selected}
                 hint={
                   <span data-testid="orders-bulk-hint">
                     {selectionBlockReason ??
                       (dispatchOrders.length < selectedOrders.length
-                        ? BULK_ACTIONS_COPY.dispatchHint(
-                            dispatchOrders.length,
-                            selectedOrders.length,
-                            shippedExcluded,
-                            overCapExcluded,
-                            BULK_DISPATCH_MAX_ITEMS,
-                          )
+                        ? dispatchHint
                         : distinctSelectedSources > 1
-                          ? `${distinctSelectedSources} sources · ${BULK_ACTIONS_COPY.dispatchDefaultHint(BULK_DISPATCH_MAX_ITEMS)}`
-                          : BULK_ACTIONS_COPY.dispatchDefaultHint(BULK_DISPATCH_MAX_ITEMS))}
+                          ? plural(distinctSelectedSources, copy.bulk.multiSourceHint, {
+                              hint: dispatchDefaultHint,
+                            })
+                          : dispatchDefaultHint)}
                   </span>
                 }
                 actions={
                   <>
                     <Button tone="ghost" onClick={clearSelection}>
-                      Clear
+                      {copy.bulk.clear}
                     </Button>
                     {bulkVisible ? (
-                      <ReadOnlyLock active={bulkLocked} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
                         <BulkTagPopover
                           selectedOrders={selectedOrders}
-                          disabledReason={bulkLocked ? DEMO_READ_ONLY_ACTION_MESSAGE : selectionBlockReason}
+                          disabledReason={bulkLocked ? demoReadOnlyActionMessage() : selectionBlockReason}
                         />
                       </ReadOnlyLock>
                     ) : null}
                     {bulkVisible ? (
-                      <ReadOnlyLock active={bulkLocked} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
                         <Button
                           tone="secondary"
                           data-testid="orders-bulk-read"
@@ -1460,17 +2004,32 @@ export function OrdersListPage(): ReactElement {
                           title={
                             selectionBlockReason ??
                             (noteSplit.candidates.length === 0
-                              ? 'None of the selected orders has an unread buyer message'
+                              ? copy.bulk.noUnreadNote
                               : undefined)
                           }
                           onClick={() => { setBulkReadOpen(true); }}
                         >
-                          {BULK_ACTIONS_COPY.read.trigger}
+                          {bulkCopy.read.trigger}
+                        </Button>
+                      </ReadOnlyLock>
+                    ) : null}
+                    {bulkVisible && omsRouting === 'on' ? (
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
+                        <Button
+                          tone="secondary"
+                          data-testid="orders-bulk-packing"
+                          disabled={bulkLocked || selectionBlockReason !== null}
+                          title={selectionBlockReason ?? undefined}
+                          onClick={() => { setBulkPackingOpen(true); }}
+                        >
+                          {interpolate(bulkCopy.sendToPacking.trigger, {
+                            count: format.number(selectedOrders.length),
+                          })}
                         </Button>
                       </ReadOnlyLock>
                     ) : null}
                     {bulkVisible && (isAdmin || bulkLocked) ? (
-                      <ReadOnlyLock active={bulkLocked} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
                         <Button
                           tone="danger"
                           data-testid="orders-bulk-cancel"
@@ -1478,7 +2037,9 @@ export function OrdersListPage(): ReactElement {
                           title={selectionBlockReason ?? undefined}
                           onClick={() => { setBulkCancelOpen(true); }}
                         >
-                          {BULK_ACTIONS_COPY.cancel.trigger(selectedOrders.length)}
+                          {interpolate(bulkCopy.cancel.trigger, {
+                            count: format.number(selectedOrders.length),
+                          })}
                         </Button>
                       </ReadOnlyLock>
                     ) : null}
@@ -1490,37 +2051,33 @@ export function OrdersListPage(): ReactElement {
                           setExportOpen(true);
                         }}
                       >
-                        {PAGE_COPY.exportSelected(selectedOrders.length)}
+                        {interpolate(copy.exportSelected, {
+                          count: format.number(selectedOrders.length),
+                        })}
                       </Button>
                     ) : null}
                     <Button
                       tone="primary"
                       data-testid="orders-bulk-dispatch"
                       disabled={dispatchOrders.length === 0}
-                      title={dispatchOrders.length === 0 ? 'None of the selected orders can be dispatched' : undefined}
+                      title={dispatchOrders.length === 0 ? copy.bulk.noneDispatchable : undefined}
                       onClick={() => { setBulkOpen(true); }}
                     >
-                      Dispatch {dispatchOrders.length}
+                      {interpolate(copy.bulk.dispatch, { count: format.number(dispatchOrders.length) })}
                     </Button>
                   </>
                 }
               />
               ) : undefined
             }
-            expandable={{
-              // Non-essential fields (order ref, items, exact ship-by, carrier,
-              // created, payment, addresses) live in the accordion (#1620); the
-              // row keeps the scannable essentials + status badges.
-              renderDetail: (order) => (
-                <OrderRowDetail
-                  order={order}
-                  channelLabel={channelLabel}
-                  platformByConnection={platformByConnection}
-                />
-              ),
-              toggleLabel: (order, expanded) =>
-                `${expanded ? 'Collapse' : 'Expand'} details for order ${order.internalOrderId}`,
+            // Row click or "Details" opens the order peek (#4026), which
+            // replaced the inline expanded row; ↑ ↓ / J K walk the rows.
+            onRowClick={(order) => {
+              openPeek(order.internalOrderId);
             }}
+            rowClassName={(order) =>
+              order.internalOrderId === peekId ? 'list-row--peek' : undefined
+            }
             // Server-side ordering (#944/#1713): every sortable header (customer,
             // status, and the merged shipment/money columns) renders its own
             // per-label sort control that calls `applySort` directly, so no
@@ -1537,15 +2094,10 @@ export function OrdersListPage(): ReactElement {
               // href exists, and nesting interactive content inside that anchor
               // is what bit Invoices (#2090).
               title: renderOrderIdentity,
+              // Same rules as the desktop row (#4562): no destination, only the placed date.
               subtitle: (order) => {
                 const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
-                const destPlatform = order.syncStatus[0]
-                  ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-                  : undefined;
-                const dest = channelLabel(destPlatform);
-                // Multi-destination indicator (#1713) — extra destinations beyond
-                // the first, mirroring the desktop order cell.
-                const extraDests = order.syncStatus.length > 1 ? order.syncStatus.length - 1 : 0;
+                const placedAt = parsedFor(order).placedAt;
                 return (
                   <span className="orders-card-sub">
                     {source ? (
@@ -1556,27 +2108,10 @@ export function OrdersListPage(): ReactElement {
                         channel={sourceChipChannel(order.sourceConnectionId, source)}
                       />
                     ) : null}
-                    {dest ? (
-                      <span className="text-muted orders-cell-sub">
-                        → {dest}
-                        {extraDests > 0 ? ` +${extraDests}` : ''}
-                      </span>
-                    ) : null}
-                    <TimeDisplay iso={order.createdAt} format="relative" />
+                    <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
                   </span>
                 );
               },
-              // Full field set behind a "View full details" disclosure (#1713) —
-              // the mobile counterpart of the desktop accordion. Collapsed by
-              // default so the card leads with the summary, not a wall of fields.
-              collapsibleDetail: true,
-              detail: (order) => (
-                <OrderRowDetail
-                  order={order}
-                  channelLabel={channelLabel}
-                  platformByConnection={platformByConnection}
-                />
-              ),
               // Scannable essentials shown before expanding (#1713): a tight
               // facts grid (total / payment / invoice / customer / shipment).
               // The items line that used to head this block moved out with
@@ -1585,7 +2120,6 @@ export function OrdersListPage(): ReactElement {
               // is not a summary.
               summary: (order) => {
                 const parsed = parsedFor(order);
-                const pay = paymentBadge(parsed.paymentStatus);
                 const cust = customerName(parsed);
                 // Snapshot-only (#1776): method name → method id → pickup name.
                 const carrier =
@@ -1609,7 +2143,7 @@ export function OrdersListPage(): ReactElement {
                   processorAvailable: order.deliveryResolution?.processorAvailable,
                   cancelled: parsed.status === 'cancelled',
                 });
-                const fulfillment = fulfillmentBadge(order.fulfillmentState);
+                const fulfillment = fulfillmentBadge(order.fulfillmentState, orders);
                 // "Generate label" only when there's a live OL carrier route
                 // (#1799), same gate as the desktop cell — otherwise the passive
                 // fulfillment badge (shop-fulfilled / unmapped / disabled / etc.).
@@ -1618,36 +2152,23 @@ export function OrdersListPage(): ReactElement {
                   parsed.status !== 'cancelled' &&
                   !isHandledInOpenLinker(order) &&
                   hasLiveOlCarrierRoute(order.deliveryResolution);
-                const waiting = deriveWaiting(order);
+                const waiting = deriveWaiting(order, orders);
                 return (
                   <div className="orders-card-summary">
                     <dl className="orders-card-facts">
                       <div>
-                        <dt>Total</dt>
-                        <dd className="mono tabular">
-                          {parsed.totals
-                            ? formatCurrency(parsed.totals.total, parsed.totals.currency, locale)
-                            : '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Payment</dt>
+                        <dt>{copy.cardFacts.total}</dt>
+                        {/* The total carries the payment state, as on the desktop row. */}
                         <dd>
-                          {pay ? (
-                            <StatusBadge tone={pay.tone} withDot compact>
-                              {pay.label}
-                            </StatusBadge>
-                          ) : (
-                            '—'
-                          )}
+                          <OrderAmount parsed={parsed} />
                         </dd>
                       </div>
                       <div>
-                        <dt>Stock</dt>
+                        <dt>{copy.cardFacts.stock}</dt>
                         <dd>
                           {/* SAME component as the desktop status cell. An
                               absent value renders an em dash, never a "fine"
-                              claim — see `stock-at-risk-copy.ts`. */}
+                              claim - see `lib/stock-at-risk.ts`. */}
                           <StockAtRiskBadge
                             shortfalls={order.reservationShortfalls}
                             layout="row"
@@ -1656,7 +2177,7 @@ export function OrdersListPage(): ReactElement {
                         </dd>
                       </div>
                       <div>
-                        <dt>Return</dt>
+                        <dt>{copy.cardFacts.return}</dt>
                         <dd>
                           {/* SAME component as the desktop status cell (#2998). */}
                           <OrderOpenReturnBadge
@@ -1667,7 +2188,7 @@ export function OrdersListPage(): ReactElement {
                         </dd>
                       </div>
                       <div>
-                        <dt>Document</dt>
+                        <dt>{copy.cardFacts.document}</dt>
                         <dd>
                           {/* SAME component as the desktop cell (#2552) — this
                               used to be a hand-duplicated parallel render
@@ -1685,12 +2206,12 @@ export function OrdersListPage(): ReactElement {
                         </dd>
                       </div>
                       <div>
-                        <dt>Customer</dt>
+                        <dt>{copy.cardFacts.customer}</dt>
                         <dd>{cust ?? '—'}</dd>
                       </div>
                       {order.hasBuyerNote === true ? (
                         <div className="orders-card-facts__wide">
-                          <dt>Buyer note</dt>
+                          <dt>{copy.cardFacts.buyerNote}</dt>
                           <dd>
                             <OrderBuyerNoteHint
                               hasBuyerNote={order.hasBuyerNote}
@@ -1702,17 +2223,17 @@ export function OrdersListPage(): ReactElement {
                       ) : null}
                       {showsPackingStage(order) ? (
                         <div>
-                          <dt>Packing</dt>
+                          <dt>{copy.cardFacts.packing}</dt>
                           <dd>
                             <OrderPackingStage
                               handled={order.handledInOpenLinker}
-                              who={derivePackerLabel(order.handledInOpenLinker, packerNameById)}
+                              who={derivePackerLabel(order.handledInOpenLinker, packerNameById, orders)}
                             />
                           </dd>
                         </div>
                       ) : isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds) ? null : (
                         <div>
-                          <dt>Packed</dt>
+                          <dt>{copy.cardFacts.packed}</dt>
                           <dd>
                             {/* SAME component as the desktop cell. On a narrow
                                 viewport the desktop tick becomes a labelled fact,
@@ -1728,12 +2249,12 @@ export function OrdersListPage(): ReactElement {
                       )}
                       {waiting ? (
                         <div className="orders-card-facts__wide">
-                          <dt>{HANDLED_IN_OPENLINKER_COPY.waitingOnFact}</dt>
+                          <dt>{orders.handledInOpenLinker.waitingOnFact}</dt>
                           <dd title={waiting.hint}>{waiting.fact}</dd>
                         </div>
                       ) : null}
                       <div className="orders-card-facts__wide">
-                        <dt>Shipment</dt>
+                        <dt>{copy.cardFacts.shipment}</dt>
                         <dd>
                           <span className="orders-cell-stack">
                             {/* CTA deferred under the Awaiting-label chip, mirroring
@@ -1765,7 +2286,7 @@ export function OrdersListPage(): ReactElement {
                                 <span className="orders-row-cta__plus" aria-hidden="true">
                                   +
                                 </span>{' '}
-                                Generate label
+                                {copy.generateLabel}
                               </Link>
                             ) : null}
                             {carrier ? (
@@ -1780,76 +2301,24 @@ export function OrdersListPage(): ReactElement {
                   </div>
                 );
               },
+              // The SAME status word + popover (Retry inside) as the desktop
+              // Status cell, and only the overdue warning, never a countdown (#4562).
               meta: (order) => {
-                const h = deriveOrderHealth(order);
-                const shipBy = formatShipBy(order.dispatchByAt ?? null);
-                const sla = slaBadge(order.slaState);
-                const fulfillment = fulfillmentBadge(order.fulfillmentState);
-                const failed = order.syncStatus.find((s) => s.status === 'failed');
-                const isRetrying =
-                  retryMutation.isPending &&
-                  retryMutation.variables?.internalOrderId === order.internalOrderId;
+                const overdueHours = overdueHoursFor(order);
                 return (
                   <span className="data-table__badge-row">
-                    <StatusBadge tone={h.tone} withDot compact>
-                      {h.label}
-                    </StatusBadge>
-                    <OrderPhaseOrWaitingBadge order={order} compact />
-                    <OrderHoldBadge reason={order.activeHoldReason} compact />
-                    <OrderDestinationRoutingBadge
-                      reason={order.destinationRoutingBlockReason}
-                      compact
-                    />
-                    <OrderEditedBadge
-                      edited={order.editedInOpenLinker}
-                      needsAttention={order.editsNeedAttention}
-                      compact
-                    />
-                    <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
-                    <StatusBadge tone={fulfillment.tone} withDot compact>
-                      {fulfillment.label}
-                    </StatusBadge>
-                    {sla ? (
-                      <StatusBadge tone={sla.tone} withDot compact>
-                        {sla.label}
+                    {renderStatusCell(order)}
+                    {overdueHours !== null ? (
+                      <StatusBadge tone="warning" withDot compact>
+                        {interpolate(copy.overdueBy, { hours: overdueHours })}
                       </StatusBadge>
-                    ) : shipBy ? (
-                      <StatusBadge tone={SHIP_BY_TONE[shipBy.level]} withDot compact>
-                        {order.dispatchByEstimated ? (
-                          <span
-                            className="text-muted"
-                            aria-label="Estimated"
-                            title="OpenLinker estimate - not a marketplace-confirmed deadline"
-                          >
-                            est.{' '}
-                          </span>
-                        ) : null}
-                        {shipBy.remaining}
-                      </StatusBadge>
-                    ) : null}
-                    {failed &&
-                    order.recordStatus !== 'awaiting_mapping' &&
-                    order.recordStatus !== 'source_deleted' &&
-                    retryWrite.visible ? (
-                      <ReadOnlyLock
-                        active={retryWrite.demoReadOnly}
-                        message={DEMO_READ_ONLY_ACTION_MESSAGE}
-                      >
-                        <Button
-                          tone="ghost"
-                          className="button--sm"
-                          disabled={isRetrying || retryWrite.demoReadOnly}
-                          onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
-                        >
-                          {isRetrying ? 'Retrying…' : 'Retry'}
-                        </Button>
-                      </ReadOnlyLock>
                     ) : null}
                   </span>
                 );
               },
             }}
           />
+          </div>
 
           <ListPagination
             offset={offset}
@@ -1862,6 +2331,22 @@ export function OrdersListPage(): ReactElement {
           />
         </>
       )}
+
+      <OrderPeek
+        view={peekView}
+        position={peekIndex + 1}
+        count={items.length}
+        onNavigate={navigatePeek}
+        onOpenChange={(open) => {
+          if (!open) setPeekId(null);
+        }}
+      />
+      <ProductPeekById
+        productId={productPeekId}
+        onClose={() => {
+          setProductPeekId(null);
+        }}
+      />
 
       <BulkDispatchDialog
         open={bulkOpen}
@@ -1885,6 +2370,15 @@ export function OrdersListPage(): ReactElement {
         orders={selectedOrders}
         onComplete={clearSelection}
       />
+
+      <BulkSendToPackingDialog
+        open={bulkPackingOpen}
+        onOpenChange={setBulkPackingOpen}
+        orders={selectedOrders}
+        onComplete={clearSelection}
+      />
+
+      {view ? <ViewDialogs {...view.dialogs} /> : null}
 
       <OrderExportDialog
         open={exportOpen}

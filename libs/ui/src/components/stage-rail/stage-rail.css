@@ -1,0 +1,73 @@
+/* stage-rail: moved verbatim from the app stylesheet, original order kept. */
+.stage-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-rail li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.stage-rail li span {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-shell);
+  box-shadow: inset 0 0 0 2px var(--border-strong, var(--border-subtle));
+}
+.stage-rail li::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border-subtle);
+}
+.stage-rail li:first-child::before {
+  display: none;
+}
+.stage-rail li.is-done {
+  color: var(--text-secondary);
+}
+.stage-rail li.is-done span {
+  background: var(--status-success);
+  box-shadow: none;
+}
+.stage-rail li.is-done::before,
+.stage-rail li.is-now::before,
+.stage-rail li.is-stop::before {
+  background: var(--status-success);
+}
+.stage-rail li.is-now {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.stage-rail li.is-now span {
+  background: var(--accent-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+.stage-rail li.is-stop {
+  font-weight: 600;
+}
+.stage-rail li.is-stop--err {
+  color: var(--status-error-fg);
+}
+.stage-rail li.is-stop--err span {
+  background: var(--status-error-fg);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--status-error-fg) 18%, transparent);
+}
+.stage-rail li.is-stop--off span {
+  background: var(--text-muted);
+  box-shadow: none;
+}

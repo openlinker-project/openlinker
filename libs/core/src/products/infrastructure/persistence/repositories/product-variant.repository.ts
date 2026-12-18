@@ -13,6 +13,7 @@
  * @see {@link ProductVariantOrmEntity} for the database entity
  * @see {@link ProductVariantRepositoryPort} for the port interface
  */
+import type { PackingStep } from '../../../domain/types/packing-step.types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Brackets, type SelectQueryBuilder } from 'typeorm';
@@ -43,6 +44,41 @@ export class ProductVariantRepository implements ProductVariantRepositoryPort {
     @InjectRepository(ProductVariantOrmEntity)
     private readonly repository: Repository<ProductVariantOrmEntity>
   ) {}
+
+  async setPackingSteps(variantId: string, steps: readonly PackingStep[]): Promise<boolean> {
+    const result = await this.repository.update(
+      { id: variantId },
+      { packingSteps: steps.map((step) => ({ text: step.text })) }
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  async getPackingSteps(variantId: string): Promise<PackingStep[] | null> {
+    const row = await this.repository.findOne({ where: { id: variantId }, select: ['id', 'packingSteps'] });
+    return row === null ? null : (row.packingSteps ?? []).map((step) => ({ text: step.text }));
+  }
+
+  async findPackingStepsForVariants(
+    variantIds: readonly string[]
+  ): Promise<Map<string, { variantSteps: PackingStep[]; productSteps: PackingStep[] }>> {
+    const result = new Map<string, { variantSteps: PackingStep[]; productSteps: PackingStep[] }>();
+    if (variantIds.length === 0) return result;
+    const rows = await this.repository
+      .createQueryBuilder('variant')
+      .innerJoin('products', 'product', 'product.id = variant."productId"')
+      .select('variant.id', 'id')
+      .addSelect('variant."packingSteps"', 'variantSteps')
+      .addSelect('product."packingSteps"', 'productSteps')
+      .where('variant.id IN (:...ids)', { ids: [...variantIds] })
+      .getRawMany<{ id: string; variantSteps: { text: string }[] | null; productSteps: { text: string }[] | null }>();
+    for (const row of rows) {
+      result.set(row.id, {
+        variantSteps: (row.variantSteps ?? []).map((step) => ({ text: step.text })),
+        productSteps: (row.productSteps ?? []).map((step) => ({ text: step.text })),
+      });
+    }
+    return result;
+  }
 
   async findById(id: string): Promise<ProductVariant | null> {
     const entity = await this.repository.findOne({

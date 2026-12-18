@@ -109,6 +109,12 @@ export interface ConnectionRateLimit {
 
 export interface Connection {
   id: string;
+  /**
+   * Update responses only (#4460): queued scheduled jobs discarded because the
+   * update switched their role off. `null` when the save succeeded but the
+   * discard failed; absent on every other read.
+   */
+  removedQueuedJobs?: number | null;
   name: string;
   platformType: PlatformType;
   status: ConnectionStatus;
@@ -147,7 +153,7 @@ export interface Connection {
    * Config values the adapter declared safe for every role (DEF-02), e.g. the
    * KSeF environment, readable where `config` is hidden from non-admins.
    */
-  publicConfig?: Record<string, string | number | boolean>;
+  publicConfig?: Record<string, string | number | boolean | string[]>;
   /**
    * Advisory notices on a create/update response (#1594, DEF-21), e.g. a
    * second connection on the same seller tax number sharing a rate limit.
@@ -161,6 +167,18 @@ export interface ConnectionFilters {
   platformType?: PlatformType;
   status?: ConnectionStatus;
 }
+
+export const ORDER_SYNC_START_MODE_VALUES = ['now', 'from', 'all'] as const;
+export type OrderSyncStartMode = (typeof ORDER_SYNC_START_MODE_VALUES)[number];
+
+/** Mirrors the backend create-request contract (#4228). `from` is a `YYYY-MM-DD` date. */
+export const ORDER_IMPORT_ORDER_VALUES = ['oldest-first', 'newest-first'] as const;
+export type OrderImportOrder = (typeof ORDER_IMPORT_ORDER_VALUES)[number];
+
+export type OrderSyncStart =
+  | { mode: 'now' }
+  | { mode: 'from'; from: string; order?: OrderImportOrder }
+  | { mode: 'all'; order?: OrderImportOrder };
 
 export interface CreateConnectionInput {
   name: string;
@@ -178,14 +196,44 @@ export interface CreateConnectionInput {
    * runtime-aware DTO validator follow-up lands (#576).
    */
   enabledCapabilities?: CoreCapability[];
+  /**
+   * Where order sync starts (#4228). Absent means "only new orders", which is
+   * what the backend does with no value.
+   */
+  orderSyncStart?: OrderSyncStart;
 }
 
 export interface UpdateConnectionInput {
   name?: string;
   status?: ConnectionStatus;
   config?: Record<string, unknown>;
+  /**
+   * Top-level config keys the server merges into the stored config, keeping
+   * every other key (#4387). Use it to save one key without reverting a
+   * concurrent save of another. Never sent together with `config`.
+   */
+  configPatch?: Record<string, unknown>;
   adapterKey?: string;
   enabledCapabilities?: CoreCapability[];
+  /** Stored when order reading is being switched on for the connection (#4228). */
+  orderSyncStart?: OrderSyncStart;
+}
+
+/** Answer of the start restart (#4228): `applied: false` means the feed already had a position. */
+export interface RestartOrderSyncResult {
+  applied: boolean;
+  reason?: 'already-following-feed';
+}
+
+/** A period import of past orders (#4228). Days are `YYYY-MM-DD`. */
+export interface OrderImportRequest {
+  from?: string;
+  to?: string;
+  direction: OrderImportOrder;
+}
+
+export interface OrderImportStarted {
+  runId: string;
 }
 
 export interface RecentJobSummary {
@@ -196,13 +244,112 @@ export interface RecentJobSummary {
   createdAt: string;
   updatedAt: string;
   lastError: string | null;
+  /**
+   * When a newer run of the same job type succeeded, making this job's failure
+   * no longer current (#4530); null when it did not fail or nothing succeeded
+   * after it. Optional: an API predating #4530 omits it, read as "still open".
+   */
+  supersededAt?: string | null;
 }
+
+/** Which jobs the Health tab's history shows (#4530). */
+export type ConnectionJobHistoryResult = 'all' | 'clean' | 'error';
+
+export interface ConnectionJobHistoryParams {
+  result: ConnectionJobHistoryResult;
+  jobType?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's last-7-days job history (#4530). The counts and
+ * the type list are read once, for the first page; later pages carry null, so
+ * read them from `pages[0]`.
+ */
+export interface ConnectionJobHistory {
+  items: RecentJobSummary[];
+  /** Jobs matching the filter. */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran in the window. */
+  jobTypes: string[] | null;
+  since: string;
+}
+
+/**
+ * Mirror of core's `ConnectionTestOutcomeValues` (#3866; apps/web cannot import
+ * core, #591), held identical by `scripts/check-stored-reason-code-mirror.mjs`.
+ */
+export const ConnectionTestOutcomeValues = [
+  'ok',
+  'unauthorized',
+  'unreachable',
+  'timeout',
+  'not-found',
+  'misconfigured',
+  'missing-permissions',
+  'unexpected-status',
+  'module-unreachable',
+  'unsupported',
+  'failed',
+] as const;
+
+export type ConnectionTestOutcome = (typeof ConnectionTestOutcomeValues)[number];
 
 export interface ConnectionTestResult {
   success: boolean;
   status?: number;
+  /** The tester's own English detail; shown only under the not-translated label. */
   message: string;
   latencyMs: number;
+  /** What the test found (#3866). Optional for an API that predates it. */
+  outcome?: ConnectionTestOutcome;
+  /** What the platform granted (#4459). Absent when the tester does not check permissions. */
+  permissions?: ConnectionPermissionReport;
+}
+
+/** Mirror of core's `PermissionAccessValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const PermissionAccessValues = ['read', 'write'] as const;
+export type PermissionAccess = (typeof PermissionAccessValues)[number];
+
+/** Mirror of core's `UncheckedPermissionKindValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const UncheckedPermissionKindValues = [
+  'write-access',
+  'account-balance',
+  'contract-services',
+  'operator-rights',
+  'payer-id',
+  'terms-acceptance',
+  'document-lane',
+  'module-secret',
+  'buyer-data-role',
+  'key-permissions',
+] as const;
+export type UncheckedPermissionKind = (typeof UncheckedPermissionKindValues)[number];
+
+export interface PermissionFinding {
+  /** The platform's identifier for the permission. */
+  code: string;
+  /** The platform's own name for it, as its panel shows it. */
+  label: string;
+  access: PermissionAccess;
+  /** The OpenLinker capability that needs it. */
+  capability?: string;
+}
+
+export interface UncheckedPermission {
+  kind: UncheckedPermissionKind;
+  label?: string;
+}
+
+export interface ConnectionPermissionReport {
+  missing: PermissionFinding[];
+  optional: PermissionFinding[];
+  unchecked: UncheckedPermission[];
 }
 
 /**
@@ -374,6 +521,46 @@ export const CONNECTION_BACKLOG_STATUS_VALUES = [
 
 export type ConnectionBacklogStatus = (typeof CONNECTION_BACKLOG_STATUS_VALUES)[number];
 
+export interface OrderStartStatus {
+  mode: 'now' | 'from' | 'all';
+  from: string | null;
+  order: 'oldest-first' | 'newest-first';
+  /** When the choice took effect; null while it waits for the next check. */
+  appliedAt: string | null;
+  pending: boolean;
+}
+
+export interface ActiveOrderImport {
+  runId: string;
+  direction: 'oldest-first' | 'newest-first';
+  from: string | null;
+  to: string | null;
+  /** Pages read so far; the total is unknown. */
+  pagesDone: number;
+  startedAt: string;
+}
+
+export interface OrderImportFailureReason {
+  code: 'missing-mapping' | 'other';
+  count: number;
+  lastFailedAt: string;
+  /** Source id of the most recent order that failed for this reason. */
+  sampleOrderId: string | null;
+  /** The stored English message of that failure; shown only as the original text. */
+  sampleMessage: string;
+}
+
+export interface OrderImportStatus {
+  importedLast24h: number;
+  /** Last successful poll of the shop for orders (last 7 days), or null. */
+  lastPolledAt: string | null;
+  failedLast7d: number;
+  failures: OrderImportFailureReason[];
+  waiting: number;
+  lastImportedAt: string | null;
+  activeImport: ActiveOrderImport | null;
+}
+
 export interface ConnectionSyncStatus {
   connectionId: string;
   generatedAt: string;
@@ -401,6 +588,12 @@ export interface ConnectionSyncStatus {
   attemptDurationSampleSize: number;
   /** Null is normal for a webhook-fed connection, which keeps no cursor. */
   lastCursorAdvanceAt: string | null;
+  /** When order sync was started from now; null means no start was recorded. */
+  orderSyncStartedAt: string | null;
+  /** How the order import is doing; null means the figures could not be read. */
+  orderImport: OrderImportStatus | null;
+  /** The start choice for order import; null when none was recorded. */
+  orderStart: OrderStartStatus | null;
   observationWindowMs: number;
   alertHorizonMs: number;
   historyWindowMs: number;
@@ -424,7 +617,12 @@ export interface ConnectionDiagnostics {
   connectionStatus: string;
   lastSucceededAt: string | null;
   lastFailedAt: string | null;
-  /** Newest-first across all three sources, not grouped by source. */
+  /**
+   * Newest failure a later run of the same job type fixed (#4530). Optional:
+   * an API predating it omits the field.
+   */
+  lastSupersededFailureAt?: string | null;
+  /** Open failures only, newest-first across all three sources. */
   recentErrors: string[];
   recentJobs: RecentJobSummary[];
   /**

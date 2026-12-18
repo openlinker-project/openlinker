@@ -17,6 +17,9 @@ import type {
   PaginatedShipments,
   ShipmentFilters,
   ShipmentPagination,
+  ShipmentSummary,
+  ShippingServiceOption,
+  ShippingServicesResponse,
 } from './shipments.types';
 
 export interface ShipmentsApi {
@@ -27,6 +30,9 @@ export interface ShipmentsApi {
    * (100); higher values return HTTP 400. Page via `offset`.
    */
   list: (filters?: ShipmentFilters, pagination?: ShipmentPagination) => Promise<PaginatedShipments>;
+
+  /** The list's counts for the same filters (#4043). */
+  summary: (filters?: ShipmentFilters) => Promise<ShipmentSummary>;
 
   /** `POST /shipments/generate-label` — kicks off the #835 dispatch seam.
    *  Returns `kind: 'dispatched'` + `shipment` for OL-managed dispatches;
@@ -60,6 +66,11 @@ export interface ShipmentsApi {
    *  set of dispatched shipments as a Blob. The BE rejects mixed-carrier batches,
    *  so the caller passes shipment ids grouped by a single carrier connection. */
   downloadProtocol: (shipmentIds: string[]) => Promise<Blob>;
+
+  /** `GET /connections/:connectionId/shipping-services` (#4497) - the broker
+   *  service catalog a routing rule picks from. 422 (`SHIPPING_SERVICE_CATALOG_UNSUPPORTED`)
+   *  for a connection whose carrier has no catalog. */
+  listShippingServices: (connectionId: string) => Promise<ShippingServiceOption[]>;
 }
 
 interface ApiRequest {
@@ -99,6 +110,9 @@ export function createShipmentsApi(
     list(filters, pagination): Promise<PaginatedShipments> {
       return request<PaginatedShipments>(`/shipments${buildQuery(filters, pagination)}`);
     },
+    summary(filters): Promise<ShipmentSummary> {
+      return request<ShipmentSummary>(`/shipments/summary${buildQuery(filters)}`);
+    },
     generateLabel(input): Promise<DispatchResult> {
       return request<DispatchResult>('/shipments/generate-label', {
         method: 'POST',
@@ -123,6 +137,12 @@ export function createShipmentsApi(
     },
     downloadLabel(id): Promise<Blob> {
       return requestBlob(`/shipments/${encodeURIComponent(id)}/label`);
+    },
+    async listShippingServices(connectionId): Promise<ShippingServiceOption[]> {
+      const body = await request<ShippingServicesResponse>(
+        `/connections/${encodeURIComponent(connectionId)}/shipping-services`,
+      );
+      return body.services;
     },
     bulkGenerateLabels(input): Promise<BulkDispatchResult> {
       return request<BulkDispatchResult>('/shipments/bulk/generate-labels', {

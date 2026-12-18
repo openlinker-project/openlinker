@@ -27,6 +27,12 @@ export interface SaleDecrementLineInput {
   readonly productVariantId: string | null;
   /** Units sold — always positive; the service negates it for the write. */
   readonly quantity: number;
+  /**
+   * Ledger reason the decrement is recorded under (#3939). Absent means `sale`;
+   * the worker sets `gift` for a line that is a gift, so stock history tells a
+   * free unit from a sold one. The decrement itself is identical.
+   */
+  readonly movementReason?: 'sale' | 'gift';
 }
 
 export interface DecrementForWorkInput {
@@ -38,6 +44,12 @@ export interface DecrementForWorkInput {
    * stock, and lowering it again would count one sale twice.
    */
   readonly orderSourceConnectionId: string;
+  /**
+   * Product masters the order was already created in before it was routed. A
+   * line one of them owns is skipped for the same reason as the source's own:
+   * that master lowered its stock when it took the order (#4540).
+   */
+  readonly ownersHoldingOrder?: readonly string[];
   /** The work's OL location, used only to pick positions — never sent to an adapter. */
   readonly locationId: string | null;
   readonly lines: readonly SaleDecrementLineInput[];

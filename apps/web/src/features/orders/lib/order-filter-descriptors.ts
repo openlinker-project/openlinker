@@ -28,30 +28,41 @@ import {
   type OrderTag,
   type SlaStateValue,
 } from '../api/orders.types';
-import { HOLD_REASON_COPY, isHoldReason, type HoldReason } from './order-hold.types';
-import {
-  ORDER_LIFECYCLE_PHASE_META,
-  isOrderLifecyclePhase,
-} from './order-lifecycle-phase';
+import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import { holdReasonLabel, isHoldReason, type HoldReason } from './order-hold.types';
+import { isOrderLifecyclePhase } from './order-lifecycle-phase';
+import { PaymentStatusValues, type PaymentStatus } from '../api/order-snapshot.schema';
 import type { OrderLifecyclePhaseValue } from './order-lifecycle-phase.types';
-import {
-  FULFILLMENT_FILTER_OPTIONS,
-  ORDER_HEALTH_LABELS,
-  ORDERS_LIST_FILTERS_COPY as COPY,
-  SLA_FILTER_OPTIONS,
-} from './orders-list-filters.copy';
+
+type OrdersCopy = ResolvedCopy<Messages['orders']>;
+
+/** Ship-by SLA buckets offered as a filter - `none` is not a triage state (#1108). */
+export const SLA_FILTER_VALUES: readonly Exclude<SlaStateValue, 'none'>[] = [
+  'overdue',
+  'at_risk',
+  'on_track',
+];
+
+/** Fulfilment rollup values offered as a filter (#1108), labelled from `listFilters.fulfilmentOptions`. */
+export const FULFILLMENT_FILTER_VALUES: readonly FulfillmentRollupStateValue[] = [
+  'not-shipped',
+  'dispatched',
+  'delivered',
+  'failed',
+];
 
 /**
  * Every `OrderFilters` key this list can narrow by.
  *
  * Excluded deliberately: `sort` / `dir` change presentation, not membership;
- * `syncStatus` / `customerId` / `recordStatus` / `cancelled` are query-only
- * filters this page exposes no control for (the dispatch-risk page pins
- * `cancelled`).
+ * `syncStatus` / `customerId` / `recordStatus` are query-only filters this
+ * page exposes no control for. `cancelled` is offered in its `false` form only
+ * ("Hide cancelled orders", #4440), so a "paid or COD, to fulfil" view can
+ * leave cancelled orders out.
  */
 export type NarrowingOrderFilterKey = Exclude<
   keyof OrderFilters,
-  'sort' | 'dir' | 'syncStatus' | 'customerId' | 'recordStatus' | 'cancelled'
+  'sort' | 'dir' | 'syncStatus' | 'customerId' | 'recordStatus'
 >;
 
 /**
@@ -66,6 +77,7 @@ export type OrderFilterGroup =
   | 'source'
   | 'shipment'
   | 'exceptions'
+  | 'gifts'
   | 'tags';
 
 const UNCOUNTED_GROUPS: ReadonlySet<OrderFilterGroup> = new Set(['search', 'health', 'phase']);
@@ -91,11 +103,29 @@ export interface OrderListFilterState {
   rateConflict: boolean;
   holdReason?: HoldReason;
   omsAttention: boolean;
+  /** #3961 - only orders the shop changed after packing started, waiting for a decision. */
+  shopChanged: boolean;
+  /** #3963 - `?paymentNotSent=true`. */
+  paymentNotSent: boolean;
   /** `true` packed only, `false` not packed yet, `undefined` any. */
   packed?: boolean;
+  /** #4440 - `?paymentStatus=paid,cod`, canonical order, valid values only. */
+  paymentStatus?: PaymentStatus[];
+  /** #4440 - `?cancelled=false`, leave cancelled orders out. */
+  hideCancelled: boolean;
   openReturn: boolean;
   /** `?hasBuyerNote=true` - only orders whose source reported a note (#3539). */
   hasBuyerNote: boolean;
+  /** `?hidden=true` - show only orders the buyer data retention rule hid (#4289). */
+  hidden: boolean;
+  /** `?withGift=true` - only orders carrying a gift line (#3940). */
+  withGift: boolean;
+  /** `?withBundle=true` - only orders carrying a bundle (#3935). */
+  withBundle: boolean;
+  /** `?giftNotAdded=true` - a promotion could not give its gift and nobody handled it (#3935). */
+  giftNotAdded: boolean;
+  /** `?giftShopRejected=true` - a gift order the shop refused (#3935). */
+  giftShopRejected: boolean;
   tag?: string;
   untagged: boolean;
   /** The URL value (updates every keystroke); the query uses a debounced copy. */
@@ -108,6 +138,8 @@ export interface OrderFilterChipContext {
   tagById: (tagId: string) => OrderTag | undefined;
   /** `YYYY-MM-DD` → a short human date in the active locale. */
   formatDay: (ymd: string) => string;
+  /** The `orders` namespace in the active language - every chip word comes from it. */
+  copy: OrdersCopy;
 }
 
 export interface OrderFilterChipSpec {
@@ -145,23 +177,23 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     group: 'search',
     analyticsName: 'search',
     isActive: (s) => s.search.trim().length > 0,
-    chip: (s) =>
-      single('search', COPY.chipSearch, s.search.trim() ? COPY.chipSearchValue(s.search.trim()) : null),
+    chip: (s, ctx) =>
+      single('search', ctx.copy.listFilters.chips.search, s.search.trim() ? interpolate(ctx.copy.listFilters.chips.searchValue, { query: s.search.trim() }) : null),
   },
   health: {
     param: 'health',
     group: 'health',
     analyticsName: 'health',
     isActive: (s) => s.health !== undefined,
-    chip: (s) => single('health', COPY.chipHealth, s.health ? ORDER_HEALTH_LABELS[s.health] : null),
+    chip: (s, ctx) => single('health', ctx.copy.listFilters.chips.health, s.health ? ctx.copy.listFilters.healthLabels[s.health] : null),
   },
   phase: {
     param: 'phase',
     group: 'phase',
     analyticsName: 'phase',
     isActive: (s) => s.phase !== undefined,
-    chip: (s) =>
-      single('phase', COPY.chipPhase, s.phase ? ORDER_LIFECYCLE_PHASE_META[s.phase].label : null),
+    chip: (s, ctx) =>
+      single('phase', ctx.copy.listFilters.chips.phase, s.phase ? ctx.copy.lifecyclePhase.labels[s.phase] : null),
   },
   sourceConnectionId: {
     param: 'sourceConnectionId',
@@ -172,8 +204,8 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
       s.sourceConnectionId
         ? single(
             'sourceConnectionId',
-            COPY.chipSource,
-            ctx.connectionName(s.sourceConnectionId) ?? COPY.chipUnknownSource,
+            ctx.copy.listFilters.chips.source,
+            ctx.connectionName(s.sourceConnectionId) ?? ctx.copy.listFilters.chips.unknownSource,
           )
         : null,
   },
@@ -188,9 +220,12 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     chip: (s, ctx) => {
       if (!s.createdFrom) return null;
       const valueText = s.createdTo
-        ? `${ctx.formatDay(s.createdFrom)} – ${ctx.formatDay(s.createdTo)}`
-        : COPY.chipCreatedFrom(ctx.formatDay(s.createdFrom));
-      return { label: COPY.chipCreated, valueText, clears: ['createdFrom', 'createdTo'] };
+        ? interpolate(ctx.copy.listFilters.chips.createdRange, {
+            from: ctx.formatDay(s.createdFrom),
+            to: ctx.formatDay(s.createdTo),
+          })
+        : interpolate(ctx.copy.listFilters.chips.createdFrom, { date: ctx.formatDay(s.createdFrom) });
+      return { label: ctx.copy.listFilters.chips.created, valueText, clears: ['createdFrom', 'createdTo'] };
     },
   },
   createdTo: {
@@ -200,7 +235,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     isActive: (s) => Boolean(s.createdTo),
     chip: (s, ctx) =>
       s.createdTo && !s.createdFrom
-        ? single('createdTo', COPY.chipCreated, COPY.chipCreatedTo(ctx.formatDay(s.createdTo)))
+        ? single('createdTo', ctx.copy.listFilters.chips.created, interpolate(ctx.copy.listFilters.chips.createdTo, { date: ctx.formatDay(s.createdTo) }))
         : null,
   },
   dueBefore: {
@@ -208,18 +243,22 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     group: 'shipment',
     analyticsName: 'sla_breaching',
     isActive: (s) => s.breaching,
-    chip: (s) => single('dueBefore', COPY.chipDue, s.breaching ? COPY.chipDueValue : null),
+    chip: (s, ctx) => single('dueBefore', ctx.copy.listFilters.chips.due, s.breaching ? ctx.copy.listFilters.chips.dueValue : null),
   },
   slaState: {
     param: 'slaState',
     group: 'shipment',
     analyticsName: 'sla_state',
     isActive: (s) => s.slaState !== undefined,
-    chip: (s) =>
+    chip: (s, ctx) =>
       single(
         'slaState',
-        COPY.chipShipBy,
-        s.slaState ? (SLA_FILTER_OPTIONS.find((o) => o.value === s.slaState)?.label ?? s.slaState) : null,
+        ctx.copy.listFilters.chips.shipBy,
+        s.slaState === undefined
+          ? null
+          : s.slaState === 'none'
+            ? s.slaState
+            : ctx.copy.listFilters.slaOptions[s.slaState],
       ),
   },
   fulfillmentState: {
@@ -227,14 +266,11 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     group: 'shipment',
     analyticsName: 'fulfillment_state',
     isActive: (s) => s.fulfillmentState !== undefined,
-    chip: (s) =>
+    chip: (s, ctx) =>
       single(
         'fulfillmentState',
-        COPY.chipFulfillment,
-        s.fulfillmentState
-          ? (FULFILLMENT_FILTER_OPTIONS.find((o) => o.value === s.fulfillmentState)?.label ??
-              s.fulfillmentState)
-          : null,
+        ctx.copy.listFilters.chips.fulfilment,
+        s.fulfillmentState ? ctx.copy.listFilters.fulfilmentOptions[s.fulfillmentState] : null,
       ),
   },
   packed: {
@@ -242,80 +278,172 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     group: 'shipment',
     analyticsName: 'packed',
     isActive: (s) => s.packed !== undefined,
-    chip: (s) =>
+    chip: (s, ctx) =>
       single(
         'packed',
-        COPY.chipPacking,
-        s.packed === undefined ? null : s.packed ? COPY.packedYes : COPY.packedNo,
+        ctx.copy.listFilters.chips.packing,
+        s.packed === undefined ? null : s.packed ? ctx.copy.listFilters.packedYes : ctx.copy.listFilters.packedNo,
       ),
+  },
+  paymentStatus: {
+    param: 'paymentStatus',
+    group: 'shipment',
+    analyticsName: 'payment_status',
+    isActive: (s) => s.paymentStatus !== undefined,
+    chip: (s, ctx) =>
+      single(
+        'paymentStatus',
+        ctx.copy.listFilters.chips.payment,
+        s.paymentStatus ? paymentStatusText(s.paymentStatus, ctx.copy) : null,
+      ),
+  },
+  cancelled: {
+    param: 'cancelled',
+    group: 'shipment',
+    analyticsName: 'hide_cancelled',
+    isActive: (s) => s.hideCancelled,
+    chip: (s, ctx) =>
+      single('cancelled', ctx.copy.listFilters.chips.cancelled, s.hideCancelled ? ctx.copy.listFilters.chips.cancelledHidden : null),
   },
   holdReason: {
     param: 'hold',
     group: 'exceptions',
     analyticsName: 'hold_reason',
     isActive: (s) => s.holdReason !== undefined,
-    chip: (s) =>
-      single('holdReason', COPY.chipHold, s.holdReason ? HOLD_REASON_COPY[s.holdReason].label : null),
+    chip: (s, ctx) =>
+      single('holdReason', ctx.copy.listFilters.chips.hold, s.holdReason ? holdReasonLabel(s.holdReason) : null),
   },
   salesDocumentBlocked: {
     param: 'invoicing',
     group: 'exceptions',
     analyticsName: 'invoicing_blocked',
     isActive: (s) => s.invoicingBlocked,
-    chip: (s) =>
-      single('salesDocumentBlocked', COPY.chipSalesDocs, s.invoicingBlocked ? COPY.chipBlocked : null),
+    chip: (s, ctx) =>
+      single('salesDocumentBlocked', ctx.copy.listFilters.chips.salesDocs, s.invoicingBlocked ? ctx.copy.listFilters.chips.blocked : null),
   },
   attention: {
     param: 'attention',
     group: 'exceptions',
     analyticsName: 'oms_attention',
     isActive: (s) => s.omsAttention,
-    chip: (s) => single('attention', COPY.chipOms, s.omsAttention ? COPY.chipStopped : null),
+    chip: (s, ctx) => single('attention', ctx.copy.listFilters.chips.oms, s.omsAttention ? ctx.copy.listFilters.chips.stopped : null),
+  },
+  attentionReason: {
+    param: 'attentionReason',
+    group: 'exceptions',
+    analyticsName: 'shop_changed',
+    isActive: (s) => s.shopChanged,
+    chip: (s, ctx) =>
+      single(
+        'attentionReason',
+        ctx.copy.listFilters.chips.shopChanged,
+        s.shopChanged ? ctx.copy.listFilters.chips.shopChangedValue : null
+      ),
+  },
+  paymentNotSent: {
+    param: 'paymentNotSent',
+    group: 'exceptions',
+    analyticsName: 'payment_not_sent',
+    isActive: (s) => s.paymentNotSent,
+    chip: (s, ctx) =>
+      single(
+        'paymentNotSent',
+        ctx.copy.paymentWriteback.chipLabel,
+        s.paymentNotSent ? ctx.copy.paymentWriteback.chipValue : null,
+      ),
   },
   waitingInOpenLinker: {
     param: 'waiting',
     group: 'exceptions',
     analyticsName: 'waiting_in_openlinker',
     isActive: (s) => s.waitingInOpenLinker,
-    chip: (s) =>
-      single('waitingInOpenLinker', COPY.chipWaiting, s.waitingInOpenLinker ? COPY.chipWaitingValue : null),
+    chip: (s, ctx) =>
+      single('waitingInOpenLinker', ctx.copy.listFilters.chips.waiting, s.waitingInOpenLinker ? ctx.copy.listFilters.chips.waitingValue : null),
   },
   onPackBench: {
     param: 'packBench',
     group: 'shipment',
     analyticsName: 'on_pack_bench',
     isActive: (s) => s.onPackBench,
-    chip: (s) => single('onPackBench', COPY.chipPackBench, s.onPackBench ? COPY.chipPackBenchValue : null),
+    chip: (s, ctx) => single('onPackBench', ctx.copy.listFilters.chips.packBench, s.onPackBench ? ctx.copy.listFilters.chips.packBenchValue : null),
   },
   destinationRoutingBlocked: {
     param: 'routing',
     group: 'exceptions',
     analyticsName: 'destination_routing_blocked',
     isActive: (s) => s.routingBlocked,
-    chip: (s) =>
-      single('destinationRoutingBlocked', COPY.chipRouting, s.routingBlocked ? COPY.chipBlocked : null),
+    chip: (s, ctx) =>
+      single('destinationRoutingBlocked', ctx.copy.listFilters.chips.routing, s.routingBlocked ? ctx.copy.listFilters.chips.blocked : null),
   },
   taxRateConflict: {
     param: 'taxRate',
     group: 'exceptions',
     analyticsName: 'tax_rate_conflict',
     isActive: (s) => s.rateConflict,
-    chip: (s) => single('taxRateConflict', COPY.chipTaxRate, s.rateConflict ? COPY.chipConflict : null),
+    chip: (s, ctx) => single('taxRateConflict', ctx.copy.listFilters.chips.taxRate, s.rateConflict ? ctx.copy.listFilters.chips.conflict : null),
   },
   openReturn: {
     param: 'openReturn',
     group: 'exceptions',
     analyticsName: 'open_return',
     isActive: (s) => s.openReturn,
-    chip: (s) => single('openReturn', COPY.chipReturn, s.openReturn ? COPY.chipOpen : null),
+    chip: (s, ctx) => single('openReturn', ctx.copy.listFilters.chips.return, s.openReturn ? ctx.copy.listFilters.chips.open : null),
   },
   hasBuyerNote: {
     param: 'hasBuyerNote',
     group: 'exceptions',
     analyticsName: 'has_buyer_note',
     isActive: (s) => s.hasBuyerNote,
-    chip: (s) =>
-      single('hasBuyerNote', COPY.chipBuyerNote, s.hasBuyerNote ? COPY.chipBuyerNoteValue : null),
+    chip: (s, ctx) =>
+      single('hasBuyerNote', ctx.copy.listFilters.chips.buyerNote, s.hasBuyerNote ? ctx.copy.listFilters.chips.buyerNoteValue : null),
+  },
+  hidden: {
+    param: 'hidden',
+    group: 'exceptions',
+    analyticsName: 'hidden',
+    isActive: (s) => s.hidden,
+    chip: (s, ctx) =>
+      single('hidden', ctx.copy.listFilters.chips.hidden, s.hidden ? ctx.copy.listFilters.chips.hiddenValue : null),
+  },
+  withGift: {
+    param: 'withGift',
+    group: 'gifts',
+    analyticsName: 'with_gift',
+    isActive: (s) => s.withGift,
+    chip: (s) => {
+      const copy = getMessages('gifts').filter;
+      return single('withGift', copy.chipLabel, s.withGift ? copy.chipValue : null);
+    },
+  },
+  withBundle: {
+    param: 'withBundle',
+    group: 'exceptions',
+    analyticsName: 'with_bundle',
+    isActive: (s) => s.withBundle,
+    chip: (s) => {
+      const copy = getMessages('gifts').filter;
+      return single('withBundle', copy.bundleChipLabel, s.withBundle ? copy.bundleChipValue : null);
+    },
+  },
+  giftNotAdded: {
+    param: 'giftNotAdded',
+    group: 'gifts',
+    analyticsName: 'gift_not_added',
+    isActive: (s) => s.giftNotAdded,
+    chip: (s) => {
+      const copy = getMessages('gifts').filter;
+      return single('giftNotAdded', copy.notAddedChipLabel, s.giftNotAdded ? copy.chipValueYes : null);
+    },
+  },
+  giftShopRejected: {
+    param: 'giftShopRejected',
+    group: 'gifts',
+    analyticsName: 'gift_shop_rejected',
+    isActive: (s) => s.giftShopRejected,
+    chip: (s) => {
+      const copy = getMessages('gifts').filter;
+      return single('giftShopRejected', copy.shopRejectedChipLabel, s.giftShopRejected ? copy.chipValueYes : null);
+    },
   },
   // `tag` and `untagged` are mutually exclusive by convention; removing either
   // chip clears BOTH params in one write so a stale pair can never survive.
@@ -328,8 +456,8 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
       if (!s.tag) return null;
       const tag = ctx.tagById(s.tag);
       return {
-        label: COPY.chipTag,
-        valueText: tag?.name ?? COPY.chipUnknownTag,
+        label: ctx.copy.listFilters.chips.tag,
+        valueText: tag?.name ?? ctx.copy.listFilters.chips.unknownTag,
         tag,
         clears: ['tag', 'untagged'],
       };
@@ -340,9 +468,9 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     group: 'tags',
     analyticsName: 'untagged',
     isActive: (s) => s.untagged,
-    chip: (s) =>
+    chip: (s, ctx) =>
       s.untagged && !s.tag
-        ? { label: COPY.chipTag, valueText: COPY.noTags, clears: ['tag', 'untagged'] }
+        ? { label: ctx.copy.listFilters.chips.tag, valueText: ctx.copy.listFilters.tags.none, clears: ['tag', 'untagged'] }
         : null,
   },
 };
@@ -370,6 +498,9 @@ function pick<T extends string>(values: readonly T[], raw: string | null): T | u
  * "unfiltered" rather than passing through: the server would reject them, and
  * an operator with a stale bookmark should see their orders, not an error.
  */
+/** The one attention reason the "Changed by the shop" filter narrows to (#3961). */
+const SHOP_CHANGED_REASON = 'source-change-unapplied';
+
 export function parseOrderListFilterState(params: URLSearchParams): OrderListFilterState {
   const rawPhase = params.get('phase');
   const rawHold = params.get('hold');
@@ -390,9 +521,18 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
     rateConflict: params.get('taxRate') === 'conflict',
     holdReason: isHoldReason(rawHold) ? rawHold : undefined,
     omsAttention: params.get('attention') === 'true',
+    shopChanged: params.get('attentionReason') === SHOP_CHANGED_REASON,
+    paymentNotSent: params.get('paymentNotSent') === 'true',
     packed: rawPacked === 'true' ? true : rawPacked === 'false' ? false : undefined,
+    paymentStatus: parsePaymentStatusParam(params.get('paymentStatus')),
+    hideCancelled: params.get('cancelled') === 'false',
     openReturn: params.get('openReturn') === 'true',
     hasBuyerNote: params.get('hasBuyerNote') === 'true',
+    hidden: params.get('hidden') === 'true',
+    withGift: params.get('withGift') === 'true',
+    withBundle: params.get('withBundle') === 'true',
+    giftNotAdded: params.get('giftNotAdded') === 'true',
+    giftShopRejected: params.get('giftShopRejected') === 'true',
     tag: params.get('tag') || undefined,
     untagged: params.get('untagged') === 'true',
     search: params.get('search') ?? '',
@@ -412,8 +552,16 @@ export const ORDER_TOGGLE_FILTER_VALUES = {
   onPackBench: 'true',
   taxRateConflict: 'conflict',
   attention: 'true',
+  attentionReason: 'source-change-unapplied',
+  paymentNotSent: 'true',
+  cancelled: 'false',
   openReturn: 'true',
   hasBuyerNote: 'true',
+  hidden: 'true',
+  withGift: 'true',
+  withBundle: 'true',
+  giftNotAdded: 'true',
+  giftShopRejected: 'true',
 } as const satisfies Partial<Record<NarrowingOrderFilterKey, string>>;
 
 export type OrderToggleFilterKey = keyof typeof ORDER_TOGGLE_FILTER_VALUES;
@@ -441,13 +589,58 @@ export function toOrderQueryFilters(
     taxRateConflict: state.rateConflict ? true : undefined,
     holdReason: state.holdReason,
     attention: state.omsAttention ? true : undefined,
+    attentionReason: state.shopChanged ? SHOP_CHANGED_REASON : undefined,
+    paymentNotSent: state.paymentNotSent ? true : undefined,
     packed: state.packed,
+    paymentStatus: state.paymentStatus,
+    // The API answers 400 for `cancelled=false` with `phase=cancelled`; the
+    // phase chip wins, as it does when the operator picks it after the check.
+    cancelled: state.hideCancelled && state.phase !== 'cancelled' ? false : undefined,
     search: derived.search || undefined,
     openReturn: state.openReturn ? true : undefined,
     hasBuyerNote: state.hasBuyerNote ? true : undefined,
+    hidden: state.hidden ? true : undefined,
+    withGift: state.withGift ? true : undefined,
+    withBundle: state.withBundle ? true : undefined,
+    giftNotAdded: state.giftNotAdded ? true : undefined,
+    giftShopRejected: state.giftShopRejected ? true : undefined,
     tag: state.tag,
     untagged: state.untagged ? true : undefined,
   };
+}
+
+/**
+ * `?paymentStatus=` as a list (#4440): valid values only, deduplicated, in
+ * `PaymentStatusValues` order so `cod,paid` and `paid,cod` are one state.
+ * Nothing valid left = unfiltered, like every other stale enum value here.
+ */
+export function parsePaymentStatusParam(raw: string | null): PaymentStatus[] | undefined {
+  if (!raw) return undefined;
+  const wanted = new Set(raw.split(',').map((part) => part.trim()));
+  const list = PaymentStatusValues.filter((value) => wanted.has(value));
+  return list.length > 0 ? list : undefined;
+}
+
+/** The "paid or cash on delivery" choice the filter offers as one option. */
+export const PAID_OR_COD_PAYMENT_PARAM = 'paid,cod';
+
+/**
+ * Is the "paid or cash on delivery, to fulfil" shortcut applied (#4439)?
+ * Other filters may sit beside it; the three it owns must match. The payment
+ * list is canonical (see `parsePaymentStatusParam`), so `cod,paid` matches too.
+ */
+export function isToFulfilPresetActive(state: OrderListFilterState): boolean {
+  return (
+    state.packed === false &&
+    state.hideCancelled &&
+    state.paymentStatus?.join(',') === PAID_OR_COD_PAYMENT_PARAM
+  );
+}
+
+/** Name a payment-state list in operator words. */
+export function paymentStatusText(list: readonly PaymentStatus[], copy: OrdersCopy): string {
+  if (list.join(',') === PAID_OR_COD_PAYMENT_PARAM) return copy.listFilters.paidOrCod;
+  return list.map((value) => copy.orderRow.payment[value]).join(', ');
 }
 
 /** The keys narrowing the set right now, in descriptor order. */
@@ -481,7 +674,9 @@ export function describeOrderFilterScope(
   ctx: OrderFilterChipContext,
 ): string {
   return buildOrderFilterChips(state, ctx, { includeUncounted: true })
-    .map((chip) => `${chip.label} ${chip.valueText}`)
+    .map((chip) =>
+      interpolate(ctx.copy.listFilters.scopeItem, { label: chip.label, value: chip.valueText }),
+    )
     .join(' · ');
 }
 

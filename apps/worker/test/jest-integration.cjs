@@ -189,6 +189,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/inpost/src/$1',
     ),
+    '^@openlinker/integrations-dhl-parcel$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/dhl-parcel/src/index.ts',
+    ),
+    '^@openlinker/integrations-dhl-parcel/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/dhl-parcel/src/$1',
+    ),
     '^@openlinker/integrations-dpd-polska$': path.resolve(
       __dirname,
       '../../../libs/integrations/dpd-polska/src/index.ts',
@@ -213,6 +221,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/eparagony/src/$1',
     ),
+    '^@openlinker/integrations-amazon$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/amazon/src/index.ts',
+    ),
+    '^@openlinker/integrations-amazon/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/amazon/src/$1',
+    ),
     '^@openlinker/integrations-shoper$': path.resolve(
       __dirname,
       '../../../libs/integrations/shoper/src/index.ts',
@@ -220,6 +236,22 @@ module.exports = {
     '^@openlinker/integrations-shoper/(.*)$': path.resolve(
       __dirname,
       '../../../libs/integrations/shoper/src/$1',
+    ),
+    '^@openlinker/integrations-shopify$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/shopify/src/index.ts',
+    ),
+    '^@openlinker/integrations-shopify/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/shopify/src/$1',
+    ),
+    '^@openlinker/integrations-furgonetka$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/furgonetka/src/index.ts',
+    ),
+    '^@openlinker/integrations-furgonetka/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/furgonetka/src/$1',
     ),
   },
 };

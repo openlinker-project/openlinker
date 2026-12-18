@@ -1,0 +1,808 @@
+/* ── Listings on the list filter system (#4046) ── */
+.listings-head-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.seg-count { margin-left: 4px; font-size: 0.6875rem; color: var(--text-muted); }
+.segmented-control__option--active .seg-count { color: inherit; opacity: 0.8; }
+.price-changes-queue .list-filters { margin-top: var(--space-2); }
+.attention-note__block { display: flex; flex-direction: column; gap: var(--space-2); }
+.attention-note__block + .attention-note__block { padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
+.attention-note__problems { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--text-secondary); }
+.attention-note__problems .problem-line__code { margin-left: var(--space-2); font-size: 0.6875rem; color: var(--text-muted); }
+.listing-peek__id { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.listing-peek__id .peek-panel__title-link { font-family: var(--font-sans); }
+.listing-peek__price { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.75rem; }
+.listing-peek__badges,
+.listing-peek__on-channel { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.listing-peek__reason { padding: var(--space-3); border-left: 3px solid var(--status-error); border-radius: var(--radius-control); background: var(--status-error-soft); }
+.listing-peek__reason p { margin: 4px 0 0; font-size: 0.8125rem; color: var(--text-primary); }
+.listing-peek__reason--muted { border-left-color: var(--border-strong); background: var(--bg-surface-muted); }
+.listing-peek__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.listing-peek__facts dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+/* Mobile card head (#1965 frame 05): at 360px the name is what the card is
+   about, so nothing next to it may hold a fixed width and nothing may clip. */
+.listing-cell--card .listing-cell__head {
+  flex-wrap: wrap;
+}
+.listing-cell--card .listing-cell__name {
+  flex: 1 1 auto;
+  overflow: visible;
+  white-space: normal;
+}
+.listing-cell--card .listing-cell__meta {
+  flex-wrap: wrap;
+  overflow: visible;
+  white-space: normal;
+}
+.listing-cell--card .listing-cell__reason {
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* Whose number this column carries. Price and quantity are the channel's, not
+   OL's, and Updated is when OL last READ the channel, not when the listing
+   changed - the note says so in the header rather than in a tooltip nobody
+   opens (#1843 / #1844 / ADR-009). */
+.listings-col-head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.listings-col-head--right {
+  align-items: flex-end;
+}
+.listings-col-head__note {
+  font-size: 0.625rem;
+  font-weight: 400;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  /* Nothing else in the system goes below 10px, and at 10px + caps tracking
+     this must not be allowed to wrap into the row beneath. */
+  white-space: nowrap;
+}
+
+.price-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.price-cell__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* #2032 review thread 7: a commercial reading whose own clock has drifted
+   from the visible "Updated" (status) clock earns a visible flag, not just a
+   tooltip. */
+.price-cell__stale {
+  margin-top: 1px;
+}
+
+.qty-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.qty-cell__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-cell {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Mobile card fold (#1965 frame 05): the four columns the fold drops, as a
+   two-column fact list under the listing head. */
+.listings-card-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-surface);
+}
+.listings-card-facts > div {
+  min-width: 0;
+}
+.listings-card-facts dt {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.listings-card-facts dd {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+/* Right-aligned in the table because they are columns; left-aligned here
+   because a card fact reads left-to-right under its label. */
+.listings-card-facts .price-cell,
+.listings-card-facts .qty-cell {
+  align-items: flex-start;
+}
+.listings-card-messages {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: 0.75rem;
+  color: var(--status-error-strong);
+}
+
+/* ── Category search results (#2075) ─────────────────────────────────────
+   Flat whole-tree search hits, rendered instead of the drill-down tree while
+   a query is active. Rows are SELECTION rows, not DataTable rows, so they
+   follow the picker's documented taller treatment (>= 44 px tap target,
+   frontend-ui-style-guide.md § Density) rather than the 36 px table row. */
+
+.category-search-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.category-search-results__item {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  /* Matches `.bulk-editor__catpick-item`, the tree row this list SWAPS WITH in
+     the same modal slot — a differing radius would visibly change the corners
+     mid-interaction as the operator types. */
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.category-search-results__item:hover {
+  background: var(--bg-surface-hover);
+}
+
+.category-search-results__item--current {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+}
+
+.category-search-results__label {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.category-search-results__name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* The breadcrumb is the reason a hit from an unvisited branch is readable at
+   all, so it wraps rather than truncating — losing the head of the trail
+   would defeat the point. */
+.category-search-results__path {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.category-search-results__sep {
+  color: var(--text-disabled);
+}
+
+.category-search-results__unselectable {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  /* Stack on mobile so a long breadcrumb never squeezes the action out of
+     reach; the button keeps its full-width tap target. */
+  .category-search-results__item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+}
+
+/* ── Analytics date-range toolbar (#1986) ──
+   Mirrored the orders list's former inline date field (retired by #3507's
+   filter panel) — same inline
+   mono-caps label + native date input shape, wrap allowed on narrow
+   viewports so fields land on their own line instead of overflowing. */
+.analytics-toolbar .toolbar__group {
+  flex-wrap: wrap;
+}
+.analytics-toolbar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.analytics-toolbar__label {
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* ── Trailing toolbar stack (#2895) ──
+   The currency picker and the VAT-basis toggle are both "how to read this
+   view" preferences, stacked in one column — the toggle sits directly
+   below the picker rather than beside it, since the currency choice is the
+   taller and more consequential of the two. This div is the ONE child of
+   the trailing `.toolbar__group` (a flex row), so it becomes a single flex
+   item that switches its own children to a column. */
+.analytics-toolbar__trailing-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* The † gap marker on the "Order date" chip — a real <button> opening a
+   Popover on click, not a Tooltip, so it's reachable on touch devices
+   (Radix Tooltip ignores pointerType === 'touch'). */
+.analytics-gap-mark {
+  color: var(--accent-primary-hover);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  border-radius: var(--radius-inner);
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+.analytics-gap-mark:focus-visible {
+  box-shadow: var(--shadow-focus);
+}
+
+/* ── Analytics settings dialog (#2473) ──
+   Mirrors the mockup's `.settings-field` / `.rate-basis-option` /
+   `.settings-section` / `.settings-toggle` shapes — see
+   docs/plans/mockups/analytics-display-currency-picker.html. */
+.analytics-settings-dialog__field {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+fieldset.analytics-settings-dialog__field {
+  border: none;
+  padding: 0;
+  margin: 0 0 var(--space-5);
+  min-width: 0;
+}
+
+.analytics-settings-dialog__label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+legend.analytics-settings-dialog__label {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.analytics-settings-dialog__hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.analytics-settings-dialog__rate-basis-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  cursor: pointer;
+}
+
+.analytics-settings-dialog__rate-basis-option + .analytics-settings-dialog__rate-basis-option {
+  margin-top: var(--space-2);
+}
+
+.analytics-settings-dialog__rate-basis-option:has(input:checked) {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+
+.analytics-settings-dialog__rate-basis-option:has(input:checked) strong {
+  color: var(--accent-primary-soft-strong);
+}
+
+.analytics-settings-dialog__rate-basis-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding-left: 1.4rem;
+}
+
+.analytics-settings-dialog__section {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.analytics-settings-dialog__section:last-of-type {
+  margin-bottom: 0;
+}
+
+.analytics-settings-dialog__section-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.analytics-settings-dialog__toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.analytics-settings-dialog__toggle input {
+  margin-top: 3px;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.analytics-settings-dialog__toggle:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.analytics-settings-dialog__toggle-desc {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.analytics-settings-dialog__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.analytics-settings-dialog__tax-summary {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analytics-settings-dialog__tax-summary li {
+  padding: 7px 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.analytics-settings-dialog__tax-summary li:first-child {
+  border-top: none;
+}
+
+/* ── Analytics trust header (#1986) ──
+   Opens on click, never hover-only — Radix Tooltip ignores
+   `pointerType === 'touch'`, which would make a hover-only affordance
+   unreachable on mobile. */
+.analytics-info-popover-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+.analytics-info-popover-trigger:hover {
+  color: var(--accent-primary);
+}
+
+.analytics-info-popover-trigger:focus-visible {
+  box-shadow: var(--shadow-focus);
+}
+
+.trust-header {
+  display: flex;
+  flex-direction: column;
+}
+
+.trust-header__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.trust-header__title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.trust-header__row:first-child {
+  border-top: 0;
+}
+
+.trust-header__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.trust-header__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.trust-header__dot[data-channel='allegro'] { background: var(--channel-allegro); }
+.trust-header__dot[data-channel='prestashop'] { background: var(--channel-prestashop); }
+.trust-header__dot[data-channel='erli'] { background: var(--channel-erli); }
+.trust-header__dot[data-channel='woocommerce'] { background: var(--channel-woocommerce); }
+.trust-header__dot[data-channel='amazon'] { background: var(--channel-amazon); }
+.trust-header__dot[data-channel='shopify'] { background: var(--channel-shopify); }
+
+.trust-header__facts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .trust-header__row {
+    grid-template-columns: 1fr;
+    row-gap: var(--space-1);
+  }
+
+  .trust-header__facts {
+    justify-content: flex-start;
+    white-space: normal;
+  }
+}
+
+/* ── Analytics needs-attention section (#1989) ──
+   Either the all-clear line or the open rows, never both
+   (docs/plans/mockups/analytics-ledger-2003.html, frame 02). */
+.attention-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.attention-list__item:first-child {
+  border-top: 0;
+}
+
+.attention-list__item--resolved {
+  color: var(--text-muted);
+}
+
+.attention-list__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.attention-list__headline {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.attention-list__sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 767.98px) {
+  .attention-list__item {
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Data coverage panel (#2474) — reuses .attention-list/.panel above;
+   this block is only the pieces that section didn't already have: a
+   clickable row wrapping the badge/body/action, the row's own action
+   pill, the dismissible success banner, and the detail-modal row list. */
+.row-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  /* Opt out of the global `button, .button { height: var(--control-h)}` (line ~541) —
+     this row's two-line headline+sub body needs its real content height,
+     not a fixed 32px that clips it and collapses the visual gap between
+     rows (mirrors .orders-sortbtn's identical fix, #1747). */
+  height: auto;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.row-trigger:hover {
+  background: var(--bg-surface-hover);
+}
+
+.row-trigger:focus-visible {
+  outline: none;
+  box-shadow: inset var(--shadow-focus);
+}
+
+.attention-list__action {
+  flex: none;
+  pointer-events: none;
+}
+
+.coverage-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 var(--space-4) var(--space-3);
+  background: var(--status-success-soft);
+  border: 1px solid var(--status-success-border);
+  border-left: 3px solid var(--status-success);
+  border-radius: var(--radius-control);
+}
+
+.coverage-alert__icon {
+  flex: none;
+  color: var(--status-success-strong);
+  font-weight: 700;
+}
+
+.coverage-alert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.coverage-alert__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--status-success-strong);
+}
+
+.coverage-alert__sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.coverage-alert__close {
+  flex: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--status-success-strong);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px;
+  border-radius: var(--radius-inner);
+}
+
+.coverage-alert__close:hover {
+  background: color-mix(in oklab, var(--status-success) 15%, transparent);
+}
+
+/* ── Analytics exclusion note (#2481) — per-row `.excl-note` annotation on
+   ChannelSalesTable when a row is under-counted by an open Data Coverage
+   category. Opens the same detail modal the Data Coverage panel uses.
+   Renders on the shared `.chip`/`.chip--warning` primitive (tone, border,
+   background, padding, font already come from there) — this only ADDS the
+   truncation behavior a table cell needs, never re-declares the pill. */
+.excl-note {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverage-detail__table-wrap {
+  max-height: 21rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.coverage-detail-row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.coverage-detail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.coverage-detail-row:last-child {
+  border-bottom: none;
+}
+
+.coverage-detail-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.coverage-detail-row__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverage-detail-row__meta {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverage-detail-row__trail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.coverage-detail-row__tag {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-strong);
+  border: 1px solid var(--status-warning-border);
+  white-space: nowrap;
+}
+
+.coverage-detail-row__tag--neutral {
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+}
+
+/* ── Rich text editor + view (ADR-046 / #2199) ──────────────────────────────
+   Tiptap ships no stylesheet, so every pixel here is ours. The first three
+   declarations on `.rich-text__surface .ProseMirror` are the functional half of
+   `prosemirror-view/style/prosemirror.css`, transcribed rather than imported:
+   that file is NOT auto-injected (prosemirror-view only warns when `white-space`
+   is unset), and the UI Library Policy forbids importing library CSS. Its one
+   cosmetic rule (`outline: 2px solid #8cf`) is replaced by our accent token. */
+
+/* Bold / italic / underline / strike read as what they do. */
+
+.rich-text__surface .ProseMirror {
+  position: relative;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  min-height: 11rem;
+  padding: var(--space-3) var(--space-4);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.rich-text__surface .ProseMirror li { position: relative; }
+.rich-text__surface .ProseMirror > * + * { margin-top: var(--space-2); }
+.rich-text__surface .ProseMirror p { margin: 0; }
+.rich-text__surface .ProseMirror h1 { margin: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: var(--tracking-tight); }
+.rich-text__surface .ProseMirror h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.rich-text__surface .ProseMirror h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.rich-text__surface .ProseMirror ul,
+.rich-text__surface .ProseMirror ol { margin: 0; padding-left: var(--space-5); }
+.rich-text__surface .ProseMirror li + li { margin-top: var(--space-1); }
+.rich-text__surface .ProseMirror a { color: var(--text-link); }
+.rich-text__surface .ProseMirror-selectednode { outline: 2px solid var(--accent-primary); }
+
+.rich-text__surface .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+
+/* Read side. Same type ramp as the editor surface so a description does not
+   change shape between viewing and editing it. */
+
+/* Review-step description disclosure (#2200). Collapsed by default so the dense
+   review grid keeps its row height; the preview is what an operator submits. */
+.bulk-review__desc { margin-top: var(--space-1); }
+.bulk-review__desc > summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+}
+.bulk-review__desc > summary:hover { color: var(--text-secondary); }
+.bulk-review__desc[open] > summary { margin-bottom: var(--space-1); }
+.bulk-review__desc .rich-text-view,
+.bulk-review__desc .rich-text-view__empty {
+  padding: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 0.8125rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+

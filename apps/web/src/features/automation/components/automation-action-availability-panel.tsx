@@ -1,66 +1,58 @@
 /**
- * What automations can do in this build (#2364)
+ * "What the system can do now" (#4398)
  *
- * Renders all six actions with their declared availability, sourced entirely
- * from `GET /automations/vocabulary`.
- *
- * **All six, always — never a filtered list.** Hiding the four that cannot run
- * would leave an operator unable to understand why nothing fires, and unable to
- * tell "OpenLinker has no such feature" from "it is not finished". Showing them
- * as ready would be worse: they would arm a rule and learn the truth from a
- * failed run. So every action is listed, each with its own badge and, where the
- * backend supplied one, its reason verbatim.
+ * One row per action: icon, name, "spends money" when it cannot be undone, and
+ * either "Works." or our own sentence for why not (the server's reason is only a
+ * fallback). A status dot closes the row.
  *
  * @module apps/web/src/features/automation/components
  */
+import { AutomationMoneyWarning } from './automation-money-warning';
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { AUTOMATION_AVAILABILITY_COPY } from '../lib/automation.copy';
-import { describeAvailability } from '../lib/action-availability';
+import { useMessages } from '../../../shared/i18n';
 import type { AutomationActionVocabulary } from '../api/automation.types';
-
-interface AutomationActionAvailabilityPanelProps {
-  actions: AutomationActionVocabulary[];
-}
+import { describeActionReason } from '../lib/action-availability';
+import { actionIcon } from './automation-icons';
 
 export function AutomationActionAvailabilityPanel({
   actions,
-}: AutomationActionAvailabilityPanelProps): ReactElement {
+}: {
+  actions: readonly AutomationActionVocabulary[];
+}): ReactElement {
+  const messages = useMessages('automation');
+  const copy = messages.aside;
+  const vocabulary = { actions: [...actions] };
+
   return (
-    <article className="panel panel--dense automation-availability">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{AUTOMATION_AVAILABILITY_COPY.panelTitle}</p>
-          <p className="muted-text">{AUTOMATION_AVAILABILITY_COPY.panelIntro}</p>
-        </div>
-      </div>
-      <ul className="automation-availability__list">
+    <aside className="auto-page__aside">
+      <h2>{copy.title}</h2>
+      <ul className="auto-acts">
         {actions.map((action) => {
-          const described = describeAvailability(action.availability);
+          const Icon = actionIcon(action.action);
+          const reason = describeActionReason(vocabulary, action.action);
+          const works = reason === null && action.availability !== 'unavailable';
           return (
-            <li key={action.action} className="automation-availability__item">
-              <div className="automation-availability__head">
-                <span className="mono-text">{action.action}</span>
-                <StatusBadge tone={described.tone} withDot compact>
-                  {described.label}
-                </StatusBadge>
-                {action.irreversible ? (
-                  <StatusBadge tone="warning" compact>
-                    {AUTOMATION_AVAILABILITY_COPY.irreversible}
-                  </StatusBadge>
-                ) : null}
-              </div>
-              {/*
-                The backend's own sentence, verbatim. See `action-availability.ts`
-                for why it is never paraphrased.
-              */}
-              {action.reason === null ? null : (
-                <p className="muted-text automation-availability__reason">{action.reason}</p>
-              )}
+            <li
+              key={action.action}
+              className={works ? '' : 'is-off'}
+              data-tour={!action.irreversible ? undefined : 'automations-money'}
+            >
+              <span className="auto-acts__ic">
+                <Icon size={14} />
+              </span>
+              <span>
+                <span className="auto-acts__name">
+                  <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
+                  {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
+                </span>
+                <small>{works ? copy.works : (reason ?? action.reason ?? '')}</small>
+              </span>
+              <i className={`auto-dot auto-dot--${works ? 'ok' : 'off'}`} aria-hidden="true" />
             </li>
           );
         })}
       </ul>
-    </article>
+      <p className="auto-fine">{copy.footer}</p>
+    </aside>
   );
 }

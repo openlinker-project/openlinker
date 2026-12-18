@@ -1,37 +1,83 @@
 /**
- * Fulfilment Routing Eligibility — spec (#3487, #3488, #3455)
+ * Fulfilment Routing Eligibility — spec (#3487, #3488, #3455, #4452)
  */
 import {
   isFulfillmentRoutingSkipReason,
-  isOrderFromOwnProductMaster,
+  isOrderFromOwnShop,
   isOrderMirroredBeforeRouting,
   isOrderFulfilledBySource,
   isOrderShippedElsewhere,
+  readOwnShopOrdersBypassRouting,
 } from './fulfillment-routing-eligibility.types';
 
-describe('isOrderFromOwnProductMaster', () => {
-  const shop = { id: 'conn-shop', enabledCapabilities: ['ProductMaster', 'OrderSource'] };
-  const marketplace = { id: 'conn-allegro', enabledCapabilities: ['OrderSource', 'OfferManager'] };
-
-  it('should report true when the source connection has ProductMaster enabled', () => {
-    expect(isOrderFromOwnProductMaster([shop, marketplace], 'conn-shop')).toBe(true);
+describe('readOwnShopOrdersBypassRouting', () => {
+  it('should read the literal true as true', () => {
+    expect(readOwnShopOrdersBypassRouting({ ownShopOrdersBypassRouting: true })).toBe(true);
   });
 
-  // `enabledCapabilities`, not the advertised list: an operator who switched the
-  // catalogue off on a connection has said it is not the operator's own shop.
-  it('should report false when the source connection has ProductMaster switched off', () => {
-    const shopWithoutCatalogue = { id: 'conn-shop', enabledCapabilities: ['OrderSource'] };
-    expect(isOrderFromOwnProductMaster([shopWithoutCatalogue], 'conn-shop')).toBe(false);
+  // #4452: a malformed value must route the order, never skip it silently.
+  it.each([
+    ['an absent key', {}],
+    ['false', { ownShopOrdersBypassRouting: false }],
+    ['the string "true"', { ownShopOrdersBypassRouting: 'true' }],
+    ['the number 1', { ownShopOrdersBypassRouting: 1 }],
+    ['null', { ownShopOrdersBypassRouting: null }],
+  ])('should read %s as false', (_label, config) => {
+    expect(readOwnShopOrdersBypassRouting(config)).toBe(false);
+  });
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['a string', 'ownShopOrdersBypassRouting'],
+  ])('should read a %s config as false', (_label, config) => {
+    expect(readOwnShopOrdersBypassRouting(config)).toBe(false);
+  });
+});
+
+describe('isOrderFromOwnShop', () => {
+  const ownShop = {
+    id: 'conn-shop',
+    enabledCapabilities: ['ProductMaster', 'OrderSource'],
+    config: { ownShopOrdersBypassRouting: true },
+  };
+  const marketplace = { id: 'conn-allegro', enabledCapabilities: ['OrderSource', 'OfferManager'] };
+
+  it('should report true when the source has ProductMaster and is marked as packed in the shop', () => {
+    expect(isOrderFromOwnShop([ownShop, marketplace], 'conn-shop')).toBe(true);
+  });
+
+  // #4452 default: a catalogue shop that was never answered is a sales channel,
+  // so every connection that predates the question routes.
+  it('should report false when the source has ProductMaster but carries no answer', () => {
+    const channel = {
+      id: 'conn-shop',
+      enabledCapabilities: ['ProductMaster', 'OrderSource'],
+      config: {},
+    };
+    expect(isOrderFromOwnShop([channel], 'conn-shop')).toBe(false);
+  });
+
+  it('should report false when the source has ProductMaster and is marked as packed in OpenLinker', () => {
+    const channel = { ...ownShop, config: { ownShopOrdersBypassRouting: false } };
+    expect(isOrderFromOwnShop([channel], 'conn-shop')).toBe(false);
+  });
+
+  // The question is only shown for a catalogue shop, so an answer the operator
+  // can no longer see must not keep skipping orders.
+  it('should report false when the source is marked as packed in the shop but ProductMaster is off', () => {
+    const noCatalogue = { ...ownShop, enabledCapabilities: ['OrderSource'] };
+    expect(isOrderFromOwnShop([noCatalogue], 'conn-shop')).toBe(false);
   });
 
   it('should report false when the source connection is not in the list', () => {
-    expect(isOrderFromOwnProductMaster([shop], 'conn-unknown')).toBe(false);
+    expect(isOrderFromOwnShop([ownShop], 'conn-unknown')).toBe(false);
   });
 
-  // Decided by the SOURCE connection alone — another connection being a product
-  // master says nothing about where this order came from.
-  it('should report false when the source is a marketplace and only another connection is a product master', () => {
-    expect(isOrderFromOwnProductMaster([shop, marketplace], 'conn-allegro')).toBe(false);
+  // Decided by the SOURCE connection alone - another connection being the
+  // operator's own shop says nothing about where this order came from.
+  it('should report false when the source is a marketplace and only another connection is an own shop', () => {
+    expect(isOrderFromOwnShop([ownShop, marketplace], 'conn-allegro')).toBe(false);
   });
 });
 

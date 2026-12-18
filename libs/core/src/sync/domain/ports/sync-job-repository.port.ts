@@ -10,7 +10,10 @@
  * @see {@link SyncJobRepository} for the TypeORM implementation
  */
 import type { SyncJob } from '../entities/sync-job.entity';
-import type { ConnectionBacklogStats } from '../types/connection-sync-status.types';
+import type {
+  ConnectionBacklogStats,
+  OrderImportStats,
+} from '../types/connection-sync-status.types';
 import type {
   JobOutcome,
   JobOutcomeReason,
@@ -19,6 +22,8 @@ import type {
   SyncJobPagination,
   PaginatedSyncJobs,
   SyncJobGroupFilters,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   SyncJobGroupsResult,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
@@ -105,6 +110,27 @@ export interface SyncJobRepositoryPort {
     limit: number;
     workerId: string;
     excludedScopes?: string[];
+  }): Promise<SyncJob[]>;
+
+  /**
+   * Claim queued jobs of ONE type and connection as peers of a running job
+   * (#3986 drain-claim batching).
+   *
+   * `FOR UPDATE SKIP LOCKED` in one transaction, so two drainers never take the
+   * same peer. Claimed rows are flipped to `running` under the CLAIMER's
+   * `lockedBy` with `lockedAt = now`, which is exactly what stuck-job recovery
+   * keys on: if the claimer dies, the peers are requeued by the ordinary
+   * lock-timeout sweep with no attempt consumed. Only due, `queued` rows are
+   * taken; `excludeJobId` keeps the claimer itself out.
+   *
+   * @returns The claimed peers, oldest first (possibly empty)
+   */
+  claimQueuedPeers(input: {
+    jobType: JobType;
+    connectionId: string;
+    limit: number;
+    workerId: string;
+    excludeJobId: string;
   }): Promise<SyncJob[]>;
 
   /**
@@ -269,6 +295,18 @@ export interface SyncJobRepositoryPort {
   ): Promise<number>;
 
   /**
+   * Delete a connection's `queued` jobs of the given types (#4460). Used when a
+   * capability is switched off: those jobs could only fail into `dead` rows.
+   * `running` jobs are left to finish and terminal rows stay as history.
+   *
+   * @returns Number of rows deleted (0 when `jobTypes` is empty).
+   */
+  deleteQueuedByConnectionAndJobTypes(
+    connectionId: string,
+    jobTypes: readonly JobType[]
+  ): Promise<number>;
+
+  /**
    * Requeue a dead job for retry
    *
    * Resets a job in 'dead' status back to 'queued' with attempts=0 and
@@ -306,6 +344,41 @@ export interface SyncJobRepositoryPort {
    * @returns Array of sync job domain entities, newest first
    */
   findRecentByConnectionId(connectionId: string, limit: number): Promise<SyncJob[]>;
+
+  /**
+   * One page of a connection's job history, newest first (#4530): jobs created
+   * since `filter.since`, optionally narrowed to one job type and to jobs with or
+   * without a recorded error. Also returns the job types the connection ran in
+   * that window, so a type filter offers only what exists. Counts and types
+   * are read only for the first page (`offset = 0`), in one aggregate.
+   *
+   * @param connectionId - Connection UUID
+   * @param filter - Window, result filter, optional job type, page
+   */
+  findConnectionHistory(
+    connectionId: string,
+    filter: ConnectionJobHistoryFilter
+  ): Promise<ConnectionJobHistoryPage>;
+
+  /**
+   * When each of `jobTypes` last succeeded on a connection after `since`
+   * (#4530), keyed by job type; a type with no such success is absent. A
+   * succeeded job whose business outcome was `business_failure` does not
+   * count, the same rule as `findLastSucceededByConnectionAndJobType`.
+   *
+   * Scoped to the types and the window the caller is showing, so each type
+   * costs one descent of `(connectionId, jobType, status, updatedAt)` instead
+   * of a scan of the connection's whole history. Empty `jobTypes` issues no query.
+   *
+   * @param connectionId - Connection UUID
+   * @param jobTypes - The job types to look up
+   * @param since - Only successes strictly after this instant
+   */
+  findLatestSuccessAtByJobType(
+    connectionId: string,
+    jobTypes: readonly JobType[],
+    since: Date
+  ): Promise<Map<JobType, Date>>;
 
   /**
    * Aggregate jobs by (connectionId, jobType) for the given status filter.
@@ -363,6 +436,35 @@ export interface SyncJobRepositoryPort {
    * @param jobType - Job type to match (e.g. 'marketplace.orders.poll')
    * @returns The most recently succeeded matching job, or null if none exists
    */
+  /**
+   * The newest job, whatever its status, for every `(connectionId, jobType)`
+   * pair that has one (#4023). One `DISTINCT ON` read, so the cursor overview
+   * can show the last run beside every cursor without an N+1.
+   *
+   * Pairs with no job are simply absent from the result.
+   *
+   * @param connectionIds - Connections to look at (empty -> empty result)
+   * @param jobTypes - Job types to look at (empty -> empty result)
+   */
+  findLatestByConnectionsAndJobTypes(
+    connectionIds: readonly string[],
+    jobTypes: readonly JobType[]
+  ): Promise<SyncJob[]>;
+
+  /**
+   * The newest `queued` or `running` job of a type on a connection whose
+   * payload carries `payloadKey` = `value` (#4458). Answers "is this one
+   * order already being fetched?" before an operator asks for it again.
+   * A job still in the stream and not yet written by the worker (#4516) is
+   * not seen; callers treat a miss as "probably not", never as a guarantee.
+   */
+  findActiveByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null>;
+
   findLastSucceededByConnectionAndJobType(
     connectionId: string,
     jobType: JobType
@@ -416,4 +518,20 @@ export interface SyncJobRepositoryPort {
     historyStart: Date,
     now: Date
   ): Promise<ConnectionBacklogStats>;
+
+  /**
+   * How one connection's order import is doing (#4228): orders imported and
+   * failed, orders still waiting, and the history or range import that is still
+   * running. Aggregate-only and bounded by `since`, so the result and the read
+   * are independent of how many jobs the connection ever had.
+   *
+   * @param connectionId - Connection UUID
+   * @param since24h - Lower bound of the "imported recently" figure
+   * @param since7d - Lower bound of every other historical figure
+   */
+  getOrderImportStats(
+    connectionId: string,
+    since24h: Date,
+    since7d: Date
+  ): Promise<OrderImportStats>;
 }

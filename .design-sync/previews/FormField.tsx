@@ -1,4 +1,4 @@
-import { FormField, Input, Select, Textarea, Combobox } from '@openlinker/web';
+import { FormField, Input, Select, Textarea, Combobox } from '@openlinker/ui';
 
 /**
  * Ported from the "Form controls" group at /dev/ui

@@ -135,6 +135,8 @@ export interface Product {
   totalReserved?: number;
   stockUpdatedAt?: string | null;
   variantCount?: number;
+  /** The product, or any variant, has packing steps (#4363, list only). */
+  hasPackingSteps?: boolean;
   listingsCoverage?: ProductListingsCoverage[];
   /**
    * Number of the product's variants deleted at the master (#1599, list only).
@@ -142,6 +144,27 @@ export interface Product {
    * deleted" (#2447).
    */
   staleVariantCount?: number;
+  /**
+   * Set when one of the product's variants is a bundle (#3624, list only): the
+   * bundle variant, its component count, and the component that limits it (or,
+   * when availability is unknown, the component whose stock OpenLinker lacks).
+   */
+  bundle?: ProductBundleMark | null;
+  /** How many live bundles use this product as a component; absent when unknown (#3935). */
+  usedInBundlesCount?: number;
+}
+
+export interface BundleComponentRef {
+  variantId: string;
+  name: string | null;
+  sku: string | null;
+}
+
+export interface ProductBundleMark {
+  variantId: string;
+  componentCount: number;
+  limitedBy: BundleComponentRef | null;
+  unknownComponent: BundleComponentRef | null;
 }
 
 /** Per-connection listed-variant count for the cockpit Listings column (#1720). */
@@ -172,6 +195,10 @@ export interface ProductFilters {
   taxRateState?: 'missing' | 'not-checked' | 'known';
   /** Hide products where every variant is deleted at the master (#1599/#2447). */
   hideFullyStale?: boolean;
+  /** Bundle filter (#3624): only bundles, or everything except bundles. Absent = both. */
+  bundles?: 'only' | 'exclude';
+  /** Exactly this product: how a deep link opens a peek for a product off the current page. */
+  productId?: string;
 }
 
 /**
@@ -246,6 +273,11 @@ export interface ProductVariantSummary {
  * cost read is not. `netUnitCost` is a decimal string (never a number) and
  * `null` means "not recorded", which is a different statement from `"0.0000"`.
  */
+/** The packing steps the office stored (#4363). */
+export interface PackingStepsResult {
+  steps: { text: string }[];
+}
+
 export interface VariantCost {
   variantId: string;
   sku?: string | null;

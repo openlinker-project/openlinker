@@ -44,6 +44,7 @@ describe('RefundsController', () => {
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markCancelled: jest.fn(),
       recordEarlyCancellationSignal: jest.fn(),
@@ -58,10 +59,13 @@ describe('RefundsController', () => {
       getFailedSyncValueSummary: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
+      getHourlySalesTrend: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
       getTopProducts: jest.fn(),
       findDispatchDeadlineCandidates: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
@@ -75,6 +79,10 @@ describe('RefundsController', () => {
       notifyOrderReceived: jest.fn(),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
+      listObservedSourcePaymentMethods: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

@@ -7,6 +7,29 @@
 const HARDCODED_JSX_CHILD_MESSAGE =
   'Hardcoded user-facing text in a JSX child. Read it from the feature copy file (`*.copy.ts`, English and Polish) - see docs/frontend-architecture.md, Internationalization.';
 
+// #3867: an API error reaches the operator through describeApiError, which
+// picks the copy by the error's code in the active language (ADR-081). The
+// server's own `message` is English developer text and is never rendered.
+// Applied to source files outside shared/api (tests and the resolver itself
+// read `.message` legitimately).
+const API_ERROR_MESSAGE_RENDER =
+  'Render an API error with describeApiError(error, namespace) from shared/api/describe-api-error (ADR-081, #3867), never its English `.message`. Form field errors, copy objects and non-API errors are allowed; any other legitimate read needs an eslint-disable with its reason.';
+const API_ERROR_MESSAGE_SYNTAX = [
+  {
+    // query.error.message / mutation.error.message - but not a form field's
+    // fieldState.error.message or a copy object's `error.message` section.
+    selector:
+      "MemberExpression[property.name='message'][object.type='MemberExpression'][object.property.name='error']:not([object.object.name=/^fieldState$|[Cc]opy$|COPY$|^messages$/]):not([object.object.object.name=/[Cc]opy$|COPY$/])",
+    message: API_ERROR_MESSAGE_RENDER,
+  },
+  {
+    // error.message / err.message / saveError.message ... A form's
+    // fieldError / fieldErrors entries are validation copy, not API errors.
+    selector: "MemberExpression[property.name='message'][object.name=/^(err|error|cause)$|^(?!field)\\w+Error$/]",
+    message: API_ERROR_MESSAGE_RENDER,
+  },
+];
+
 const WEB_RESTRICTED_SYNTAX = [
   {
     selector: "Identifier[name='WebPlugin']",
@@ -143,6 +166,42 @@ module.exports = {
       },
     },
     {
+      // @openlinker/ui (#4436): the design system the app is built from. Same
+      // browser/JSX setup and the same syntax restrictions as the app's own
+      // code, and it may not reach back into the app - the dependency points
+      // from apps/web to the package, never the other way.
+      files: ['libs/ui/**/*.{ts,tsx}'],
+      env: {
+        browser: true,
+      },
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+      rules: {
+        '@typescript-eslint/no-redundant-type-constituents': 'off',
+        '@typescript-eslint/no-unsafe-argument': 'off',
+        '@typescript-eslint/no-unsafe-assignment': 'off',
+        '@typescript-eslint/no-unsafe-call': 'off',
+        '@typescript-eslint/no-unsafe-member-access': 'off',
+        '@typescript-eslint/no-unsafe-return': 'off',
+        '@typescript-eslint/require-await': 'off',
+        'no-restricted-syntax': ['error', ...WEB_RESTRICTED_SYNTAX],
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/apps/web/**', '@openlinker/web', '@openlinker/web/*'],
+                message: '@openlinker/ui must not import from the app. Take what the component needs as a prop, or move the helper into the package.',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Layer boundary: shared/ must not import from higher layers.
       // Exception: shared/auth/ is exempt from the fetch restriction (see override below).
       files: ['apps/web/src/shared/**/*.{ts,tsx}'],
@@ -211,6 +270,8 @@ module.exports = {
       //     return page's pre-fill for the shared `CorrectionLineGrid` (#3090)
       //   - `IssueInvoiceOptions` — `InvoiceIssueOptionsProps.value` (DEF-20), the
       //     per-issue options a provider plugin collects and the host sends.
+      //   - `Shipment` — `shipmentDetailsSection` slot props (#4326), the carrier-specific
+      //     facts a shipping plugin renders on the order's label card.
       // Each is a deliberate pinhole. Hoisting all of them into `shared/types/`
       // would invert the dependency direction and inflate `shared/` with
       // feature-private surface — keeping the exemption narrow + explicit
@@ -224,9 +285,9 @@ module.exports = {
               {
                 group: ['**/features/**', '**/pages/**', '**/app/**'],
                 importNamePattern:
-                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$).+',
+                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$|Shipment$).+',
                 message:
-                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions) from features/app. All other feature/app imports remain banned.',
+                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions, Shipment) from features/app. All other feature/app imports remain banned.',
               },
             ],
           },
@@ -302,6 +363,16 @@ module.exports = {
                   '**/bench/components/**',
                   '**/bench/lib/**',
                   '**/bench/types/**',
+                  '**/buyer-data/api/**',
+                  '**/buyer-data/hooks/**',
+                  '**/buyer-data/components/**',
+                  '**/buyer-data/lib/**',
+                  '**/buyer-data/types/**',
+                  '**/login-page-settings/api/**',
+                  '**/login-page-settings/hooks/**',
+                  '**/login-page-settings/components/**',
+                  '**/login-page-settings/lib/**',
+                  '**/login-page-settings/types/**',
                   // Added in #1938 review, when `features/demo` reached into
                   // `../../auth/hooks/`. Enumerated in full like every other
                   // slug; note that `pages/auth/*` and `app/api/api-client.ts`
@@ -510,6 +581,15 @@ module.exports = {
       },
     },
     {
+      // Design-book stories (#4436): each export is a CSF render fixture whose
+      // return type is JSX by construction. Annotating dozens of them adds noise
+      // and catches nothing; the rule stays on for every component file.
+      files: ['libs/ui/src/**/*.stories.tsx'],
+      rules: {
+        '@typescript-eslint/explicit-function-return-type': 'off',
+      },
+    },
+    {
       // Route modules (#606): mechanical one-export files whose only function
       // is the inline `lazy: async () => { const { X } = await import('...');
       // return { Component: X }; }` arrow. Annotating each with an explicit
@@ -600,6 +680,16 @@ module.exports = {
                   '**/bench/components/**',
                   '**/bench/lib/**',
                   '**/bench/types/**',
+                  '**/buyer-data/api/**',
+                  '**/buyer-data/hooks/**',
+                  '**/buyer-data/components/**',
+                  '**/buyer-data/lib/**',
+                  '**/buyer-data/types/**',
+                  '**/login-page-settings/api/**',
+                  '**/login-page-settings/hooks/**',
+                  '**/login-page-settings/components/**',
+                  '**/login-page-settings/lib/**',
+                  '**/login-page-settings/types/**',
                   // #1938 review — `features/auth` gained a barrel; a new slug
                   // goes into BOTH pattern groups per
                   // docs/frontend-architecture.md § Feature Public Surface,
@@ -787,6 +877,7 @@ module.exports = {
       files: [
         'libs/integrations/prestashop/**/*.ts',
         'libs/integrations/allegro/**/*.ts',
+        'libs/integrations/dhl-parcel/**/*.ts',
         'libs/integrations/dpd-polska/**/*.ts',
         'libs/integrations/erli/**/*.ts',
         'libs/integrations/fx/**/*.ts',
@@ -797,6 +888,9 @@ module.exports = {
         'libs/integrations/subiekt-nexo/**/*.ts',
         'libs/integrations/woocommerce/**/*.ts',
         'libs/integrations/shoper/**/*.ts',
+        'libs/integrations/amazon/**/*.ts',
+        'libs/integrations/shopify/**/*.ts',
+        'libs/integrations/furgonetka/**/*.ts',
         // #2390 / ADR-055: `libs/oms` ships no HTTP client by design — the
         // OL-OMS answers from OpenLinker's own tables. Banned here (and
         // scanned by scripts/check-outbound-http.mjs) so that stays enforced.
@@ -878,6 +972,57 @@ module.exports = {
           'error',
           ...WEB_RESTRICTED_SYNTAX,
         ],
+      },
+    },
+    {
+      // #3867: see API_ERROR_MESSAGE_SYNTAX. Repeats WEB_RESTRICTED_SYNTAX
+      // because an override replaces the rule's whole option list.
+      files: [
+        'apps/web/src/features/**/*.{ts,tsx}',
+        'apps/web/src/pages/**/*.{ts,tsx}',
+        'apps/web/src/plugins/**/*.{ts,tsx}',
+        'apps/web/src/app/**/*.{ts,tsx}',
+        'apps/web/src/shared/ui/**/*.{ts,tsx}',
+      ],
+      excludedFiles: ['**/*.test.{ts,tsx}', '**/test/**'],
+      rules: {
+        'no-restricted-syntax': ['error', ...WEB_RESTRICTED_SYNTAX, ...API_ERROR_MESSAGE_SYNTAX],
+      },
+    },
+
+    {
+      // #4146 / ADR-086: the release center keeps no state in browser storage.
+      // The server owns it (GET /release-state); a rejected cursor write is
+      // remembered in module memory only.
+      files: ['apps/web/src/features/release-center/**/*.{ts,tsx}'],
+      excludedFiles: ['**/*.test.{ts,tsx}'],
+      rules: {
+        'no-restricted-properties': [
+          'error',
+          ...['window', 'globalThis'].flatMap((object) =>
+            ['localStorage', 'sessionStorage'].map((property) => ({
+              object,
+              property,
+              message: 'The release center must not use browser storage (ADR-086); state comes from GET /release-state.',
+            }))
+          ),
+        ],
+        'no-restricted-globals': [
+          'error',
+          { name: 'localStorage', message: 'The release center must not use browser storage (ADR-086).' },
+          { name: 'sessionStorage', message: 'The release center must not use browser storage (ADR-086).' },
+        ],
+      },
+    },
+
+    {
+      // #4244 / ADR-086 amendment: message notifications have no server-side source yet, so their content is
+      // kept per signed-in user in this browser. Exactly this one file may touch localStorage; every other
+      // file of the release center still may not.
+      files: ['apps/web/src/features/release-center/lib/notification-store.ts'],
+      rules: {
+        'no-restricted-properties': 'off',
+        'no-restricted-globals': 'off',
       },
     },
 
@@ -978,11 +1123,19 @@ module.exports = {
     },
     {
       // No hardcoded user-facing text (ADR-081, #3859). Every word an operator
-      // reads comes from a `*.copy.ts` file in English and Polish. Enabled per
-      // folder as each one is migrated (#3868-#3885); add the folder here in
-      // the same PR that moves its copy.
-      files: ['apps/web/src/shared/ui/**/*.tsx'],
-      excludedFiles: ['**/*.test.tsx', '**/*.copy.ts'],
+      // reads comes from a locale file in English and Polish. On for every
+      // folder since #3891: a new screen cannot add hardcoded text.
+      files: [
+        'apps/web/src/app/**/*.tsx',
+        'apps/web/src/features/**/*.tsx',
+        'apps/web/src/pages/**/*.tsx',
+        'apps/web/src/plugins/**/*.tsx',
+        'apps/web/src/shared/**/*.tsx',
+        'libs/ui/src/**/*.tsx',
+      ],
+      // `pages/dev-ui` is the hidden design-system route (`/dev/ui`): its text
+      // describes components to developers and is never shown to an operator.
+      excludedFiles: ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
       plugins: ['i18next'],
       rules: {
         'i18next/no-literal-string': [
@@ -1002,7 +1155,7 @@ module.exports = {
                 /^\p{Emoji}+$/u,
                 '⌘K',
                 // \u2014 is the em dash glyph used as an empty-value marker.
-                '[•↗×⌕ⓘ…\u2014–→←›▼↑↓↵·✓⧉✕🔒+]+',
+                '[•↗×⌕ⓘ…\u2014–→←›▼↑↓↵·✓⧉✕🔒☰▸▾⤓‹●+]+',
                 'esc',
               ],
             },
@@ -1016,6 +1169,7 @@ module.exports = {
         'no-restricted-syntax': [
           'error',
           ...WEB_RESTRICTED_SYNTAX,
+          ...API_ERROR_MESSAGE_SYNTAX,
           {
             selector: "JSXElement > JSXExpressionContainer > Literal[value=/[A-Za-z]{2}/]",
             message: HARDCODED_JSX_CHILD_MESSAGE,

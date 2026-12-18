@@ -20,6 +20,8 @@
  * @module libs/core/src/sales-documents/domain/types
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
  */
+import type { SalesDocumentCountryDefaultMode } from './sales-document-rule-write.types';
+
 export interface SalesDocumentCountrySummary {
   /** ISO 3166-1 alpha-2, or `*` for Rest of world. */
   readonly country: string;
@@ -35,4 +37,9 @@ export interface SalesDocumentCountrySummary {
    * see `SalesDocumentCountryAcknowledgment`'s own doc comment.
    */
   readonly acknowledgedNoDocumentAt: string | null;
+  /**
+   * The mode of the country's last row (#4507), or absent when the country has no row, which
+   * routes as `inherit`. Lets the countries list show each country's last row in one read.
+   */
+  readonly lastRowMode?: SalesDocumentCountryDefaultMode;
 }

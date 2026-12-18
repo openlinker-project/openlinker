@@ -44,6 +44,7 @@
  */
 import { useEffect, useState } from 'react';
 import { hashKey, useQuery } from '@tanstack/react-query';
+import { formatPaginatedTotal as formatPaginatedTotalWith, type PaginatedTotalState } from '@openlinker/ui';
 import { useDebouncedValue } from './use-debounced-value';
 import { formattingLocale } from '../format/format-locale';
 import { numberFormat } from '../i18n/intl-cache';
@@ -82,7 +83,7 @@ export const TOTAL_LOADER_DELAY_MS = 175;
  * count could not be loaded. Collapsing them would make an ordinary refetch
  * report a failure that did not happen.
  */
-export type PaginatedTotalState = 'known' | 'settling' | 'pending' | 'idle' | 'unavailable';
+export type { PaginatedTotalState } from '@openlinker/ui';
 
 export interface PaginatedTotalResult<TData = PaginatedTotalPayload> {
   /** The exact total, or `null` when it is not known. NEVER `0` as a stand-in. */
@@ -232,8 +233,7 @@ export function formatPaginatedTotal(
   locale?: SupportedLocale,
 ): string {
   const format = numberFormat(formattingLocale(locale));
-  if (total !== null) return format.format(total);
-  return atLeast !== null ? `${format.format(atLeast)}+` : '—';
+  return formatPaginatedTotalWith(total, atLeast, (value) => format.format(value));
 }
 
 export function usePaginatedTotal<TData = PaginatedTotalPayload>(

@@ -11,7 +11,9 @@
  * payment receipt), so `finishedAt` alone cannot distinguish COD from prepaid.
  * The discriminator is therefore `payment.type` first:
  *
+ * - `payment === null`                           → `awaiting` (a `BOUGHT` form: no payment chosen yet, #4454)
  * - `type === 'CASH_ON_DELIVERY'`                 → `cod`  (dispatch permitted, paid on receipt)
+ * - else a `paidAmount` below the stated total     → `awaiting` (a partial payment is not a payment, #3963)
  * - else a positive `paidAmount`                   → `paid` (prepaid; dispatch permitted)
  * - else form `READY_FOR_PROCESSING` + `finishedAt` → `paid` (settled, nothing left to pay)
  * - else                                           → `awaiting` (payment not completed; blocked)
@@ -44,16 +46,29 @@ import type { AllegroCheckoutForm } from '../../domain/types/allegro-api.types';
 const ALLEGRO_COD_PAYMENT_TYPE = 'CASH_ON_DELIVERY';
 const ALLEGRO_READY_FOR_PROCESSING = 'READY_FOR_PROCESSING';
 
-/** The two parts of a checkout form the payment rule reads. */
-export type AllegroCheckoutPaymentFacts = Pick<AllegroCheckoutForm, 'payment' | 'status'>;
+/**
+ * The parts of a checkout form the payment rule reads. `summary` is optional
+ * here so a caller holding only payment and status still gets the pre-#3963
+ * answer; without a stated total, a positive `paidAmount` reads as paid.
+ */
+export type AllegroCheckoutPaymentFacts = Pick<AllegroCheckoutForm, 'payment' | 'status'> &
+  Partial<Pick<AllegroCheckoutForm, 'summary'>>;
+
+/** Cents of slack, so a rounding difference never reads as a partial payment. */
+const PARTIAL_PAYMENT_TOLERANCE = 0.005;
 
 export function deriveAllegroPaymentStatus(form: AllegroCheckoutPaymentFacts): PaymentStatus {
   const { payment } = form;
+  if (!payment) {
+    return PAYMENT_STATUS.Awaiting;
+  }
   if (payment.type === ALLEGRO_COD_PAYMENT_TYPE) {
     return PAYMENT_STATUS.Cod;
   }
   if (hasPositivePaidAmount(payment)) {
-    return PAYMENT_STATUS.Paid;
+    // #3963: a payment below the order total is not "paid". Marking it paid
+    // would unlock dispatch and tell every destination shop the order is paid.
+    return isPartialPayment(form) ? PAYMENT_STATUS.Awaiting : PAYMENT_STATUS.Paid;
   }
   return form.status === ALLEGRO_READY_FOR_PROCESSING && Boolean(payment.finishedAt)
     ? PAYMENT_STATUS.Paid
@@ -67,11 +82,17 @@ export function deriveAllegroPaymentStatus(form: AllegroCheckoutPaymentFacts): P
 export function isAllegroCheckoutSettled(form: AllegroCheckoutPaymentFacts): boolean {
   const status = deriveAllegroPaymentStatus(form);
   return (
-    status === PAYMENT_STATUS.Paid || (status === PAYMENT_STATUS.Cod && Boolean(form.payment.finishedAt))
+    status === PAYMENT_STATUS.Paid || (status === PAYMENT_STATUS.Cod && Boolean(form.payment?.finishedAt))
   );
 }
 
-function hasPositivePaidAmount(payment: AllegroCheckoutForm['payment']): boolean {
+function hasPositivePaidAmount(payment: NonNullable<AllegroCheckoutForm['payment']>): boolean {
   const amount = Number(payment.paidAmount?.amount);
   return Number.isFinite(amount) && amount > 0;
+}
+
+function isPartialPayment(form: AllegroCheckoutPaymentFacts): boolean {
+  const total = Number(form.summary?.totalToPay?.amount);
+  const paid = Number(form.payment?.paidAmount?.amount);
+  return Number.isFinite(total) && Number.isFinite(paid) && paid + PARTIAL_PAYMENT_TOLERANCE < total;
 }

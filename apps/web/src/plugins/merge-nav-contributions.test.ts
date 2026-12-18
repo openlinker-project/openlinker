@@ -78,7 +78,7 @@ describe('mergePluginNavContributions', () => {
     const snapshot = JSON.parse(JSON.stringify(groups)) as NavGroup[];
 
     mergePluginNavContributions(groups, [
-      { groupLabel: 'Operations', to: '/x', label: 'X' },
+      { groupLabel: 'Sales', to: '/x', label: 'X' },
     ]);
 
     expect(groups).toEqual(snapshot);
@@ -122,6 +122,95 @@ describe('mergePluginNavContributions', () => {
       'Connections',
       'Secret',
     ]);
+  });
+
+  describe('when the base groups are shown in another language', () => {
+    function translatedGroups(): NavGroup[] {
+      return [
+        {
+          kind: 'live',
+          id: 'sales',
+          label: 'Sprzedaż',
+          items: [{ to: '/', label: 'Analityka', end: true }],
+        },
+        {
+          kind: 'live',
+          label: 'Reporting',
+          items: [{ to: '/reports', label: 'Reports' }],
+        },
+      ];
+    }
+
+    function labelsOf(groups: NavGroup[], label: string): string[] | undefined {
+      const group = groups.find((g) => g.label === label);
+      return group?.kind === 'live' ? group.items.map((i) => i.label) : undefined;
+    }
+
+    it('should append a contribution that names the group by its English label', () => {
+      const result = mergePluginNavContributions(translatedGroups(), [
+        { groupLabel: 'Sales', to: '/x', label: 'X' },
+      ]);
+
+      expect(result).toHaveLength(2);
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
+    });
+
+    it('should append a contribution that names the group by its section key', () => {
+      const result = mergePluginNavContributions(translatedGroups(), [
+        { groupLabel: 'sales', to: '/x', label: 'X' },
+      ]);
+
+      expect(result).toHaveLength(2);
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
+    });
+
+    it('should append a contribution that names the group by its translated label', () => {
+      const result = mergePluginNavContributions(translatedGroups(), [
+        { groupLabel: 'Sprzedaż', to: '/x', label: 'X' },
+      ]);
+
+      expect(labelsOf(result, 'Sprzedaż')).toEqual(['Analityka', 'X']);
+    });
+
+    it('should match a group with no section key by its label only', () => {
+      const result = mergePluginNavContributions(translatedGroups(), [
+        { groupLabel: 'Reporting', to: '/y', label: 'Y' },
+        { groupLabel: 'reporting', to: '/z', label: 'Z' },
+      ]);
+
+      expect(labelsOf(result, 'Reporting')).toEqual(['Reports', 'Y']);
+      expect(labelsOf(result, 'reporting')).toEqual(['Z']);
+    });
+  });
+
+  describe('when a plugin names a section from before variant F', () => {
+    function currentGroups(): NavGroup[] {
+      return [
+        { kind: 'live', id: 'sales', label: 'Sprzedaż', items: [] },
+        { kind: 'live', id: 'administration', label: 'Administracja', items: [] },
+      ];
+    }
+
+    it.each([
+      ['operations', 'Sprzedaż'],
+      ['Operations', 'Sprzedaż'],
+      ['diagnostics', 'Administracja'],
+      ['Diagnostics', 'Administracja'],
+      ['platform', 'Administracja'],
+      ['Platform', 'Administracja'],
+      ['ai', 'Administracja'],
+      ['AI', 'Administracja'],
+      ['administration', 'Administracja'],
+      ['Administration', 'Administracja'],
+    ])('should append a %s contribution to the %s group', (groupLabel, target) => {
+      const result = mergePluginNavContributions(currentGroups(), [
+        { groupLabel, to: '/x', label: 'X' },
+      ]);
+
+      expect(result).toHaveLength(2);
+      const group = result.find((g) => g.label === target);
+      expect(group?.kind === 'live' && group.items.map((i) => i.label)).toEqual(['X']);
+    });
   });
 
   it('defaults to non-admin when isAdmin is omitted', () => {

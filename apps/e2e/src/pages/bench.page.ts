@@ -62,6 +62,6 @@ export class BenchPage {
   }
 
   get holdReason(): Locator {
-    return this.page.locator('.bench-parcel__hold-reason');
+    return this.page.locator('[data-testid="bench-blocker"]');
   }
 }

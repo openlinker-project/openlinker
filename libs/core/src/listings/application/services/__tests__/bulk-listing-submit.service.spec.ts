@@ -12,6 +12,7 @@
  */
 
 import { UnprocessableEntityException } from '@nestjs/common';
+import { MasterCatalogConnectionNotConfiguredException } from '../../../domain/exceptions/master-catalog-connection-not-configured.exception';
 
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { OfferManagerPort } from '@openlinker/core/listings';
@@ -71,7 +72,7 @@ describe('BulkListingSubmitService', () => {
     variantGrouping?: 'catalog-implicit' | 'explicit-group' | 'parent-child'
   ): Awaited<ReturnType<IIntegrationsService['getAdapter']>> =>
     ({
-      connection: {},
+      connection: { config: { masterCatalogConnectionId: 'master-1' } },
       metadata: {
         adapterKey: 'test.adapter.v1',
         platformType: 'test',
@@ -184,6 +185,24 @@ describe('BulkListingSubmitService', () => {
   });
 
   describe('submit', () => {
+    it('should refuse before creating the batch when the connection has no master catalogue (#4457)', async () => {
+      integrations.getAdapter.mockResolvedValue({
+        ...adapterResolutionWith(),
+        connection: { config: { environment: 'sandbox' } },
+      } as unknown as Awaited<ReturnType<IIntegrationsService['getAdapter']>>);
+
+      await expect(
+        service.submit({
+          connectionId,
+          initiatedBy,
+          productIds: ['v-a'],
+          sharedConfig: { stock: 5, publishImmediately: false },
+        })
+      ).rejects.toBeInstanceOf(MasterCatalogConnectionNotConfiguredException);
+      expect(bulkBatchRepo.create).not.toHaveBeenCalled();
+      expect(enqueueService.enqueueCreation).not.toHaveBeenCalled();
+    });
+
     it('persists the batch, fans out enqueues, returns batchId + positional jobIds, advances to running', async () => {
       const result = await service.submit({
         connectionId,
@@ -850,6 +869,36 @@ describe('BulkListingSubmitService', () => {
 
       const ids = enqueueService.enqueueCreation.mock.calls.map((c) => c[0].internalVariantId);
       expect(ids).toEqual(['ol_variant_a', 'ol_variant_b', 'ol_variant_c']);
+    });
+
+    it('drops a sibling whose master barcode was cleared with an empty override EAN (#4036)', async () => {
+      wireMultiVariant(
+        [
+          { id: 'ol_variant_a', ean: '111' },
+          { id: 'ol_variant_b', ean: '222' }, // has a master barcode, operator cleared it
+          { id: 'ol_variant_c', ean: '333' },
+        ],
+        [
+          { productVariantId: 'ol_variant_a', totalAvailable: 2 },
+          { productVariantId: 'ol_variant_b', totalAvailable: 2 },
+          { productVariantId: 'ol_variant_c', totalAvailable: 2 },
+        ]
+      );
+
+      await service.submit({
+        connectionId,
+        initiatedBy,
+        productIds: ['ol_variant_a'],
+        sharedConfig: { stock: 7, publishImmediately: false },
+        perVariantOverrides: {
+          ol_variant_b: { overrides: { ean: '' } },
+        },
+      });
+
+      // The master EAN must not count as a barcode once the operator cleared it,
+      // otherwise the sibling is kept and smart-linked by the removed value.
+      const ids = enqueueService.enqueueCreation.mock.calls.map((c) => c[0].internalVariantId);
+      expect(ids).toEqual(['ol_variant_a', 'ol_variant_c']);
     });
 
     it('keeps an explicit per-variant productCardId through clearProductCard', async () => {

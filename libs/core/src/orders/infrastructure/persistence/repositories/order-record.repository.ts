@@ -8,8 +8,10 @@
  * @module libs/core/src/orders/infrastructure/persistence/repositories
  * @implements {OrderRecordRepositoryPort}
  */
+import { readLineExpansion, type LineExpansion } from '@openlinker/core/products';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { ObservedSourcePaymentMethod } from '../../../domain/types/observed-source-payment-method.types';
 import type { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import {
   getMetadataArgsStorage,
@@ -26,11 +28,18 @@ import { OrderLineItemOrmEntity } from '../entities/order-line-item.orm-entity';
 import type {
   HeldOrderRef,
   OrderRecordRepositoryPort,
+  HeldOrdersFilter,
 } from '../../../domain/ports/order-record-repository.port';
+import type { OrderGiftReportReaderPort } from '../../../domain/ports/order-gift-report-reader.port';
 import { OrderRecord } from '../../../domain/entities/order-record.entity';
 import type { OrderLineItemDraft } from '../../../domain/order-analytics-projection';
 import { carryForwardLineCosts } from '../../../domain/order-line-cost-snapshot';
 import type { OrderSyncStatus, SyncAttempt } from '../../../domain/types/order-sync.types';
+import {
+  isOrderDeliveryRefusalReason,
+  isOrderDeliveryUpdateOutcome,
+  type OrderDeliveryUpdateReport,
+} from '../../../domain/types/order-delivery-update.types';
 import {
   isFulfillmentRoutingSkipReason,
   type FulfillmentRoutingSkipReason,
@@ -59,7 +68,7 @@ import {
 import type { SlaState, OrderSlaSummary } from '../../../domain/types/order-sla.types';
 import type { OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import { isHoldReason, OrderLifecyclePhaseValues } from '@openlinker/core/order-lifecycle';
-import { SLA_AT_RISK_WINDOW_MS } from '../../../domain/types/order-sla.types';
+import { DUE_WITHIN_WINDOW_MS, SLA_AT_RISK_WINDOW_MS } from '../../../domain/types/order-sla.types';
 import type { FulfillmentRollupState } from '../../../domain/types/order-fulfillment.types';
 import {
   grossRevenueLineAmountSql,
@@ -74,7 +83,10 @@ import {
   type FulfillmentBlock,
   type FulfillmentBlockReason,
 } from '@openlinker/core/fulfillment';
-import type { DestinationRoutingBlock } from '../../../domain/types/destination-routing-block.types';
+import type {
+  DestinationRoutingBlock,
+  DestinationRoutingBlockReason,
+} from '../../../domain/types/destination-routing-block.types';
 import {
   DestinationRoutingAttentionReasonValues,
   isDestinationRoutingBlockReason,
@@ -82,9 +94,23 @@ import {
 import type { SalesDocumentBlock } from '@openlinker/core/sales-documents';
 import type { FxRestatementRemainingSummary } from '../../../domain/types/order-fx-restatement.types';
 import type {
+  BuyerDataAgeHistogramRows,
+  BuyerDataRetentionCounts,
+  BuyerDataRetentionSample,
+  BuyerDataRetentionScope,
+  ErasableOrderRow,
+  PersonalDataErasure,
+  PersonalDataErasureResult,
+} from '../../../domain/types/buyer-data-retention.types';
+import { buildBuyerPlaceholder } from '../../../domain/buyer-data-retention';
+import type {
   OrderSearchTextReindexRow,
   OrderSearchTextRewrite,
 } from '../../../domain/types/order-search-text-reindex.types';
+import type {
+  OrderBuyerDataRedaction,
+  OrderBuyerDataRetentionCandidate,
+} from '../../../domain/types/order-buyer-data-retention.types';
 import {
   AuthorityAttentionCountedReasonValues,
   buildAuthorityAttentionPayload,
@@ -109,18 +135,45 @@ import {
   isSalesDocumentGateBlockReason,
   isSalesDocumentUnresolvedReason,
   isTaxRateEra,
+  readSalesDocumentBlockParams,
 } from '@openlinker/core/sales-documents';
 import type { PriceTaxTreatment } from '../../../domain/types/order.types';
 import { isPaymentMethod } from '../../../domain/types/payment-method.types';
+import {
+  readPaymentWriteback,
+  type PaymentWritebackEntry,
+} from '../../../domain/types/payment-writeback.types';
+import {
+  readShippingNotice,
+  truncateShippingNoticeDetail,
+  type ShippingNoticeEntry,
+} from '../../../domain/types/shipping-notice.types';
 import type { OrderFxIntent, OrderFxStamp } from '../../../domain/types/order-fx.types';
 import type { StampedReportingCurrencyCount } from '../../../domain/types/order-fx-read.types';
 import type { OrderAmendmentChange } from '../../../domain/order-amendment-diff';
 import type { DeliveryCountryFact } from '../../../domain/types/delivery-country-facts.types';
 import { toDeliveryCountryExample } from '../../../domain/delivery-country-example';
 import type {
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckRow,
+} from '../../../domain/types/sales-document-order-check.types';
+import {
+  HAS_SALES_DOCUMENT_SQL,
+  SALES_DOCUMENT_PLACED_AT_KEY_SQL,
+  SALES_DOCUMENT_PLACED_AT_SQL,
+  SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
+  WAITING_FOR_SALES_DOCUMENT_SQL,
+} from './sales-document-order-scope.sql';
+import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../../domain/types/order-pipeline.types';
 import type {
   CoverageDetectionPagination,
   PaginatedCurrencyMismatchOrders,
@@ -140,6 +193,39 @@ import type {
  * request-scoped internal batch size, not an operator-tunable sweep cadence.
  */
 const NET_EXCLUDED_CANDIDATE_PAGE_SIZE = 500;
+
+/**
+ * The order's age for buyer data retention (#4289): when the buyer placed it,
+ * falling back to when OpenLinker first stored it for a source that reports no
+ * placement instant.
+ */
+const BUYER_DATA_AGE_SQL = 'COALESCE(rec."placedAt", rec."createdAt")';
+
+/**
+ * Orders the retention rule must never act on (#4289): an open hold, an open
+ * return, or a sales document still being issued. Hiding or erasing under any
+ * of them would change what an operator is in the middle of working on.
+ * Issued documents are NOT protective - erasing the order's personal data does
+ * not touch an issued document, and a document-protected rule would exempt
+ * nearly every order of an install that issues invoices.
+ */
+const BUYER_DATA_HOLD_SQL = `EXISTS (SELECT 1 FROM "order_holds" oh
+          WHERE oh."internalOrderId" = rec."internalOrderId" AND oh."releasedAt" IS NULL)`;
+const BUYER_DATA_OPEN_RETURN_SQL = `EXISTS (SELECT 1 FROM "returns" ret
+             WHERE ret."internalOrderId" = rec."internalOrderId" AND ret."closedAt" IS NULL)`;
+const BUYER_DATA_INVOICE_PENDING_SQL = `EXISTS (SELECT 1 FROM "invoice_records" ir
+             WHERE ir."orderId" = rec."internalOrderId" AND ir."status" IN ('pending', 'issuing'))`;
+const BUYER_DATA_PROTECTED_SQL = `(
+  ${BUYER_DATA_HOLD_SQL}
+  OR ${BUYER_DATA_OPEN_RETURN_SQL}
+  OR ${BUYER_DATA_INVOICE_PENDING_SQL}
+)`;
+
+/** Orders at or past this many 30-day months share the last histogram bucket. */
+const BUYER_DATA_HISTOGRAM_CAP_MONTHS = 120;
+
+/** The placeholder source an order with no real source carries (`toSalesDocumentSourceConnectionId`). */
+const SYSTEM_SOURCE_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Empty defaults for the columns whose "unwritten" value is not `null`, keyed
@@ -176,8 +262,23 @@ function orderRecordColumnProperties(): readonly string[] {
 /** Rollup states that mean the order's parcels left (#3554, `order.shipped`). */
 const SHIPPED_FULFILLMENT_STATES = ['dispatched', 'delivered'] as const;
 
+/**
+ * The retention anchor (#4178), text-identical to the partial index
+ * `IDX_order_records_buyer_data_retention` so the planner can use it.
+ */
+/**
+ * "This order's buyer data is already gone" as seen by the upsert's own
+ * `ON CONFLICT` clauses: erased by a retention rule or an erasure (#4289), or
+ * redacted by the source's retention period (#4178). The redaction now sets
+ * `personalDataErasedAt` too, so the second arm only covers orders redacted
+ * before it did; one definition keeps the clauses from drifting apart.
+ */
+const BUYER_DATA_GONE_SQL = `("order_records"."personalDataErasedAt" IS NOT NULL OR "order_records"."buyerDataRedactedAt" IS NOT NULL)`;
+
+const BUYER_DATA_RETENTION_ANCHOR_SQL = `COALESCE(rec."dispatchByAt", rec."placedAt", rec."createdAt" AT TIME ZONE 'UTC')`;
+
 @Injectable()
-export class OrderRecordRepository implements OrderRecordRepositoryPort {
+export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGiftReportReaderPort {
   /**
    * The "currency mismatch" predicate (#2464/#2713/#2468 review) — a row
    * that either never got an FX stamp (`reportingCurrency IS NULL`) or was
@@ -204,6 +305,22 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    */
   private get dataSource(): DataSource {
     return this.repository.manager.connection;
+  }
+
+  async countOrdersMatchingSearchSince(terms: readonly string[], since: Date): Promise<number> {
+    const patterns = terms
+      .map((term) => normalizeOrderSearchText(term))
+      .filter((normalized) => normalized.length > 0)
+      .map((normalized) => `%${OrderRecordRepository.escapeLikePattern(normalized)}%`);
+    if (patterns.length === 0) return 0;
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where('rec."createdAt" >= :since', { since });
+    qb.andWhere(
+      `(${patterns.map((_, index) => `rec."searchText" LIKE :p${index} ESCAPE '\\'`).join(' OR ')})`,
+      Object.fromEntries(patterns.map((pattern, index) => [`p${index}`, pattern]))
+    );
+    return qb.getCount();
   }
 
   async findById(internalOrderId: string): Promise<OrderRecord | null> {
@@ -233,6 +350,56 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
   }
 
   /**
+   * Exact match on the snapshot's order number, with `searchText` LIKE as the
+   * indexed pre-filter.
+   */
+  async findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]> {
+    const normalized = normalizeOrderSearchText(orderNumber);
+    if (normalized.length === 0) return [];
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internalOrderId')
+      .where('rec."searchText" LIKE :pattern ESCAPE \'\\\'', {
+        pattern: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+      })
+      .andWhere(`rec."orderSnapshot"->>'orderNumber' = :orderNumber`, { orderNumber })
+      .limit(limit)
+      .getRawMany<{ internalOrderId: string }>();
+    return rows.map((row) => row.internalOrderId);
+  }
+
+  async findForGiftReport(
+    filters: { from: Date; to: Date; sourceConnectionId?: string; scope: 'gifts' | 'bundles' },
+    page: { afterId: string | null; limit: number }
+  ): Promise<OrderRecord[]> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where(`rec."recordStatus" = 'ready'`)
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere('rec."placedAt" >= :giftFrom', { giftFrom: filters.from })
+      .andWhere('rec."placedAt" < :giftTo', { giftTo: filters.to });
+    if (filters.scope === 'gifts') {
+      qb.andWhere(
+        `(jsonb_path_exists(rec."orderSnapshot", '$.items[*].gift')
+          OR rec."orderEdits" -> 'addedLines' IS NOT NULL
+          OR jsonb_path_exists(rec."lineExpansion", '$.** ? (@.giftSlot == true)'))`
+      );
+    } else {
+      qb.andWhere('rec."lineExpansion" IS NOT NULL');
+    }
+    if (filters.sourceConnectionId !== undefined) {
+      qb.andWhere('rec."sourceConnectionId" = :giftConnection', {
+        giftConnection: filters.sourceConnectionId,
+      });
+    }
+    if (page.afterId !== null) {
+      qb.andWhere('rec."internalOrderId" > :giftAfter', { giftAfter: page.afterId });
+    }
+    const entities = await qb.orderBy('rec."internalOrderId"', 'ASC').limit(page.limit).getMany();
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
+  /**
    * Batch earliest-order-date lookup by source connection (#2083). One
    * `GROUP BY` aggregate query, not a per-connection fan-out — mirrors
    * `findByIds`'s "absent id = no match" convention for connections with
@@ -255,9 +422,79 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     return new Map(rows.map((row) => [row.source_connection_id, row.earliest_at]));
   }
 
+  async findHeldByReasonCode(
+    filter: HeldOrdersFilter,
+    page: { afterId: string | null; limit: number }
+  ): Promise<OrderRecord[]> {
+    if (filter.offerRefs !== undefined && filter.offerRefs.length === 0) {
+      return [];
+    }
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where('rec.recordStatus = :held', { held: 'awaiting_mapping' });
+    if (filter.reasonCode !== undefined) {
+      // `[code]` is a literal marker, so the pattern's wildcards are only ours.
+      qb.andWhere('rec."mappingFailureReason" LIKE :marker', { marker: `%[${filter.reasonCode}]%` });
+    }
+    if (page.afterId !== null) {
+      qb.andWhere('rec.internalOrderId > :afterId', { afterId: page.afterId });
+    }
+    const itemConditions: string[] = [];
+    const params: Record<string, unknown> = {};
+    if (filter.packQuantity !== undefined) {
+      itemConditions.push(`(item->>'packQuantity')::numeric = :packQuantity`);
+      params.packQuantity = filter.packQuantity;
+    }
+    if (filter.offerRefs !== undefined) {
+      const refs = filter.offerRefs.map((ref, i) => {
+        params[`refConn${String(i)}`] = ref.connectionId;
+        params[`refExt${String(i)}`] = ref.externalId;
+        return `(rec."sourceConnectionId" = :refConn${String(i)} AND item->'productRef'->>'type' = 'offer' AND item->'productRef'->>'externalId' = :refExt${String(i)})`;
+      });
+      itemConditions.push(`(${refs.join(' OR ')})`);
+    }
+    if (itemConditions.length > 0) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM jsonb_array_elements(rec."orderSnapshot"->'items') item WHERE ${itemConditions.join(' AND ')})`,
+        params
+      );
+    }
+    const entities = await qb.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
+    return entities.map((e) => this.toDomain(e));
+  }
+
+  async listObservedSourcePaymentMethods(
+    connectionId: string,
+    since: Date,
+    limit: number
+  ): Promise<ObservedSourcePaymentMethod[]> {
+    // Same normalisation as `normalizeSourcePaymentMethodKey` (trim + lower),
+    // done in SQL so case variants group; NULLIF drops a blank id.
+    const keyExpr = `NULLIF(lower(btrim(rec."orderSnapshot"->>'sourcePaymentMethod')), '')`;
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select(keyExpr, 'source_payment_method')
+      .addSelect('COUNT(*)', 'order_count')
+      .addSelect(`MAX(COALESCE(rec."placedAt", rec."createdAt"))`, 'last_seen_at')
+      .where('rec.sourceConnectionId = :connectionId', { connectionId })
+      .andWhere(`COALESCE(rec."placedAt", rec."createdAt") >= :since`, { since })
+      .andWhere(`${keyExpr} IS NOT NULL`)
+      .groupBy(keyExpr)
+      .orderBy('COUNT(*)', 'DESC')
+      .addOrderBy(keyExpr, 'ASC')
+      .limit(limit)
+      .getRawMany<{ source_payment_method: string; order_count: string; last_seen_at: Date }>();
+
+    return rows.map((row) => ({
+      sourcePaymentMethod: row.source_payment_method,
+      orderCount: Number(row.order_count),
+      lastSeenAt: row.last_seen_at,
+    }));
+  }
+
   async countOrdersByRoutingCountrySince(
     since: Date
-  ): Promise<{ country: string; orderCount: number }[]> {
+  ): Promise<{ country: string; orderCount: number; waitingCount: number }[]> {
     // ONE grouped query for every market, never one per country. The country
     // expression reads the DELIVERY address, matching what the rule engine
     // routes on (#2518, ADR-066); `#>>` yields NULL rather than throwing when
@@ -267,6 +504,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       .createQueryBuilder('rec')
       .select(OrderRecordRepository.ROUTING_COUNTRY_EXPR, 'country')
       .addSelect('COUNT(*)', 'order_count')
+      // #4489: the SAME scope the order check counts as waiting, so a market's
+      // number and the order-check list it links to agree.
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.ORDER_CHECK_SCOPE_SQL} AND ${WAITING_FOR_SALES_DOCUMENT_SQL})`,
+        'waiting_count'
+      )
       .where(`COALESCE(rec."placedAt", rec."createdAt") >= :since`, { since })
       .andWhere(`${OrderRecordRepository.ROUTING_COUNTRY_EXPR} IS NOT NULL`)
       .groupBy(OrderRecordRepository.ROUTING_COUNTRY_EXPR)
@@ -274,11 +517,123 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // Deterministic tiebreak so two markets with equal counts do not swap
       // places between page loads.
       .addOrderBy(OrderRecordRepository.ROUTING_COUNTRY_EXPR, 'ASC')
-      .getRawMany<{ country: string; order_count: string }>();
+      .getRawMany<{ country: string; order_count: string; waiting_count: string }>();
 
     // pg returns COUNT(*) as a string at the driver level, mirroring the
     // Number() the money columns already get in `toDomain`.
-    return rows.map((row) => ({ country: row.country, orderCount: Number(row.order_count) }));
+    return rows.map((row) => ({
+      country: row.country,
+      orderCount: Number(row.order_count),
+      waitingCount: Number(row.waiting_count),
+    }));
+  }
+
+  async findSalesDocumentOrderCheckPage(input: {
+    filters: SalesDocumentOrderCheckFilters;
+    since: Date;
+    limit: number;
+    cursor?: SalesDocumentOrderCheckCursor;
+  }): Promise<SalesDocumentOrderCheckRow[]> {
+    const qb = this.buildSalesDocumentOrderCheckQuery(input.filters, input.since);
+    const tab = input.filters.tab ?? 'waiting';
+    if (tab === 'waiting') {
+      qb.andWhere(WAITING_FOR_SALES_DOCUMENT_SQL);
+    } else if (tab === 'issued') {
+      qb.andWhere(HAS_SALES_DOCUMENT_SQL);
+    } else {
+      qb.andWhere(`(${HAS_SALES_DOCUMENT_SQL} OR ${WAITING_FOR_SALES_DOCUMENT_SQL})`);
+    }
+    if (input.cursor) {
+      // Compared at full precision, so same-millisecond rows are neither
+      // skipped nor repeated (see SALES_DOCUMENT_PLACED_AT_KEY_SQL).
+      const at = OrderRecordRepository.ORDER_CHECK_AT_EXPR;
+      qb.andWhere(
+        `(${at}, rec."internalOrderId") < (CAST(:cursorAt AS timestamptz), :cursorId)`,
+        { cursorAt: input.cursor.at, cursorId: input.cursor.id }
+      );
+    }
+    const { entities, raw } = await qb
+      .addSelect(SALES_DOCUMENT_PLACED_AT_KEY_SQL, 'order_check_at')
+      .orderBy(OrderRecordRepository.ORDER_CHECK_AT_EXPR, 'DESC')
+      .addOrderBy('rec."internalOrderId"', 'DESC')
+      .limit(input.limit)
+      .getRawAndEntities<{ order_check_at: string }>();
+    // No join, so the raw rows line up one to one with the entities.
+    return entities.map((entity, index) => ({
+      record: this.toDomain(entity),
+      cursorAt: raw[index].order_check_at,
+    }));
+  }
+
+  async countSalesDocumentOrderCheck(
+    filters: SalesDocumentOrderCheckFilters,
+    since: Date
+  ): Promise<{ waiting: number; issued: number }> {
+    const row = await this.buildSalesDocumentOrderCheckQuery(filters, since)
+      .select(`COUNT(*) FILTER (WHERE ${WAITING_FOR_SALES_DOCUMENT_SQL})`, 'waiting')
+      .addSelect(`COUNT(*) FILTER (WHERE ${HAS_SALES_DOCUMENT_SQL})`, 'issued')
+      .getRawOne<{ waiting: string; issued: string }>();
+    return { waiting: Number(row?.waiting ?? 0), issued: Number(row?.issued ?? 0) };
+  }
+
+  /** Every order-check filter except `tab` (#4489); the caller adds the tab and the order. */
+  private buildSalesDocumentOrderCheckQuery(
+    filters: SalesDocumentOrderCheckFilters,
+    since: Date
+  ): SelectQueryBuilder<OrderRecordOrmEntity> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where(`${OrderRecordRepository.ORDER_CHECK_AT_EXPR} >= :since`, { since })
+      .andWhere(OrderRecordRepository.ORDER_CHECK_SCOPE_SQL);
+
+    if (filters.country !== undefined) {
+      qb.andWhere(`${OrderRecordRepository.ROUTING_COUNTRY_EXPR} = :country`, {
+        country: filters.country.trim().toUpperCase(),
+      });
+    }
+    if (filters.connectionId !== undefined) {
+      qb.andWhere('rec."sourceConnectionId" = :sourceConnectionId', {
+        sourceConnectionId: filters.connectionId,
+      });
+    }
+    if (filters.sourceUnknown === true) {
+      qb.andWhere('rec."sourceConnectionId" = :systemSourceConnectionId', {
+        systemSourceConnectionId: SYSTEM_SOURCE_CONNECTION_ID,
+      });
+    }
+    if (filters.q !== undefined) {
+      // The orders list search: the same normalised `searchText` column.
+      const normalized = normalizeOrderSearchText(filters.q);
+      if (normalized.length > 0) {
+        qb.andWhere(`rec."searchText" LIKE :orderCheckSearch ESCAPE '\\'`, {
+          orderCheckSearch: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+        });
+      }
+    }
+    // `buyerTaxId`: NULL = not asserted, '' = asserted none, otherwise the id.
+    if (filters.tax === 'yes') qb.andWhere(`rec."buyerTaxId" <> ''`);
+    else if (filters.tax === 'no') qb.andWhere(`rec."buyerTaxId" = ''`);
+    else if (filters.tax === 'unknown') qb.andWhere('rec."buyerTaxId" IS NULL');
+
+    if (filters.wants === 'yes') qb.andWhere('rec."buyerWantsInvoice" = true');
+    else if (filters.wants === 'no') qb.andWhere('rec."buyerWantsInvoice" = false');
+    else if (filters.wants === 'unknown') qb.andWhere('rec."buyerWantsInvoice" IS NULL');
+
+    if (filters.amountFrom !== undefined) {
+      qb.andWhere('rec."totalAmount" >= :amountFrom', { amountFrom: filters.amountFrom });
+    }
+    if (filters.amountBelow !== undefined) {
+      qb.andWhere('rec."totalAmount" < :amountBelow', { amountBelow: filters.amountBelow });
+    }
+    if (filters.currency !== undefined) {
+      qb.andWhere('rec."currency" = :currency', { currency: filters.currency.trim().toUpperCase() });
+    }
+    if (filters.payment === 'unknown') {
+      qb.andWhere(`(rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')`);
+    } else if (filters.payment !== undefined) {
+      qb.andWhere('rec."paymentMethod" = :paymentMethod', { paymentMethod: filters.payment });
+    }
+    return qb;
   }
 
   async getDeliveryCountryFacts(
@@ -462,9 +817,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // v1 scale (≤30k rows in the typical 30-day window), file a follow-up
       // if scan time creeps.
       qb.andWhere(`rec."syncStatus" @> :destFilter::jsonb`, {
-        destFilter: JSON.stringify([
-          { destinationConnectionId: filters.destinationConnectionId },
-        ]),
+        destFilter: JSON.stringify([{ destinationConnectionId: filters.destinationConnectionId }]),
       });
     }
 
@@ -475,9 +828,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     if (filters.dueBefore) {
       // SLA "breaching / overdue" filter (#927) — only records with a known
       // ship-by deadline at or before the cutoff. NULL deadlines are excluded.
-      qb.andWhere('rec.dispatchByAt IS NOT NULL AND rec.dispatchByAt <= :dueBefore', {
-        dueBefore: filters.dueBefore,
-      });
+      // #4025 - `DUE_BEFORE` is shared with `countByHealth.dueWithin24h`.
+      qb.andWhere(OrderRecordRepository.DUE_BEFORE, { dueBefore: filters.dueBefore });
     }
 
     if (filters.health) {
@@ -558,6 +910,47 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       );
     }
 
+    if (filters.withGift !== undefined) {
+      // #3940 - its own axis, ANDed like `taxRateConflict`: a gifted order is
+      // usually also synced, so folding it into `health` would hide one or the other.
+      qb.andWhere(
+        filters.withGift
+          ? OrderRecordRepository.HAS_GIFT
+          : `NOT (${OrderRecordRepository.HAS_GIFT})`
+      );
+    }
+
+    if (filters.withBundle !== undefined) {
+      // #3935 - its own axis like `withGift`: a bundle order is usually also synced.
+      qb.andWhere(
+        filters.withBundle
+          ? OrderRecordRepository.HAS_BUNDLE
+          : `NOT (${OrderRecordRepository.HAS_BUNDLE})`
+      );
+    }
+
+    if (filters.giftNotAdded !== undefined) {
+      const ids = filters.giftNotAddedOrderIds ?? [];
+      if (ids.length > 0) {
+        qb.andWhere(
+          filters.giftNotAdded
+            ? 'rec."internalOrderId" IN (:...giftNotAddedOrderIds)'
+            : 'rec."internalOrderId" NOT IN (:...giftNotAddedOrderIds)',
+          { giftNotAddedOrderIds: ids }
+        );
+      } else if (filters.giftNotAdded) {
+        qb.andWhere('1 = 0');
+      }
+    }
+
+    if (filters.giftShopRejected !== undefined) {
+      qb.andWhere(
+        filters.giftShopRejected
+          ? OrderRecordRepository.GIFT_SHOP_REJECTED
+          : `NOT (${OrderRecordRepository.GIFT_SHOP_REJECTED})`
+      );
+    }
+
     if (filters.omsAttention !== undefined) {
       // #2353 - the OMS inert-state axis, ANDed with `health` exactly like
       // `salesDocumentBlocked` and `taxRateConflict`. It is NOT the
@@ -569,6 +962,34 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
           ? OrderRecordRepository.HAS_OMS_ATTENTION
           : `NOT (${OrderRecordRepository.HAS_OMS_ATTENTION})`
       );
+    }
+
+    if (filters.omsAttentionReason !== undefined) {
+      // #3961 - one named attention reason. The reason is BOUND as a jsonpath
+      // variable, never interpolated: it arrives from a query string.
+      qb.andWhere(
+        `jsonb_path_exists(COALESCE(rec."omsAttention", '[]'::jsonb), '$[*] ? (@.reason == $r)', jsonb_build_object('r', CAST(:omsAttentionReason AS text)))`,
+        { omsAttentionReason: filters.omsAttentionReason }
+      );
+    }
+
+    if (filters.paymentNotSent !== undefined) {
+      // #3963 - its own axis, ANDed like `omsAttention`. Reads the flag the
+      // writer recomputes in the same statement as the jsonb, served by a
+      // partial index, so the filter never scans the jsonb.
+      qb.andWhere(
+        filters.paymentNotSent
+          ? OrderRecordRepository.HAS_PAYMENT_NOT_SENT
+          : `NOT (${OrderRecordRepository.HAS_PAYMENT_NOT_SENT})`
+      );
+    }
+
+    if (filters.paymentStatus && filters.paymentStatus.length > 0) {
+      // #4440 - its own axis, ANDed with the rest. A NULL state (the source
+      // reported none) never satisfies IN, which is the intended reading.
+      qb.andWhere(`(${OrderRecordRepository.PAYMENT_STATE_EXPR}) IN (:...paymentStatus)`, {
+        paymentStatus: [...filters.paymentStatus],
+      });
     }
 
     if (filters.activeHoldReason) {
@@ -637,10 +1058,15 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // one an operator can work on. `false` is deliberately unchanged.
       qb.andWhere(
         filters.hasBuyerNote
-          ? `rec."hasBuyerNote" = true AND rec."recordStatus" = 'ready'`
+          ? OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE
           : 'rec."hasBuyerNote" = false'
       );
     }
+
+    // #4289: hidden orders are out of the default list and search. `hidden: true`
+    // is the explicit "show hidden" view. Detail reads (`findById`) do not go
+    // through this builder, so a direct link to a hidden order still opens.
+    qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
 
     if (filters.search !== undefined) {
       // #3527 — free-text search over the denormalized, diacritic-folded
@@ -656,26 +1082,52 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       if (normalized.length > 0) {
         const pattern = `%${OrderRecordRepository.escapeLikePattern(normalized)}%`;
         const trackingOrderIds = filters.searchTrackingOrderIds ?? [];
+        const idNeedle = OrderRecordRepository.toOrderIdNeedle(normalized);
+        const idPattern =
+          idNeedle === null ? null : `%${OrderRecordRepository.escapeLikePattern(idNeedle)}%`;
+        // #4229 - the id predicate is built separately from the text one, so it
+        // can drop dashes and the shared prefix; `null` means "do not match ids".
+        const matches = ['rec."searchText" LIKE :searchPattern ESCAPE \'\\\''];
+        const params: Record<string, unknown> = { searchPattern: pattern };
+        if (idPattern !== null) {
+          matches.push('rec."internalOrderId" LIKE :searchIdPattern ESCAPE \'\\\'');
+          params.searchIdPattern = idPattern;
+        }
         if (trackingOrderIds.length > 0) {
-          // #3528 — the tracking-number search resolves a shipment's owning
+          // #3528 - the tracking-number search resolves a shipment's owning
           // order BEFORE `orders` is ever asked (`orders` must not import
           // `shipping`, which already depends on `orders`), so by the time
           // this filter runs it is just a plain id list. ORed with the text
           // match, never ANDed: both are alternate ways ONE query can match
           // an order, not two conditions the order must satisfy together.
-          qb.andWhere(
-            '(rec."searchText" LIKE :searchPattern ESCAPE \'\\\' OR rec."internalOrderId" IN (:...searchTrackingOrderIds))',
-            { searchPattern: pattern, searchTrackingOrderIds: trackingOrderIds }
-          );
-        } else {
-          qb.andWhere('rec."searchText" LIKE :searchPattern ESCAPE \'\\\'', {
-            searchPattern: pattern,
-          });
+          matches.push('rec."internalOrderId" IN (:...searchTrackingOrderIds)');
+          params.searchTrackingOrderIds = trackingOrderIds;
         }
+        qb.andWhere(`(${matches.join(' OR ')})`, params);
       }
     }
 
     return qb;
+  }
+
+  /**
+   * The substring to match against `internalOrderId`, or `null` when the query
+   * should not match ids at all (#4229 review). Every id is
+   * `ol_order_<uuid without dashes>`, so dashes are dropped (a UUID pasted from
+   * a log still matches), the shared prefix is stripped, and a query that lies
+   * inside the prefix (`ol`, `order`, `_`) or is under 3 characters is refused -
+   * it would match every order and only add noise to a text search.
+   */
+  private static toOrderIdNeedle(normalized: string): string | null {
+    const prefix = 'ol_order_';
+    let needle = normalized.replace(/-/g, '');
+    if (prefix.includes(needle)) {
+      return null;
+    }
+    if (needle.startsWith(prefix)) {
+      needle = needle.slice(prefix.length);
+    }
+    return needle.length >= 3 ? needle : null;
   }
 
   /** Escape LIKE metacharacters so a search term is matched literally. */
@@ -793,6 +1245,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_OMS_ATTENTION})`,
         'oms_attention'
       )
+      // #3963 - same predicate as the filter arm, so the chip and its rows agree.
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_PAYMENT_NOT_SENT})`,
+        'payment_not_sent'
+      )
       // #2703 / #2704 — its own count, never inside any health bucket. Reads the
       // SAME predicate the filter arm does, so the chip's number and the rows it
       // reveals can never disagree (#2100's badge/count/filter rule).
@@ -827,25 +1284,115 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         'sales_document_issued_on_request'
       );
 
+    // #4025 - counts for the redesigned orders filters. Every one reads the
+    // SAME predicate its list filter arm uses, and the three `attention_*`
+    // totals are UNIONS (an order matching two members counts once), which is
+    // why they are computed here rather than summed in the browser.
+    const now = new Date();
+    const openReturnIds = filters.openReturnOrderIds ?? [];
+    const hasOpenReturn =
+      openReturnIds.length > 0 ? `rec."internalOrderId" IN (:...summaryOpenReturnIds)` : 'FALSE';
+    const giftNotAddedIds = filters.giftNotAddedOrderIds ?? [];
+    const giftNotAdded =
+      giftNotAddedIds.length > 0
+        ? `rec."internalOrderId" IN (:...summaryGiftNotAddedIds)`
+        : 'FALSE';
+    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    // SLA overdue OR at risk == not shipped with a deadline at or before the
+    // at-risk cutoff - the union of `applySlaFilter`'s two arms.
+    const slaLate = `${notShipped} AND rec."dispatchByAt" IS NOT NULL AND rec."dispatchByAt" <= :summarySlaCutoff`;
+    // Bound under its own name so a list-filter `:dueBefore` on a shared scope
+    // can never replace the summary's window.
+    const dueSoon = OrderRecordRepository.DUE_BEFORE.replace(':dueBefore', ':summaryDueBefore');
+    const stuck = [
+      OrderRecordRepository.IS_SALES_DOCUMENT_BLOCKED,
+      OrderRecordRepository.HAS_OMS_ATTENTION,
+      OrderRecordRepository.IS_DESTINATION_ROUTING_BLOCKED,
+      OrderRecordRepository.IS_WAITING_IN_OPENLINKER,
+      OrderRecordRepository.HAS_TAX_RATE_CONFLICT,
+    ]
+      .map((predicate) => `(${predicate})`)
+      .join(' OR ');
+    const toHandle = [
+      OrderRecordRepository.IS_ON_PACK_BENCH,
+      OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE,
+      hasOpenReturn,
+    ]
+      .map((predicate) => `(${predicate})`)
+      .join(' OR ');
+    qb.addSelect(`COUNT(*) FILTER (WHERE ${hasOpenReturn})`, 'open_return')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE})`,
+        'has_buyer_note'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_GIFT})`, 'with_gift')
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_BUNDLE})`, 'with_bundle')
+      .addSelect(`COUNT(*) FILTER (WHERE ${giftNotAdded})`, 'gift_not_added')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.GIFT_SHOP_REJECTED})`,
+        'gift_shop_rejected'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${dueSoon})`, 'due_within_24h')
+      .addSelect(`COUNT(*) FILTER (WHERE (${slaLate}) OR (${dueSoon}))`, 'attention_late_to_ship')
+      .addSelect(`COUNT(*) FILTER (WHERE ${stuck})`, 'attention_stuck')
+      .addSelect(`COUNT(*) FILTER (WHERE ${toHandle})`, 'attention_to_handle')
+      .setParameters({
+        summaryDueBefore: new Date(now.getTime() + DUE_WITHIN_WINDOW_MS),
+        summarySlaCutoff: new Date(now.getTime() + SLA_AT_RISK_WINDOW_MS),
+        ...(openReturnIds.length > 0 ? { summaryOpenReturnIds: openReturnIds } : {}),
+        ...(giftNotAddedIds.length > 0 ? { summaryGiftNotAddedIds: giftNotAddedIds } : {}),
+      });
+
     OrderRecordRepository.applySummaryScope(qb, filters);
 
-    const raw = await qb.getRawOne<{
-      total: string;
-      source_deleted: string;
-      awaiting_mapping: string;
-      needs_attention: string;
-      synced: string;
-      awaiting_dispatch: string;
-      sales_document_blocked: string;
-      tax_rate_conflict: string;
-      oms_attention: string;
-      destination_routing_blocked: string;
-      waiting_in_openlinker: string;
-      waiting_in_openlinker_oldest_at: Date | null;
-      on_pack_bench: string;
-      sales_document_blocked_oldest_at: Date | null;
-      sales_document_issued_on_request: string;
-    }>();
+    // #4025 - per-source counts with the source axis itself removed, so the
+    // Source filter keeps a number beside every option while one is selected.
+    // Independent of the main aggregate, so the two scans run concurrently.
+    const bySourceQb = this.repository
+      .createQueryBuilder('rec')
+      .select('rec."sourceConnectionId"', 'source_connection_id')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('rec."sourceConnectionId"');
+    OrderRecordRepository.applySummaryScope(bySourceQb, {
+      ...filters,
+      sourceConnectionId: undefined,
+    });
+
+    const [raw, bySourceRows] = await Promise.all([
+      qb.getRawOne<{
+        total: string;
+        source_deleted: string;
+        awaiting_mapping: string;
+        needs_attention: string;
+        synced: string;
+        awaiting_dispatch: string;
+        sales_document_blocked: string;
+        tax_rate_conflict: string;
+        oms_attention: string;
+        payment_not_sent: string;
+        destination_routing_blocked: string;
+        waiting_in_openlinker: string;
+        waiting_in_openlinker_oldest_at: Date | null;
+        on_pack_bench: string;
+        sales_document_blocked_oldest_at: Date | null;
+        sales_document_issued_on_request: string;
+        open_return: string;
+        has_buyer_note: string;
+        with_gift: string;
+        with_bundle: string;
+        gift_not_added: string;
+        gift_shop_rejected: string;
+        due_within_24h: string;
+        attention_late_to_ship: string;
+        attention_stuck: string;
+        attention_to_handle: string;
+      }>(),
+      bySourceQb.getRawMany<{ source_connection_id: string; count: string }>(),
+    ]);
+    const bySource: Record<string, number> = {};
+    for (const row of bySourceRows) {
+      bySource[row.source_connection_id] = Number(row.count);
+    }
 
     return {
       total: Number(raw?.total ?? 0),
@@ -857,12 +1404,26 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       salesDocumentBlocked: Number(raw?.sales_document_blocked ?? 0),
       taxRateConflict: Number(raw?.tax_rate_conflict ?? 0),
       omsAttention: Number(raw?.oms_attention ?? 0),
+      paymentNotSent: Number(raw?.payment_not_sent ?? 0),
       destinationRoutingBlocked: Number(raw?.destination_routing_blocked ?? 0),
       waitingInOpenLinker: Number(raw?.waiting_in_openlinker ?? 0),
       waitingInOpenLinkerOldestAt: raw?.waiting_in_openlinker_oldest_at ?? null,
       onPackBench: Number(raw?.on_pack_bench ?? 0),
       salesDocumentBlockedOldestAt: raw?.sales_document_blocked_oldest_at ?? null,
       salesDocumentIssuedOnRequest: Number(raw?.sales_document_issued_on_request ?? 0),
+      openReturn: Number(raw?.open_return ?? 0),
+      hasBuyerNote: Number(raw?.has_buyer_note ?? 0),
+      withGift: Number(raw?.with_gift ?? 0),
+      withBundle: Number(raw?.with_bundle ?? 0),
+      giftNotAdded: Number(raw?.gift_not_added ?? 0),
+      giftShopRejected: Number(raw?.gift_shop_rejected ?? 0),
+      dueWithin24h: Number(raw?.due_within_24h ?? 0),
+      bySource,
+      attention: {
+        lateToShip: Number(raw?.attention_late_to_ship ?? 0),
+        stuck: Number(raw?.attention_stuck ?? 0),
+        toHandle: Number(raw?.attention_to_handle ?? 0),
+      },
     };
   }
 
@@ -1133,6 +1694,38 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     }));
   }
 
+  async getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]> {
+    // The `order_count` / `revenue` pair of `getDailyOrderAggregates`, verbatim,
+    // so the hourly line sums to the daily headline for the same range.
+    const stampedAndNotCancelled =
+      'rec."cancelledAt" IS NULL AND rec."reportingCurrency" = :currentReportingCurrency';
+    const grossRevenueOrderAmount = this.buildGrossRevenueOrderAmountSql();
+    // UTC hour, explicit for the same session-TimeZone reason as the daily `utcDay`.
+    const utcHour = `date_trunc('hour', rec."placedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .select(utcHour, 'hour')
+      .addSelect(`COUNT(*) FILTER (WHERE ${stampedAndNotCancelled})`, 'order_count')
+      .addSelect(
+        `COALESCE(SUM((${grossRevenueOrderAmount}) * (rec."reportingTotalAmount" / NULLIF(rec."totalAmount", 0))) FILTER (WHERE ${stampedAndNotCancelled}), 0)`,
+        'revenue'
+      )
+      .groupBy(utcHour)
+      .setParameter('currentReportingCurrency', currentReportingCurrency);
+    this.applySalesAnalyticsScope(qb, filters);
+
+    const rows = await qb.getRawMany<{ hour: Date; order_count: string; revenue: string }>();
+    return rows.map((row) => ({
+      hour: row.hour,
+      orderCount: Number(row.order_count),
+      revenue: Number(row.revenue),
+    }));
+  }
+
   /**
    * Data Coverage 'currency' category drill-down (#2464). Paged list of
    * orders whose reporting-currency stamp does not (yet) match the current
@@ -1159,10 +1752,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     const qb = this.repository
       .createQueryBuilder('rec')
       .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere(
-        OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT,
-        { currentReportingCurrency }
-      )
+      .andWhere(OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT, { currentReportingCurrency })
       .orderBy('rec."placedAt"', 'DESC')
       .take(pagination.limit)
       .skip(pagination.offset);
@@ -1205,10 +1795,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       .select('rec.sourceConnectionId', 'source_connection_id')
       .addSelect('COUNT(*)', 'affected_count')
       .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere(
-        OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT,
-        { currentReportingCurrency }
-      )
+      .andWhere(OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT, { currentReportingCurrency })
       .groupBy('rec.sourceConnectionId');
 
     this.applySalesAnalyticsScope(qb, filters);
@@ -1243,10 +1830,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       .createQueryBuilder('rec')
       .select('rec."internalOrderId"', 'internal_order_id')
       .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere(
-        OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT,
-        { currentReportingCurrency }
-      )
+      .andWhere(OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT, { currentReportingCurrency })
       .orderBy('rec."internalOrderId"', 'ASC')
       .limit(page.limit);
 
@@ -1341,10 +1925,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         'terminal_marked'
       )
       .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere(
-        OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT,
-        { currentReportingCurrency }
-      );
+      .andWhere(OrderRecordRepository.CURRENCY_MISMATCH_FRAGMENT, { currentReportingCurrency });
 
     this.applySalesAnalyticsScope(qb, filters);
 
@@ -1400,6 +1981,88 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         searchText: row.search_text ?? '',
       };
     });
+  }
+
+  /**
+   * Retention candidates (#4178), see the port. The anchor is
+   * `COALESCE(dispatchByAt, placedAt, createdAt)`: the ship-by deadline and the
+   * placement both precede delivery, so a deletion counted from them is never
+   * later than one counted from delivery. `createdAt` is a `timestamp` (no zone)
+   * while the other two are `timestamptz`; reading it as UTC keeps the
+   * expression IMMUTABLE so the partial index can be built on exactly this text.
+   */
+  async findBuyerDataRetentionCandidates(input: {
+    sourceConnectionId: string;
+    anchorBefore: Date;
+    limit: number;
+  }): Promise<OrderBuyerDataRetentionCandidate[]> {
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internal_order_id')
+      .addSelect('rec."orderSnapshot"', 'order_snapshot')
+      .where('rec."sourceConnectionId" = :sourceConnectionId', {
+        sourceConnectionId: input.sourceConnectionId,
+      })
+      .andWhere('rec."buyerDataRedactedAt" IS NULL')
+      // An order whose personal data a retention rule (#4289) or an erasure
+      // already removed has nothing left to redact.
+      .andWhere('rec."personalDataErasedAt" IS NULL')
+      .andWhere(`${BUYER_DATA_RETENTION_ANCHOR_SQL} < :anchorBefore`, {
+        anchorBefore: input.anchorBefore,
+      })
+      .orderBy(BUYER_DATA_RETENTION_ANCHOR_SQL, 'ASC')
+      .addOrderBy('rec."internalOrderId"', 'ASC')
+      .limit(input.limit)
+      .getRawMany<{ internal_order_id: string; order_snapshot: unknown }>();
+
+    return rows.map((row) => ({
+      internalOrderId: row.internal_order_id,
+      orderSnapshot:
+        typeof row.order_snapshot === 'object' && row.order_snapshot !== null
+          ? (row.order_snapshot as Record<string, unknown>)
+          : {},
+    }));
+  }
+
+  /**
+   * One-shot buyer-data removal (#4178), see the port. `updatedAt` is assigned
+   * to itself, as in `rewriteSearchText`: nothing about the order changed.
+   */
+  async redactBuyerData(redaction: OrderBuyerDataRedaction): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(OrderRecordOrmEntity)
+      .set({
+        orderSnapshot: () => 'CAST(:orderSnapshot AS jsonb)',
+        searchText: redaction.searchText,
+        buyerNote: null,
+        // The note is gone, so the flag that drives the list badge and the
+        // `hasBuyerNote` filter must say so, or the order claims a note nobody can read.
+        hasBuyerNote: false,
+        buyerTaxId: null,
+        orderEdits: () => `CASE WHEN "orderEdits" ? 'address' THEN "orderEdits" - 'address' ELSE "orderEdits" END`,
+        buyerDataRedactedAt: () => 'now()',
+        // The same fact as an erasure: every guard keyed on `personalDataErasedAt`
+        // (the upsert, the customer-projection write, the amendment diff) then
+        // protects a redacted order as well, with no second definition to keep.
+        personalDataErasedAt: () => 'now()',
+        updatedAt: () => '"updatedAt"',
+      })
+      .setParameter('orderSnapshot', JSON.stringify(redaction.orderSnapshot))
+      .where('"internalOrderId" = :internalOrderId', { internalOrderId: redaction.internalOrderId })
+      .andWhere('"buyerDataRedactedAt" IS NULL')
+      .andWhere('"personalDataErasedAt" IS NULL')
+      .execute();
+    return (result.affected ?? 0) > 0;
+  }
+
+  async isBuyerDataRedacted(internalOrderId: string): Promise<boolean> {
+    const row = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."buyerDataRedactedAt"', 'redacted_at')
+      .where('rec."internalOrderId" = :internalOrderId', { internalOrderId })
+      .getRawOne<{ redacted_at: Date | null }>();
+    return row !== undefined && row !== null && row.redacted_at !== null;
   }
 
   /**
@@ -1622,7 +2285,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         'median'
       )
       .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere('rec."reportingCurrency" = :currentReportingCurrency', { currentReportingCurrency });
+      .andWhere('rec."reportingCurrency" = :currentReportingCurrency', {
+        currentReportingCurrency,
+      });
 
     this.applySalesAnalyticsScope(qb, filters);
 
@@ -1766,7 +2431,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     qb: SelectQueryBuilder<OrderRecordOrmEntity>,
     filters: SalesAnalyticsFilters
   ): void {
-    qb.andWhere(`rec."recordStatus" = 'ready'`)
+    // #4289: an order hidden by buyer-data retention is out of every sum, summary
+    // and KPI - the same scope the order list applies (hiddenScopePredicate).
+    qb.andWhere(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere(`rec."recordStatus" = 'ready'`)
       .andWhere('rec."placedAt" IS NOT NULL')
       .andWhere('rec."totalAmount" IS NOT NULL')
       .andWhere('rec."placedAt" >= :salesFrom', { salesFrom: filters.from })
@@ -1778,6 +2446,18 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       });
     }
   }
+
+  /**
+   * #4025 - the `hasBuyerNote: true` list filter and `countByHealth.hasBuyerNote`
+   * read this ONE predicate (`recordStatus = 'ready'` per #3538 N-20), so the
+   * count and the rows it reveals cannot disagree.
+   */
+  private static readonly HAS_ACTIONABLE_BUYER_NOTE = `rec."hasBuyerNote" = true AND rec."recordStatus" = 'ready'`;
+  /**
+   * #4025 - the `dueBefore` list filter (#927) and `countByHealth.dueWithin24h`
+   * read this ONE predicate; the caller binds `:dueBefore`.
+   */
+  private static readonly DUE_BEFORE = `rec."dispatchByAt" IS NOT NULL AND rec."dispatchByAt" <= :dueBefore`;
 
   /**
    * Constant SQL fragments shared by `applyHealthFilter` and `countByHealth`
@@ -1793,8 +2473,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    */
   private static readonly IS_SOURCE_DELETED = `rec."recordStatus" = 'source_deleted'`;
   private static readonly IS_MAPPING = `rec."recordStatus" = 'awaiting_mapping'`;
-  private static readonly NOT_MAPPING_OR_DELETED =
-    `NOT (${OrderRecordRepository.IS_MAPPING}) AND NOT (${OrderRecordRepository.IS_SOURCE_DELETED})`;
+  private static readonly NOT_MAPPING_OR_DELETED = `NOT (${OrderRecordRepository.IS_MAPPING}) AND NOT (${OrderRecordRepository.IS_SOURCE_DELETED})`;
   private static readonly HAS_FAILED = `rec."syncStatus" @> '[{"status":"failed"}]'::jsonb`;
   private static readonly HAS_SYNCED = `rec."syncStatus" @> '[{"status":"synced"}]'::jsonb`;
   /**
@@ -1822,16 +2501,24 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
   private static readonly IS_HANDLED_IN_OPENLINKER =
     `EXISTS (SELECT 1 FROM "fulfillment_works" fw WHERE fw."orderId" = rec."internalOrderId" ` +
     `AND fw."status" IN (${OrderRecordRepository.sqlInList(PackingFlowFulfillmentWorkStatusValues)}))`;
+  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
+    'no-destination-configured';
+  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   /**
-   * The `synced` side of the health partition (#3482).
+   * The `synced` side of the health partition (#3482, #4578).
    *
-   * A destination row synced, OR an order OpenLinker handles itself that has
-   * SHIPPED. Before #3482 a handled order had no `syncStatus` and stayed the
-   * residual `awaiting_dispatch` for ever, even after delivery; while it is still
-   * on the bench it IS awaiting dispatch, so only shipping moves it. The handled
-   * condition is required so an order with nothing configured that a marketplace
-   * shipped keeps its old bucket. Twin of the FE `deriveOrderHealth` — change both,
+   * A destination row synced, OR an order that has SHIPPED and has no copy to
+   * wait for: OpenLinker handles it itself (#3482), or there is no other
+   * connection to copy it to (`no-destination-configured`, #3959). Such an order
+   * has no `syncStatus` row. It is `awaiting_dispatch` until it ships, and only
+   * shipping moves it to `synced`. One of the two conditions is required: an
+   * order whose destination is only switched off, or that a router sent nowhere,
+   * stays `awaiting_dispatch`. Twin of the FE `deriveOrderHealth` - change both,
    * and both are pinned to `ORDER_HEALTH_FIXTURES` (`order-health.fixtures.ts`).
+   *
+   * The reason test uses `IS NOT DISTINCT FROM` because the column is NULL on
+   * most rows: `NULL = '...'` is NULL, and a NULL here drops the order out of
+   * BOTH `synced` and `NOT (...)`, the same hole the `COALESCE` below closes.
    *
    * `fulfillmentState` is NULLABLE and stays `NULL` until the first shipment
    * mutation, which is exactly the state of an order sitting on the bench. Read
@@ -1842,7 +2529,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * case fall into the residual bucket where the FE row already shows it.
    */
   private static readonly IS_SYNCED_HEALTH =
-    `(${OrderRecordRepository.HAS_SYNCED} OR (${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `(${OrderRecordRepository.HAS_SYNCED} OR ((${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `OR ${OrderRecordRepository.HAS_NO_DESTINATION_CONFIGURED}) ` +
     `AND COALESCE(rec."fulfillmentState", 'not-shipped') IN ('dispatched', 'delivered')))`;
   /**
    * #3482 — a live pack-bench work whose box is not shut: To pack or Packing.
@@ -1909,6 +2597,25 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * suppresses itself whenever an invoice exists (epic F1).
    */
   private static readonly HAS_TAX_RATE_CONFLICT = `jsonb_path_exists(rec."orderSnapshot", '$.items[*].taxRateChannel')`;
+
+  /**
+   * "Carries a gift" (#3940): a channel/shop line flagged `gift` in the persisted
+   * snapshot, or any overlay-added line (gifts are the only added lines).
+   */
+  private static readonly HAS_GIFT =
+    `(COALESCE(jsonb_path_exists(rec."orderSnapshot", '$.items[*] ? (@.gift != null)'), false) OR ` +
+    // `orderEdits` is NULL on an order nobody edited; a NULL here would make the
+    // negated filter drop that order instead of keeping it.
+    `COALESCE(jsonb_path_exists(rec."orderEdits", '$.addedLines.*'), false))`;
+
+  /**
+   * "Carries a bundle" (#3935): the order froze at least one bundle definition
+   * into `lineExpansion` at ingestion. Same signal the gift report's bundle scope reads.
+   */
+  private static readonly HAS_BUNDLE = `rec."lineExpansion" IS NOT NULL`;
+
+  /** "Shop rejected the gift" (#3935): a gift order whose destination sync failed. */
+  private static readonly GIFT_SHOP_REJECTED = `(${OrderRecordRepository.HAS_GIFT} AND rec."syncStatus" @> '[{"status":"failed"}]'::jsonb)`;
 
   private static readonly IS_SALES_DOCUMENT_BLOCKED =
     OrderRecordRepository.buildSalesDocumentBlockedPredicate();
@@ -2008,6 +2715,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * `COALESCE(…, '')` for — `jsonb_path_exists(NULL, …)` yields NULL, so the
    * column is coalesced to an empty array before the test rather than after.
    */
+  /** #3963 - a shop still shows the order unpaid and OpenLinker gave up. */
+  private static readonly HAS_PAYMENT_NOT_SENT = `rec."paymentWritebackProblem" = true`;
+
   private static readonly HAS_OMS_ATTENTION =
     AuthorityAttentionCountedReasonValues.length === 0
       ? // An empty counted set means nothing is attention-worthy, so the honest
@@ -2073,7 +2783,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * scope `SalesDocumentRulesService.normaliseCountry` applies on the
    * configured side, so the two stay comparable without touching stored data.
    */
-  private static readonly ROUTING_COUNTRY_EXPR = `NULLIF(upper(btrim(rec."orderSnapshot"#>>'{shippingAddress,country}')), '')`;
+  private static readonly ROUTING_COUNTRY_EXPR = SALES_DOCUMENT_ROUTING_COUNTRY_SQL;
+
+  /** The order-check instant and keyset column (#4489). */
+  private static readonly ORDER_CHECK_AT_EXPR = SALES_DOCUMENT_PLACED_AT_SQL;
+
+  /**
+   * Orders the order check can evaluate at all (#4489): a delivery country, a
+   * total and a currency - what the routing facts need - and not hidden by
+   * buyer-data retention.
+   */
+  private static readonly ORDER_CHECK_SCOPE_SQL = `(${OrderRecordRepository.ROUTING_COUNTRY_EXPR} IS NOT NULL AND rec."totalAmount" IS NOT NULL AND rec."currency" IS NOT NULL AND rec."hiddenAt" IS NULL)`;
 
   private static readonly CUSTOMER_EXPR = `lower(rec."orderSnapshot"#>>'{shippingAddress,lastName}')`;
   // Guarded so a malformed (non-array) `items` value sorts as NULL rather than
@@ -2085,6 +2805,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
   // (awaiting < cod < paid < refunded), NULLs last — good enough to group by
   // payment state; a semantic ordinal isn't warranted for the current vocabulary.
   private static readonly PAYMENT_EXPR = `rec."orderSnapshot"->>'paymentStatus'`;
+  // Effective payment state for the `paymentStatus` filter (#4440): the
+  // snapshot status, with cash on delivery folded in by the same rule as
+  // `isCashOnDeliveryOrder` (status `cod` OR method `cash_on_delivery`). Served
+  // by the expression index `IDX_order_records_payment_state`, which only
+  // matches a query expression of the SAME shape: change this and the
+  // migration's index together, or the count falls back to a seq scan.
+  private static readonly PAYMENT_STATE_EXPR =
+    `CASE WHEN rec."paymentMethod" = 'cash_on_delivery' ` +
+    `OR (rec."orderSnapshot"->>'paymentStatus') = 'cod' ` +
+    `THEN 'cod' ELSE (rec."orderSnapshot"->>'paymentStatus') END`;
 
   /**
    * Apply result ordering (#927/#944). `dispatchBy` is the list's triage
@@ -2103,6 +2833,14 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     const d = (fallback: 'ASC' | 'DESC'): 'ASC' | 'DESC' =>
       dir === 'asc' ? 'ASC' : dir === 'desc' ? 'DESC' : fallback;
     switch (sort) {
+      case 'placedAt':
+        // #4025 - NULLS LAST in BOTH directions: a source that reports no
+        // placement time must never put its orders on top of "newest first".
+        // `IDX_order_records_placedAt_desc` matches the DESC form exactly.
+        qb.orderBy('rec.placedAt', d('DESC'), 'NULLS LAST')
+          .addOrderBy('rec.createdAt', 'DESC')
+          .addOrderBy('rec.internalOrderId', 'ASC');
+        return;
       case 'dispatchBy':
         qb.orderBy('rec.dispatchByAt', d('ASC'), 'NULLS LAST')
           .addOrderBy('rec.createdAt', 'DESC')
@@ -2188,8 +2926,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * shipped. Shared by the SLA filter + the SLA summary so the badge, filter,
    * and KPI all agree.
    */
-  private static readonly NOT_SHIPPED =
-    `(rec."fulfillmentState" IS NULL OR rec."fulfillmentState" NOT IN ('dispatched','delivered'))`;
+  private static readonly NOT_SHIPPED = `(rec."fulfillmentState" IS NULL OR rec."fulfillmentState" NOT IN ('dispatched','delivered'))`;
 
   /**
    * Fulfillment-rollup sort ordinal (#1108) — most-actionable first when
@@ -2264,9 +3001,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         qb.andWhere(`(NOT ${notShipped}) OR rec."dispatchByAt" IS NULL`);
         break;
       case 'overdue':
-        qb.andWhere(`${notShipped} AND rec."dispatchByAt" IS NOT NULL AND rec."dispatchByAt" <= :slaNow`, {
-          slaNow: now,
-        });
+        qb.andWhere(
+          `${notShipped} AND rec."dispatchByAt" IS NOT NULL AND rec."dispatchByAt" <= :slaNow`,
+          {
+            slaNow: now,
+          }
+        );
         break;
       case 'at_risk':
         qb.andWhere(
@@ -2339,6 +3079,85 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       atRisk: Number(raw?.at_risk ?? 0),
       overdue: Number(raw?.overdue ?? 0),
       none: Number(raw?.none ?? 0),
+    };
+  }
+
+  async countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary> {
+    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const inPipeline = OrderRecordRepository.NOT_MAPPING_OR_DELETED;
+    const notFailed = `NOT (${OrderRecordRepository.IS_MAPPING})`;
+    const onBench = OrderRecordRepository.IS_ON_PACK_BENCH;
+    const notPacked = 'rec."packedAt" IS NULL';
+
+    const stepsQb = this.repository
+      .createQueryBuilder('rec')
+      .select(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND NOT (${onBench}))`,
+        'new'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND ${onBench})`,
+        'to_pack'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND rec."packedAt" IS NOT NULL)`,
+        'packed'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'dispatched')`,
+        'shipped'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'delivered')`,
+        'delivered'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.IS_MAPPING})`, 'failed')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      // Placement time, falling back to `createdAt` when the source sent none.
+      // Split into two bare-column arms so each can use its own index (a
+      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
+      // `timestamp` written in UTC, so the bound is converted to UTC instead of
+      // the column, which keeps it independent of the session TimeZone.
+      .andWhere(
+        `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
+          OR (rec."placedAt" IS NULL
+            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
+            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+        { pipelineFrom: filters.from, pipelineTo: filters.to }
+      );
+
+    // Scoped by deadline, not placement, and kept apart so the deadline bound
+    // can use its own index instead of riding on the placement scan.
+    const dueQb = this.repository
+      .createQueryBuilder('rec')
+      .select('COUNT(*)', 'due_today')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere(notShipped)
+      .andWhere('rec."dispatchByAt" >= :dueFrom', { dueFrom: filters.from })
+      .andWhere('rec."dispatchByAt" < :dueTo', { dueTo: filters.to });
+
+    const [steps, due] = await Promise.all([
+      stepsQb.getRawOne<{
+        new: string;
+        to_pack: string;
+        packed: string;
+        shipped: string;
+        delivered: string;
+        failed: string;
+      }>(),
+      dueQb.getRawOne<{ due_today: string }>(),
+    ]);
+
+    return {
+      new: Number(steps?.new ?? 0),
+      toPack: Number(steps?.to_pack ?? 0),
+      packed: Number(steps?.packed ?? 0),
+      shipped: Number(steps?.shipped ?? 0),
+      delivered: Number(steps?.delivered ?? 0),
+      failed: Number(steps?.failed ?? 0),
+      dueToday: Number(due?.due_today ?? 0),
     };
   }
 
@@ -2462,10 +3281,20 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * disagreement stops being visible. This helper carries only what is
    * genuinely common; the asymmetry stays where a reader can see it.
    */
+  /**
+   * #4289 - the ONE definition of the hidden-order scope. The list builder and
+   * every summary reader apply it, so the KPI cards cannot count orders the
+   * list excludes by default.
+   */
+  private static hiddenScopePredicate(hidden: boolean | undefined): string {
+    return hidden === true ? 'rec."hiddenAt" IS NOT NULL' : 'rec."hiddenAt" IS NULL';
+  }
+
   private static applySummaryScope(
     qb: SelectQueryBuilder<OrderRecordOrmEntity>,
     filters: OrderHealthSummaryFilters
   ): void {
+    qb.andWhere(OrderRecordRepository.hiddenScopePredicate(filters.hidden));
     if (filters.sourceConnectionId) {
       qb.andWhere('rec.sourceConnectionId = :sourceConnectionId', {
         sourceConnectionId: filters.sourceConnectionId,
@@ -2585,6 +3414,111 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     return false;
   }
 
+  /**
+   * The `paymentWritebackProblem` flag computed from a jsonb expression that is
+   * ALSO the value being written, so the flag can never disagree with the
+   * column it summarises. Reads the reasons straight from
+   * `isPaymentWritebackProblem`'s definition: `not-sent` for a reason an
+   * operator has to act on.
+   */
+  private static paymentWritebackProblemSql(nextValueSql: string): string {
+    return (
+      `EXISTS (SELECT 1 FROM jsonb_each(${nextValueSql}) AS e ` +
+      `WHERE e.value->>'state' = 'not-sent' ` +
+      `AND e.value->>'reason' IN ('retries-exhausted', 'rejected', 'no-total'))`
+    );
+  }
+
+  async claimPaymentWriteback(
+    internalOrderId: string,
+    destinationConnectionId: string,
+    staleBefore: Date
+  ): Promise<boolean> {
+    // SET expressions are evaluated against the row version the UPDATE locks,
+    // so a racing claim that lost the row lock re-reads the winner's `sending`
+    // entry in the WHERE and affects nothing (READ COMMITTED re-check).
+    const next =
+      `jsonb_set(COALESCE("paymentWriteback", '{}'::jsonb), ARRAY[$2]::text[], ` +
+      `jsonb_build_object('state', 'sending', 'at', $3::text, 'attempts', ` +
+      `COALESCE(("paymentWriteback"->$2->>'attempts')::int, 0)))`;
+    const rows = (await this.repository.query(
+      `UPDATE "order_records" SET "paymentWriteback" = ${next}, ` +
+        `"paymentWritebackProblem" = ${OrderRecordRepository.paymentWritebackProblemSql(next)} ` +
+        `WHERE "internalOrderId" = $1 AND (` +
+        `"paymentWriteback" IS NULL OR NOT ("paymentWriteback" ? $2) ` +
+        `OR "paymentWriteback"->$2->>'state' IN ('awaiting', 'retrying') ` +
+        `OR ("paymentWriteback"->$2->>'state' = 'sending' ` +
+        `AND ("paymentWriteback"->$2->>'at')::timestamptz < $4)) ` +
+        `RETURNING "internalOrderId"`,
+      [
+        internalOrderId,
+        destinationConnectionId,
+        new Date().toISOString(),
+        staleBefore.toISOString(),
+      ]
+    )) as unknown[];
+    return OrderRecordRepository.affectedRows(rows) > 0;
+  }
+
+  async recordPaymentWriteback(
+    internalOrderId: string,
+    destinationConnectionId: string,
+    entry: PaymentWritebackEntry
+  ): Promise<void> {
+    const next = `jsonb_set(COALESCE("paymentWriteback", '{}'::jsonb), ARRAY[$2]::text[], $3::jsonb)`;
+    await this.repository.query(
+      `UPDATE "order_records" SET "paymentWriteback" = ${next}, ` +
+        `"paymentWritebackProblem" = ${OrderRecordRepository.paymentWritebackProblemSql(next)} ` +
+        `WHERE "internalOrderId" = $1`,
+      [internalOrderId, destinationConnectionId, JSON.stringify(entry)]
+    );
+  }
+
+  async recordShippingNotice(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void> {
+    const stored: ShippingNoticeEntry = {
+      state: entry.state,
+      at: entry.at,
+      ...(entry.detail !== undefined ? { detail: truncateShippingNoticeDetail(entry.detail) } : {}),
+    };
+    await this.repository.query(
+      `UPDATE "order_records" SET "shippingNotice" = ` +
+        `jsonb_set(COALESCE("shippingNotice", '{}'::jsonb), ARRAY[$2]::text[], $3::jsonb) ` +
+        `WHERE "internalOrderId" = $1`,
+      [internalOrderId, connectionId, JSON.stringify(stored)]
+    );
+  }
+
+  async markPaymentWritebackHandled(internalOrderIds: readonly string[]): Promise<number> {
+    if (internalOrderIds.length === 0) return 0;
+    const rows = (await this.repository.query(
+      `UPDATE "order_records" AS r SET "paymentWriteback" = (` +
+        `SELECT jsonb_object_agg(e.key, CASE WHEN e.value->>'state' = 'not-sent' ` +
+        `AND e.value->>'reason' IN ('retries-exhausted', 'rejected', 'no-total') ` +
+        `THEN e.value || jsonb_build_object('state', 'handled', 'at', $2::text) ELSE e.value END) ` +
+        `FROM jsonb_each(r."paymentWriteback") AS e), ` +
+        `"paymentWritebackProblem" = false ` +
+        `WHERE r."internalOrderId" = ANY($1::text[]) AND r."paymentWritebackProblem" = true ` +
+        `RETURNING r."internalOrderId"`,
+      [internalOrderIds, new Date().toISOString()]
+    )) as unknown[];
+    return OrderRecordRepository.affectedRows(rows);
+  }
+
+  /**
+   * `repository.query` returns the RETURNING rows for a plain UPDATE on the
+   * postgres driver, but `[rows, count]` when TypeORM wraps it; accept both.
+   */
+  private static affectedRows(result: unknown[]): number {
+    if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') {
+      return result[1];
+    }
+    return result.length;
+  }
+
   async claimShippedNotification(internalOrderId: string): Promise<boolean> {
     const result = await this.repository
       .createQueryBuilder()
@@ -2621,14 +3555,19 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * `Repository.update()`'s partial-entity API cannot express a `COALESCE(...)`
    * right-hand side without an unsafe string-interpolated function value.
    * No-op (no throw, no rows affected) when the order row doesn't exist yet.
+   * Returns true only when this call wrote the instant (the first transition).
    */
-  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<void> {
-    await this.repository.query(
+  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
+    // `WHERE "cancelledAt" IS NULL` keeps first-write-wins and makes the affected
+    // count the answer to "did THIS call make the transition"; for a raw UPDATE
+    // the count is `result[1]` (rows.length is always 2 on this driver).
+    const result = (await this.repository.query(
       `UPDATE "order_records"
-       SET "cancelledAt" = COALESCE("cancelledAt", $1)
-       WHERE "internalOrderId" = $2`,
+       SET "cancelledAt" = $1
+       WHERE "internalOrderId" = $2 AND "cancelledAt" IS NULL`,
       [cancelledAt, internalOrderId]
-    );
+    )) as [unknown, number];
+    return result[1] > 0;
   }
 
   /**
@@ -2679,10 +3618,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     // and a read-then-write there would reintroduce exactly the race this
     // statement's caller-free guard exists to avoid. Only `$n` placeholders are
     // composed below — never a value — so the statement stays fully bound.
+    // $4/$5 (#3583): the connection and kind the block is about. Set for a
+    // batched order (its place in that connection's batch queue), null
+    // otherwise, and moved in the SAME statement so the queue can never name a
+    // connection the reason has already left.
     const params: Array<string | null> = [
       block?.reason ?? null,
       block?.unresolvedReason ?? null,
       block?.detail ?? null,
+      block?.connectionId ?? null,
+      block?.documentKind ?? null,
+      block?.params ? JSON.stringify(block.params) : null,
     ];
     let matchedRuleAssignment = '';
     let matchedRuleGuard = '';
@@ -2700,6 +3646,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
           SET "salesDocumentBlockReason" = $1,
               "salesDocumentUnresolvedReason" = $2,
               "salesDocumentBlockDetail" = $3,
+              "salesDocumentBlockConnectionId" = $4,
+              "salesDocumentBlockDocumentKind" = $5,
+              "salesDocumentBlockParams" = $6::jsonb,
               ${matchedRuleAssignment}
               "salesDocumentBlockedAt" = CASE
                 WHEN $1 IS NOT NULL AND "salesDocumentBlockReason" IS NULL THEN now()
@@ -2715,6 +3664,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
           AND ("salesDocumentBlockReason" IS DISTINCT FROM $1
             OR "salesDocumentUnresolvedReason" IS DISTINCT FROM $2
             OR "salesDocumentBlockDetail" IS DISTINCT FROM $3
+            OR "salesDocumentBlockConnectionId" IS DISTINCT FROM $4
+            OR "salesDocumentBlockDocumentKind" IS DISTINCT FROM $5
+            OR "salesDocumentBlockParams" IS DISTINCT FROM $6::jsonb
             ${matchedRuleGuard})`,
       params
     );
@@ -2999,6 +3951,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * first mark win and a replay affect zero rows, and both columns move in one
    * statement so the instant and the actor are never split across two callers.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean> {
+    const result = await this.repository.update({ internalOrderId }, { isGiftOrder });
+    return (result.affected ?? 0) > 0;
+  }
+
   async markBuyerNoteRead(
     internalOrderId: string,
     readAt: Date,
@@ -3012,6 +3969,328 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
   }
 
   /**
+   * The eligibility predicate shared by the trial run and the live sweep
+   * (#4289). Returns the SQL fragments and their parameters so the two cannot
+   * disagree about which orders a rule reaches.
+   */
+  private buildBuyerDataEligibility(scope: BuyerDataRetentionScope): {
+    hide: string;
+    erase: string;
+    eraseHides: string;
+    any: string;
+    where: string;
+    params: unknown[];
+  } {
+    const params: unknown[] = [];
+    const bind = (value: unknown, cast: string): string => {
+      params.push(value);
+      return `$${String(params.length)}::${cast}`;
+    };
+    const hideBound = scope.hideBefore !== null ? bind(scope.hideBefore, 'timestamptz') : null;
+    const eraseBound = scope.eraseBefore !== null ? bind(scope.eraseBefore, 'timestamptz') : null;
+    const hide =
+      hideBound !== null
+        ? `(rec."hiddenAt" IS NULL AND ${BUYER_DATA_AGE_SQL} < ${hideBound})`
+        : 'false';
+    const erase =
+      eraseBound !== null
+        ? `(rec."personalDataErasedAt" IS NULL AND ${BUYER_DATA_AGE_SQL} < ${eraseBound})`
+        : 'false';
+    const eraseHides =
+      scope.eraseHides && eraseBound !== null
+        ? `(rec."hiddenAt" IS NULL AND ${BUYER_DATA_AGE_SQL} < ${eraseBound})`
+        : 'false';
+    const any = `(${hide} OR ${erase} OR ${eraseHides})`;
+    const where =
+      scope.connectionId !== undefined
+        ? `rec."sourceConnectionId" = ${bind(scope.connectionId, 'uuid')} AND ${any}`
+        : any;
+    return { hide, erase, eraseHides, any, where, params };
+  }
+
+  async countBuyerDataRetentionCandidates(
+    scope: BuyerDataRetentionScope
+  ): Promise<BuyerDataRetentionCounts> {
+    const e = this.buildBuyerDataEligibility(scope);
+    const rows = (await this.repository.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE (${e.hide} OR ${e.eraseHides}) AND NOT ${BUYER_DATA_PROTECTED_SQL}) AS to_hide,
+         COUNT(*) FILTER (WHERE ${e.erase} AND NOT ${BUYER_DATA_PROTECTED_SQL}) AS to_erase,
+         COUNT(*) FILTER (WHERE ${e.erase} AND rec."hiddenAt" IS NOT NULL AND NOT ${BUYER_DATA_PROTECTED_SQL}) AS already_hidden_due_for_erase,
+         COUNT(*) FILTER (WHERE ${e.any} AND NOT ${BUYER_DATA_PROTECTED_SQL}) AS total,
+         COUNT(*) FILTER (WHERE ${BUYER_DATA_PROTECTED_SQL}) AS skipped,
+         COUNT(*) FILTER (WHERE ${BUYER_DATA_OPEN_RETURN_SQL}) AS skipped_open_return,
+         COUNT(*) FILTER (WHERE NOT ${BUYER_DATA_OPEN_RETURN_SQL} AND ${BUYER_DATA_HOLD_SQL}) AS skipped_hold,
+         COUNT(*) FILTER (WHERE NOT ${BUYER_DATA_OPEN_RETURN_SQL} AND NOT ${BUYER_DATA_HOLD_SQL}
+                          AND ${BUYER_DATA_INVOICE_PENDING_SQL}) AS skipped_invoice_pending
+       FROM "order_records" rec
+       WHERE ${e.where}`,
+      e.params
+    )) as {
+      to_hide: string;
+      to_erase: string;
+      already_hidden_due_for_erase: string;
+      total: string;
+      skipped: string;
+      skipped_open_return: string;
+      skipped_hold: string;
+      skipped_invoice_pending: string;
+    }[];
+    const row = rows[0];
+    return {
+      toHide: Number(row?.to_hide ?? 0),
+      toErase: Number(row?.to_erase ?? 0),
+      alreadyHiddenDueForErase: Number(row?.already_hidden_due_for_erase ?? 0),
+      total: Number(row?.total ?? 0),
+      skippedProtected: Number(row?.skipped ?? 0),
+      skippedByReason: {
+        openReturn: Number(row?.skipped_open_return ?? 0),
+        hold: Number(row?.skipped_hold ?? 0),
+        invoicePending: Number(row?.skipped_invoice_pending ?? 0),
+      },
+    };
+  }
+
+  /**
+   * Age histogram of the order book in 30-day buckets (#4289), sparse: the
+   * service densifies it. Ages are computed against the caller's `now` so a
+   * test is deterministic. One grouped scan; if it ever hurts on a very large
+   * book, an index on (sourceConnectionId, COALESCE("placedAt","createdAt"))
+   * would help - none is added here.
+   */
+  async getBuyerDataAgeHistogram(
+    now: Date,
+    connectionId?: string
+  ): Promise<BuyerDataAgeHistogramRows> {
+    const params: unknown[] = [now];
+    let scopeSql = '';
+    if (connectionId !== undefined) {
+      params.push(connectionId);
+      scopeSql = `WHERE rec."sourceConnectionId" = $2::uuid`;
+    }
+    const rows = (await this.repository.query(
+      `SELECT
+         LEAST(${String(BUYER_DATA_HISTOGRAM_CAP_MONTHS)},
+               GREATEST(0, FLOOR(EXTRACT(EPOCH FROM ($1::timestamptz - ${BUYER_DATA_AGE_SQL})) / 86400 / 30)))::int AS age_months,
+         COUNT(*) FILTER (WHERE rec."hiddenAt" IS NULL AND rec."personalDataErasedAt" IS NULL) AS visible,
+         COUNT(*) FILTER (WHERE rec."hiddenAt" IS NOT NULL AND rec."personalDataErasedAt" IS NULL) AS hidden,
+         COUNT(*) FILTER (WHERE rec."personalDataErasedAt" IS NOT NULL) AS erased,
+         COUNT(*) AS total,
+         MIN(${BUYER_DATA_AGE_SQL}) AS oldest
+       FROM "order_records" rec
+       ${scopeSql}
+       GROUP BY 1
+       ORDER BY 1`,
+      params
+    )) as {
+      age_months: number;
+      visible: string;
+      hidden: string;
+      erased: string;
+      total: string;
+      oldest: Date | string;
+    }[];
+    let totalOrders = 0;
+    let oldestPlacedAt: Date | null = null;
+    for (const row of rows) {
+      totalOrders += Number(row.total);
+      const oldest = new Date(row.oldest);
+      if (oldestPlacedAt === null || oldest < oldestPlacedAt) oldestPlacedAt = oldest;
+    }
+    return {
+      rows: rows.map((row) => ({
+        ageMonths: Number(row.age_months),
+        visible: Number(row.visible),
+        hidden: Number(row.hidden),
+        erased: Number(row.erased),
+      })),
+      totalOrders,
+      oldestPlacedAt,
+    };
+  }
+
+  async countVisibleOrdersForBuyerData(connectionId?: string): Promise<number> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where(OrderRecordRepository.hiddenScopePredicate(false));
+    if (connectionId !== undefined) {
+      qb.andWhere('rec.sourceConnectionId = :connectionId', { connectionId });
+    }
+    return qb.getCount();
+  }
+
+  async findBuyerDataRetentionSamples(
+    scope: BuyerDataRetentionScope,
+    limit: number
+  ): Promise<BuyerDataRetentionSample[]> {
+    const e = this.buildBuyerDataEligibility(scope);
+    e.params.push(limit);
+    const rows = (await this.repository.query(
+      `SELECT rec."internalOrderId" AS internal_order_id,
+              rec."orderSnapshot"->>'orderNumber' AS order_number,
+              ${BUYER_DATA_AGE_SQL} AS placed_at
+       FROM "order_records" rec
+       WHERE ${e.where} AND NOT ${BUYER_DATA_PROTECTED_SQL}
+       ORDER BY ${BUYER_DATA_AGE_SQL} DESC
+       LIMIT $${String(e.params.length)}`,
+      e.params
+    )) as { internal_order_id: string; order_number: string | null; placed_at: Date | string }[];
+    return rows.map((row) => ({
+      orderRef: row.order_number ?? row.internal_order_id,
+      placedAt: new Date(row.placed_at).toISOString(),
+      // Never read from the snapshot: a preview must carry no personal data.
+      maskedBuyer: buildBuyerPlaceholder(row.internal_order_id),
+    }));
+  }
+
+  async hideOrdersForBuyerDataRetention(
+    connectionId: string,
+    before: Date,
+    limit: number,
+    now: Date
+  ): Promise<number> {
+    const result = (await this.repository.query(
+      `UPDATE "order_records"
+       SET "hiddenAt" = $1
+       WHERE "internalOrderId" IN (
+         SELECT rec."internalOrderId" FROM "order_records" rec
+         WHERE rec."sourceConnectionId" = $2::uuid
+           AND rec."hiddenAt" IS NULL
+           AND ${BUYER_DATA_AGE_SQL} < $3::timestamptz
+           AND NOT ${BUYER_DATA_PROTECTED_SQL}
+         ORDER BY rec."internalOrderId"
+         LIMIT $4
+         FOR UPDATE SKIP LOCKED
+       )`,
+      [now, connectionId, before, limit]
+    )) as [unknown, number];
+    return result[1];
+  }
+
+  async findErasableOrdersForBuyerDataRetention(
+    connectionId: string,
+    before: Date,
+    limit: number
+  ): Promise<ErasableOrderRow[]> {
+    const rows = (await this.repository.query(
+      `SELECT rec."internalOrderId" AS internal_order_id,
+              rec."customerId" AS customer_id,
+              rec."orderSnapshot" AS order_snapshot
+       FROM "order_records" rec
+       WHERE rec."sourceConnectionId" = $1::uuid
+         AND rec."personalDataErasedAt" IS NULL
+         AND ${BUYER_DATA_AGE_SQL} < $2::timestamptz
+         AND NOT ${BUYER_DATA_PROTECTED_SQL}
+       ORDER BY rec."internalOrderId"
+       LIMIT $3`,
+      [connectionId, before, limit]
+    )) as { internal_order_id: string; customer_id: string | null; order_snapshot: unknown }[];
+    return rows.map((row) => ({
+      internalOrderId: row.internal_order_id,
+      customerId: row.customer_id,
+      orderSnapshot:
+        typeof row.order_snapshot === 'object' && row.order_snapshot !== null
+          ? (row.order_snapshot as Record<string, unknown>)
+          : {},
+    }));
+  }
+
+  async erasePersonalDataForRetention(
+    erasures: readonly PersonalDataErasure[],
+    now: Date
+  ): Promise<PersonalDataErasureResult> {
+    const customerIds = new Set<string>();
+    let erased = 0;
+    for (const erasure of erasures) {
+      // `orderEdits.address` is an operator-typed buyer address and goes with
+      // the rest; so does the recipient on `buyer_email_deliveries` and
+      // `document_email_deliveries` (nulled in the same transaction, same order id).
+      // The guard on `personalDataErasedAt` makes a replay a no-op; the protected
+      // re-check closes the window between the page read and this write, in which
+      // an operator may have placed a hold.
+      //
+      // One transaction per order: the order row and its delivery-log rows erase
+      // all-or-nothing. Were the order UPDATE to commit and a recipient UPDATE then
+      // fail, the next pass would skip the order (`personalDataErasedAt` is set) and
+      // the address would stay in the delivery log for good.
+      const returned = await this.dataSource.transaction(
+        async (manager: EntityManager): Promise<{ customer_id: string | null }[]> => {
+          const rows: unknown = await manager.query(
+            `UPDATE "order_records" rec
+             SET "orderSnapshot" = $2::jsonb,
+                 "orderEdits" = CASE WHEN rec."orderEdits" IS NULL THEN NULL
+                                     ELSE rec."orderEdits" - 'address' END,
+                 "buyerNote" = NULL,
+                 "hasBuyerNote" = false,
+                 "buyerTaxId" = NULL,
+                 "searchText" = $3,
+                 "personalDataErasedAt" = $4,
+                 "hiddenAt" = CASE WHEN $5::boolean THEN COALESCE(rec."hiddenAt", $4) ELSE rec."hiddenAt" END
+             WHERE rec."internalOrderId" = $1
+               AND rec."personalDataErasedAt" IS NULL
+               AND NOT ${BUYER_DATA_PROTECTED_SQL}
+             RETURNING rec."customerId" AS customer_id`,
+            [
+              erasure.internalOrderId,
+              JSON.stringify(erasure.orderSnapshot),
+              erasure.searchText,
+              now,
+              erasure.hide,
+            ]
+          );
+          // TypeORM returns `[rows, count]` for UPDATE ... RETURNING on some
+          // driver versions and the bare row array on others.
+          const tuple = rows as [{ customer_id: string | null }[], number] | undefined;
+          const updated = (Array.isArray(tuple?.[0]) ? tuple?.[0] : rows) as {
+            customer_id: string | null;
+          }[];
+          if (updated.length > 0) {
+            // The buyer's address is also kept in clear text on the delivery logs
+            // (nullable columns), keyed by the same order id. Only for rows this
+            // statement actually erased, so a protected order keeps its history.
+            await manager.query(
+              `UPDATE "buyer_email_deliveries" SET "recipient" = NULL
+               WHERE "internalOrderId" = $1 AND "recipient" IS NOT NULL`,
+              [erasure.internalOrderId]
+            );
+            await manager.query(
+              `UPDATE "document_email_deliveries" SET "recipient" = NULL
+               WHERE "internalOrderId" = $1 AND "recipient" IS NOT NULL`,
+              [erasure.internalOrderId]
+            );
+          }
+          return updated;
+        }
+      );
+      erased += returned.length;
+      for (const row of returned) {
+        if (row.customer_id !== null) {
+          customerIds.add(row.customer_id);
+        }
+      }
+    }
+    return { erased, customerIds: [...customerIds] };
+  }
+
+  async findCustomerIdsWithoutPersonalDataOrders(
+    customerIds: readonly string[]
+  ): Promise<string[]> {
+    if (customerIds.length === 0) {
+      return [];
+    }
+    const rows = (await this.repository.query(
+      `SELECT c.id AS customer_id
+       FROM unnest($1::text[]) AS c(id)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM "order_records" rec
+         WHERE rec."customerId" = c.id AND rec."personalDataErasedAt" IS NULL
+       )`,
+      [customerIds]
+    )) as { customer_id: string }[];
+    return rows.map((row) => row.customer_id);
+  }
+
+  /**
    * Count the OTHER orders a customer placed before `before` (#3538, D7). Feeds
    * the derived `buyerOrderCount`; excludes the order being ingested so a
    * re-ingestion yields the same number.
@@ -3021,21 +4300,23 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     excludeInternalOrderId: string,
     before: Date
   ): Promise<number> {
-    return this.repository
-      .createQueryBuilder('rec')
-      .where('rec.customerId = :customerId', { customerId })
-      .andWhere('rec.internalOrderId != :excludeInternalOrderId', { excludeInternalOrderId })
-      // N-31: a cancelled order is not an earlier purchase; equal instants
-      // tie-break on the internal id so exactly one of two same-instant orders
-      // counts the other.
-      .andWhere('rec."cancelledAt" IS NULL')
-      .andWhere(
-        `(COALESCE(rec."placedAt", rec."createdAt") < :before
+    return (
+      this.repository
+        .createQueryBuilder('rec')
+        .where('rec.customerId = :customerId', { customerId })
+        .andWhere('rec.internalOrderId != :excludeInternalOrderId', { excludeInternalOrderId })
+        // N-31: a cancelled order is not an earlier purchase; equal instants
+        // tie-break on the internal id so exactly one of two same-instant orders
+        // counts the other.
+        .andWhere('rec."cancelledAt" IS NULL')
+        .andWhere(
+          `(COALESCE(rec."placedAt", rec."createdAt") < :before
           OR (COALESCE(rec."placedAt", rec."createdAt") = :before
               AND rec."internalOrderId" < :excludeInternalOrderId))`,
-        { before, excludeInternalOrderId }
-      )
-      .getCount();
+          { before, excludeInternalOrderId }
+        )
+        .getCount()
+    );
   }
 
   /**
@@ -3051,6 +4332,57 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       { packedAt: null, packedByUserId: null, updatedAt: new Date() }
     );
     return (result.affected ?? 0) > 0;
+  }
+
+  /**
+   * Freeze the order's bundle expansion (#3607). THE sole writer of
+   * `lineExpansion`; written once, at ingestion, before reservation. The
+   * `IS NULL` guard is the single-writer-once rule: a re-poll, a retry or a
+   * later definition edit changes nothing, and the stored value is returned.
+   */
+  async freezeLineExpansion(
+    internalOrderId: string,
+    expansion: LineExpansion
+  ): Promise<LineExpansion> {
+    const rows = (await this.repository.query(
+      `UPDATE "order_records" SET "lineExpansion" = $2::jsonb
+        WHERE "internalOrderId" = $1 AND "lineExpansion" IS NULL
+        RETURNING "lineExpansion"`,
+      [internalOrderId, JSON.stringify(expansion)]
+    )) as unknown[];
+    const updated = Array.isArray(rows[0]) ? (rows[0] as Record<string, unknown>[]) : rows;
+    if (updated.length > 0) {
+      return expansion;
+    }
+    const existing = (await this.repository.query(
+      `SELECT "lineExpansion" FROM "order_records" WHERE "internalOrderId" = $1`,
+      [internalOrderId]
+    )) as { lineExpansion: unknown }[];
+    return readLineExpansion(existing[0]?.lineExpansion) ?? expansion;
+  }
+
+  /**
+   * Open orders per frozen version of one bundle (#3624). Reads the frozen
+   * `lineExpansion` only - never the live definition - because the question is
+   * "which composition does this order ship with".
+   */
+  async countOpenOrdersByBundleVersion(
+    bundleVariantId: string
+  ): Promise<{ version: number; count: number }[]> {
+    const rows = (await this.repository.query(
+      `SELECT (def->>'version')::int AS version, COUNT(DISTINCT rec."internalOrderId")::int AS count
+         FROM "order_records" rec,
+              jsonb_array_elements(COALESCE(rec."lineExpansion"->'definitions', '[]'::jsonb)) AS def
+        WHERE rec."lineExpansion" @> jsonb_build_object(
+                'definitions', jsonb_build_array(jsonb_build_object('variantId', $1::text)))
+          AND def->>'variantId' = $1
+          AND rec."cancelledAt" IS NULL
+          AND (rec."fulfillmentState" IS NULL OR rec."fulfillmentState" = 'not-shipped')
+        GROUP BY (def->>'version')::int
+        ORDER BY version`,
+      [bundleVariantId]
+    )) as { version: number; count: number }[];
+    return rows.map((row) => ({ version: Number(row.version), count: Number(row.count) }));
   }
 
   /**
@@ -3098,14 +4430,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
              || jsonb_build_object('rev', COALESCE(("orderEdits"->>'rev')::int, 0) + 1)
              || CASE WHEN $2::jsonb IS NULL THEN '{}'::jsonb
                      ELSE jsonb_build_object(
-                       'lines', COALESCE("orderEdits"->'lines', '{}'::jsonb) || $2::jsonb) END,
+                       'lines', COALESCE("orderEdits"->'lines', '{}'::jsonb) || $2::jsonb) END
+             || CASE WHEN $9::jsonb IS NULL THEN '{}'::jsonb
+                     ELSE jsonb_build_object(
+                       'addedLines', $9::jsonb || COALESCE("orderEdits"->'addedLines', '{}'::jsonb)) END,
            "shippingAddressHash" = COALESCE($3::text, "shippingAddressHash"),
            "searchText" = COALESCE($4::text, "searchText"),
            "shippingCountry" = CASE WHEN $7::boolean THEN $8::text ELSE "shippingCountry" END,
            "updatedAt" = now()
        WHERE "internalOrderId" = $5
          AND "recordStatus" = 'ready'
-         AND COALESCE(("orderEdits"->>'rev')::int, 0) = $6
+         AND ($6::int IS NULL OR COALESCE(("orderEdits"->>'rev')::int, 0) = $6)
        RETURNING "internalOrderId"`,
       [
         JSON.stringify(sections),
@@ -3119,6 +4454,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
         // country is a real answer: the new address names none).
         input.address !== undefined,
         input.address === undefined ? null : normaliseCountryColumn(input.address.shipping.country),
+        input.addedLines === undefined ? null : JSON.stringify(input.addedLines),
       ]
     )) as unknown;
 
@@ -3132,7 +4468,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
           ? rows.length
           : 0;
     if (affected === 0) return null;
-    const entity = await this.repository.findOne({ where: { internalOrderId: input.internalOrderId } });
+    const entity = await this.repository.findOne({
+      where: { internalOrderId: input.internalOrderId },
+    });
     return entity === null ? null : this.toDomain(entity);
   }
 
@@ -3296,7 +4634,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
 
     return rows
       .map((row) => row as { currency?: unknown; count?: unknown })
-      .filter((row): row is { currency: string; count: unknown } => typeof row.currency === 'string')
+      .filter(
+        (row): row is { currency: string; count: unknown } => typeof row.currency === 'string'
+      )
       .map((row) => ({
         reportingCurrency: row.currency,
         count: Number(row.count ?? 0),
@@ -3514,7 +4854,21 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     });
     // Serialized explicitly rather than relying on the driver's object
     // handling, so the jsonb column receives a document in every case.
-    add('orderSnapshot', JSON.stringify(entity.orderSnapshot ?? {}), { cast: '::jsonb' });
+    // #4289: once the buyer's personal data was erased, a re-ingestion must not
+    // restore the source's copy. The incoming snapshot is kept for everything
+    // that is not personal data (items, totals, status), and the three personal
+    // keys are taken from the STORED, already-erased snapshot instead.
+    // `jsonb_strip_nulls` drops a key the stored snapshot never had, so an order
+    // with no billing address does not gain a phantom null one.
+    add('orderSnapshot', JSON.stringify(entity.orderSnapshot ?? {}), {
+      cast: '::jsonb',
+      update: `"orderSnapshot" = CASE WHEN ${BUYER_DATA_GONE_SQL}
+           THEN (EXCLUDED."orderSnapshot" - 'customerEmail' - 'shippingAddress' - 'billingAddress')
+             || jsonb_strip_nulls(jsonb_build_object(
+                  'shippingAddress', "order_records"."orderSnapshot"->'shippingAddress',
+                  'billingAddress', "order_records"."orderSnapshot"->'billingAddress'))
+           ELSE EXCLUDED."orderSnapshot" END`,
+    });
     // #3507 G03-1 — derived from the snapshot written one line up, so it
     // belongs to the SHARED half: both paths rewrite the snapshot, so both
     // must rewrite the text, or `ON CONFLICT` keeps the previous buyer's
@@ -3526,7 +4880,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     // original - so the stored value is kept. Evaluated by the database against
     // the committed row, so it cannot race the edit's own write.
     add('searchText', entity.searchText ?? '', {
+      // #4289: an erased order keeps its erased (name-free) search text.
       update: `"searchText" = CASE WHEN "order_records"."orderEdits" ? 'address'
+             OR ${BUYER_DATA_GONE_SQL}
            THEN "order_records"."searchText" ELSE EXCLUDED."searchText" END`,
     });
     add('recordStatus', entity.recordStatus);
@@ -3550,7 +4906,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // scalars do — `persistIncomingSnapshot` has no resolved billing address
       // to read a tax id off, and writing it there would NULL a value a
       // previous ready-path write settled.
-      add('buyerTaxId', entity.buyerTaxId ?? null);
+      add('buyerTaxId', entity.buyerTaxId ?? null, {
+        // #4289: erased personal data stays erased.
+        update: `"buyerTaxId" = CASE WHEN ${BUYER_DATA_GONE_SQL}
+           THEN "order_records"."buyerTaxId" ELSE EXCLUDED."buyerTaxId" END`,
+      });
       // #2395, added here for exactly the reason `buyerTaxId` is: this
       // statement enumerates its own columns, so a column the caller stamps on
       // the entity but never adds here is simply not written. Ready-path only -
@@ -3569,6 +4929,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // Ready-path only, so an `awaiting_mapping` re-ingestion cannot null a
       // value a previous ready-path write settled.
       add('paymentMethod', entity.paymentMethod ?? null);
+      // #4437, ready-path only for the same reason as `paymentMethod`.
+      add('buyerWantsInvoice', entity.buyerWantsInvoice ?? null);
       // #3538, ready-path only for the same reason as `paymentMethod`. The text
       // is already PII-gated by the caller (null under hash-only mode) while
       // `hasBuyerNote` is always written. `buyerNoteReadAt` /
@@ -3582,10 +4944,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       const incomingNoteUnknown = `(EXCLUDED."buyerNote" IS NULL AND EXCLUDED."hasBuyerNote" = false)`;
       add('buyerNote', entity.buyerNote ?? null, {
         update: `"buyerNote" = CASE WHEN ${incomingNoteUnknown}
+             OR ${BUYER_DATA_GONE_SQL}
            THEN "order_records"."buyerNote" ELSE EXCLUDED."buyerNote" END`,
       });
       add('hasBuyerNote', entity.hasBuyerNote ?? false, {
         update: `"hasBuyerNote" = CASE WHEN ${incomingNoteUnknown}
+             OR ${BUYER_DATA_GONE_SQL}
            THEN "order_records"."hasBuyerNote" ELSE EXCLUDED."hasBuyerNote" END`,
       });
       // N-22: a DIFFERENT note text is a note the operator has not read. The
@@ -3657,11 +5021,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * ORM entity is covered on the day it is added.
    *
    * Two standing assumptions, both asserted by the repository's unit spec: the
- * statement quotes PROPERTY names, so this match is sound only while no column
- * renames its database name; and the write set is the statement's own, so the
- * two can never disagree about which columns were written.
- *
- * The empty default is `null` for every column except the two `jsonb`
+   * statement quotes PROPERTY names, so this match is sound only while no column
+   * renames its database name; and the write set is the statement's own, so the
+   * two can never disagree about which columns were written.
+   *
+   * The empty default is `null` for every column except the two `jsonb`
    * array columns whose DB default is `'[]'` (mapped in
    * {@link EMPTY_COLUMN_DEFAULTS}); a future NOT NULL column with a scalar
    * DB default would surface loudly at the domain mapping rather than
@@ -3681,7 +5045,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       // is read back from the same statement's RETURNING, so it is atomic with
       // the upsert - which is what lets `persistOrder` hand ingestion the overlay
       // that applied to THIS write rather than one read a moment earlier.
-      if (property === 'orderEdits') {
+      if (property === 'orderEdits' || property === 'lineExpansion') {
         continue;
       }
       entity[property] = EMPTY_COLUMN_DEFAULTS[property]?.() ?? null;
@@ -3737,6 +5101,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     // `awaiting_mapping` re-ingestion, which would write `null` over a value a
     // previous ready-path ingestion had settled.
     entity.paymentMethod = orderRecord.paymentMethod;
+    // #4437 - same single-writer reason as `paymentMethod`.
+    entity.buyerWantsInvoice = orderRecord.buyerWantsInvoice;
     // #3538 - the buyer-note columns and the derived country / order-count
     // scalars, stamped here and not in the shared `toOrm` for the same reason.
     entity.buyerNote = orderRecord.buyerNote;
@@ -3806,6 +5172,15 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       externalOrderId: status.externalOrderId,
       externalOrderNumber: status.externalOrderNumber,
       error: status.error,
+      deliveryFingerprint: status.deliveryFingerprint,
+      deliveryUpdate: status.deliveryUpdate
+        ? {
+            outcome: status.deliveryUpdate.outcome,
+            reason: status.deliveryUpdate.reason,
+            detail: status.deliveryUpdate.detail,
+            at: status.deliveryUpdate.at.toISOString(),
+          }
+        : undefined,
     };
 
     const newAttemptRow: SyncAttemptJson = {
@@ -3886,6 +5261,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       externalOrderId: s.externalOrderId,
       externalOrderNumber: s.externalOrderNumber,
       error: s.error,
+      deliveryFingerprint: s.deliveryFingerprint,
+      deliveryUpdate: toDeliveryUpdateReport(s.deliveryUpdate),
     }));
 
     const syncAttempts: SyncAttempt[] = (entity.syncAttempts ?? []).map((a) => ({
@@ -4007,7 +5384,18 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
       entity.buyerOrderCount ?? null,
       entity.buyerNoteChangedAt ?? null,
       orderEdits === null ? null : entity.orderSnapshot,
-      orderEdits
+      orderEdits,
+      entity.recordStatus === 'ready' ? readLineExpansion(entity.lineExpansion) : null,
+      // #3963 - coerced at the mapping boundary: an entry this build does not
+      // recognise is absent, never present-and-unrenderable.
+      readPaymentWriteback(entity.paymentWriteback),
+      readSalesDocumentBlockParams(entity.salesDocumentBlockParams),
+      entity.hiddenAt ?? null,
+      entity.personalDataErasedAt ?? null,
+      entity.buyerDataRedactedAt ?? null,
+      readShippingNotice(entity.shippingNotice),
+      entity.isGiftOrder ?? false,
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
     );
   }
 
@@ -4173,10 +5561,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
    * Convert a derived {@link OrderLineItemDraft} to its ORM entity for
    * insertion. `id`/`createdAt` are left for TypeORM to generate.
    */
-  private lineItemToOrm(
-    orderRecordId: string,
-    item: OrderLineItemDraft
-  ): OrderLineItemOrmEntity {
+  private lineItemToOrm(orderRecordId: string, item: OrderLineItemDraft): OrderLineItemOrmEntity {
     const entity = new OrderLineItemOrmEntity();
     entity.orderRecordId = orderRecordId;
     entity.lineNumber = item.lineNumber;
@@ -4198,4 +5583,27 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort {
     entity.unitCostCurrency = item.cost.unitCostCurrency;
     return entity;
   }
+}
+
+/**
+ * Coerce a persisted delivery-relay report (#4195). An unrecognised outcome
+ * reads as absent rather than being surfaced as something this build cannot
+ * describe, and a malformed instant is dropped with it.
+ */
+function toDeliveryUpdateReport(
+  json: OrderSyncStatusJson['deliveryUpdate']
+): OrderDeliveryUpdateReport | undefined {
+  if (!json || !isOrderDeliveryUpdateOutcome(json.outcome)) {
+    return undefined;
+  }
+  const at = new Date(json.at);
+  if (Number.isNaN(at.getTime())) {
+    return undefined;
+  }
+  return {
+    outcome: json.outcome,
+    ...(isOrderDeliveryRefusalReason(json.reason) ? { reason: json.reason } : {}),
+    ...(json.detail ? { detail: json.detail } : {}),
+    at,
+  };
 }

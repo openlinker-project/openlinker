@@ -1,0 +1,1126 @@
+/* ── Load sequence: scope bar, instrument, then the rail panels one after another ── */
+.retention-scope {
+  animation: retention-rise 360ms var(--ease-spring) both;
+}
+.retention-studio__instrument {
+  animation: retention-rise 360ms var(--ease-spring) 60ms both;
+}
+.retention-studio--full .retention-studio__rail-head {
+  animation: retention-slide-in 360ms var(--ease-spring) 240ms both;
+}
+.retention-studio--full .retention-studio__rail-plan {
+  animation: retention-slide-in 360ms var(--ease-spring) 300ms both;
+}
+.retention-studio--full .retention-studio__rail-detail,
+.retention-studio--full .retention-studio__rail-card {
+  animation: retention-slide-in 360ms var(--ease-spring) 360ms both;
+}
+
+/* ── Layout ── */
+.retention-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0;
+}
+.retention-studio__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+/* Below 1100px the rail dissolves: its pieces become siblings of the workbench, with
+   the master switch first, so it is never left at the bottom of the page. */
+.retention-studio--full .retention-studio__side {
+  display: contents;
+}
+.retention-studio--full .retention-studio__rail-head {
+  order: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+.retention-studio--full .retention-studio__main {
+  order: 1;
+}
+.retention-studio--full .retention-studio__rail-top {
+  display: contents;
+}
+.retention-studio--full .retention-studio__rail-plan,
+.retention-studio--full .retention-studio__rail-detail {
+  order: 2;
+}
+.retention-studio--full .retention-studio__rail-card {
+  order: 3;
+}
+.retention-studio--full .retention-studio__summary {
+  order: 4;
+}
+
+@media (min-width: 1100px) {
+  .retention-studio--full {
+    grid-template-columns: minmax(0, 1fr) var(--rs-rail);
+    align-items: start;
+  }
+  .retention-studio--full .retention-studio__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  /* The consequences stay in view while the workbench scrolls; if the rail is taller
+     than the screen it scrolls on its own. */
+  .retention-studio--full .retention-studio__side {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--rs-top);
+    max-height: calc(100vh - var(--rs-top) - var(--rs-bar) - var(--space-2));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-surface);
+    /* A shadow appears at the edge only where there is more to scroll to. */
+    background:
+      linear-gradient(transparent, var(--bg-surface) 70%) center bottom / 100% 2rem local no-repeat,
+      radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.14), transparent) center bottom /
+        100% 0.5rem scroll no-repeat,
+      var(--bg-surface);
+  }
+  /* The switch and the plan stay put at the top of the rail; the example scrolls under them. */
+  .retention-studio--full .retention-studio__rail-top {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .retention-studio--full .retention-studio__rail-head {
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: var(--bg-surface);
+  }
+  .retention-studio--full .retention-studio__summary {
+    display: none;
+  }
+}
+
+/* The rail is one flat panel: its sections lose their own frames and are divided by hairlines. */
+.retention-studio__side .plan-panel,
+.retention-studio__side .record-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.retention-studio__side .retention-studio__rail-plan .plan-panel {
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.retention-studio__side .plan-panel--detail {
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.retention-studio__side .retention-studio__rail-card {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ── Instrument: the strip and its control deck are one surface ── */
+.retention-studio__instrument {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.retention-studio__deck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+  background: color-mix(in oklab, var(--bg-muted) 45%, var(--bg-surface));
+}
+.retention-studio__inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+.retention-studio--ghost .retention-studio__inputs,
+.retention-studio--ghost .retention-studio__mode {
+  opacity: 0.7;
+}
+.retention-studio__mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.retention-studio--compact {
+  gap: var(--space-4);
+}
+.retention-studio--compact .retention-studio__main {
+  gap: var(--space-4);
+}
+
+.period-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.period-field__label {
+  font-size: var(--rs-fs-body);
+  font-weight: 600;
+}
+.period-field__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+  line-height: 1.45;
+}
+.period-field__error {
+  color: var(--status-error-fg);
+  font-size: var(--rs-fs-cap);
+}
+/* One calm line, attached to the field it is about. */
+.period-field__footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-cap);
+  line-height: 1.45;
+}
+.period-field__footnote-icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 1px;
+  color: var(--status-error-fg);
+}
+.period-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.period-input .control {
+  width: auto;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.period-input input.control {
+  width: 5.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.period-input__never {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--rs-fs-body);
+}
+.period-input__never input {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ── Age strip ── */
+.age-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  min-width: 0;
+}
+.age-strip--ghost .age-strip__canvas {
+  opacity: 0.6;
+}
+/* The three fates as a legend that is also the readout: swatch, name, count. */
+.age-strip__zones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.age-strip__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.age-strip__zone:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.age-strip__zone-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-cap);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.age-strip__zone-label small {
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+  font-weight: 400;
+}
+.age-strip__swatch {
+  align-self: center;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-inner);
+  background: var(--rs-keep);
+}
+.age-strip__zone--hidden .age-strip__swatch {
+  background-color: var(--rs-hide);
+  background-image: repeating-linear-gradient(135deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.age-strip__zone--erased .age-strip__swatch {
+  background-color: var(--rs-erase);
+  background-image: repeating-linear-gradient(45deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.age-strip__zone strong {
+  font-size: var(--rs-fs-title);
+  line-height: 1.15;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.age-strip__already {
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+  font-weight: 500;
+}
+.age-strip__stat--busy {
+  color: var(--text-secondary);
+}
+.age-strip__skeleton,
+.plan-panel__skeleton {
+  display: inline-block;
+  width: 3.5rem;
+  height: 1.25rem;
+  border-radius: var(--radius-inner);
+  background: var(--bg-strong);
+  animation: retention-pulse 1.2s ease-in-out infinite;
+}
+@keyframes retention-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.age-strip__canvas {
+  position: relative;
+  padding: 3rem 0 3.75rem;
+}
+.age-strip__track {
+  position: relative;
+  height: 11rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+.age-strip__plot {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.age-strip__bars {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+}
+.age-strip__col {
+  transform-origin: bottom center;
+  animation: retention-bar-rise 360ms var(--ease-spring) both;
+  animation-delay: calc(var(--i, 0) * 1ms);
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+.age-strip__bar {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  background: var(--rs-keep);
+  transform-origin: bottom center;
+  transition: height 420ms var(--ease-spring);
+}
+.age-strip__bar--wave {
+  animation: retention-press 360ms var(--ease-spring) both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+.age-strip__bar--hidden {
+  background-color: var(--rs-hide);
+  background-image: repeating-linear-gradient(135deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.age-strip__bar--erased {
+  background-color: var(--rs-erase);
+  background-image: repeating-linear-gradient(45deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.age-strip__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+}
+.age-strip__band--hidden {
+  background: color-mix(in oklab, var(--rs-hide) 14%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--rs-hide-line),
+    -8px 0 18px -6px var(--rs-hide-line);
+}
+.age-strip__band--erased {
+  background: color-mix(in oklab, var(--rs-erase) 14%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--rs-erase-line),
+    -8px 0 18px -6px var(--rs-erase-line);
+}
+.age-strip__tick {
+  position: absolute;
+  bottom: -4px;
+  z-index: 2;
+  width: 1px;
+  height: 7px;
+  background: var(--text-muted);
+}
+.age-strip__today {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: 2px;
+  background: var(--text-secondary);
+}
+/* The example order's age: a neutral ink marker, distinct from the two cut handles. Clicking
+   the plot sets it; it glides to the new position. */
+.age-strip__track--pickable {
+  cursor: pointer;
+}
+.age-strip__example {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 0;
+  pointer-events: none;
+  transition: left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.age-strip__example-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -0.5px;
+  width: 1px;
+  background: var(--text-primary);
+  opacity: 0.75;
+}
+.age-strip__example-flag {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2) 1px var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.age-strip__example--flip .age-strip__example-flag {
+  right: var(--space-1);
+  left: auto;
+}
+.age-strip__example-diamond {
+  width: 0.375rem;
+  height: 0.375rem;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.age-strip__never {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px dashed var(--border-strong);
+  background-image: repeating-linear-gradient(135deg, var(--border-subtle) 0 1px, transparent 1px 6px);
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+  text-align: center;
+}
+.age-strip__never span {
+  white-space: nowrap;
+  padding: 0 var(--space-1);
+  background: var(--bg-surface);
+}
+.age-strip__axis {
+  position: relative;
+  height: 1.25rem;
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-cap);
+  font-variant-numeric: tabular-nums;
+}
+.age-strip__axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.age-strip__axis span:first-child {
+  transform: none;
+}
+.age-strip__axis-end {
+  transform: translateX(-100%) !important;
+}
+.age-strip__handle {
+  transition: left 110ms var(--ease-spring);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 0;
+}
+.age-strip__handle--erase {
+  bottom: -1.75rem;
+}
+.age-strip__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--rs-hide-line);
+}
+.age-strip__handle--erase .age-strip__line {
+  background: var(--rs-erase-line);
+}
+/* The flag is neutral; only its edge says which cut it is. The accent is reserved
+   for the one being held. */
+.age-strip__flag {
+  position: absolute;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rs-hide-line);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--rs-fs-cap);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: grab;
+  transform: translateX(-1rem);
+  touch-action: none;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.age-strip__handle--hide .age-strip__flag {
+  bottom: 100%;
+  margin-bottom: var(--space-1);
+}
+.age-strip__handle--erase .age-strip__flag {
+  top: 100%;
+  margin-top: var(--space-1);
+  border-color: var(--rs-erase-line);
+}
+.age-strip__handle--flip .age-strip__flag {
+  left: auto;
+  right: 0;
+  transform: translateX(1rem);
+}
+.age-strip__flag:active,
+.age-strip__handle--dragging .age-strip__flag {
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+.age-strip__handle--dragging .age-strip__flag {
+  cursor: grabbing;
+  border-color: var(--accent-primary);
+  box-shadow:
+    0 0 0 4px var(--accent-ring),
+    var(--shadow-md);
+  transform: translateX(-1rem) scale(1.12);
+  animation: retention-ring 360ms var(--ease-spring) both;
+}
+.age-strip__handle--flip.age-strip__handle--dragging .age-strip__flag {
+  transform: translateX(1rem) scale(1.12);
+}
+.age-strip__flag:focus-visible {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-focus);
+}
+.age-strip__flag[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.7;
+}
+.age-strip__lock {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--status-error-fg);
+}
+.age-strip__steppers {
+  display: none;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+.age-strip__stepper {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem 5rem 2.75rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--rs-fs-body);
+}
+.age-strip__stepper button {
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+.age-strip__stepper output {
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.age-strip__note {
+  margin: 0;
+  color: var(--status-warning-fg);
+  font-size: var(--rs-fs-cap);
+}
+.age-strip__message,
+.age-strip__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 11rem;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background-image: repeating-linear-gradient(135deg, var(--bg-muted) 0 1px, transparent 1px 8px);
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-body);
+  text-align: center;
+}
+.age-strip__message--error {
+  border-color: var(--status-error-border);
+  color: var(--status-error-fg);
+}
+.age-strip__table summary {
+  cursor: pointer;
+  color: var(--text-link);
+  font-size: var(--rs-fs-cap);
+}
+.age-strip__table table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  font-size: var(--rs-fs-cap);
+  font-variant-numeric: tabular-nums;
+}
+.age-strip__table th,
+.age-strip__table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+/* ── Record card ── */
+/* Three durations only: 120ms (micro), 220ms (standard), 360ms (emphasis); one entrance
+   curve (--ease-spring). Movement is transform / opacity; nothing here animates layout. */
+.record-card {
+  --rs-dur-micro: 120ms;
+  --rs-dur: 220ms;
+  --rs-dur-emph: 360ms;
+  --rc-pad: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--rc-pad);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+.record-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.record-card__head h4,
+.plan-panel__head h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-cap);
+  font-weight: 600;
+}
+.record-card__sample-tag {
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+}
+.record-card .segmented-control {
+  display: flex;
+  align-self: stretch;
+}
+.record-card .segmented-control__option {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-1);
+  font-size: var(--rs-fs-cap);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.record-card__icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* Status: a compact badge sized to its text; the previous one fades out under the new. */
+.record-card__pillbox {
+  position: relative;
+  align-self: flex-start;
+  display: grid;
+  justify-items: start;
+}
+.record-card__pill {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  margin: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--status-success) 12%, var(--bg-surface));
+  color: var(--status-success-fg);
+  font-size: var(--rs-fs-cap);
+  font-weight: 600;
+  line-height: 1.4;
+  animation: retention-soft var(--rs-dur-micro) var(--ease-spring) both;
+}
+.record-card__pill--out {
+  animation: retention-fade-out var(--rs-dur-micro) var(--ease-spring) both;
+  pointer-events: none;
+}
+.record-card__pill--hidden {
+  background: var(--rs-hide-soft);
+  color: var(--status-warning-fg);
+}
+.record-card__pill--visible-erased,
+.record-card__pill--hidden-erased {
+  background: var(--rs-erase-soft);
+  color: var(--status-error-fg);
+}
+
+/* Rows: label left (fixed), value right; the old value is a small struck line under it. */
+.record-card__rows {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+.record-card__row {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: start;
+  min-height: 2.25rem;
+  padding: 6px var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: inset 2px 0 0 transparent;
+  transition: background-color var(--rs-dur) var(--ease-spring);
+}
+.record-card__row.is-changed {
+  background: color-mix(in oklab, var(--status-error) 4%, transparent);
+  box-shadow: inset 2px 0 0 var(--rs-erase-line);
+}
+.record-card--hidden .record-card__row.is-changed {
+  background: color-mix(in oklab, var(--status-warning) 5%, transparent);
+  box-shadow: inset 2px 0 0 var(--rs-hide-line);
+}
+.record-card__label {
+  padding-top: 2px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--rs-fs-cap);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-card__values {
+  display: grid;
+  min-width: 0;
+}
+.record-card__values--kept {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.record-card__new {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--rs-fs-body);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-card__old {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The strike is drawn left to right across the old value. */
+.record-card__old::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  height: 1px;
+  background: var(--text-muted);
+  transform-origin: left center;
+  animation: retention-strike 180ms var(--ease-spring) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.record-card__new--redacted {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  animation: retention-soft var(--rs-dur-micro) linear both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.record-card__stays {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: 11px;
+  animation: retention-soft var(--rs-dur-micro) linear both;
+}
+
+/* While a strip handle is dragged the rows and the badge keep their last values behind a
+   skeleton (same boxes, so nothing jumps) and settle in, row by row, once it is let go. */
+.record-card__rows[data-loading='true'] .record-card__values {
+  position: relative;
+}
+.record-card__rows[data-loading='true'] .record-card__values > *,
+.record-card__pillbox[data-loading='true'] .record-card__pill {
+  visibility: hidden;
+}
+.record-card__rows[data-loading='true'] .record-card__values::after,
+.record-card__pillbox[data-loading='true']::after {
+  content: '';
+  border-radius: var(--radius-control);
+  background-color: var(--bg-surface-muted);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 0%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: data-table-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.record-card__rows[data-loading='true'] .record-card__values::after {
+  position: absolute;
+  inset: 3px 18% auto 0;
+  height: 1rem;
+}
+.record-card__pillbox[data-loading='true']::after {
+  grid-area: 1 / 1;
+  width: 11rem;
+  height: 1.375rem;
+  border-radius: var(--radius-pill);
+}
+@keyframes record-card-settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.record-card__rows--reveal .record-card__row {
+  animation: record-card-settle 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--r, 0) * 30ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-card__rows[data-loading='true'] .record-card__values::after,
+  .record-card__pillbox[data-loading='true']::after {
+    animation: none;
+    background-image: none;
+  }
+  .record-card__rows--reveal .record-card__row {
+    animation: retention-soft 120ms linear both;
+    animation-delay: 0ms;
+  }
+  .age-strip__example {
+    transition: none;
+  }
+}
+
+/* Age footer: pinned to the bottom of the rail (or of the sheet) while the rows scroll under it. */
+.record-card__age {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) calc(var(--rc-pad) * -1) calc(var(--rc-pad) * -1);
+  padding: var(--space-3) var(--rc-pad);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 0.16);
+}
+.record-card__age-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--rs-fs-cap);
+}
+.record-card__age-head label {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.record-card__age-now {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.record-card__age-value {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* The zone name sits beside the value; the old one fades out under the new. */
+.record-card__zone-box {
+  display: inline-grid;
+  justify-items: end;
+}
+.record-card__zone-badge {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+  animation: retention-soft var(--rs-dur-micro) linear both;
+}
+.record-card__zone-badge--out {
+  animation: retention-fade-out var(--rs-dur-micro) linear both;
+  pointer-events: none;
+}
+/* One control carries everything: the zone-coloured track under a transparent native range. */
+.record-card__scrub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+}
+.record-card__rail {
+  position: absolute;
+  inset-inline: 0.625rem;
+  top: 50%;
+  height: 0;
+}
+.record-card__track {
+  position: absolute;
+  inset-inline: 0;
+  top: -0.25rem;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--rs-keep);
+}
+.record-card__seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--l, 0) * 1%);
+  width: calc(var(--w, 0) * 1%);
+  transition:
+    left 160ms ease,
+    width 160ms ease;
+}
+.record-card__seg--keep {
+  background: var(--rs-keep);
+}
+.record-card__seg--hide {
+  background-color: var(--rs-hide);
+  background-image: repeating-linear-gradient(135deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.record-card__seg--erase {
+  background-color: var(--rs-erase);
+  background-image: repeating-linear-gradient(45deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.record-card__scrub input[type='range'] {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.record-card__scrub input[type='range']::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  background: transparent;
+}
+.record-card__scrub input[type='range']::-moz-range-track {
+  height: 0.5rem;
+  background: transparent;
+}
+.record-card__scrub input[type='range']::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: -0.375rem;
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  transition: transform 120ms ease;
+  appearance: none;
+}
+.record-card__scrub input[type='range']::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  transition: transform 120ms ease;
+}
+.record-card__scrub input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+.record-card__scrub input[type='range']:active::-moz-range-thumb {
+  transform: scale(1.1);
+}
+.record-card__scrub input[type='range']:focus-visible {
+  outline: none;
+}
+.record-card__scrub input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--shadow-focus);
+}
+.record-card__scrub input[type='range']:focus-visible::-moz-range-thumb {
+  box-shadow: var(--shadow-focus);
+}
+/* Where the rules bite, drawn on the track. The rail already runs between the thumb's centres. */
+.record-card__cut {
+  position: absolute;
+  top: -0.5rem;
+  width: 2px;
+  height: 1rem;
+  margin-left: -1px;
+  left: calc(var(--x, 0) * 100%);
+  border-radius: 1px;
+  background: var(--rs-hide-line);
+}
+.record-card__cut--erase {
+  background: var(--rs-erase-line);
+}
+.record-card__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--rs-fs-cap);
+}
+.record-card__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.record-card__swatch {
+  flex: none;
+  width: 0.75rem;
+  height: 0.5rem;
+  border-radius: var(--radius-inner);
+  background: var(--rs-keep);
+}
+.record-card__swatch--hide {
+  background-color: var(--rs-hide);
+  background-image: repeating-linear-gradient(135deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.record-card__swatch--erase {
+  background-color: var(--rs-erase);
+  background-image: repeating-linear-gradient(45deg, var(--bg-surface) 0 1px, transparent 1px 3px);
+}
+.record-card__swatch--never {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-card__seg,
+  .record-card__scrub input[type='range']::-webkit-slider-thumb,
+  .record-card__scrub input[type='range']::-moz-range-thumb {
+    transition: none;
+  }
+  .record-card__zone-badge,
+  .record-card__zone-badge--out {
+    animation: none;
+  }
+  .record-card__zone-badge--out {
+    display: none;
+  }
+}
+

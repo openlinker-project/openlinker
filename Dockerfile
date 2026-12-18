@@ -4,11 +4,6 @@ FROM node:22.23.4-alpine3.24 AS base
 # so the Docker build resolves the exact same pnpm release as local dev/CI.
 RUN npm install -g pnpm@10.33.4
 
-# bash: the repo's `migration:run` script (apps/api/package.json) invokes the
-# typeorm CLI via `bash`, which Alpine does not ship by default. The demo's
-# one-shot `migrate` service runs from this stage, so it needs bash present.
-RUN apk add --no-cache bash
-
 # Set working directory
 WORKDIR /app
 
@@ -31,15 +26,19 @@ COPY libs/test-kit/package.json ./libs/test-kit/
 COPY libs/oms/package.json ./libs/oms/
 COPY libs/integrations/ai/package.json ./libs/integrations/ai/
 COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
+COPY libs/integrations/dhl-parcel/package.json ./libs/integrations/dhl-parcel/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
+COPY libs/integrations/furgonetka/package.json ./libs/integrations/furgonetka/
 COPY libs/integrations/fx/package.json ./libs/integrations/fx/
 COPY libs/integrations/infakt/package.json ./libs/integrations/infakt/
 COPY libs/integrations/inpost/package.json ./libs/integrations/inpost/
 COPY libs/integrations/ksef/package.json ./libs/integrations/ksef/
 COPY libs/integrations/prestashop/package.json ./libs/integrations/prestashop/
 COPY libs/integrations/shoper/package.json ./libs/integrations/shoper/
+COPY libs/integrations/amazon/package.json ./libs/integrations/amazon/
+COPY libs/integrations/shopify/package.json ./libs/integrations/shopify/
 COPY libs/integrations/subiekt/package.json ./libs/integrations/subiekt/
 # Subiekt nexo is a SEPARATE package for a separate InsERT product. This list is
 # enumerated by hand for layer caching, so a new workspace package is invisible
@@ -49,6 +48,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install dependencies
 # pnpm-lock.yaml ensures consistent dependency resolution
@@ -60,13 +60,9 @@ COPY . .
 # Build application
 RUN pnpm build
 
-# Drop root (#1411): the `migrate` service (docker-compose.demo.yml) runs
-# straight from this stage, so it must not execute as root either. The
-# `node` user/group (uid/gid 1000) ships built into the official node image —
-# chowning once at the end (after every root-owned install/build step) avoids
-# permission churn earlier in the layer chain.
-RUN chown -R node:node /app
-USER node
+# Nothing runs from this stage: it only builds what the stages below copy out
+# of it (with `--chown=node:node`), so it needs no non-root user and no
+# `chown -R`, which would copy the whole tree into a second layer.
 
 # Production stage
 FROM node:22.23.4-alpine3.24 AS production
@@ -87,15 +83,19 @@ COPY libs/test-kit/package.json ./libs/test-kit/
 COPY libs/oms/package.json ./libs/oms/
 COPY libs/integrations/ai/package.json ./libs/integrations/ai/
 COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
+COPY libs/integrations/dhl-parcel/package.json ./libs/integrations/dhl-parcel/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
+COPY libs/integrations/furgonetka/package.json ./libs/integrations/furgonetka/
 COPY libs/integrations/fx/package.json ./libs/integrations/fx/
 COPY libs/integrations/infakt/package.json ./libs/integrations/infakt/
 COPY libs/integrations/inpost/package.json ./libs/integrations/inpost/
 COPY libs/integrations/ksef/package.json ./libs/integrations/ksef/
 COPY libs/integrations/prestashop/package.json ./libs/integrations/prestashop/
 COPY libs/integrations/shoper/package.json ./libs/integrations/shoper/
+COPY libs/integrations/amazon/package.json ./libs/integrations/amazon/
+COPY libs/integrations/shopify/package.json ./libs/integrations/shopify/
 COPY libs/integrations/subiekt/package.json ./libs/integrations/subiekt/
 # Subiekt nexo is a SEPARATE package for a separate InsERT product. This list is
 # enumerated by hand for layer caching, so a new workspace package is invisible
@@ -105,6 +105,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install production dependencies only
 # Skip prepare scripts to avoid husky installation in Docker
@@ -129,15 +130,19 @@ COPY --from=base --chown=node:node /app/libs/plugin-sdk/dist ./libs/plugin-sdk/d
 COPY --from=base --chown=node:node /app/libs/oms/dist ./libs/oms/dist
 COPY --from=base --chown=node:node /app/libs/integrations/ai/dist ./libs/integrations/ai/dist
 COPY --from=base --chown=node:node /app/libs/integrations/allegro/dist ./libs/integrations/allegro/dist
+COPY --from=base --chown=node:node /app/libs/integrations/dhl-parcel/dist ./libs/integrations/dhl-parcel/dist
 COPY --from=base --chown=node:node /app/libs/integrations/dpd-polska/dist ./libs/integrations/dpd-polska/dist
 COPY --from=base --chown=node:node /app/libs/integrations/eparagony/dist ./libs/integrations/eparagony/dist
 COPY --from=base --chown=node:node /app/libs/integrations/erli/dist ./libs/integrations/erli/dist
 COPY --from=base --chown=node:node /app/libs/integrations/fx/dist ./libs/integrations/fx/dist
+COPY --from=base --chown=node:node /app/libs/integrations/furgonetka/dist ./libs/integrations/furgonetka/dist
 COPY --from=base --chown=node:node /app/libs/integrations/infakt/dist ./libs/integrations/infakt/dist
 COPY --from=base --chown=node:node /app/libs/integrations/inpost/dist ./libs/integrations/inpost/dist
 COPY --from=base --chown=node:node /app/libs/integrations/ksef/dist ./libs/integrations/ksef/dist
 COPY --from=base --chown=node:node /app/libs/integrations/prestashop/dist ./libs/integrations/prestashop/dist
 COPY --from=base --chown=node:node /app/libs/integrations/shoper/dist ./libs/integrations/shoper/dist
+COPY --from=base --chown=node:node /app/libs/integrations/amazon/dist ./libs/integrations/amazon/dist
+COPY --from=base --chown=node:node /app/libs/integrations/shopify/dist ./libs/integrations/shopify/dist
 COPY --from=base --chown=node:node /app/libs/integrations/subiekt/dist ./libs/integrations/subiekt/dist
 COPY --from=base --chown=node:node /app/libs/integrations/subiekt-nexo/dist ./libs/integrations/subiekt-nexo/dist
 COPY --from=base --chown=node:node /app/libs/integrations/woocommerce/dist ./libs/integrations/woocommerce/dist
@@ -146,9 +151,10 @@ COPY --from=base --chown=node:node /app/apps/api/node_modules ./apps/api/node_mo
 COPY --from=base --chown=node:node /app/libs/core/node_modules ./libs/core/node_modules
 COPY --from=base --chown=node:node /app/libs/shared/node_modules ./libs/shared/node_modules
 
-# Drop root (#1411) — same rationale as the `base` stage above. Ownership is
-# already correct: the prod-install layer chowned what it created, and every
-# `COPY --from=base` above carries `--chown=node:node`.
+# Drop root (#1411): the `node` user/group (uid/gid 1000) ships with the
+# official node image. Ownership is already correct: the prod-install layer
+# chowned what it created, and every `COPY --from=base` above carries
+# `--chown=node:node`.
 USER node
 
 # Expose port
@@ -156,6 +162,27 @@ EXPOSE 3000
 
 # Start application
 CMD ["node", "apps/api/dist/apps/api/src/main.js"]
+
+# Migrate stage - the one-shot database migration runner. It adds only a
+# rewritten package.json to `production`, so it shares every other layer with
+# the api image and costs almost no extra disk. It runs the compiled
+# migrations, including the plugin-owned ones (apps/api/src/plugin-migrations.ts),
+# so no source tree or dev dependency is needed. Kept as a named target so deployments can keep an
+# `openlinker-migrate` image name.
+FROM production AS migrate
+
+# Deployments written for the old base-stage image run `pnpm --filter
+# @openlinker/api migration:run`, as a compose `command:` or `entrypoint:`.
+# That script needs ts-node, bash and the source tree, none of which this image
+# has, so it is pointed at the compiled migrations instead: the old command and
+# the CMD below then run the same thing. Every other command is left alone.
+# The CMD paths are absolute so a compose `working_dir:` cannot break them.
+# npm resolves `apps/api` as its own package (the root has no `workspaces`), so
+# only that file changes.
+# shortcut: drop this once no compose file in use runs the pnpm script (#4602).
+RUN cd apps/api && npm pkg set "scripts.migration:run=node node_modules/typeorm/cli.js migration:run -d dist/apps/api/src/database/data-source.js"
+
+CMD ["node", "/app/apps/api/node_modules/typeorm/cli.js", "migration:run", "-d", "/app/apps/api/dist/apps/api/src/database/data-source.js"]
 
 # Worker stage — extends the production layer set (same libs dist + node_modules)
 # with the worker's own compiled output and entrypoint. The worker exposes no

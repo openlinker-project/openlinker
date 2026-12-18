@@ -10,6 +10,8 @@ import {
   RefundRecordContendedException,
 } from '@openlinker/core/orders';
 import { Test } from '@nestjs/testing';
+import { IDENTIFIER_MAPPING_SERVICE_TOKEN } from '@openlinker/core/identifier-mapping';
+import { BUNDLE_DEFINITION_SERVICE_TOKEN, PRODUCTS_SERVICE_TOKEN } from '@openlinker/core/products';
 import { ParseUUIDPipe } from '@nestjs/common';
 import {
   BadRequestException,
@@ -18,6 +20,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
+import { SEND_ORDER_TO_PACKING_SERVICE_TOKEN } from '../application/interfaces/send-order-to-packing.service.interface';
 import {
   ORDER_RECORD_REPOSITORY_TOKEN,
   ORDER_DESTINATION_RETRY_SERVICE_TOKEN,
@@ -57,12 +60,10 @@ import {
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
   DELIVERY_RIDER_SERVICE_TOKEN,
 } from '@openlinker/core/mappings';
-import type {
-  IFulfillmentRoutingService,
-  IDeliveryRiderService,
-} from '@openlinker/core/mappings';
+import type { IFulfillmentRoutingService, IDeliveryRiderService } from '@openlinker/core/mappings';
 import { SHIPMENT_QUERY_SERVICE_TOKEN } from '@openlinker/core/shipping';
 import { RETURNS_SERVICE_TOKEN } from '@openlinker/core/returns';
+import { PROMOTION_APPLICATION_LOG_TOKEN } from '@openlinker/core/promotions';
 import {
   FULFILLMENT_WORK_QUERY_SERVICE_TOKEN,
   type IFulfillmentWorkQueryService,
@@ -75,6 +76,13 @@ import {
 } from '@openlinker/core/orders';
 import { ORDER_CANCELLATION_SERVICE_TOKEN } from '../application/interfaces/order-cancellation.service.interface';
 import { ORDER_EDIT_SERVICE_TOKEN } from '../application/interfaces/order-edit.service.interface';
+import {
+  ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
+  PAYMENT_WRITEBACK_SERVICE_TOKEN,
+  ORDER_REFUND_SERVICE_TOKEN,
+} from '@openlinker/core/orders';
+
+import { FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN } from '../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import type { IOrderCancellationService } from '../application/interfaces/order-cancellation.service.interface';
 import {
   CancelCorrectionFailedError,
@@ -87,6 +95,12 @@ import { SOURCE_FULFILLMENT_STATUS_SERVICE_TOKEN } from '../application/interfac
 
 describe('OrdersController', () => {
   let controller: OrdersController;
+  let sourceAmendment: { reconcile: jest.Mock; accept: jest.Mock };
+  let parcelClosureNotifier: { notifyParcelClosed: jest.Mock; relayRecordedClose: jest.Mock };
+  let paymentWritebackMock: { retry: jest.Mock; markHandled: jest.Mock };
+  let orderRefundsMock: { getRefundSummariesForOrders: jest.Mock };
+  let listOpenReturnOrderIds: jest.Mock;
+  let findOrderIdsNeedingAttention: jest.Mock;
   let repository: jest.Mocked<OrderRecordRepositoryPort>;
   let orderRecordService: jest.Mocked<IOrderRecordService>;
   let retryService: jest.Mocked<IOrderDestinationRetryService>;
@@ -96,9 +110,13 @@ describe('OrdersController', () => {
   let holdService: jest.Mocked<IOrderHoldService>;
   let provisioningResume: jest.Mocked<IOrderProvisioningResumeService>;
   let routingRetry: { retryRouting: jest.Mock; rerouteHeldOrdersForVariant: jest.Mock };
+  const mockSendToPacking = { send: jest.fn() };
   let salesDocumentView: jest.Mocked<ISalesDocumentViewService>;
   let testFixtureService: jest.Mocked<IOrderTestFixtureService>;
   let fulfillmentWork: jest.Mocked<IFulfillmentWorkQueryService>;
+  let mockBundleProducts: { getVariantsByIds: jest.Mock; getProductsByIds: jest.Mock };
+  let mockBundleDefinitions: { findCurrentByVariantIds: jest.Mock };
+  let mockBundleMapping: { getInternalId: jest.Mock };
   let orderChanges: jest.Mocked<IOrderChangeService>;
   let orderCancellation: jest.Mocked<IOrderCancellationService>;
 
@@ -142,9 +160,13 @@ describe('OrdersController', () => {
     const mockRepository: jest.Mocked<OrderRecordRepositoryPort> = {
       findById: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
+      findSalesDocumentOrderCheckPage: jest.fn(),
+      countSalesDocumentOrderCheck: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),
+      listObservedSourcePaymentMethods: jest.fn(),
       upsert: jest.fn(),
       upsertWithLineItems: jest.fn(),
       updateSyncStatus: jest.fn(),
@@ -154,6 +176,7 @@ describe('OrdersController', () => {
       countByHealth: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
       countBySla: jest.fn(),
+      countPipeline: jest.fn(),
       countByLifecyclePhase: jest.fn(),
       updateFulfillmentState: jest.fn(),
       updateItemResolutionFailure: jest.fn(),
@@ -174,11 +197,13 @@ describe('OrdersController', () => {
       countStampedByReportingCurrency: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       countEarlierOrdersForCustomer: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getDailyOrderAggregates: jest.fn(),
+      getHourlyOrderAggregates: jest.fn(),
       getMedianOrderValue: jest.fn(),
       patchSnapshotTaxRates: jest.fn(),
       getNetMedianOrderValue: jest.fn(),
@@ -193,15 +218,36 @@ describe('OrdersController', () => {
       stampPreRolloutEraForTesting: jest.fn(),
       findSearchTextReindexPage: jest.fn(),
       rewriteSearchText: jest.fn(),
+      countBuyerDataRetentionCandidates: jest.fn(),
+      countVisibleOrdersForBuyerData: jest.fn(),
+      findBuyerDataRetentionSamples: jest.fn(),
+      hideOrdersForBuyerDataRetention: jest.fn(),
+      findErasableOrdersForBuyerDataRetention: jest.fn(),
+      erasePersonalDataForRetention: jest.fn(),
+      findCustomerIdsWithoutPersonalDataOrders: jest.fn(),
+      findBuyerDataRetentionCandidates: jest.fn(),
+      redactBuyerData: jest.fn(),
+      isBuyerDataRedacted: jest.fn().mockResolvedValue(false),
       claimShippedNotification: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      findHeldByReasonCode: jest.fn(),
+      claimPaymentWriteback: jest.fn().mockResolvedValue(true),
+      recordPaymentWriteback: jest.fn().mockResolvedValue(undefined),
+      markPaymentWritebackHandled: jest.fn().mockResolvedValue(0),
+      recordShippingNotice: jest.fn().mockResolvedValue(undefined),
+      countOrdersMatchingSearchSince: jest.fn(),
+      getBuyerDataAgeHistogram: jest.fn(),
     };
 
     const mockOrderRecordService = {
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
     const mockRetryService: jest.Mocked<IOrderDestinationRetryService> = {
@@ -236,7 +282,7 @@ describe('OrdersController', () => {
     };
 
     const mockSourceFulfillment = { read: jest.fn() };
-  const mockDeliveryRider: jest.Mocked<IDeliveryRiderService> = {
+    const mockDeliveryRider: jest.Mocked<IDeliveryRiderService> = {
       // Default: no actionable hint. Batch mirrors the input length so the
       // controller's positional zip stays aligned.
       resolve: jest.fn().mockResolvedValue({ rider: 'none' }),
@@ -262,14 +308,17 @@ describe('OrdersController', () => {
 
     const mockRoutingRetry = { retryRouting: jest.fn(), rerouteHeldOrdersForVariant: jest.fn() };
     const mockProvisioningResume = {
-      resume: jest
-        .fn()
-        .mockResolvedValue({ status: 'enqueued', jobId: 'job-1', jobType: 'marketplace.order.sync' }),
+      resume: jest.fn().mockResolvedValue({
+        status: 'enqueued',
+        jobId: 'job-1',
+        jobType: 'marketplace.order.sync',
+      }),
     } as unknown as jest.Mocked<IOrderProvisioningResumeService>;
     const mockSalesDocumentView: jest.Mocked<ISalesDocumentViewService> = {
       getForOrders: jest.fn().mockResolvedValue(new Map()),
       getForOrder: jest.fn().mockResolvedValue(null),
       getReceiptHandoverArtefact: jest.fn().mockResolvedValue(null),
+      checkOrders: jest.fn(),
       listSalesDocuments: jest.fn().mockResolvedValue({
         items: [],
         nextCursor: { invoice: null, fiscal: null },
@@ -280,9 +329,21 @@ describe('OrdersController', () => {
       assertTestFixturesAllowed: jest.fn(),
     };
 
+    mockBundleProducts = {
+      getVariantsByIds: jest.fn().mockResolvedValue([]),
+      getProductsByIds: jest.fn().mockResolvedValue([]),
+    };
+    mockBundleDefinitions = { findCurrentByVariantIds: jest.fn().mockResolvedValue([]) };
+    mockBundleMapping = { getInternalId: jest.fn().mockResolvedValue(null) };
+
+    listOpenReturnOrderIds = jest.fn().mockResolvedValue([]);
+    findOrderIdsNeedingAttention = jest.fn().mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrdersController],
       providers: [
+        { provide: PRODUCTS_SERVICE_TOKEN, useValue: mockBundleProducts },
+        { provide: IDENTIFIER_MAPPING_SERVICE_TOKEN, useValue: mockBundleMapping },
+        { provide: BUNDLE_DEFINITION_SERVICE_TOKEN, useValue: mockBundleDefinitions },
         {
           provide: ORDER_RECORD_REPOSITORY_TOKEN,
           useValue: mockRepository,
@@ -314,6 +375,10 @@ describe('OrdersController', () => {
         {
           provide: ORDER_ROUTING_RETRY_SERVICE_TOKEN,
           useValue: mockRoutingRetry,
+        },
+        {
+          provide: SEND_ORDER_TO_PACKING_SERVICE_TOKEN,
+          useValue: mockSendToPacking,
         },
         {
           provide: DELIVERY_RIDER_SERVICE_TOKEN,
@@ -350,8 +415,15 @@ describe('OrdersController', () => {
           },
         },
         {
+          provide: PROMOTION_APPLICATION_LOG_TOKEN,
+          useValue: { findOrderIdsNeedingAttention },
+        },
+        {
           provide: RETURNS_SERVICE_TOKEN,
-          useValue: { getOpenReturnSummariesForOrders: jest.fn().mockResolvedValue(new Map()) },
+          useValue: {
+            getOpenReturnSummariesForOrders: jest.fn().mockResolvedValue(new Map()),
+            listOpenReturnOrderIds: listOpenReturnOrderIds,
+          },
         },
         {
           provide: ORDER_TAG_SERVICE_TOKEN,
@@ -376,10 +448,31 @@ describe('OrdersController', () => {
           provide: ORDER_EDIT_SERVICE_TOKEN,
           useValue: { getEditsView: jest.fn().mockResolvedValue(null) },
         },
+        {
+          provide: ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
+          useValue: { reconcile: jest.fn(), accept: jest.fn() },
+        },
+        {
+          provide: FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN,
+          useValue: { notifyParcelClosed: jest.fn(), relayRecordedClose: jest.fn() },
+        },
+        {
+          provide: PAYMENT_WRITEBACK_SERVICE_TOKEN,
+          useValue: {
+            retry: jest.fn().mockResolvedValue(1),
+            markHandled: jest.fn().mockResolvedValue(1),
+          },
+        },
+        {
+          provide: ORDER_REFUND_SERVICE_TOKEN,
+          useValue: { getRefundSummariesForOrders: jest.fn().mockResolvedValue(new Map()) },
+        },
       ],
     }).compile();
 
     controller = module.get<OrdersController>(OrdersController);
+    paymentWritebackMock = module.get(PAYMENT_WRITEBACK_SERVICE_TOKEN);
+    orderRefundsMock = module.get(ORDER_REFUND_SERVICE_TOKEN);
     repository = module.get(ORDER_RECORD_REPOSITORY_TOKEN);
     orderRecordService = module.get(ORDER_RECORD_SERVICE_TOKEN);
     retryService = module.get(ORDER_DESTINATION_RETRY_SERVICE_TOKEN);
@@ -394,6 +487,69 @@ describe('OrdersController', () => {
     fulfillmentWork = module.get(FULFILLMENT_WORK_QUERY_SERVICE_TOKEN);
     orderChanges = module.get(ORDER_CHANGE_SERVICE_TOKEN);
     orderCancellation = module.get(ORDER_CANCELLATION_SERVICE_TOKEN);
+    sourceAmendment = module.get(ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN);
+    parcelClosureNotifier = module.get(FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN);
+  });
+
+  describe('source change actions (#3961)', () => {
+    const result = {
+      outcome: 'held' as const,
+      cause: 'box-holds-more' as const,
+      lines: [{ orderLineId: 'li_1', from: 2, to: 1 }],
+    };
+    const answer = { outcome: result.outcome, cause: result.cause, lines: result.lines };
+
+    beforeEach(() => {
+      // The shared mock predates any route reading a single record by id.
+      orderRecordService.getOrderRecord = jest.fn();
+    });
+
+    it('should run the same comparison ingestion runs on "Check again"', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue({} as never);
+      sourceAmendment.reconcile.mockResolvedValue({ ...result, closedParcels: [] });
+
+      await expect(controller.recheckSourceChange('ol_order_1')).resolves.toEqual(answer);
+      expect(sourceAmendment.reconcile).toHaveBeenCalledWith({ internalOrderId: 'ol_order_1' });
+      expect(parcelClosureNotifier.relayRecordedClose).not.toHaveBeenCalled();
+    });
+
+    it('should relay at once a box the applied change closed', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue({} as never);
+      sourceAmendment.reconcile.mockResolvedValue({
+        ...result,
+        outcome: 'applied',
+        cause: null,
+        closedParcels: [{ workId: 'w1', closedAt: new Date() }],
+      });
+
+      await controller.recheckSourceChange('ol_order_1');
+
+      expect(parcelClosureNotifier.relayRecordedClose).toHaveBeenCalledWith('w1');
+    });
+
+    it('should accept on behalf of the session user, never a body field', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue({} as never);
+      sourceAmendment.accept.mockResolvedValue({
+        ...result,
+        outcome: 'accepted',
+        cause: null,
+        closedParcels: [],
+      });
+
+      await controller.acceptSourceChange('ol_order_1', { id: 'user-1' } as never);
+
+      expect(sourceAmendment.accept).toHaveBeenCalledWith({
+        internalOrderId: 'ol_order_1',
+        actorUserId: 'user-1',
+      });
+    });
+
+    it('should answer 404 for an unknown order without touching the order', async () => {
+      orderRecordService.getOrderRecord.mockResolvedValue(null);
+
+      await expect(controller.recheckSourceChange('missing')).rejects.toThrow(NotFoundException);
+      expect(sourceAmendment.reconcile).not.toHaveBeenCalled();
+    });
   });
 
   describe('listOrders', () => {
@@ -417,7 +573,17 @@ describe('OrdersController', () => {
         const other = orderRecordWith({ internalOrderId: 'ol_order_002' });
         repository.findMany.mockResolvedValue({ items: [mockOrder, other], total: 2 });
         fulfillmentWork.summarizeWorkForOrders.mockResolvedValue(
-          new Map([['ol_order_001', { stage: 'packing' as const, workCount: 1, assignment: 'single' as const, assignedToUserId: null }]])
+          new Map([
+            [
+              'ol_order_001',
+              {
+                stage: 'packing' as const,
+                workCount: 1,
+                assignment: 'single' as const,
+                assignedToUserId: null,
+              },
+            ],
+          ])
         );
 
         const result = await controller.listOrders({ limit: 20, offset: 0 });
@@ -459,7 +625,12 @@ describe('OrdersController', () => {
     it('should forward ?waitingInOpenLinker and ?onPackBench to the repository filters (#3482)', async () => {
       repository.findMany.mockResolvedValue({ items: [], total: 0 });
 
-      await controller.listOrders({ limit: 20, offset: 0, waitingInOpenLinker: true, onPackBench: false });
+      await controller.listOrders({
+        limit: 20,
+        offset: 0,
+        waitingInOpenLinker: true,
+        onPackBench: false,
+      });
 
       expect(repository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ waitingInOpenLinker: true, onPackBench: false }),
@@ -693,6 +864,39 @@ describe('OrdersController', () => {
       );
     });
 
+    it('should map ?withGift= onto the repository, forwarding false as a predicate (#3940)', async () => {
+      repository.findMany.mockResolvedValue({ items: [], total: 0 });
+
+      await controller.listOrders({ withGift: true, limit: 20, offset: 0 });
+      await controller.listOrders({ withGift: false, limit: 20, offset: 0 });
+      await controller.listOrders({ limit: 20, offset: 0 });
+
+      expect(repository.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ withGift: true }),
+        {
+          limit: 20,
+          offset: 0,
+        }
+      );
+      expect(repository.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ withGift: false }),
+        {
+          limit: 20,
+          offset: 0,
+        }
+      );
+      expect(repository.findMany).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({ withGift: undefined }),
+        {
+          limit: 20,
+          offset: 0,
+        }
+      );
+    });
+
     it('should pass the dispatch-SLA sort and dueBefore filter through to the repository (#927)', async () => {
       repository.findMany.mockResolvedValue({ items: [], total: 0 });
 
@@ -769,7 +973,13 @@ describe('OrdersController', () => {
         null,
         'conn-source-001',
         null,
-        { dispatchTime: { from: '2026-04-01T00:00:00Z', to: '2026-04-03T00:00:00Z', estimated: true } },
+        {
+          dispatchTime: {
+            from: '2026-04-01T00:00:00Z',
+            to: '2026-04-03T00:00:00Z',
+            estimated: true,
+          },
+        },
         [],
         'ready',
         new Date('2026-04-01T00:00:00Z'),
@@ -800,7 +1010,14 @@ describe('OrdersController', () => {
       );
       repository.findMany.mockResolvedValue({ items: [orderWithMethod, mockOrder], total: 2 });
       fulfillmentRouting.resolveBatch.mockResolvedValue([
-        { processorKind: 'ol_managed_carrier', processorConnectionId: 'conn-inpost', source: 'rule', processorAvailable: true, parcelProfile: null },
+        {
+          processorKind: 'ol_managed_carrier',
+          processorConnectionId: 'conn-inpost',
+          source: 'rule',
+          processorAvailable: true,
+          parcelProfile: null,
+          providerServiceId: null,
+        },
       ]);
 
       const result = await controller.listOrders({ limit: 20, offset: 0 });
@@ -841,7 +1058,14 @@ describe('OrdersController', () => {
       );
       repository.findMany.mockResolvedValue({ items: [orderWithMethod, mockOrder], total: 2 });
       fulfillmentRouting.resolveBatch.mockResolvedValue([
-        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null },
+        {
+          processorKind: 'omp_fulfilled',
+          processorConnectionId: null,
+          source: 'default',
+          processorAvailable: true,
+          parcelProfile: null,
+          providerServiceId: null,
+        },
       ]);
       deliveryRider.resolveBatch.mockResolvedValue([
         { rider: 'unmapped', candidateCarrier: { platformType: 'inpost', displayName: 'InPost' } },
@@ -884,7 +1108,14 @@ describe('OrdersController', () => {
       );
       repository.findMany.mockResolvedValue({ items: [orderWithMethod], total: 1 });
       fulfillmentRouting.resolveBatch.mockResolvedValue([
-        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null },
+        {
+          processorKind: 'omp_fulfilled',
+          processorConnectionId: null,
+          source: 'default',
+          processorAvailable: true,
+          parcelProfile: null,
+          providerServiceId: null,
+        },
       ]);
       deliveryRider.resolveBatch.mockResolvedValue([{ rider: 'none' }]);
 
@@ -892,6 +1123,67 @@ describe('OrdersController', () => {
 
       expect(result.items[0].deliveryRider).toEqual({ rider: 'none' });
       expect(result.items[0].deliveryRider).not.toHaveProperty('candidateCarrier');
+    });
+  });
+
+  describe('refundState (#4100)', () => {
+    const refunded = orderRecordWith({
+      internalOrderId: 'ol_order_001',
+      totalAmount: 100,
+      currency: 'PLN',
+    });
+    const summaries = (
+      amount: string
+    ): Map<string, { count: number; totalAmount: string; currency: string }> =>
+      new Map([['ol_order_001', { count: 1, totalAmount: amount, currency: 'PLN' }]]);
+
+    it('should carry a partial refundState on a list row from one batched read', async () => {
+      repository.findMany.mockResolvedValue({ items: [refunded], total: 1 });
+      orderRefundsMock.getRefundSummariesForOrders.mockResolvedValue(summaries('40.00'));
+
+      const result = await controller.listOrders({ limit: 20, offset: 0 });
+
+      expect(orderRefundsMock.getRefundSummariesForOrders).toHaveBeenCalledTimes(1);
+      expect(orderRefundsMock.getRefundSummariesForOrders).toHaveBeenCalledWith(['ol_order_001']);
+      expect(result.items[0].refundState).toEqual({
+        state: 'partial',
+        refundedAmount: '40.00',
+        currency: 'PLN',
+      });
+    });
+
+    it('should carry a full refundState on the detail read', async () => {
+      repository.findById.mockResolvedValue(refunded);
+      orderRefundsMock.getRefundSummariesForOrders.mockResolvedValue(summaries('100.00'));
+
+      const result = await controller.getOrder('ol_order_001');
+
+      expect(result.refundState).toEqual({
+        state: 'full',
+        refundedAmount: '100.00',
+        currency: 'PLN',
+      });
+    });
+
+    it('should leave refundState absent on both reads when nothing was refunded', async () => {
+      repository.findMany.mockResolvedValue({ items: [refunded], total: 1 });
+      repository.findById.mockResolvedValue(refunded);
+
+      const list = await controller.listOrders({ limit: 20, offset: 0 });
+      const detail = await controller.getOrder('ol_order_001');
+
+      expect(list.items[0].refundState).toBeUndefined();
+      expect(detail.refundState).toBeUndefined();
+    });
+
+    it('should not fail the list and should claim nothing when the refund read throws', async () => {
+      repository.findMany.mockResolvedValue({ items: [refunded], total: 1 });
+      orderRefundsMock.getRefundSummariesForOrders.mockRejectedValue(new Error('db down'));
+
+      const result = await controller.listOrders({ limit: 20, offset: 0 });
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].refundState).toBeUndefined();
     });
   });
 
@@ -904,8 +1196,25 @@ describe('OrdersController', () => {
         needsAttention: 1,
         synced: 1,
         awaitingDispatch: 9,
-        salesDocumentBlocked: 0, taxRateConflict: 0, salesDocumentBlockedOldestAt: null, salesDocumentIssuedOnRequest: 0, omsAttention: 0, destinationRoutingBlocked: 0,
-        waitingInOpenLinker: 0, waitingInOpenLinkerOldestAt: null, onPackBench: 0,
+        salesDocumentBlocked: 0,
+        taxRateConflict: 0,
+        salesDocumentBlockedOldestAt: null,
+        salesDocumentIssuedOnRequest: 0,
+        omsAttention: 0,
+        paymentNotSent: 0,
+        destinationRoutingBlocked: 0,
+        waitingInOpenLinker: 0,
+        waitingInOpenLinkerOldestAt: null,
+        onPackBench: 0,
+        openReturn: 0,
+        hasBuyerNote: 0,
+        withGift: 0,
+        withBundle: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 0,
+        bySource: {},
+        attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
       const result = await controller.statusSummary({});
@@ -923,8 +1232,25 @@ describe('OrdersController', () => {
         needsAttention: 0,
         synced: 1,
         awaitingDispatch: 4,
-        salesDocumentBlocked: 0, taxRateConflict: 0, salesDocumentBlockedOldestAt: null, salesDocumentIssuedOnRequest: 0, omsAttention: 0, destinationRoutingBlocked: 0,
-        waitingInOpenLinker: 3, waitingInOpenLinkerOldestAt: new Date('2026-10-23T07:00:00Z'), onPackBench: 14,
+        salesDocumentBlocked: 0,
+        taxRateConflict: 0,
+        salesDocumentBlockedOldestAt: null,
+        salesDocumentIssuedOnRequest: 0,
+        omsAttention: 0,
+        paymentNotSent: 0,
+        destinationRoutingBlocked: 0,
+        waitingInOpenLinker: 3,
+        waitingInOpenLinkerOldestAt: new Date('2026-10-23T07:00:00Z'),
+        onPackBench: 14,
+        openReturn: 0,
+        hasBuyerNote: 0,
+        withGift: 0,
+        withBundle: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 0,
+        bySource: {},
+        attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
       const result = await controller.statusSummary({});
@@ -942,8 +1268,25 @@ describe('OrdersController', () => {
         needsAttention: 0,
         synced: 0,
         awaitingDispatch: 0,
-        salesDocumentBlocked: 0, taxRateConflict: 0, salesDocumentBlockedOldestAt: null, salesDocumentIssuedOnRequest: 0, omsAttention: 0, destinationRoutingBlocked: 0,
-        waitingInOpenLinker: 0, waitingInOpenLinkerOldestAt: null, onPackBench: 0,
+        salesDocumentBlocked: 0,
+        taxRateConflict: 0,
+        salesDocumentBlockedOldestAt: null,
+        salesDocumentIssuedOnRequest: 0,
+        omsAttention: 0,
+        paymentNotSent: 0,
+        destinationRoutingBlocked: 0,
+        waitingInOpenLinker: 0,
+        waitingInOpenLinkerOldestAt: null,
+        onPackBench: 0,
+        openReturn: 0,
+        hasBuyerNote: 0,
+        withGift: 0,
+        withBundle: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 0,
+        bySource: {},
+        attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
       });
 
       await controller.statusSummary({
@@ -958,9 +1301,315 @@ describe('OrdersController', () => {
         })
       );
     });
+
+    it('should scope the summary to hidden orders when asked (#4289)', async () => {
+      repository.countByHealth.mockResolvedValue({
+        total: 0,
+        sourceDeleted: 0,
+        awaitingMapping: 0,
+        needsAttention: 0,
+        synced: 0,
+        awaitingDispatch: 0,
+        salesDocumentBlocked: 0,
+        salesDocumentBlockedOldestAt: null,
+        waitingInOpenLinker: 0,
+        waitingInOpenLinkerOldestAt: null,
+        taxRateConflict: 0,
+        omsAttention: 0,
+        reservationShortfalls: 0,
+        openReturn: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 0,
+        bySource: {},
+        attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
+      } as never);
+
+      await controller.statusSummary({ hidden: true });
+
+      expect(repository.countByHealth).toHaveBeenCalledWith(
+        expect.objectContaining({ hidden: true })
+      );
+    });
+
+    it('should pass the open-return id list to the repository and report the new counts (#4025)', async () => {
+      listOpenReturnOrderIds.mockResolvedValue(['ol_order_a', 'ol_order_b']);
+      repository.countByHealth.mockResolvedValue({
+        total: 4,
+        sourceDeleted: 0,
+        awaitingMapping: 0,
+        needsAttention: 0,
+        synced: 1,
+        awaitingDispatch: 3,
+        salesDocumentBlocked: 0,
+        taxRateConflict: 0,
+        salesDocumentBlockedOldestAt: null,
+        salesDocumentIssuedOnRequest: 0,
+        omsAttention: 0,
+        paymentNotSent: 0,
+        destinationRoutingBlocked: 0,
+        waitingInOpenLinker: 0,
+        waitingInOpenLinkerOldestAt: null,
+        onPackBench: 0,
+        openReturn: 2,
+        hasBuyerNote: 1,
+        withGift: 0,
+        withBundle: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 3,
+        bySource: { 'conn-001': 4 },
+        attention: { lateToShip: 3, stuck: 0, toHandle: 2 },
+      });
+
+      const result = await controller.statusSummary({});
+
+      expect(repository.countByHealth).toHaveBeenCalledWith(
+        expect.objectContaining({ openReturnOrderIds: ['ol_order_a', 'ol_order_b'] })
+      );
+      expect(result.openReturn).toBe(2);
+      expect(result.bySource).toEqual({ 'conn-001': 4 });
+      expect(result.attention).toEqual({ lateToShip: 3, stuck: 0, toHandle: 2 });
+    });
+
+    it('should omit the open-return counts, not report 0, when the returns read fails (#4025)', async () => {
+      listOpenReturnOrderIds.mockRejectedValue(new Error('returns down'));
+      repository.countByHealth.mockResolvedValue({
+        total: 0,
+        sourceDeleted: 0,
+        awaitingMapping: 0,
+        needsAttention: 0,
+        synced: 0,
+        awaitingDispatch: 0,
+        salesDocumentBlocked: 0,
+        taxRateConflict: 0,
+        salesDocumentBlockedOldestAt: null,
+        salesDocumentIssuedOnRequest: 0,
+        omsAttention: 0,
+        paymentNotSent: 0,
+        destinationRoutingBlocked: 0,
+        waitingInOpenLinker: 0,
+        waitingInOpenLinkerOldestAt: null,
+        onPackBench: 0,
+        openReturn: 0,
+        hasBuyerNote: 0,
+        withGift: 0,
+        withBundle: 0,
+        giftNotAdded: 0,
+        giftShopRejected: 0,
+        dueWithin24h: 0,
+        bySource: {},
+        attention: { lateToShip: 0, stuck: 0, toHandle: 0 },
+      });
+
+      const result = await controller.statusSummary({});
+
+      expect(repository.countByHealth).toHaveBeenCalledWith(
+        expect.objectContaining({ openReturnOrderIds: [] })
+      );
+      // Both counts built on the id list are unknown, so they are absent rather
+      // than a 0 the operator would read as "no open returns".
+      expect(result).not.toHaveProperty('openReturn');
+      expect(result.attention).toEqual({ lateToShip: 0, stuck: 0 });
+      expect(result.hasBuyerNote).toBe(0);
+    });
+  });
+
+  describe('pipelineSummary (#4552)', () => {
+    const summary = {
+      new: 3,
+      toPack: 2,
+      packed: 1,
+      shipped: 4,
+      delivered: 5,
+      failed: 1,
+      dueToday: 2,
+    };
+
+    it('should pass the parsed window to the service and return its counts', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      const result = await controller.pipelineSummary({
+        from: '2026-08-12T22:00:00.000Z',
+        to: '2026-08-13T22:00:00.000Z',
+      });
+
+      expect(result).toEqual(summary);
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalledWith({
+        from: new Date('2026-08-12T22:00:00.000Z'),
+        to: new Date('2026-08-13T22:00:00.000Z'),
+      });
+    });
+
+    it('should leave both bounds to the service default when absent', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      await controller.pipelineSummary({});
+
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalledWith({
+        from: undefined,
+        to: undefined,
+      });
+    });
+
+    it('should refuse a window whose end is not after its start', async () => {
+      await expect(
+        controller.pipelineSummary({
+          from: '2026-08-13T00:00:00.000Z',
+          to: '2026-08-13T00:00:00.000Z',
+        })
+      ).rejects.toMatchObject({ status: 400, response: { code: 'ORDER_PIPELINE_RANGE_INVALID' } });
+      expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a window wider than 7 days with ORDER_PIPELINE_RANGE_TOO_WIDE', async () => {
+      await expect(
+        controller.pipelineSummary({
+          from: '2026-08-01T00:00:00.000Z',
+          to: '2026-08-08T00:00:01.000Z',
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'ORDER_PIPELINE_RANGE_TOO_WIDE', params: { maxDays: 7 } },
+      });
+      expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
+    });
+
+    it('should accept a window of exactly 7 days', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      await controller.pipelineSummary({
+        from: '2026-08-01T00:00:00.000Z',
+        to: '2026-08-08T00:00:00.000Z',
+      });
+
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalled();
+    });
   });
 
   describe('getOrder', () => {
+    it('should list the bundle line components and flag an older composition (#3624)', async () => {
+      const withBundle = Object.create(mockOrder, {
+        bundleLines: {
+          value: [
+            {
+              lineId: 'L1',
+              bundleVariantId: 'v-set',
+              version: 1,
+              components: [
+                { lineId: 'L1~c:v-a', variantId: 'v-a', productId: 'p-a', quantity: 2, perUnit: 2 },
+                {
+                  lineId: 'L1~c:v-b',
+                  variantId: 'v-b',
+                  productId: 'p-b',
+                  quantity: 1,
+                  perUnit: 1,
+                  giftSlot: true,
+                },
+              ],
+            },
+          ],
+        },
+      }) as OrderRecord;
+      repository.findById.mockResolvedValue(withBundle);
+      mockBundleDefinitions.findCurrentByVariantIds.mockResolvedValue([
+        { variantId: 'v-set', version: 2, components: [] },
+      ]);
+      mockBundleProducts.getVariantsByIds.mockResolvedValue([
+        { id: 'v-a', productId: 'p-a', sku: 'A-1' },
+        { id: 'v-b', productId: 'p-b', sku: 'B-1' },
+      ]);
+      mockBundleProducts.getProductsByIds.mockResolvedValue([
+        { id: 'p-a', name: 'Kubek' },
+        { id: 'p-b', name: 'Lyzeczka' },
+      ]);
+
+      const result = await controller.getOrder('ol_order_001');
+
+      expect(result.bundleLines).toHaveLength(1);
+      expect(result.bundleLines?.[0].olderComposition).toBe(true);
+      expect(
+        result.bundleLines?.[0].components.map((c) => [c.name, c.quantity, c.giftSlot])
+      ).toEqual([
+        ['Kubek', 2, undefined],
+        ['Lyzeczka', 1, true],
+      ]);
+    });
+
+    it('should name the product a held multipack offer maps to (#3624)', async () => {
+      const held = Object.create(mockOrder, {
+        recordStatus: { value: 'awaiting_mapping' },
+        mappingFailureReason: {
+          value: 'multipack without a bundle [multipack-without-bundle]: line sells 3 units',
+        },
+        rawMultipackLines: {
+          value: [
+            {
+              itemId: 'L1',
+              name: 'Kawa 3 opakowania',
+              packQuantity: 3,
+              productRef: { type: 'offer', externalId: 'OFFER-1' },
+            },
+          ],
+        },
+      }) as OrderRecord;
+      repository.findById.mockResolvedValue(held);
+      mockBundleMapping.getInternalId.mockResolvedValue('v-coffee');
+      mockBundleProducts.getVariantsByIds.mockResolvedValue([
+        { id: 'v-coffee', productId: 'p-coffee', sku: 'KAW-250-ETI' },
+      ]);
+      mockBundleProducts.getProductsByIds.mockResolvedValue([{ id: 'p-coffee', name: 'Kawa' }]);
+
+      const result = await controller.getOrder('ol_order_001');
+
+      expect(result.multipackHold).toEqual({
+        lineId: 'L1',
+        packQuantity: 3,
+        lineName: 'Kawa 3 opakowania',
+        variantId: 'v-coffee',
+        productName: 'Kawa',
+        sku: 'KAW-250-ETI',
+      });
+    });
+
+    it('should surface every held multipack line, not only the first (#3520)', async () => {
+      const held = Object.create(mockOrder, {
+        recordStatus: { value: 'awaiting_mapping' },
+        mappingFailureReason: {
+          value: 'multipack without a bundle [multipack-without-bundle]: lines sell several units',
+        },
+        rawMultipackLines: {
+          value: [
+            {
+              itemId: 'L1',
+              name: 'A',
+              packQuantity: 2,
+              productRef: { type: 'offer', externalId: 'O1' },
+            },
+            {
+              itemId: 'L2',
+              name: 'B',
+              packQuantity: 3,
+              productRef: { type: 'offer', externalId: 'O2' },
+            },
+          ],
+        },
+      }) as OrderRecord;
+      repository.findById.mockResolvedValue(held);
+      mockBundleMapping.getInternalId.mockResolvedValue(null);
+
+      const result = await controller.getOrder('ol_order_001');
+
+      expect(result.multipackHolds?.map((h) => h.lineId)).toEqual(['L1', 'L2']);
+      expect(result.multipackHold?.lineId).toBe('L1');
+    });
+
+    it('should leave bundleLines off an order without bundles (#3624)', async () => {
+      repository.findById.mockResolvedValue(mockOrder);
+      const result = await controller.getOrder('ol_order_001');
+      expect(result.bundleLines).toBeUndefined();
+    });
+
     it('should return order record when found', async () => {
       repository.findById.mockResolvedValue(mockOrder);
 
@@ -975,7 +1624,17 @@ describe('OrdersController', () => {
     it('should carry the same handledInOpenLinker projection as the list row (#3482)', async () => {
       repository.findById.mockResolvedValue(mockOrder);
       fulfillmentWork.summarizeWorkForOrders.mockResolvedValue(
-        new Map([['ol_order_001', { stage: 'packed' as const, workCount: 2, assignment: 'single' as const, assignedToUserId: null }]])
+        new Map([
+          [
+            'ol_order_001',
+            {
+              stage: 'packed' as const,
+              workCount: 2,
+              assignment: 'single' as const,
+              assignedToUserId: null,
+            },
+          ],
+        ])
       );
 
       const result = await controller.getOrder('ol_order_001');
@@ -1103,6 +1762,7 @@ describe('OrdersController', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       const result = await controller.getOrder('ol_order_shipped');
@@ -1148,6 +1808,7 @@ describe('OrdersController', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       deliveryRider.resolve.mockResolvedValue({
         rider: 'not-connected',
@@ -1430,7 +2091,9 @@ describe('OrdersController', () => {
       });
 
       it('should answer 409 with a distinguishable code when the hold is already released', async () => {
-        holdService.release.mockRejectedValue(new HoldAlreadyReleasedError('hold-1', new Date('2026-08-21T10:00:00.000Z')));
+        holdService.release.mockRejectedValue(
+          new HoldAlreadyReleasedError('hold-1', new Date('2026-08-21T10:00:00.000Z'))
+        );
 
         await expect(
           controller.releaseHold('ol_order_001', 'hold-1', {}, USER)
@@ -1517,6 +2180,7 @@ describe('OrdersController', () => {
         blockReason: null,
         unresolvedReason: null,
         blockDetail: null,
+        blockParams: null,
         otherRecords: [],
         matchedRule: null,
         afterIssueAttention: null,
@@ -1599,6 +2263,7 @@ describe('OrdersController', () => {
           documentKind: 'invoice',
           blockReason: 'missing-tax-rate',
           blockDetail: '2 lines carry no tax rate',
+          blockParams: null,
         })
       );
 
@@ -1611,12 +2276,55 @@ describe('OrdersController', () => {
       expect(result.documentKind).toBe('invoice');
     });
 
+    it('should carry the routing trace for a single order, and omit it when the view has none (#4489)', async () => {
+      salesDocumentView.getForOrder.mockResolvedValue(
+        view({
+          documentKind: 'invoice',
+          trace: {
+            decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-ksef', ruleId: 'rule-1' },
+            tier: 'rule',
+            restOfWorldSkipped: true,
+            rules: [
+              {
+                ruleId: 'rule-1',
+                scope: 'country',
+                inForce: true,
+                matched: true,
+                conditions: [{ index: 0, field: 'buyerHasTaxId', result: 'yes' }],
+              },
+            ],
+          },
+        })
+      );
+
+      const result = await controller.getOrderSalesDocument('ol_order_001');
+
+      expect(result.trace).toEqual({
+        decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-ksef', ruleId: 'rule-1' },
+        tier: 'rule',
+        restOfWorldSkipped: true,
+        rules: [
+          {
+            ruleId: 'rule-1',
+            scope: 'country',
+            inForce: true,
+            matched: true,
+            conditions: [{ index: 0, field: 'buyerHasTaxId', result: 'yes' }],
+          },
+        ],
+      });
+
+      salesDocumentView.getForOrder.mockResolvedValue(view({ documentKind: 'invoice', trace: null }));
+      expect((await controller.getOrderSalesDocument('ol_order_001')).trace).toBeNull();
+    });
+
     it('should report a null kind plus the routing reason for an unresolved order', async () => {
       salesDocumentView.getForOrder.mockResolvedValue(
         view({
           blockReason: 'unresolved-routing',
           unresolvedReason: 'ambiguous-connection-no-primary',
           blockDetail: '2 invoicing connections, none marked primary',
+          blockParams: null,
         })
       );
 
@@ -1813,7 +2521,9 @@ describe('OrdersController', () => {
 
     it('should project a pending cancel request with its reason and note', async () => {
       repository.findById.mockResolvedValue(mockOrder);
-      orderChanges.listOperatorChangesByOrder.mockResolvedValue([{ change: change({}), open: true }]);
+      orderChanges.listOperatorChangesByOrder.mockResolvedValue([
+        { change: change({}), open: true },
+      ]);
 
       const [row] = await controller.listOrderChanges('ol_order_001');
 
@@ -1982,7 +2692,12 @@ describe('OrdersController', () => {
         cancelledAt: null,
       });
 
-      const result = await controller.cancelOrder('ol_order_001', { reason: 'fraud' }, USER, response);
+      const result = await controller.cancelOrder(
+        'ol_order_001',
+        { reason: 'fraud' },
+        USER,
+        response
+      );
 
       expect(response.status).toHaveBeenCalledWith(202);
       expect(result.status).toBe('pending');
@@ -2072,7 +2787,12 @@ describe('OrdersController', () => {
         refundRecordId: 'refund-1',
       });
 
-      await controller.confirmChange('ol_order_001', 'change-9', { acknowledgeAboveCeiling: true }, USER);
+      await controller.confirmChange(
+        'ol_order_001',
+        'change-9',
+        { acknowledgeAboveCeiling: true },
+        USER
+      );
 
       expect(orderCancellation.confirmChange).toHaveBeenCalledWith(
         expect.objectContaining({ acknowledgeAboveCeiling: true })
@@ -2084,9 +2804,7 @@ describe('OrdersController', () => {
         new RefundCeilingExceededException('ol_order_001', '50.00', '45.00', '12.50', 'PLN')
       );
 
-      await expect(
-        controller.confirmChange('ol_order_001', 'x', {}, USER)
-      ).rejects.toMatchObject({
+      await expect(controller.confirmChange('ol_order_001', 'x', {}, USER)).rejects.toMatchObject({
         response: expect.objectContaining({
           code: 'refund_ceiling_exceeded',
           ceiling: '50.00',
@@ -2102,9 +2820,7 @@ describe('OrdersController', () => {
         new RefundRecordContendedException('ol_order_001')
       );
 
-      await expect(
-        controller.confirmChange('ol_order_001', 'x', {}, USER)
-      ).rejects.toMatchObject({
+      await expect(controller.confirmChange('ol_order_001', 'x', {}, USER)).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'refund_record_contended' }),
         status: 409,
       });
@@ -2115,16 +2831,16 @@ describe('OrdersController', () => {
         new RefundLockUnavailableException('ol_order_001')
       );
 
-      await expect(
-        controller.confirmChange('ol_order_001', 'x', {}, USER)
-      ).rejects.toMatchObject({
+      await expect(controller.confirmChange('ol_order_001', 'x', {}, USER)).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'refund_lock_unavailable' }),
         status: 503,
       });
     });
 
     it('should map a foreign or unknown change to 404', async () => {
-      orderCancellation.confirmChange.mockRejectedValue(new OrderCancellationNotFoundError('nope'));
+      orderCancellation.confirmChange.mockRejectedValue(
+        new OrderCancellationNotFoundError('nope', { orderId: 'ol_order_1' })
+      );
 
       await expect(controller.confirmChange('ol_order_001', 'x', {}, USER)).rejects.toBeInstanceOf(
         NotFoundException
@@ -2155,7 +2871,11 @@ describe('OrdersController', () => {
   describe('operator edits on the DTO (#3542)', () => {
     it('should flag an edited order on the list row and read no edit history for it', async () => {
       repository.findMany.mockResolvedValue({
-        items: [orderRecordWith({ orderEdits: { v: 1, rev: 1, address: { address1: 'New 1', city: 'Warsaw' } } as never })],
+        items: [
+          orderRecordWith({
+            orderEdits: { v: 1, rev: 1, address: { address1: 'New 1', city: 'Warsaw' } } as never,
+          }),
+        ],
         total: 1,
       });
 
@@ -2172,7 +2892,14 @@ describe('OrdersController', () => {
             orderEdits: {
               v: 1,
               rev: 1,
-              lines: { 'no-such-line': { changeId: 'c', editedAt: '2026-10-26T10:00:00.000Z', editedBy: null, quantity: 1 } },
+              lines: {
+                'no-such-line': {
+                  changeId: 'c',
+                  editedAt: '2026-10-26T10:00:00.000Z',
+                  editedBy: null,
+                  quantity: 1,
+                },
+              },
             } as never,
           }),
         ],
@@ -2194,8 +2921,14 @@ describe('OrdersController', () => {
     });
 
     it('should attach the edits view on the detail read only', async () => {
-      const view = { editedAt: '2026-10-26T10:00:00.000Z', lines: [], unmatchedLineEdits: [], history: [] };
-      const editService = (controller as unknown as { orderEdit: { getEditsView: jest.Mock } }).orderEdit;
+      const view = {
+        editedAt: '2026-10-26T10:00:00.000Z',
+        lines: [],
+        unmatchedLineEdits: [],
+        history: [],
+      };
+      const editService = (controller as unknown as { orderEdit: { getEditsView: jest.Mock } })
+        .orderEdit;
       editService.getEditsView.mockResolvedValue(view);
       repository.findById.mockResolvedValue(mockOrder);
 
@@ -2256,9 +2989,11 @@ describe('OrdersController', () => {
   });
 
   describe('buyer note on the DTO (#3538)', () => {
-    const actor = { id: 'user-op-001', email: 'op@example.com', role: 'operator' } as unknown as Parameters<
-      typeof controller.markBuyerNoteRead
-    >[1];
+    const actor = {
+      id: 'user-op-001',
+      email: 'op@example.com',
+      role: 'operator',
+    } as unknown as Parameters<typeof controller.markBuyerNoteRead>[1];
 
     it('keeps the note text off every LIST row but carries the flag and the scalars', async () => {
       repository.findMany.mockResolvedValue({
@@ -2324,7 +3059,9 @@ describe('OrdersController', () => {
       repository.findById.mockResolvedValue(
         orderRecordWith({ buyerNoteChangedAt: new Date('2026-10-02T10:00:00Z') })
       );
-      expect((await controller.getOrder('ol_order_001')).buyerNoteChangedAt).toBe('2026-10-02T10:00:00.000Z');
+      expect((await controller.getOrder('ol_order_001')).buyerNoteChangedAt).toBe(
+        '2026-10-02T10:00:00.000Z'
+      );
 
       repository.findById.mockResolvedValue(orderRecordWith({ buyerNoteChangedAt: null }));
       expect((await controller.getOrder('ol_order_001')).buyerNoteChangedAt).toBeNull();
@@ -2350,19 +3087,45 @@ describe('OrdersController', () => {
       expect(result.buyerNoteReadAt).toBe('2026-10-01T08:00:00.000Z');
       expect(result.buyerNoteReadByUserId).toBe('user-1');
       expect(result.buyerNoteAcknowledgements).toEqual([
-        { workId: 'work-1', acknowledgedAt: '2026-10-01T09:00:00.000Z', acknowledgedByUserId: 'packer-1' },
+        {
+          workId: 'work-1',
+          acknowledgedAt: '2026-10-01T09:00:00.000Z',
+          acknowledgedByUserId: 'packer-1',
+        },
       ]);
     });
 
     it('should carry the read marker on list rows when listing orders (B-3)', async () => {
       repository.findMany.mockResolvedValue({
-        items: [orderRecordWith({ hasBuyerNote: true, buyerNoteReadAt: new Date('2026-10-01T08:00:00Z') })],
+        items: [
+          orderRecordWith({
+            hasBuyerNote: true,
+            buyerNoteReadAt: new Date('2026-10-01T08:00:00Z'),
+          }),
+        ],
         total: 1,
       });
 
       const result = await controller.listOrders({ limit: 20, offset: 0 });
 
       expect(result.items[0].buyerNoteReadAt).toBe('2026-10-01T08:00:00.000Z');
+    });
+
+    it('sets the gift flag through the service and projects it (#4368)', async () => {
+      orderRecordService.setGiftOrder.mockResolvedValue(orderRecordWith({ isGiftOrder: true }));
+
+      const result = await controller.setGiftOrder('ol_order_001', { isGiftOrder: true });
+
+      expect(orderRecordService.setGiftOrder).toHaveBeenCalledWith('ol_order_001', true);
+      expect(result.isGiftOrder).toBe(true);
+    });
+
+    it('answers 404 when setting the gift flag of an unknown order (#4368)', async () => {
+      orderRecordService.setGiftOrder.mockRejectedValue(new OrderRecordNotFoundException('missing'));
+
+      await expect(controller.setGiftOrder('missing', { isGiftOrder: true })).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
 
     it('marks the note read as the acting user and projects the marker', async () => {
@@ -2375,7 +3138,10 @@ describe('OrdersController', () => {
 
       const result = await controller.markBuyerNoteRead('ol_order_001', actor);
 
-      expect(orderRecordService.markBuyerNoteRead).toHaveBeenCalledWith('ol_order_001', 'user-op-001');
+      expect(orderRecordService.markBuyerNoteRead).toHaveBeenCalledWith(
+        'ol_order_001',
+        'user-op-001'
+      );
       expect(result.buyerNoteReadAt).toBe('2026-10-01T08:00:00.000Z');
       expect(result.buyerNoteReadByUserId).toBe('user-op-001');
     });
@@ -2424,6 +3190,28 @@ describe('OrdersController', () => {
       expect(result.buyerNoteAcknowledgements).toBeNull();
     });
 
+    it('resolves the gift-not-added ids for ?giftNotAdded and passes them to the repository', async () => {
+      findOrderIdsNeedingAttention.mockResolvedValue(['ol_order_gift']);
+      repository.findMany.mockResolvedValue({ items: [], total: 0 });
+      await controller.listOrders({ limit: 20, offset: 0, giftNotAdded: true });
+
+      expect(repository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ giftNotAdded: true, giftNotAddedOrderIds: ['ol_order_gift'] }),
+        expect.anything()
+      );
+    });
+
+    it('falls back to an empty id list when the promotion log cannot be read', async () => {
+      findOrderIdsNeedingAttention.mockRejectedValue(new Error('down'));
+      repository.findMany.mockResolvedValue({ items: [], total: 0 });
+      await controller.listOrders({ limit: 20, offset: 0, giftNotAdded: true });
+
+      expect(repository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ giftNotAdded: true, giftNotAddedOrderIds: [] }),
+        expect.anything()
+      );
+    });
+
     it('passes ?hasBuyerNote through to the repository filters', async () => {
       repository.findMany.mockResolvedValue({ items: [], total: 0 });
 
@@ -2454,9 +3242,9 @@ describe('OrdersController', () => {
     it('404s without calling the service when the order does not exist', async () => {
       repository.findById.mockResolvedValue(null);
 
-      await expect(
-        controller.markPreRolloutEra('ol_order_missing', USER)
-      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(controller.markPreRolloutEra('ol_order_missing', USER)).rejects.toBeInstanceOf(
+        NotFoundException
+      );
       expect(testFixtureService.markPreRolloutEraForTesting).not.toHaveBeenCalled();
     });
 
@@ -2528,6 +3316,84 @@ describe('OrdersController', () => {
       routingRetry.retryRouting.mockResolvedValue({ status: 'enqueue-failed' });
 
       await expect(controller.retryRouting('ol_order_001')).rejects.toMatchObject({ status: 503 });
+    });
+  });
+
+  describe('sendToPacking (#4463)', () => {
+    const USER = { id: 'user-1', username: 'op', role: 'operator' } as never;
+
+    it('should return the outcome as a 200 body', async () => {
+      mockSendToPacking.send.mockResolvedValue({
+        status: 'routed',
+        workIds: ['w1'],
+        locationNames: ['Main warehouse'],
+      });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'routed',
+        workIds: ['w1'],
+        locationNames: ['Main warehouse'],
+      });
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: false,
+        actorUserId: 'user-1',
+      });
+    });
+
+    it('should pass the operator\'s take-over of a shop order through', async () => {
+      mockSendToPacking.send.mockResolvedValue({ status: 'already-routed' });
+
+      await controller.sendToPacking('ol_order_001', USER, { takeOverFromShop: true });
+
+      // Who took it over is recorded with the override.
+      expect(mockSendToPacking.send).toHaveBeenCalledWith('ol_order_001', {
+        takeOverFromShop: true,
+        actorUserId: 'user-1',
+      });
+    });
+
+    it('should answer a refusal with its reason, not an error', async () => {
+      mockSendToPacking.send.mockResolvedValue({
+        status: 'refused',
+        reason: 'order-shipped',
+      });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).resolves.toEqual({
+        orderId: 'ol_order_001',
+        outcome: 'refused',
+        reason: 'order-shipped',
+      });
+    });
+
+    it('should answer 404 for an unknown order', async () => {
+      mockSendToPacking.send.mockResolvedValue({ status: 'order-not-found' });
+
+      await expect(controller.sendToPacking('ol_order_001', USER)).rejects.toBeInstanceOf(
+        NotFoundException
+      );
+    });
+  });
+
+  // #3963 - operator actions on a payment that did not reach a shop.
+  describe('payment writeback actions', () => {
+    it('should queue the writes again and report how many', async () => {
+      paymentWritebackMock.retry.mockResolvedValue(2);
+
+      await expect(
+        controller.retryPaymentWriteback({ internalOrderIds: ['ol_order_001'] })
+      ).resolves.toEqual({
+        enqueued: 2,
+      });
+      expect(paymentWritebackMock.retry).toHaveBeenCalledWith(['ol_order_001']);
+    });
+
+    it('should mark the orders handled and report how many changed', async () => {
+      paymentWritebackMock.markHandled.mockResolvedValue(1);
+
+      await expect(
+        controller.markPaymentWritebackHandled({ internalOrderIds: ['ol_order_001'] })
+      ).resolves.toEqual({ updated: 1 });
     });
   });
 });

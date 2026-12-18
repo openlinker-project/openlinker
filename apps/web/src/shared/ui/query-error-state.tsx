@@ -21,8 +21,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { isAccessDeniedError } from '../api/access-denied-error';
 import { ApiError } from '../api/api-error';
-import { Button } from './button';
-import { AccessDeniedState, EmptyState, ErrorState } from './feedback-state';
+import { AccessDeniedState, Button, EmptyState, ErrorState } from '@openlinker/ui';
 
 export interface QueryErrorStateCopy {
   error: { title: ReactNode; message: ReactNode; retry: ReactNode };

@@ -12,6 +12,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { AdapterMetadata, IIntegrationsService } from '@openlinker/core/integrations';
 import { SalesDocumentCapabilityGuardService } from './sales-document-capability-guard.service';
+import type { IConnectionService } from '../integrations/application/interfaces/connection.service.interface';
 
 function buildConnection(overrides: Partial<Connection> = {}): Connection {
   return {
@@ -41,13 +42,45 @@ function buildMetadata(overrides: Partial<AdapterMetadata> = {}): AdapterMetadat
 
 describe('SalesDocumentCapabilityGuardService', () => {
   let integrations: jest.Mocked<Pick<IIntegrationsService, 'getAdapter'>>;
+  let connections: jest.Mocked<Pick<IConnectionService, 'list'>>;
   let service: SalesDocumentCapabilityGuardService;
 
   beforeEach(() => {
     integrations = { getAdapter: jest.fn() };
+    connections = { list: jest.fn().mockResolvedValue([buildConnection({ id: 'conn-1' })]) };
     service = new SalesDocumentCapabilityGuardService(
       integrations as unknown as IIntegrationsService,
+      connections as unknown as IConnectionService,
     );
+  });
+
+  describe('assertSourceConnectionsExist (#4437)', () => {
+    it('should pass when every sourceConnection id exists', async () => {
+      await expect(
+        service.assertSourceConnectionsExist([{ field: 'sourceConnection', op: 'notIn', values: ['conn-1'] }]),
+      ).resolves.toBeUndefined();
+    });
+
+    it('should not read connections when no condition names a source', async () => {
+      await service.assertSourceConnectionsExist([{ field: 'buyerHasTaxId', op: 'eq', value: true }]);
+
+      expect(connections.list).not.toHaveBeenCalled();
+    });
+
+    it('should throw a coded 400 naming every unknown id when a sourceConnection id does not exist', async () => {
+      const promise = service.assertSourceConnectionsExist([
+        { field: 'sourceConnection', op: 'in', values: ['conn-1', 'ghost'] },
+        { field: 'sourceConnection', op: 'notIn', values: ['ghost', 'other'] },
+      ]);
+
+      await expect(promise).rejects.toBeInstanceOf(BadRequestException);
+      await expect(promise).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'SALES_DOCUMENT_SOURCE_CONNECTION_UNKNOWN',
+          params: { connectionIds: 'ghost, other' },
+        }),
+      });
+    });
   });
 
   it('should pass when the connection has the required capability ENABLED', async () => {

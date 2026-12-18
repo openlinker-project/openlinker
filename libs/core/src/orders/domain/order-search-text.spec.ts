@@ -67,6 +67,19 @@ describe('buildOrderSearchCorpus', () => {
     expect(corpus).toBe('OL-4471 MUG-WHT-350 CUP-BLK-200');
   });
 
+  it('should also index a UUID source number without its dashes (#4340)', () => {
+    const corpus = buildOrderSearchCorpus(
+      { orderNumber: 'b5acb490-eda4-11f1-9034-e125ebe17712' },
+      WITHOUT_PII
+    );
+
+    expect(corpus).toBe('b5acb490-eda4-11f1-9034-e125ebe17712 b5acb490eda411f19034e125ebe17712');
+  });
+
+  it('should not repeat a source number that is not a UUID', () => {
+    expect(buildOrderSearchCorpus({ orderNumber: 'OL-4471' }, WITHOUT_PII)).toBe('OL-4471');
+  });
+
   it('should skip fields that are absent, malformed, or empty', () => {
     const corpus = buildOrderSearchCorpus(
       {

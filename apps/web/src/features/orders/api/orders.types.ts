@@ -12,8 +12,9 @@
 // transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
-import type { PaymentMethod } from './order-snapshot.schema';
+import type { PaymentMethod, PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
+import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
 // reason and the release outcome without also reaching into `lib/`.
@@ -26,6 +27,11 @@ export type { HoldReason, ProvisioningResume };
  * cancelled the order before any destination order existed, so provisioning was
  * deliberately withheld. It must never borrow an error colour and is never
  * retryable.
+ *
+ * `'skipped_unmapped'` (#4455) is NOT terminal and NOT a failure: the destination
+ * has no product of this order, so no copy was attempted there. Publishing the
+ * products starts no sync, so the detail page offers "Check again", which uses
+ * the same destination retry endpoint as a failed row.
  */
 export const OrderSyncStatusValues = [
   'pending',
@@ -33,8 +39,20 @@ export const OrderSyncStatusValues = [
   'synced',
   'failed',
   'skipped_cancelled',
+  'skipped_unmapped',
 ] as const;
 export type OrderSyncStatusValue = (typeof OrderSyncStatusValues)[number];
+
+/**
+ * Last attempt to carry a changed delivery point to a destination copy (#4195).
+ * Mirrors `OrderDeliveryUpdateResponseDto`; `reason` is set for `refused` only.
+ */
+export interface OrderDeliveryUpdate {
+  outcome: 'updated' | 'unchanged' | 'refused' | 'unsupported' | 'failed';
+  reason: 'cancelled' | 'fulfilled' | 'closed' | 'not-found' | null;
+  detail: string | null;
+  at: string;
+}
 
 export interface OrderSyncStatus {
   destinationConnectionId: string;
@@ -43,6 +61,7 @@ export interface OrderSyncStatus {
   externalOrderId: string | null;
   externalOrderNumber: string | null;
   error: string | null;
+  deliveryUpdate?: OrderDeliveryUpdate | null;
 }
 
 /**
@@ -136,6 +155,7 @@ export const SalesDocumentGateBlockReasonValues = [
   'missing-tax-rate',
   'tax-rate-conflict',
   'line-total-mismatch',
+  'bundle-split-unknown',
   'trigger-model-manual',
   'trigger-model-batched',
 ] as const;
@@ -154,6 +174,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
+  // #4507: no rule matched and the country's last row holds on purpose.
+  'country-set-to-hold',
 ] as const;
 export type SalesDocumentUnresolvedReasonValue =
   (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -166,15 +188,17 @@ export type SalesDocumentUnresolvedReasonValue =
 // ENFORCED, not merely commented: `scripts/check-destination-routing-reason-mirror.mjs`
 // fails `pnpm check:invariants` on any drift in either direction, VALUE AND ORDER.
 //
-// `'routed-to-no-destination'` is a working router making a DECISION and is
-// rendered neutrally; the other three name a destination the router asked for
-// that OpenLinker could not reach. Only those three are counted — see
-// `DESTINATION_ROUTING_ATTENTION_REASONS` in `../lib/destination-routing-copy`.
+// `'routed-to-no-destination'` is a working router making a DECISION and
+// `'no-destination-configured'` (#3959) a source with nothing to copy its orders
+// to; both are rendered neutrally. The rest are outstanding work and are counted
+// - see `DESTINATION_ROUTING_ATTENTION_REASONS` in `../lib/destination-routing`.
 export const DestinationRoutingBlockReasonValues = [
   'routed-to-no-destination',
   'routed-destinations-unavailable',
   'routed-destinations-partially-unavailable',
   'routed-to-source-only',
+  'no-destination-configured',
+  'no-active-destination',
 ] as const;
 export type DestinationRoutingBlockReasonValue =
   (typeof DestinationRoutingBlockReasonValues)[number];
@@ -265,10 +289,19 @@ export interface SalesDocumentOtherRecord {
  * by `scripts/check-sales-document-condition-field-mirror.mjs`.
  */
 export interface SalesDocumentMatchedRuleCondition {
-  readonly field: 'buyerHasTaxId' | 'orderCountry' | 'orderTotalGross';
-  readonly op: 'eq' | 'gte' | 'lt';
+  readonly field:
+    | 'buyerHasTaxId'
+    | 'orderCountry'
+    | 'orderTotalGross'
+    | 'sourceConnection'
+    | 'paymentMethod'
+    | 'buyerWantsInvoice'
+    | 'orderCurrency';
+  readonly op: 'eq' | 'gte' | 'lt' | 'in' | 'notIn';
   readonly boolValue?: boolean;
   readonly stringValue?: string;
+  /** The set on a `sourceConnection` / `paymentMethod` condition (#4437). */
+  readonly values?: readonly string[];
   /**
    * Decimal string (`'450.00'`) on an `orderTotalGross` condition (#3189).
    * Never a number: it round-trips through jsonb and is shown back verbatim.
@@ -292,6 +325,39 @@ export interface SalesDocumentMatchedRuleView {
 }
 
 /** Everything a surface needs about one order's sales document (ADR-065). */
+/**
+ * Mirror of core's `RoutedConnectionStateValues` (#3866; apps/web cannot import
+ * core, #591), held identical by `scripts/check-stored-reason-code-mirror.mjs`.
+ */
+export const RoutedConnectionStateValues = [
+  'not-found',
+  'unreadable',
+  'disabled',
+  'error',
+  'needs-reauth',
+  'archived',
+  'missing-capability',
+  'changed',
+] as const;
+
+export type RoutedConnectionState = (typeof RoutedConnectionStateValues)[number];
+
+/** Values behind a sales-document block's detail (#3866); ids, counts and codes only. */
+export interface SalesDocumentBlockParams {
+  readonly candidateCount?: number;
+  readonly eligibleCount?: number;
+  readonly poolKind?: 'invoice' | 'fiscal-receipt' | 'mixed';
+  readonly connectionId?: string;
+  readonly ruleId?: string;
+  readonly documentKind?: string;
+  readonly connectionState?: RoutedConnectionState;
+  readonly missingCapabilities?: readonly string[];
+  readonly taxRateScope?: 'lines' | 'shipping';
+  readonly lineCount?: number;
+  readonly totalLines?: number;
+  readonly firstLineRef?: string;
+}
+
 export interface SalesDocumentView {
   readonly orderId: string;
   /**
@@ -308,6 +374,8 @@ export interface SalesDocumentView {
   readonly unresolvedReason: SalesDocumentUnresolvedReasonValue | null;
   /** Free-text elaboration the gate stored; never parsed, only displayed. */
   readonly blockDetail: string | null;
+  /** The values behind `blockDetail` (#3866); the operator reads these, phrased by the frontend. */
+  readonly blockParams?: SalesDocumentBlockParams | null;
   readonly otherRecords: readonly SalesDocumentOtherRecord[];
   /**
    * The rule that decided this order's document kind (#3186); `null` when none
@@ -322,6 +390,13 @@ export interface SalesDocumentView {
    * so a payload from an older API reads as "nothing to flag".
    */
   readonly afterIssueAttention?: SalesDocumentAfterIssueAttention | null;
+  /**
+   * How routing reached `documentKind` (#4437 S4): which tier answered and every rule's condition
+   * results. Optional so a payload from an API without it reads as "no trace to show".
+   */
+  readonly trace?: SalesDocumentRoutingTrace | null;
+  /** The facts `trace` was evaluated on (#4437); absent from an older API. */
+  readonly traceFacts?: SalesDocumentOrderFacts | null;
 }
 
 /** Mirror of the backend's `SalesDocumentAfterIssueAttentionValues` (DEF-26). */
@@ -364,6 +439,23 @@ export interface OrderDeliveryResolution {
    * for older/degraded payloads → treated as available.
    */
   processorAvailable?: boolean;
+  /**
+   * The matched rule's default parcel (#3651), for prefilling the label forms.
+   * Read here rather than from `GET /connections/:id/routing-rules`, which is
+   * admin-only, so an operator who can buy a label gets the prefill too
+   * (#3958). Null for the default fallback and for a rule saved without one;
+   * absent on older payloads.
+   */
+  parcelProfile?: OrderParcelProfile | null;
+}
+
+/** Mirror of the BE `ParcelProfileResponseDto` (mm / g, carrier template code). */
+export interface OrderParcelProfile {
+  parcelTemplate: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  defaultWeightGrams: number | null;
 }
 
 // Actionable delivery hint (#1792/#1799): `unmapped` (a supported carrier is
@@ -452,6 +544,38 @@ export interface BuyerNoteAcknowledgement {
   acknowledgedByUserId: string | null;
 }
 
+export interface OrderBundleComponent {
+  lineId: string;
+  variantId: string;
+  productId: string;
+  name: string | null;
+  sku: string | null;
+  /** Units for the whole line. */
+  quantity: number;
+  /** Units in one bundle unit. */
+  perUnit: number;
+  giftSlot?: boolean;
+}
+
+export interface OrderBundleLine {
+  /** The commercial line id: the line the buyer paid for. */
+  lineId: string;
+  bundleVariantId: string;
+  version: number;
+  /** The bundle has been changed since this order was frozen. */
+  olderComposition: boolean;
+  components: OrderBundleComponent[];
+}
+
+export interface OrderMultipackHold {
+  lineId: string;
+  packQuantity: number;
+  lineName: string | null;
+  variantId: string | null;
+  productName: string | null;
+  sku: string | null;
+}
+
 export interface OrderRecord {
   internalOrderId: string;
   customerId: string | null;
@@ -512,6 +636,18 @@ export interface OrderRecord {
    */
   mappingFailureReason?: string | null;
   /**
+   * The bundle lines of this order with the components they were frozen with
+   * (#3624, detail read only). Absent when the order holds no bundle.
+   */
+  bundleLines?: OrderBundleLine[];
+  /**
+   * Set while the order is held because a channel line sells several units of
+   * one product and no bundle defines them (#3624, detail read only).
+   */
+  multipackHold?: OrderMultipackHold;
+  /** Every held multipack line; one confirmation per line (#3520). */
+  multipackHolds?: OrderMultipackHold[];
+  /**
    * True when an operator edited this order in OpenLinker (#3542, D9). The
    * snapshot is then the order AS EDITED; the channel keeps its original. On
    * every list row. Optional for graceful degradation on older payloads.
@@ -564,6 +700,8 @@ export interface OrderRecord {
   salesDocumentUnresolvedReason?: SalesDocumentUnresolvedReasonValue | null;
   /** PII-free elaboration of the block reason (ids and counts only). */
   salesDocumentBlockDetail?: string | null;
+  /** The values behind `salesDocumentBlockDetail` (#3866), phrased by the frontend. */
+  salesDocumentBlockParams?: SalesDocumentBlockParams | null;
   /**
    * How a fulfilment routing decision narrowed this order's destination fan-out
    * (#2703/#2704), or `null` when it narrowed nothing — which is every order
@@ -628,6 +766,12 @@ export interface OrderRecord {
    * degradation on a pre-#3538 payload.
    */
   hasBuyerNote?: boolean;
+  /** When the buyer data retention rule hid the order (#4289). `null`/absent = visible. */
+  hiddenAt?: string | null;
+  /** When the buyer's personal data was erased from the order (#4289). `null`/absent = still stored. */
+  personalDataErasedAt?: string | null;
+  /** The order froze a bundle definition at ingestion (#3935). */
+  hasBundle?: boolean;
   /**
    * What the LIST can say about the note without reading it (#3538/#3539):
    * `present`, `none` (the source asserted the buyer left nothing) or
@@ -714,6 +858,18 @@ export interface OrderRecord {
    */
   omsAttention?: OrderOmsAttentionEntry[] | null;
   /**
+   * Per destination shop: did a payment that arrived after the shop got the
+   * order reach it (#3963)? Optional for an older API; empty for an order no
+   * shop got before it was paid.
+   */
+  paymentWriteback?: OrderPaymentWritebackEntry[] | null;
+  /**
+   * What each connection answered when OpenLinker told it the order shipped
+   * (#4385). Detail read only; the source channel comes first. Absent on the
+   * list read; `[]` means nothing was relayed yet.
+   */
+  shippingNotice?: OrderShippingNoticeEntry[];
+  /**
    * The reason of this order's OPEN hold, or null when it is not held (#2340).
    * Present on EVERY row — list and detail — because the column is already
    * loaded, which is what lets the list badge it for free.
@@ -741,6 +897,12 @@ export interface OrderRecord {
    */
   openReturn?: OrderOpenReturn;
   /**
+   * Refund state derived on read from the refund records (#4130). Absent means
+   * nothing was refunded or the read failed, never "not refunded". Separate
+   * from `paymentStatus`, which the next poll rewrites.
+   */
+  refundState?: OrderRefundState;
+  /**
    * Tag ids assigned to this order (#3532, D34). Absent means "not
    * projected on this read"; an empty array is a positive "no tags".
    */
@@ -765,6 +927,7 @@ export const FulfillmentBlockReasonValues = [
   'routing-refused',
   'routing-no-shipping-address',
   'routing-failed',
+  'routing-awaiting-payment',
 ] as const;
 export type FulfillmentBlockReasonValue = (typeof FulfillmentBlockReasonValues)[number];
 
@@ -794,6 +957,7 @@ export const WaitingFulfillmentBlockReasonValues = [
   'routing-refused',
   'routing-no-shipping-address',
   'routing-failed',
+  'routing-awaiting-payment',
 ] as const satisfies readonly FulfillmentBlockReasonValue[];
 export type WaitingFulfillmentBlockReasonValue = (typeof WaitingFulfillmentBlockReasonValues)[number];
 
@@ -808,6 +972,13 @@ export interface OrderHandledInOpenLinker {
    */
   assignment?: 'single' | 'mixed';
   assignedToUserId?: string | null;
+}
+
+/** Refund state derived by the API from the order's refund records (#4130). */
+export interface OrderRefundState {
+  state: 'none' | 'partial' | 'full' | 'unknown';
+  refundedAmount: string | null;
+  currency: string | null;
 }
 
 /** The open-return badge payload (#2998) — count plus a stage hint. */
@@ -903,6 +1074,9 @@ export interface ReleaseOrderHoldResult {
 // sortable table columns (server-side).
 export const OrderSortValues = [
   'createdAt',
+  // #4025 - when the buyer placed the order (NULLs last both ways). Mirrors
+  // `OrderRecordSortValues` in core.
+  'placedAt',
   'dispatchBy',
   'customer',
   'items',
@@ -997,6 +1171,39 @@ export interface OrderHealthSummary {
    * Optional for graceful degradation against an older API.
    */
   omsAttention?: number;
+  /**
+   * Orders where a shop still shows the order unpaid and OpenLinker gave up
+   * sending the payment (#3963). Its own axis, never inside the health
+   * partition. Optional for an older API.
+   */
+  paymentNotSent?: number;
+  /**
+   * #4025 - counts for the redesigned orders filters. All optional for graceful
+   * degradation against an older API; an absent count is "unknown", never `0`.
+   * `openReturn` / `hasBuyerNote` / `dueWithin24h` use the same predicates as
+   * the `openReturn` / `hasBuyerNote` / `dueBefore` filters.
+   */
+  openReturn?: number;
+  hasBuyerNote?: number;
+  /** Orders carrying a gift line / a bundle (#3935); the `withGift` / `withBundle` predicates. */
+  withGift?: number;
+  withBundle?: number;
+  /** Orders whose promotion gift was not added; absent when unknown (#3935). */
+  giftNotAdded?: number;
+  giftShopRejected?: number;
+  dueWithin24h?: number;
+  /** Order count per source connection id, with the source scope itself removed. Absent id = no orders. */
+  bySource?: Record<string, number>;
+  /** "Needs a look" group totals - each a UNION, never the sum of its members' counts. */
+  attention?: OrderAttentionSummary;
+}
+
+/** #4025 - mirrors core `OrderAttentionSummary`. */
+export interface OrderAttentionSummary {
+  lateToShip: number;
+  stuck: number;
+  /** Absent when the open returns could not be read (unknown, never 0). */
+  toHandle?: number;
 }
 
 export interface OrderFilters {
@@ -1060,6 +1267,18 @@ export interface OrderFilters {
    * stayed the operator-facing `attention`.
    */
   attention?: boolean;
+  /** #3963 - orders whose payment did not reach a shop (`?paymentNotSent=`). */
+  paymentNotSent?: boolean;
+  /**
+   * #4440 - effective payment state, sent comma-separated as `?paymentStatus=`.
+   * `cod` also matches an order paid by cash on delivery. Empty = no filter.
+   */
+  paymentStatus?: PaymentStatus[];
+  /**
+   * Narrow to orders carrying ONE attention reason (#3961), sent as
+   * `?attentionReason=`. Backs the "Changed by the shop" chip.
+   */
+  attentionReason?: string;
   /**
    * Narrow to orders held for ONE reason (#2342), sent as `?hold=`.
    *
@@ -1093,6 +1312,22 @@ export interface OrderFilters {
    * result set and not just the loaded page.
    */
   hasBuyerNote?: boolean;
+  /**
+   * Buyer data retention (#4289), `?hidden=`. `true` shows ONLY orders the
+   * retention rule hid; `false` or omitted excludes them, which is the default
+   * list, search and count. Hidden orders are never deleted.
+   */
+  hidden?: boolean;
+  /**
+   * "With a gift" filter (#3940), `?withGift=`: orders carrying a gift line,
+   * whoever decided it (the channel, a cart rule, a promotion, an operator).
+   */
+  withGift?: boolean;
+  /** "With a bundle" filter (#3935), `?withBundle=`: orders carrying a bundle. */
+  withBundle?: boolean;
+  /** "Gift not added" / "Shop rejected the gift" filters (#3935). */
+  giftNotAdded?: boolean;
+  giftShopRejected?: boolean;
   /** One tag id (#3532, D34), `?tag=`. Mutually exclusive with `untagged`. */
   tag?: string;
   /** "No tags" filter (#3532), `?untagged=`. Mutually exclusive with `tag`. */
@@ -1112,6 +1347,32 @@ export interface OrderSlaSummary {
 }
 
 /**
+ * Window for `GET /orders/pipeline-summary` (#4552). ISO instants; pass the
+ * operator's local day. Both omitted means the server's current UTC day.
+ */
+export interface OrderPipelineSummaryFilters {
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Start page order pipeline from `GET /orders/pipeline-summary` (#4552).
+ * Mirrors `OrderPipelineSummaryResponseDto` (BE). The six steps count orders
+ * placed in the window and are mutually exclusive but not a partition;
+ * `dueToday` counts unshipped orders whose ship-by deadline falls in the
+ * window, whatever their placement date.
+ */
+export interface OrderPipelineSummary {
+  new: number;
+  toPack: number;
+  packed: number;
+  shipped: number;
+  delivered: number;
+  failed: number;
+  dueToday: number;
+}
+
+/**
  * Scope filters for the health-summary count (#929) — source/customer/date
  * subset only. Intentionally excludes `health` so the aggregate can't be
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
@@ -1128,6 +1389,12 @@ export interface OrderHealthSummaryFilters {
    * never-shipped order otherwise counts as `overdue`.
    */
   cancelled?: boolean;
+  /**
+   * Buyer data retention (#4289): `true` counts only the orders the retention rule
+   * hid, so the KPI cards agree with `/orders?hidden=true`. Omitted or `false`
+   * excludes them, like the default list.
+   */
+  hidden?: boolean;
 }
 
 export interface OrderPagination {
@@ -1204,9 +1471,20 @@ export interface OrderLineCost {
   netEligible: boolean;
 }
 
+export interface OrderGiftSlotCost {
+  lineId: string;
+  componentLineId: string;
+  variantId: string;
+  quantity: number;
+  /** Net cost of the gift units in the order currency; `null` when unknown. */
+  totalCostNet: number | null;
+}
+
 export interface OrderLineCostsResult {
   currency: string | null;
   lines: OrderLineCost[];
+  /** Absent from an API that predates gift slots (#3934). */
+  giftSlots?: OrderGiftSlotCost[];
 }
 
 /**
@@ -1385,13 +1663,6 @@ export const ORDER_EXPORT_PII_COLUMNS: readonly OrderExportColumnIdValue[] = [
 export const ORDER_LIST_COLUMN_IDS = ['customer', 'channel', 'status', 'shipment', 'money'] as const;
 export type OrderListColumnIdValue = (typeof ORDER_LIST_COLUMN_IDS)[number];
 
-export const ORDER_LIST_COLUMN_LABELS: Record<OrderListColumnIdValue, string> = {
-  customer: 'Customer',
-  channel: 'Channel',
-  status: 'Status',
-  shipment: 'Shipment',
-  money: 'Money',
-};
 
 /**
  * A personal, named, ordered column set (#3530, D32). `userId: null` marks
@@ -1458,4 +1729,126 @@ export interface OrderDocumentEmailEntry {
   failureReason: string | null;
   failureMessage: string | null;
   createdAt: string;
+}
+
+/**
+ * What "Check again" / "Keep as is" did to an order the source changed after it
+ * went to packing (#3961). Codes only; the sentences live under `orders.sourceChange` in the locale files.
+ */
+export const SourceChangeOutcomeValues = [
+  'nothing-to-do',
+  'applied',
+  'held',
+  'shipped',
+  'accepted',
+  'contended',
+  'failed',
+] as const;
+export type SourceChangeOutcome = (typeof SourceChangeOutcomeValues)[number];
+
+export interface SourceChangeLine {
+  orderLineId: string;
+  from: number;
+  to: number;
+}
+
+export interface SourceChangeResult {
+  outcome: SourceChangeOutcome;
+  cause: string | null;
+  lines: SourceChangeLine[];
+}
+
+/**
+ * What OpenLinker knows about a payment at ONE destination shop (#3963).
+ * `state` stays a plain string: the column is jsonb, and a value from a newer
+ * release must round-trip; the UI renders an unrecognised one neutrally.
+ */
+export const PaymentWritebackStateValues = [
+  'awaiting',
+  'sending',
+  'paid-in-shop',
+  'created-paid',
+  'retrying',
+  'not-sent',
+  'cod',
+  'not-tracked',
+  'skipped-by-setting',
+  'handled',
+] as const;
+export type PaymentWritebackState = (typeof PaymentWritebackStateValues)[number];
+
+export const ShippingNoticeStateValues = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+export type ShippingNoticeState = (typeof ShippingNoticeStateValues)[number];
+
+export interface OrderShippingNoticeEntry {
+  connectionId: string;
+  role: 'source' | 'mirror';
+  state: ShippingNoticeState;
+  at: string;
+  /** Platform error text; the server sends it to admins only. */
+  errorDetail?: string;
+  /** `rejected` only: 401/403 when the channel refused access; sent to every role (#4464). */
+  accessDeniedStatus?: number;
+  /** `ok` only: the channel took the notice but still lacks part of it (#4448). */
+  warning?: ShippingNoticeWarning;
+}
+
+export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded', 'status-not-changed'] as const;
+export type ShippingNoticeWarning = (typeof ShippingNoticeWarningValues)[number];
+
+export interface OrderPaymentWritebackEntry {
+  destinationConnectionId: string;
+  state: string;
+  at: string;
+  attempts: number;
+  reason: string | null;
+  detail: string | null;
+  /** The shop still shows the order unpaid and OpenLinker gave up. */
+  problem: boolean;
+}
+
+/** `POST /shipments/orders/:orderId/retry-tracking` (#4464). */
+export interface RetryShippingNoticeTrackingResult {
+  /** Shipments sent again; empty when no relay was owed. The answers land in `shippingNotice`. */
+  retried: Array<{ shipmentId: string; path: 'tracking-poll' | 'waybill' }>;
+}
+
+export interface PaymentWritebackRetryResult {
+  enqueued: number;
+}
+
+export interface PaymentWritebackHandledResult {
+  updated: number;
+}
+
+
+/** A line with no catalogue product (#4461). */
+export interface UnmatchedOrderLine {
+  lineId: string;
+  name: string | null;
+  sku: string | null;
+  quantity: number;
+  externalOfferId: string | null;
+  /** The rate the channel reported; `null` when it reported none. */
+  channelTaxRate: string | null;
+}
+
+/** An operator's decision to process a line without a product (#4461). */
+export interface UnmatchedLineAcceptance {
+  lineId: string;
+  /** The operator's rate; `null` = the channel's rate is used. */
+  taxRate: string | null;
+  acceptedByUserId: string | null;
+  acceptedAt: string;
+}
+
+export interface UnmatchedLinesResult {
+  lines: UnmatchedOrderLine[];
+  acceptances: UnmatchedLineAcceptance[];
+}
+
+export interface UnmatchedLinesWriteResult {
+  /** The re-sync of the order from its source; the decision is saved either way. */
+  resume: 'enqueued' | 'skipped' | 'failed';
+  otherOrdersEnqueued?: number;
 }

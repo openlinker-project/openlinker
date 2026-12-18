@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
+import {
+  createMockApiClient,
+  renderWithProviders,
+  sampleConnection,
+} from '../../../test/test-utils';
 import { AllegroSetupForm } from './AllegroSetupForm';
+import { getMessages } from '../../../shared/i18n';
 
 // Allegro tests use an empty connection list so no ProductMaster auto-select
 // fires — auto-selecting the default sampleConnection (id="conn_1") would make
@@ -93,14 +98,18 @@ describe('AllegroSetupForm', () => {
     await advanceOneStep(container, 'Environment');
     expect(within(container).getByLabelText(/environment/i)).toBeInTheDocument();
 
-    await advanceOneStep(container, 'Product catalog');
-    expect(within(container).getByLabelText(/product catalog connection/i)).toBeInTheDocument();
+    // An installation with no catalogue connection is the marketplace-only case
+    // (#4281): the step opens on "None" and the picker is not offered.
+    await advanceOneStep(container, 'Product catalogue');
+    expect(within(container).getByRole('radio', { name: /^No catalog/ })).toBeChecked();
+    expect(within(container).queryByLabelText(/product catalogue connection/i)).toBeNull();
 
     await advanceOneStep(container, 'Sales documents');
     expect(
       within(container).getByText('How should delivery appear on receipts and invoices?')
     ).toBeInTheDocument();
 
+    await advanceOneStep(container, 'Order history');
     await advanceOneStep(container, 'Review & connect');
     expect(
       within(container).getByRole('button', { name: /connect with allegro/i })
@@ -115,8 +124,9 @@ describe('AllegroSetupForm', () => {
 
     fillCredentialsStep(container);
     await advanceOneStep(container, 'Environment');
-    await advanceOneStep(container, 'Product catalog');
+    await advanceOneStep(container, 'Product catalogue');
     await advanceOneStep(container, 'Sales documents');
+    await advanceOneStep(container, 'Order history');
     await advanceOneStep(container, 'Review & connect');
     fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
@@ -131,12 +141,13 @@ describe('AllegroSetupForm', () => {
 
     fillCredentialsStep(container);
     await advanceOneStep(container, 'Environment');
-    await advanceOneStep(container, 'Product catalog');
+    await advanceOneStep(container, 'Product catalogue');
     await advanceOneStep(container, 'Sales documents');
+    await advanceOneStep(container, 'Order history');
     await advanceOneStep(container, 'Review & connect');
     fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
-    expect(await screen.findByText('Invalid client credentials')).toBeInTheDocument();
+    expect(await screen.findByText(getMessages('errors').status.other)).toBeInTheDocument();
   });
 
   it('calls startOAuth with correct input on valid submission', async () => {
@@ -150,8 +161,9 @@ describe('AllegroSetupForm', () => {
     const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
     fillCredentialsStep(container);
     await advanceOneStep(container, 'Environment');
-    await advanceOneStep(container, 'Product catalog');
+    await advanceOneStep(container, 'Product catalogue');
     await advanceOneStep(container, 'Sales documents');
+    await advanceOneStep(container, 'Order history');
     await advanceOneStep(container, 'Review & connect');
     fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
@@ -162,8 +174,81 @@ describe('AllegroSetupForm', () => {
         redirectUri: 'http://localhost:5173/integrations/allegro/connect/callback',
         environment: 'sandbox',
         connectionName: 'Allegro sandbox',
+        catalogueMode: 'none',
         deliveryOnDocuments: { countries: {}, default: SHIPPING_DEFAULT },
       });
+    });
+  });
+
+  describe('product catalogue step (#4281)', () => {
+    const CATALOGUE_ID = '123e4567-e89b-42d3-a456-426614174000';
+    const withMaster = (): ReturnType<typeof createMockApiClient> =>
+      createMockApiClient({
+        connections: {
+          list: vi.fn().mockResolvedValue([{ ...sampleConnection, id: CATALOGUE_ID }]),
+        },
+      });
+
+    it('starts on Linked with the picker when a catalogue connection exists', async () => {
+      const { container } = renderWithProviders(<AllegroSetupForm />, {
+        apiClient: withMaster(),
+      });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+
+      expect(within(container).getByRole('radio', { name: /^Linked to a catalog/ })).toBeChecked();
+      expect(
+        await within(container).findByLabelText(/product catalogue connection/i)
+      ).toBeInTheDocument();
+    });
+
+    it('does not preselect None over an explicit Linked choice', async () => {
+      const startOAuth = vi.fn().mockResolvedValue({ authorizationUrl: 'https://allegro.pl/auth', state: 's' });
+      vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: vi.fn() });
+      const apiClient = createMockApiClient({
+        allegro: { startOAuth },
+        connections: { list: vi.fn().mockResolvedValue([]) },
+      });
+      const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      fireEvent.click(within(container).getByRole('radio', { name: /^Linked to a catalog/ }));
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+      fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
+
+      await waitFor(() => expect(startOAuth).toHaveBeenCalledTimes(1));
+      expect(startOAuth.mock.calls[0][0]).not.toHaveProperty('catalogueMode');
+    });
+
+    it('hides the barcode-linking explanation while None is selected', async () => {
+      const { container } = renderWithProviders(<AllegroSetupForm />, {
+        apiClient: defaultApiClient(),
+      });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+
+      expect(within(container).queryByText('Link the product catalogue')).toBeNull();
+      fireEvent.click(within(container).getByRole('radio', { name: /^Linked to a catalog/ }));
+      expect(await within(container).findByText('Link the product catalogue')).toBeInTheDocument();
+    });
+
+    it('shows the choice on the review step', async () => {
+      const { container } = renderWithProviders(<AllegroSetupForm />, {
+        apiClient: defaultApiClient(),
+      });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+
+      expect(container.textContent).toContain('No catalog (marketplace only)');
     });
   });
 
@@ -196,7 +281,7 @@ describe('AllegroSetupForm', () => {
     async function reachSalesDocuments(container: HTMLElement): Promise<void> {
       fillCredentialsStep(container);
       await advanceOneStep(container, 'Environment');
-      await advanceOneStep(container, 'Product catalog');
+      await advanceOneStep(container, 'Product catalogue');
       await advanceOneStep(container, 'Sales documents');
     }
 
@@ -214,6 +299,7 @@ describe('AllegroSetupForm', () => {
         await within(container).findByText(/Orders to Poland say “Koszt dostawy”/)
       ).toBeInTheDocument();
       expect(within(container).getByText('Receipt for an order from Poland')).toBeInTheDocument();
+      await advanceOneStep(container, 'Order history');
       await advanceOneStep(container, 'Review & connect');
       fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
@@ -255,6 +341,7 @@ describe('AllegroSetupForm', () => {
         container.querySelector('aside[aria-label="Setup summary"]')
       ).toHaveTextContent('Delivery on documents');
 
+      await advanceOneStep(container, 'Order history');
       await advanceOneStep(container, 'Review & connect');
       fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
       await waitFor(() => {
@@ -276,7 +363,7 @@ describe('AllegroSetupForm', () => {
 
       fillCredentialsStep(container);
       await advanceOneStep(container, 'Environment');
-      await advanceOneStep(container, 'Product catalog');
+      await advanceOneStep(container, 'Product catalogue');
       await advanceOneStep(container, 'Review & connect');
       fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
@@ -323,13 +410,95 @@ describe('AllegroSetupForm', () => {
     const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
     fillCredentialsStep(container);
     await advanceOneStep(container, 'Environment');
-    await advanceOneStep(container, 'Product catalog');
+    await advanceOneStep(container, 'Product catalogue');
     await advanceOneStep(container, 'Sales documents');
+    await advanceOneStep(container, 'Order history');
     await advanceOneStep(container, 'Review & connect');
     fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
 
     await waitFor(() => {
       expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=y');
+    });
+  });
+
+  describe('leave-page guard (#4576)', () => {
+    function dispatchBeforeUnload(): Event {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    }
+
+    it('should block leaving the page when the form is dirty and no redirect is in progress', () => {
+      const { container } = renderWithProviders(<AllegroSetupForm />, {
+        apiClient: defaultApiClient(),
+      });
+      fillCredentialsStep(container);
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it('should not block the redirect to Allegro when startOAuth succeeds', async () => {
+      // A browser fires `beforeunload` inside `assign()`, before React renders again.
+      let unloadDuringAssign: Event | undefined;
+      const assignMock = vi.fn(() => {
+        unloadDuringAssign = dispatchBeforeUnload();
+      });
+      vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: assignMock });
+      const apiClient = defaultApiClient({
+        allegro: {
+          startOAuth: vi.fn().mockResolvedValue({
+            authorizationUrl: 'https://allegro.pl/auth?state=z',
+            state: 'z',
+          }),
+        },
+      });
+
+      const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+      fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
+
+      await waitFor(() => {
+        expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=z');
+      });
+      expect(unloadDuringAssign?.defaultPrevented).toBe(false);
+    });
+
+    it('should guard again when the page is restored from the back/forward cache', async () => {
+      const assignMock = vi.fn();
+      vi.stubGlobal('location', { origin: 'http://localhost:5173', assign: assignMock });
+      const apiClient = defaultApiClient({
+        allegro: {
+          startOAuth: vi.fn().mockResolvedValue({
+            authorizationUrl: 'https://allegro.pl/auth?state=b',
+            state: 'b',
+          }),
+        },
+      });
+
+      const { container } = renderWithProviders(<AllegroSetupForm />, { apiClient });
+      fillCredentialsStep(container);
+      await advanceOneStep(container, 'Environment');
+      await advanceOneStep(container, 'Product catalogue');
+      await advanceOneStep(container, 'Sales documents');
+      await advanceOneStep(container, 'Order history');
+      await advanceOneStep(container, 'Review & connect');
+      fireEvent.click(within(container).getByRole('button', { name: /connect with allegro/i }));
+      await waitFor(() => {
+        expect(assignMock).toHaveBeenCalledWith('https://allegro.pl/auth?state=b');
+      });
+
+      // The test environment's PageTransitionEvent ignores the `persisted` init
+      // field (it reads undefined), so set it on a plain event instead.
+      const restored = new Event('pageshow');
+      Object.defineProperty(restored, 'persisted', { value: true });
+      window.dispatchEvent(restored);
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
     });
   });
 });

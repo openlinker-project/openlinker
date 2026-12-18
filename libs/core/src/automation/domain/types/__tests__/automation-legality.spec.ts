@@ -97,12 +97,23 @@ describe('automation legality matrix', () => {
       ]);
     });
 
-    it('should offer the other three fields for every trigger', () => {
-      for (const trigger of AutomationTriggerValues) {
+    it('should offer only the connection for return triggers', () => {
+      for (const trigger of ['return.received', 'return.disposed'] as const) {
+        expect(AUTOMATION_LEGAL_CONDITION_FIELDS[trigger]).toEqual(['sourceConnection']);
+        expect(isLegalAutomationConditionField(trigger, 'orderCountry')).toBe(false);
+        expect(isLegalAutomationConditionField(trigger, 'orderTotalGross')).toBe(false);
+      }
+    });
+
+    it('should offer the other three fields for every non-return trigger', () => {
+      for (const trigger of AutomationTriggerValues.filter((t) => !t.startsWith('return.'))) {
         for (const field of ['sourceConnection', 'orderCountry', 'orderTotalGross'] as const) {
           expect(isLegalAutomationConditionField(trigger, field)).toBe(true);
         }
       }
+    });
+
+    it('should declare condition fields for every trigger', () => {
       expect(Object.keys(AUTOMATION_LEGAL_CONDITION_FIELDS).sort()).toEqual(
         [...AutomationTriggerValues].sort(),
       );

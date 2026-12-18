@@ -8,7 +8,7 @@
  * Rule. The property names of `DescriptionFormat` in
  *   libs/core/src/listings/domain/types/description-format.types.ts  (authoritative)
  * and
- *   apps/web/src/shared/ui/rich-text.types.ts                        (mirror)
+ *   libs/ui/src/components/rich-text-types/rich-text.types.ts       (mirror)
  * MUST match, except for the fields the HTTP response adds on top of the domain
  * type (`FRONTEND_ONLY` below), which the frontend legitimately carries and core
  * does not. The `DescriptionFormatSourceValues` array must match exactly.
@@ -39,7 +39,7 @@ const repoRoot = join(__dirname, '..');
 const BACKEND_FILE = join(
   'libs', 'core', 'src', 'listings', 'domain', 'types', 'description-format.types.ts',
 );
-const FRONTEND_FILE = join('apps', 'web', 'src', 'shared', 'ui', 'rich-text.types.ts');
+const FRONTEND_FILE = join('libs', 'ui', 'src', 'components', 'rich-text-types', 'rich-text.types.ts');
 
 /** Fields the HTTP response adds on top of the domain type. */
 const FRONTEND_ONLY = ['declared', 'resolvedVia'];

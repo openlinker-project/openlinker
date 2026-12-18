@@ -15,10 +15,9 @@
  * demands. The internal `useConnectionQuery` stays as the standalone fallback
  * for a caller that holds nothing but an id (#2027's own scope).
  */
+import { interpolate, useMessages } from '../../../shared/i18n';
 import type { ReactElement, ReactNode } from 'react';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { CopyableId, EmptyValue, shortenId } from '@openlinker/ui';
 import type { ConnectionStatus } from '../api/connections.types';
 import { useConnectionQuery } from '../hooks/use-connection-query';
 import { isSystemConnectionId } from '../lib/connection-link-target';
@@ -67,25 +66,25 @@ export interface ConnectionCellProps {
    * for glyphs that are not a channel (a carrier `ConnectionDot`).
    */
   channel?: ConnectionChipChannel;
+  /**
+   * Show the shortened, copyable connection id on line 2 (default). A list that
+   * shows the channel chip and never needs the raw id passes `false`; a
+   * non-active status note still renders (#4526).
+   */
+  showId?: boolean;
   className?: string;
 }
 
 // "Re-auth" rather than the app's longer "Re-authentication required": line 2's
 // fixed cost (shortened id + copy control) leaves ~58px inside the 220px cap, so
 // a longer label truncates on every affected row.
-const STATUS_NOTES: Record<Exclude<ConnectionStatus, 'active'>, string> = {
-  disabled: 'Disabled',
-  error: 'Error',
-  needs_reauth: 'Re-auth',
-  archived: 'Archived',
-};
-
 export function ConnectionCell({
   connectionId,
   connection,
   loading: loadingProp = false,
   adornment,
   channel,
+  showId = true,
   className = '',
 }: ConnectionCellProps): ReactElement {
   // The all-zero placeholder id (#2745) is never a real connection - line 1
@@ -93,6 +92,7 @@ export function ConnectionCell({
   // chip or `ConnectionEntityLabel`), so line 2's copyable id + status note
   // (which describe a real connection) are suppressed rather than shown
   // against a placeholder.
+  const copy = useMessages('connections').connectionCell;
   const isSystem = isSystemConnectionId(connectionId);
   const factsSupplied = connection !== undefined || isSystem;
   const query = useConnectionQuery(connectionId, { enabled: !factsSupplied });
@@ -106,9 +106,8 @@ export function ConnectionCell({
   const loading = loadingProp || (!factsSupplied && query.isLoading);
 
   const statusNote =
-    resolvedStatus && resolvedStatus !== 'active' ? STATUS_NOTES[resolvedStatus] : null;
+    resolvedStatus && resolvedStatus !== 'active' ? copy.statusNotes[resolvedStatus] : null;
 
-  const copySubject = resolvedName ? `connection ID for ${resolvedName}` : 'connection ID';
   const classes = ['connection-cell', className].filter(Boolean).join(' ');
 
   return (
@@ -135,14 +134,22 @@ export function ConnectionCell({
             </>
           )}
         </span>
-        {isSystem ? null : (
+        {isSystem || (!showId && !statusNote) ? null : (
           <span className="connection-cell__meta">
-            <CopyableId
-              id={connectionId}
-              label={shortenId(connectionId)}
-              copyLabel={`Copy ${copySubject}`}
-              copiedLabel={`Copied ${copySubject}`}
-            />
+            {showId ? (
+              <CopyableId
+                id={connectionId}
+                label={shortenId(connectionId)}
+                copyLabel={
+                  resolvedName ? interpolate(copy.copyNamedId, { name: resolvedName }) : copy.copyId
+                }
+                copiedLabel={
+                  resolvedName
+                    ? interpolate(copy.copiedNamedId, { name: resolvedName })
+                    : copy.copiedId
+                }
+              />
+            ) : null}
             {statusNote ? (
               <span
                 className={`connection-cell__status connection-cell__status--${resolvedStatus}`}

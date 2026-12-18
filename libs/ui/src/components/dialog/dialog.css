@@ -1,0 +1,170 @@
+/* dialog: moved verbatim from the app stylesheet, original order kept. */
+@keyframes dialog-fade-in {
+  from { opacity: 0; transform: translate(-50%, -48%); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes sheet-slide-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes side-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dialog {
+  width: min(100%, 28rem);
+  gap: 1rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  padding: 1.25rem;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+.dialog[open] {
+  display: grid;
+}
+.dialog__header,
+.dialog__actions {
+  display: grid;
+  gap: 0.75rem;
+}
+.dialog__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+.dialog__actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dialog__subtitle {
+  margin: 0;
+}
+@media (max-width: 900px) {
+.dialog__actions {
+    grid-template-columns: 1fr;
+  }
+}
+.dialog__content.dialog__content--side {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  transform: none;
+  width: min(34rem, calc(100 * var(--ui-vw)));
+  max-width: none;
+  max-height: none;
+  height: calc(100 * var(--ui-dvh));
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: side-sheet-in var(--duration-normal) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+.dialog__content.dialog__content--side {
+    animation: none;
+  }
+}
+.dialog__overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: dialog-fade-in var(--duration-fast) var(--ease-out);
+  z-index: 40;
+}
+.dialog__content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(92 * var(--ui-vw)));
+  max-height: min(calc(90 * var(--ui-vh)), 720px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-overlay);
+  padding: var(--space-5) var(--space-6);
+  z-index: 50;
+  animation: dialog-fade-in var(--duration-fast) var(--ease-out);
+}
+.dialog__overlay--elevated { z-index: 100; }
+.dialog__content--elevated { z-index: 101; }
+.dialog__content.dialog__content--sheet {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  max-height: calc(88 * var(--ui-dvh));
+  padding: 0;
+  border-bottom: 0;
+  border-radius: var(--radius-surface) var(--radius-surface) 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sheet-slide-up var(--duration-normal) var(--ease-out);
+}
+.dialog__title {
+  margin: 0 0 var(--space-1);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+.dialog__description {
+  margin: 0 0 var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-5) calc(var(--space-6) * -1) calc(var(--space-5) * -1);
+  padding: var(--space-4) var(--space-6);
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+}
+@media (max-width: 480px) {
+.dialog__footer {
+    /* On the smallest viewports the rounded-bottom footer's negative
+       margin can clip oddly. Keep the actions stacked but flush. */
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+.dialog__content--publish {
+  width: min(680px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(90 * var(--ui-vh)), 800px);
+}
+.dialog__content--wide {
+  width: min(920px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(92 * var(--ui-vh)), 880px);
+}
+.dialog__footer--split {
+  justify-content: space-between;
+}
+.dialog__footer-group {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+@media (max-width: 480px) {
+.dialog__footer-group {
+    flex-direction: column-reverse;
+  }
+}

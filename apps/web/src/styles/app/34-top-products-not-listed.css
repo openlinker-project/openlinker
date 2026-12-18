@@ -1,0 +1,902 @@
+/* ── Top-products "Not listed" cell (#1991) ──────────────────────────
+   Label and Publish action share one slot: "Not listed" reads at rest,
+   and swaps for the Publish action on hover/focus so the column stays
+   calm prose until an operator actually reaches for it. The action is
+   `position: absolute; right: 0` so it never claims layout width — an
+   `opacity: 0` flex sibling would still occupy space and misalign the
+   label from the column's right edge. A light warning-yellow glow marks
+   the action as reachable the instant it appears (not only on its own
+   hover), reusing the warning hue rather than an error one since nothing
+   here is wrong. Touch has no hover, so `@media (hover: none)` keeps
+   both stacked and permanently visible instead of hiding the action
+   behind a gesture that pointer has no way to trigger. */
+.cell-not-listed {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 1.75rem;
+  min-width: 5.5rem;
+}
+
+.cell-not-listed__label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  transition: opacity 120ms ease;
+}
+
+.cell-not-listed__chip {
+  position: absolute;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+
+.cell-not-listed:hover .cell-not-listed__label,
+.cell-not-listed:focus-within .cell-not-listed__label {
+  opacity: 0;
+}
+
+.cell-not-listed:hover .cell-not-listed__chip,
+.cell-not-listed:focus-within .cell-not-listed__chip {
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: 0 0 0 3px var(--status-warning-soft), 0 0 10px 1px var(--status-warning-border);
+}
+
+@media (hover: none) {
+  .cell-not-listed {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-1);
+    min-height: 0;
+  }
+
+  .cell-not-listed__label { opacity: 1; }
+
+  .cell-not-listed__chip {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: none;
+  }
+}
+
+/* ── Sales-document rule engine (#2170) ── */
+.frame-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+.frame-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 599.98px) {
+  .frame-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Sales-document market section (#2540/#2541) ── */
+/* #2806 review — filter chips replacing the second, now-redundant table. */
+.sales-document-market-section__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.sales-document-market-section__chip {
+  font-family: var(--font-mono);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sales-document-market-section__chip-count {
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  font-size: 0.65625rem;
+}
+.sales-document-market-section__chip--active {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--bg-surface);
+}
+/* #2809 review — the active chip's ground is `--text-primary`, which is DARK
+   in light theme and LIGHT in dark theme, so a fixed white overlay was correct
+   in one and near-invisible in the other. `color-mix` against the chip's own
+   foreground token inverts with the theme for free, no second rule needed. */
+.sales-document-market-section__chip--active .sales-document-market-section__chip-count {
+  background: color-mix(in srgb, var(--bg-surface) 18%, transparent);
+  color: inherit;
+}
+
+.sales-document-market-section__summary {
+  margin: 0 0 var(--space-4);
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+}
+.sales-document-market-section__summary--fresh-install {
+  color: var(--text-secondary);
+}
+.sales-document-market-section__summary--attention {
+  color: var(--status-warning-fg);
+}
+.sales-document-market-section__summary--all-set {
+  color: var(--status-success-fg);
+}
+
+.sales-document-market-row-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* #2807 review — the mockup renders each market as a distinct card with real
+   breathing room; the shipped rows were tighter and flatter (thin 1px border,
+   small gap, no lift), which read as denser and busier side by side. Wider
+   padding + a soft shadow gets the same information closer to that rhythm
+   without touching the underlying markup, colors, or the "no full-row tint"
+   rule directly above. */
+.sales-document-market-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  min-height: 4.5rem;
+}
+/* #2806 — the mockup signals "needs a decision" with a small status dot on
+   an otherwise plain row, not a full-row tint; the dot + reason text already
+   carry the meaning (color is never the only signal), so this rule stays
+   deliberately minimal rather than repeating the warning color a second
+   time across the whole row. */
+.sales-document-market-row--attention {
+  border-color: var(--status-warning-border);
+}
+
+.sales-document-market-row__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* #2806 review — a bare dot (mockup), not a `StatusBadge` chip: with no
+   visible text the chip's border/background/padding rendered as a wide pill
+   around one tiny dot instead of the plain small dot the mockup shows. */
+.sales-document-market-row__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+.sales-document-market-row__dot--warning {
+  background: var(--status-warning-fg);
+}
+.sales-document-market-row__dot--success {
+  background: var(--status-success-fg);
+}
+.sales-document-market-row__dot--neutral {
+  background: var(--text-muted);
+}
+
+.sales-document-market-row__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sales-document-market-row__name {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+}
+.sales-document-market-row__meta {
+  font-size: 0.75rem;
+}
+
+.sales-document-market-row__outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sales-document-market-row__outcome-headline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+.sales-document-market-row__reason {
+  font-size: 0.75rem;
+}
+
+.sales-document-market-row__action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 767.98px) {
+  .sales-document-market-row {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'status'
+      'identity'
+      'outcome'
+      'action';
+    align-items: start;
+  }
+  .sales-document-market-row__status {
+    justify-content: flex-start;
+  }
+  .sales-document-market-row__action {
+    justify-content: stretch;
+  }
+  .sales-document-market-row__action .button {
+    width: 100%;
+  }
+}
+
+/* Loading skeleton (#2543) — sized off the real row above so arrival never
+   reflows the section. */
+.sales-document-market-section__summary-skeleton {
+  display: block;
+  width: min(32rem, 80%);
+  height: 0.9375rem;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+
+.sales-document-market-row--skeleton {
+  background: var(--bg-surface);
+}
+
+.sales-document-market-row .skeleton-bar {
+  display: block;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  animation: sales-document-market-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.sales-document-market-row .skeleton-bar--dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+}
+.sales-document-market-row .skeleton-bar--name {
+  width: 60%;
+  height: 0.875rem;
+}
+.sales-document-market-row .skeleton-bar--meta {
+  width: 40%;
+  height: 0.6875rem;
+  margin-top: var(--space-1);
+}
+.sales-document-market-row .skeleton-bar--outcome {
+  width: 70%;
+  height: 0.8125rem;
+}
+.sales-document-market-row .skeleton-bar--reason {
+  width: 50%;
+  height: 0.6875rem;
+  margin-top: var(--space-1);
+}
+.sales-document-market-row .skeleton-bar--action {
+  width: 6rem;
+  height: 1.75rem;
+}
+
+@keyframes sales-document-market-skeleton-shimmer {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── Sales-document market table layout (#2806) ── */
+/* #2806 review — an inline text input + button replacing the "Add a market"
+   button that used to jump focus into a hidden disclosure's own input; with
+   no disclosure left to reveal, the control lives here directly. */
+.sales-document-add-market-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--border-default);
+}
+.sales-document-add-market-row__input {
+  max-width: 220px;
+}
+/* ★ Rest of world's own row — visually a market row's sibling (border,
+   radius, padding) but dashed rather than solid to read as "the catch-all",
+   not one more real market in the list above it (review finding: a bare
+   ghost button here was nearly invisible). */
+.sales-document-rest-of-world-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+}
+.sales-document-rest-of-world-row__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rule-card {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+/* A rival rule the composer just named (#3190): a non-destructive accent so
+   the operator's eye lands on the row the warning was about. It marks one
+   arrival rather than the rule itself, so the list clears it the next time the
+   composer opens - not on a timer, which would race the scroll that reveals
+   the row in the first place. */
+.rule-card--highlighted {
+  outline: 2px solid var(--status-warning);
+  outline-offset: 2px;
+}
+.rule-card__flow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.rule-card__arrow {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+.rule-card__result {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.rule-card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.rule-card__dates {
+  font-family: var(--font-mono);
+}
+
+.condition-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.condition-join {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+.provenance-tag {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.taxid-badge {
+  display: inline-flex;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+  font-size: 0.6875rem;
+  margin-left: var(--space-1);
+}
+
+/* ── Suggested starter template accordion (review finding) ──────────
+ * The card used to render permanently open, at full height, above the
+ * ordinary empty-ladder tiers — the least relevant thing on first paint of
+ * a brand-new country pushed the actually-empty state below the fold. A
+ * native <details> costs no JS and needs no open/close state of its own. */
+.template-accordion {
+  border: 1px solid var(--accent-primary-border, var(--border-default));
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-elevated);
+  overflow: hidden;
+}
+.template-accordion__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.template-accordion__summary::-webkit-details-marker {
+  display: none;
+}
+.template-accordion__summary::before {
+  content: '▸';
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+.template-accordion[open] > .template-accordion__summary::before {
+  transform: rotate(90deg);
+}
+.template-accordion__summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.template-accordion__hint {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.template-accordion .template-card {
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+
+.template-card {
+  padding: var(--space-4);
+}
+.template-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+}
+.template-card__badge {
+  display: inline-flex;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+.template-card__source {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.template-card__preview {
+  margin-bottom: var(--space-3);
+}
+.rule-card__role-gap {
+  margin-top: var(--space-1);
+}
+
+.ack-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.ack-row input[type='checkbox'] {
+  margin-top: 3px;
+}
+
+/* Returns (#2335 / #2336) — feature-scoped rules, following the
+   `.orders-detail` / `.shipment-detail-grid` precedent: the class names the
+   returns components already carry, defined once here rather than left to the
+   browser's defaults.
+
+   The stacked cells matter more than they look. Each is a `<span>` whose
+   children were authored to stack; without an explicit column direction JSX
+   strips the newline between siblings and the item name runs straight into its
+   SKU ("Blue ShirtSKU-1"), and the identity cell butts its badge against the
+   id. Tokens only — no raw colour or spacing values. */
+
+/* The worklist strip (#2378). Mirrors the orders segment row: a button wrapping
+   a MetricCard, with the active card outlined. Tokens only. */
+.returns-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Layout only — see `.card-button-reset`, which this element also carries.
+   Unlike the orders/products strips this one is a flex child, so it sets its
+   own basis rather than relying on a grid track. */
+.returns-segment {
+  flex: 1 1 12rem;
+  border-radius: var(--radius-control);
+}
+
+.returns-segment--active {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* The two rails (#2378). Horizontal: a label, its chip and any note read as one
+   statement, and wrap as a unit. */
+.returns-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.returns-rail__label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.returns-rail__note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.returns-rail__note--warning {
+  color: var(--status-warning-fg);
+}
+
+.returns-rails__note {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  margin: 0 0 var(--space-3);
+}
+
+.returns-stage-cell,
+.returns-identity-cell,
+.returns-order-cell,
+.returns-line-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The counter line under the derived stage (#2377). Muted and smaller than the
+   badge above it: the stage is the glanceable signal and the counters are the
+   evidence for it, so they must not compete. Tokens only. */
+.returns-stage-cell__counters {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* The order-detail returns panel (#2640).
+   A LIST, not a `DataTable`: three facts per row on a page that already carries
+   several tables, and the row's own composite (stage badge + restock badge +
+   counter line) is what `DataTable`'s dense 36 px row is least suited to. One
+   column below 640 px so nothing is hidden — the truncation notice is the only
+   thing this panel is allowed to elide, and it says so in words. Tokens only. */
+.returns-order-panel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.returns-order-panel__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.returns-order-panel__item:last-child {
+  border-bottom: none;
+}
+
+.returns-order-panel__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.returns-order-panel__time {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+  .returns-order-panel__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .returns-order-panel__time {
+    white-space: normal;
+  }
+}
+
+/* ── Orphan Returns Worklist (#3078/#3081) ──────────────────────────────── */
+.orphan-returns-worklist {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.orphan-returns-worklist__group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.orphan-returns-worklist__group-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.orphan-returns-worklist__group-description {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.orphan-returns-worklist__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.orphan-returns-worklist__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+/* A long `externalReturnId` must be allowed to wrap onto its own line rather
+   than compress the action beside it at phone width (tech-lead review on
+   #3280, SUGGESTION). `min-width: 0` is required for a flex child to actually
+   shrink/wrap instead of overflowing its flex line. */
+.orphan-returns-worklist__row .mono-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The global `≥ 44px` tap-target rule is keyed on `(hover: none) and
+   (pointer: coarse)` — a real phone gets it, a narrow desktop window does not
+   — so this branch raises the row's one control at any viewport width, the
+   `.price-changes-queue` precedent (tech-lead review on #3280, SUGGESTION). */
+@media (max-width: 767px) {
+  .orphan-returns-worklist__row .button {
+    min-height: 44px;
+  }
+}
+
+/* The one horizontal member of the family: a chip and the sentence that says
+   OpenLinker is not following the axis yet read as one statement, so they sit
+   on a line together and wrap as a unit. */
+.returns-line-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The three detail sections space their OWN contents, never themselves. The
+   page's `.page-section` parent is already a grid with a gap, so an outer
+   `margin-top` here would double-space the sections and put this page on a
+   different rhythm from every other detail page. */
+.returns-detail__strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  margin: 0;
+}
+.returns-detail__fact { display: grid; gap: var(--space-1); min-width: 0; }
+.returns-detail__fact-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.returns-detail__fact-value { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.returns-detail__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.returns-line-goods { display: grid; gap: var(--space-1); justify-items: start; }
+.returns-line-goods__counts, .returns-line-item__reason { font-size: 0.75rem; }
+.returns-detail__main,
+.returns-detail__side {
+  overflow-x: clip;
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .returns-detail__cols { grid-template-columns: minmax(0, 1fr); }
+}
+.returns-detail__lines,
+.returns-detail__source,
+.returns-detail__activity,
+.returns-decline {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The action section is the one that must NOT stretch its children: a grid item
+   defaults to filling its track, which would run the decline button the full
+   width of the page. The two sections above stretch on purpose — their table
+   and definition list want the width. */
+.returns-decline {
+  justify-items: start;
+}
+
+/* …but the outcome alert and the explanation still want the width; only the
+   button is meant to be intrinsic. */
+.returns-decline > .alert,
+.returns-decline > p {
+  justify-self: stretch;
+}
+
+/* --------------------------------------------------------------------------
+   Return custody flows (#2380) — the inline per-line receive and dispose forms.
+
+   DECLARED DEPARTURE from the style guide's tablet treatment, per returns spec
+   § 5.2: these editors carry no "open on desktop" hint and stay fully
+   interactive at 768 px, because the tablet IS the primary device for receiving
+   work. The desktop an operator would be redirected to is in another room.
+
+   The ≥44 px touch floor here is EXPLICIT and unconditional rather than
+   inherited from the global `@media (hover: none) and (pointer: coarse)` rule
+   near the top of this file. That rule keys on POINTER TYPE, while both the
+   acceptance criterion and § 5.2 frame the guarantee in terms of WIDTH — so a
+   768 px desktop window, and any component test, would get no floor at all from
+   it. Do not "simplify" these declarations away into that media query: it would
+   turn the ≥44 px guarantee into a claim nothing proves.
+   -------------------------------------------------------------------------- */
+
+.return-custody-panel__bulk {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+.return-custody-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.return-custody-detail__switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.return-custody-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.return-custody-form__disposition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.return-custody-form__help {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.return-custody-form__destination {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Not an error tone: "no master resolves" is a configuration state the operator
+   can act on, and colouring it red beside a form they can still submit as a
+   scrap would misreport which part is wrong. */
+.return-custody-form__destination--unavailable {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ── Sync pacing (#2653) ─────────────────────────────────────────────────
+ * The operational-settings page. Every value below is a token, so the page
+ * holds in both themes without a second palette — the mockup was authored
+ * dark-only, but nothing here is a literal colour.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+.settings-column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.return-custody-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.returns-line-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* The width-keyed touch floor. Applies at every width, so it holds on the
+   768 px tablet the work is done on and is assertable in a component test. */
+.return-custody-form input,
+.return-custody-form textarea,
+.return-custody-form button,
+.return-custody-detail__switch button,
+.return-custody-panel__bulk button {
+  min-height: 44px;
+}
+
+.return-custody-form button,
+.return-custody-detail__switch button,
+.return-custody-panel__bulk button {
+  min-width: 44px;
+}
+
+.return-custody-form .segmented-control__option {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Rendered but refusing selection — the option stays visible with its reason
+   beside it, because a missing option reads as a missing feature. */
+

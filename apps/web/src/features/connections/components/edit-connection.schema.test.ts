@@ -4,6 +4,7 @@ import {
   buildEditConnectionSchema,
   editConnectionSchema,
   mergeStructuredIntoConfig,
+  seedCallbackUrlDefault,
 } from './edit-connection.schema';
 import type { ConnectionConfigContribution } from '../../../shared/plugins';
 
@@ -446,5 +447,30 @@ describe('buildEditConnectionSchema / mergeStructuredIntoConfig — plugin contr
       custom: true,
       token: 'acme-new',
     });
+  });
+});
+
+describe('seedCallbackUrlDefault (#4451)', () => {
+  it('should add the default under the platform key when the config has none', () => {
+    expect(seedCallbackUrlDefault({ shopUrl: 'x' }, 'openlinkerCallbackBaseUrl', 'https://api.ol')).toEqual({
+      shopUrl: 'x',
+      openlinkerCallbackBaseUrl: 'https://api.ol',
+    });
+  });
+
+  it('should use the key the platform declares (Erli: callbackBaseUrl)', () => {
+    expect(seedCallbackUrlDefault({}, 'callbackBaseUrl', 'https://api.ol')).toEqual({
+      callbackBaseUrl: 'https://api.ol',
+    });
+  });
+
+  it('should keep a stored value', () => {
+    const config = { openlinkerCallbackBaseUrl: 'https://api.mine' };
+    expect(seedCallbackUrlDefault(config, 'openlinkerCallbackBaseUrl', 'https://api.ol')).toBe(config);
+  });
+
+  it('should leave the config alone when the platform has no default', () => {
+    const config = { shopUrl: 'x' };
+    expect(seedCallbackUrlDefault(config, 'openlinkerCallbackBaseUrl', '')).toBe(config);
   });
 });

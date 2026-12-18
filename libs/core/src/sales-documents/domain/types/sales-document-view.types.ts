@@ -55,9 +55,12 @@ import type {
 } from '@openlinker/core/invoicing/types';
 
 import type { SalesDocumentKind } from './sales-document-kind.types';
+import type { SalesDocumentOrderFacts } from './sales-document-order-facts.types';
+import type { SalesDocumentRoutingTrace } from './sales-document-routing-trace.types';
 import type {
   SalesDocumentGateBlockReason,
   SalesDocumentUnresolvedReason,
+  SalesDocumentBlockParams,
 } from './sales-document-reason.types';
 import type { SalesDocumentCondition } from './sales-document-condition.types';
 
@@ -294,6 +297,8 @@ export interface SalesDocumentView {
    * none. Never parsed by a surface - it is displayed or dropped.
    */
   readonly blockDetail: string | null;
+  /** The values behind `blockDetail` (#3866); `null` when it stored none. */
+  readonly blockParams: SalesDocumentBlockParams | null;
   /**
    * Records for this order on other connections. Empty for the overwhelming
    * majority of orders; a non-empty list is surfaced, never hidden behind the
@@ -322,4 +327,17 @@ export interface SalesDocumentView {
    * only: whether a correction is due is the operator's call.
    */
   readonly afterIssueAttention: SalesDocumentAfterIssueAttention | null;
+  /**
+   * How the CURRENT rules answer this order (#4489), for an order with a
+   * document as well as one still waiting. `null` when the order carries too
+   * little to evaluate (no delivery country, total or currency). DETAIL-ONLY
+   * like {@link matchedRule}: absent on the batched list read.
+   */
+  readonly trace?: SalesDocumentRoutingTrace | null;
+  /**
+   * The order facts {@link trace} was evaluated on (#4437): the order's own columns, not its
+   * snapshot, so a surface explaining the decision quotes what decided it. `null` exactly when
+   * `trace` is; absent on the batched list read.
+   */
+  readonly traceFacts?: SalesDocumentOrderFacts | null;
 }

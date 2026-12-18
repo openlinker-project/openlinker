@@ -27,6 +27,11 @@ import type {
   SalesDocumentListPage,
   SalesDocumentListPagination,
 } from '../../domain/types/sales-document-list.types';
+import type {
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckPagination,
+} from '../../domain/types/sales-document-order-check.types';
 
 export interface ISalesDocumentViewService {
   /**
@@ -94,6 +99,20 @@ export interface ISalesDocumentViewService {
    * a second path, so nothing else can drift between the row and the panel.
    */
   getForOrder(orderId: string): Promise<SalesDocumentView | null>;
+
+  /**
+   * The order check (#4489): one keyset page of real orders with the facts
+   * routing reads, the CURRENT rules' trace and the document already issued
+   * (if any), plus a summary over the same filters with `tab` ignored - the
+   * waiting and issued counts and, for WAITING orders only, how many each
+   * outcome gets. Scoped to the market-discovery window. Read-only: nothing
+   * is issued, routed or written. `now` defaults to the system clock.
+   */
+  checkOrders(
+    filters: SalesDocumentOrderCheckFilters,
+    pagination: SalesDocumentOrderCheckPagination,
+    now?: Date,
+  ): Promise<SalesDocumentOrderCheckPage>;
 
   /**
    * The one artefact of the order's registered fiscal receipt that a person can

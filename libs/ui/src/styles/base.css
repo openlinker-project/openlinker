@@ -1,0 +1,28 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: calc(100 * var(--ui-vh));
+  background: var(--bg-canvas);
+}
+
+a {
+  color: var(--accent-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+a:hover {
+  color: var(--accent-primary);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+

@@ -1156,6 +1156,15 @@ export class IdentifierMappingService {
 }
 ```
 
+**Error codes on HTTP responses (#3860):**
+
+Every error the API sends carries a stable `code` next to its English `message` (`ApiErrorEnvelope` in `@openlinker/shared/errors`). The frontend picks its copy by `code` (ADR-081); `message` is for developers and logs.
+
+- The catch-all `ApiErrorCodeFilter` fills `code` for any error that has none: a legacy upper-snake-case `error` value, else `HTTP_<status>`. A domain filter wraps its body in `withApiErrorCode(body, status)`.
+- When an operator should be told WHY a request was refused, throw `CodedHttpException(status, code, message, params?)` (`apps/api/src/common/errors`) and add the code to `ApiErrorCodeValues`. A code is a contract: never rename it or change its meaning. `params` are values for the copy, never sentences.
+- A request body that fails DTO validation answers `code: 'VALIDATION_FAILED'` with one `fields` entry per failed constraint: dotted `path` (`items.0.quantity`), `code` = the class-validator constraint key, `params` = its primitive arguments (`{ min: 1 }`). Register the pipe through `createValidationPipe()` (`apps/api/src/common/validation`), the one producer `main.ts` and the integration harness share; a plugin's config shape errors carry the same `fields`.
+- `ApiErrorCodeFilter` must stay first in `buildGlobalExceptionFilters`: Nest checks global filters in reverse order and its empty `@Catch()` matches everything.
+
 ### Nullability
 
 **Use strict null checks** and handle null/undefined explicitly.
@@ -1282,7 +1291,7 @@ async createProduct(@Body() dto: CreateProductDto): Promise<ProductResponse> {
 
 Every word an operator reads in `apps/web` comes from a translation file, in English and Polish.
 
-- **File**: core copy goes in `apps/web/src/locales/en.json` and `pl.json`, under a top-level namespace named after the feature folder (`orders`, `returns`; `ui` for the shared primitives, `format` for the formatters). A plugin keeps its namespace in `plugins/<id>/locales/<lang>.json` and registers it with `definePluginMessages`. Existing English-only `*.copy.ts` / `-copy.ts` modules move into their feature's namespace in the extraction PRs.
+- **File**: core copy goes in `apps/web/src/locales/en/<namespace>.json` and `pl/<namespace>.json`, one file per namespace named after the feature folder (`orders`, `returns`; `ui` for the shared primitives, `format` for the formatters). A plugin keeps its namespace in `plugins/<id>/locales/<lang>.json` and registers it with `definePluginMessages`. Existing English-only `*.copy.ts` / `-copy.ts` modules move into their feature's namespace in the extraction PRs.
 - **Shape**: nest keys by component, then by element: `orders.header.title`, `orders.filters.status.label`. Keys are sorted at every level (`pnpm i18n:sort`); a namespace reads only itself and `ui.common`.
 - **Keys**: `camelCase`, named for meaning, not for the English text (`emptyState.title`, not `noOrdersFound`). One key for a repeated sentence; one sentence per key, never fragments joined at runtime.
 - **Params**: `{name}` placeholders; the same placeholders in every language.
@@ -1290,7 +1299,7 @@ Every word an operator reads in `apps/web` comes from a translation file, in Eng
 - **Plurals**: `{ one, other }` in English, `{ one, few, many, other }` in Polish, rendered with `usePlural`; the count is `{n}`. An object with exactly the keys `one` and `other` is a plural, so never name a section that way.
 - **Numbers, money, dates**: `useFormat`. Never `toLocaleString()` without the active locale, `toFixed()` for display, or a hard-coded `'en-US'`.
 - **Style**: sentence case, plain hyphen (no em dash), British English, operator vocabulary, Polish terms from [i18n-glossary.md](./i18n-glossary.md).
-- **Server text**: the error `code` envelope is planned (#3860 to #3867). Until then, map the machine values an endpoint already sends (`error`, `reason`) to copy, and show any other server `message` behind a translated prefix.
+- **Server text**: never render an API error's `message`. Show `describeApiError(error, '<namespace>')`, which picks the copy by the error's `code` (`locales/<lang>/errors.json`, or the feature's `apiErrors.<CODE>`); branch on `error.code`, never on the message text (#3867). A reason the backend stores or returns gets a code (and params) beside its English sentence, and the frontend phrases the code; the sentence is shown only under the not-translated label (#3866).
 
 ✅ **Good**:
 ```tsx
@@ -1476,16 +1485,6 @@ import { Logger } from '../../../shared/logging';
 - **Short relative for same-context cross-layer**: avoids the `ERR_PACKAGE_PATH_NOT_EXPORTED` runtime trap and keeps intra-context refactors local.
 - **Enforceable**: ESLint guards at `.eslintrc.js` (port files, integration packages, host apps) reject deep aliases at lint time; package.json `exports` reject them at Node runtime.
 
-#### Workspace dependency declarations
-
-The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
-
-Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
-
-All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
-
-**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
-
 **Sub-barrels** are the narrow exception to "top-level-barrel-only". They exist to expose a host-only seam that would otherwise pollute the contract surface plugins consume. Four families exist today:
 
 - `@openlinker/core/listings/services` — the `ListingsModule` + the 8 `@Injectable` service classes. Kept off the main `@openlinker/core/listings` barrel to prevent runtime circular requires when sibling packages value-import the contract from the main barrel (#337/#359).
@@ -1523,6 +1522,27 @@ import { IdentifierMappingDto } from '../dto/identifier-mapping.dto';
 - Allow relative imports up to `../..`
 - Require aliases for `../../../` or deeper
 - Require aliases for cross-package imports
+
+#### Workspace dependency declarations
+
+The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
+
+Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
+
+All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
+
+**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
+
+#### Host-app `paths` aliases
+
+`apps/api` and `apps/worker` start in development from source, through the `compilerOptions.paths` aliases in their own `tsconfig.json`. A workspace package with no alias resolves to its `dist/`, which does not exist on a clean clone until `pnpm build` runs, so `pnpm start:dev:api` or `pnpm start:dev:worker` fails with `TS2307`. When an app starts to import a new `@openlinker/*` package, add both aliases to that app's `tsconfig.json`:
+
+```json
+"@openlinker/integrations-<name>": ["../../libs/integrations/<name>/src/index.ts"],
+"@openlinker/integrations-<name>/*": ["../../libs/integrations/<name>/src/*"],
+```
+
+**Enforcement.** `scripts/check-app-tsconfig-paths.mjs` (run from `pnpm lint` via `pnpm check:invariants`) fails when a non-test file in an app's `src/` imports an `@openlinker/*` specifier that no alias matches, when an integration alias has no `/*` sibling, or when an alias points at a missing file (or, for a `/*` alias, a missing directory). It prints the lines to add. The Jest integration harness resolves through `moduleNameMapper` instead; `scripts/check-jest-integration-mappers.mjs` guards that list.
 
 ---
 
@@ -1706,6 +1726,7 @@ pre-commit hook and refuses the commit when the working directory is not the git
 - How to test
 - Related issues
 - Screenshots (if UI changes)
+- A `## Docs` section stating the documentation impact (`path → what changed`, or `None - <reason>` for a doc-neutral change) - a self-attested convention the `/work` and `/ship` skills require so the documentation decision is visible in review
 
 ---
 

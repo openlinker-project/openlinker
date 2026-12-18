@@ -100,6 +100,12 @@ export interface ShipXShipment {
    * assuming the server-side filter did its job.
    */
   reference?: string | null;
+  /**
+   * The ShipX service the shipment was created under (`inpost_locker_standard`,
+   * `inpost_courier_standard`, ...). Optional: a response that omits it leaves
+   * the shipment's service unrecorded rather than guessed (#4337).
+   */
+  service?: string | null;
 }
 
 /**
@@ -164,4 +170,15 @@ export interface ShipXErrorBody {
   error?: string;
   message?: string;
   details?: Record<string, readonly string[] | ReadonlyArray<Record<string, readonly string[]>>>;
+}
+
+/**
+ * `GET /v1/organizations/{id}` - only the fields the connection test reads
+ * (#4459). With a valid token ShipX ignores the path id and answers the
+ * token's own organization, so `id` is what the test compares.
+ */
+export interface ShipXOrganization {
+  id?: number | string;
+  /** ShipX service codes enabled for the organization; absent on some accounts. */
+  services?: readonly string[];
 }

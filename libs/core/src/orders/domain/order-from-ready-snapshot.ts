@@ -33,6 +33,8 @@ import { OrderSnapshotUnavailableError } from './exceptions/order-snapshot-unava
 import { REDACTED_PLACEHOLDER } from './order-address-redaction';
 import { isTaxRateSource } from '@openlinker/core/products';
 import { isPaymentMethod } from './types/payment-method.types';
+import { readLineGift } from './types/incoming-order.types';
+import { isPaymentStatus } from './types/payment-status.types';
 
 /**
  * The placeholder `redactAddress` writes for a PII-redacted field. Imported
@@ -135,6 +137,21 @@ export function orderFromReadySnapshot(
     : record.paymentMethod;
   if (paymentMethod !== null && paymentMethod !== undefined) {
     order.paymentMethod = paymentMethod;
+  }
+  // #4437: the auto-issue gate rehydrates through here too, so dropping the
+  // fact would make a `buyerWantsInvoice` rule silently stop matching.
+  const buyerWantsInvoice =
+    typeof snapshot.buyerWantsInvoice === 'boolean' ? snapshot.buyerWantsInvoice : record.buyerWantsInvoice;
+  if (buyerWantsInvoice !== null && buyerWantsInvoice !== undefined) {
+    order.buyerWantsInvoice = buyerWantsInvoice;
+  }
+  // #3583: a batch run rebuilds each queued order from its snapshot and asks
+  // the auto-issue gate again, which issues a batched order only when it is
+  // paid. Dropping the status made every queued order read as "not paid yet",
+  // so the run issued nothing and cleared the queue. Present-only, and an
+  // unrecognised stored value reads as absent.
+  if (isPaymentStatus(snapshot.paymentStatus)) {
+    order.paymentStatus = snapshot.paymentStatus;
   }
   if (billingAddress) {
     order.billingAddress = billingAddress;
@@ -285,6 +302,18 @@ function readItems(value: unknown): OrderItem[] {
     if (typeof item.unitPriceGross === 'number' && Number.isFinite(item.unitPriceGross)) {
       orderItem.unitPriceGross = item.unitPriceGross;
     }
+    // #3929 - same allowlist trap: a multipack size lost on read would let the
+    // hold re-check treat the line as one unit and let it through. Only a
+    // finite value above zero is a pack size.
+    const gift = readLineGift(item.gift);
+    if (gift) orderItem.gift = gift;
+    if (
+      typeof item.packQuantity === 'number' &&
+      Number.isFinite(item.packQuantity) &&
+      item.packQuantity > 0
+    ) {
+      orderItem.packQuantity = item.packQuantity;
+    }
     return orderItem;
   });
 }
@@ -323,6 +352,20 @@ function readTotals(value: unknown): OrderTotals {
 
 function asString(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
+}
+
+/**
+ * The instant a sales-document rule's dates are compared with (#4488): the
+ * source's `placedAt`, else the source's `createdAt` - read off the snapshot
+ * exactly as {@link orderFromReadySnapshot} rehydrates them, so the routing
+ * facts built from a record (job, preview, order check) and the gate's facts
+ * built from the `Order` (`placedAt ?? createdAt`) name the same instant. The
+ * record's own `createdAt` (when OpenLinker stored the row) stands in only
+ * when the snapshot carries no usable time, as it does in the rehydration.
+ */
+export function salesDocumentPlacedAt(record: Pick<OrderRecord, 'orderSnapshot' | 'createdAt'>): Date {
+  const snapshot = record.orderSnapshot;
+  return asOptionalDate(snapshot['placedAt']) ?? asDate(snapshot['createdAt'], record.createdAt);
 }
 
 /**

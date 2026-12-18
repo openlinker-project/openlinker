@@ -1,9 +1,12 @@
 /**
  * PrestaShop Connection Tester Adapter
  *
- * Implements ConnectionTesterPort for PrestaShop connections. Performs a cheap
- * authenticated probe against `GET /api/products?limit=1` to validate that the
- * configured base URL + webservice API key still work.
+ * Implements ConnectionTesterPort for PrestaShop connections. One read-only
+ * request, the webservice root `GET /api`, proves the base URL and key work and
+ * lists every resource the key may use with its method flags (#4459), so every
+ * missing permission the enabled capabilities need is named in one run. For a
+ * connection that creates orders it also checks that the OpenLinker module
+ * answers at the storefront URL orders are sent to.
  *
  * Never throws — all failures are translated into a structured
  * `ConnectionTestResult` with `success: false`.
@@ -11,19 +14,114 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  * @implements {ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
-import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
+import type { FetchLike, HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { PrestashopWebserviceClient } from '../http/prestashop-webservice.client';
+import { probeOpenLinkerModule } from '../http/prestashop-openlinker-module.client';
 import type { PrestashopCredentials } from '../../domain/types/prestashop-credentials.types';
 import type { PrestashopConnectionConfig } from '../../domain/types/prestashop-config.types';
 import type { IPrestashopWebserviceClient } from '../http/prestashop-webservice.client.interface';
 import { PrestashopCountryResolver } from '../provisioners/prestashop-country-resolver';
 import { PrestashopSalesCountryResolver } from '../provisioners/prestashop-sales-country.resolver';
+import type {
+  PrestashopResourcePermissions,
+  PrestashopWebserviceMethod,
+} from '../../domain/types/prestashop-webservice-permissions.types';
+
+const PM = 'ProductMaster';
+const IM = 'InventoryMaster';
+const OS = 'OrderSource';
+const OPM = 'OrderProcessorManager';
+const PP = 'ProductPublisher';
+const CP = 'CategoryProvisioner';
+
+type WebserviceMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+/** `code` is `<resource>:<METHOD>`; `label` the resource as the key's webservice screen lists it. */
+function permission(
+  resource: string,
+  method: WebserviceMethod,
+  capabilities: readonly string[],
+  optional = false
+): RequiredPermission {
+  return {
+    code: `${resource}:${method}`,
+    label: resource,
+    access: method === 'GET' ? 'read' : 'write',
+    capabilities,
+    ...(optional ? { optional } : {}),
+  };
+}
+
+/**
+ * Every webservice resource and method the adapters call, scoped by the
+ * capability whose adapter calls it. `configurations` and `currencies` are read
+ * for every connection (the shop default currency is resolved when the
+ * adapters are built). Kept in step with docs/setup-guide.md.
+ */
+export const PRESTASHOP_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  permission('configurations', 'GET', []),
+  permission('currencies', 'GET', []),
+  permission('products', 'GET', [PM, IM, OPM, PP]),
+  permission('combinations', 'GET', [PM]),
+  permission('stock_availables', 'GET', [IM, OPM, PP]),
+  permission('categories', 'GET', [PM, PP, CP]),
+  permission('product_options', 'GET', [PM]),
+  permission('product_option_values', 'GET', [PM]),
+  permission('product_features', 'GET', [PM, PP]),
+  permission('product_feature_values', 'GET', [PM, PP]),
+  permission('countries', 'GET', [PM, OS, OPM, PP]),
+  permission('taxes', 'GET', [PM, OPM, PP]),
+  permission('tax_rules', 'GET', [PM, OPM, PP]),
+  permission('tax_rule_groups', 'GET', [PM, OPM, PP]),
+  permission('orders', 'GET', [OS, OPM]),
+  permission('order_details', 'GET', [OS]),
+  permission('order_states', 'GET', [OS, OPM]),
+  permission('order_histories', 'GET', [OPM]),
+  permission('order_carriers', 'GET', [OPM]),
+  permission('carriers', 'GET', [OPM]),
+  permission('customers', 'GET', [OS, OPM]),
+  permission('addresses', 'GET', [OS, OPM]),
+  permission('cart_rules', 'GET', [OS]),
+  // Order notes: without them an order arrives with "no note known", not an error.
+  permission('customer_threads', 'GET', [OS], true),
+  permission('customer_messages', 'GET', [OS], true),
+  permission('products', 'POST', [PM, PP]),
+  permission('products', 'PUT', [PP]),
+  permission('categories', 'POST', [PP, CP]),
+  permission('product_features', 'POST', [PP]),
+  permission('product_feature_values', 'POST', [PP]),
+  permission('images', 'POST', [PP]),
+  permission('stock_availables', 'PUT', [IM, PP]),
+  permission('carts', 'POST', [OPM]),
+  permission('customers', 'POST', [OPM]),
+  permission('addresses', 'POST', [OPM]),
+  permission('order_histories', 'POST', [OPM]),
+  permission('order_carriers', 'PUT', [OPM]),
+  permission('specific_prices', 'POST', [OPM]),
+  permission('specific_prices', 'DELETE', [OPM]),
+  // Webhook install: without it the shop is only polled, never pushes changes.
+  permission('configurations', 'POST', [OS, PM, IM], true),
+  permission('configurations', 'PUT', [OS, PM, IM], true),
+];
+
+function isGrantedBy(
+  granted: PrestashopResourcePermissions
+): (permission: RequiredPermission) => boolean {
+  return (p) => {
+    const [resource = '', method = ''] = p.code.split(':');
+    return granted[resource]?.[method.toLowerCase() as PrestashopWebserviceMethod] === true;
+  };
+}
 
 export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
   constructor(
@@ -45,6 +143,7 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
       if (typeof baseUrl !== 'string' || baseUrl.length === 0) {
         return {
           success: false,
+          outcome: 'misconfigured',
           message: 'Connection config is missing baseUrl',
           latencyMs: Date.now() - startedAt,
         };
@@ -78,14 +177,33 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
         fetchImpl,
       });
 
-      await client.listResources('products', undefined, 1);
+      const granted = await client.listPermittedResources();
+      const enabled = connection.enabledCapabilities;
+      // The OL module's order import is signed with a shared secret the key cannot see.
+      // No label: the web names the module in the operator's language.
+      const unchecked: UncheckedPermission[] =
+        enabled.length === 0 || enabled.includes(OPM) ? [{ kind: 'module-secret' }] : [];
+      const report = buildPermissionReport(
+        PRESTASHOP_REQUIRED_PERMISSIONS,
+        enabled,
+        isGrantedBy(granted),
+        unchecked
+      );
 
-      return {
-        success: true,
-        status: 200,
-        message: `OK. ${await this.describeSalesCountry(connection, client)}`,
-        latencyMs: Date.now() - startedAt,
-      };
+      const moduleFailure = await this.probeOrderModule(connection, baseUrl, fetchImpl, startedAt);
+      if (moduleFailure) {
+        return moduleFailure;
+      }
+
+      return withPermissionReport(
+        {
+          success: true,
+          status: 200,
+          message: `OK. ${await this.describeSalesCountry(connection, client)}`,
+          latencyMs: Date.now() - startedAt,
+        },
+        report
+      );
     } catch (error) {
       const err = error as { name?: string; statusCode?: number; message?: string };
       let status: number | undefined;
@@ -103,6 +221,41 @@ export class PrestashopConnectionTesterAdapter implements ConnectionTesterPort {
         latencyMs: Date.now() - startedAt,
       };
     }
+  }
+
+  /**
+   * When this connection creates orders, check the OpenLinker module answers
+   * where orders are sent: the storefront URL, falling back to the webservice
+   * URL exactly as the adapter factory does. A wrong storefront URL (a stale
+   * tunnel, say) otherwise breaks order creation while every other check
+   * stays green. Returns null when the module answered or is not needed.
+   */
+  private async probeOrderModule(
+    connection: Connection,
+    baseUrl: string,
+    fetchImpl: FetchLike,
+    startedAt: number
+  ): Promise<ConnectionTestResult | null> {
+    if (!connection.enabledCapabilities.includes('OrderProcessorManager')) {
+      return null;
+    }
+    const storefront = (connection.config as Record<string, unknown>).storefrontBaseUrl;
+    const probe = await probeOpenLinkerModule(
+      typeof storefront === 'string' ? storefront : baseUrl,
+      fetchImpl
+    );
+    if (probe.reachable) {
+      return null;
+    }
+    return {
+      success: false,
+      outcome: 'module-unreachable',
+      status: probe.status,
+      message:
+        `The webservice works, but the OpenLinker module is not reachable at ${probe.url} ` +
+        `(${probe.detail ?? 'no answer'}). Orders will not reach PrestaShop.`,
+      latencyMs: Date.now() - startedAt,
+    };
   }
 
   /**

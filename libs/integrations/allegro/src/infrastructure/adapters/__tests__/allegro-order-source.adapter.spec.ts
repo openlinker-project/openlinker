@@ -60,6 +60,45 @@ describe('AllegroOrderSourceAdapter', () => {
   // reads. Allegro composes `total` from `summary.totalToPay` while `subtotal`
   // is summed from the lines - so any whole-order coupon moves one and not the
   // other.
+  // #3929. Shape follows Allegro's `OfferProductSetReference` and the tutorial's
+  // product-set line (spike verify/allegro-line-price.md Q2): `quantity` counts
+  // sets sold, `productSet.products[].quantity` counts a product inside ONE set.
+  describe('packQuantity from offer.productSet (#3929)', () => {
+    function form(productSet: unknown): unknown {
+      return {
+        id: 'cf-1',
+        status: 'READY_FOR_PROCESSING',
+        buyer: { id: 'b1', email: 'b@example.com', login: 'b' },
+        payment: { type: 'ONLINE', finishedAt: '2026-09-01T10:00:00Z' },
+        lineItems: [
+          {
+            id: 'li-1',
+            offer: { id: 'off-1', name: 'Coffee 3-pack', ...(productSet ? { productSet } : {}) },
+            quantity: 2,
+            price: { amount: '76.00', currency: 'PLN' },
+            boughtAt: '2026-09-01T09:00:00Z',
+          },
+        ],
+        summary: { totalToPay: { amount: '152.00', currency: 'PLN' } },
+      };
+    }
+
+    it('sets packQuantity for a multipack offer and leaves quantity as sets sold', async () => {
+      (httpClient.get as jest.Mock).mockResolvedValue({
+        data: form({ products: [{ id: '9d689aa5-1111-4222-8333-444455556666', quantity: 3 }] }),
+      });
+      const order = await adapter.getOrder({ externalOrderId: 'cf-1' });
+      expect(order.items[0].packQuantity).toBe(3);
+      expect(order.items[0].quantity).toBe(2);
+    });
+
+    it('leaves the key absent for an offer with no product set', async () => {
+      (httpClient.get as jest.Mock).mockResolvedValue({ data: form(undefined) });
+      const order = await adapter.getOrder({ externalOrderId: 'cf-1' });
+      expect('packQuantity' in order.items[0]).toBe(false);
+    });
+  });
+
   describe('totals.discountTotal - naming the cause of a line-vs-total gap (#3365)', () => {
     function checkoutForm(overrides: Record<string, unknown>): unknown {
       return {
@@ -307,6 +346,59 @@ describe('AllegroOrderSourceAdapter', () => {
       });
     });
 
+    it.each([
+      ['ups', 'UPS'],
+      ['gls', 'GLS'],
+      ['fedex', 'FEDEX'],
+      ['poczta-polska', 'POCZTA_POLSKA'],
+      ['orlen', 'ORLEN'],
+      ['allegro-one-box', 'ALLEGRO'],
+      ['ambro-express', 'AMBRO_EXPRESS'],
+      ['meest', 'MEEST'],
+      ['packeta', 'PACKETA'],
+    ])(
+      'dispatched: a broker shipment with carrier %s reaches Allegro as %s, not OTHER (#4496)',
+      async (carrier, carrierId) => {
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: 'cf-1',
+          trackingNumber: '680',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+        expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+          carrierId,
+          waybill: '680',
+        });
+      },
+    );
+
+    it('dispatched: names a known carrier Allegro has no id for instead of the broker (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'furgonetka', carrier: 'novapost' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'OTHER',
+        waybill: '680',
+        carrierName: 'Nova Post',
+      });
+    });
+
+    it('dispatched: falls back to the platformType map when the carrier is unmapped (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'inpost', carrier: 'some-new-carrier' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'INPOST',
+        waybill: '680',
+      });
+    });
+
     it('dispatched: treats a 409 on fulfillment as already-sent (applied) and still attaches the waybill', async () => {
       httpClient.put.mockRejectedValueOnce(new AllegroApiException('conflict', 409));
       const result = await adapter.write({
@@ -426,6 +518,31 @@ describe('AllegroOrderSourceAdapter', () => {
       expect(result.detail).toContain('amended');
       expect(httpClient.put).not.toHaveBeenCalled();
       expect(httpClient.post).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('headCursor (#4228)', () => {
+    it('should return the id of the latest order event', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        data: { latestEvent: { id: 'evt-9', occurredAt: '2024-01-01T00:00:00Z' } },
+        status: 200,
+        headers: {},
+      });
+
+      await expect(adapter.headCursor()).resolves.toBe('evt-9');
+      expect(httpClient.get).toHaveBeenCalledWith('/order/event-stats');
+    });
+
+    it('should return null when the seller has no order events', async () => {
+      httpClient.get.mockResolvedValueOnce({ data: {}, status: 200, headers: {} });
+
+      await expect(adapter.headCursor()).resolves.toBeNull();
+    });
+
+    it('should propagate a read failure', async () => {
+      httpClient.get.mockRejectedValueOnce(new Error('boom'));
+
+      await expect(adapter.headCursor()).rejects.toThrow('boom');
     });
   });
 
@@ -666,6 +783,40 @@ describe('AllegroOrderSourceAdapter', () => {
       }
     );
 
+    it.each([
+      ['asked for one', { required: true }, true],
+      ['declined one', { required: false }, false],
+      ['said nothing', undefined, undefined],
+      ['sent an address but no flag', { address: { company: { name: 'Acme' } } }, undefined],
+    ])(
+      'should report whether the buyer wants an invoice when the buyer %s (#4437)',
+      async (_label, invoice, expected) => {
+        const checkoutForm: AllegroCheckoutForm = {
+          id: 'checkout-wants-invoice',
+          status: 'READY_FOR_PROCESSING',
+          updatedAt: '2024-01-02T00:00:00Z',
+          buyer: { id: 'b7', email: 'b7@example.com', login: 'b7' },
+          lineItems: [
+            {
+              id: 'l1',
+              offer: { id: 'o1', name: 'O1' },
+              quantity: 1,
+              price: { amount: '10.00', currency: 'PLN' },
+            },
+          ],
+          summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+          payment: { type: 'ONLINE', finishedAt: '2024-01-02T00:00:00Z' },
+          ...(invoice === undefined ? {} : { invoice }),
+        };
+        httpClient.get.mockResolvedValueOnce({ data: checkoutForm, status: 200, headers: {} });
+
+        const incoming = await adapter.getOrder({ externalOrderId: 'checkout-wants-invoice' });
+
+        expect(incoming.buyerWantsInvoice).toBe(expected);
+        expect('buyerWantsInvoice' in incoming).toBe(expected !== undefined);
+      }
+    );
+
     it('should report an unmapped payment type as unknown, never a guess (#3294)', async () => {
       const checkoutForm: AllegroCheckoutForm = {
         id: 'checkout-wallet',
@@ -845,6 +996,38 @@ describe('AllegroOrderSourceAdapter', () => {
 
       expect(incoming.shippingAddress).toBeUndefined();
       expect(incoming.billingAddress).toBeUndefined();
+    });
+
+    it('should hydrate a BOUGHT checkout with payment null as pending and awaiting (#4454)', async () => {
+      // Allegro sends `payment: null` until the buyer fills in the checkout
+      // form. Every read of `payment.*` used to throw here, so the order sync
+      // job died ten times and the order never reached OpenLinker.
+      const checkoutForm: AllegroCheckoutForm = {
+        id: 'e01a5111-eead-11f1-bdba-a97fa060b581',
+        status: 'BOUGHT',
+        updatedAt: '2026-12-03T00:06:45.890Z',
+        buyer: { id: 'b-null', email: 'b-null@example.com', login: 'bnull' },
+        lineItems: [
+          {
+            id: 'l1',
+            offer: { id: 'o1', name: 'O1' },
+            quantity: 1,
+            price: { amount: '10.00', currency: 'PLN' },
+          },
+        ],
+        summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+        payment: null,
+      };
+      httpClient.get.mockResolvedValueOnce({ data: checkoutForm, status: 200, headers: {} });
+
+      const incoming = await adapter.getOrder({ externalOrderId: checkoutForm.id });
+
+      expect(incoming.status).toBe('pending');
+      expect(incoming.paymentStatus).toBe('awaiting');
+      expect(incoming.paymentMethod).toBe('unknown');
+      expect(incoming.codToCollect).toBeUndefined();
+      expect(incoming).not.toHaveProperty('sourcePaymentMethod');
+      expect(checkPaymentFactsConsistency(incoming)).toEqual([]);
     });
 
     it('should report pending status when the buyer has not yet completed payment', async () => {
@@ -2025,6 +2208,85 @@ describe('AllegroOrderSourceAdapter', () => {
 
         warnSpy.mockRestore();
       });
+    });
+  });
+
+  describe('listRefunds (#4100)', () => {
+    const refund = (id: string, orderId: string, status = 'SUCCESS'): unknown => ({
+      id,
+      status,
+      order: { id: orderId },
+      totalValue: { amount: '12.50', currency: 'PLN' },
+      createdAt: '2026-11-16T20:44:36.650Z',
+    });
+
+    it('should filter by order.id and page with limit and offset', async () => {
+      httpClient.get.mockResolvedValue({ data: { refunds: [refund('r1', 'cf-1')] } } as never);
+
+      const result = await adapter.listRefunds({ externalOrderId: 'cf-1' });
+
+      expect(httpClient.get).toHaveBeenCalledWith('/payments/refunds', {
+        queryParams: { 'order.id': 'cf-1', limit: 100, offset: 0 },
+      });
+      expect(result).toEqual([
+        {
+          externalRefundId: 'r1',
+          amount: '12.50',
+          currency: 'PLN',
+          occurredAt: new Date('2026-11-16T20:44:36.650Z'),
+        },
+      ]);
+    });
+
+    it('should drop refunds that name another order and unsettled ones', async () => {
+      httpClient.get.mockResolvedValue({
+        data: {
+          refunds: [
+            refund('mine', 'cf-1'),
+            refund('other', 'cf-2'),
+            refund('pending', 'cf-1', 'PENDING'),
+          ],
+        },
+      } as never);
+
+      const result = await adapter.listRefunds({ externalOrderId: 'cf-1' });
+
+      expect(result.map((r) => r.externalRefundId)).toEqual(['mine']);
+    });
+
+    it('should return an empty list when the order has no refunds', async () => {
+      httpClient.get.mockResolvedValue({ data: {} } as never);
+
+      await expect(adapter.listRefunds({ externalOrderId: 'cf-1' })).resolves.toEqual([]);
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate a 4xx so the caller decides how to report it', async () => {
+      httpClient.get.mockRejectedValue(new AllegroApiException('Forbidden', 403));
+
+      await expect(adapter.listRefunds({ externalOrderId: 'cf-1' })).rejects.toThrow('Forbidden');
+    });
+
+    it('should stop after the page bound even when every page is full', async () => {
+      const fullPage = Array.from({ length: 100 }, (_, i) => refund(`r${i}`, 'cf-1'));
+      httpClient.get.mockResolvedValue({ data: { refunds: fullPage } } as never);
+
+      await adapter.listRefunds({ externalOrderId: 'cf-1' });
+
+      expect(httpClient.get).toHaveBeenCalledTimes(10);
+    });
+
+    it('should stop paging at the first short page', async () => {
+      httpClient.get
+        .mockResolvedValueOnce({
+          data: { refunds: Array.from({ length: 100 }, (_, i) => refund(`a${i}`, 'cf-1')) },
+        } as never)
+        .mockResolvedValueOnce({ data: { refunds: [refund('b1', 'cf-1')] } } as never);
+
+      const result = await adapter.listRefunds({ externalOrderId: 'cf-1' });
+
+      expect(httpClient.get).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength(101);
     });
   });
 });

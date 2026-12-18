@@ -20,16 +20,18 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
-  BadRequestException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import {
   type IFulfillmentRoutingService,
   FULFILLMENT_ROUTING_SERVICE_TOKEN,
   IncompatibleProcessorException,
   DuplicateRoutingRuleException,
   InvalidParcelProfileException,
+  UnknownProviderServiceException,
+  ProviderServiceCatalogUnavailableException,
 } from '@openlinker/core/mappings';
 import { UpsertRoutingRulesDto } from './dto/upsert-routing-rules.dto';
 import { RoutingRuleResponseDto } from './dto/routing-rule-response.dto';
@@ -83,10 +85,17 @@ export class FulfillmentRoutingController {
   @ApiOperation({ summary: 'Replace all fulfillment-routing rules for a source connection' })
   @ApiParam({ name: 'connectionId', type: String })
   @ApiResponse({ status: 200, type: [RoutingRuleResponseDto] })
-  @ApiResponse({ status: 400, description: 'Incompatible processor or duplicate method' })
+  @ApiResponse({
+    status: 400,
+    description: 'Incompatible processor, duplicate method, or a provider service outside the catalog',
+  })
   @ApiResponse({ status: 404, description: 'Connection not found' })
   @ApiResponse({ status: 409, description: 'Connection disabled' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({
+    status: 502,
+    description: "A new or changed provider service could not be checked: the processor's catalog read failed",
+  })
   async replaceRules(
     @Param('connectionId') connectionId: string,
     @Body() dto: UpsertRoutingRulesDto,
@@ -108,12 +117,37 @@ export class FulfillmentRoutingController {
    * map to 400; anything else falls through to Nest's default handling.
    */
   private toHttpException(error: unknown): Error {
-    if (
-      error instanceof IncompatibleProcessorException ||
-      error instanceof DuplicateRoutingRuleException ||
-      error instanceof InvalidParcelProfileException
-    ) {
-      return new BadRequestException(error.message);
+    if (error instanceof IncompatibleProcessorException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PROCESSOR_INCOMPATIBLE', error.message, {
+        processorConnectionId: error.processorConnectionId,
+        processorKind: error.processorKind,
+      });
+    }
+    if (error instanceof DuplicateRoutingRuleException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_RULE_DUPLICATE', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+      });
+    }
+    if (error instanceof InvalidParcelProfileException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PARCEL_PROFILE_INVALID', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+      });
+    }
+    if (error instanceof UnknownProviderServiceException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PROVIDER_SERVICE_UNKNOWN', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+        processorConnectionId: error.processorConnectionId,
+        providerServiceId: error.providerServiceId,
+      });
+    }
+    if (error instanceof ProviderServiceCatalogUnavailableException) {
+      // The provider's words are logged by the service, never echoed here.
+      return codedHttpError(
+        HttpStatus.BAD_GATEWAY,
+        'SHIPPING_SERVICE_CATALOG_FAILED',
+        'Shipping provider failed to list its services',
+        { connectionId: error.processorConnectionId },
+      );
     }
     return error instanceof Error ? error : new Error(String(error));
   }

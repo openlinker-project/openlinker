@@ -15,8 +15,10 @@ import {
   findToastDescription,
   renderWithProviders,
 } from '../../../test/test-utils';
+import type * as UiModule from '@openlinker/ui';
 import type { SessionUser } from '../../../shared/auth/session.types';
 import type { ContentState } from '../api/content.types';
+import { getMessages } from '../../../shared/i18n';
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -65,7 +67,8 @@ function makeState(overrides: Partial<ContentState> = {}): ContentState {
 
 // Below 1024px editors render read-only. Mock useMediaQuery so Save/Publish
 // are reachable in jsdom without wiring a full matchMedia polyfill.
-vi.mock('../../../shared/ui/use-media-query', () => ({
+vi.mock('@openlinker/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof UiModule>()),
   useMediaQuery: (): boolean => true,
 }));
 
@@ -282,7 +285,7 @@ describe('ContentEditor', () => {
 
       // Translated message renders (RESPONSIBLE_PRODUCER_NOT_SPECIFIED is in the
       // translator allowlist).
-      expect(await screen.findByText(/Responsible Producer entry/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Set a responsible producer in the connection's seller defaults/i)).toBeInTheDocument();
       // Field path renders as a copy-button breadcrumb.
       expect(
         screen.getByRole('button', {
@@ -321,7 +324,7 @@ describe('ContentEditor', () => {
       await user.click(screen.getByRole('button', { name: 'Publish' }));
       await user.click(screen.getByRole('button', { name: 'Publish' }));
 
-      expect(await screen.findByText('plain old error')).toBeInTheDocument();
+      expect(await screen.findByText(getMessages('errors').status.other)).toBeInTheDocument();
       expect(screen.queryByRole('list', { name: /allegro errors/i })).toBeNull();
     });
   });

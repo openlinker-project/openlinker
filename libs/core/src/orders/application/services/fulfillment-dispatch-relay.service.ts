@@ -42,7 +42,11 @@ import {
 import type {
   OrderLifecycleRelayTargetResult,
 } from '../interfaces/order-lifecycle-relay.service.interface';
-import { ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN } from '../../orders.tokens';
+import {
+  ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+  ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
+} from '../../orders.tokens';
+import { IOrderShippingNoticeService } from '../interfaces/order-shipping-notice.service.interface';
 
 /**
  * A NON-PARTICIPANT sentinel passed as the relay's `originConnectionId`.
@@ -63,7 +67,9 @@ export class FulfillmentDispatchRelayService implements IFulfillmentDispatchRela
     @Inject(FULFILLMENT_RELAY_GATE_SERVICE_TOKEN)
     private readonly gate: IFulfillmentRelayGateService,
     @Inject(ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN)
-    private readonly relay: IOrderLifecycleRelayService
+    private readonly relay: IOrderLifecycleRelayService,
+    @Inject(ORDER_SHIPPING_NOTICE_SERVICE_TOKEN)
+    private readonly shippingNotice: IOrderShippingNoticeService
   ) {}
 
   async relayDispatch(intent: FulfillmentDispatchIntent): Promise<FulfillmentDispatchRelayOutcome> {
@@ -101,11 +107,17 @@ export class FulfillmentDispatchRelayService implements IFulfillmentDispatchRela
         // a second, waybill-scoped claim, because re-driving THIS one would
         // re-send the dispatch fact the claim exists to send exactly once.
         event: { type: 'dispatched' },
+        recordShippingNotice: true,
       });
 
       const reason = this.describeTransientFailure(result.targets);
       if (reason !== null) {
         await this.gate.releaseDispatch(intent.workId);
+        // The claim went back, so the sweep WILL retry: only now is "ponowimy" true (#4384).
+        await this.shippingNotice.markRetrying(
+          claim.orderId,
+          result.targets.map((target) => target.connectionId)
+        );
         this.logger.warn(
           `Dispatch relay for work ${intent.workId} failed transiently (${reason}); ` +
             `relay claim released so a later progress event can re-drive it`

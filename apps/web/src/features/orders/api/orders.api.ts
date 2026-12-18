@@ -14,12 +14,20 @@ import type {
   OrderPagination,
   PaginatedOrders,
   OrderRecord,
+  SourceChangeResult,
   RetryOrderDestinationResult,
   RetryOrderRoutingResult,
+  UnmatchedLinesResult,
+  UnmatchedLinesWriteResult,
+  PaymentWritebackRetryResult,
+  PaymentWritebackHandledResult,
+  RetryShippingNoticeTrackingResult,
   OrderHealthSummary,
   OrderHealthSummaryFilters,
   OrderSlaSummary,
   OrderLifecyclePhaseSummary,
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
   PlaceOrderHoldRequest,
   PlaceOrderHoldResult,
   ReleaseOrderHoldRequest,
@@ -43,11 +51,14 @@ import type {
   ConfirmOrderChangeResult,
   OrderChangeView,
 } from './order-cancel.types';
-import type {
-  BulkBuyerNoteReadResult,
-  BulkCancelOrdersRequest,
-  BulkCancelOrdersResult,
-  BulkRemoveOrderTagResult,
+import {
+  SEND_TO_PACKING_BULK_MAX,
+  type BulkBuyerNoteReadResult,
+  type BulkCancelOrdersRequest,
+  type BulkCancelOrdersResult,
+  type BulkRemoveOrderTagResult,
+  type BulkSendOrdersToPackingResult,
+  type SendOrderToPackingResult,
 } from './order-bulk-actions.types';
 import type { OrderRefundRecord, RecordOrderRefundRequest } from './order-refund.types';
 import type {
@@ -80,6 +91,8 @@ export interface OrdersApi {
   slaSummary: (filters?: OrderHealthSummaryFilters) => Promise<OrderSlaSummary>;
   /** Per-lifecycle-phase counts (#2310) — the chip-row counts on the orders list. */
   lifecycleSummary: (filters?: OrderHealthSummaryFilters) => Promise<OrderLifecyclePhaseSummary>;
+  /** The Start page's order pipeline for a window (#4552). */
+  pipelineSummary: (filters?: OrderPipelineSummaryFilters) => Promise<OrderPipelineSummary>;
   getById: (internalOrderId: string) => Promise<OrderRecord>;
   retryDestination: (
     internalOrderId: string,
@@ -91,6 +104,39 @@ export interface OrdersApi {
    */
   retryRouting: (internalOrderId: string) => Promise<RetryOrderRoutingResult>;
   /**
+   * Route an order that never reached the pack bench, through the same path
+   * ingestion uses (#4463). Every outcome is a 200 body naming what happened.
+   */
+  sendToPacking: (
+    internalOrderId: string,
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<SendOrderToPackingResult>;
+  /** The same, for many orders; per-row outcomes, never all-or-nothing (#4463). */
+  bulkSendToPacking: (
+    orderIds: string[],
+    options?: { takeOverFromShop?: boolean },
+  ) => Promise<BulkSendOrdersToPackingResult>;
+  /** Lines with no catalogue product, and the lines processed without one (#4461). */
+  getUnmatchedLines: (internalOrderId: string) => Promise<UnmatchedLinesResult>;
+  /** Match an unmatched line's offer to a catalogue product (#4461). */
+  matchUnmatchedOffer: (
+    internalOrderId: string,
+    input: { lineId: string; variantId: string },
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Process unmatched lines without a catalogue product (#4461). */
+  acceptUnmatchedLines: (
+    internalOrderId: string,
+    lines: { lineId: string; taxRate: string | null }[],
+  ) => Promise<UnmatchedLinesWriteResult>;
+  /** Undo processing without a product, while no sales document exists (#4461). */
+  undoUnmatchedAcceptance: (internalOrderId: string) => Promise<UnmatchedLinesWriteResult>;
+  /** Send the order's tracking number again to the channels that did not take it (#4464). */
+  retryShippingNoticeTracking: (internalOrderId: string) => Promise<RetryShippingNoticeTrackingResult>;
+  /** Queue the payment writes again for these orders (#3963). */
+  retryPaymentWriteback: (internalOrderIds: string[]) => Promise<PaymentWritebackRetryResult>;
+  /** The operator updated the payment in the shop by hand (#3963). */
+  markPaymentWritebackHandled: (internalOrderIds: string[]) => Promise<PaymentWritebackHandledResult>;
+  /**
    * Mark the order packed (#2287). Returns the updated record, and returns 200
    * on an idempotent replay too — marking an already-packed order keeps the
    * FIRST actor and instant rather than restamping them.
@@ -98,6 +144,13 @@ export interface OrdersApi {
   markPacked: (internalOrderId: string) => Promise<OrderRecord>;
   /** Clear the packed mark (#2287). Clearing an unpacked order is a no-op 200. */
   unmarkPacked: (internalOrderId: string) => Promise<OrderRecord>;
+  /**
+   * Compare an order the source changed after packing started with its packing
+   * work again (#3961). Applies the change when nothing in the box blocks it.
+   */
+  recheckSourceChange: (internalOrderId: string) => Promise<SourceChangeResult>;
+  /** Keep the packing work as it is although the source changed it (#3961). */
+  acceptSourceChange: (internalOrderId: string) => Promise<SourceChangeResult>;
   /**
    * Mark the order's buyer note read (#3539). Fill-once and idempotent: a
    * repeat returns the EXISTING marker, so the first reader is never
@@ -290,6 +343,16 @@ function buildQuery(
   if (filters?.attention !== undefined) {
     params.set('attention', String(filters.attention));
   }
+  // #3961 - one named attention reason ("Changed by the shop").
+  if (filters?.attentionReason) params.set('attentionReason', filters.attentionReason);
+  // #3963 - same `!== undefined` guard: `false` is a real predicate.
+  if (filters?.paymentNotSent !== undefined) {
+    params.set('paymentNotSent', String(filters.paymentNotSent));
+  }
+  // #4440 - a list of payment states, comma-separated.
+  if (filters?.paymentStatus && filters.paymentStatus.length > 0) {
+    params.set('paymentStatus', filters.paymentStatus.join(','));
+  }
   // #2997 — boolean, same `!== undefined` guard: `false` ("exclude packed
   // orders") is a real predicate.
   if (filters?.packed !== undefined) {
@@ -304,6 +367,23 @@ function buildQuery(
   // #3539 — boolean, same `!== undefined` guard as its neighbours.
   if (filters?.hasBuyerNote !== undefined) {
     params.set('hasBuyerNote', String(filters.hasBuyerNote));
+  }
+  // #4289: boolean, same `!== undefined` guard: `false` is the explicit default.
+  if (filters?.hidden !== undefined) {
+    params.set('hidden', String(filters.hidden));
+  }
+  // #3940: boolean, same `!== undefined` guard as its neighbours.
+  if (filters?.giftNotAdded !== undefined) {
+    params.set('giftNotAdded', String(filters.giftNotAdded));
+  }
+  if (filters?.giftShopRejected !== undefined) {
+    params.set('giftShopRejected', String(filters.giftShopRejected));
+  }
+  if (filters?.withBundle !== undefined) {
+    params.set('withBundle', String(filters.withBundle));
+  }
+  if (filters?.withGift !== undefined) {
+    params.set('withGift', String(filters.withGift));
   }
   // #3532 — `tag` and `untagged` are mutually exclusive by convention.
   if (filters?.tag) params.set('tag', filters.tag);
@@ -328,6 +408,7 @@ function buildSummaryQuery(filters?: OrderHealthSummaryFilters): string {
   if (filters?.cancelled !== undefined) {
     params.set('cancelled', String(filters.cancelled));
   }
+  if (filters?.hidden !== undefined) params.set('hidden', String(filters.hidden));
   const qs = params.toString();
   return qs.length > 0 ? `?${qs}` : '';
 }
@@ -365,6 +446,15 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         `/orders/lifecycle-summary${buildSummaryQuery(filters)}`,
       );
     },
+    pipelineSummary(filters): Promise<OrderPipelineSummary> {
+      const params = new URLSearchParams();
+      if (filters?.from) params.set('from', filters.from);
+      if (filters?.to) params.set('to', filters.to);
+      const qs = params.toString();
+      return request<OrderPipelineSummary>(
+        `/orders/pipeline-summary${qs.length > 0 ? `?${qs}` : ''}`,
+      );
+    },
     getById(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(`/orders/${internalOrderId}`);
     },
@@ -374,11 +464,107 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
         { method: 'POST' },
       );
     },
+    retryShippingNoticeTracking(internalOrderId): Promise<RetryShippingNoticeTrackingResult> {
+      return request<RetryShippingNoticeTrackingResult>(
+        `/shipments/orders/${encodeURIComponent(internalOrderId)}/retry-tracking`,
+        { method: 'POST' },
+      );
+    },
+    retryPaymentWriteback(internalOrderIds): Promise<PaymentWritebackRetryResult> {
+      return request<PaymentWritebackRetryResult>('/orders/payment-writeback/retry', {
+        method: 'POST',
+        body: JSON.stringify({ internalOrderIds }),
+      });
+    },
+    markPaymentWritebackHandled(internalOrderIds): Promise<PaymentWritebackHandledResult> {
+      return request<PaymentWritebackHandledResult>('/orders/payment-writeback/handled', {
+        method: 'POST',
+        body: JSON.stringify({ internalOrderIds }),
+      });
+    },
+    getUnmatchedLines(internalOrderId): Promise<UnmatchedLinesResult> {
+      return request<UnmatchedLinesResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines`,
+      );
+    },
+    matchUnmatchedOffer(internalOrderId, input): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/match`,
+        { method: 'POST', body: JSON.stringify(input) },
+      );
+    },
+    acceptUnmatchedLines(internalOrderId, lines): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'POST', body: JSON.stringify({ lines }) },
+      );
+    },
+    undoUnmatchedAcceptance(internalOrderId): Promise<UnmatchedLinesWriteResult> {
+      return request<UnmatchedLinesWriteResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/unmatched-lines/accept`,
+        { method: 'DELETE' },
+      );
+    },
     retryRouting(internalOrderId): Promise<RetryOrderRoutingResult> {
       return request<RetryOrderRoutingResult>(
         `/orders/${encodeURIComponent(internalOrderId)}/retry-routing`,
         { method: 'POST' },
       );
+    },
+    sendToPacking(internalOrderId, options = {}): Promise<SendOrderToPackingResult> {
+      return request<SendOrderToPackingResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/send-to-packing`,
+        { method: 'POST', body: JSON.stringify(options) },
+      );
+    },
+    async bulkSendToPacking(orderIds, options = {}): Promise<BulkSendOrdersToPackingResult> {
+      // The backend routes every order inside the request, so it takes small
+      // batches; send them one after another and answer with one merged result.
+      const ids = [...new Set(orderIds)];
+      const merged: BulkSendOrdersToPackingResult = {
+        total: 0,
+        routed: 0,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: [],
+      };
+      for (let start = 0; start < ids.length; start += SEND_TO_PACKING_BULK_MAX) {
+        let part: BulkSendOrdersToPackingResult;
+        try {
+          part = await request<BulkSendOrdersToPackingResult>('/orders/bulk/send-to-packing', {
+            method: 'POST',
+            body: JSON.stringify({
+              orderIds: ids.slice(start, start + SEND_TO_PACKING_BULK_MAX),
+              ...options,
+            }),
+          });
+        } catch (error) {
+          // Nothing sent yet: the request failed as a whole. Otherwise earlier
+          // batches already went to packing, so report them and fail only the rest.
+          if (start === 0) throw error;
+          const rest = ids.slice(start);
+          merged.total += rest.length;
+          merged.failed += rest.length;
+          merged.results.push(
+            ...rest.map((orderId) => ({ orderId, outcome: 'failed' as const, reason: 'not-sent' })),
+          );
+          break;
+        }
+        merged.total += part.total;
+        merged.routed += part.routed;
+        merged.alreadyRouted += part.alreadyRouted;
+        merged.held += part.held;
+        merged.skipped += part.skipped;
+        merged.refused += part.refused;
+        merged.notFound += part.notFound;
+        merged.failed += part.failed;
+        merged.results.push(...part.results);
+      }
+      return merged;
     },
     markPacked(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(`/orders/${encodeURIComponent(internalOrderId)}/packed`, {
@@ -388,6 +574,18 @@ export function createOrdersApi(request: ApiRequest, requestBlob: ApiBlobRequest
     markBuyerNoteRead(internalOrderId): Promise<OrderRecord> {
       return request<OrderRecord>(
         `/orders/${encodeURIComponent(internalOrderId)}/buyer-note/read`,
+        { method: 'POST' },
+      );
+    },
+    recheckSourceChange(internalOrderId): Promise<SourceChangeResult> {
+      return request<SourceChangeResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/source-change/recheck`,
+        { method: 'POST' },
+      );
+    },
+    acceptSourceChange(internalOrderId): Promise<SourceChangeResult> {
+      return request<SourceChangeResult>(
+        `/orders/${encodeURIComponent(internalOrderId)}/source-change/accept`,
         { method: 'POST' },
       );
     },

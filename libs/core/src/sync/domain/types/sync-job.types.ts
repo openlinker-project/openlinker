@@ -6,6 +6,7 @@
  *
  * @module libs/core/src/sync/domain/types
  */
+import type { SyncJob as SyncJobEntity } from '../entities/sync-job.entity';
 
 /**
  * Job Type Values
@@ -16,7 +17,12 @@
 export const JobTypeValues = [
   // Generic (Option B)
   'marketplace.orders.poll',
+  'marketplace.orders.import', // One page of a date-window order import, newest-first history or a manual range (#4228).
   'marketplace.order.sync',
+  // Pull-based inbound notifications (#4179): drains a queue the operator owns
+  // (Amazon SQS) through the same routing a webhook takes. The routed child
+  // jobs re-read the entity; this job carries no data of its own.
+  'marketplace.notifications.drain',
   // Per-order reporting-currency stamp: bounded retry after a degraded inline
   // attempt, plus the hourly reconcile that survives a dead retry job (#2125).
   // Named under `marketplace.order.*` rather than a new `order.*` namespace so
@@ -252,6 +258,24 @@ export const JobTypeValues = [
 
   // Fiscalization (core-owned policy; executed by worker — #2156, ADR-041 decision 7)
   'fiscalization.register',
+  // Automatic re-check of in-doubt fiscal registrations: re-runs the operator's
+  // reconcile (never a resend) for records younger than a max age. `bulk`.
+  'fiscalization.registration.reconcile',
+
+  // Batch issuing (#3583). `tick` is the scheduler's 5-minute pass under the
+  // nil-UUID system connection: it reads every batched connection's schedule
+  // and enqueues one `run` per due slot, keyed by the slot so a slot runs once.
+  // `run` issues one connection's queue by enqueuing the ordinary
+  // `invoicing.issue` / `fiscalization.register` jobs; "Run now" enqueues the
+  // same job type. `connectionId` on a run is the batching connection.
+  'salesDocument.batch.tick',
+  'salesDocument.batch.run',
+
+  // Re-evaluate the orders still waiting for a document that a rule which was
+  // just enabled or edited now covers (#4488): 30-day window, keyset chunks of
+  // 200, through the same gate ingestion calls. `connectionId` is the rule's
+  // own connection; idempotency `sd-reeval:{ruleId}:{updatedAt}`.
+  'invoicing.salesDocumentRules.reevaluate',
 
   // Tax-rate backfill sweep for pre-#2245 order_line_items rows (#2440).
   // Connection-scoped for the same reason `marketplace.order.fxStampSweep` is:
@@ -303,6 +327,12 @@ export const JobTypeValues = [
   // is forbidden: that key is permanent memory (#2400). Global scope under the
   // nil-UUID system connection id, like its timeout-sweep sibling.
   'fulfillment.work.relaySweep',
+
+  // The status poll of a POLLING holder (Amazon Multi-Channel Fulfillment):
+  // reads `FulfillmentStatusSource` for the work the connection accepted and
+  // records the progress through `IFulfillmentProgressService`. Scoped to the
+  // executor connection; enqueued by the plugin's scheduler task.
+  'fulfillment.work.statusPoll',
 
   // The reroute sweep (#3485, epic #3460). With the OMS on, an order the router
   // refused (a line out of stock) or failed to route is HELD in OpenLinker
@@ -372,6 +402,14 @@ export const JobTypeValues = [
   // mint `connection.reachability.sweep` and register this one as its alias -
   // with a real second consumer to justify the alias, rather than for tidiness.
   'subiekt.bridge.reachabilitySweep',
+
+  // Payment writeback (#3963). Marks ONE destination shop's order paid after
+  // the buyer paid at the source, once the shop already holds the order as
+  // unpaid. One job per (order, destination) so one slow shop never re-drives
+  // another (#861); `connectionId` is the DESTINATION connection, which keeps
+  // per-scope lane accounting honest. Retries ride the runner's ladder; the
+  // last attempt records `not-sent` instead of throwing.
+  'order.paymentWriteback.push',
 ] as const;
 
 /**
@@ -381,6 +419,62 @@ export const JobTypeValues = [
  * without runtime overhead.
  */
 export type JobType = (typeof JobTypeValues)[number];
+
+/**
+ * Recurring, connection-wide job types (#4530): each run covers the whole
+ * connection (a poll, a full sweep, a status reconcile), so a newer success of
+ * the same type means the condition behind an older failure is gone.
+ *
+ * Deliberately an allow-list. Most job types act on ONE order, offer, product
+ * or document, and a success for another entity says nothing about the one
+ * that failed - showing that failure as fixed would hide work that never
+ * happened. A new job type therefore stays "open until its own run succeeds"
+ * unless someone opts it in here.
+ */
+export const ConnectionWideJobTypeValues = [
+  'marketplace.orders.poll',
+  'marketplace.notifications.drain',
+  'marketplace.order.fxStampSweep',
+  'marketplace.returns.poll',
+  'marketplace.returns.statusSync',
+  'returns.orphan.reconcile',
+  'automation.trigger.deadlineSweep',
+  'marketplace.offers.sync',
+  'marketplace.offerQuantity.reconcile',
+  'marketplace.offer.statusSync',
+  'marketplace.offer.pauseStaleSweep',
+  'marketplace.shipment.statusSync',
+  'marketplace.fulfillment.statusSync',
+  'marketplace.sourceFulfillment.statusSync',
+  'fulfillment.work.statusPoll',
+  'fulfillment.work.timeoutSweep',
+  'fulfillment.work.relaySweep',
+  'fulfillment.work.rerouteSweep',
+  'fulfillment.routing.reapSweep',
+  'master.product.syncAll',
+  'master.product.syncDelta',
+  'master.product.reconcile',
+  'master.inventory.syncAll',
+  'shop.product.statusSync',
+  'shipping.pickupPoint.refreshFrequent',
+  'invoicing.regulatoryStatus.reconcile',
+  'invoicing.offlineSubmission.resubmit',
+  'invoicing.pendingRecovery.sweep',
+  'destination.taxonomy.sync',
+  'inventory.provenance.backfill',
+  'inventory.reservations.expire',
+  'inventory.reservations.consume',
+  'inventory.reservations.shortfall',
+  'inventory.saleDecrement.reconcileSweep',
+  'orders.holds.reconcile',
+  'salesDocument.batch.tick',
+  'subiekt.bridge.reachabilitySweep',
+] as const satisfies readonly JobType[];
+
+/** Whether a newer success of this job type fixes an older failure of it (#4530). */
+export function isConnectionWideJobType(jobType: string): boolean {
+  return (ConnectionWideJobTypeValues as readonly string[]).includes(jobType);
+}
 
 /**
  * Job Status Values
@@ -471,6 +565,16 @@ export const JobOutcomeReasonValues = [
   // ambiguity is a persisted-state fact about the order, and blindly
   // retrying the same job cannot resolve it.
   'auto_dispatch_shipment_claimed_by_sibling_work',
+  // #3987: the carrier answered with a refusal (a 4xx / carrier code) or an
+  // adapter preflight failed on missing parcel data. Both are deterministic
+  // until an operator changes the order, connection or parcel, so retrying only
+  // burned the ladder. Transient carrier errors (5xx, 408, 429) still retry.
+  'auto_dispatch_carrier_refused',
+  'auto_dispatch_preflight_failed',
+  // #4179: a notifications drain on a connection whose adapter has no inbound
+  // queue reader (no queue URL or no AWS access key). A configuration fact
+  // only an operator edit changes, so the job ends instead of retrying.
+  'notification_queue_not_configured',
 ] as const;
 
 /**
@@ -630,6 +734,43 @@ export interface SyncJobGroupsResult {
 export interface SyncJobGroupFilters {
   status: JobStatus;
   connectionId?: string;
+}
+
+/**
+ * Which jobs a connection's job history shows (#4530): all of them, only
+ * those that finished without an error, or only those that recorded one.
+ * Keyed on `lastError` rather than `status`, because a job that failed and is
+ * being retried is `queued` with an error, which a status filter would miss.
+ */
+export const ConnectionJobHistoryResultValues = ['all', 'clean', 'error'] as const;
+export type ConnectionJobHistoryResult = (typeof ConnectionJobHistoryResultValues)[number];
+
+/** Filter for `SyncJobRepositoryPort.findConnectionHistory`. */
+export interface ConnectionJobHistoryFilter {
+  /** Only jobs created at or after this instant. */
+  since: Date;
+  result: ConnectionJobHistoryResult;
+  jobType?: JobType;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's job history, newest first. The counts and the
+ * job-type list come from one aggregate over the window that runs only for
+ * the first page (`offset = 0`); later pages carry `null` and the client keeps
+ * the first page's values.
+ */
+export interface ConnectionJobHistoryPage {
+  items: SyncJobEntity[];
+  /** Jobs matching the filter, for "show older (N)". */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran since `since`, whatever the other filters. */
+  jobTypes: JobType[] | null;
 }
 
 /**

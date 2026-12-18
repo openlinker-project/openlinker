@@ -20,6 +20,7 @@
  * @module apps/web/src/features/analytics/components
  */
 import type { ReactElement } from 'react';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import {
   Popover,
   PopoverContent,
@@ -28,6 +29,7 @@ import {
   TimeDisplay,
   type StatusBadgeTone,
 } from '../../../shared/ui';
+import { CollapsibleList } from '../../../shared/ui/overflow-list';
 import type {
   ConnectionIngestionStatus,
   ConnectionIngestionTrust,
@@ -45,40 +47,23 @@ const STATUS_TONE: Record<ConnectionIngestionStatus, StatusBadgeTone> = {
   unknown: 'neutral',
 };
 
-const STATUS_LABEL: Record<ConnectionIngestionStatus, string> = {
-  fresh: 'Up to date',
-  stalled: 'Stalled',
-  disconnected: 'Disconnected',
-  'never-ingested': 'Never ingested',
-  unknown: 'Unknown',
+type StatusLabelKey = 'fresh' | 'stalled' | 'disconnected' | 'neverIngested' | 'unknown';
+
+const STATUS_LABEL_KEY: Record<ConnectionIngestionStatus, StatusLabelKey> = {
+  fresh: 'fresh',
+  stalled: 'stalled',
+  disconnected: 'disconnected',
+  'never-ingested': 'neverIngested',
+  unknown: 'unknown',
 };
 
+/** Rows shown before the rest fold into a searchable accordion. */
+const TRUST_ROW_LIMIT = 6;
+
 export function AnalyticsTrustHeader({ connections }: AnalyticsTrustHeaderProps): ReactElement {
-  return (
-    <article className="panel panel--dense">
-      <div className="panel__header">
-        <div className="trust-header__title-group">
-          <h3 className="section-title">Synchronization</h3>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="analytics-info-popover-trigger"
-                aria-label="About these dates"
-              >
-                &#9432;
-              </button>
-            </PopoverTrigger>
-            <PopoverContent>
-              Dates are the earliest order stored for each channel, not a guarantee of
-              completeness. Some later orders may also be missing.
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-      <div className="trust-header">
-        {connections.map((entry) => (
-          <div className="trust-header__row" key={entry.connectionId}>
+  const copy = useMessages('analytics').analyticsTrustHeader;
+  const renderRow = (entry: ConnectionIngestionTrust): ReactElement => (
+    <div className="trust-header__row" key={entry.connectionId}>
             <span className="trust-header__name">
               <span
                 className="trust-header__dot"
@@ -88,28 +73,55 @@ export function AnalyticsTrustHeader({ connections }: AnalyticsTrustHeaderProps)
               {entry.connectionName}
             </span>
             <span className="trust-header__facts">
-              {entry.earliestOrderDate ? (
-                <>
-                  data from <TimeDisplay iso={entry.earliestOrderDate} format="date" />
-                </>
-              ) : (
-                'no orders yet'
-              )}
+              {entry.earliestOrderDate
+                ? renderRich(copy.dataFrom, {
+                    date: () => <TimeDisplay iso={entry.earliestOrderDate ?? ''} format="date" />,
+                  })
+                : copy.noOrders}
               {' · '}
-              {entry.lastPollAt ? (
-                <>
-                  synced <TimeDisplay iso={entry.lastPollAt} format="time" />
-                </>
-              ) : (
-                'never polled'
-              )}
+              {entry.lastPollAt
+                ? renderRich(copy.synced, {
+                    time: () => <TimeDisplay iso={entry.lastPollAt ?? ''} format="time" />,
+                  })
+                : copy.neverPolled}
               <StatusBadge tone={STATUS_TONE[entry.status]} withDot>
-                {STATUS_LABEL[entry.status]}
+                {copy.status[STATUS_LABEL_KEY[entry.status]]}
               </StatusBadge>
             </span>
           </div>
-        ))}
+  );
+  return (
+    <article className="panel panel--dense">
+      <div className="panel__header">
+        <div className="trust-header__title-group">
+          <h3 className="section-title">{copy.title}</h3>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="analytics-info-popover-trigger"
+                aria-label={copy.aboutDates}
+              >
+                &#9432;
+              </button>
+            </PopoverTrigger>
+            <PopoverContent>{copy.aboutDatesBody}</PopoverContent>
+          </Popover>
+        </div>
       </div>
+      <div className="trust-header">
+        {connections.slice(0, TRUST_ROW_LIMIT).map(renderRow)}
+      </div>
+      {connections.length > TRUST_ROW_LIMIT ? (
+        <CollapsibleList
+          title={interpolate(copy.showAll, { count: connections.length })}
+          items={connections.slice(TRUST_ROW_LIMIT).map((entry) => ({
+            key: entry.connectionId,
+            searchText: `${entry.connectionName} ${entry.platformType}`,
+            node: renderRow(entry),
+          }))}
+        />
+      ) : null}
     </article>
   );
 }

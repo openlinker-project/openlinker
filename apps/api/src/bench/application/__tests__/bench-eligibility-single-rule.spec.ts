@@ -74,6 +74,8 @@ const AUTHORIZED_PATHS = [
 const KNOWN_CALLERS = [
   'application/services/bench-work.service.ts',
   'application/services/bench-parcel.service.ts',
+  // #4364: the packer's stop-this-parcel reads the same rule to refuse a held or cancelled parcel.
+  'application/services/bench-shortfall.service.ts',
 ] as const;
 
 /**

@@ -425,6 +425,7 @@ export async function ensureCarrierRouting(
   sourceConnectionId: string,
   deliveryMethodId: string,
   carrierConnectionId: string,
+  providerServiceId: string | null = null,
 ): Promise<void> {
   // Let a failed read THROW. `PUT /connections/:id/routing-rules` is a full
   // replace, and this read is the only source of the rules being preserved, so
@@ -451,7 +452,8 @@ export async function ensureCarrierRouting(
     (r) =>
       r.sourceDeliveryMethodId === deliveryMethodId &&
       r.processorKind === 'ol_managed_carrier' &&
-      r.processorConnectionId === carrierConnectionId,
+      r.processorConnectionId === carrierConnectionId &&
+      (r.providerServiceId ?? null) === providerServiceId,
   );
   if (alreadyRouted) {
     return;
@@ -465,8 +467,14 @@ export async function ensureCarrierRouting(
         sourceDeliveryMethodId: r.sourceDeliveryMethodId,
         processorKind: r.processorKind,
         processorConnectionId: r.processorConnectionId,
+        providerServiceId: r.providerServiceId ?? null,
       })),
-    { sourceDeliveryMethodId: deliveryMethodId, processorKind: 'ol_managed_carrier', processorConnectionId: carrierConnectionId },
+    {
+      sourceDeliveryMethodId: deliveryMethodId,
+      processorKind: 'ol_managed_carrier',
+      processorConnectionId: carrierConnectionId,
+      providerServiceId,
+    },
   ];
   await api.routingRules.replace(sourceConnectionId, items);
 }

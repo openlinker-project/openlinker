@@ -24,6 +24,8 @@ import {
   AUTOMATION_NON_FIRING_REASON_VALUES,
   AUTOMATION_STEP_STATUS_VALUES,
   AUTOMATION_TRIGGER_VALUES,
+  GIFT_AUTOMATION_ACTION,
+  GIFT_AUTOMATION_TRIGGER,
   type AutomationDryRunResult,
   type AutomationStepResult,
   type AutomationRule,
@@ -49,6 +51,7 @@ const triggerVocabularySchema = z.object({
   configKey: z.string().nullish(),
   legalActions: z.array(z.string()),
   legalConditionFields: z.array(z.string()),
+  emitted: z.boolean().nullish(),
 });
 
 const vocabularySchema = z.object({
@@ -62,7 +65,33 @@ const vocabularySchema = z.object({
   stepStatuses: z.array(z.string()),
   nonFiringReasons: z.array(z.string()),
   conditionOutcomes: z.array(z.string()),
+  stepReasonCodes: z.array(z.string()).nullish(),
 });
+
+/**
+ * The vocabulary without the gift trigger and step (#3940). Done on the raw
+ * value, before the strict parse, because the trigger enum is the generic
+ * surface's own and a ninth value would fail the whole read rather than be
+ * hidden from the composer.
+ */
+function withoutGiftEntries(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw;
+  const record = raw as Record<string, unknown>;
+  const triggers = Array.isArray(record.triggers)
+    ? record.triggers
+        .filter((t) => (t as { value?: unknown } | null)?.value !== GIFT_AUTOMATION_TRIGGER)
+        .map((t) => {
+          const legal = (t as { legalActions?: unknown } | null)?.legalActions;
+          return Array.isArray(legal)
+            ? { ...(t as object), legalActions: legal.filter((a) => a !== GIFT_AUTOMATION_ACTION) }
+            : t;
+        })
+    : record.triggers;
+  const actions = Array.isArray(record.actions)
+    ? record.actions.filter((a) => (a as { action?: unknown } | null)?.action !== GIFT_AUTOMATION_ACTION)
+    : record.actions;
+  return { ...record, triggers, actions };
+}
 
 /**
  * The vocabulary is parsed ALL-OR-NOTHING and throws on failure.
@@ -75,13 +104,17 @@ const vocabularySchema = z.object({
  * says the truth: we could not read it.
  */
 export function parseAutomationVocabulary(raw: unknown): AutomationVocabulary {
-  const parsed = vocabularySchema.parse(raw);
+  const parsed = vocabularySchema.parse(withoutGiftEntries(raw));
   return {
     ...parsed,
     triggers: parsed.triggers.map((trigger) => ({
       ...trigger,
       configKey: trigger.configKey ?? null,
+      // An older API that does not report it is read as "emitted": claiming an
+      // event never happens on no evidence would be the worse false statement.
+      emitted: trigger.emitted ?? true,
     })),
+    stepReasonCodes: parsed.stepReasonCodes ?? [],
     actions: parsed.actions.map((action) => ({ ...action, reason: action.reason ?? null })),
   };
 }
@@ -114,6 +147,8 @@ export function parseAutomationSummary(raw: unknown): ParsedAutomationSummary {
   const items: AutomationTriggerSummary[] = [];
   let droppedCount = 0;
   for (const entry of envelope.data) {
+    // Gift promotions have their own page; they are not a dropped row.
+    if ((entry as { trigger?: unknown } | null)?.trigger === GIFT_AUTOMATION_TRIGGER) continue;
     const parsed = summarySchema.safeParse(entry);
     if (parsed.success) items.push(parsed.data);
     else droppedCount += 1;
@@ -138,6 +173,7 @@ const ruleSchema = z.object({
   moneyAckAt: z.string().nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  lastRun: z.object({ outcome: z.string(), firedAt: z.string() }).nullish(),
 });
 
 function toRule(parsed: z.infer<typeof ruleSchema>): AutomationRule {
@@ -153,6 +189,7 @@ function toRule(parsed: z.infer<typeof ruleSchema>): AutomationRule {
     })),
     moneyAckByUserId: parsed.moneyAckByUserId ?? null,
     moneyAckAt: parsed.moneyAckAt ?? null,
+    lastRun: parsed.lastRun ?? null,
   };
 }
 
@@ -203,6 +240,7 @@ const stepSchema = z.object({
   detail: z.string().nullish(),
   syncJobId: z.string().nullish(),
   unavailableReason: z.string().nullish(),
+  reasonCode: z.string().nullish(),
   report: z
     .object({ attributedTo: z.string(), message: z.string() })
     .nullish(),
@@ -226,6 +264,7 @@ function parseSteps(raw: unknown): { steps: AutomationStepResult[]; unreadable: 
       report: parsed.data.report ?? null,
       syncJobId: parsed.data.syncJobId ?? null,
       unavailableReason: parsed.data.unavailableReason ?? null,
+      reasonCode: parsed.data.reasonCode ?? null,
     });
   }
   return { steps, unreadable };
@@ -259,7 +298,33 @@ const runSchema = z.object({
   dismissedByUserId: z.string().nullish(),
   retryOfRunId: z.string().nullish(),
   supersededByRetry: z.boolean().nullish(),
+  blockedBy: z
+    .array(z.object({ ruleId: z.string(), ruleName: z.string().nullish() }))
+    .nullish(),
+  subjectReference: z.string().nullish(),
 });
+
+function toRun(
+  parsed: z.infer<typeof runSchema>,
+  steps: AutomationStepResult[],
+  unreadable: number,
+): AutomationRun {
+  return {
+    ...parsed,
+    steps,
+    unreadableStepCount: unreadable,
+    blockedByRuleIds: parsed.blockedByRuleIds ?? null,
+    retryRefusalReason: parsed.retryRefusalReason ?? null,
+    dismissedAt: parsed.dismissedAt ?? null,
+    dismissedByUserId: parsed.dismissedByUserId ?? null,
+    retryOfRunId: parsed.retryOfRunId ?? null,
+    supersededByRetry: parsed.supersededByRetry ?? false,
+    blockedBy: parsed.blockedBy
+      ? parsed.blockedBy.map((entry) => ({ ruleId: entry.ruleId, ruleName: entry.ruleName ?? null }))
+      : null,
+    subjectReference: parsed.subjectReference ?? null,
+  };
+}
 
 const runLogSchema = z.object({
   runs: z.array(z.unknown()).nullish(),
@@ -288,17 +353,7 @@ export function parseAutomationRun(raw: unknown): AutomationRun | null {
   const parsed = runSchema.safeParse(raw);
   if (!parsed.success) return null;
   const { steps, unreadable } = parseSteps(parsed.data.steps);
-  return {
-    ...parsed.data,
-    steps,
-    unreadableStepCount: unreadable,
-    blockedByRuleIds: parsed.data.blockedByRuleIds ?? null,
-    retryRefusalReason: parsed.data.retryRefusalReason ?? null,
-    dismissedAt: parsed.data.dismissedAt ?? null,
-    dismissedByUserId: parsed.data.dismissedByUserId ?? null,
-    retryOfRunId: parsed.data.retryOfRunId ?? null,
-    supersededByRetry: parsed.data.supersededByRetry ?? false,
-  };
+  return toRun(parsed.data, steps, unreadable);
 }
 
 export function parseAutomationRunLog(raw: unknown): AutomationRunLog | null {
@@ -310,17 +365,7 @@ export function parseAutomationRunLog(raw: unknown): AutomationRunLog | null {
     const parsed = runSchema.safeParse(entry);
     if (parsed.success) {
       const { steps, unreadable } = parseSteps(parsed.data.steps);
-      runs.push({
-        ...parsed.data,
-        steps,
-        unreadableStepCount: unreadable,
-        blockedByRuleIds: parsed.data.blockedByRuleIds ?? null,
-        retryRefusalReason: parsed.data.retryRefusalReason ?? null,
-        dismissedAt: parsed.data.dismissedAt ?? null,
-        dismissedByUserId: parsed.data.dismissedByUserId ?? null,
-        retryOfRunId: parsed.data.retryOfRunId ?? null,
-        supersededByRetry: parsed.data.supersededByRetry ?? false,
-      });
+      runs.push(toRun(parsed.data, steps, unreadable));
     }
   }
   return {

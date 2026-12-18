@@ -424,6 +424,37 @@ export interface ShoperShippingRow {
   readonly engine?: string | null;
   /** `"1"` / `"0"` on the wire like every other flag; absent reads as active. */
   readonly active?: string | number | boolean | null;
+  /** Name in the shop's default language; the buyer and the panel see it on a parcel. */
+  readonly name?: string | null;
+  /** Tracking link template, `{tracking_number}` substituted by Shoper. */
+  readonly url?: string | null;
+  readonly tax_id?: string | number | null;
+  readonly zone_id?: string | number | null;
+  readonly payments?: readonly { readonly payment_id: string | number }[] | null;
+  /** Per-language name, link and the `active` flag the panel reads. */
+  readonly translations?: Readonly<Record<string, ShoperShippingTranslation>> | null;
+}
+
+export interface ShoperShippingTranslation {
+  readonly name?: string | null;
+  readonly url?: string | null;
+  readonly active?: string | number | boolean | null;
+}
+
+/**
+ * Body of `POST /shippings` for a parcel twin (verified live 2026-12-08): no
+ * `engine` makes it a plain method Shoper accepts a parcel for, `payments` are
+ * bare ids, and only `translations.<lang>.active` decides whether the method is
+ * offered in the cart (top-level `active`/`visible` are ignored on create).
+ */
+export interface ShoperShippingCreateRequest {
+  readonly tax_id: number;
+  readonly zone_id: number;
+  readonly cost: number;
+  readonly payments: readonly number[];
+  readonly translations: Readonly<
+    Record<string, { readonly name: string; readonly url: string; readonly active: 0 }>
+  >;
 }
 
 /** Row of `GET /parcels`. `shipping_code` is the carrier tracking number. */
@@ -455,6 +486,24 @@ export interface ShoperParcelCreateRequest {
 /** Body of `PUT /orders/:id` that moves an order to another status (live-verified for cancel). */
 export interface ShoperOrderStatusUpdate {
   readonly status_id: number;
+}
+
+/**
+ * Body of `PUT /orders/:id` that records the amount paid (#3963). `paid` is a
+ * writable order field in the REST schema; setting it to the order total is
+ * what flips the read-only `is_paid`.
+ */
+export interface ShoperOrderPaymentUpdate {
+  readonly paid: number;
+}
+
+/** The slice of `GET /orders/:id` the `paid` writeback reads (#3963). */
+export interface ShoperOrderPayment {
+  readonly order_id: string | number;
+  readonly status_id?: string | number | null;
+  readonly sum?: string | number | null;
+  readonly paid?: string | number | null;
+  readonly is_paid?: boolean | null;
 }
 
 /**
@@ -543,6 +592,29 @@ export interface ShoperOrderLineRow {
   readonly ean?: string | null;
   readonly tax?: string | null;
   readonly tax_value?: string | number | null;
+  /**
+   * `'1'` on the PARENT line of a Shoper bundle (zestaw), `'0'` on an ordinary
+   * line (live-verified 4 Nov 2026). Child rows carry no `type` at all.
+   */
+  readonly type?: string | number | null;
+  /**
+   * The line's chosen variant options as one display string, `Name: value`
+   * pairs (live-verified 5 Nov 2026: `"Produkt gratisowy: tak"`). The gift app
+   * "Produkt gratisowy w koszyku" (Maxsote) adds its gift as the checkbox option
+   * `Produkt gratisowy` on the product, so this is the only place it shows on
+   * an order; it prices the line at 0.01 (or 0.00 when the shop allows free
+   * products) but writes no flag of its own.
+   */
+  readonly option?: string | null;
+  /**
+   * A bundle's component lines, NESTED in the parent row (live-verified 4 Nov
+   * 2026). The `order-products` list never returns them as top-level rows, so a
+   * flat read already sees the parent alone. Each child is priced `0.00`: the
+   * parent line carries the whole price. A child has no field naming its parent;
+   * the nesting is the only link, which is why the mapper reads `children` off
+   * the parent and never tries to re-attach flattened rows.
+   */
+  readonly children?: readonly ShoperOrderLineRow[] | null;
 }
 
 /** A `GET /statuses` row: `type` is the coarse lifecycle (1 new, 2 processing, 3 shipped, 4 terminal). */

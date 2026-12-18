@@ -226,6 +226,7 @@ describe('Fulfillment Routing Integration', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
     });
 
@@ -244,6 +245,7 @@ describe('Fulfillment Routing Integration', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
     });
   });

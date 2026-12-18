@@ -20,7 +20,7 @@ import {
   AUTOMATION_RULES_SERVICE_TOKEN,
   AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN,
 } from '@openlinker/core/automation';
-import { ORDER_RECORD_SERVICE_TOKEN } from '@openlinker/core/orders';
+import { ORDER_HOLD_SERVICE_TOKEN, ORDER_RECORD_SERVICE_TOKEN } from '@openlinker/core/orders';
 import { AutomationTriggerDeadlineSweepHandler } from '../../src/sync/handlers/automation-trigger-deadline-sweep.handler';
 import { SyncJobHandlerRegistry } from '../../src/sync/handlers/sync-job-handler.registry';
 
@@ -52,6 +52,17 @@ describe('Automation trigger emission — DI boot (HARD GATE, #2360)', () => {
   it('the real container resolves both automation tokens the handler injects', () => {
     expect(harness.get(AUTOMATION_RULES_SERVICE_TOKEN)).toBeDefined();
     expect(harness.get(AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN)).toBeDefined();
+  });
+
+  it('the real container resolves the hold service with the automation edge wired (#4412, no DI cycle)', () => {
+    const holds = harness.get(ORDER_HOLD_SERVICE_TOKEN) as unknown as {
+      automationEmission?: unknown;
+      orderRecords?: unknown;
+    };
+    expect(holds).toBeDefined();
+    // Optional injections: undefined here would mean the module forgot the import.
+    expect(holds.automationEmission).toBeDefined();
+    expect(holds.orderRecords).toBeDefined();
   });
 
   it('the real container resolves OrderRecordService (T5 orders -> automation edge; no DI cycle)', () => {

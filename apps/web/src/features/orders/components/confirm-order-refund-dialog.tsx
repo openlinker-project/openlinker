@@ -16,17 +16,17 @@
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import { Alert, Dialog, DialogContent, DialogDescription, DialogTitle } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useRecordOrderRefundMutation } from '../hooks/use-record-order-refund-mutation';
-import { readRefundCeilingFigures, readServerReason } from '../lib/order-cancel';
-import { RefundConfirmationForm, type RefundConfirmationSubmission } from './refund-confirmation-form';
+import { useRefundSendTarget } from '../lib/refund-send-target';
+import { readRefundCeilingFigures } from '../lib/order-cancel';
+import {
+  RefundConfirmationForm,
+  type RefundConfirmationSubmission,
+} from './refund-confirmation-form';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export interface ConfirmOrderRefundDialogProps {
   open: boolean;
@@ -36,6 +36,8 @@ export interface ConfirmOrderRefundDialogProps {
   currency: string | null;
   /** Order total as a plain decimal string, shown beside the amount as context. */
   orderTotal: string | null;
+  /** The order's source connection, used to word what a confirmed refund does. */
+  sourceConnectionId?: string | null;
 }
 
 function newIdempotencyKey(): string {
@@ -48,9 +50,12 @@ export function ConfirmOrderRefundDialog({
   internalOrderId,
   currency,
   orderTotal,
+  sourceConnectionId = null,
 }: ConfirmOrderRefundDialogProps): ReactElement {
+  const copy = useMessages('orders').confirmOrderRefund;
   const { showToast } = useToast();
   const mutation = useRecordOrderRefundMutation();
+  const sendTarget = useRefundSendTarget(sourceConnectionId);
   const [acknowledged, setAcknowledged] = useState(false);
   const keyRef = useRef<string>(newIdempotencyKey());
 
@@ -81,7 +86,7 @@ export function ConfirmOrderRefundDialog({
       },
       {
         onSuccess: () => {
-          showToast({ tone: 'success', description: 'Refund recorded.' });
+          showToast({ tone: 'success', description: copy.recorded });
           onOpenChange(false);
         },
       },
@@ -91,14 +96,26 @@ export function ConfirmOrderRefundDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="order-hold-dialog" data-testid="order-refund-dialog">
-        <DialogTitle>Confirm a refund</DialogTitle>
+        <DialogTitle>{copy.title}</DialogTitle>
         <DialogDescription>
-          Record the refund you made to the buyer. OpenLinker does not move money.
+          {sendTarget === 'shopify'
+            ? copy.descriptionShopify
+            : sendTarget === 'amazon'
+              ? copy.descriptionAmazon
+              : copy.description}
         </DialogDescription>
 
         {ceiling ? (
-          <Alert tone="warning" title="This is more than the order total" data-testid="order-refund-ceiling">
-            {`Refunds recorded so far: ${ceiling.alreadyRefunded} ${ceiling.currency}. You entered ${ceiling.requested} ${ceiling.currency}, which would take the total past the ${ceiling.ceiling} ${ceiling.currency} the buyer paid.`}
+          <Alert tone="warning" title={copy.ceiling.title} data-testid="order-refund-ceiling">
+            {interpolate(copy.ceiling.recorded, {
+              amount: ceiling.alreadyRefunded,
+              currency: ceiling.currency,
+            })}{' '}
+            {interpolate(copy.ceiling.entered, {
+              requested: ceiling.requested,
+              ceiling: ceiling.ceiling,
+              currency: ceiling.currency,
+            })}
             <label className="order-cancel-check">
               <input
                 type="checkbox"
@@ -108,19 +125,18 @@ export function ConfirmOrderRefundDialog({
                   setAcknowledged(event.target.checked);
                 }}
               />
-              <span>Record it anyway</span>
+              <span>{copy.ceiling.acknowledge}</span>
             </label>
           </Alert>
         ) : null}
 
         <RefundConfirmationForm
           currency={currency}
+          sendTarget={sendTarget}
           orderTotal={orderTotal}
           pending={mutation.isPending}
           error={
-            mutation.isError && ceiling === null
-              ? readServerReason(mutation.error, 'Could not record the refund.')
-              : null
+            mutation.isError && ceiling === null ? describeApiError(mutation.error, 'orders') : null
           }
           onSubmit={submit}
           onCancel={() => {

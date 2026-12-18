@@ -78,7 +78,12 @@ export class FakeDpdShippingAdapter
       );
     }
     const waybill = `fake-dpd-${(this.counter += 1)}`;
-    return Promise.resolve({ providerShipmentId: waybill, trackingNumber: waybill, labelPdfRef: waybill });
+    return Promise.resolve({
+      providerShipmentId: waybill,
+      trackingNumber: waybill,
+      labelPdfRef: waybill,
+      ...(cmd.shippingMethod === 'pickup' ? { serviceCode: 'DPD_PICKUP' } : {}),
+    });
   }
 
   findPickupPoints(_query: FindPickupPointsQuery): Promise<PickupPoint[]> {

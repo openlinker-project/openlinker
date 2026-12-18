@@ -254,9 +254,28 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // `completeParcel` is - the same eligibility rule, the same ADR-074 lock -
   // and is attributed to the verified token's own user.
   'BenchParcelController.undoCompletion',
+  // #3961. The packer confirms they took out units the shop no longer wants.
+  // Scoped exactly as getParcel scopes it, plus the ADR-074 lock a scan
+  // enforces, and refused unless the box is held by a source change. It voids
+  // only that line's scans beyond what the order now asks for, then re-runs
+  // the source-change reconcile; it reaches no order, customer or document.
+  'BenchParcelController.confirmSourceChangeTakenOut',
+  // #4364. "I cannot find the product" as a hold. Scoped exactly as a scan is (the
+  // ADR-074 lock, an open box) and fixed to reason `stock-shortfall` server-side:
+  // a packer cannot choose another reason, release a hold or reach an order.
+  // #4371. Tick one packing step of a line. Scoped like a scan (the ADR-074 lock,
+  // an open parcel); it records only that a step was done, and reaches no order data.
+  'BenchParcelController.tickPackingStep',
+  'BenchParcelController.placeHold',
+  // #4365. The same sentence as a packer-visible order note. No free text is
+  // reachable: the server composes it from the product name.
+  'BenchParcelController.createOfficeNote',
   // #3413. Two reads, scoped exactly as listBenchWork scopes them.
   'BenchWorkController.listPackedToday',
   'BenchWorkController.getMetrics',
+  // #4340, ADR-088 D11. Says whether an unmatched scan is a tracking number. One
+  // enum answer; no shipment, order or carrier field is reachable through it.
+  'BenchScanController.classify',
 
   // #2418, Surface F. The paper for THIS parcel, and the boxes that cannot go
   // out. `getDocuments` and `downloadInvoice` take a WORK id and no invoice id,
@@ -283,6 +302,13 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // it reads through the sales-document projection, never a fiscalization route.
   'BenchDocumentsController.downloadReceipt',
   'BenchDocumentsController.listUnlabelled',
+  // #4369. The priceless packing slip of a GIFT order, granted because it is the
+  // paper that goes in that very box. It discloses LESS than the invoice route
+  // above: the recipient's address the label already carries, the lines of this
+  // box and the buyer's message - never a price, total, currency, phone or email
+  // (its renderer input type has no such field). Reached through the work, so it
+  // cannot be walked to another parcel; 404 for an order that is not a gift.
+  'BenchDocumentsController.downloadPackingSlip',
   // #3415. The label, and it is granted for a NARROWER reason than the invoice
   // above: the sheet goes on the outside of the box and `ShipmentResponseDto`
   // carries no recipient, so the bytes disclose less than the invoice a packer
@@ -293,6 +319,10 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // packer they had not printed it. Reached through the work, like its invoice
   // sibling, so it cannot be walked to another parcel's label.
   'BenchDocumentsController.downloadLabel',
+  // #4335. The same label bytes, served inline and WITHOUT the print stamp, so the
+  // bench can show the label a packer is about to stick on the box. It discloses
+  // exactly what the route above does and writes nothing.
+  'BenchDocumentsController.previewLabel',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -425,6 +455,7 @@ describe('Packer exclusion (#2413)', () => {
       lines: [],
       otherParcelBuyerNoteAcknowledgements: [],
       packerNotes: [],
+      sourceChange: null,
     } as unknown as BenchParcelView;
     const dto = toParcelResponseDto(view);
 
@@ -434,11 +465,67 @@ describe('Packer exclusion (#2413)', () => {
     expect(noteKeys).toEqual(
       [
         'buyerNote',
+        // When OpenLinker last saw the note change: a timestamp, no buyer data (the mock's "13:52").
+        'buyerNoteAt',
         'buyerNoteAcknowledgedAt',
         'buyerNoteAcknowledgedByUserId',
         'hasBuyerNote',
         'otherParcelBuyerNoteAcknowledgements',
       ].sort()
+    );
+  });
+
+  it('discloses only the routing names and flags a packer may see on a parcel (#3958)', () => {
+    // The route tells the label card which of four situations a box is in. It
+    // carries connection NAMES an operator typed and the source's own method
+    // label, both printed on or beside the label anyway, and deliberately no
+    // connection id: a packer has no edit action, so an id would be a handle
+    // to a resource the role cannot read. Widening it is a decision made here.
+    const view = {
+      lines: [],
+      otherParcelBuyerNoteAcknowledgements: [],
+      packerNotes: [],
+      sourceChange: null,
+      route: {
+        processorKind: 'ol_managed_carrier',
+        processorName: 'InPost',
+        fromRule: true,
+        processorAvailable: true,
+        methodLabel: 'InPost Paczkomat',
+      },
+    } as unknown as BenchParcelView;
+    const dto = toParcelResponseDto(view);
+
+    expect(dto.route).not.toBeNull();
+    expect(Object.keys(dto.route ?? {}).sort()).toEqual(
+      ['fromRule', 'methodLabel', 'processorAvailable', 'processorKind', 'processorName'].sort()
+    );
+    expect(Object.keys(dto.route ?? {}).filter((key) => /id$/i.test(key))).toEqual([]);
+  });
+
+  it('discloses only the packing policy a packer may see on a parcel (#4394)', () => {
+    // The company's packing rules: three values and one boolean. Deliberately
+    // no connection id and none of the autoDispatch size, weight or box, which
+    // a packer cannot read via `GET /connections`. Widening it is a decision
+    // made here.
+    const view = {
+      lines: [],
+      otherParcelBuyerNoteAcknowledgements: [],
+      packerNotes: [],
+      sourceChange: null,
+      packingPolicy: {
+        doneCheck: 'printed',
+        afterDone: 'nextMine',
+        shelf: 'hold',
+        labelAtAcceptance: true,
+        connectionId: 'must-not-leak',
+        parcelTemplate: 'must-not-leak',
+      },
+    } as unknown as BenchParcelView;
+    const dto = toParcelResponseDto(view);
+
+    expect(Object.keys(dto.packingPolicy).sort()).toEqual(
+      ['afterDone', 'doneCheck', 'labelAtAcceptance', 'shelf'].sort()
     );
   });
 });

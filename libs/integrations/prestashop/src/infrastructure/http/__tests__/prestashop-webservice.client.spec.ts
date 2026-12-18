@@ -7,6 +7,7 @@
  * @module libs/integrations/prestashop/src/infrastructure/http/__tests__
  */
 import { PrestashopWebserviceClient } from '../prestashop-webservice.client';
+import { isRequestNotSentError } from '@openlinker/shared/http';
 import type {
   PrestashopConnectionConfig,
   PrestashopCredentials,
@@ -16,6 +17,7 @@ import {
   PrestashopResourceNotFoundException,
   PrestashopApiException,
   PrestashopAmbiguousWriteException,
+  PrestashopPermissionDeniedException,
 } from '@openlinker/integrations-prestashop';
 
 // Mock fetch globally
@@ -835,6 +837,69 @@ describe('PrestashopWebserviceClient', () => {
         expect(global.fetch).toHaveBeenCalledTimes(1);
       });
 
+      describe('request-not-sent mark (#4041)', () => {
+        const refused = (): TypeError =>
+          new TypeError('fetch failed', {
+            cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+          });
+        const reset = (): TypeError =>
+          new TypeError('fetch failed', {
+            cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+          });
+
+        it('should mark a createResource refused before send', async () => {
+          (global.fetch as jest.Mock).mockRejectedValue(refused());
+          const error = await client
+            .createResource('customers', { email: 'a@b.com' })
+            .then(() => null)
+            .catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(PrestashopAmbiguousWriteException);
+          expect(isRequestNotSentError(error)).toBe(true);
+        });
+
+        it('should NOT mark a reset, a bare fetch failed or a timeout-style failure', async () => {
+          for (const failure of [reset(), new TypeError('fetch failed')]) {
+            (global.fetch as jest.Mock).mockReset();
+            (global.fetch as jest.Mock).mockRejectedValue(failure);
+            const error = await client
+              .createResource('customers', { email: 'a@b.com' })
+              .then(() => null)
+              .catch((e: unknown) => e);
+            expect(isRequestNotSentError(error)).toBe(false);
+          }
+        });
+
+        it('should mark an updateResource only when every retry was refused', async () => {
+          jest.useRealTimers();
+          const fast = new PrestashopWebserviceClient(baseUrl, credentials, config, {
+            retryConfig: { maxRetries: 2, initialDelayMs: 0, maxDelayMs: 1, backoffMultiplier: 1 },
+          });
+          try {
+            (global.fetch as jest.Mock).mockReset();
+            (global.fetch as jest.Mock).mockRejectedValue(refused());
+            const allRefused = await fast
+              .updateResource('stock_availables', '1', { id: '1' })
+              .then(() => null)
+              .catch((e: unknown) => e);
+            expect(global.fetch).toHaveBeenCalledTimes(3);
+            expect(isRequestNotSentError(allRefused)).toBe(true);
+
+            (global.fetch as jest.Mock).mockReset();
+            (global.fetch as jest.Mock)
+              .mockRejectedValueOnce(reset())
+              .mockRejectedValueOnce(refused())
+              .mockRejectedValueOnce(refused());
+            const mixed = await fast
+              .updateResource('stock_availables', '1', { id: '1' })
+              .then(() => null)
+              .catch((e: unknown) => e);
+            expect(isRequestNotSentError(mixed)).toBe(false);
+          } finally {
+            jest.useFakeTimers();
+          }
+        });
+      });
+
       it('should still retry a 429 on createResource (the shop never processed the request)', async () => {
         const mockResponse = { prestashop: { customer: { id: '1' } } };
         (global.fetch as jest.Mock)
@@ -1207,6 +1272,91 @@ describe('PrestashopWebserviceClient', () => {
       await expect(client.uploadImage(resourcePath, imageBytes, mimeType)).rejects.toThrow(
         PrestashopApiException,
       );
+    });
+  });
+
+  // #4459: a key that works but may not use a resource is not a bad key.
+  describe('permission errors and the webservice root', () => {
+    const respond = (status: number, body: string): void => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: status < 400,
+        status,
+        headers: new Headers(),
+        text: () => Promise.resolve(body),
+      });
+    };
+
+    it('should raise a permission error naming the resource when the body carries code 26', async () => {
+      respond(401, '{"errors":[{"code":26,"message":"No permission for this resource"}]}');
+
+      const error: unknown = await client
+        .listResources('customer_threads')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PrestashopPermissionDeniedException);
+      expect(error).not.toBeInstanceOf(PrestashopAuthenticationException);
+      expect((error as PrestashopPermissionDeniedException).resource).toBe('customer_threads');
+      expect((error as PrestashopPermissionDeniedException).method).toBe('GET');
+      expect((error as Error).message).toContain('Missing permission: customer_threads (customer_threads:GET)');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should read code 26 from an XML error body too', async () => {
+      respond(
+        401,
+        '<prestashop><errors><error><code><![CDATA[26]]></code></error></errors></prestashop>'
+      );
+
+      await expect(client.getResource('orders', '1')).rejects.toThrow(
+        PrestashopPermissionDeniedException
+      );
+    });
+
+    it('should keep raising an authentication error when the body carries a bad-key code', async () => {
+      respond(401, '{"errors":[{"code":20,"message":"Invalid authentication key"}]}');
+
+      await expect(client.listResources('products')).rejects.toThrow(
+        PrestashopAuthenticationException
+      );
+    });
+
+    it('should list each granted resource with its method flags when the root is read', async () => {
+      respond(
+        200,
+        '<?xml version="1.0"?><prestashop><api shopName="S">' +
+          '<products get="true" put="false" post="true" patch="false" delete="false" head="true"/>' +
+          '<orders get="true" put="false" post="false" patch="false" delete="false" head="true">' +
+          '<description>Orders</description></orders>' +
+          '</api></prestashop>'
+      );
+
+      const granted = await client.listPermittedResources();
+
+      expect(granted.products).toEqual({
+        get: true,
+        put: false,
+        post: true,
+        patch: false,
+        delete: false,
+        head: true,
+      });
+      expect(granted.orders?.get).toBe(true);
+      expect(Object.keys(granted)).toEqual(['products', 'orders']);
+      const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://shop.example.com/api/?output_format=XML');
+      expect(new Headers(init.headers).get('Output-Format')).toBe('XML');
+    });
+
+    it('should report no resources when the key is granted nothing', async () => {
+      respond(200, '<prestashop><api shopName="S"></api></prestashop>');
+
+      await expect(client.listPermittedResources()).resolves.toEqual({});
+    });
+
+    it('should fail when the root does not answer as a PrestaShop webservice', async () => {
+      respond(200, '<html><body>Shop</body></html>');
+
+      await expect(client.listPermittedResources()).rejects.toThrow(PrestashopApiException);
     });
   });
 });

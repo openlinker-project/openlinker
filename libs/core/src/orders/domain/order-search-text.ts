@@ -116,6 +116,8 @@ function readItemSkus(value: unknown): string[] {
   return skus;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Build the raw (pre-normalization) search corpus for one order snapshot.
  * Exported separately from {@link deriveOrderSearchText} so a caller matching
@@ -131,6 +133,11 @@ export function buildOrderSearchCorpus(
 
   if (typeof snapshot.orderNumber === 'string' && snapshot.orderNumber.length > 0) {
     parts.push(snapshot.orderNumber);
+    // A UUID order number (Allegro's checkout-form id) is often typed or pasted
+    // without its dashes; indexing both forms keeps the query a plain LIKE.
+    if (UUID_PATTERN.test(snapshot.orderNumber)) {
+      parts.push(snapshot.orderNumber.replace(/-/g, ''));
+    }
   }
   // Buyer email and names are personal data: indexed only when the install
   // stores it — see the module doc for why the snapshot cannot decide this.

@@ -1,0 +1,216 @@
+/* button: moved verbatim from the app stylesheet, original order kept. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-4);
+  height: var(--control-h);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-normal);
+  cursor: pointer;
+  text-decoration: none;
+  user-select: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.button:hover {
+  background: var(--button-primary-bg-hover);
+  border-color: var(--button-primary-bg-hover);
+  color: var(--text-on-primary);
+}
+.button:active {
+  background: var(--accent-primary-active);
+  border-color: var(--accent-primary-active);
+}
+@media (prefers-reduced-motion: no-preference) {
+.button { transition-property: background, border-color, color, box-shadow, scale; }
+}
+@media (prefers-reduced-motion: no-preference) {
+.button:active:not(:disabled) { scale: 0.98; }
+}
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.button--secondary {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+}
+.button--secondary:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.button--secondary:active {
+  background: var(--bg-surface-hover);
+}
+.button--danger {
+  border-color: color-mix(in oklab, var(--status-error) 80%, black);
+  background: var(--status-error);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+}
+.button--danger:hover {
+  background: color-mix(in oklab, var(--status-error) 90%, black);
+  border-color: color-mix(in oklab, var(--status-error) 70%, black);
+  color: #ffffff;
+}
+.button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+.button--ghost:hover {
+  background: var(--bg-surface-muted);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+.button__spinner {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: var(--space-2);
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-pill);
+  opacity: 0.85;
+  animation: button-spinner-rotate var(--duration-slow) linear infinite;
+  vertical-align: -0.125em;
+}
+@media (prefers-reduced-motion: reduce) {
+.button__spinner {
+    animation: none;
+    /* Half-ring still reads as "not a solid dot" without motion. */
+    border-top-color: currentColor;
+    opacity: 0.4;
+  }
+}
+.button--xs {
+  height: var(--control-h-xs);
+  padding: 0 var(--space-2);
+  font-size: 0.6875rem;
+  border-radius: var(--radius-control);
+  gap: var(--space-1);
+}
+.button--sm {
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  font-size: 0.75rem;
+}
+.button--md {
+  /* default — matches base .button */
+}
+.button--lg {
+  height: var(--control-h-lg);
+  padding: 0 var(--space-5);
+  font-size: 0.875rem;
+}
+.button--icon {
+  padding: 0;
+  width: 2rem;
+}
+.button--icon.button--xs { width: 1.5rem; }
+.button--icon.button--sm { width: 1.75rem; }
+.button--icon.button--lg { width: 2.375rem; }
+.button--bare.button--bare {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.button--bare.button--bare-sm { width: 1.125rem; height: 1.125rem; }
+.button--bare.button--bare:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.button--bare.button--bare:active { background: var(--bg-surface-hover); }
+.button--bare.button--bare:focus-visible { box-shadow: var(--shadow-focus); }
+.button--bare.button--bare:disabled { cursor: not-allowed; opacity: 0.5; background: transparent; }
+@media (hover: none) and (pointer: coarse) {
+.button--bare.button--bare { min-width: 0; min-height: 0; }
+}
+@media (hover: none) and (pointer: coarse) {
+.button--bare.button--bare::after { content: ''; position: absolute; inset: -14px; }
+}
+.button__shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.125rem;
+  padding: 1px 5px;
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: var(--tracking-wide);
+  border-radius: var(--radius-inner);
+  background: rgb(255 255 255 / 0.20);
+  color: inherit;
+  opacity: 0.85;
+}
+.button--secondary .button__shortcut,
+.button--ghost .button__shortcut {
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+}
+@media (hover: none) and (pointer: coarse) {
+.button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.button__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+.button:active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+.button:active:not(:disabled) { transform: none; }
+}

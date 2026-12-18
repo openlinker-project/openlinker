@@ -13,6 +13,8 @@
  *
  * @module apps/web/src/features/sales-documents/api
  */
+import type { PaymentMethod } from '../../orders';
+import type { SalesDocumentRoutingTrace } from './sales-document-channel.types';
 import type { ConcreteDocumentKind, SalesDocumentKind } from './sales-documents.types';
 
 /** The `★ Rest of world` pseudo-country literal (mirrors `SALES_DOCUMENT_REST_OF_WORLD_COUNTRY`). */
@@ -22,6 +24,10 @@ export const SALES_DOCUMENT_CONDITION_FIELD_VALUES = [
   'buyerHasTaxId',
   'orderCountry',
   'orderTotalGross',
+  'sourceConnection',
+  'paymentMethod',
+  'buyerWantsInvoice',
+  'orderCurrency',
 ] as const;
 export type SalesDocumentConditionField = (typeof SALES_DOCUMENT_CONDITION_FIELD_VALUES)[number];
 
@@ -32,9 +38,11 @@ export type SalesDocumentThresholdComparisonOp =
 /** Mirrors the backend's `SalesDocumentConditionDto` wire shape. */
 export interface SalesDocumentConditionInput {
   field: SalesDocumentConditionField;
-  op: 'eq' | SalesDocumentThresholdComparisonOp;
+  op: 'eq' | SalesDocumentThresholdComparisonOp | 'in' | 'notIn';
   boolValue?: boolean;
   stringValue?: string;
+  /** The set on a `sourceConnection` / `paymentMethod` condition (#4437). */
+  values?: string[];
   /**
    * Decimal string (`'450.00'`) on an `orderTotalGross` condition (#3189).
    * Never a number: it round-trips through jsonb and is shown back verbatim.
@@ -66,20 +74,33 @@ export interface CreateSalesDocumentRuleInput {
   effectiveFrom: string;
   effectiveTo?: string | null;
   provenance?: string | null;
+  /** `draft` never routes; absent keeps the server default (active) (#4488). */
+  status?: 'draft' | 'active';
 }
+
+/**
+ * A country's last row (#4507): what an order no rule takes gets. `document` routes to the kind and
+ * connection, `inherit` falls through to Rest of world, `hold` holds the order on purpose. Rest of
+ * world cannot inherit.
+ */
+export const SALES_DOCUMENT_COUNTRY_DEFAULT_MODE_VALUES = ['document', 'inherit', 'hold'] as const;
+export type SalesDocumentCountryDefaultMode = (typeof SALES_DOCUMENT_COUNTRY_DEFAULT_MODE_VALUES)[number];
 
 export interface SalesDocumentCountryDefault {
   id: string;
   country: string;
-  /** A country default always names ONE concrete kind - never `'both'`. */
-  documentKind: ConcreteDocumentKind;
-  connectionId: string;
+  mode: SalesDocumentCountryDefaultMode;
+  /** Set when `mode === 'document'`; one concrete kind, never `'both'`. */
+  documentKind: ConcreteDocumentKind | null;
+  connectionId: string | null;
 }
 
+/** PUT body; a missing `mode` is `document`, which needs a kind and a connection. */
 export interface UpsertSalesDocumentCountryDefaultInput {
   country: string;
-  documentKind: ConcreteDocumentKind;
-  connectionId: string;
+  mode?: SalesDocumentCountryDefaultMode;
+  documentKind?: ConcreteDocumentKind;
+  connectionId?: string;
 }
 
 export interface SalesDocumentThreshold {
@@ -172,6 +193,12 @@ export interface SalesDocumentDryRunSampleOrderInput {
   currency: string;
   taxTreatment?: 'inclusive' | 'exclusive';
   buyerHasTaxId?: boolean;
+  /** The order's source; absent is unknown (#4437). */
+  sourceConnectionId?: string;
+  /** Absent is unknown (#4437). */
+  paymentMethod?: Exclude<PaymentMethod, 'unknown'>;
+  /** Absent is unknown, never a defaulted `false` (#4437). */
+  buyerWantsInvoice?: boolean;
 }
 
 /**
@@ -208,4 +235,9 @@ export interface SalesDocumentDryRunResult {
   reason?: string;
   /** Set when `kind === 'route'` - see the field-level rationale above. */
   decidedBy?: 'candidate' | 'saved-rule' | 'country-default';
+  /** How the ladder reached the decision, condition by condition (#4437). */
+  trace?: SalesDocumentRoutingTrace;
 }
+
+/** The id a dry run gives the candidate rule inside its trace (core `SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID`). */
+export const SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID = '__dry-run-candidate__';

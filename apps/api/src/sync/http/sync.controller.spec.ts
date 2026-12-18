@@ -52,6 +52,7 @@ describe('SyncController', () => {
     findAndLockDueJobs: jest.fn(),
     findAndLockDueJobsForLane: jest.fn(),
     findById: jest.fn(),
+    claimQueuedPeers: jest.fn(),
     findByIdempotencyKey: jest.fn(),
     findMany: jest.fn(),
     markSucceeded: jest.fn(),
@@ -59,15 +60,21 @@ describe('SyncController', () => {
     markDead: jest.fn(),
     requeueStuckJobs: jest.fn(),
     pruneTerminalJobs: jest.fn(),
+    deleteQueuedByConnectionAndJobTypes: jest.fn(),
     requeueDeadJob: jest.fn(),
     requeueDeadByIdempotencyKey: jest.fn(),
     findRecentByConnectionId: jest.fn(),
+    findConnectionHistory: jest.fn(),
+    findLatestSuccessAtByJobType: jest.fn(),
     findGroupedByStatus: jest.fn(),
     requeueDeadJobsInGroup: jest.fn(),
     heartbeat: jest.fn(),
     requeueWithoutPenalty: jest.fn(),
     findLastSucceededByConnectionAndJobType: jest.fn(),
-    getConnectionBacklogStats: jest.fn(),
+    findActiveByPayloadValue: jest.fn(),
+    findLatestByConnectionsAndJobTypes: jest.fn(),
+    getOrderImportStats: jest.fn(),
+      getConnectionBacklogStats: jest.fn(),
   };
 
   const mockRetryService = {
@@ -245,6 +252,19 @@ describe('SyncController', () => {
 
       await expect(controller.getJob('missing-id')).rejects.toThrow(NotFoundException);
     });
+
+    it('should name the missing job by code and id (#3865)', async () => {
+      syncJobRepository.findById.mockResolvedValue(null);
+
+      const error = await controller.getJob('missing-id').catch((caught: unknown) => caught);
+
+      expect((error as NotFoundException).getResponse()).toEqual({
+        statusCode: 404,
+        code: 'SYNC_JOB_NOT_FOUND',
+        message: 'Sync job not found: missing-id',
+        params: { jobId: 'missing-id' },
+      });
+    });
   });
 
   describe('lookupJobForWebhookEvent', () => {
@@ -279,6 +299,43 @@ describe('SyncController', () => {
 
       await expect(
         controller.lookupJobForWebhookEvent('prestashop', 'conn-1', 'evt_unknown'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should look the job up by the raw key when idempotencyKey is passed alone', async () => {
+      syncJobRepository.findByIdempotencyKey.mockResolvedValue(makeSyncJob({ id: 'job-2' }));
+
+      const result = await controller.lookupJobForWebhookEvent(
+        undefined,
+        undefined,
+        undefined,
+        'manual:conn-1:master.product.syncAll:intent-1',
+      );
+
+      expect(syncJobRepository.findByIdempotencyKey).toHaveBeenCalledWith(
+        'manual:conn-1:master.product.syncAll:intent-1',
+      );
+      expect(result.id).toBe('job-2');
+    });
+
+    it('should throw BadRequestException when idempotencyKey is blank or mixed with the webhook form', async () => {
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, undefined, undefined, '  '),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.lookupJobForWebhookEvent('prestashop', 'conn-1', 'evt_42', 'manual:k'),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, 'conn-1', undefined, 'manual:k'),
+      ).rejects.toThrow(BadRequestException);
+      expect(syncJobRepository.findByIdempotencyKey).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when no job carries the idempotencyKey yet', async () => {
+      syncJobRepository.findByIdempotencyKey.mockResolvedValue(null);
+
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, undefined, undefined, 'manual:k'),
       ).rejects.toThrow(NotFoundException);
     });
   });

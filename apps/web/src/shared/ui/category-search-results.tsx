@@ -27,8 +27,8 @@
  * @module apps/web/src/shared/ui
  */
 import { forwardRef } from 'react';
-import { Button } from './button';
-import { LoadingState, ErrorState, EmptyState } from './feedback-state';
+import { describeApiError } from '../api/describe-api-error';
+import { Button, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 import { usePlural } from '../i18n/use-plural';
@@ -127,7 +127,7 @@ export const CategorySearchResults = forwardRef<HTMLUListElement, CategorySearch
       return (
         <ErrorState
           title={copy.errorTitle}
-          message={error.message}
+          message={describeApiError(error, 'ui')}
           action={<Button onClick={onRetry}>{common.retry}</Button>}
         />
       );

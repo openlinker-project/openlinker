@@ -1,4 +1,4 @@
-import { Select } from '@openlinker/web';
+import { Select } from '@openlinker/ui';
 
 /**
  * Ported from the "Form controls" group at /dev/ui

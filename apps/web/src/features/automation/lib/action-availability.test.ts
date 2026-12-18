@@ -4,7 +4,7 @@
  * @module apps/web/src/features/automation/lib
  */
 import { describe, expect, it } from 'vitest';
-import { describeAvailability, readRuleAvailability } from './action-availability';
+import { describeAvailability, findFirstStoppingStep, readRuleAvailability } from './action-availability';
 import { AUTOMATION_ACTION_AVAILABILITY_VALUES } from '../api/automation.types';
 
 describe('describeAvailability', () => {
@@ -80,5 +80,34 @@ describe('readRuleAvailability', () => {
 
   it('should report an empty step list as able to act', () => {
     expect(readRuleAvailability([]).cannotAct).toBe(false);
+  });
+});
+
+describe('findFirstStoppingStep', () => {
+  const vocabulary = {
+    actions: [
+      { action: 'send-email', availability: 'available', reason: null, irreversible: false },
+      { action: 'relay-status-to-source', availability: 'partial', reason: 'x', irreversible: false },
+      { action: 'dispatch-shipment', availability: 'unavailable', reason: 'n', irreversible: true },
+    ],
+  } as never;
+
+  it('should return -1 when every step can run, partial included', () => {
+    expect(
+      findFirstStoppingStep([{ action: 'send-email' }, { action: 'relay-status-to-source' }], vocabulary),
+    ).toBe(-1);
+  });
+
+  it('should return the index of the first step that cannot run, not any step', () => {
+    expect(
+      findFirstStoppingStep(
+        [{ action: 'send-email' }, { action: 'dispatch-shipment' }, { action: 'send-email' }],
+        vocabulary,
+      ),
+    ).toBe(1);
+  });
+
+  it('should treat an action this build does not know as stopping', () => {
+    expect(findFirstStoppingStep([{ action: 'teleport' }], vocabulary)).toBe(0);
   });
 });

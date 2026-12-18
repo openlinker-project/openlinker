@@ -51,12 +51,16 @@ export * from './domain/types/sales-document-condition.types';
 export * from './domain/types/sales-document-order-facts.types';
 export * from './domain/types/sales-document-rule-write.types';
 export * from './domain/types/sales-document-dry-run.types';
+export * from './domain/types/sales-document-routing-trace.types';
 export * from './domain/types/sales-document-country-summary.types';
 export * from './domain/types/sales-document-market-discovery.types';
 export * from './domain/types/sales-document-view.types';
+export * from './domain/types/batch-schedule.types';
+export * from './domain/types/document-attempt.types';
 export * from './domain/ports/capabilities/self-routing-document-kind.capability';
 export * from './domain/domain-services/resolve-sales-document-routing';
 export * from './domain/domain-services/evaluate-sales-document-rules';
+export * from './domain/domain-services/assert-sales-document-country-default';
 export * from './domain/domain-services/choose-sales-document-decision';
 export * from './domain/domain-services/detect-sales-document-rule-overlap';
 export * from './domain/domain-services/expand-sales-document-routing-candidates';
@@ -65,8 +69,10 @@ export { SalesDocumentCountryDefault } from './domain/entities/sales-document-co
 export { SalesDocumentThreshold } from './domain/entities/sales-document-threshold.entity';
 export { SalesDocumentCountryAcknowledgment } from './domain/entities/sales-document-country-acknowledgment.entity';
 export { SalesDocumentRuleConflictException } from './domain/exceptions/sales-document-rule-conflict.exception';
+export { SalesDocumentRuleOverlapException } from './domain/exceptions/sales-document-rule-overlap.exception';
 export { SalesDocumentThresholdNotFoundException } from './domain/exceptions/sales-document-threshold-not-found.exception';
 export { SalesDocumentInvalidConditionException } from './domain/exceptions/sales-document-invalid-condition.exception';
+export * from './domain/exceptions/sales-document-invalid-country-default.exception';
 export { SalesDocumentCountryAlreadyConfiguredException } from './domain/exceptions/sales-document-country-already-configured.exception';
 export {
   SalesDocumentRuleNotFoundException,
@@ -103,6 +109,14 @@ export * from './domain/types/gross-price-eligibility.types';
 // rate suffix a receipt name carries (#3905, ADR-082). Import-free, here for the
 // same reason the shipping split is.
 export * from './domain/types/delivery-line.types';
+export * from './domain/types/gift-lines.types';
+export * from './domain/exceptions/invalid-gift-document-form.error';
+export type {
+  GiftDocumentFormSetting,
+  ISalesDocumentSettingsService,
+} from './application/interfaces/sales-document-settings.service.interface';
+export * from './domain/types/bundle-document-lines.types';
+export * from './domain/ports/capabilities/zero-value-line.capability';
 
 // #3550 - manual "send this document to the buyer": the shared vocabulary, the
 // timeline record and the service that writes and reads it.

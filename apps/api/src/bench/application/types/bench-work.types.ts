@@ -68,7 +68,15 @@ export interface BenchWorkItemView {
   readonly imageUrl: string | null;
 }
 
+import type { BenchChannelView } from './bench-channel.types';
+
 export interface BenchWorkView {
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  readonly channel: BenchChannelView | null;
+  /** Who the parcel is assigned to (#4373). Filled for staff (admin/operator) only; `null` for a packer. */
+  readonly assignedToUserId: string | null;
+  /** The order is a present (#4368): a gift chip and a priceless slip. Not `giftUnits`. */
+  readonly isGiftOrder: boolean;
   readonly workId: string;
   /** The optimistic token. Required on any action; a stale one answers 409. */
   readonly version: number;
@@ -117,6 +125,8 @@ export interface BenchWorkView {
    * like a product.
    */
   readonly items: readonly BenchWorkItemView[];
+  /** Units of this parcel that are gifts (#3935). A count only. */
+  readonly giftUnits: number;
   readonly state: BenchWorkState;
   /** Why the parcel is held, when it is. `null` on every other state. */
   readonly holdReason: HoldReason | null;
@@ -195,7 +205,7 @@ export type BenchRoutingReadiness =
        * not an inventory location — see `BenchWorkService`.
        */
       readonly ready: false;
-      readonly reason: 'no-packing-connection';
+      readonly reason: 'no-packing-connection' | 'no-oms-connection' | 'routing-off';
     };
 
 /** The whole answer to "what is at this bench". */
@@ -238,6 +248,8 @@ export interface BenchPackedTodayRowView {
   readonly parcelTotal: number;
   readonly closedAt: string;
   readonly packedByUserId: string | null;
+  /** The calling user packed it (#4372), so the packer log filters without user ids. */
+  readonly mine: boolean;
 }
 
 export interface BenchPackedTodayListView {
@@ -262,4 +274,6 @@ export interface BenchMetricsView {
   readonly packedToday: number;
   readonly packedYesterday: number;
   readonly toPackAllBenches: number;
+  /** Parcels the calling user packed today (#4372); `0` when no caller is known. */
+  readonly packedTodayByViewer: number;
 }

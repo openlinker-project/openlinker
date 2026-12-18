@@ -89,32 +89,39 @@ describe('InsightsPage', () => {
   it('shows real connection count from API', async () => {
     const apiClient = createMockApiClient({
       connections: {
-        list: vi
-          .fn()
-          .mockResolvedValue([
-            makeConnection({
-              id: 'c1',
-              name: 'Store A',
-              status: 'active',
-              platformType: 'prestashop',
-            }),
-            makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
-          ]),
+        list: vi.fn().mockResolvedValue([
+          makeConnection({
+            id: 'c1',
+            name: 'Store A',
+            status: 'active',
+            platformType: 'prestashop',
+          }),
+          makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
+        ]),
       },
     });
-    renderWithProviders(<InsightsPage />, { apiClient });
+    const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
     expect(await screen.findByText('1 / 2')).toBeInTheDocument();
-    expect(screen.getByText('Store A')).toBeInTheDocument();
-    expect(screen.getByText('Store B')).toBeInTheDocument();
+    // The name cell is the ConnectionChip itself, which leads with the
+    // connection name (the platform slides out on hover).
+    const cellText = [...container.querySelectorAll('.conn-health__name')].map(
+      (n) => n.textContent ?? ''
+    );
+    expect(cellText.some((t) => t.includes('Store A'))).toBe(true);
+    expect(cellText.some((t) => t.includes('Store B'))).toBe(true);
   });
 
   it('shows system health services from API', async () => {
-    const { container } = renderWithProviders(<InsightsPage />);
+    renderWithProviders(<InsightsPage />);
 
-    expect(await within(container).findByText('PostgreSQL')).toBeInTheDocument();
-    expect(within(container).getByText('Redis')).toBeInTheDocument();
-    expect(within(container).getByText('PrestaShop')).toBeInTheDocument();
+    // PrestaShop is a connected system, not a core service of OpenLinker itself.
+    const core = await screen.findByRole('region', { name: 'Core services' });
+    expect(within(core).getByText('PostgreSQL')).toBeInTheDocument();
+    expect(within(core).getByText('Redis')).toBeInTheDocument();
+    expect(within(core).queryByText('PrestaShop')).not.toBeInTheDocument();
+    const connected = await screen.findByRole('region', { name: 'Connected systems' });
+    expect(within(connected).getAllByText('PrestaShop').length).toBeGreaterThan(0);
   });
 
   it('lists an infra-bearing connection (e.g. WooCommerce) in the Infrastructure panel (#1619)', async () => {
@@ -142,14 +149,21 @@ describe('InsightsPage', () => {
     });
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
-    expect(
-      await within(container).findByText('WooCommerce — My WooCommerce Shop')
-    ).toBeInTheDocument();
+    // The connected system is the ConnectionChip: it leads with the
+    // connection's own name and the platform slides out beside it.
+    await waitFor(() => {
+      expect(container.querySelector('.sys-health .connection-chip')).not.toBeNull();
+    });
+    const chipText = [...container.querySelectorAll('.sys-health .connection-chip')].map(
+      (n) => n.textContent ?? ''
+    );
+    expect(chipText.some((t) => t.includes('My WooCommerce Shop'))).toBe(true);
     // Fixed core services still render alongside the connection row.
-    expect(within(container).getByText('PostgreSQL')).toBeInTheDocument();
-    expect(within(container).getByText('Redis')).toBeInTheDocument();
-    expect(within(container).getByText('PrestaShop')).toBeInTheDocument();
-    expect(within(container).getByText('Worker')).toBeInTheDocument();
+    const core = screen.getByRole('region', { name: 'Core services' });
+    expect(within(core).getByText('PostgreSQL')).toBeInTheDocument();
+    expect(within(core).getByText('Redis')).toBeInTheDocument();
+    expect(within(core).queryByText('PrestaShop')).not.toBeInTheDocument();
+    expect(within(core).getByText('Worker')).toBeInTheDocument();
   });
 
   it('surfaces an unhealthy infra-bearing connection with its message', async () => {
@@ -178,10 +192,14 @@ describe('InsightsPage', () => {
     });
     renderWithProviders(<InsightsPage />, { apiClient });
 
-    expect(await screen.findByText('Unauthorized (401)')).toBeInTheDocument();
+    const message = await screen.findByText('Unauthorized (401)');
+    // The message sits under the name in the failing row, not beside a badge (#4016).
+    expect(message).toHaveClass('sys-health__message');
+    expect(message.closest('.sys-health__row')).toHaveClass('sys-health__row--error');
+    expect(screen.getByTestId('system-health-summary')).toHaveTextContent('1 of 5 checks failing.');
   });
 
-  it('reflects the real node set (not a fixed string) in the System health KPI description', async () => {
+  it('lists the core services under System health and the tested shops under Connected systems (#4526)', async () => {
     const apiClient = createMockApiClient({
       health: {
         getDevStackHealth: vi.fn().mockResolvedValue({
@@ -207,12 +225,12 @@ describe('InsightsPage', () => {
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
     await waitFor(() => {
-      const card = findCardByLabel(container, 'System health');
-      expect(
-        within(card).getByText(
-          'Postgres · Redis · PrestaShop · Worker · WooCommerce (My WooCommerce Shop)'
-        )
-      ).toBeInTheDocument();
+      const core = findCardByLabel(container, 'System health');
+      expect(within(core).getByText('PostgreSQL, Redis, Worker')).toBeInTheDocument();
+      const connected = findCardByLabel(container, 'Connected systems');
+      expect(within(connected).getByText('2 / 2')).toBeInTheDocument();
+      expect(within(connected).getByText(/My WooCommerce Shop/)).toBeInTheDocument();
+      expect(within(connected).getByText(/PrestaShop/)).toBeInTheDocument();
     });
   });
 
@@ -317,7 +335,8 @@ describe('InsightsPage', () => {
       expect(failedCard).toHaveClass('kpi-card');
     });
     const failedCard = findCardByLabel(container, 'Failed jobs');
-    expect(failedCard.tagName).toBe('DIV');
+    // #4526: every card goes somewhere; with no failures it opens the job list.
+    expect(failedCard).toHaveAttribute('href', '/jobs-logs');
     expect(failedCard).not.toHaveClass('kpi-card--error');
     expect(failedCard).not.toHaveClass('kpi-card--success');
   });
@@ -325,17 +344,15 @@ describe('InsightsPage', () => {
   it('tints the Integration health card warning when a connection is in error', async () => {
     const apiClient = createMockApiClient({
       connections: {
-        list: vi
-          .fn()
-          .mockResolvedValue([
-            makeConnection({
-              id: 'c1',
-              name: 'Store A',
-              status: 'active',
-              platformType: 'prestashop',
-            }),
-            makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
-          ]),
+        list: vi.fn().mockResolvedValue([
+          makeConnection({
+            id: 'c1',
+            name: 'Store A',
+            status: 'active',
+            platformType: 'prestashop',
+          }),
+          makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
+        ]),
       },
     });
 
@@ -381,7 +398,7 @@ describe('InsightsPage', () => {
       renderWithProviders(<InsightsPage />, { apiClient });
 
       await waitFor(() => {
-        expect(listGrouped).toHaveBeenCalledWith({ status: 'dead' });
+        expect(listGrouped).toHaveBeenCalledWith({ status: 'dead', limit: 100 });
       });
     });
 
@@ -457,7 +474,7 @@ describe('InsightsPage', () => {
 
       await screen.findByText('some › failing › job');
       const retryButton = await screen.findByRole('button', {
-        name: /Retry — some › failing › job on Main PrestaShop Store/,
+        name: /Retry - some › failing › job on Main PrestaShop Store/,
       });
       fireEvent.click(retryButton);
 
@@ -492,7 +509,7 @@ describe('InsightsPage', () => {
       renderWithProviders(<InsightsPage />, { apiClient });
 
       const retryButton = await screen.findByRole('button', {
-        name: /Retry — bulk › failing › job on Main PrestaShop Store/,
+        name: /Retry - bulk › failing › job on Main PrestaShop Store/,
       });
       fireEvent.click(retryButton);
 
@@ -522,7 +539,7 @@ describe('InsightsPage', () => {
       renderWithProviders(<InsightsPage />, { apiClient });
 
       const retryButton = await screen.findByRole('button', {
-        name: /Retry — partial › retry › job on Main PrestaShop Store/,
+        name: /Retry - partial › retry › job on Main PrestaShop Store/,
       });
       fireEvent.click(retryButton);
 
@@ -554,7 +571,7 @@ describe('InsightsPage', () => {
       renderWithProviders(<InsightsPage />, { apiClient });
 
       const retryButton = await screen.findByRole('button', {
-        name: /Retry — racy › job on Main PrestaShop Store/,
+        name: /Retry - racy › job on Main PrestaShop Store/,
       });
       fireEvent.click(retryButton);
 
@@ -600,8 +617,8 @@ describe('InsightsPage', () => {
       const integrationCard = findCardByLabel(container, 'Integration health');
       expect(integrationCard).toHaveClass('kpi-card--warning');
       expect(screen.getByText('1 connection with failing jobs')).toBeInTheDocument();
-      // The roll-up attaches a "N failing jobs" link next to the connection name.
-      const failingJobsLink = screen.getByRole('link', { name: /2 failing jobs/ });
+      // The Failed jobs column links the count to the filtered jobs list (#4016).
+      const failingJobsLink = screen.getByRole('link', { name: /2 failed jobs on Shop B/ });
       expect(failingJobsLink).toHaveAttribute(
         'href',
         '/jobs-logs?status=dead&connectionId=conn_failing'

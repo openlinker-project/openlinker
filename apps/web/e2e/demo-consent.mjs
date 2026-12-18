@@ -285,12 +285,14 @@ const browser = await chromium.launch();
   await context.close();
 }
 
-// ── 5. The demo banner no longer carries an analytics opt-out ────────────────
+// ── 5. The demo notice no longer carries an analytics opt-out ────────────────
+// The notice is a top-bar pill since #4526; its sentence lives in the popover.
 {
   const context = await makeContext(browser, { demoMode: true, analyticsConsent: true });
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto(`${BASE}/`);
+  await page.getByRole('button', { name: 'Demo: view only' }).click();
   await page.getByRole('note', { name: 'Demo mode notice' }).waitFor();
 
   check(

@@ -32,6 +32,14 @@ export const DPD_STATUS_OK = 'OK';
 export const DPD_SERVICE_CODE_COD = 'COD';
 /** Ship-to-point service for a DPD Pickup (parcel-shop / PUDO) delivery (#963). */
 export const DPD_SERVICE_CODE_DPD_PICKUP = 'DPD_PICKUP';
+/**
+ * Declared value (insurance). Same AMOUNT/CURRENCY attributes as COD; verified
+ * on the DPD demo 2026-12-08 ("Declared value needs AMOUNT attribute",
+ * "Minimum declared value value for PLN currency is 0.01").
+ */
+export const DPD_SERVICE_CODE_DECLARED_VALUE = 'DECLARED_VALUE';
+/** Declared-value currencies verified against DPD; others are refused rather than guessed. */
+export const DpdDeclaredValueCurrencyValues = ['PLN'] as const;
 
 /** COD/declared-value attribute keys (generic `code`/`value` attribute bag). */
 export const DPD_COD_ATTRIBUTE = {

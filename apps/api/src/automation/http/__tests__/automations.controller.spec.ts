@@ -18,6 +18,7 @@ import {
 import type { AuthenticatedUser } from '../../../auth/auth.types';
 import type { IAutomationDryRunService } from '../../application/automation-dry-run.tokens';
 import type { IAutomationRetryService } from '../../application/automation-retry.service.interface';
+import type { AutomationRunReferenceService } from '../../application/automation-run-reference.service';
 import { AutomationsController } from '../automations.controller';
 import type { WriteAutomationRuleDto } from '../dto/automation-rule.dto';
 
@@ -75,6 +76,7 @@ describe('AutomationsController', () => {
   let dryRun: jest.Mocked<IAutomationDryRunService>;
   let controller: AutomationsController;
   let retryService: jest.Mocked<IAutomationRetryService>;
+  let references: jest.Mocked<AutomationRunReferenceService>;
 
   beforeEach(() => {
     rules = {
@@ -82,6 +84,7 @@ describe('AutomationsController', () => {
       updateRule: jest.fn().mockResolvedValue(rule()),
       getRule: jest.fn().mockResolvedValue(rule()),
       listRulesByTrigger: jest.fn().mockResolvedValue([rule()]),
+      listRules: jest.fn().mockResolvedValue([rule()]),
       countRulesByTrigger: jest.fn().mockResolvedValue(new Map([['order.packed', 3]])),
       deleteRule: jest.fn(),
       validateRule: jest.fn(),
@@ -99,12 +102,17 @@ describe('AutomationsController', () => {
         .fn()
         .mockResolvedValue({ runs: [], limit: 50, hasMore: false, recordingAvailable: true }),
       getRunById: jest.fn().mockResolvedValue(null),
+      getLatestRunsByRule: jest.fn().mockResolvedValue(new Map()),
       countAttention: jest.fn().mockResolvedValue(0),
       dismiss: jest.fn().mockResolvedValue(null),
     };
     dryRun = { evaluate: jest.fn() } as unknown as jest.Mocked<IAutomationDryRunService>;
     retryService = { retry: jest.fn() } as unknown as jest.Mocked<IAutomationRetryService>;
-    controller = new AutomationsController(rules, runs, dryRun, retryService);
+    references = {
+      resolveReferences: jest.fn().mockResolvedValue(new Map()),
+      findSubjectIdsByReference: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<AutomationRunReferenceService>;
+    controller = new AutomationsController(rules, runs, dryRun, retryService, references);
   });
 
   describe('listRules', () => {
@@ -116,6 +124,24 @@ describe('AutomationsController', () => {
       const listed = await controller.listRules('order.packed');
       expect(rules.listRulesByTrigger).toHaveBeenCalledWith('order.packed');
       expect(listed).toHaveLength(1);
+    });
+
+    it('should list every rule when no trigger is given', async () => {
+      const listed = await controller.listRules();
+      expect(rules.listRules).toHaveBeenCalledTimes(1);
+      expect(rules.listRulesByTrigger).not.toHaveBeenCalled();
+      expect(listed).toHaveLength(1);
+    });
+
+    it('should attach the last run from one grouped read, or null when the rule has none', async () => {
+      const a = rule();
+      runs.getLatestRunsByRule.mockResolvedValue(
+        new Map([[a.id, { outcome: 'failed', firedAt: new Date('2026-09-02T10:00:00Z') }]]),
+      );
+      rules.listRules.mockResolvedValue([a, rule()]);
+      const listed = await controller.listRules();
+      expect(runs.getLatestRunsByRule).toHaveBeenCalledTimes(1);
+      expect(listed[0].lastRun).toEqual({ outcome: 'failed', firedAt: '2026-09-02T10:00:00.000Z' });
     });
   });
 
@@ -253,6 +279,7 @@ describe('AutomationsController — run reads (#2385)', () => {
   let dryRun: jest.Mocked<IAutomationDryRunService>;
   let controller: AutomationsController;
   let retryService: jest.Mocked<IAutomationRetryService>;
+  let references: jest.Mocked<AutomationRunReferenceService>;
 
   beforeEach(() => {
     rules = {} as unknown as jest.Mocked<IAutomationRulesService>;
@@ -266,12 +293,17 @@ describe('AutomationsController — run reads (#2385)', () => {
         .fn()
         .mockResolvedValue({ runs: [], limit: 50, hasMore: false, recordingAvailable: true }),
       getRunById: jest.fn().mockResolvedValue(null),
+      getLatestRunsByRule: jest.fn().mockResolvedValue(new Map()),
       countAttention: jest.fn().mockResolvedValue(0),
       dismiss: jest.fn().mockResolvedValue(null),
     };
     dryRun = { evaluate: jest.fn() } as unknown as jest.Mocked<IAutomationDryRunService>;
     retryService = { retry: jest.fn() } as unknown as jest.Mocked<IAutomationRetryService>;
-    controller = new AutomationsController(rules, runs, dryRun, retryService);
+    references = {
+      resolveReferences: jest.fn().mockResolvedValue(new Map()),
+      findSubjectIdsByReference: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<AutomationRunReferenceService>;
+    controller = new AutomationsController(rules, runs, dryRun, retryService, references);
   });
 
   /** Positional call with every filter defaulted, so a test names only what it varies. */
@@ -319,6 +351,35 @@ describe('AutomationsController — run reads (#2385)', () => {
       offset,
     );
   }
+
+  describe('the exact-number reference (#4416)', () => {
+    function feedByReference(reference: string): Promise<unknown> {
+      return controller.listRunFeed(
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+        undefined, undefined, undefined,
+        reference,
+      );
+    }
+
+    it('should narrow to the resolved subject ids', async () => {
+      references.findSubjectIdsByReference.mockResolvedValue(['ol_order_1', 'ol_return_2']);
+      await feedByReference(' 1234 ');
+      expect(references.findSubjectIdsByReference).toHaveBeenCalledWith('1234');
+      expect(lastFilters().subjectIds).toEqual(['ol_order_1', 'ol_return_2']);
+    });
+
+    it('should pass an EMPTY id list when nothing matched, never drop the filter', async () => {
+      references.findSubjectIdsByReference.mockResolvedValue([]);
+      await feedByReference('999');
+      expect(lastFilters().subjectIds).toEqual([]);
+    });
+
+    it('should not search at all for a blank reference', async () => {
+      await feedByReference('   ');
+      expect(references.findSubjectIdsByReference).not.toHaveBeenCalled();
+      expect(lastFilters().subjectIds).toBeUndefined();
+    });
+  });
 
   it('should ignore a non-numeric limit rather than passing NaN down', async () => {
     await feedPaging('abc');

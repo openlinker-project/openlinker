@@ -28,7 +28,14 @@ import {
 
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
+import { WAYBILL_RELAY_MAX_FAILURES } from '../../../domain/types/waybill-relay-failure.types';
 import { Shipment } from '../../../domain/entities/shipment.entity';
+import {
+  toShipmentParcelRecord,
+  type ShipmentParcelRecord,
+} from '../../../domain/types/shipment-parcel-record.types';
+import type { ShipmentCod } from '../../../domain/types/shipment-cod.types';
+import type { ShipmentParcel } from '../../../domain/types/shipment-parcel.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
@@ -41,6 +48,7 @@ import type {
   ShipmentPagination,
 } from '../../../domain/types/shipment-query.types';
 import type { ShipmentDirection } from '../../../domain/types/shipment-direction.types';
+import { isShipmentLabelReason } from '../../../domain/types/shipment-label-reason.types';
 import type {
   DeliveredRelayState,
   FindDeliveredRelayPendingOptions,
@@ -83,6 +91,18 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     return { items: entities.map((entity) => this.toDomain(entity)), total };
   }
 
+  async count(filters: ShipmentFilters): Promise<number> {
+    return this.repository.count({ where: this.buildWhere(filters) });
+  }
+
+  async listConnectionIds(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('shipment')
+      .select('DISTINCT shipment.connectionId', 'connectionId')
+      .getRawMany<{ connectionId: string }>();
+    return rows.map((row) => row.connectionId);
+  }
+
   async findById(id: string): Promise<Shipment | null> {
     const entity = await this.repository.findOne({ where: { id } });
     return entity ? this.toDomain(entity) : null;
@@ -103,14 +123,19 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     orderId: string,
     direction: ShipmentDirection,
   ): Promise<Shipment | null> {
-    const entity = await this.repository.findOne({
+    // #4467: a superseded label no longer counts for the order, and a second
+    // parcel is never the order's label while a label the channel knows is live.
+    // An order has a handful of rows, so the preference is applied here.
+    const entities = await this.repository.find({
       where: {
         orderId,
         direction,
         status: Not(In([...TerminalShipmentStatusValues])),
+        supersededAt: IsNull(),
       },
       order: { createdAt: 'DESC' },
     });
+    const entity = entities.find((e) => e.labelReason !== 'second-parcel') ?? entities[0];
     return entity ? this.toDomain(entity) : null;
   }
 
@@ -275,6 +300,28 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     );
   }
 
+  async reopenGivenUpWaybillRelay(id: string): Promise<boolean> {
+    // The give-up bound, not `> 0`: the claim does not reset the count, so a
+    // relay IN FLIGHT after earlier failures, or a success whose best-effort
+    // reset did not land, is also "claimed with failures". Reopening either
+    // would release the claim and send the number twice (#1947).
+    // The bound alone is not enough either: the reopen leaves the count at the
+    // bound, so an operator retry still IN FLIGHT also reads "claimed, count at
+    // the bound". Only a give-up stamps a failure after its own claim; a live
+    // relay or a success holds a claim newer than its last failure.
+    const result = (await this.repository.query(
+      `UPDATE "shipments"
+          SET "waybillRelayedAt" = NULL,
+              "updatedAt" = now()
+        WHERE "id" = $1
+          AND "waybillRelayedAt" IS NOT NULL
+          AND "waybillRelayFailureCount" >= $2
+          AND "waybillRelayLastFailedAt" >= "waybillRelayedAt"`,
+      [id, WAYBILL_RELAY_MAX_FAILURES],
+    )) as [unknown, number];
+    return result[1] > 0;
+  }
+
   async clearWaybillRelayFailures(id: string): Promise<void> {
     // Guarded on `> 0` so the healthy case - every relay that has never failed
     // - matches zero rows and writes nothing. Idempotent either way.
@@ -371,6 +418,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.providerShipmentId = null;
     entity.paczkomatId = input.paczkomatId ?? null;
     entity.sourceDeliveryMethodId = input.sourceDeliveryMethodId ?? null;
+    Object.assign(entity, this.parcelColumns(input.parcel));
+    entity.serviceCode = null;
+    Object.assign(entity, this.codColumns(input.cod));
     entity.trackingNumber = input.trackingNumber ?? null;
     entity.labelPdfRef = null;
     entity.dispatchedAt = input.dispatchedAt ?? null;
@@ -380,6 +430,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.errorMessage = null;
     entity.carrier = null;
     entity.providerCode = null;
+    entity.providerFieldErrors = null;
     // Unclaimed at birth (#1947) — even on the atomic-terminal branch-1 path,
     // which is born with a `trackingNumber` but has told no source yet.
     entity.waybillRelayedAt = null;
@@ -391,6 +442,11 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     // `save` would simply write NULL on every row, silently. That is why the
     // spec asserts the PERSISTED value rather than the call argument.
     entity.fulfillmentWorkId = input.fulfillmentWorkId ?? null;
+    // #4467: assigned explicitly for the same reason as `fulfillmentWorkId` -
+    // a fully-populated `save` would otherwise write NULL with no complaint.
+    entity.labelReason = input.labelReason ?? null;
+    entity.replacesShipmentId = input.replacesShipmentId ?? null;
+    entity.supersededAt = null;
     // No relay failures at birth (#2073). The count is assigned EXPLICITLY
     // rather than left to the column default: `save` on a fully-populated
     // entity would otherwise emit `DEFAULT` for it, making the insert depend on
@@ -472,9 +528,21 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.deliveredAt !== undefined) payload.deliveredAt = patch.deliveredAt;
     if (patch.cancelledAt !== undefined) payload.cancelledAt = patch.cancelledAt;
     if (patch.failedAt !== undefined) payload.failedAt = patch.failedAt;
+    if (patch.parcel !== undefined) Object.assign(payload, this.parcelColumns(patch.parcel));
+    if (patch.serviceCode !== undefined) payload.serviceCode = patch.serviceCode;
+    if (patch.cod !== undefined) Object.assign(payload, this.codColumns(patch.cod));
+    if (patch.voidInDoubtAt !== undefined) payload.voidInDoubtAt = patch.voidInDoubtAt;
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
+    if (patch.labelReason !== undefined) payload.labelReason = patch.labelReason;
+    if (patch.replacesShipmentId !== undefined) {
+      payload.replacesShipmentId = patch.replacesShipmentId;
+    }
+    if (patch.supersededAt !== undefined) payload.supersededAt = patch.supersededAt;
+    if (patch.providerFieldErrors !== undefined) {
+      payload.providerFieldErrors = patch.providerFieldErrors;
+    }
     return payload;
   }
 
@@ -506,7 +574,56 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       entity.fulfillmentWorkId,
       this.toWaybillRelayFailure(entity),
       this.toDeliveredRelayState(entity),
+      entity.voidInDoubtAt,
+      this.toParcelRecord(entity),
+      entity.serviceCode ?? null,
+      this.toCod(entity),
+      isShipmentLabelReason(entity.labelReason) ? entity.labelReason : null,
+      entity.replacesShipmentId ?? null,
+      entity.supersededAt ?? null,
+      entity.providerFieldErrors ?? null,
     );
+  }
+
+  private codColumns(
+    cod: ShipmentCod | null | undefined,
+  ): Pick<ShipmentOrmEntity, 'codAmount' | 'codCurrency'> {
+    return { codAmount: cod?.amount ?? null, codCurrency: cod?.currency ?? null };
+  }
+
+  private toCod(entity: ShipmentOrmEntity): ShipmentCod | null {
+    // A numeric column reads back as a string with its scale ("39.00"): the
+    // command's own decimal string, never a float.
+    if (entity.codAmount === null || entity.codAmount === undefined) return null;
+    if (entity.codCurrency === null || entity.codCurrency === undefined) return null;
+    return { amount: entity.codAmount, currency: entity.codCurrency.trim() };
+  }
+
+  private parcelColumns(
+    parcel: ShipmentParcel | null | undefined,
+  ): Pick<
+    ShipmentOrmEntity,
+    'parcelTemplate' | 'parcelLengthMm' | 'parcelWidthMm' | 'parcelHeightMm' | 'parcelWeightGrams'
+  > {
+    const record = toShipmentParcelRecord(parcel);
+    return {
+      parcelTemplate: record?.template ?? null,
+      parcelLengthMm: record?.lengthMm ?? null,
+      parcelWidthMm: record?.widthMm ?? null,
+      parcelHeightMm: record?.heightMm ?? null,
+      parcelWeightGrams: record?.weightGrams ?? null,
+    };
+  }
+
+  private toParcelRecord(entity: ShipmentOrmEntity): ShipmentParcelRecord | null {
+    const record: ShipmentParcelRecord = {
+      template: entity.parcelTemplate ?? null,
+      lengthMm: entity.parcelLengthMm ?? null,
+      widthMm: entity.parcelWidthMm ?? null,
+      heightMm: entity.parcelHeightMm ?? null,
+      weightGrams: entity.parcelWeightGrams ?? null,
+    };
+    return Object.values(record).every((value) => value === null) ? null : record;
   }
 
   private toDeliveredRelayState(entity: ShipmentOrmEntity): DeliveredRelayState {

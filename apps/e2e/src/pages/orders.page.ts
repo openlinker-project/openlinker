@@ -18,8 +18,20 @@ export class OrdersListPage {
     await expect(this.page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
   }
 
-  get sourceFilter(): Locator {
-    return this.page.getByRole('combobox', { name: 'Filter by source' });
+  /**
+   * The one-word status button of a row (#4562). It opens the "Status details"
+   * popover, which holds every other badge and, for a failed sync, Retry.
+   */
+  statusWord(rowText: string): Locator {
+    return this.row(rowText).getByRole('button', { name: /^Status: .+\. Show details$/ });
+  }
+
+  /** Opens a row's status popover and returns it. */
+  async openStatusDetails(rowText: string): Promise<Locator> {
+    await this.statusWord(rowText).click();
+    const popover = this.page.locator('.order-status-pop');
+    await expect(popover).toBeVisible();
+    return popover;
   }
 
   /** A row locator matched by visible text (order id/number/customer). */
@@ -27,8 +39,12 @@ export class OrdersListPage {
     return this.page.getByRole('row').filter({ hasText: text });
   }
 
-  async open(internalOrderId: string): Promise<OrderDetailPage> {
-    await this.page.goto(`/orders/${internalOrderId}`);
+  /**
+   * `tab` selects the order-detail tab (`?tab=`, #4286). The invoice panel lives
+   * on `documents`; the default is the Overview tab.
+   */
+  async open(internalOrderId: string, tab?: string): Promise<OrderDetailPage> {
+    await this.page.goto(`/orders/${internalOrderId}${tab ? `?tab=${tab}` : ''}`);
     const detail = new OrderDetailPage(this.page);
     await detail.expectVisible();
     return detail;

@@ -1,4 +1,4 @@
-import { BulkActionBar, Button } from '@openlinker/web';
+import { BulkActionBar, Button } from '@openlinker/ui';
 
 /**
  * The bar renders `.bulk-action-bar--hidden` (opacity 0 / aria-hidden) whenever

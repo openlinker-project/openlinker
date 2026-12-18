@@ -28,36 +28,37 @@
  *
  * @module apps/web/src/pages/customers
  */
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { useTableSort } from '../../shared/ui/use-table-sort';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Button, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, ListPagination, ListToolbar, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, ListSearch, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { ListPagination } from '../../shared/ui/list-pagination';
-import { CopyableId } from '../../shared/ui/copyable-id';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { shortenId } from '../../shared/ui/entity-label';
-import { Input } from '../../shared/ui/input';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
-import { ConnectionCell, useConnectionsQuery } from '../../features/connections';
-import type { ConnectionCellFacts } from '../../features/connections';
+import {
+  ConnectionCell,
+  toConnectionChipChannel,
+  useConnectionsQuery,
+} from '../../features/connections';
+import type { Connection, ConnectionChipChannel } from '../../features/connections';
+import { usePlatforms } from '../../shared/plugins';
 import { useCustomerRowsQuery } from '../../features/customers/hooks/use-customers-query';
 import { useCustomersTotal } from '../../features/customers/hooks/use-customers-total';
 import type { CustomerFilters, CustomerProjection } from '../../features/customers/api/customers.types';
+import { createCustomersListRegistry } from '../../features/customers/lib/customers.list-config';
+import {
+  ColumnsPanel,
+  EditedBar,
+  RepairBanner,
+  ViewDialogs,
+  ViewsBar,
+  useListView,
+  type ViewSort,
+} from '../../features/saved-views';
+import { interpolate, useMessages } from '../../shared/i18n';
+import { describeApiError } from '../../shared/api/describe-api-error';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-
-/**
- * Row-level fact, never a deployment claim: a projection is born nameless and is
- * only backfilled once an order carries a shipping/billing name, so this is the
- * common case on a fully PII-enabled deployment (see the file header).
- */
-const NAMELESS_LABEL = 'No name recorded';
 
 /**
  * Sort key for a nameless row. Sorting by the rendered label is right, but the
@@ -83,9 +84,33 @@ function customerIdentity(c: CustomerProjection): CustomerIdentity {
   return name ? { label: name, isHashFallback: false } : { label: c.emailHash, isHashFallback: true };
 }
 
+/**
+ * Rows are one server page, sorted here: `GET /customers` takes no sort, so a
+ * view's sort orders the page on screen, not the whole list.
+ */
+function sortCustomers(rows: readonly CustomerProjection[], sort: ViewSort): CustomerProjection[] {
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  const value = (c: CustomerProjection): string => {
+    if (sort.key === 'name') {
+      const { label, isHashFallback } = customerIdentity(c);
+      return isHashFallback ? NAMELESS_SORT_KEY : label;
+    }
+    return c.lastSeenAt;
+  };
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    return x === y ? 0 : (x < y ? -1 : 1) * sign;
+  });
+}
+
 export function CustomersListPage(): ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { sort, setSort } = useTableSort([{ id: 'lastSeenAt', desc: true }]);
+  const copy = useMessages('customers').customersListPage;
+  // Row-level fact, never a deployment claim: a projection is born nameless and
+  // is only backfilled once an order carries a shipping/billing name, so this is
+  // the common case on a fully PII-enabled deployment (see the file header).
+  const namelessLabel = copy.nameless.label;
 
   const urlSearch = searchParams.get('search') ?? '';
   const urlConnectionId = searchParams.get('lastSourceConnectionId') ?? '';
@@ -93,6 +118,10 @@ export function CustomersListPage(): ReactElement {
 
   const [searchInput, setSearchInput] = useState(urlSearch);
   const [connectionIdInput, setConnectionIdInput] = useState(urlConnectionId);
+  // A view (or Back) rewrites the address under the box; keep the box in step with it.
+  useEffect(() => {
+    setConnectionIdInput(urlConnectionId);
+  }, [urlConnectionId]);
   const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
   const debouncedConnectionId = useDebouncedValue(connectionIdInput, SEARCH_DEBOUNCE_MS);
 
@@ -118,21 +147,24 @@ export function CustomersListPage(): ReactElement {
   // demands (#2027). A Map so a miss coalesces to `null` below: `undefined`
   // reads as "resolve it yourself" and silently reinstates a per-row fetch.
   const connectionsById = useMemo(() => {
-    const map = new Map<string, ConnectionCellFacts>();
-    (connectionsQuery.data ?? []).forEach((c) => map.set(c.id, { name: c.name, status: c.status }));
+    const map = new Map<string, Connection>();
+    (connectionsQuery.data ?? []).forEach((c) => map.set(c.id, c));
     return map;
   }, [connectionsQuery.data]);
+  // The connection pill, as on the products list (#4526). Only for a connection the
+  // batched read resolved: an unknown one keeps the plain label and its status.
+  const platforms = usePlatforms();
+  const channelOf = useMemo(
+    () =>
+      (connection: Connection | undefined): ConnectionChipChannel | undefined =>
+        toConnectionChipChannel(connection, platforms),
+    [platforms]
+  );
 
-  const columns: DataTableColumn<CustomerProjection>[] = useMemo(
-    () => [
-      {
-        // `name` unchanged since before #2093: `useTableSort` round-trips the
-        // column id through `?sort=`, and an id nothing derives from the header
-        // is pure churn — a bookmarked `?sort=name:asc` would resolve to no
-        // column and sort by NOTHING, not by the default.
-        id: 'name',
-        header: 'Customer',
-        cell: (c): ReactNode => {
+  const registry = useMemo(
+    () =>
+      createCustomersListRegistry(copy, {
+        customer: (c): ReactNode => {
           const { label, isHashFallback } = customerIdentity(c);
           // A hash alone in a column headed "Customer" reads as a bug, so the
           // fallback states the row-level fact that no name was recorded.
@@ -155,46 +187,36 @@ export function CustomersListPage(): ReactElement {
               </span>
               {/* Names the link for a screen reader; the visible qualifier below
                   supplies the rest of the accessible name. */}
-              <span className="sr-only">Customer, </span>
-              <span className="text-muted customer-identity__note">{NAMELESS_LABEL}</span>
+              <span className="sr-only">{copy.nameless.srPrefix} </span>
+              <span className="text-muted customer-identity__note">{namelessLabel}</span>
             </span>
           ) : (
             <span>{label}</span>
           );
         },
-        // Sort by what the column renders — but a nameless row renders a hash,
-        // which would scatter those rows through the alphabet at random.
-        accessor: (c): string => {
-          const { label, isHashFallback } = customerIdentity(c);
-          return isHashFallback ? NAMELESS_SORT_KEY : label;
-        },
-        sortable: true,
-      },
-      {
-        id: 'internalCustomerId',
-        header: 'Customer ID',
-        cell: (c): ReactNode => {
+        customerId: (c): ReactNode => {
           const { label, isHashFallback } = customerIdentity(c);
           // Named after the person where there is one; a hash spelled out into a
           // screen reader is worse than the generic phrase (the same rule
           // `ConnectionCell` applies to an unresolved connection).
-          const subject = isHashFallback ? 'customer ID' : `customer ID for ${label}`;
           return (
             <CopyableId
               id={c.internalCustomerId}
               label={shortenId(c.internalCustomerId)}
-              copyLabel={`Copy ${subject}`}
-              copiedLabel={`Copied ${subject}`}
+              copyLabel={
+                isHashFallback
+                  ? copy.copyId.copy
+                  : interpolate(copy.copyId.copyFor, { name: label })
+              }
+              copiedLabel={
+                isHashFallback
+                  ? copy.copyId.copied
+                  : interpolate(copy.copyId.copiedFor, { name: label })
+              }
             />
           );
         },
-      },
-      {
-        id: 'lastSourceConnectionId',
-        // #2538 - ConnectionCell stacks the connection name over its status (#2093).
-        lines: 2,
-        header: 'Last connection source',
-        cell: (c): ReactNode =>
+        lastSource: (c): ReactNode =>
           c.lastSourceConnectionId ? (
             <ConnectionCell
               connectionId={c.lastSourceConnectionId}
@@ -204,24 +226,20 @@ export function CustomersListPage(): ReactElement {
               // Without this every row reads "Unknown" until the batched query
               // settles — indistinguishable from a genuinely deleted connection.
               loading={connectionsQuery.isLoading}
+              channel={channelOf(connectionsById.get(c.lastSourceConnectionId))}
+              showId={false}
             />
           ) : (
             <EmptyValue />
           ),
-        // Unchanged at 768 (#1996): the column survives at tablet width, so this
-        // page needs no tablet fold and is out of #2094's scope.
-        hideBelow: 768,
-      },
-      {
-        id: 'lastSeenAt',
-        header: 'Last seen',
-        cell: (c): ReactNode => <TimeDisplay iso={c.lastSeenAt} format="date" />,
-        accessor: (c) => c.lastSeenAt,
-        sortable: true,
-      },
-    ],
-    [connectionsById, connectionsQuery.isLoading],
+        lastSeen: (c): ReactNode => <TimeDisplay iso={c.lastSeenAt} format="date" />,
+      }),
+    [channelOf, connectionsById, connectionsQuery.isLoading, copy, namelessLabel],
   );
+  const view = useListView<CustomerProjection>({ registry, pageTitle: copy.title });
+
+  const columns = view.toColumns();
+  const rows = useMemo(() => sortCustomers(query.data?.items ?? [], view.sort), [query.data, view.sort]);
 
   function handleFilterChange(key: string, value: string): void {
     if (key === 'search') setSearchInput(value);
@@ -265,51 +283,61 @@ export function CustomersListPage(): ReactElement {
   const filtersActive = Boolean(debouncedSearch || debouncedConnectionId);
 
   return (
-    <PageLayout
-      eyebrow="Operations"
-      title="Customers"
-      description="Customer identity projections — browse resolved identities and address history."
-    >
-      <div className="toolbar toolbar--compact">
-        <Input
-          aria-label="Search customers"
-          placeholder="Search by email or name…"
-          value={searchInput}
-          onChange={(e) => { handleFilterChange('search', e.target.value); }}
-        />
-        <Input
-          aria-label="Filter by source connection ID"
-          placeholder="Source connection ID…"
-          value={connectionIdInput}
-          onChange={(e) => { handleFilterChange('lastSourceConnectionId', e.target.value); }}
-        />
-      </div>
+    <PageLayout eyebrow={copy.eyebrow} title={copy.title}>
+      <ListToolbar
+        search={
+          <ListSearch
+            label={copy.filters.searchLabel}
+            placeholder={copy.filters.searchPlaceholder}
+            value={searchInput}
+            onChange={(value) => { handleFilterChange('search', value); }}
+          />
+        }
+        filters={
+          <ListFilters activeCount={connectionIdInput ? 1 : 0} onClearAll={clearFilters}>
+            <RadioFilterSection
+              title={copy.filters.connection}
+              anyLabel={copy.filters.anyConnection}
+              value={connectionIdInput || null}
+              options={(connectionsQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => { handleFilterChange('lastSourceConnectionId', value ?? ''); }}
+              defaultOpen
+            />
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
+
+      {view.editedBar ? (
+        <div className="sv-applied">
+          <EditedBar {...view.editedBar} />
+        </div>
+      ) : null}
+      {view.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
+      <ViewDialogs {...view.dialogs} />
 
       {query.isLoading ? (
-        <DataTableSkeleton columns={columns} label="Loading customers…" />
+        <DataTableSkeleton columns={columns} label={copy.loading} />
       ) : query.error ? (
         <ErrorState
-          title="Unable to load customers"
-          message={query.error.message}
+          title={copy.error.title}
+          message={describeApiError(query.error, 'customers')}
           action={
-            <Button onClick={() => { void query.refetch(); }}>Retry</Button>
+            <Button onClick={() => { void query.refetch(); }}>{copy.error.retry}</Button>
           }
         />
       ) : (query.data?.items.length ?? 0) === 0 ? (
         <EmptyState
           liveRegion="off"
-          title="No customers found"
-          message={
-            filtersActive
-              ? 'No customer projections match the current filters.'
-              : 'No customer projections have been recorded yet.'
-          }
+          title={copy.empty.title}
+          message={filtersActive ? copy.empty.filtered : copy.empty.none}
           action={
             filtersActive ? (
-              <Button onClick={clearFilters}>Clear filters</Button>
+              <Button onClick={clearFilters}>{copy.empty.clearFilters}</Button>
             ) : (
               <Link className="button button--primary" to="/orders">
-                Browse orders
+                {copy.empty.browseOrders}
               </Link>
             )
           }
@@ -317,7 +345,7 @@ export function CustomersListPage(): ReactElement {
       ) : (
         <>
           <DataTable
-            caption="Customer projections"
+            caption={copy.caption}
             // `ConnectionCell` made the Source column the tallest thing on the
             // row (~2 lines), so `.data-table td { vertical-align: middle }`
             // would centre the one-line Customer name against it while the
@@ -325,7 +353,7 @@ export function CustomersListPage(): ReactElement {
             // when another column sets the row height you align the whole row.
             className="customers-table"
             columns={columns}
-            rows={query.data?.items ?? []}
+            rows={rows}
             rowKey={(c) => c.internalCustomerId}
             rowHref={(c) => c.internalCustomerId}
             // The `Customer` cell is the row link, and on a nameless row it is a
@@ -334,8 +362,6 @@ export function CustomersListPage(): ReactElement {
             // middle around a composite (see the style guide's listings
             // carve-out); an atomic inline-level box makes it one fragment.
             rowLinkDisplay="block"
-            sort={sort}
-            onSortChange={setSort}
             cardView={{
               // TEXT-ONLY, and it has to be: `DataTableCard` wraps `title` and
               // `subtitle` in the row's own `<Link>` whenever `rowHref` is set,
@@ -354,7 +380,7 @@ export function CustomersListPage(): ReactElement {
               // to supply, restoring exactly the "reads as a bug" state.
               title: (c) => {
                 const { label, isHashFallback } = customerIdentity(c);
-                return isHashFallback ? NAMELESS_LABEL : label;
+                return isHashFallback ? namelessLabel : label;
               },
               subtitle: (c) => {
                 const { label, isHashFallback } = customerIdentity(c);

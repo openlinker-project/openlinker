@@ -165,6 +165,17 @@ describe('evaluateAutomationRules', () => {
     expect(evaluation.matches).toBe(true);
   });
 
+  it('should read a holdReason condition as false on null (no open hold) and unknown on undefined', () => {
+    const condition = [{ field: 'holdReason', op: 'eq', value: 'payment-review' }] as never;
+    const r = rule({ trigger: 'order.hold.placed', conditions: condition });
+    const none = evaluateOne(r, { ...FACTS, holdReason: null }, 'order.hold.placed');
+    expect(none.matches).toBe(false);
+    expect(none.nonFiringReason).not.toBe('condition-fact-unknown');
+    const unseen = evaluateOne(r, { ...FACTS, holdReason: undefined }, 'order.hold.placed');
+    expect(unseen.matches).toBe(false);
+    expect(unseen.nonFiringReason).toBe('condition-fact-unknown');
+  });
+
   describe('non-firing reasons are observable, never silent', () => {
     const NON_FIRING_CASES: ReadonlyArray<readonly [string, AutomationTrigger, AutomationRule]> = [
       ['trigger-mismatch', 'order.packed', rule({ trigger: 'return.received' })],

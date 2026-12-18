@@ -66,11 +66,8 @@ test.describe('ksef-legal: corrections', () => {
 
     // The form, without submitting anything.
     await pages.ordersList.open(synthesized.order.internalOrderId);
-    await page.locator('.sales-document-panel__correction > summary').click();
-    await page
-      .locator('.sales-document-panel__correction')
-      .getByRole('button', { name: 'Issue correction' })
-      .click();
+    await page.getByTestId('sales-document-panel').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Issue a correction' }).click();
     const dialog = page.getByRole('dialog', { name: 'Issue correction' });
     await expect(dialog.getByText('(recommended)')).toBeVisible();
     await expect(dialog.getByText('0 / 256')).toBeVisible();

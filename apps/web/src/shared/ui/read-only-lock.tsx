@@ -13,7 +13,7 @@
  * @module shared/ui
  */
 import type { ReactElement, ReactNode } from 'react';
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 
 interface ReadOnlyLockProps {
   /** When true, wrap children with the locked tooltip; otherwise pass through. */

@@ -1,0 +1,7 @@
+/*
+ * The stories render with the app's full stylesheet, so a story looks exactly like the
+ * component does in the admin app. Input, select and textarea defaults still live in the
+ * app (see libs/ui/DESIGN.md, Known gaps); the package stylesheet alone would show them
+ * unstyled.
+ */
+@import '../../../apps/web/src/index.css';

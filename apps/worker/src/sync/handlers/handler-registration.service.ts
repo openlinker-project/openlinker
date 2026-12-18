@@ -11,6 +11,8 @@ import { Injectable } from '@nestjs/common';
 import { SyncJobHandlerRegistry } from './sync-job-handler.registry';
 import { InventoryPropagateToMarketplacesHandler } from './inventory-propagate-to-marketplaces.handler';
 import { OrdersPollHandler } from './orders-poll.handler';
+import { NotificationsDrainHandler } from './notifications-drain.handler';
+import { OrdersImportHandler } from './orders-import.handler';
 import { MarketplaceOrderSyncHandler } from './marketplace-order-sync.handler';
 import { MarketplaceOrderFxStampHandler } from './marketplace-order-fx-stamp.handler';
 import { MarketplaceOrderFxStampSweepHandler } from './marketplace-order-fx-stamp-sweep.handler';
@@ -31,6 +33,7 @@ import { MarketplaceOffersSyncHandler } from './marketplace-offers-sync.handler'
 import { MarketplaceOfferStatusSyncHandler } from './marketplace-offer-status-sync.handler';
 import { MarketplaceOfferRefreshSnapshotHandler } from './marketplace-offer-refresh-snapshot.handler';
 import { MarketplaceOfferStockRestoreHandler } from './marketplace-offer-stock-restore.handler';
+import { OrderPaymentWritebackHandler } from './order-payment-writeback.handler';
 import { MarketplaceOfferPauseStaleHandler } from './marketplace-offer-pause-stale.handler';
 import { MarketplaceOfferPauseStaleSweepHandler } from './marketplace-offer-pause-stale-sweep.handler';
 import { SubiektBridgeReachabilitySweepHandler } from './subiekt-bridge-reachability-sweep.handler';
@@ -61,6 +64,7 @@ import { DestinationTaxonomySyncHandler } from './destination-taxonomy-sync.hand
 import { InvoicingIssueHandler } from './invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './invoicing-marketplace-upload.handler';
 import { FiscalizationRegisterHandler } from './fiscalization-register.handler';
+import { FiscalizationRegistrationReconcileHandler } from './fiscalization-registration-reconcile.handler';
 import { RegulatoryStatusReconcileHandler } from './regulatory-status-reconcile.handler';
 import { OfflineResubmitHandler } from './offline-resubmit.handler';
 import { PendingRecoveryHandler } from './pending-recovery.handler';
@@ -69,10 +73,14 @@ import { FulfillmentWorkDispatchHandler } from './fulfillment-work-dispatch.hand
 import { FulfillmentWorkAutoDispatchHandler } from './fulfillment-work-auto-dispatch.handler';
 import { FulfillmentWorkRouteHandler } from './fulfillment-work-route.handler';
 import { FulfillmentWorkRelaySweepHandler } from './fulfillment-work-relay-sweep.handler';
+import { FulfillmentWorkStatusPollHandler } from './fulfillment-work-status-poll.handler';
 import { FulfillmentWorkRerouteSweepHandler } from './fulfillment-work-reroute-sweep.handler';
 import { MarketplaceSourceFulfillmentStatusSyncHandler } from './marketplace-source-fulfillment-status-sync.handler';
 import { FulfillmentWorkTimeoutSweepHandler } from './fulfillment-work-timeout-sweep.handler';
 import { FulfillmentRoutingReapSweepHandler } from './fulfillment-routing-reap-sweep.handler';
+import { SalesDocumentBatchRunHandler } from './sales-document-batch-run.handler';
+import { SalesDocumentRulesReevaluateHandler } from './sales-document-rules-reevaluate.handler';
+import { SalesDocumentBatchTickHandler } from './sales-document-batch-tick.handler';
 import { InventorySaleDecrementHandler } from './inventory-sale-decrement.handler';
 import { InventorySaleDecrementReconcileSweepHandler } from './inventory-sale-decrement-reconcile-sweep.handler';
 
@@ -87,6 +95,8 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly reservationConsumeHandler: ReservationConsumeHandler,
     private readonly ordersHoldsReconcileHandler: OrdersHoldsReconcileHandler,
     private readonly marketplaceOrdersPollHandler: OrdersPollHandler,
+    private readonly notificationsDrainHandler: NotificationsDrainHandler,
+    private readonly marketplaceOrdersImportHandler: OrdersImportHandler,
     private readonly marketplaceOrderSyncHandler: MarketplaceOrderSyncHandler,
     private readonly marketplaceOrderFxStampHandler: MarketplaceOrderFxStampHandler,
     private readonly marketplaceOrderFxStampSweepHandler: MarketplaceOrderFxStampSweepHandler,
@@ -140,14 +150,22 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly fulfillmentWorkAutoDispatchHandler: FulfillmentWorkAutoDispatchHandler,
     private readonly fulfillmentWorkRouteHandler: FulfillmentWorkRouteHandler,
     private readonly fulfillmentWorkTimeoutSweepHandler: FulfillmentWorkTimeoutSweepHandler,
+    private readonly salesDocumentBatchTickHandler: SalesDocumentBatchTickHandler,
+    private readonly salesDocumentBatchRunHandler: SalesDocumentBatchRunHandler,
+    private readonly salesDocumentRulesReevaluateHandler: SalesDocumentRulesReevaluateHandler,
     private readonly fulfillmentWorkRelaySweepHandler: FulfillmentWorkRelaySweepHandler,
+    private readonly fulfillmentWorkStatusPollHandler: FulfillmentWorkStatusPollHandler,
     private readonly inventorySaleDecrementHandler: InventorySaleDecrementHandler,
     private readonly fulfillmentWorkRerouteSweepHandler: FulfillmentWorkRerouteSweepHandler,
     private readonly inventorySaleDecrementReconcileSweepHandler: InventorySaleDecrementReconcileSweepHandler,
     // Appended LAST so the positional construction in the registration spec
     // keeps every earlier handler in its slot.
     private readonly marketplaceSourceFulfillmentStatusSyncHandler: MarketplaceSourceFulfillmentStatusSyncHandler,
-    private readonly fulfillmentRoutingReapSweepHandler: FulfillmentRoutingReapSweepHandler
+    private readonly fulfillmentRoutingReapSweepHandler: FulfillmentRoutingReapSweepHandler,
+    // #3963. Appended LAST, like every handler above, for the positional spec.
+    private readonly orderPaymentWritebackHandler: OrderPaymentWritebackHandler,
+    // Appended LAST, like every handler above, for the positional spec.
+    private readonly fiscalizationRegistrationReconcileHandler: FiscalizationRegistrationReconcileHandler
   ) {}
 
   onModuleInit(): void {
@@ -181,7 +199,8 @@ export class HandlerRegistrationService implements OnModuleInit {
     // both NEW job types. The tripwire in `handler-registration.service.spec.ts`
     // is the authority on these counts — this comment had drifted from it
     // before #2330, and again before #2728, which is why it is restated here
-    // rather than only appended to.
+    // rather than only appended to. `salesDocument.batch.tick` and
+    // `salesDocument.batch.run` (#3583) are the newest `bulk` members.
 
     // Register generic marketplace handlers (Option B)
     this.handlerRegistry.register(
@@ -189,10 +208,25 @@ export class HandlerRegistrationService implements OnModuleInit {
       this.marketplaceOrdersPollHandler,
       'fan-out'
     );
+    // A date-window import page (#4228). `bulk`: a history walk is paced work nobody
+    // waits on, and it must never take a `realtime` slot from a buyer's order.
+    this.handlerRegistry.register(
+      'marketplace.orders.import',
+      this.marketplaceOrdersImportHandler,
+      'bulk'
+    );
     this.handlerRegistry.register(
       'marketplace.order.sync',
       this.marketplaceOrderSyncHandler,
       'realtime'
+    );
+    // Pull-based inbound notifications (#4179). 'fan-out', like the orders poll
+    // it shortens: cron-paced, makes one queue read and enqueues children; the
+    // children it routes ('marketplace.order.sync') run in 'realtime'.
+    this.handlerRegistry.register(
+      'marketplace.notifications.drain',
+      this.notificationsDrainHandler,
+      'fan-out'
     );
     // Per-order reporting-currency stamp: bounded retry + hourly reconcile (#2125).
     this.handlerRegistry.register(
@@ -308,6 +342,14 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'marketplace.offer.stockRestore',
       this.marketplaceOfferStockRestoreHandler,
+      'realtime'
+    );
+    // #3963: a shop showing a paid order as unpaid holds up the warehouse, so
+    // the cost of starvation is a buyer's parcel - `realtime`, like the
+    // stock restore above.
+    this.handlerRegistry.register(
+      'order.paymentWriteback.push',
+      this.orderPaymentWritebackHandler,
       'realtime'
     );
     this.handlerRegistry.register(
@@ -567,6 +609,36 @@ export class HandlerRegistrationService implements OnModuleInit {
       this.fiscalizationRegisterHandler,
       'fiscal'
     );
+    // Automatic re-check of in-doubt fiscal registrations. `bulk`, not `fiscal`:
+    // the sale is already handed over and nobody waits on this tick - a late
+    // check only delays a status change an operator can also force by hand.
+    this.handlerRegistry.register(
+      'fiscalization.registration.reconcile',
+      this.fiscalizationRegistrationReconcileHandler,
+      'bulk'
+    );
+    // Batch issuing (#3583). Both `bulk`: the tick is a cron-paced read of
+    // schedules, and a run is orchestration of local reads and enqueues. The
+    // documents themselves are the `invoicing.issue` / `fiscalization.register`
+    // jobs a run enqueues, which stay on `fiscal` - so a month-end run of
+    // thousands of orders never holds a fiscal slot a buyer's document waits on.
+    this.handlerRegistry.register(
+      'salesDocument.batch.tick',
+      this.salesDocumentBatchTickHandler,
+      'bulk'
+    );
+    this.handlerRegistry.register(
+      'salesDocument.batch.run',
+      this.salesDocumentBatchRunHandler,
+      'bulk'
+    );
+    // Rule re-evaluation (#4488): `bulk`, like the batch run - local reads and
+    // enqueues of the ordinary issuance jobs, which stay on `fiscal`.
+    this.handlerRegistry.register(
+      'invoicing.salesDocumentRules.reevaluate',
+      this.salesDocumentRulesReevaluateHandler,
+      'bulk'
+    );
     // Register KSeF regulatory-status reconciliation handler (#1121)
     this.handlerRegistry.register(
       'invoicing.regulatoryStatus.reconcile',
@@ -671,6 +743,16 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'fulfillment.work.relaySweep',
       this.fulfillmentWorkRelaySweepHandler,
+      'bulk'
+    );
+
+    // The status poll of a polling holder (Amazon MCF). 'bulk': a cron-paced
+    // read of work already accepted, one holder call per work, nothing a buyer
+    // waits on in seconds; the dispatch relay it triggers is best-effort and
+    // backstopped by the relay sweep above.
+    this.handlerRegistry.register(
+      'fulfillment.work.statusPoll',
+      this.fulfillmentWorkStatusPollHandler,
       'bulk'
     );
 

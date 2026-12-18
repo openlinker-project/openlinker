@@ -80,6 +80,7 @@ import type {
   IncomingOrder,
   MappingOption,
   OrderDispatchWindow,
+  OrderFeedBootstrap,
   OrderFeedEventType,
   OrderFeedInput,
   OrderFeedItem,
@@ -105,6 +106,8 @@ import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
 import {
   ERLI_EXTERNAL_SHIPPING_PATH,
+  ERLI_VENDORS_REQUIRING_STATUS,
+  resolveErliVendor,
   ERLI_OL_TO_ORDER_STATUS,
   erliOrderStatusPath,
   type ErliExternalShipmentBody,
@@ -152,7 +155,7 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader
+  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader, OrderFeedBootstrap
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -179,6 +182,31 @@ export class ErliOrderSourceAdapter
      */
     private readonly defaultDispatchTime?: ErliDispatchTime,
   ) {}
+
+  /**
+   * Newest inbox message id, so a fresh connection starts from "now" (#4228).
+   * Read-only: this is a plain `GET /inbox` and NEVER marks anything read. The
+   * next real poll acks everything up to the seeded cursor, which is intended -
+   * those messages are history the operator chose not to import. Only the
+   * unread inbox (server cap 500) is visible, so on a very backlogged shop the
+   * seed is the newest id within that window. Returns null for an empty inbox.
+   */
+  async headCursor(): Promise<string | null> {
+    const response = await this.httpClient.get<unknown>(ERLI_INBOX_PATH);
+    const rawMessages: unknown = response.data;
+    if (!Array.isArray(rawMessages)) {
+      throw new ErliApiException('Erli inbox response is not an array', response.status);
+    }
+
+    let head: string | null = null;
+    for (const candidate of rawMessages) {
+      const msg = this.validateInboxMessage(candidate);
+      if (msg && (head === null || msg.id > head)) {
+        head = msg.id;
+      }
+    }
+    return head;
+  }
 
   /**
    * Read Erli's unread inbox and emit neutral `OrderFeedItem`s. Ack-on-next-read:
@@ -531,6 +559,13 @@ export class ErliOrderSourceAdapter
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {
     switch (event.type) {
       case 'delivered':
+      case 'paid': {
+        // #3963: a marketplace is where a payment comes FROM; never a target.
+        return {
+          outcome: 'unsupported',
+          detail: 'Erli is the source of the payment; nothing to write back',
+        };
+      }
       case 'in-progress': {
         return {
           outcome: 'unsupported',
@@ -733,12 +768,19 @@ export class ErliOrderSourceAdapter
     //    (omit-on-absence, §5.4) via POST /shipping/external. Erli requires a
     //    `vendor` per entry, so we register only when the carrier hint also
     //    carries a platformType (a real non-Erli shipment always does). Absent
-    //    tracking is the natural Erli-managed case — nothing to register.
-    const vendor = carrier?.platformType;
+    //    tracking is the natural Erli-managed case - nothing to register. A
+    //    broker's platformType is not an Erli vendor, so the real carrier wins
+    //    when Erli has a token for it (#4496).
+    const vendor = resolveErliVendor(carrier);
     if (trackingNumber && vendor) {
       // Body is an ARRAY of shipment entries (#992).
       const shipmentBody: ErliExternalShipmentBody[] = [
-        { vendor, orderId: externalOrderId, trackingNumber },
+        {
+          vendor,
+          orderId: externalOrderId,
+          trackingNumber,
+          ...(ERLI_VENDORS_REQUIRING_STATUS.has(vendor) ? { status: 'sent' as const } : {}),
+        },
       ];
       try {
         await this.httpClient.post(ERLI_EXTERNAL_SHIPPING_PATH, shipmentBody, { idempotent: true });

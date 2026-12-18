@@ -23,10 +23,11 @@
  *
  * @module apps/web/src/features/automation/lib
  */
-import { AUTOMATION_AVAILABILITY_COPY } from './automation.copy';
+import { getMessages } from '../../../shared/i18n';
 import type {
   AutomationActionAvailability,
   AutomationActionAvailabilityEntry,
+  AutomationVocabulary,
 } from '../api/automation.types';
 
 /** `StatusBadge` tones, mapped so severity reads the same on every surface. */
@@ -51,13 +52,14 @@ export interface AvailabilityDescription {
 export function describeAvailability(
   availability: AutomationActionAvailability,
 ): AvailabilityDescription {
+  const copy = getMessages('automation').availability;
   switch (availability) {
     case 'available':
-      return { label: AUTOMATION_AVAILABILITY_COPY.available, tone: 'success', blocking: false };
+      return { label: copy.available, tone: 'success', blocking: false };
     case 'partial':
-      return { label: AUTOMATION_AVAILABILITY_COPY.partial, tone: 'warning', blocking: false };
+      return { label: copy.partial, tone: 'warning', blocking: false };
     case 'unavailable':
-      return { label: AUTOMATION_AVAILABILITY_COPY.unavailable, tone: 'error', blocking: true };
+      return { label: copy.unavailable, tone: 'error', blocking: true };
     default: {
       const exhaustive: never = availability;
       throw new Error(`Unhandled automation action availability: ${String(exhaustive)}`);
@@ -89,4 +91,44 @@ export function readRuleAvailability(
   const blocked = actionAvailability.filter((entry) => entry.availability === 'unavailable');
   const partial = actionAvailability.filter((entry) => entry.availability === 'partial');
   return { blocked, partial, cannotAct: blocked.length > 0 };
+}
+
+/** An action runs when the vocabulary says so; `partial` still runs in some processes. */
+export function isActionWorking(
+  vocabulary: Pick<AutomationVocabulary, 'actions'> | undefined,
+  action: string,
+): boolean {
+  const entry = vocabulary?.actions.find((candidate) => candidate.action === action);
+  // Unknown to this build reads as not working: a step we cannot name cannot be
+  // promised to run.
+  return entry !== undefined && entry.availability !== 'unavailable';
+}
+
+/**
+ * Why an action does not work, in operator words (#4408).
+ *
+ * Our own Polish/English sentence per action; the server's `reason` is only the
+ * fallback for an action this build has no sentence for.
+ */
+export function describeActionReason(
+  vocabulary: Pick<AutomationVocabulary, 'actions'> | undefined,
+  action: string,
+): string | null {
+  if (isActionWorking(vocabulary, action)) return null;
+  const own = (getMessages('automation').availabilityReasons as Record<string, string>)[action];
+  if (own !== undefined) return own;
+  return vocabulary?.actions.find((entry) => entry.action === action)?.reason ?? null;
+}
+
+/**
+ * The first step that cannot run, or -1 when every step can (#4399).
+ *
+ * Replaces "any step is unavailable": the earlier steps of a rule still run, and
+ * the card must say exactly where it stops.
+ */
+export function findFirstStoppingStep(
+  steps: readonly { action: string }[],
+  vocabulary: Pick<AutomationVocabulary, 'actions'> | undefined,
+): number {
+  return steps.findIndex((step) => !isActionWorking(vocabulary, step.action));
 }

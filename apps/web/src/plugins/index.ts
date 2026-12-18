@@ -41,16 +41,20 @@
  */
 import type { OpenLinkerPlugin } from '../shared/plugins';
 import { allegroPlugin } from './allegro';
+import { amazonPlugin } from './amazon';
 import { assertUniquePluginInvariants } from './assert-unique-plugin-invariants';
+import { dhlPlugin } from './dhl';
 import { dpdPlugin } from './dpd';
 import { eparagonyPlugin } from './eparagony';
 import { erliPlugin } from './erli';
+import { furgonetkaPlugin } from './furgonetka';
 import { infaktPlugin } from './infakt';
 import { inpostPlugin } from './inpost';
 import { ksefPlugin } from './ksef';
 import { omsPlugin } from './oms';
 import { prestashopPlugin } from './prestashop';
 import { shoperPlugin } from './shoper';
+import { shopifyPlugin } from './shopify';
 import { subiektPlugin } from './subiekt-gt';
 // Two SEPARATE InsERT products, two bridges, two wire contracts - never joined.
 import { subiektNexoPlugin } from './subiekt-nexo';
@@ -60,15 +64,19 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   prestashopPlugin,
   allegroPlugin,
   dpdPlugin,
+  dhlPlugin,
   inpostPlugin,
+  furgonetkaPlugin,
   woocommercePlugin,
   erliPlugin,
+  amazonPlugin,
   subiektPlugin,
   subiektNexoPlugin,
   ksefPlugin,
   infaktPlugin,
   eparagonyPlugin,
   shoperPlugin,
+  shopifyPlugin,
   omsPlugin,
 ];
 

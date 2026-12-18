@@ -106,6 +106,7 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       outcome: run.outcome,
       steps: [...run.steps],
       blockedByRuleIds: run.blockedByRuleIds === null ? null : [...run.blockedByRuleIds],
+      blockedByRuleNames: run.blockedByRuleNames ? { ...run.blockedByRuleNames } : null,
       firedAt: run.firedAt,
       retryOfRunId: run.retryOfRunId ?? null,
       retryAttempt: run.retryAttempt,
@@ -149,6 +150,14 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       qb.andWhere('run."subjectId" = :subjectId', { subjectId: filters.subjectId });
     }
 
+    if (filters.subjectIds !== undefined) {
+      if (filters.subjectIds.length === 0) {
+        qb.andWhere('1 = 0');
+      } else {
+        qb.andWhere('run."subjectId" IN (:...subjectIds)', { subjectIds: [...filters.subjectIds] });
+      }
+    }
+
     // Both bounds are inclusive, and one alone is still a valid window — the
     // absent side is simply not constrained rather than given a bound the
     // operator never asked for.
@@ -190,6 +199,20 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       .groupBy('retry."retryOfRunId"')
       .getRawMany<{ retryOfRunId: string }>();
     return new Set(rows.map((row) => row.retryOfRunId));
+  }
+
+  async findLatestByRuleIds(ruleIds: readonly string[]): Promise<Map<string, AutomationRun>> {
+    if (ruleIds.length === 0) return new Map();
+    // DISTINCT ON keeps the newest row per rule; `IDX_automation_runs_rule`
+    // (ruleId, firedAt) serves the sort.
+    const entities = await this.ormRepository
+      .createQueryBuilder('run')
+      .distinctOn(['run."ruleId"'])
+      .where('run."ruleId" IN (:...ruleIds)', { ruleIds: [...ruleIds] })
+      .orderBy('run."ruleId"')
+      .addOrderBy('run."firedAt"', 'DESC')
+      .getMany();
+    return new Map(entities.map((entity) => [entity.ruleId, this.toDomain(entity)]));
   }
 
   async dismiss(id: string, userId: string, now: Date): Promise<AutomationRun | null> {
@@ -275,6 +298,17 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       Number.isFinite(entity.retryAttempt) && entity.retryAttempt > 0
         ? Math.floor(entity.retryAttempt)
         : 0,
+      isStringRecord(entity.blockedByRuleNames) ? entity.blockedByRuleNames : null,
     );
   }
+}
+
+/** A plain object whose values are all strings - anything else reads as absent. */
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === 'string')
+  );
 }

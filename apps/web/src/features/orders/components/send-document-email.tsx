@@ -10,6 +10,13 @@
  * A refusal renders the server's own sentence verbatim; the closed `code` is
  * only used to pick the tone, never to rewrite what the operator reads.
  *
+ * The recipient is an explicit choice (#4066): a checkbox, on by default,
+ * names the buyer's order address that will be used. An empty text field used
+ * to stand for that default, which reads as a missing value rather than a
+ * choice. Checked, the request omits `recipient` so the server resolves the
+ * buyer address exactly as before; unchecked, the operator must type a valid
+ * address. An order with no buyer email offers no such choice at all.
+ *
  * The header reports the LAST attempt for this document from the same history
  * the Activity timeline reads. A failed read shows no status rather than "Not
  * sent yet", which would be a claim about a history we could not load.
@@ -17,19 +24,16 @@
  * @module apps/web/src/features/orders/components
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
-import { formatDateTime } from '../../../shared/format/format-date';
-import { useTranslation } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { Alert, Button, FilterCheck, Input, SegmentedControl } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useSendInvoiceEmailMutation } from '../../invoicing';
 import { useSendReceiptEmailMutation } from '../../fiscalization';
 import { useOrderDocumentEmailsQuery } from '../hooks/use-order-document-emails-query';
 import type { OrderDocumentEmailEntry } from '../api/orders.types';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type EmailLocale = 'pl' | 'en';
 type SentVia = 'provider' | 'openlinker';
@@ -43,6 +47,12 @@ interface SendDocumentEmailProps {
    * confirmed it). Set, the card explains it and offers no send.
    */
   notReadyReason?: string | null;
+  /**
+   * The buyer's email on the order snapshot. `null` when the order carries
+   * none (PII storage off, or the source sent no address), in which case the
+   * operator has to type the recipient.
+   */
+  buyerEmail: string | null;
 }
 
 function MailIcon(): ReactElement {
@@ -82,8 +92,10 @@ export function SendDocumentEmail({
   documentId,
   internalOrderId,
   notReadyReason = null,
+  buyerEmail,
 }: SendDocumentEmailProps): ReactElement | null {
-  const { t } = useTranslation();
+  const copy = useMessages('orders').sendDocumentEmail;
+  const format = useFormat();
   const isAdmin = useIsAdmin();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -91,6 +103,19 @@ export function SendDocumentEmail({
   const receiptMutation = useSendReceiptEmailMutation();
   const historyQuery = useOrderDocumentEmailsQuery(isAdmin ? internalOrderId : '');
   const [recipient, setRecipient] = useState('');
+  const [recipientValid, setRecipientValid] = useState(false);
+  const [useBuyerAddress, setUseBuyerAddress] = useState(buyerEmail !== null);
+  const recipientRef = useRef<HTMLInputElement>(null);
+  // Focus only after an operator unchecks the box: the input is still disabled
+  // in the render that handles the click, so focusing there would be a no-op.
+  const focusRecipientRef = useRef(false);
+
+  useEffect(() => {
+    if (!useBuyerAddress && focusRecipientRef.current) {
+      focusRecipientRef.current = false;
+      recipientRef.current?.focus();
+    }
+  }, [useBuyerAddress]);
   const [locale, setLocale] = useState<EmailLocale>('pl');
   const [sentVia, setSentVia] = useState<SentVia | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -101,11 +126,14 @@ export function SendDocumentEmail({
   const last = historyQuery.data ? lastAttemptFor(historyQuery.data, documentId) : null;
   const titleId = `document-email-title-${documentId}`;
   const hintId = `document-email-hint-${documentId}`;
+  const sendsToBuyer = useBuyerAddress && buyerEmail !== null;
+  const canSend = sendsToBuyer || (recipient.trim().length > 0 && recipientValid);
 
   async function handleSend(): Promise<void> {
     setRefusal(null);
-    const trimmed = recipient.trim();
-    const input = { locale, ...(trimmed ? { recipient: trimmed } : {}) };
+    // Omitting `recipient` lets the server use the buyer's order address, the
+    // same payload the pre-#4066 empty field produced.
+    const input = { locale, ...(sendsToBuyer ? {} : { recipient: recipient.trim() }) };
     try {
       const result =
         kind === 'invoice'
@@ -114,16 +142,12 @@ export function SendDocumentEmail({
       setSentVia(result.sentVia ?? null);
       showToast({
         tone: 'success',
-        title: t('salesDocument.email.sent', 'Document emailed to buyer'),
-        description: t('salesDocument.email.sentDesc', 'The buyer will receive it shortly.'),
+        title: copy.sent,
+        description: copy.sentDesc,
       });
     } catch (error) {
       setSentVia(null);
-      setRefusal(
-        error instanceof Error && error.message
-          ? error.message
-          : t('salesDocument.email.failed', 'Could not email the document to the buyer.'),
-      );
+      setRefusal(describeApiError(error, 'orders'));
     } finally {
       // Failed attempts are recorded too, so the header and timeline refresh either way.
       void queryClient.invalidateQueries({ queryKey: ['orders', 'document-emails'] });
@@ -133,7 +157,7 @@ export function SendDocumentEmail({
   const title = (
     <h3 id={titleId} className="document-email__title">
       <MailIcon />
-      {t('salesDocument.email.title', 'Email to buyer')}
+      {copy.title}
     </h3>
   );
 
@@ -152,7 +176,7 @@ export function SendDocumentEmail({
             </p>
           </div>
           <Button tone="secondary" className="button--sm" disabled data-testid="send-document-email-button">
-            {t('salesDocument.email.send', 'Send email')}
+            {copy.send}
           </Button>
         </div>
       </section>
@@ -162,17 +186,17 @@ export function SendDocumentEmail({
   const status =
     last === null ? (
       historyQuery.isSuccess ? (
-        <span className="document-email__status">{t('salesDocument.email.statusNone', 'Not sent yet')}</span>
+        <span className="document-email__status">{copy.statusNone}</span>
       ) : null
     ) : last.outcome === 'sent' ? (
       <span className="document-email__status document-email__status--sent" data-testid="send-document-email-status">
         <span className="document-email__dot" aria-hidden="true" />
-        {t('salesDocument.email.statusSent', 'Sent')}
+        {copy.statusSent}
       </span>
     ) : (
       <span className="document-email__status document-email__status--failed" data-testid="send-document-email-status">
         <span className="document-email__dot" aria-hidden="true" />
-        {t('salesDocument.email.statusFailed', 'Last attempt failed')}
+        {copy.statusFailed}
       </span>
     );
 
@@ -185,14 +209,12 @@ export function SendDocumentEmail({
 
       {last?.outcome === 'sent' ? (
         <p className="document-email__last" data-testid="send-document-email-last">
-          {formatDateTime(last.createdAt)}
           {last.sentVia
-            ? ` · ${
-                last.sentVia === 'provider'
-                  ? t('salesDocument.email.viaProvider', 'via the invoicing provider')
-                  : t('salesDocument.email.viaOpenLinker', 'via OpenLinker')
-              }`
-            : ''}
+            ? interpolate(copy.lastSentVia, {
+                when: format.dateTime(last.createdAt),
+                via: last.sentVia === 'provider' ? copy.viaProvider : copy.viaOpenLinker,
+              })
+            : format.dateTime(last.createdAt)}
         </p>
       ) : null}
 
@@ -202,28 +224,56 @@ export function SendDocumentEmail({
         </Alert>
       ) : null}
 
-      <label className="document-email__field">
-        <span className="document-email__label">{t('salesDocument.email.recipient', 'Recipient')}</span>
+      <div className="document-email__field">
+        <span className="document-email__label">{copy.recipient}</span>
+        <FilterCheck
+          checked={sendsToBuyer}
+          disabled={pending || buyerEmail === null}
+          label={
+            buyerEmail === null
+              ? copy.useBuyerAddressNone
+              : interpolate(copy.useBuyerAddress, { email: buyerEmail })
+          }
+          onChange={(e) => {
+            const checked = e.target.checked;
+            if (!checked) {
+              focusRecipientRef.current = true;
+              setRecipient('');
+              setRecipientValid(false);
+            }
+            setUseBuyerAddress(checked);
+          }}
+          data-testid="send-document-email-use-buyer"
+        />
+        {buyerEmail === null ? (
+          <p className="document-email__hint" data-testid="send-document-email-no-buyer">
+            {copy.noBuyerEmail}
+          </p>
+        ) : null}
         <Input
+          ref={recipientRef}
           type="email"
-          value={recipient}
-          disabled={pending}
-          placeholder={t('salesDocument.email.recipientPlaceholder', "Buyer's address on the order")}
-          aria-describedby={hintId}
-          onChange={(e) => setRecipient(e.target.value)}
+          aria-label={copy.recipient}
+          value={sendsToBuyer ? buyerEmail : recipient}
+          disabled={pending || sendsToBuyer}
+          required={!sendsToBuyer}
+          aria-describedby={sendsToBuyer ? undefined : hintId}
+          onChange={(e) => {
+            setRecipient(e.target.value);
+            setRecipientValid(e.target.validity.valid);
+          }}
           data-testid="send-document-email-recipient"
         />
-      </label>
-      <p id={hintId} className="document-email__hint">
-        {t(
-          'salesDocument.email.recipientHint',
-          "Leave empty to use the buyer's address on the order. A different address is sent by OpenLinker rather than the invoicing provider.",
-        )}
-      </p>
+      </div>
+      {sendsToBuyer ? null : (
+        <p id={hintId} className="document-email__hint" data-testid="send-document-email-other-hint">
+          {copy.otherAddressHint}
+        </p>
+      )}
 
       <div className="document-email__actions">
         <SegmentedControl<EmailLocale>
-          aria-label={t('salesDocument.email.language', 'Email language')}
+          aria-label={copy.language}
           className="document-email__locale"
           value={locale}
           onChange={setLocale}
@@ -236,23 +286,23 @@ export function SendDocumentEmail({
         <Button
           tone="primary"
           className="button--sm"
-          disabled={pending}
+          disabled={pending || !canSend}
           onClick={() => void handleSend()}
           data-testid="send-document-email-button"
         >
           {pending
-            ? t('salesDocument.email.sending', 'Sending…')
+            ? copy.sending
             : last?.outcome === 'sent'
-              ? t('salesDocument.email.sendAgain', 'Send again')
-              : t('salesDocument.email.send', 'Send email')}
+              ? copy.sendAgain
+              : copy.send}
         </Button>
       </div>
 
       {sentVia ? (
         <p className="document-email__hint" data-testid="send-document-email-sent-via">
           {sentVia === 'provider'
-            ? t('salesDocument.email.sentViaProvider', 'Sent via the invoicing provider.')
-            : t('salesDocument.email.sentViaOpenLinker', "Sent via OpenLinker's mailer.")}
+            ? copy.sentViaProvider
+            : copy.sentViaOpenLinker}
         </p>
       ) : null}
     </section>

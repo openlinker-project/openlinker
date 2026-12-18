@@ -68,6 +68,9 @@ export interface IAutomationRulesService {
 
   listRulesByTrigger(trigger: AutomationTrigger): Promise<AutomationRule[]>;
 
+  /** Every rule across every trigger, ordered by trigger then creation (#4419). */
+  listRules(): Promise<AutomationRule[]>;
+
   /**
    * How many rules exist per trigger — the §5.5 divergence-1 trigger index page
    * (#2363). A pass-through to the repository method #2358 shipped for exactly

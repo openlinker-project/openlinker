@@ -13,27 +13,21 @@
  */
 import { useId, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { FormField } from '../../shared/ui/form-field';
-import { Select } from '../../shared/ui/select';
-import { AccessDeniedState, EmptyState, LoadingState } from '../../shared/ui/feedback-state';
+import { describeApiError } from '../../shared/api/describe-api-error';
+import { AccessDeniedState, Alert, EmptyState, FormField, LoadingState, Select, SettingsPageFrame, StatusBadge } from '@openlinker/ui';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
+import { useMessages } from '../../shared/i18n';
 import {
-  BUYER_EMAILS_COPY,
-  BUYER_EMAIL_TEMPLATE_COPY,
   channelKindOf,
   readBuyerEmailsSettings,
+  templateCopy,
   templatesFor,
   useBuyerEmailRules,
   useSetBuyerEmailsEnabledMutation,
   type BuyerEmailTemplate,
 } from '../../features/buyer-emails';
-
-const COPY = BUYER_EMAILS_COPY.page;
 
 /** Buyer emails are about orders, so only a connection orders come from is offered. */
 function takesOrders(connection: Connection): boolean {
@@ -48,6 +42,7 @@ function ConnectionSettings({
   /** True only once the rules are read and this template has none; never on a failed read. */
   isRuleMissing: (template: BuyerEmailTemplate) => boolean;
 }): ReactElement {
+  const COPY = useMessages('buyer-emails').page;
   const { showToast } = useToast();
   const update = useSetBuyerEmailsEnabledMutation();
   const switchId = useId();
@@ -59,7 +54,7 @@ function ConnectionSettings({
       { connectionId: connection.id, enabled },
       {
         onSuccess: () => showToast({ description: COPY.saved, tone: 'success' }),
-        onError: (error) => showToast({ description: error.message, tone: 'error' }),
+        onError: (error) => showToast({ description: describeApiError(error, 'buyer-emails'), tone: 'error' }),
       },
     );
   }
@@ -110,8 +105,8 @@ function ConnectionSettings({
               return (
                 <tr key={template} data-testid="buyer-email-template-row" data-template={template}>
                   <td>
-                    <strong>{BUYER_EMAIL_TEMPLATE_COPY[template].label}</strong>
-                    <p className="muted-text">{BUYER_EMAIL_TEMPLATE_COPY[template].description}</p>
+                    <strong>{templateCopy(template).label}</strong>
+                    <p className="muted-text">{templateCopy(template).description}</p>
                   </td>
                   <td>
                     {isRuleMissing(template) ? (
@@ -149,6 +144,8 @@ function ConnectionSettings({
 }
 
 export function BuyerEmailsPage(): ReactElement {
+  const COPY = useMessages('buyer-emails').page;
+  const tpl = useMessages('settings').template.buyerEmails;
   const [searchParams, setSearchParams] = useSearchParams();
   const connectionsQuery = useConnectionsQuery();
   // A template with no seeded rule never sends, so the list must not call it "On".
@@ -160,12 +157,20 @@ export function BuyerEmailsPage(): ReactElement {
   const selected = connections.find((connection) => connection.id === selectedId) ?? null;
 
   return (
-    <PageLayout
-      backTo={{ to: '/settings', label: 'Settings' }}
-      eyebrow="Settings"
+    <SettingsPageFrame
+      wide
+      backTo={{ to: '/settings', label: COPY.settings }}
+      eyebrow={COPY.settings}
       title={COPY.title}
+      short={tpl.short}
       description={COPY.description}
-    >
+      sections={[
+        {
+          id: 'emails',
+          label: tpl.short,
+          title: tpl.title,
+          hint: tpl.hint,
+          children: (
       <AccessGate require="connections:write" fallback={<AccessDeniedState message={COPY.adminOnly} />}>
         {connectionsQuery.isLoading ? (
           <div data-mk-state="list-loading" data-testid="buyer-emails-loading">
@@ -194,6 +199,9 @@ export function BuyerEmailsPage(): ReactElement {
           </>
         )}
       </AccessGate>
-    </PageLayout>
+          ),
+        },
+      ]}
+    />
   );
 }

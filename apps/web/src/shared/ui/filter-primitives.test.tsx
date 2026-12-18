@@ -6,12 +6,8 @@ import { useState, type ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ActiveFilterChips, type ActiveFilterChip } from './active-filter-chips';
-import { BareIconButton } from './bare-icon-button';
-import { FilterCheck } from './filter-check';
-import { FilterField, FilterGroup, FilterPanel } from './filter-panel';
-import { FilterSection, FilterSheet } from './filter-sheet';
-import { FilterToggleButton } from './filter-toggle-button';
+import { ActiveFilterChips, BareIconButton, FilterCheck, FilterField, FilterGroup, FilterPanel, FilterSection, FilterSheet, FilterToggleButton } from '@openlinker/ui';
+import type { ActiveFilterChip } from '@openlinker/ui';
 
 afterEach(cleanup);
 

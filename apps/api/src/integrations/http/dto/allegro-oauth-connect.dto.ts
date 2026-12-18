@@ -6,7 +6,19 @@
  *
  * @module apps/api/src/integrations/http/dto
  */
-import { IsString, IsNotEmpty, IsObject, IsOptional, IsUrl, IsUUID } from 'class-validator';
+import {
+  IsIn,
+  IsString,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsUrl,
+  IsUUID,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { OrderSyncStartDto } from './order-sync-start.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
@@ -16,21 +28,23 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
  * should redirect to for OAuth consent.
  */
 export class AllegroOAuthConnectDto {
-  @ApiProperty({
-    description: 'Allegro OAuth client ID',
+  @ApiPropertyOptional({
+    description: 'Allegro OAuth client ID. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.',
     example: 'your-client-id',
   })
+  @ValidateIf((dto: AllegroOAuthConnectDto) => !dto.connectionId || dto.clientId !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientId!: string;
+  clientId?: string;
 
-  @ApiProperty({
-    description: 'Allegro OAuth client secret',
+  @ApiPropertyOptional({
+    description: 'Allegro OAuth client secret. Required for a new connection. Optional when `connectionId` is set: the server then reuses the app credentials stored on that connection (#4568). Supplying both replaces them once the login succeeds.',
     example: 'your-client-secret',
   })
+  @ValidateIf((dto: AllegroOAuthConnectDto) => !dto.connectionId || dto.clientSecret !== undefined)
   @IsString()
   @IsNotEmpty()
-  clientSecret!: string;
+  clientSecret?: string;
 
   @ApiProperty({
     description: 'OAuth redirect URI (must match Allegro app configuration)',
@@ -42,7 +56,9 @@ export class AllegroOAuthConnectDto {
   redirectUri!: string;
 
   @ApiPropertyOptional({
-    description: 'Allegro environment (sandbox or production)',
+    description:
+      'Allegro environment (sandbox or production). Defaults to sandbox for a new connection; ' +
+      'a re-authentication without it uses the environment stored on the connection.',
     example: 'sandbox',
   })
   @IsString()
@@ -95,4 +111,30 @@ export class AllegroOAuthConnectDto {
   @IsObject()
   @IsOptional()
   deliveryOnDocuments?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether this connection expects its order lines to resolve to catalogue products, seeded ' +
+      'into the new connection config as `catalogueMode` (#4280). `none` lets a marketplace-only ' +
+      'install ingest orders without any catalogue; `linked` (or omitted) is today’s behaviour. ' +
+      'Ignored when re-authenticating an existing connection.',
+    enum: ['linked', 'none'],
+  })
+  @IsIn(['linked', 'none'])
+  @IsOptional()
+  catalogueMode?: 'linked' | 'none';
+
+  @ApiPropertyOptional({
+    description:
+      'Where order sync starts for the new connection (#4228): `now` (default, only orders from ' +
+      'now on) or `all` (the whole history). Allegro has no date lookup, so `from` is refused. ' +
+      'Carried through the OAuth round trip and stored when the connection is created. Ignored ' +
+      'when re-authenticating an existing connection.',
+    type: OrderSyncStartDto,
+    example: { mode: 'all' },
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OrderSyncStartDto)
+  orderSyncStart?: OrderSyncStartDto;
 }

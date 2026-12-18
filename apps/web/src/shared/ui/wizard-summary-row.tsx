@@ -12,7 +12,7 @@
  * shaped values opt into monospace via `mono`.
  */
 import type { ReactElement } from 'react';
-import { EmptyValue } from './empty-value';
+import { EmptyValue } from '@openlinker/ui';
 
 export interface WizardSummaryRowProps {
   label: string;

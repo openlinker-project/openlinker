@@ -1,4 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  interpolate,
+  renderRich,
+  useMessages,
+  usePlural,
+  type Messages,
+  type PluralFn,
+  type ResolvedCopy,
+} from '../../../shared/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
@@ -6,10 +24,12 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import type { Connection } from '../api/connections.types';
 import { hasMissingCredentials } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';
+import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { useProductMasterConnections } from '../hooks/use-product-master-connections';
 import {
   buildEditConnectionSchema,
   mergeStructuredIntoConfig,
+  seedCallbackUrlDefault,
   toUpdateConnectionInput,
   type EditConnectionFormSubmission,
   type EditConnectionFormValues,
@@ -20,43 +40,62 @@ import {
 import { RateLimitSection } from './rate-limit-section';
 import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
+import { PaymentWritebackSection } from './payment-writeback-section';
+import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
+import { ShippingNoticeTimingSection } from './shipping-notice-timing-section';
+import { CarrierNoticeSection } from './carrier-notice-section';
+import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
+import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
+import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
 import { SalesDocumentStatusSection } from './sales-document-status-section';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, FormErrorSummary, FormField, Input, Select, SettingsPageFrame, Textarea } from '@openlinker/ui';
+import type { SettingsPageSection } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
+import { useSession } from '../../../shared/auth/use-session';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
+import { resolvePlatformLabel } from '../../mappings';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import {
   usePlatform,
+  usePlatforms,
   readConfigString,
   type PluginEditConnectionFields,
 } from '../../../shared/plugins';
 import { POLISH_VOIVODESHIP_VALUES } from '../types/polish-voivodeship.types';
-import { INVOICE_TRIGGER_MODEL_VALUES } from '../types/invoice-trigger-model.types';
+import { resolveTriggerModelForKind } from '../lib/resolve-trigger-model-for-kind';
 import { isPricingDestination } from '../lib/pricing-destination';
+import { readCatalogueMode } from '../lib/catalogue-mode';
+import { CatalogueModeFieldset } from './catalogue-mode-fieldset';
+import { ConnectionPlatformMark } from './connection-platform-mark';
 import { ApiError } from '../../../shared/api/api-error';
 import { isStockLocationOverrideValidationError } from '../lib/stock-location-override-error';
 import { collectFormErrorMessages } from '../lib/collect-form-error-messages';
 import { isOmsRoutingUiEnabled } from '../../../shared/config/oms-routing-ui';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 interface EditConnectionFormProps {
   connection: Connection;
+  /** Back link above the header; the page owns where it points. */
+  backTo?: { to: string; label: ReactNode };
+  /** Platform tile shown left of the connection name. */
+  mark?: ReactNode;
+  /** Replaces the default one-line description (platform, environment, status). */
+  subtitle?: ReactNode;
+  /** Line under the condensed title once the page scrolls (what this page is). */
+  eyebrow?: string;
+  /** Page title; the connection's name when omitted. */
+  title?: ReactNode;
 }
 
-const NEEDS_ATTENTION_ONE = '1 field needs attention. See the list at the top of the form.';
+type EditConnectionCopy = ResolvedCopy<Messages['connections']>['editConnectionForm'];
 
-function describeInvalidFields(count: number): string {
-  if (count === 1) return NEEDS_ATTENTION_ONE;
-  if (count > 1) return `${count} fields need attention. See the list at the top of the form.`;
-  return 'Some fields need attention. See the list at the top of the form.';
+function describeInvalidFields(copy: EditConnectionCopy, plural: PluralFn, count: number): string {
+  if (count >= 1) return plural(count, copy.needsAttention, { n: count });
+  return copy.someNeedAttention;
 }
 
 /**
@@ -75,6 +114,7 @@ const HOST_STRUCTURED_FIELDS = [
   'openlinkerCallbackBaseUrl',
   'callbackBaseUrl',
   'masterCatalogConnectionId',
+  'catalogueMode',
   'defaultCarrierId',
   'unmanagedStockQuantity',
   'inpostPsModuleType',
@@ -111,23 +151,18 @@ function readUnmanagedStockQuantity(config: Record<string, unknown>): string {
 }
 
 /**
- * #759 — Read the Subiekt invoice trigger model out of NESTED
- * `config.invoicing.triggerModel`. Narrows to a known
- * `INVOICE_TRIGGER_MODEL_VALUES` value; out-of-band / legacy values fall
- * through to `''` (the operator re-picks), exactly as the BE
- * `getInvoiceTriggerModel` warns-and-defaults. Clone of `readUnmanagedStockQuantity`.
+ * #759 — Read the Subiekt invoice trigger model. Since #3582 this is the
+ * EFFECTIVE `invoice` model, resolved like the BE gate
+ * (`salesDocument.triggerModels.invoice` → legacy `invoicing.triggerModel`), so
+ * the form shows the value that will be enforced even after the sales-documents
+ * table set a kind-scoped one. Nothing recognised reads as `''` (the operator
+ * re-picks), as before.
  */
 function readTriggerModel(
   config: Record<string, unknown>,
 ): NonNullable<EditConnectionFormValues['subiektTriggerModel']> {
-  const invoicing =
-    typeof config.invoicing === 'object' && config.invoicing !== null
-      ? (config.invoicing as Record<string, unknown>)
-      : {};
-  const raw = invoicing.triggerModel;
-  return typeof raw === 'string' && (INVOICE_TRIGGER_MODEL_VALUES as readonly string[]).includes(raw)
-    ? (raw as (typeof INVOICE_TRIGGER_MODEL_VALUES)[number])
-    : '';
+  const resolved = resolveTriggerModelForKind(config, 'invoice');
+  return resolved.source === 'default' ? '' : resolved.model;
 }
 
 /**
@@ -303,6 +338,7 @@ function readInpostSenderAddress(
       ? (raw.address as Record<string, unknown>)
       : {};
   return {
+    company: typeof raw.company === 'string' ? raw.company : '',
     name: typeof raw.name === 'string' ? raw.name : '',
     email: typeof raw.email === 'string' ? raw.email : '',
     phone: typeof raw.phone === 'string' ? raw.phone : '',
@@ -407,6 +443,19 @@ function readSellerDefaults(
   };
 }
 
+// The config a form was reset from; it was serialised by this component, so a
+// parse failure means "nothing loaded" rather than a user error.
+function readLoadedConfig(configText: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(configText ?? '{}');
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function isParseableJson(text: string): boolean {
   try {
     JSON.parse(text);
@@ -416,18 +465,60 @@ function isParseableJson(text: string): boolean {
   }
 }
 
-export function EditConnectionForm({ connection }: EditConnectionFormProps): ReactElement {
+
+/**
+ * Marks the save bar while it is stuck to the bottom of the window, so it drops
+ * its bottom corners only then. A stuck bar sits flush with the viewport edge,
+ * which a 1px inset root makes it overhang.
+ */
+function observeStuckToBottom(el: HTMLDivElement | null): (() => void) | undefined {
+  if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+  const io = new IntersectionObserver(
+    ([entry]) => el.toggleAttribute('data-stuck', entry.intersectionRatio < 1),
+    { rootMargin: '0px 0px -1px 0px', threshold: [1] }
+  );
+  io.observe(el);
+  return () => io.disconnect();
+}
+
+export function EditConnectionForm({ connection, backTo, mark, subtitle, title, eyebrow }: EditConnectionFormProps): ReactElement {
   const apiClient = useApiClient();
   const updateConnection = useUpdateConnectionMutation();
   const { showToast } = useToast();
+  const copy = useMessages('connections').editConnectionForm;
+  const plural = usePlural();
   // DEF-21: advisory notices the save returned. They outlive the toast, so the
   // form stays put and lets the operator read them before moving on.
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
+  // A changed storefront URL is where orders are sent to the OpenLinker module,
+  // so the save re-runs the connection test and warns under the field when the
+  // module does not answer there. Advisory only: the save already happened.
+  const testConnection = useTestConnectionMutation();
+  const [storefrontWarning, setStorefrontWarning] = useState<string | null>(null);
   const navigate = useNavigate();
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
+  // Until the session resolves the permission list is empty, which is "not known yet", not "denied":
+  // locking the form then would flash a read-only form at every operator on each page load.
+  const { isReady: sessionReady } = useSession();
+  // The public demo deliberately shows editable inputs with a disabled Save (#1615), so only a real
+  // read-only session locks the whole form.
+  const readOnly = sessionReady && !write.canWrite && !demoMode;
   const [showRawJson, setShowRawJson] = useState(false);
+  const [emptySlots, setEmptySlots] = useState<ReadonlySet<string>>(new Set());
+  const markSlotEmpty = useCallback((id: string): void => {
+    setEmptySlots((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+  }, []);
   const plugin = usePlatform(connection.platformType);
+  // The placeholder names THIS platform's default adapter, the one the backend
+  // uses when the field is empty. A fixed example named PrestaShop's on every
+  // platform, which read as a misconfigured connection (#4447).
+  const adaptersQuery = useAdaptersQuery();
+  const defaultAdapterKey = findPlatformAdapter(
+    adaptersQuery.data,
+    connection.platformType
+  )?.adapterKey;
+  const platforms = usePlatforms();
   // #1330 — the platform's non-render structured-config half: Zod schema
   // fragment, read-side hydration, write-side assembly. Memoized on the plugin
   // reference (stable from the registry) so the RHF resolver isn't rebuilt per
@@ -438,8 +529,9 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
     [connectionConfig],
   );
 
-  const form = useForm<EditConnectionFormValues, undefined, EditConnectionFormSubmission>({
-    defaultValues: {
+  const callbackKey = plugin?.callbackUrlConfigKey ?? 'openlinkerCallbackBaseUrl';
+  const callbackDefault = plugin?.getCallbackUrlDefault?.() ?? '';
+  const buildDefaultValues = (): EditConnectionFormValues => ({
       name: connection.name,
       baseUrl: readConfigString(connection.config, 'baseUrl'),
       siteUrl: readConfigString(connection.config, 'siteUrl'),
@@ -449,18 +541,20 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       // connection has none yet. Browser-context value, not server-trusted; the
       // BE doesn't derive this from request headers (host-header injection risk),
       // so the FE owns the convenience default. Operator can override for dev
-      // (e.g. http://host.docker.internal:3000) by editing the field.
+      // (e.g. http://host.docker.internal:3000) by editing the field. Only the
+      // key the platform actually uses is pre-filled, and `configText` below is
+      // seeded with the same value so Save persists it (#4451).
       openlinkerCallbackBaseUrl:
         readConfigString(connection.config, 'openlinkerCallbackBaseUrl') ||
-        plugin?.getCallbackUrlDefault?.() ||
+        (callbackKey === 'openlinkerCallbackBaseUrl' ? callbackDefault : '') ||
         '',
-      // Erli's own callback-URL config key (#1454 follow-up) — same
-      // pre-fill convenience as PrestaShop's `openlinkerCallbackBaseUrl`.
+      // Erli's own callback-URL config key (#1454 follow-up).
       callbackBaseUrl:
         readConfigString(connection.config, 'callbackBaseUrl') ||
-        plugin?.getCallbackUrlDefault?.() ||
+        (callbackKey === 'callbackBaseUrl' ? callbackDefault : '') ||
         '',
       masterCatalogConnectionId: readConfigString(connection.config, 'masterCatalogConnectionId'),
+      catalogueMode: readCatalogueMode(connection.config),
       // PS `defaultCarrierId` is persisted as a number; the form keeps it
       // as a string so the same `<Select>` primitive serves both this
       // field and the per-method mapping dropdown (#517).
@@ -473,7 +567,11 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       unmanagedStockQuantity: readUnmanagedStockQuantity(connection.config),
       inpostPsModuleType:
         connection.config.inpostPsModuleType === 'official_inpost' ? 'official_inpost' : '',
-      configText: JSON.stringify(connection.config, null, 2),
+      configText: JSON.stringify(
+        seedCallbackUrlDefault(connection.config, callbackKey, callbackDefault),
+        null,
+        2,
+      ),
       adapterKey: connection.adapterKey ?? '',
       sellerDefaults: readSellerDefaults(connection.config),
       // #759 — symmetric read-side hydration for the Subiekt fields, or an
@@ -503,13 +601,35 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       stockLocationOverride: readStockLocationOverride(connection.config),
       // "This system packs and ships orders itself" (#2118) — platform-neutral.
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
+      // "When the buyer pays later" (#3963) — platform-neutral.
+      paymentWriteback: readPaymentWritebackForm(connection.config),
+      // When a sales channel gets the tracking number (#4465).
+      trackingNoticeMoment: readTrackingNoticeMoment(connection.config),
+      // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
+      buyerDataRetention: readBuyerDataSettings(connection.config),
       // Plugin-owned structured fields (#1330) — the platform's contribution
       // hydrates its own field slice (e.g. KSeF seller/payment) so an
       // unrelated save doesn't blank the persisted platform config.
       ...(connectionConfig?.readConfigToForm(connection.config) ?? {}),
-    },
+    });
+
+  const form = useForm<EditConnectionFormValues, undefined, EditConnectionFormSubmission>({
+    defaultValues: buildDefaultValues(),
     resolver: zodResolver(resolverSchema),
   });
+
+  // The guided tour (and any other writer) saves a setting while this page is open; without a reset the
+  // form keeps showing the old value and a later Save would write it back. A form with unsaved edits is left alone.
+  // Read during render: react-hook-form only tracks `isDirty` once it has been read, so reading it
+  // first inside the effect returned false and a sibling save wiped the operator's unsaved edits.
+  const { isDirty } = form.formState;
+  const seenUpdatedAtRef = useRef(connection.updatedAt);
+  useEffect(() => {
+    if (seenUpdatedAtRef.current === connection.updatedAt) return;
+    seenUpdatedAtRef.current = connection.updatedAt;
+    if (!isDirty) form.reset(buildDefaultValues());
+    // Only a new server version resets the form, so the effect depends on that alone (the react-hooks lint rule is not enabled in this repo).
+  }, [connection.updatedAt]);
 
   const validationMessages = collectFormErrorMessages(form.formState.errors);
 
@@ -557,6 +677,7 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
   const localAutoSelectId = candidates.length === 1 ? candidates[0].id : undefined;
 
   const masterCatalogValue = form.watch('masterCatalogConnectionId') ?? '';
+  const catalogueModeValue = form.watch('catalogueMode') === 'none' ? 'none' : 'linked';
   const storedMasterRaw = connection.config.masterCatalogConnectionId;
   const hasStoredMaster = typeof storedMasterRaw === 'string';
   const isStaleMaster =
@@ -726,6 +847,29 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
 
+  // #3963 — re-serialize `config.paymentWriteback` into configText. Same shape
+  // as `syncFulfilmentOwnershipToJson`: the section sets the value FIRST.
+  function syncPaymentWritebackToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      paymentWriteback: form.getValues('paymentWriteback'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
+  // #4465 — re-serialize `config.shipping.trackingNoticeMoment` into
+  // configText. Same shape as `syncFulfilmentOwnershipToJson`: the section sets
+  // the value FIRST; the merge keeps the namespace's other keys.
+  function syncTrackingNoticeMomentToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      trackingNoticeMoment: form.getValues('trackingNoticeMoment'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
   // Auto-select the sole candidate ONCE on mount, only when the server never
   // stored a value (typeof check distinguishes "unset" from an explicit `""`
   // opt-out) and the operator hasn't already touched the picker. Never marks
@@ -734,6 +878,9 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
   useEffect(() => {
     if (autoSelectFiredRef.current) return;
     if (!needsMasterCatalog) return;
+    // #4281: a connection that declares it has no catalog must not get one picked
+    // for it behind the operator's back.
+    if (catalogueModeValue === 'none') return;
     if (hasStoredMaster) return;
     if (!localAutoSelectId) return;
     if (connectionsQuery.isLoading) return;
@@ -754,10 +901,27 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
   // `Alert` / `FormErrorSummary` sit at the top of a long form while the
   // button is at the bottom, so a failure is also reported as a toast.
   const showSaveFailedToast = (description: string): void => {
-    showToast({ tone: 'error', title: 'Changes not saved', description });
+    showToast({ tone: 'error', title: copy.notSavedTitle, description });
+  };
+
+  const findStorefrontModuleWarning = async (
+    config: Record<string, unknown>,
+  ): Promise<string | null> => {
+    try {
+      const result = await testConnection.mutateAsync(connection.id);
+      if (result.outcome !== 'module-unreachable') return null;
+      // Same fallback the backend uses for the module address.
+      const url =
+        typeof config.storefrontBaseUrl === 'string' ? config.storefrontBaseUrl : config.baseUrl;
+      return interpolate(copy.moduleUnreachable, { url: typeof url === 'string' ? url : '' });
+    } catch {
+      // A test that could not run says nothing about the module.
+      return null;
+    }
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
+    setStorefrontWarning(null);
     try {
       const input = toUpdateConnectionInput(values);
       // A sibling plugin-owned panel (e.g. a platform's CredentialsPanel) may
@@ -770,6 +934,18 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       // anything the operator actually edited in the raw JSON still wins.
       const fresh = await apiClient.connections.getById(connection.id);
       const mergedConfig: Record<string, unknown> = { ...fresh.config, ...input.config };
+      // #4462 - a key the operator cleared (present at load, absent from this
+      // form's config) must stay cleared; the spread above would otherwise put
+      // the stored value back, e.g. a broken storefront URL that cannot be removed.
+      // "Present at load" is the config this form was last reset from, not the
+      // live `connection` prop: a sibling panel's save refreshes that prop while
+      // the form is dirty, and its new keys must survive the spread.
+      if (input.config) {
+        const loadedConfig = readLoadedConfig(form.formState.defaultValues?.configText);
+        for (const key of Object.keys(loadedConfig)) {
+          if (!(key in input.config)) delete mergedConfig[key];
+        }
+      }
       // #3149/#3166 review — for a viable pricing DESTINATION,
       // `config.pricingRule` is owned exclusively by the dedicated
       // `PricingAndSyncSection` page (nested `{default, sourceOverrides}`,
@@ -801,13 +977,20 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       });
       showToast({
         tone: 'success',
-        title: 'Connection updated',
-        description: 'Connection settings have been saved.',
+        title: copy.updatedTitle,
+        description: copy.updatedDescription,
       });
+      const moduleWarning =
+        fresh.config.storefrontBaseUrl !== mergedConfig.storefrontBaseUrl
+          ? await findStorefrontModuleWarning(mergedConfig)
+          : null;
+      setStorefrontWarning(moduleWarning);
       if (saved?.warnings && saved.warnings.length > 0) {
         setSaveWarnings(saved.warnings);
         return;
       }
+      // Stay on the form so the warning under the field is read.
+      if (moduleWarning !== null) return;
       void navigate(`/connections/${connection.id}`);
     } catch (error) {
       // #3207 — a 400 naming `config.stockLocationOverride` (unknown/retired
@@ -824,158 +1007,187 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
       // prose the backend is free to reword, and a reworded message would
       // have silently reverted this to the generic banner (review finding).
       if (error instanceof ApiError && isStockLocationOverrideValidationError(error)) {
-        form.setError('stockLocationOverride', { message: error.message });
+        form.setError('stockLocationOverride', { message: describeApiError(error, 'connections') });
         updateConnection.reset();
         // The field and the summary already carry the message; the toast
         // points at them rather than repeating it a third time.
-        showSaveFailedToast(NEEDS_ATTENTION_ONE);
+        showSaveFailedToast(describeInvalidFields(copy, plural, 1));
         return;
       }
       // Covers the PATCH rejecting (also shown in the top-of-form `Alert`) and
       // anything thrown before it - the pre-submit refetch or the input
       // mapping - which `updateConnection.error` never sees.
-      showSaveFailedToast(
-        error instanceof Error && error.message ? error.message : 'An unexpected error occurred.',
-      );
+      showSaveFailedToast(describeApiError(error, 'connections'));
     }
   }, (errors) => {
-    showSaveFailedToast(describeInvalidFields(collectFormErrorMessages(errors).length));
+    showSaveFailedToast(
+      describeInvalidFields(copy, plural, collectFormErrorMessages(errors).length),
+    );
   });
 
-  return (
-    <form className="form-card form-narrow" onSubmit={(event) => void onSubmit(event)} noValidate>
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">Edit connection</p>
-          <h3 className="section-title">{connection.name}</h3>
-        </div>
-        <span className="panel__meta">Update settings</span>
-      </div>
+  // The raw JSON mirrors every structured edit, so it counts on its own only
+  // when it is the one thing that changed (an edit made in the JSON editor).
+  const dirtyKeys = Object.keys(form.formState.dirtyFields);
+  // A pre-filled callback URL that is not stored yet sits in the default values,
+  // so RHF never marks it dirty; count it, or the save bar says nothing is
+  // unsaved while the value is not on the server (#4451). A field the operator
+  // edited is already counted as dirty.
+  const callbackSeedPending =
+    readConfigString(connection.config, callbackKey) === '' &&
+    !dirtyKeys.includes(callbackKey) &&
+    configIsParseable &&
+    readConfigString(JSON.parse(configText) as Record<string, unknown>, callbackKey) !== '';
+  // The seed is not a change the operator made, so it is not counted as one; the bar
+  // names it on its own instead, so it never claims nothing will be written (#4451).
+  const unsavedCount =
+    dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
+      ? 1
+      : dirtyKeys.filter((key) => key !== 'configText').length;
+  const PluginSectionBadge = plugin?.SectionBadge;
+  const platformLabel = resolvePlatformLabel(platforms, connection);
+  const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
+  const sections: SettingsPageSection[] = [
+    {
+      id: 'general',
+      label: copy.sections.general,
+      title: copy.sections.general,
+      children: (
+        <>
+          <div className="form-rows">
+            <FormField
+              label={copy.fields.name.label}
+              name="name"
+              error={form.formState.errors.name?.message}
+              description={copy.fields.name.description}
+            >
+              <Input
+                {...form.register('name')}
+                placeholder={copy.fields.name.placeholder}
+                invalid={Boolean(form.formState.errors.name)}
+              />
+            </FormField>
 
-      {form.formState.submitCount > 0 && validationMessages.length > 0 ? (
-        <FormErrorSummary errors={validationMessages} />
-      ) : null}
-      {updateConnection.error ? (
-        <Alert tone="error" title="Unable to update connection">
-          {updateConnection.error.message}
-        </Alert>
-      ) : null}
-      {saveWarnings.length > 0 ? (
-        <Alert
-          tone="warning"
-          title="Saved, with something to check"
-          data-testid="connection-save-warnings"
-          action={
-            <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
-              Go to connection
-            </Button>
-          }
-        >
-          {saveWarnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-        </Alert>
-      ) : null}
+            {/* The platform cannot change after create, so it reads as a value,
+                not a disabled field that looks like it is waiting for input (#4451). */}
+            <FormField
+              label={copy.fields.platformType.label}
+              name="platformType"
+              description={copy.fields.platformType.description}
+            >
+              <output className="form-value edit-connection__platform" title={connection.platformType}>
+                <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} size="sm" />
+                {platformLabel}
+              </output>
+            </FormField>
 
-      <FormField label="Connection name" name="name" error={form.formState.errors.name?.message}>
-        <Input
-          {...form.register('name')}
-          placeholder="Main PrestaShop Store"
-          invalid={Boolean(form.formState.errors.name)}
-        />
-      </FormField>
+            {PluginCredentialsPanel ? (
+              <PluginCredentialsPanel connection={connection} />
+            ) : (
+              <FormField label={copy.fields.credentials.label} name="credentials">
+                <Input
+                  value={
+                    hasMissingCredentials(connection)
+                      ? copy.fields.credentials.removed
+                      : connection.credentialsBacked
+                        ? copy.fields.credentials.stored
+                        : copy.fields.credentials.environment
+                  }
+                  disabled
+                />
+              </FormField>
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'platform',
+      label: platformSectionLabel,
+      title: platformSectionLabel,
+      badge: PluginSectionBadge ? <PluginSectionBadge connection={connection} /> : undefined,
+      children: (
+        <PlatformSlots id="platform" onEmpty={markSlotEmpty}>
+          {hasStructuredInputs && !configIsParseable ? (
+            <Alert tone="warning" title={copy.rawJsonInvalid.title}>
+              {copy.rawJsonInvalid.body}
+            </Alert>
+          ) : null}
 
-      <FormField label="Platform type" name="platformType">
-        <Input value={connection.platformType} disabled />
-      </FormField>
+          {StructuredSection ? (
+            <StructuredSection
+              connection={connection}
+              form={form}
+              configIsParseable={configIsParseable}
+              syncStructuredToJson={(field, value, options) =>
+                syncStructuredToJson(field as SyncableField, value, options)
+              }
+              syncObjectToJson={syncSubiektCapabilitiesToJson}
+              syncInpostSenderAddressToJson={syncInpostSenderAddressToJson}
+              syncInfaktBankAccountToJson={syncInfaktBankAccountToJson}
+              fieldWarnings={
+                storefrontWarning === null ? undefined : { storefrontBaseUrl: storefrontWarning }
+              }
+            />
+          ) : null}
 
-      {PluginCredentialsPanel ? (
-        <PluginCredentialsPanel connection={connection} />
-      ) : (
-        <FormField label="Credentials" name="credentials">
-          <Input
-            value={
-              hasMissingCredentials(connection)
-                ? 'Not set - removed when this connection was archived'
-                : connection.credentialsBacked
-                  ? 'Stored securely (managed by integration)'
-                  : 'Environment variable (not editable via UI)'
-            }
-            disabled
-          />
-        </FormField>
-      )}
+          {needsMasterCatalog ? (
+            <CatalogueModeFieldset
+              value={catalogueModeValue}
+              disabled={!configIsParseable}
+              onChange={(value) => syncStructuredToJson('catalogueMode', value)}
+            >
+              <MarketplaceCatalogPicker
+                value={masterCatalogValue}
+                candidates={candidates}
+                isLoading={connectionsQuery.isLoading}
+                loadError={connectionsQuery.error}
+                isStale={isStaleMaster}
+                errorMessage={form.formState.errors.masterCatalogConnectionId?.message}
+                disabled={!configIsParseable}
+                onChange={(value) => syncStructuredToJson('masterCatalogConnectionId', value)}
+                onRetry={() => void connectionsQuery.refetch()}
+              />
+            </CatalogueModeFieldset>
+          ) : null}
 
-      <FormField
-        label="Adapter key"
-        name="adapterKey"
-        error={form.formState.errors.adapterKey?.message}
-        description="Optional when the default adapter can be inferred from the selected platform."
-      >
-        <Input
-          {...form.register('adapterKey')}
-          placeholder="prestashop.webservice.v1"
-          invalid={Boolean(form.formState.errors.adapterKey)}
-        />
-      </FormField>
+          {ExtraSection ? (
+            <ExtraSection
+              connection={connection}
+              form={form}
+              configIsParseable={configIsParseable}
+              syncSellerDefaultsToJson={syncSellerDefaultsToJson}
+            />
+          ) : null}
+        </PlatformSlots>
+      ),
+    },
+  ];
 
-      {hasStructuredInputs && !configIsParseable ? (
-        <Alert tone="warning" title="Raw JSON is invalid">
-          Fix the raw config JSON below before editing the structured inputs — they are locked so
-          your custom JSON keys are not silently lost.
-        </Alert>
-      ) : null}
-
-      {StructuredSection ? (
-        <StructuredSection
-          connection={connection}
-          form={form}
-          configIsParseable={configIsParseable}
-          syncStructuredToJson={(field, value, options) =>
-            syncStructuredToJson(field as SyncableField, value, options)
-          }
-          syncObjectToJson={syncSubiektCapabilitiesToJson}
-          syncInpostSenderAddressToJson={syncInpostSenderAddressToJson}
-          syncInfaktBankAccountToJson={syncInfaktBankAccountToJson}
-        />
-      ) : null}
-
-      {needsMasterCatalog ? (
-        <MarketplaceCatalogPicker
-          value={masterCatalogValue}
-          candidates={candidates}
-          isLoading={connectionsQuery.isLoading}
-          loadError={connectionsQuery.error}
-          isStale={isStaleMaster}
-          errorMessage={form.formState.errors.masterCatalogConnectionId?.message}
-          disabled={!configIsParseable}
-          onChange={(value) => syncStructuredToJson('masterCatalogConnectionId', value)}
-          onRetry={() => void connectionsQuery.refetch()}
-        />
-      ) : null}
-
-      {ExtraSection ? (
-        <ExtraSection
-          connection={connection}
-          form={form}
-          configIsParseable={configIsParseable}
-          syncSellerDefaultsToJson={syncSellerDefaultsToJson}
-        />
-      ) : null}
-
-      {/* #2159 — capability-gated, not platform-gated: any connection that can
-          issue a sales document (invoice OR fiscal receipt) shows its routing
-          status here, read-only. Editing lives ONLY at Settings → Sales
-          documents — see `SalesDocumentStatusSection`'s doc comment for why. */}
-      {connection.enabledCapabilities.includes('Invoicing') ||
-      connection.enabledCapabilities.includes('Fiscalization') ? (
+  // #2159 - capability-gated, not platform-gated: any connection that can
+  // issue a sales document (invoice OR fiscal receipt) shows its routing
+  // status here, read-only. Editing lives ONLY at Settings -> Sales
+  // documents - see `SalesDocumentStatusSection`'s doc comment for why.
+  if (
+    connection.enabledCapabilities.includes('Invoicing') ||
+    connection.enabledCapabilities.includes('Fiscalization')
+  ) {
+    sections.push({
+      id: 'sales-documents',
+      label: copy.sections.salesDocuments,
+      children: (
         <SalesDocumentStatusSection
           connection={connection}
           allConnections={connectionsQuery.data ?? []}
         />
-      ) : null}
+      ),
+    });
+  }
 
-      {/* #1810 — generic, platform-neutral: rendered for every connection regardless of platformType. */}
+  // #1810 - generic, platform-neutral: rendered for every connection regardless of platformType.
+  sections.push({
+    id: 'rate-limit',
+    label: copy.sections.rateLimit,
+    children: (
       <RateLimitSection
         connectionId={connection.id}
         form={form}
@@ -983,19 +1195,20 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
         syncRateLimitToJson={syncRateLimitToJson}
         defaultRateLimit={connection.defaultRateLimit ?? null}
       />
+    ),
+  });
 
-      {/* #2610 — generic, platform-neutral: rendered for every connection.
-          `pricingRuleManagedElsewhere` (#3149/#3166 review) is true for a
-          viable pricing DESTINATION (`needsMasterCatalog`) — that population
-          now owns `config.pricingRule` exclusively through the dedicated
-          `PricingAndSyncSection` page (nested `{default, sourceOverrides}`
-          shape), so this section renders a read-only pointer there instead
-          of its own editable flat-shape fields for the same key. Two
-          independent editors of one config key on one mega-form produced a
-          contradiction on first paint, a destructive checkbox interaction,
-          and a stale-merge-on-submit hazard; this is the structural fix
-          rather than a UI-only patch, since `onSubmit` below also excludes
-          `pricingRule` from what this form ever writes for that population. */}
+  // #2610 - generic, platform-neutral: rendered for every connection.
+  // `pricingRuleManagedElsewhere` (#3149/#3166 review) is true for a viable
+  // pricing DESTINATION (`needsMasterCatalog`): that population owns
+  // `config.pricingRule` exclusively through the dedicated
+  // `PricingAndSyncSection` page, so this section renders a read-only pointer
+  // there. Two editors of one config key on one form contradicted each other,
+  // and `onSubmit` also excludes `pricingRule` for that population.
+  sections.push({
+    id: 'stock-pricing',
+    label: copy.sections.stockPricing,
+    children: (
       <StockAndPricingSection
         form={form}
         configIsParseable={configIsParseable}
@@ -1007,55 +1220,218 @@ export function EditConnectionForm({ connection }: EditConnectionFormProps): Rea
           needsMasterCatalog ? { href: `/connections/${connection.id}/pricing-sync` } : undefined
         }
       />
+    ),
+  });
 
-      {/* #2118 — only a connection that can be an order destination can own
-          fulfilment, so the checkbox is withheld elsewhere rather than
-          persisting a flag nothing reads. */}
-      {connection.enabledCapabilities.includes('OrderProcessorManager') ? (
+  // #2118 - only a connection that can be an order destination can own
+  // fulfilment, so the checkbox is withheld elsewhere rather than persisting a
+  // flag nothing reads. #3963 - the payment writeback is read in the same place.
+  if (connection.enabledCapabilities.includes('OrderProcessorManager')) {
+    sections.push({
+      id: 'fulfilment',
+      label: copy.sections.fulfilment,
+      children: (
         <FulfilmentOwnershipSection
           form={form}
           configIsParseable={configIsParseable}
           syncFulfilmentOwnershipToJson={syncFulfilmentOwnershipToJson}
         />
-      ) : null}
+      ),
+    });
+    sections.push({
+      id: 'payment-writeback',
+      label: copy.sections.paymentWriteback,
+      children: (
+        <PaymentWritebackSection
+          connectionId={connection.id}
+          form={form}
+          configIsParseable={configIsParseable}
+          syncPaymentWritebackToJson={syncPaymentWritebackToJson}
+        />
+      ),
+    });
+  }
 
-      <div className="config-panel__toggle">
-        <Button
-          tone="secondary"
-          type="button"
-          onClick={() => setShowRawJson((prev) => !prev)}
-          aria-expanded={showRawJson}
-        >
-          {showRawJson ? 'Hide raw config JSON' : 'Show raw config JSON'}
-        </Button>
-      </div>
+  // #4465 - one "shipping notice" section, capability-driven. A sales channel chooses WHEN it gets the
+  // tracking number; a carrier only points to the shops, since the moment is each shop's choice. A
+  // connection that is both (Allegro) shows the channel section plus one line about its labels.
+  const isNoticeChannel = isShippingNoticeChannel(connection);
+  const isNoticeCarrier = connection.enabledCapabilities.includes('ShippingProviderManager');
+  if (isNoticeChannel || isNoticeCarrier) {
+    sections.push({
+      id: 'shipping-notice',
+      label: copy.sections.shippingNotice,
+      children: isNoticeChannel ? (
+        <ShippingNoticeTimingSection
+          connection={connection}
+          form={form}
+          configIsParseable={configIsParseable}
+          alsoCarrier={isNoticeCarrier}
+          syncTrackingNoticeMomentToJson={syncTrackingNoticeMomentToJson}
+          syncStructuredToJson={(field, value) => syncStructuredToJson(field as SyncableField, value)}
+        />
+      ) : (
+        <CarrierNoticeSection connection={connection} allConnections={connectionsQuery.data ?? []} />
+      ),
+    });
+  }
 
-      {showRawJson || !hasStructuredInputs ? (
+  // #4289 - buyer data rules: read for any connection that takes orders. `null` inherits
+  // the general rules from the settings page.
+  if (connection.enabledCapabilities.includes('OrderSource')) {
+    sections.push({
+      id: 'buyer-data',
+      label: copy.sections.buyerData,
+      children: <BuyerDataSection connectionId={connection.id} form={form} />,
+    });
+  }
+
+  if (connection.enabledCapabilities.includes('OrderSource') || connection.enabledCapabilities.includes('ProductMaster')) {
+    sections.push({
+      id: 'shipping',
+      label: copy.sections.shipping,
+      title: copy.sectionTitles.shipping,
+      children: <ChannelShippingSummarySection connection={connection} />,
+    });
+  }
+
+  sections.push({
+    id: 'advanced',
+    label: copy.sections.advanced,
+    title: copy.sections.advanced,
+    children: (
+      <>
+        {/* Rarely changed and easy to misread as broken, so it lives with the
+            raw config rather than among the everyday fields (#4451). */}
         <FormField
-          label="Config JSON"
-          name="configText"
-          error={form.formState.errors.configText?.message}
-          description="Raw configuration. Edit carefully — secrets must remain outside the browser."
+          label={copy.fields.adapterKey.label}
+          name="adapterKey"
+          error={form.formState.errors.adapterKey?.message}
+          description={copy.fields.adapterKey.description}
         >
-          <Textarea
-            {...form.register('configText')}
-            rows={10}
-            invalid={Boolean(form.formState.errors.configText)}
+          <Input
+            {...form.register('adapterKey')}
+            placeholder={defaultAdapterKey}
+            invalid={Boolean(form.formState.errors.adapterKey)}
           />
         </FormField>
+
+        <div className="config-panel__toggle">
+          <Button
+            tone="secondary"
+            type="button"
+            onClick={() => setShowRawJson((prev) => !prev)}
+            aria-expanded={showRawJson}
+          >
+            {showRawJson ? copy.rawJson.hide : copy.rawJson.show}
+          </Button>
+        </div>
+
+        {showRawJson || !hasStructuredInputs ? (
+          <FormField
+            label={copy.rawJson.label}
+            name="configText"
+            error={form.formState.errors.configText?.message}
+            description={copy.rawJson.description}
+          >
+            <Textarea
+              {...form.register('configText')}
+              rows={10}
+              invalid={Boolean(form.formState.errors.configText)}
+            />
+          </FormField>
+        ) : null}
+      </>
+    ),
+  });
+
+  return (
+    <form onSubmit={(event) => void onSubmit(event)} noValidate>
+      {form.formState.submitCount > 0 && validationMessages.length > 0 ? (
+        <FormErrorSummary errors={validationMessages} />
+      ) : null}
+      {updateConnection.error ? (
+        <Alert tone="error" title={copy.errorTitle}>
+          {describeApiError(updateConnection.error, 'connections')}
+        </Alert>
+      ) : null}
+      {saveWarnings.length > 0 ? (
+        <Alert
+          tone="warning"
+          title={copy.warningsTitle}
+          data-testid="connection-save-warnings"
+          action={
+            <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
+              {copy.goToConnection}
+            </Button>
+          }
+        >
+          {saveWarnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+        </Alert>
       ) : null}
 
-      <div className="form-actions">
-        <ReadOnlyLock active={write.demoReadOnly} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
-          <Button type="submit" disabled={updateConnection.isPending || write.demoReadOnly}>
-            {updateConnection.isPending ? 'Saving...' : 'Save changes'}
+      <SettingsPageFrame
+        backTo={backTo}
+        mark={mark}
+        title={title ?? connection.name}
+        short={connection.name}
+        eyebrow={eyebrow}
+        description={subtitle ?? copy.meta}
+        sections={sections.filter((section) => !emptySlots.has(section.id))}
+        readOnly={readOnly}
+        className="edit-connection"
+      />
+      {/* Outside the template's card so the bar spans the contents and every section
+          card; it disables Save itself, so it does not need the card's fieldset. */}
+      <div
+        ref={observeStuckToBottom}
+        className="edit-connection__savebar"
+        data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}
+      >
+        <span className="edit-connection__dirty" aria-live="polite">
+          {unsavedCount > 0
+            ? plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })
+            : callbackSeedPending
+              ? copy.unsaved.seedOnly
+              : copy.unsaved.none}
+        </span>
+        <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
+          {copy.cancel}
+        </Button>
+        <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
+          <Button type="submit" disabled={updateConnection.isPending || write.demoReadOnly || readOnly}>
+            {updateConnection.isPending ? copy.saving : copy.save}
           </Button>
         </ReadOnlyLock>
-        <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
-          Cancel
-        </Button>
       </div>
     </form>
+  );
+}
+
+interface PlatformSlotsProps {
+  id: string;
+  onEmpty: (id: string) => void;
+  children: ReactNode;
+}
+
+/**
+ * Wraps the plugin-supplied slots of one contents entry. A slot is a component,
+ * so whether it renders anything is only known after it ran; this reports an
+ * empty wrapper so the entry is dropped from the contents instead of leaving a
+ * link to a blank section. The form state lives in the parent, so unmounting a
+ * slot that rendered nothing loses no input.
+ */
+function PlatformSlots({ id, onEmpty, children }: PlatformSlotsProps): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current && ref.current.childElementCount === 0) onEmpty(id);
+  });
+  return (
+    <div ref={ref} className="settings-page__slots">
+      {children}
+    </div>
   );
 }
 
@@ -1082,6 +1458,7 @@ function MarketplaceCatalogPicker({
   onChange,
   onRetry,
 }: MarketplaceCatalogPickerProps): ReactElement {
+  const copy = useMessages('connections').editConnectionForm.catalogPicker;
   const noCandidates = !isLoading && !loadError && candidates.length === 0 && !isStale;
 
   return (
@@ -1089,45 +1466,44 @@ function MarketplaceCatalogPicker({
       {loadError ? (
         <Alert
           tone="error"
-          title="Could not load ProductMaster connections"
+          title={copy.loadErrorTitle}
           action={
             <Button tone="secondary" type="button" onClick={onRetry}>
-              Retry
+              {copy.retry}
             </Button>
           }
         >
-          {loadError.message}
+          {describeApiError(loadError, 'connections')}
         </Alert>
       ) : null}
 
       {noCandidates ? (
-        <Alert tone="info" title="No ProductMaster connections yet">
-          Barcode linking needs a catalog source.{' '}
-          <Link to="/connections/new?platform=prestashop">Add a PrestaShop connection</Link> to
-          enable offer-to-product linking.
+        <Alert tone="info" title={copy.emptyTitle}>
+          {renderRich(copy.emptyBody, {
+            link: (text) => <Link to="/connections/new?platform=prestashop">{text}</Link>,
+          })}
         </Alert>
       ) : null}
 
       {isStale ? (
-        <Alert tone="error" title="Linked catalog is missing">
-          This connection points to a deleted or disabled ProductMaster. Pick a new one below or
-          clear the link.
+        <Alert tone="error" title={copy.staleTitle}>
+          {copy.staleBody}
         </Alert>
       ) : null}
 
       <FormField
-        label="Product catalog connection"
+        label={copy.label}
         name="masterCatalogConnectionId"
         error={errorMessage}
-        description="OpenLinker uses this ProductMaster connection to resolve offer barcodes (EAN/GTIN) to internal product variants. If left empty and exactly one ProductMaster connection exists, it is used automatically."
+        description={copy.description}
       >
         {isLoading ? (
           <Select disabled>
-            <option>Loading connections…</option>
+            <option>{copy.loading}</option>
           </Select>
         ) : loadError ? (
           <Select disabled>
-            <option>Failed to load connections</option>
+            <option>{copy.loadFailed}</option>
           </Select>
         ) : (
           <Select
@@ -1136,7 +1512,7 @@ function MarketplaceCatalogPicker({
             disabled={disabled}
             invalid={Boolean(errorMessage) || isStale}
           >
-            <option value="">None (barcode linking disabled)</option>
+            <option value="">{copy.none}</option>
             {candidates.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -1144,7 +1520,7 @@ function MarketplaceCatalogPicker({
             ))}
             {isStale ? (
               <option value={value} disabled>
-                Missing: {value}
+                {interpolate(copy.missing, { id: value })}
               </option>
             ) : null}
           </Select>

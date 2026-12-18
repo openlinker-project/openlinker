@@ -226,11 +226,11 @@ Each route should have:
 Page-bearing route modules use React Router's `lazy` field so each page becomes its own bundle chunk (#606):
 
 ```ts
-export const analyticsIndexRoute: RouteObject = {
+export const startIndexRoute: RouteObject = {
   index: true,
   lazy: async () => {
-    const { AnalyticsPage } = await import('../../pages/analytics/analytics-page');
-    return { Component: AnalyticsPage };
+    const { StartPage } = await import('../../pages/start/start-page');
+    return { Component: StartPage };
   },
 };
 ```
@@ -241,6 +241,12 @@ Exceptions kept intentionally eager:
 - `prompt-templates-legacy-redirects.route.tsx` — inline `<Navigate>` element, no page module to defer.
 
 A parameterized test at `apps/web/src/app/routes/route-lazy.test.ts` asserts the exact lazy-route count; bump `EXPECTED_LAZY_ROUTE_COUNT` when intentionally adding or removing a lazy route.
+
+### First paint (#4029)
+
+A screen never shows a loader for a check that takes a moment: the session-check placeholders (`.guest-layout--pending`, `.shell--pending`) stay invisible for 400 ms and only then fade in, so a quick check shows the plain page background. The page that follows fades in once (`.shell--app`, `.login-stage`, 320 ms, no delay of its own). Nothing waits on purpose. A new top-level layout's loading branch takes the `--pending` class.
+
+Every page lets its content rise in: each block of the page (the outermost `.page-section`'s children) and each card of a KPI row (`.status-strip`, `.ds-grid`) rises 8 px while it fades in, 50 ms after the one before. `AppShell` re-keys its content per route (`key={location.pathname}`), so each page plays it once when it mounts, while a filter or search-param change does not. Any container can take `.reveal-stagger` to give its children the same reveal. CSS only, transform and opacity, nothing left behind when it ends, off under reduced motion.
 
 ### Breadcrumb metadata on routes (#610)
 
@@ -269,7 +275,7 @@ The shell resolves the active crumb by calling `useMatches()` and walking the ma
 
 **Rules**:
 
-- Leaf routes (including index children like `analyticsIndexRoute`) own their crumb metadata. Parent shells with no semantic title carry no handle — `useMatches()`'s deepest-first walk picks the right one.
+- Leaf routes (including index children like `startIndexRoute`) own their crumb metadata. Parent shells with no semantic title carry no handle — `useMatches()`'s deepest-first walk picks the right one.
 - Guest routes (`loginRoute`, `forgotPasswordRoute`, `resetPasswordRoute`) render outside `AppShell` and have no `handle.crumb`. They are excluded from the route-handle contract test.
 - Marketplace-specific breadcrumbs (e.g. `Connect Allegro`, `Connect PrestaShop`) ship with the plugin route module — never with the host shell.
 - A parameterized contract test at `apps/web/src/app/routes/route-handle.test.ts` asserts every authenticated leaf route declares a crumb. Same enforcement shape as `route-lazy.test.ts`.
@@ -428,6 +434,42 @@ A global client store is only justified when all of the following are true:
 
 Until those conditions are met, prefer Query, URL, form state, or local component state instead.
 
+## Saved list views (#4241)
+
+Named, restorable arrangements of a list page: filter query and sort. Feature: `features/saved-views` (public barrel `index.ts`); backend in `libs/core/src/saved-views` and `apps/api/src/saved-views` (see `docs/architecture-overview.md` § 32). Design of record: `docs/plans/mockups/saved-views/`.
+
+### State ownership
+
+| State | Owner |
+|---|---|
+| The list as it is now (filters, sort, view id) | the URL |
+| Named views (personal, shared, per-user default) | TanStack Query (`/saved-views`) |
+| Pinned tabs, and column drafts of a list with built-in views only | `localStorage` (`ol.saved-views.pinned.<pageKey>`, `ol.saved-views.<pageKey>.draft.v1`), every access guarded |
+| The column layout (which fields show, in which columns, in what order) | `localStorage`, per person, list and view (`ol.saved-views.layout.<userId>.<pageKey>.<viewId>`), every access guarded |
+| Search text, page, density, theme | never part of a view and never stored with one |
+
+**A view carries filters and sort; its columns are only a suggestion (#4557).** The stored definition still has `columns` and `parts`, but they are fixed when the view is created and nothing in the UI edits them afterwards: the Columns panel changes the person's own layout, which overrides the view's suggestion for that person only. A shared view therefore cannot push a column layout onto anyone, and the save dialog says so instead of counting columns. Choosing the suggested layout again clears the personal one, so it follows the view once more.
+
+System views are code (the registry), never rows. A view applies by writing its query into the address, so a link always reproduces what is on screen. A deep link (a view param or any filter) wins over the default view; the default chain (own default, workspace default, first built-in view) applies only to a bare address.
+
+### How a page adopts it
+
+1. Declare a `ListRegistry<Row>` in `features/<feature>/lib/<feature>.list-config.ts`: `pageKey`, the `locked` identity column, `columns` (with `parts` for stacked cells), `filters`, `sorts`, `defaultSort`, `systemViews`. A registry whose cells close over query data must be built in `useMemo` keyed on that data: the engine memoizes on registry identity.
+2. Call `useListView({ registry, pageTitle, counts })` and render what it returns: `viewsBar`, `editedBar`, `repairBanner`, the columns panel props and dialogs, with `toColumns()` feeding `DataTable`.
+3. Add the page to `SAVED_VIEW_PAGES` in `apps/api/src/saved-views/saved-view-page-keys.ts`, with its existing list-query DTO.
+4. Copy lives in the `saved-views` i18n namespace; per-page labels (column, sort and system view names) in the page's own namespace.
+
+Registry options that matter: `customViews: false` keeps built-in views only (Customers, Sales documents, Sync jobs, Webhook deliveries: no save, no per-view menu); `nonViewParams` / `extraNonViewParams` name params that are never part of a view (search, paging, page-specific modes); `sortCodec` keeps a page's existing sort spelling (Orders keeps `sort=total&dir=asc`; the default is `sort=key:dir`); `storedQuery` encodes and decodes the filter query for storage; `viewParam` renames the param carrying the applied view id when the page's own `view` param is taken (Listings uses `savedView`).
+
+### Rules
+
+- **A stored query is validated by the page's list DTO**, so its keys must be names that DTO accepts. When a page's URL params differ from the DTO's (Orders: `invoicing=blocked` vs `salesDocumentBlocked=true`), supply a `storedQuery` codec. The server refuses unknown keys by name rather than storing them.
+- The server strips `search`, `offset`, `cursor`, `limit` and `withTotal` from every stored query, and the client treats them as non-view params. Search is free text (often an email or a name) and a shared view would show it to every role.
+- Selection is cleared when the view changes: the rows underneath are different.
+- Column and part ids in a stored view that the registry no longer knows are reconciled on load and reported by the repair banner; they are never refused on write.
+- Orders adopts views behind `VITE_OL_ORDERS_SAVED_VIEWS_ENABLED` (build-time, on by default, only the literal `false` turns it off, restoring the health tabs and column presets). The legacy `ol.orders-list.visible-columns.v1` key is read once into the draft and removed. A "Late to ship" system view was deliberately not shipped: it needs a relative date, which a stored query cannot express.
+- Not done: views for `failed-orders` and `dispatch-risk`; the Orders export dialog still reads the old column-preset endpoints.
+
 ## Auth And Session
 
 The backend does not yet expose a production-ready user session flow, so the frontend must define an abstraction without coupling the app to a premature implementation.
@@ -500,7 +542,8 @@ Initial variables:
 
 - `VITE_API_BASE_URL`
 - `VITE_APP_ENV`
-- `VITE_DEFAULT_UI_LOCALE` - the language a session opens in when the operator has not chosen one (`pl` or `en`; a blank or unsupported value counts as unset; see § Internationalization). Available from #3856.
+- `VITE_DEFAULT_UI_LOCALE` - the language a session opens in when the operator has not chosen one and the browser asks for no language the app ships (`pl` or `en`; a blank or unsupported value counts as unset, which means `en`; see § Internationalization). Available from #3856.
+- `VITE_I18N_HIGHLIGHT_MISSING` - `true` turns on the development-only missing-translation inspector (see § Internationalization, Guardrails). Default `false`; it has no effect in a production build. Available from #4017.
 
 Rules:
 
@@ -548,9 +591,15 @@ export type TokenName = keyof typeof tokens;
 
 **Structural guarantee (#2674)**: the token check reads `index.css` by regex and says nothing about whether the file is *well-formed*, so a second guard covers that — `scripts/check-css-structure.mjs`, also chained into `check:invariants`, parses every stylesheet in the repo and fails on an unclosed block, a stray `}`, an unclosed comment or an unterminated string, reporting `file:line:column`. It exists because a merge resolution once dropped a closing brace in `index.css` and the result passed lint, type-check, 4142 web tests and 130 integration suites: under CSS nesting a missing `}` does not error, it silently re-scopes every following rule as a descendant, so the styles are still present in the file and simply never apply. Class-presence assertions cannot catch that — the class still appears.
 
-## Shared UI catalog (`shared/ui/index.ts`)
+## Shared UI catalog (`@openlinker/ui`)
 
-The frontend's public component catalog lives at `apps/web/src/shared/ui/index.ts` (#611). Anything re-exported there is part of the contract plugin authors and host code can compose against. Anything not in the catalog is internal — renaming, moving, or deleting it shouldn't break consumers.
+The shared components live in their own workspace package, `libs/ui` (`@openlinker/ui`, #4436), so other projects and the claude.ai design project use the same components the app does. Its barrel, `libs/ui/src/index.ts`, is the public catalog (#611): anything re-exported there is part of the contract plugin authors and host code can compose against; anything not in it is internal.
+
+- **Consumed from source.** `apps/web` depends on it as `workspace:*` and its `exports` point at `src`, so there is no build step in development. `pnpm --filter @openlinker/ui build` emits `dist` with `.d.ts` for tooling that needs it (design-sync).
+- **`apps/web/src/shared/ui/index.ts` stays** and re-exports the package plus the components that are app-specific (access gate, read-only lock, query error state, environment and demo banners, toast provider, file upload, category pickers). App code keeps importing from `shared/ui`.
+- **Text comes from the host.** Components never read a translation catalog. Content arrives as `children` or props; a component's own mechanics text (a dialog's "Close", pagination's "Next") comes from `UiLabelsProvider`, which `LocaleProvider` fills from the app's `ui` namespace. `default-ui-labels.test.ts` keeps the package's English defaults equal to `locales/en/ui.json`.
+- **CSS ships with the component** and ranks under the app through cascade layers; see `libs/ui/DESIGN.md`.
+- **Design book:** `pnpm --filter @openlinker/ui storybook` (stories next to each component).
 
 **v1 scope** is narrow (~30 primitives covering the cockpit vocabulary documented in `docs/frontend-ui-style-guide.md` § Core Component Patterns). Adding a primitive is a one-line edit — keep the list scannable and add only what real consumers need.
 
@@ -586,45 +635,42 @@ Rules:
 
 > This section describes the target state of the #3855-#3859 stack. The hooks, the provider, the `locale` prop and `VITE_DEFAULT_UI_LOCALE` exist from #3856; the formatters from #3857; the language switch and translated primitives from #3858; the lint and copy checks from #3859. Merge the stack as one unit.
 
-The app ships English and Polish. English is the default today; #3890 makes Polish the default once the daily screens are translated. Every user-facing word is owned by the frontend; the API never sends translated text. Everything lives behind `apps/web/src/shared/i18n/`, the only import path a component uses.
+The app ships English and Polish. A session opens in the browser's language when the app ships it, and in English otherwise (#3890). Every user-facing word is owned by the frontend; the API never sends translated text. Everything lives behind `apps/web/src/shared/i18n/`, the only import path a component uses.
 
 `LocaleProvider` is mounted once, at the app root in `app/providers/app-providers.tsx`. Tests pin it with `<LocaleProvider locale="en">`.
 
 ### Copy files
 
-User-facing text lives in JSON (ADR-081). The application core keeps one file per language, `apps/web/src/locales/en.json` and `pl.json`; their top-level keys are **namespaces**, named after the feature folder:
+User-facing text lives in JSON (ADR-081). The application core keeps one file per language and **namespace**, `apps/web/src/locales/<lang>/<namespace>.json`, named after the feature folder (`orders`, `returns`; `ui` for the shared primitives, `format` for the formatters). `locales/en/index.ts` lists every core namespace and is where the `Messages` type comes from:
 
 ```jsonc
-// apps/web/src/locales/en.json
+// apps/web/src/locales/en/orders.json
 {
-  "orders": {
-    "header": {
-      "needsAttention": { "one": "{n} order needs attention", "other": "{n} orders need attention" },
-      "title": "Orders"
-    }
-  },
-  "ui": { "common": { "retry": "Retry" } }
-}
-```
-
-```jsonc
-// apps/web/src/locales/pl.json
-{
-  "orders": {
-    "header": {
-      "needsAttention": {
-        "few": "{n} zamówienia wymagają uwagi",
-        "many": "{n} zamówień wymaga uwagi",
-        "one": "{n} zamówienie wymaga uwagi",
-        "other": "{n} zamówienia wymaga uwagi"
-      },
-      "title": "Zamówienia"
-    }
+  "header": {
+    "needsAttention": { "one": "{n} order needs attention", "other": "{n} orders need attention" },
+    "title": "Orders"
   }
 }
 ```
 
-A component reads one namespace, typed from `en.json`:
+```jsonc
+// apps/web/src/locales/pl/orders.json
+{
+  "header": {
+    "needsAttention": {
+      "few": "{n} zamówienia wymagają uwagi",
+      "many": "{n} zamówień wymaga uwagi",
+      "one": "{n} zamówienie wymaga uwagi",
+      "other": "{n} zamówienia wymaga uwagi"
+    },
+    "title": "Zamówienia"
+  }
+}
+```
+
+A new namespace is a new `en/<namespace>.json` plus one line in `locales/en/index.ts`; its Polish file is `pl/<namespace>.json` plus one line in `locales/pl/index.check.ts`. `scripts/check-locales.mjs` fails when a file and its index disagree. Polish files load lazily, one chunk per namespace.
+
+A component reads one namespace, typed from its English file:
 
 ```tsx
 const copy = useMessages('orders');
@@ -634,7 +680,8 @@ const copy = useMessages('orders');
 Placement:
 
 - **One namespace per feature folder**, sectioned by component: `orders.header.title`, `orders.filters.status.label`. Pages read their feature's namespace.
-- **Shared namespaces**: `ui` for the shared primitives (`ui.common` holds the few words every feature may use), `format` for the formatters. The shell (`app/`) has no namespace yet: its strings are not extracted, so it is part of the interface that is still English-only.
+- **Shared namespaces**: `ui` for the shared primitives and the rest of `shared/` (`ui.common` holds the few words every feature may use), `format` for the formatters, `app` for the shell (`app/`: sidebar, topbar, layouts, command palette, breadcrumbs). `app.sections` and `app.pages` name the app's sections and pages once; the sidebar and the breadcrumbs both read them.
+- **Text held in module-level data** (a nav registry, a route `handle`, a constant passed around as a tooltip) stores a **key** or is a **function**, never the string: a module is evaluated once, so a string would stay in the language it first loaded in. `BASE_NAV_GROUPS` stores `section` / `page` keys and a route crumb `{ group, page }`, resolved at render; `demoReadOnlyActionMessage()` reads its namespace when called. A plugin crumb with no core page passes `title` until its own extraction issue.
 - **No reaching into another namespace.** "Cancel" in orders and "Cancel" in returns are two keys; only `ui.common` is shared. Removing a feature removes one block.
 - **Plugins** keep their own namespace in their own folder, `plugins/<id>/locales/en.json` and `pl.json`, named after the plugin id, and register it with `definePluginMessages`, which returns the plugin's typed hook. Reference the result from the plugin's `messages` slot in `definePlugin` so the namespace is registered at module load, before the first language load:
 
@@ -654,7 +701,7 @@ Placement:
 - **Character budgets** for keys in tight spots live in `locales/limits.json` as `"<namespace>:<key.path>": <max>` (a plugin: its own `locales/limits.json` as `"<key.path>": <max>`).
 - Copy not migrated yet still sits in English-only `*.copy.ts` / `-copy.ts` modules in the feature folders; each extraction PR moves its feature's modules into the namespace. `scripts/check-ui-vocabulary.mjs` scans those modules and every English translation file. The vocabulary check reads English only: the Polish counterparts of the banned words are listed in [i18n-glossary.md](./i18n-glossary.md) for review.
 
-Each namespace has exactly one home. The registry refuses a second registration of the same name, so a plugin can never replace a core namespace, and nothing is looked up across files: the only fallback is within a namespace, from the active language to English for that key only. An empty string counts as a gap. `locales/pl.check.ts` makes `tsc` reject a Polish shape English lacks (a key English does not have, a string where English has a section, a plural without its Polish forms); a plugin's Polish is checked by `scripts/check-locales.mjs` instead.
+Each namespace has exactly one home. The registry refuses a second registration of the same name, so a plugin can never replace a core namespace, and nothing is looked up across files: the only fallback is within a namespace, from the active language to English for that key only. An empty string counts as a gap. `locales/pl/index.check.ts` makes `tsc` reject a Polish shape English lacks (a key English does not have, a string where English has a section or the reverse; a plural missing `few` / `many` is not caught, because the type is partial); a plugin's Polish is checked by `scripts/check-locales.mjs` instead. A missing Polish key is not an error anywhere: it shows the English text, and `check-locales` lists it as a warning (#3891).
 
 English ships in the main bundle. Every other language is a dynamic import: `main.tsx` loads the opening language before the first paint, and `setLocale` loads a new language before it switches, so the screen never shows a blank or a raw key.
 
@@ -665,7 +712,7 @@ An object whose keys are exactly `one` and `other` is read as a plural, so never
 | Export | Returns | Used for |
 |---|---|---|
 | `useLocale()` | `locale`, `setLocale`, `locales`, `bcp47` | the language switch, `<html lang>`, anything that needs the language |
-| `useMessages(namespace)` | one core namespace for the active language, typed from `en.json`, English fallback per key | every component that renders text |
+| `useMessages(namespace)` | one core namespace for the active language, typed from `locales/en/<namespace>.json`, English fallback per key | every component that renders text |
 | `getMessages(namespace)` / `messagesIn(namespace, locale)` | the same outside React, for the active / a given language | zod schemas, formatters, module-level label maps |
 | `definePluginMessages(id, options)` | `{ useMessages, getMessages }` typed from the plugin's own file | a plugin's own namespace |
 | `loadMessages(locale)` | a promise that resolves once every namespace has the language | `main.tsx`; the provider calls it on a switch |
@@ -682,23 +729,39 @@ The switch itself is `LanguageSwitch` in `shared/ui` (it animates with Motion, s
 
 Plugin authors pin a language with `SupportedLocale` and never build a `LocaleContextValue` by hand. Interpolation uses `{name}` placeholders. A plural or a date is never built by string concatenation.
 
-The pre-existing `useTranslation()` / `t(key, fallback)` (#612) stays as a compatibility shim for its existing call sites and gets no new callers.
+The pre-existing `useTranslation()` / `t(key, fallback)` seam (#612) was removed in #3891, together with the `catalog` prop of `LocaleProvider`.
 
 ### Choosing the language
 
 1. `?lang=pl|en` on any URL - switches and saves, then the parameter is removed from the address bar so a reload cannot overwrite a later choice (support, screenshots, Playwright). In a development build `?lang=xx` turns on the pseudo-language for the session (see Guardrails).
 2. `localStorage` - the operator's last choice.
-3. `VITE_DEFAULT_UI_LOCALE` - the deployment default, read in `shared/config/env.ts`. Build-time, like every `VITE_*` variable. Unset, blank or a language the app does not support all mean the same thing: `en` today; #3890 changes that default to `pl`. A mistyped value therefore never silently picks the other language.
+3. The browser - the first entry of `navigator.languages` (or `navigator.language` when the list is empty) that the app ships, matched on the primary subtag, so `pl-PL` is `pl` and `en-GB` is `en`. A language the app does not ship (`de`) is skipped, not taken as an answer. The detected language is never stored: only the switch stores, so a changed browser language shows on the next session (#3890).
+4. `VITE_DEFAULT_UI_LOCALE` - the deployment default, read in `shared/config/env.ts`, used only when the browser asks for no shipped language. Build-time, like every `VITE_*` variable. Unset, blank or a language the app does not support all fall through to the same last resort, `en`. A mistyped value therefore never silently picks the other language.
 
-There is no locale prefix in the URL: this is a signed-in app with no SEO need, and a link shared between colleagues must open in each reader's own language. The browser's `navigator.language` is deliberately not consulted. A later step stores the choice on the user profile.
+The whole order is one pure function, `resolveLocale` in `shared/i18n/resolve-locale.ts`, which takes the browser's languages as an input so it is testable without a DOM.
+
+There is no locale prefix in the URL: this is a signed-in app with no SEO need, and a link shared between colleagues must open in each reader's own language. A later step stores the choice on the user profile.
 
 ### Server text
 
-**Planned (#3860 to #3867):** API errors will carry a stable `code` (and `params` / `fields`) next to an English `message` that exists only as a developer fallback, and the frontend will resolve the code to copy. That envelope does not exist yet: `ApiError` has no `code` field today, and only a few endpoints send a machine value (for example `ORDER_ALREADY_ON_HOLD` in the `error` field).
+An API error carries a stable `code` (and `params`, `fields`, `providerMessage`) next to an English `message` that exists only for developers and logs (#3860 to #3865). The frontend never renders that `message`: every failed request reaches the operator through `describeApiError(error, '<namespace>')` (`shared/api/describe-api-error.ts`, #3862, #3867), which picks the sentence in the active language:
 
-**Until then:** map the machine values an endpoint already sends (`error`, `reason`) to copy in the feature's copy file. For anything else, show the server `message` behind a translated prefix, for example "The server said: {message}". Never build Polish around an English server sentence.
+1. the feature's own `apiErrors.<CODE>` in its namespace, when a screen needs to say something more specific;
+2. the shared `errors.codes.<CODE>` (`locales/<lang>/errors.json`, one entry per code the API sends);
+3. the copy for the status family (`errors.status.*`: 404, 409, 5xx, network, timeout, ...) when the code is unknown or absent.
 
-Text a third-party provider returns is always shown verbatim behind a translated prefix.
+It is never blank, so a caller passes no fallback string. A provider refusal (`PROVIDER_REJECTED`) shows a translated prefix plus the provider's own words verbatim, and in a development build an untranslated code reads `[untranslated:<CODE>] <message>`. Branch on `error.code` (or a typed reader over it), never on the message text. A form maps a 400's `fields` with `applyFieldErrors`.
+
+Stored or returned reasons carry a code beside their English sentence (#3866), and the frontend phrases the code:
+
+- a dead-lettered webhook delivery: `dlqCode` beside `dlqReason` (`webhook-deliveries.dlqCodes.<code>`);
+- a sales-document block: `salesDocumentBlockParams` (counts, ids, the routed connection's state, the missing tax-rate counts) beside `salesDocumentBlockDetail`, phrased by `describeSalesDocumentBlockDetail` (`orders.salesDocumentBlockDetail`);
+- an operational setting: the reason for each ceiling is the frontend's own copy per setting (`settings.operationalSettingsPage.boundReasons`), and a refused write names `params.rule` and `params.limit`;
+- a connection test: `outcome` beside `message` (`connections.testOutcome.<outcome>`, through `describeConnectionTestFailure`).
+
+The English sentence stays in the API for developers and logs. The frontend shows it only when there is no code (a row written before the code existed, a line-total mismatch, `sync_jobs.lastError`) or after the translated sentence, through `ui.apiError.technicalDetailsWith` (`Technical details (not translated): {details}`); a provider's own words the error carries only in `message` are shown the same way. A successful connection test shows no message, since its title already says it passed. The frontend copies of the code lists are held identical to core by `scripts/check-stored-reason-code-mirror.mjs`, which also fails on a code with no English copy.
+
+**Guard:** two `no-restricted-syntax` selectors (`API_ERROR_MESSAGE_SYNTAX` in `.eslintrc.js`) fail on `x.error.message` and on `error.message` / `fooError.message` in `app`, `features`, `pages`, `plugins` and `shared/ui`, outside tests. Form field errors (`fieldState.error.message`) and copy objects (`copy.error.message`) are not matched. Any other legitimate read (a non-API error, a value written to `details`) carries an `eslint-disable-next-line no-restricted-syntax -- <reason>`. `scripts/check-i18n-lint-rule.mjs` resolves the real config for a `.ts` and a `.tsx` in each covered folder and runs fixtures through it, so a later override that replaces `no-restricted-syntax` cannot silence the guard while `pnpm lint` stays green.
 
 ### Product rules for copy
 
@@ -716,34 +779,38 @@ The language switch appears on every page as soon as #3858 lands, while only the
 
 ### Tests
 
-Unit tests and Playwright run in English. `src/test/setup.ts` resets the active language to English and clears the stored choice before every test, the vitest config pins `VITE_DEFAULT_UI_LOCALE=en`, the shared render helper pins `<LocaleProvider locale="en">`, and the e2e fixture stores `en` when nothing is stored yet. The existing text queries keep working whatever the deployment default becomes; Polish gets its own targeted tests.
+Unit tests and Playwright run in English. `src/test/setup.ts` resets the active language to English and clears the stored choice before every test, the vitest config pins `VITE_DEFAULT_UI_LOCALE=en`, happy-dom reports `en-US` as the browser language (a test about detection stubs `navigator.languages` itself), the shared render helper pins `<LocaleProvider locale="en">`, and the e2e fixture stores `en` when nothing is stored yet. The existing text queries keep working whatever the deployment default becomes; Polish gets its own targeted tests.
 
 ### Guardrails
 
-- **`scripts/check-locales.mjs`** (in `pnpm check:invariants`) finds every namespace - the top-level keys of `locales/<lang>.json` and every `plugins/<id>/locales/<lang>.json` - and checks each translation against English. It fails on a key English lacks (Polish-only plural `few` / `many` excepted), a placeholder set that differs from English (`few` / `many` compare against `other`), a budget from `limits.json` exceeded in any language, a budget naming a key English does not have, an em dash, an unsorted file, a value that is not a string or an object, a translation file without its English file, or a language not in `LANGUAGES`. It warns when Polish is more than 1.6x and 15+ characters longer than English, or when a key's name appears in no source file (a heuristic for an unused key, so a warning only). It fails when it finds fewer core namespaces than it expects, so a scan that finds nothing never reads as clean.
+- **`scripts/check-locales.mjs`** (in `pnpm check:invariants`) finds every namespace - the top-level keys of `locales/<lang>.json` and every `plugins/<id>/locales/<lang>.json` - and checks each translation against English. It fails on a key English lacks (Polish-only plural `few` / `many` excepted), a placeholder set that differs from English (`few` / `many` compare against `other`), a budget from `limits.json` exceeded in any language, a budget naming a key English does not have, an em dash, an unsorted file, a value that is not a string or an object, a translation file without its English file, or a language not in `LANGUAGES`. It warns when Polish is more than 1.6x and 15+ characters longer than English, when a key's name appears in no source file (a heuristic for an unused key, so a warning only), and for every English key a translation lacks, core and plugins alike, an empty string counting as missing (#3891). None of the warnings changes the exit code. It fails when it finds fewer core namespaces than it expects, so a scan that finds nothing never reads as clean.
   - `node scripts/check-locales.mjs --self-check` runs first in `check:invariants` and proves every rule above fires on a fixture.
   - It also checks that the e2e fixture pins the same `localStorage` key the app reads.
   - **Sorting:** `pnpm i18n:sort` (`--fix`) rewrites every unsorted file in place.
   - **Coverage report (not a gate):** `pnpm i18n:report` (`--report`) prints, for every namespace, how many English keys each other language has translated, most missing first, then a `TOTAL` line per language; add `--missing` to list the missing key paths. A plural counts as one key (translated when its `other` form is non-empty), Polish-only `few` / `many` are never extra keys, and an empty string counts as missing. It always exits 0.
-- **`scripts/check-ui-vocabulary.mjs`** reads every `.copy.ts` / `-copy.ts` file under `features/*` and every English translation file (`locales/en.json` and `plugins/<id>/locales/en.json`, with a floor). Its banned words are English; the Polish counterparts live in the glossary for review.
+- **`scripts/check-ui-vocabulary.mjs`** reads every `.copy.ts` / `-copy.ts` file under `features/*` and every English translation file (`locales/en/*.json` and `plugins/<id>/locales/en.json`, with a floor). Its banned words are English; the Polish counterparts live in the glossary for review.
 - **Budgets**: a key that sits in a tight spot (button, nav item, chip, table header) gets a character budget in `limits.json`.
-- **No hardcoded text**: `i18next/no-literal-string` in `.eslintrc.js` fails on JSX text outside copy files, and three `no-restricted-syntax` selectors cover the shapes it skips in JSX children: `{'text'}`, a ternary label and a template literal. It is switched on folder by folder as each folder is migrated; add the folder to the override's `files` list in the same PR. Covered today: `shared/ui/**/*.tsx` only. `scripts/check-i18n-lint-rule.mjs` pins that list (`EXPECTED_SCOPE`), so widening it means editing the script in the same PR.
+- **No hardcoded text**: `i18next/no-literal-string` in `.eslintrc.js` fails on JSX text outside copy files, and three `no-restricted-syntax` selectors cover the shapes it skips in JSX children: `{'text'}`, a ternary label and a template literal. It covers every `.tsx` under `app`, `features`, `pages`, `plugins` and `shared` (#3891); only tests, copy files and the developer-only `pages/dev-ui` route are excluded. `scripts/check-i18n-lint-rule.mjs` pins both lists (`EXPECTED_SCOPE`, `EXPECTED_EXCLUDED`) and proves the rule is on in each top-level folder, so narrowing either means editing the script in the same PR.
   - **Known gap:** text in an attribute (`aria-label`, `title`, `placeholder`) or in a variable outside JSX is not caught; review covers it until the extraction PRs move it. A `jsx-only` mode was tried and rejected for now because it also flags every `tone="ghost"`-style prop (53 hits in `shared/ui` alone).
   - **Escape hatch:** a brand name, unit or mixed-case code that trips the rule either goes in the namespace with identical `en` and `pl` values, or gets `// eslint-disable-next-line i18next/no-literal-string -- <reason>` (`eslint-comments/require-description` already demands the reason).
   - `scripts/check-i18n-lint-rule.mjs` resolves the real config for a real `shared/ui` file and fails if the rule is off there or on for tests and copy files, if any `files` glob matches nothing, or if the sentence, `{'text'}`, ternary and template fixtures stop being reported. A typo in `files`, an empty glob or a later override can each silence the rule while `pnpm lint` stays green.
 - **Pseudo-language**: in a development build, `?lang=xx` renders English accented, bracketed and about 40% longer, and marks `<html data-pseudo-locale="true">`. It lasts for the browser session until a real language is picked. Plain English on that screen is a string that was never extracted; a broken layout is one that Polish will break too.
+- **Missing-translation inspector** (#4017): in a development build with `VITE_I18N_HIGHLIGHT_MISSING=true` and a language other than English active, every text that fell back to English is marked on the real screen. Element text gets a wavy underline (CSS Custom Highlight API; boxes from `Range.getClientRects()` where the API is missing or the text is inside an SVG chart), a fallback placeholder a wavy `::placeholder`, and an element whose `title`, `aria-label`, `aria-description`, `alt`, `value` or `<select>` option fell back a dashed outline with a badge naming the attribute. Hover or focus shows the namespace, key path, text and kind (missing key, empty string, missing plural form). A panel in the bottom corner lists every fallback key read on the current screen, including ones that never reach the DOM (document title, `confirm`, file names, charts), marked "read but not on screen"; a row scrolls to the text, "Copy list" copies `namespace.keyPath` lines, and the list resets on a route change unless "Keep across routes" is ticked.
+  - **How:** `mergeOverEnglish` takes an optional tagger; `src/shared/i18n/missing-inspector/` wraps each fallback in zero-width markers carrying a registry id, and a proxy over each merged tree records every marked string that is read. Markers sit outside `{placeholder}` and `<tag>` syntax, so `interpolate`, `usePlural` and `renderRich` are unaffected, and copying text strips them.
+  - **Caveat:** while it is on, a marked string is not equal to its English text, so logic that compares, sorts or URL-encodes copy can behave differently. It is a viewing aid; turn it off to test behaviour. A text counts as read when code takes it from the copy tree, so spreading a section (`{ ...copy.header }`), `Object.entries` or `JSON.stringify` marks every key in it as read, and those keys can appear as "read but not on screen" without being used. English and `?lang=xx` are never marked, and tests run in English.
+  - **Never shipped:** `main.tsx` loads it with a dynamic `import()` behind `import.meta.env.DEV`. `pnpm --filter @openlinker/web check:i18n-inspector-build` builds with the variable set and fails if the inspector's sentinel string is in the output. It runs in CI, in the `Test (web)` job, and is not part of `pnpm lint` / `check:invariants` because it needs a full `vite build`; run it by hand after changing how `main.tsx` loads the inspector or after adding an import of anything under `missing-inspector/`.
 - **Overflow pass**: `pnpm --filter @openlinker/e2e exec playwright test --project=setup --project=i18n` opens the daily screens in English, then in `pl` and `xx`, and fails when a button, header, badge or chip that fits in English no longer fits its text. It first proves it can catch a deliberately overflowing button. Run it against a local stack before merging a translation batch.
 
 ### Adding another language
 
-Every translation lives in a namespace: the top-level keys of `apps/web/src/locales/<lang>.json`, plus one `plugins/<id>/locales/<lang>.json` per plugin that has copy. `scripts/check-locales.mjs` finds them the same way. The engine is deliberately written for exactly the two shipped languages (ADR-081), so a new language is first a small engine change, then the translations. The steps below use French (`fr`) as the worked example.
+Every translation lives in a namespace: one `apps/web/src/locales/<lang>/<namespace>.json` per core namespace, plus one `plugins/<id>/locales/<lang>.json` per plugin that has copy. `scripts/check-locales.mjs` finds them the same way. The engine is deliberately written for exactly the two shipped languages (ADR-081), so a new language is first a small engine change, then the translations. The steps below use French (`fr`) as the worked example.
 
 **Part A - the engine (once, in this order)**
 
 1. `apps/web/src/shared/i18n/i18n.types.ts`: add the code to `LocaleCodeValues`. Its order is the order the switch lists languages in, and `SupportedLocale` follows from it, so the compiler now points at every place that still has to learn the language.
-2. `apps/web/src/shared/i18n/copy.types.ts`: add a shape type for the language, deep-partial the way `PolishCopy` is until the lock-in step (#3891), with a plural type that matches its CLDR plural categories (French: `one`, `many`, `other`; look the language up in the [CLDR plural rules chart](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)), and extend `PluralForms` if a category is new. Keep the `IsPlural` convention in mind: an object whose keys are exactly `one` and `other` is read as a plural, so never name a section that way.
-3. `apps/web/src/locales/fr.json` with `{}`, and `apps/web/src/locales/fr.check.ts` beside `pl.check.ts`, so `tsc` checks its shape.
-4. `apps/web/src/shared/i18n/messages.ts`: give every core namespace a loader for the language (the `pl` loader is the template). A plugin adds its own loader to its `definePluginMessages` call.
+2. `apps/web/src/shared/i18n/copy.types.ts`: add a shape type for the language, deep-partial the way `PolishCopy` is (a missing key falls back to English and is reported, never a type error), with a plural type that matches its CLDR plural categories (French: `one`, `many`, `other`; look the language up in the [CLDR plural rules chart](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)), and extend `PluralForms` if a category is new. Keep the `IsPlural` convention in mind: an object whose keys are exactly `one` and `other` is read as a plural, so never name a section that way.
+3. An `apps/web/src/locales/fr/` folder and `fr/index.check.ts` beside `pl/index.check.ts`, so `tsc` checks the shape of every `fr/<namespace>.json` you add.
+4. `apps/web/src/shared/i18n/messages.ts`: give every core namespace a loader for the language (the `import.meta.glob` of `pl/*.json` is the template). A plugin adds its own loader to its `definePluginMessages` call.
 5. `apps/web/src/shared/i18n/locale.ts`: map the code to its BCP 47 tag in `getBcp47Locale` (for example `fr` to `fr-FR`). The formatters, `Accept-Language` and `<html lang>` all read it.
 6. `apps/web/src/shared/i18n/zod-locale.ts`: choose `z.locales.fr()` for the new code in `applyZodLocale`, so Zod's default messages follow the language.
 7. `apps/web/src/shared/ui/language-switch.tsx`: add the language's native name ("Français") to `LANGUAGE_DETAILS`, with `beta: true` until its translation is complete; `LANGUAGE_OPTIONS` is derived from `LocaleCodeValues`, and the `Record` makes a missing entry a compile error. Add its flag SVG to the `switch` in `apps/web/src/shared/ui/language-flag.tsx`.
@@ -753,12 +820,24 @@ Every translation lives in a namespace: the top-level keys of `apps/web/src/loca
 
 **Part B - the translations**
 
-11. Translate namespace by namespace into `fr.json` (start with `format`, which holds the formatters' units and relative-time words) and into each plugin's `fr.json`, using the glossary. English stays the fallback per key, so this can land feature by feature.
-12. When every namespace is complete, make the shape required (the lock-in step, as #3891 does for Polish): `pnpm --filter @openlinker/web exec tsc -b` then lists every key still missing in the core file, and `pnpm i18n:report --missing` lists the plugins' gaps. Then remove `beta: true` from the switch (as #3901 does for Polish).
+11. Translate namespace by namespace into `fr/<namespace>.json` files (start with `format`, which holds the formatters' units and relative-time words) and into each plugin's `fr.json`, using the glossary. English stays the fallback per key, so this can land feature by feature.
+12. Translate until `pnpm check:invariants` prints no `is not translated` warning for the language (step 8 is what makes it report the gaps, core and plugins alike); `pnpm i18n:report --missing` lists the same gaps per namespace. The shape stays deep-partial, as Polish does (#3891), so a gap is never a build failure. Then remove `beta: true` from the switch (as #3901 does for Polish).
 
 Tests keep running in English (pinned in `src/test/setup.ts` and the Vitest config), so add only targeted tests for the new language, for example its plural forms and the `locale.ts` mapping. `src/test/setup.ts` loads every language once before the tests run; add the new code there.
 
 To see where each language stands, run `pnpm i18n:report` (add `--missing` to list the missing key paths): it prints, per namespace, how many English keys the language has translated, most missing first, plus a `TOTAL` line, and it picks the new language up as soon as step 8 is done.
+
+## Release center and the settings page template (planned, epic #4131)
+
+*See [ADR-086](./architecture/adrs/086-release-center.md). Described as designed; not shipped yet.*
+
+- **Settings page template** (`shared/ui/settings-page-template.tsx`): one layout for every settings view - eyebrow, title, description, a sticky "On this page" contents, a single card of sections and actions at the bottom; the page title condenses into the sticky contents once the big title scrolls away. It must not import `features` or `pages`, uses tokens only, and respects `prefers-reduced-motion`. Wizards (they have a stepper) and the Mappings page (its own tabbed layout) are deliberately outside it.
+- **Plugin `sectionTitle`**: the plugin section contract gains an optional, already-resolved `sectionTitle` (from the plugin's own i18n namespace). A plugin without it appears in the contents as one "Platform settings" entry; a slot that renders nothing is left out. The change is additive. It lives on `PlatformContribution.sectionTitle` (`shared/plugins/plugin.types.ts`); set it as a getter so it follows the operator's language. `EditConnectionForm` wraps the plugin slots (structured section, master-catalog picker, extra section) in one contents entry and drops the entry when the slots rendered nothing; host sections carry fixed titles from `connections.editConnectionForm.sections`.
+- **`features/release-center`** owns the dialog (Radix `Dialog`), the bell and panel, the guided tour and the step catalog. `ShellTopbar` takes an `alerts` prop: `AppShell` passes the bell, the pack bench layout passes `null`, so a packer never sees it. The provider mounts inside `AuthenticatedAppLayout` after the password-change and consent redirects.
+- **Step completion is observed** through the `MutationCache` by the `mutationKey` of `useUpdateConnectionMutation`; `features/connections` must not import the release center.
+- **Guides and notifications.** A feature that wants to tell the operator something imports only `publishNotification` / `registerNotificationRule` from `features/release-center` and never the bell; a guide is a `release-showcases.ts` entry. Notification links must be real routes (checked by `pnpm check:release-center-catalog`). Message content is browser-local per user (ADR-086 amendment); read, archived and deleted are release-state user rows.
+- **No browser storage** for release-center state, except the content of message notifications in `lib/notification-store.ts` (ADR-086 amendment) (ESLint `no-restricted-properties` on `localStorage` and `sessionStorage`, plus a test). State comes from `GET /release-state`; a 404 or 500 is treated as "disabled".
+- **Registered viewer exceptions to the hide-write-affordance rule (§ Access Control And UI Visibility):** the read-only banner on settings pages ("You have read-only access. An administrator saves changes.", fields disabled) and the "Needs an administrator" chip on a step. A viewer is shown what exists and who can change it, as with the cost-price and stock-adjust exceptions above.
 
 ## Components And Pages
 
@@ -776,6 +855,10 @@ Naming conventions:
 - hooks: `use-*.ts`
 - route modules: `*.route.tsx`
 - tests: `*.test.tsx`
+
+### Order detail tabs (#4378)
+
+The order page has four tabs: `overview`, `shipping` (shown as "Wysyłka i dokumenty", the label and the sales document side by side), `returns` and `history` (notes above the timeline, a closed "Dane techniczne" section at the bottom). The selected tab is the `?tab=` search param. The id `shipping` is kept from the old Shipping tab so `retryShipmentId` links keep working. Ids that existed before the four-tab layout resolve through `LEGACY_TAB_ALIAS` in `features/orders/lib/order-detail-tabs.ts` (`documents` to `shipping`, `packing` to `overview`, `notes` and `technical` to `history`), and the old anchors map through the same file (`#shipment` and `#invoicing` to `shipping`, `#packing` and `#hold` to `overview`, `#order-notes` and `#order-raw-snapshot` to `history`). Add a new alias there rather than breaking a bookmark. Tabs carry an attention dot and no counts.
 
 ### Unified publish flow (#1828)
 
@@ -863,9 +946,15 @@ for a simple/single-variant product, and the discard-guard dialog wrapper.
   wiring exists but no shop-specific toggle is added here.
 ### Mapping configuration pairing (#1784)
 
-The order Mapping Configuration page (`connection-mappings-page.tsx`) configures a **source -> destination connection pair**, not a single connection. The pair is **config-stamped**, mirroring the backend `MappingOptionsController.resolvePartnerConnectionId`: a marketplace connection carries a single `config.masterCatalogConnectionId` pointing at its master shop. `useMappingPairing(connectionId)` resolves this into one of `ready | pick-source | no-source | unsupported | loading | error` and the page renders the pairing route strip (`MappingPairingBar`) plus the resolved-label copy from it. Because a marketplace has exactly one master, opening from a source is always unambiguous; the only genuine choice is opening from a shop with several paired marketplaces, which surfaces a source picker and **navigates** to the chosen marketplace's own mappings page (URL state, keeping mapping data keyed to the marketplace connection).
+The order Mapping Configuration page (`connection-mappings-page.tsx`) configures a **source -> destination connection pair**, not a single connection. The pair is **config-stamped**, mirroring the backend `MappingOptionsController.resolvePartnerConnectionId`: a marketplace connection carries a single `config.masterCatalogConnectionId` pointing at its master shop. `useMappingPairing(connectionId)` resolves this into one of `ready | no-catalogue | pick-source | no-source | unsupported | loading | error` and the page renders the pairing route strip (`MappingPairingBar`) plus the resolved-label copy from it. Because a marketplace has at most one master, opening from a source is always unambiguous; the only genuine choice is opening from a shop with several paired marketplaces, which surfaces a source picker and **navigates** to the chosen marketplace's own mappings page (URL state, keeping mapping data keyed to the marketplace connection).
+
+A source in "No catalog" mode (`config.catalogueMode: 'none'`, #4280) with no master resolves to `no-catalogue` (#4575). The page opens the tabs keyed by the order source (Fulfilment, Delivery on documents, Gifts on documents). The tabs that map onto a catalogue (`CATALOGUE_TABS`) show disabled, with a note that links to the connection's catalog setting. A deep link to a catalogue tab falls back to Fulfilment.
+
+An `error` carries a `reason`. `read-failed` is a failed connection read, shown through `describeApiError`. `not-linked` and `catalog-missing` are refusals of the pairing rule, shown with the page's own copy.
 
 Which platform pairs may be mapped is a **front-end-only allowlist** (`features/mappings/supported-source-platforms.ts`, `SUPPORTED_SOURCE_PLATFORMS = ['allegro', 'erli']`). This is deliberate: the mapping API stays open on capability so an operator can add mappings for an unlisted pair via the API in an emergency (as done for presta -> erli). Do not promote it to a server-side guard without an explicit decision.
+
+A carrier account (`ShippingProviderManager` enabled) is never paired with a marketplace, so it resolves to `no-source`. For it the page shows no pairing strip and no "no marketplace is paired" copy: only `CarrierMappingsNotice`, which points to the sales channels where its delivery methods are assigned (#4580).
 
 ### UI Library Policy
 
@@ -980,8 +1069,21 @@ Every slot is optional. A plugin contributes only the affordances its platform a
 | `extractContentPublishErrors` | `(err: unknown) => StructuredError[] \| null` | `extractPlatformErrors` | Optional platform-specific structured-error extractor for content-publish failures (#613). |
 | `invoiceDetailSection` | `ComponentType<InvoiceDetailSectionProps>` | `OrderInvoicePanel`, `/invoices` rows, `InvoiceDetailPage` | Content-only per-provider regulatory region of an invoice (#1240). KSeF renders UPO + FA(3) + KSeF number; Subiekt renders read-only KSeF status + PDF. Host owns the card chrome + capability gate. Absent ⇒ no provider region renders. Mirrors the `bulkOfferRowSection` content-only precedent. |
 | `invoiceCorrectionFlow` | `ComponentType<InvoiceCorrectionFlowProps>` | `OrderInvoicePanel`, `InvoiceDetailPage` | Content-only per-provider correction form (#1240, Wave C). KSeF emits a KOR linked to the original KSeF number; Subiekt issues a correcting document by adjusted quantity + price. Host owns the Dialog chrome. Absent ⇒ the correction affordance is hidden for that provider. |
+| `shipmentDetailsSection` | `ComponentType<ShipmentDetailsSectionProps>` | `OrderShipmentPanel` (label card details) | Content-only carrier facts on the order page's label card (#4326): service, locker, COD, parcel as the carrier names them. The host owns the card and the "from {provider}" disclosure; the section never draws actions or restates the label's state. Absent => neutral facts only. |
+| `receiptDetailsSection` | `ComponentType<ReceiptDetailsSectionProps>` | `SalesDocumentPanel` (registered receipt) | Content-only provider facts on a registered fiscal receipt (#4330): device, mode, document ids. Never says the buyer received the receipt. The bench's receipt body is the separate `benchReceiptSection`. |
 
 Module-load validation in `apps/web/src/plugins/index.ts` rejects duplicate plugin `id`s and duplicate `platformType`s before any provider mounts. `PluginRegistryProvider` re-runs the same check at mount time as belt-and-suspenders for test fixtures.
+
+## Label and sales document cards
+
+A parcel's label and an order's sales document each have ONE card, shared by every surface that shows them (the pack bench and the order page). A third copy is the failure this section exists to prevent.
+
+- **One resolver per card.** `resolveLabelCardState` (`features/shipments/lib`) and `resolveSalesDocumentCardState` (`features/sales-documents/lib`) are pure: a neutral input in, a state out. They return copy KEYS and decisions (stage, facts, callout, which actions exist), never strings and never i18n, so the bench and the order page cannot name one parcel or document in two states. An unrecognised status resolves to `unknown`, never to `none`: "no label" is a claim, and a status this build does not know is not evidence of one.
+- **One adapter per surface.** Each surface maps ITS data into the neutral input (`features/bench/lib/to-*-card-input.ts` from the bench read, `features/orders/lib/to-*-card-input.ts` from `Shipment[]`, `InvoiceRecord` and `FiscalRegistrationRecord`). The card fetches nothing; a fact a surface cannot read is `null`, and a `null` fact is hidden rather than rendered as a negative.
+- **Two variants, one component.** `variant="bench"` is the compact packer card (print first, one state line, no office actions); `variant="panel"` is the order page's card (rail, facts, callout, actions). Both are built from the shared primitives in `shared/ui` (`StatusCard`, `StatusCardBadge`, `StageRail`, `FactList`, `Callout`, `CardActions`, `ProviderDetails`, `PlatformChip`).
+- **Actions are the resolver's decision, the host's flow.** The resolver lists which actions exist for a state; the host supplies a handler per action id and an action with no handler is not drawn, so a card never promises what the page cannot run. Print is never offered for a label whose void is in doubt, even before a refetch.
+- **Provider parts go in plugin slots.** Carrier and integration facts are content-only plugin sections (`shipmentDetailsSection`, `receiptDetailsSection`, plus the existing `invoiceDetailSection` and `benchReceiptSection`), rendered by the host inside `ProviderDetails`. They return facts and never decide state.
+- **Looking is not printing.** The bench shows a label through the preview route, which never marks it printed; only the print route stamps `labelPrintedAt`.
 
 ## Async UX Conventions
 

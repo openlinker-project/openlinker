@@ -23,6 +23,102 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Keep the old server override working when an image stops carrying what it ran
+
+**Context**: #4587 slimmed the `openlinker-migrate` image to compiled output only (no bash, ts-node or source tree).
+
+**Problem**: the staging and production compose files live on the servers, not in this repo, and the deploy workflow does not sync them. They override the `migrate` service with `pnpm --filter @openlinker/api migration:run`, which needed exactly what the slim image dropped. `migrate` exited 1, `api` and `worker` stayed Created, and staging was down on main. No CI job built the `migrate` target, so nothing caught it before staging did.
+
+**Rule**: before changing what a deployed image contains, assume a server compose file may override its `command:` or `entrypoint:` with the old one. Either keep that old command working in the new image, or change the server first and then the image. Build every image target the deploy workflows ship in CI (`docker-migrate-smoke` does this for `migrate`).
+
+**Applies to**: `Dockerfile` stages shipped by `.github/workflows/staging.yml` and `cd.yml`, server-side compose files.
+
+**Source**: PR #4600, follow-up #4602
+
+## Run a migration path from the image that ships, and count what it applied
+
+**Context**: plugin-owned migrations (Allegro, OMS) are found through globs built in `apps/api/src/plugin-migrations.ts` from `__dirname` (#4585).
+
+**Problem**: `__dirname` is `apps/api/src` under ts-node but `apps/api/dist/apps/api/src` in compiled output, so the compiled globs pointed at folders that do not exist in the production image. A glob that matches nothing is not an error for TypeORM: `migration:run` exited 0 and skipped three migrations. The workaround was a separate 3.5 GB migration image built from the dev `base` stage and shipped to every server.
+
+**Rule**: when a path is derived from `__dirname`, resolve it separately for ts-node and compiled output. Prove a migration path by running it in the image that ships against an empty database and comparing the `migrations` table and `pg_dump -s` with the ts-node path; an exit code of 0 proves nothing.
+
+**Applies to**: `apps/api/src/plugin-migrations.ts`, `apps/api/src/database/data-source.ts`, the `migrate` stage in `Dockerfile`, any glob or path anchored on `__dirname`.
+
+**Source**: #4585
+
+## Read a label by the NEWEST shipment's status, never by "does a labelled shipment exist"
+
+**Context**: the pack bench decides what to tell a packer about a parcel's label (#4334). The first read took any shipment of the work that had a label reference and showed it as ready.
+
+**Problem**: the read was blind to status. A label that had been cancelled, voided at the carrier, or replaced by a newer one still had its reference, so the bench showed it as ready and a packer stuck a dead label on a box. Worse, a void the carrier never confirmed left the row in its old status, so even a status filter reads it as ready: "we asked and do not know" looks exactly like "nothing happened".
+
+**Rule**: derive a label's state from the newest non-cancelled shipment's status, and record an unconfirmed void as its own fact (`voidInDoubtAt`) that outranks the row's status. A cancelled-only history is "voided", a draft with no failure is "pending", and a status this build does not know is "unknown", never "none". Offer Print only from a state that proves a usable label. Put the rule in ONE resolver both surfaces read; a second reader will disagree with it.
+
+**Applies to**: `apps/api/src/bench/application/bench-label-shipment.ts`, `libs/core/src/shipping` (void and cancellation), `features/shipments/lib/label-card-state.ts`, any surface that shows or prints a label.
+
+**Source**: #4334, #4319
+
+## Filter a synthetic product id at every consumer, through one helper
+
+**Context**: #4280 accepts a marketplace order line that matches no catalogue product (`catalogueMode: 'none'`) and gives it a deterministic placeholder `productId` (`unmatched:<connectionId>:<offerId>`) because `order_line_items.productId` is `NOT NULL`.
+
+**Problem**: the placeholder satisfies the schema and the type, so nothing fails at the write - and then every consumer that treats a line's `productId` as a real internal id quietly misbehaves: a stock position lookup that finds nothing, a sale-decrement that records a `blocked` row plus an attention flag for a sale that never touched OL's inventory, a tax-rate backfill sweep that re-selects the same line on every run, a fake id sent to an invoicing provider that then counts an unlinked-line defect. The first audit missed half of them because it read an older tree; `main` had since grown sale-decrement, bundles, gifts and promotions that key on the same field.
+
+**Rule**: when a placeholder is introduced into an id column, (1) give it ONE predicate (`isUnmatchedProductId`) and never a string prefix copied into each site, (2) grep the CURRENT `main` for every reader of that column before declaring the guard list complete, and (3) prefer excluding the value in a sweep's QUERY over a per-row `return false`, or the sweep re-reads the same rows forever.
+
+**Applies to**: any consumer of `Order.items[].productId` / `order_line_items.productId` - `libs/core/src/orders`, `inventory`, `invoicing`, `fiscalization`, `returns`, `apps/worker` sale-decrement.
+
+**Source**: #4280
+
+## Verify the state of a feature against origin/main, not against the local branch
+
+**Context**: the release-center design (#4131) was reasoned from a local checkout that was behind `main`.
+
+**Problem**: the local branch did not have the packing flag `config.fulfilmentOwnedByDestination` (#2118), so the design briefly dropped a real setting as "invented", and it described the wizards and the routing panel from stale code. The mistake was only caught when the flag was searched on `origin/main`.
+
+**Rule**: before claiming that a setting, screen or code path does or does not exist, run `git fetch` and read it with `git show origin/main:<path>` or `git grep origin/main`. Treat a local branch that is behind as a source of "not found" errors, never of "does not exist".
+
+**Applies to**: design and audit work done in a long-lived local checkout; any claim of absence.
+
+**Source**: #4131
+
+## A declared default is only honest if every adapter implements what it relies on, so pair declarations with an invariant check
+
+**Context**: #4228 made "start from now" the default for a new order-source connection, and a manifest that declares no `orderSyncStartModes` advertises `['now', 'all']`.
+
+**Problem**: the default relied on an optional capability (`OrderFeedBootstrap.headCursor`). An adapter without it hit `return null` in the first poll and silently read the shop's whole history, the exact import the default exists to prevent, with nothing logged for the operator. Nothing tied a manifest declaration to the capability behind it, so two adapters shipped with a declaration their code did not back.
+
+**Rule**: when a default or a UI option depends on an optional capability, fail loudly (typed error) where the capability is missing, never fall back to the behaviour the feature removes. Back every static declaration with a build-time check that it matches the implemented guard (`scripts/check-order-source-start-declarations.mjs`) and a shared contract kit run from each adapter spec (`runOrderSourceStartContract`).
+
+**Applies to**: `libs/core/src/orders/application/services/order-ingestion.service.ts`, every `OrderSource` adapter and its manifest.
+
+**Source**: #4228, #4265, ADR-087
+
+## Check that every source actually produces the key a design is keyed on
+
+**Context**: #3520 bundles expand per order line, keyed on the line's `variantId`.
+
+**Problem**: simple products from PrestaShop and WooCommerce arrived product-level only (`internalProductId`, no `internalVariantId`), because the resolver never applied the lone-variant precedence master inventory sync already uses (#822). Bundle expansion, gift rules, reservations and the Shoper mirror all silently skipped those lines; only a live E2E run showed it.
+
+**Rule**: when a design keys on a field, verify against each source's real payload that the field is populated. Resolve a product-only ref to its lone variant in the resolver (`withLoneVariant`), once, rather than in each consumer.
+
+**Applies to**: `libs/core/src/orders/application/services/order-item-ref-resolver.service.ts`, anything keyed on a line's variant.
+
+**Source**: #3520, PR #3957
+
+## Check what an offer is MAPPED to before designing a fix that keys on its variant
+
+**Context**: #3929 held an Allegro multipack (one offer sells 3 units of one product) until the operator defined a bundle "3 x product" (#3607).
+
+**Problem**: the offer maps to the product's own variant, and a bundle is a separate variant whose component cannot be itself. So creating the bundle could never release the held order: ingestion kept asking about the offer's variant, which still had no definition. The design read well on paper and every unit test passed; only wiring the UI action end to end showed it.
+
+**Rule**: when a fix is keyed on "the variant of this line", confirm which variant the channel line resolves to before choosing the key. A multipack is now a one-click confirmation stored per (variant, pack size), frozen into the order's component list (ADR-083).
+
+**Applies to**: `libs/core/src/orders/application/services/multipack-hold.ts`, bundle definitions, any per-line hold.
+
+**Source**: #3929, #3624
+
 ## Never send one receipt line name at two VAT rates - the fiscal printer locks the name for good
 
 **Context**: eparagony.pl relays receipts to a physical fiscal printer. OpenLinker sent the delivery line as `Shipping` on every receipt while its VAT rate followed the basket (23% one day, 5% the next, both on one mixed-rate receipt).
@@ -2931,3 +3027,135 @@ including the zero-row case.
 repositories.
 
 **Source**: #3542, fixed in 20362a600.
+
+## Keep the API's keep-alive longer than the browser's, or a reused socket fails with no response
+
+**Context**: `/orders`, `/products` and `/listings` on a local stack, the browser on the Windows host and the API in Docker under WSL2. Firefox logged "Cross-Origin Request Blocked … CORS request did not succeed. Status code: (null)" when switching pages after a pause.
+
+**Problem**: it is not a CORS header problem. "Did not succeed" with a null status means the request got no response at all. Node's `http.Server` closes an idle keep-alive socket after 5 s, while a browser keeps one for reuse much longer. A request sent on a socket the server just closed fails at the transport level, and Firefox files every such cross-origin failure under CORS. It did not reproduce from a headless browser inside WSL, so the transport hop is part of it. Cancelling superseded queries is not a fix: an aborted cross-origin request produces the same console line.
+
+**Rule**: set `server.keepAliveTimeout` above the browser's idle window (65 s) and `headersTimeout` above that, in `apps/api/src/main.ts`. Before chasing CORS config, check the status: a real CORS refusal has one, a transport failure has none.
+
+**Applies to**: `apps/api/src/main.ts`, any reverse proxy in front of the API, CORS bug reports.
+
+**Source**: #4058
+
+## One foreign key carries one ON DELETE rule, so encode "owner or not" in the column
+
+**Context**: #4241 saved views: a deleted user must take their personal views but leave the shared ones.
+
+**Problem**: "CASCADE for personal, SET NULL for shared" cannot be one foreign key; a column has one delete rule. The `synchronize`-built test schema also has no migration-only FKs, so a harness int-spec cannot show it either way.
+
+**Rule**: make the owner column NULL for shared rows (FK `ON DELETE CASCADE`), pin "personal <=> owner present" with a CHECK, and keep the shared author in a separate un-FK'd column. Prove the delete behaviour against the migrated schema (`fulfillment-work-migration-parity.int-spec.ts`).
+
+**Applies to**: `libs/core/src/saved-views`, any table whose rows are sometimes owned and sometimes shared.
+
+**Source**: #4241
+
+## Strip free-text search from a stored query on the server
+
+**Context**: a saved view stores the list's filter query, and a shared view is visible to every role.
+
+**Problem**: `search` is whatever a person typed, often an email or a name; storing it in a shared view discloses buyer data to others, and a client-side filter is not a boundary.
+
+**Rule**: the server removes `search`, `offset`, `cursor`, `limit` and `withTotal` before persisting (`SAVED_VIEW_STRIPPED_QUERY_KEYS`); the client lists them as non-view params too.
+
+**Applies to**: `apps/api/src/saved-views`, any feature that persists a list query.
+
+**Source**: #4241
+
+## A stored query uses the DTO's key names, not the page's URL param names
+
+**Context**: stored view queries are validated against the page's existing list DTO.
+
+**Problem**: Orders spells `invoicing=blocked` in the address while the DTO validates `salesDocumentBlocked=true`; a view saved with the URL spelling is refused, or a stale link quietly turns into `true`.
+
+**Rule**: give the registry a `storedQuery` codec that renames only the expected value and leaves any other value under its own key so the endpoint refuses it by name. Check each page's DTO keys before adopting views.
+
+**Applies to**: `apps/web/src/features/*/lib/*.list-config.ts`, `ORDER_STORED_QUERY_CODEC`.
+
+**Source**: #4241
+
+## A page's own `view` param may already be taken, so name the saved-view param
+
+**Context**: Listings uses `view` as a mode switch (All listings / Price changes).
+
+**Problem**: the engine's default `view` param carrying the applied view id collided with it.
+
+**Rule**: set `viewParam` on the registry (Listings uses `savedView`) and keep the page's own param in `nonViewParams` so it is never saved into a view.
+
+**Applies to**: any list page with its own `view` param.
+
+**Source**: #4241
+
+## A default view must not override a deep link
+
+**Context**: the default-view chain applies a view to the address on load.
+
+**Problem**: applying the default unconditionally rewrote a link carrying filters or a view id, so shared links stopped reproducing what the sender saw.
+
+**Rule**: apply the default chain only to a bare address; a view param or any filter in the URL wins.
+
+**Applies to**: `apps/web/src/features/saved-views/hooks/use-list-view.ts`.
+
+**Source**: #4241
+
+## Prove parity with an approved mockup by measuring both pages, not by looking at screenshots
+
+**Context**: the release center was ported from a mockup (`docs/plans/mockups/release-center.html`) and declared "matched" after a pass of eyeballing screenshots. It still was not: the dialog was 448px wide against the mockup's 480px (a later rule in the mockup's stylesheet overrode the first), text was 16px where the mockup renders 14px, buttons carried a 1.5 line height the mockup's do not, and none of the entrance animations ran.
+
+**Problem**: a mockup's stylesheet is cascaded like any other, so the number you read first is often not the number that applies, and a portalled dialog or popover inherits the page's 16px rather than the mockup's 14px. None of this is visible at a glance; all of it is visible in `getBoundingClientRect` and `getComputedStyle`.
+
+**Rule**: load the mockup state and the live page at the same viewport, dump the rect (relative to the component root) and a fixed list of computed styles for each pair of elements, and diff them; compare `animation-*` and `transition-*` per element and the `@keyframes` text the same way. Neutralise copy differences in the page under test (set the live text to the mockup's) so the numbers measure CSS, not wording. A flex child that holds a long wrapping title needs `min-width: 0`, and the button beside it `flex-shrink: 0`, or the button is squeezed; the measurement found that one too.
+
+**Applies to**: any surface built from a `docs/plans/mockups/*.html` design; portalled UI (Radix dialog, popover, dropdown) most of all.
+
+**Source**: #4154
+
+## Prove a reference against something that already exists when the reference is written
+
+**Context**: the release center guard required each curated highlight hash to be listed in `CHANGELOG.md`, a file the release-please PR writes only when the release is cut.
+
+**Problem**: the check could be satisfied only after the release PR existed, so every release PR started red and needed a manual commit on the bot's branch, which the next release-please run could overwrite. A check whose evidence appears later than the thing it guards turns into a standing manual step.
+
+**Rule**: pick the evidence that exists at authoring time (here: the commit is in git history) and make CI able to see it (full clone, `fetch-depth: 0`). When a guard must read an artifact a later automation writes, ask whether the guarded value can be checked against the source of that artifact instead.
+
+**Applies to**: `scripts/check-release-center-catalog.mjs`, `release-highlights.ts`, any invariant that reads generated files.
+
+**Source**: #4262, ADR-086 amendment
+
+## Build a list panel from the existing list primitives before writing a new pattern
+
+**Context**: the Insights panels and the dashboard "not syncing" banner were reworked for an install with 288 connections. The first passes invented their own tabs, row layout and pager (`.ledger*`, ~60 px two-line rows, a second "1 / 29" pager) beside `StatusTabs`, `DataTable`, `FilterDropdown`, `.list-search` and `ListPagination`.
+
+**Problem**: every invented part looked slightly different from the rest of the app, which is what reads as unprofessional: a row height the style guide does not list, a pager that is not the app's pager, tabs without the sliding underline and keyboard handling the real ones have. Three review rounds went into polishing the copies instead of using the originals.
+
+**Rule**: for a list or table, start from `docs/frontend-ui-style-guide.md` (Density & Row Heights, MVP Primitives) and `/dev/ui`, and compose `StatusTabs` + `.list-search` + `FilterDropdown` + `DataTable` (+ `ListPagination` AFTER the table) the way `/promotions` and `/orders` do. Two mechanics that are easy to get wrong: `DataTable`'s `footer` prop is the fixed bulk-action rail, not a place for pagination; and `.data-table td .mono-text` is capped at `20ch`, so a mono column that IS the row's content needs that cap lifted for its own class.
+
+**Applies to**: `apps/web` list and table surfaces, `pages/insights/*`.
+
+**Source**: list-overflow audit (branch `list-overflow-audit`)
+
+## Give a custom `<button>` its own hover, or the global primary hover takes it over
+
+**Context**: sort headers, the analytics info marks (ⓘ, †) and the `Copy` affordance beside ids are `<button>`s that reset their background at rest. On hover they turned into orange primary buttons.
+
+**Problem**: the global `button:hover` rule weighs one element plus one pseudo-class (0,1,1), which beats a component's single-class rest rule (0,1,0). Any component that only styled the rest state inherited the primary button's hover and active backgrounds. A screenshot at rest shows nothing wrong, so it survived review across the app.
+
+**Rule**: the bare-element hover/active rules are written as `:where(button):hover` / `:where(button):active`, so a component's own rest background wins by source order and `.button:hover` keeps the full primary treatment. When adding a custom `<button>`, check it in the hover and pressed states, not only at rest. To audit a page, hover every visible button and flag any whose background turns to the primary hover colour without being a `.button` primary.
+
+**Applies to**: `apps/web/src/index.css` base button rules; any component that renders a bare `<button>`.
+
+**Source**: list-overflow audit (branch `list-overflow-audit`)
+
+## Delete a component's old CSS in the change that rebuilds it on a shared primitive
+
+**Context**: the Insights "Connection health" panel was rebuilt from a hand-rolled table onto `DataTable`, and the new rows kept the old row class (`conn-health__row`) for tone.
+
+**Problem**: the old stylesheet still held a container query that turned `.conn-health__row` into a two-line grid below 620 px of panel width. The panel sits in a half-width column, so on a 1440 px screen the rebuilt table rendered with its header intact and every body row scattered into grid cells. The component's own tests passed, because jsdom applies no container query.
+
+**Rule**: when a component moves onto a shared primitive, grep its old class names and delete every rule the new markup no longer uses, in the same change. Do not reuse an old row or cell class on the new markup for a tone modifier; give the tone its own class. Check the rebuilt surface at the width it is actually laid out at, not only at the full window.
+
+**Applies to**: any `apps/web` component rebuilt onto `DataTable`, `StatusTabs`, `ListPagination` or another `shared/ui` primitive.
+
+**Source**: design-token pass on PR #4428

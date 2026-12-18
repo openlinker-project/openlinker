@@ -323,6 +323,35 @@ describe('FulfillmentWorkController', () => {
       expect(error).toBeInstanceOf(expected);
     });
 
+    it('should send a stable code and params when the hold limit is reached (#3865)', async () => {
+      worklist.applyAction.mockRejectedValue(
+        new FulfillmentHoldLimitExceededError('work-1', 10, 10)
+      );
+
+      const error = (await controller
+        .applyAction('work-1', 'hold', body(), user)
+        .catch((e: unknown) => e)) as ConflictException;
+
+      expect(error.getResponse()).toMatchObject({
+        statusCode: 409,
+        code: 'FULFILLMENT_HOLD_LIMIT_REACHED',
+        params: { workId: 'work-1', activeHolds: 10, limit: 10 },
+      });
+    });
+
+    it('should send a stable code when the work is not found (#3865)', async () => {
+      worklist.applyAction.mockRejectedValue(new FulfillmentWorkNotFoundError('work-1'));
+
+      const error = (await controller
+        .applyAction('work-1', 'hold', body(), user)
+        .catch((e: unknown) => e)) as NotFoundException;
+
+      expect(error.getResponse()).toMatchObject({
+        code: 'FULFILLMENT_WORK_NOT_FOUND',
+        params: { workId: 'work-1' },
+      });
+    });
+
     it('should not deny that an invocable action is invocable when a field is missing', async () => {
       // The defect this pins was operator-facing COPY, so the assertion is about
       // the message. Reusing UnsupportedFulfillmentWorkActionError produced
@@ -679,6 +708,33 @@ describe('FulfillmentWorkController', () => {
         imageUrl: null,
         attributes: null,
       });
+    });
+
+    // #4531 - a no-catalogue line has only what the marketplace sent.
+    const orderWithLine = (name: string, sku: string): Record<string, unknown> => ({
+      internalOrderId: 'ol_order_1',
+      orderSnapshot: {},
+      physicalItems: [{ id: 'line-l-1', name, sku }],
+    });
+
+    it('should answer the order item name and SKU for an unmatched line', async () => {
+      worklist.get.mockResolvedValue(view({ lines: [line('l-1', 'unmatched:conn-1:offer-9')] }));
+      const { controller: c, orders } = build(worklist);
+      orders.findByIds.mockResolvedValue([orderWithLine('Marketplace mug', 'OFFER-SKU-9')]);
+
+      const dto = await c.get('work-1');
+
+      expect(dto.lines[0]).toMatchObject({ productName: 'Marketplace mug', sku: 'OFFER-SKU-9' });
+    });
+
+    it('should still answer null for a matched variant missing from the catalogue, even with an order item', async () => {
+      worklist.get.mockResolvedValue(view({ lines: [line('l-1', 'ol_variant_gone')] }));
+      const { controller: c, orders } = build(worklist);
+      orders.findByIds.mockResolvedValue([orderWithLine('Marketplace mug', 'OFFER-SKU-9')]);
+
+      const dto = await c.get('work-1');
+
+      expect(dto.lines[0]).toMatchObject({ productName: null, sku: null });
     });
 
     it('should answer null attributes and image for a variant with none, never an empty object', async () => {

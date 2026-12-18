@@ -23,24 +23,18 @@ import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { FormField } from '../../shared/ui/form-field';
-import { Input } from '../../shared/ui/input';
-import { Textarea } from '../../shared/ui/textarea';
-import { AccessDeniedState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
+import { describeApiError } from '../../shared/api/describe-api-error';
+import { AccessDeniedState, Alert, Button, ErrorState, FormField, Input, LoadingState, SettingsPageFrame, Textarea } from '@openlinker/ui';
 import { AccessGate } from '../../shared/ui/access-gate';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useSession } from '../../shared/auth/use-session';
 import { useConnectionQuery, type Connection } from '../../features/connections';
 import type { AutomationRule } from '../../features/automation';
+import { interpolate, useActiveLocale, useMessages } from '../../shared/i18n';
 import {
-  BUYER_EMAILS_COPY,
   BUYER_EMAIL_MERGE_FIELDS,
-  BUYER_EMAIL_TEMPLATE_COPY,
   buildBuyerEmailEditorSchema,
-  buyerEmailTestFormSchema,
+  buildBuyerEmailTestFormSchema,
   channelKindOf,
   isBuyerEmailTemplate,
   isBuyerEmailTestRateLimitedError,
@@ -48,6 +42,7 @@ import {
   readBuyerEmailsSettings,
   readRuleWording,
   renderPreview,
+  templateCopy,
   useBuyerEmailRules,
   useSaveBuyerEmailTemplateMutation,
   useSendBuyerEmailTestMutation,
@@ -55,8 +50,6 @@ import {
   type BuyerEmailTemplate,
   type BuyerEmailTestFormValues,
 } from '../../features/buyer-emails';
-
-const COPY = BUYER_EMAILS_COPY.editor;
 
 function EditorForm({
   connection,
@@ -67,6 +60,9 @@ function EditorForm({
   template: BuyerEmailTemplate;
   rule: AutomationRule | null;
 }): ReactElement {
+  const messages = useMessages('buyer-emails');
+  const COPY = messages.editor;
+  const locale = useActiveLocale();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { session } = useSession();
@@ -79,7 +75,12 @@ function EditorForm({
 
   const current = readBuyerEmailsSettings(connection.config).templates[template];
   const wording = rule ? readRuleWording(rule) : { subject: '', body: '' };
-  const schema = useMemo(() => buildBuyerEmailEditorSchema({ wordingEditable }), [wordingEditable]);
+  // Rebuilt when the language changes, so the validation messages follow it.
+  const schema = useMemo(
+    () => buildBuyerEmailEditorSchema({ wordingEditable }),
+    [wordingEditable, locale],
+  );
+  const testSchema = useMemo(() => buildBuyerEmailTestFormSchema(), [locale]);
   const form = useForm<BuyerEmailEditorFormValues>({
     defaultValues: {
       // A template with no rule cannot send, so it is never shown as switched on.
@@ -95,7 +96,7 @@ function EditorForm({
   // The test send defaults to the operator's own address: the test is for them.
   const testForm = useForm<BuyerEmailTestFormValues>({
     defaultValues: { to: session.user?.email ?? '' },
-    resolver: zodResolver(buyerEmailTestFormSchema),
+    resolver: zodResolver(testSchema),
     mode: 'onChange',
   });
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -133,7 +134,7 @@ function EditorForm({
       },
       {
         onSuccess: () => {
-          showToast({ description: BUYER_EMAILS_COPY.page.saved, tone: 'success' });
+          showToast({ description: messages.page.saved, tone: 'success' });
           void navigate(listUrl);
         },
         onError: (error) => {
@@ -144,6 +145,7 @@ function EditorForm({
             form.resetField('fromAddress', { defaultValue: values.fromAddress });
             form.resetField('replyTo', { defaultValue: values.replyTo });
           }
+          // eslint-disable-next-line no-restricted-syntax -- BuyerEmailSaveError, whose message the save hook built from translated copy
           showToast({ description: error.message, tone: 'error' });
         },
       },
@@ -167,7 +169,7 @@ function EditorForm({
         onSuccess: () => setSentTo(address),
         onError: (error) =>
           showToast({
-            description: isBuyerEmailTestRateLimitedError(error) ? COPY.testRateLimited : error.message,
+            description: isBuyerEmailTestRateLimitedError(error) ? COPY.testRateLimited : describeApiError(error, 'buyer-emails'),
             tone: 'error',
           }),
       },
@@ -181,7 +183,7 @@ function EditorForm({
       data-testid="buyer-email-editor"
     >
       <form className="buyer-email-editor__form panel panel--dense" onSubmit={(event) => void onSave(event)} noValidate>
-        <p className="muted-text">{BUYER_EMAIL_TEMPLATE_COPY[template].description}</p>
+        <p className="muted-text">{templateCopy(template).description}</p>
 
         <label className="buyer-emails-switch" htmlFor={enabledId}>
           <input
@@ -310,7 +312,7 @@ function EditorForm({
             </p>
           ) : null}
           {sentTo ? (
-            <Alert tone="success" title={COPY.testSent(sentTo)} data-testid="buyer-email-test-sent">
+            <Alert tone="success" title={interpolate(COPY.testSent, { to: sentTo })} data-testid="buyer-email-test-sent">
               {COPY.testSentDetail}
             </Alert>
           ) : null}
@@ -321,12 +323,15 @@ function EditorForm({
 }
 
 export function BuyerEmailEditorPage(): ReactElement {
+  const messages = useMessages('buyer-emails');
+  const COPY = messages.editor;
+  const tpl = useMessages('settings').template.buyerEmailEditor;
   const { connectionId = '', template = '' } = useParams();
   const connectionQuery = useConnectionQuery(connectionId, { enabled: connectionId !== '' });
   const known = isBuyerEmailTemplate(template);
   // Only this template's rule: the editor reads one, the list reads all four.
   const rules = useBuyerEmailRules(known ? template : undefined);
-  const title = known ? BUYER_EMAIL_TEMPLATE_COPY[template].label : BUYER_EMAILS_COPY.page.title;
+  const title = known ? templateCopy(template).label : messages.page.title;
   const backTo = {
     to: `/settings/buyer-emails?connection=${encodeURIComponent(connectionId)}`,
     label: COPY.back,
@@ -334,11 +339,11 @@ export function BuyerEmailEditorPage(): ReactElement {
 
   let content: ReactElement;
   if (!known) {
-    content = <Alert tone="error">{BUYER_EMAILS_COPY.page.loadError}</Alert>;
+    content = <Alert tone="error">{messages.page.loadError}</Alert>;
   } else if (connectionQuery.isLoading || rules.isLoading) {
     content = <LoadingState liveRegion="off" title={title} message={COPY.loading} />;
   } else if (connectionQuery.isError || !connectionQuery.data) {
-    content = <Alert tone="error">{BUYER_EMAILS_COPY.page.loadError}</Alert>;
+    content = <Alert tone="error">{messages.page.loadError}</Alert>;
   } else if (rules.isError) {
     // Checked before the editor renders: a failed read leaves every rule
     // `null`, and the editor would then claim the rule is missing.
@@ -367,14 +372,28 @@ export function BuyerEmailEditorPage(): ReactElement {
   }
 
   return (
-    <PageLayout backTo={backTo} eyebrow={connectionQuery.data?.name ?? COPY.eyebrow} title={title}>
-      {/* Same gate as the list page: only an administrator holds `connections:write`. */}
-      <AccessGate
-        require="connections:write"
-        fallback={<AccessDeniedState message={BUYER_EMAILS_COPY.page.adminOnly} />}
-      >
-        {content}
-      </AccessGate>
-    </PageLayout>
+    <SettingsPageFrame
+      backTo={backTo}
+      eyebrow={connectionQuery.data?.name ?? COPY.eyebrow}
+      title={title}
+      short={tpl.short}
+      sections={[
+        {
+          id: 'email',
+          label: tpl.short,
+          title: tpl.title,
+          hint: tpl.hint,
+          children: (
+            // Same gate as the list page: only an administrator holds `connections:write`.
+            <AccessGate
+              require="connections:write"
+              fallback={<AccessDeniedState message={messages.page.adminOnly} />}
+            >
+              {content}
+            </AccessGate>
+          ),
+        },
+      ]}
+    />
   );
 }

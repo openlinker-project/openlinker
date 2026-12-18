@@ -27,6 +27,7 @@ import {
   InvalidProtocolBatchException,
   LabelDocumentNotSupportedException,
   LabelNotAvailableException,
+  LabelNotReadyException,
   Shipment,
   ShipmentCancellationNotSupportedException,
   ShipmentNotCancellableException,
@@ -89,6 +90,14 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.waybillRelayFailure ?? null,
     // #3506 delivered-relay bookkeeping — nothing owed by default.
     overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
+    overrides.voidInDoubtAt ?? null,
+    overrides.parcel ?? null,
+    overrides.serviceCode ?? null,
+    overrides.cod ?? null,
+    overrides.labelReason ?? null,
+    overrides.replacesShipmentId ?? null,
+    overrides.supersededAt ?? null,
+    overrides.providerFieldErrors ?? null,
   );
 }
 
@@ -111,11 +120,13 @@ describe('ShipmentController', () => {
   let notification: jest.Mocked<IShipmentDispatchNotificationService>;
   let labelService: jest.Mocked<IShipmentLabelService>;
   let orders: jest.Mocked<IOrderRecordService>;
+  let waybillRetry: { retryForOrder: jest.Mock };
   let controller: ShipmentController;
 
   beforeEach(() => {
     query = {
       list: jest.fn(),
+      summarize: jest.fn(),
       getById: jest.fn(),
       getActiveByOrderId: jest.fn(),
       getOutboundByOrderId: jest.fn(),
@@ -137,6 +148,7 @@ describe('ShipmentController', () => {
       findMany: jest.fn(),
       // Default: batch order lookup resolves nothing → context degrades to null.
       findByIds: jest.fn().mockResolvedValue([]),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -150,11 +162,14 @@ describe('ShipmentController', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
+      getHourlySalesTrend: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
       getTopProducts: jest.fn(),
       findDispatchDeadlineCandidates: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
@@ -168,7 +183,12 @@ describe('ShipmentController', () => {
       notifyOrderReceived: jest.fn(),
       notifyDocumentIssued: jest.fn(),
       notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
+      listObservedSourcePaymentMethods: jest.fn(),
     };
+    waybillRetry = { retryForOrder: jest.fn() };
     controller = new ShipmentController(
       query,
       dispatch,
@@ -177,10 +197,78 @@ describe('ShipmentController', () => {
       notification,
       labelService,
       orders,
+      waybillRetry,
     );
   });
 
+  describe('retryTracking (#4464)', () => {
+    it('should return the shipments the retry sent again', async () => {
+      waybillRetry.retryForOrder.mockResolvedValue({
+        retried: [{ shipmentId: 'ol_shipment_1', path: 'waybill' }],
+      });
+
+      const result = await controller.retryTracking('ol_order_1');
+
+      expect(waybillRetry.retryForOrder).toHaveBeenCalledWith('ol_order_1');
+      expect(result.retried).toEqual([{ shipmentId: 'ol_shipment_1', path: 'waybill' }]);
+    });
+  });
+
+  describe('summary (#4043)', () => {
+    const summary = {
+      total: 5,
+      byStatus: { draft: 1, generated: 1, dispatched: 0, 'in-transit': 0, delivered: 1, failed: 2, cancelled: 0 },
+      byProcessor: { omp: 1, carrier: 3 },
+      byMethod: { paczkomat: 3, pickup: 0, kurier: 1, omp: 1 },
+      byConnection: { 'conn-inpost': 5 },
+      waybillRelayStuck: 1,
+      toSend: 2,
+      failedCauseGroups: [
+        { connectionId: 'conn-inpost', cause: 'x', providerCode: null, sampleReason: 'Receiver phone 600100200 invalid', count: 2 },
+      ],
+    };
+
+    it('should pass the list filters, the processor filter and the stuck threshold through', async () => {
+      query.summarize.mockResolvedValue(summary);
+
+      await controller.summary({ status: 'failed', hasProviderShipmentId: true, waybillRelayStuck: true }, ADMIN_USER);
+
+      expect(query.summarize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'failed',
+          hasProviderShipmentId: true,
+          waybillRelayFailureCountAtLeast: expect.any(Number),
+        }),
+        { waybillRelayStuckFloor: expect.any(Number) },
+      );
+    });
+
+    it('should show the carrier message to an admin and redact it for a viewer', async () => {
+      query.summarize.mockResolvedValue(summary);
+
+      const admin = await controller.summary({}, ADMIN_USER);
+      const viewer = await controller.summary({}, VIEWER_USER);
+
+      expect(admin.failedCauseGroups[0]?.sampleReason).toBe('Receiver phone 600100200 invalid');
+      expect(viewer.failedCauseGroups[0]?.sampleReason).toBe(REDACTED_ERROR_MESSAGE);
+      // Counts and the provider code are not carrier prose and stay visible.
+      expect(viewer.failedCauseGroups[0]).toMatchObject({ count: 2, connectionId: 'conn-inpost' });
+      expect(viewer.toSend).toBe(2);
+    });
+  });
+
   describe('list', () => {
+    it('should pass the processor filter through (#4043: it used to be refused)', async () => {
+      query.list.mockResolvedValue({ items: [], total: 0 });
+
+      await controller.list({ hasProviderShipmentId: true }, ADMIN_USER);
+
+      expect(query.list).toHaveBeenCalledWith(
+        expect.objectContaining({ hasProviderShipmentId: true }),
+        expect.anything(),
+      );
+    });
+
     it('should map filters (with date coercion + hasTracking) and echo pagination', async () => {
       query.list.mockResolvedValue({ items: [makeShipment()], total: 1 });
       const dto: ListShipmentsQueryDto = {
@@ -356,6 +444,20 @@ describe('ShipmentController', () => {
   });
 
   describe('errorMessage redaction (#1826)', () => {
+    it('should return the carrier field errors to a writer and hide them from a viewer (#4462)', async () => {
+      const fieldErrors = { 'custom_attributes.target_point': ['does_not_exist'] };
+      query.list.mockResolvedValue({
+        items: [makeShipment({ status: 'failed', errorMessage: 'validation errors', providerFieldErrors: fieldErrors })],
+        total: 1,
+      });
+
+      const asAdmin = await controller.list({}, ADMIN_USER);
+      const asViewer = await controller.list({}, VIEWER_USER);
+
+      expect(asAdmin.items[0].providerFieldErrors).toEqual(fieldErrors);
+      expect(asViewer.items[0].providerFieldErrors).toBeNull();
+    });
+
     it('should return the raw errorMessage on GET /shipments for an admin/operator session', async () => {
       query.list.mockResolvedValue({
         items: [
@@ -587,6 +689,9 @@ describe('ShipmentController', () => {
 
       expect(err).toBeInstanceOf(BadGatewayException);
       expect((err as BadGatewayException).getResponse()).toEqual({
+        statusCode: 502,
+        code: 'SHIPPING_PROVIDER_REJECTED',
+        params: { provider: 'inpost', providerCode: 'target_point' },
         message: 'validation errors',
         providerCode: 'target_point',
         details: { fieldErrors: { custom_attributes: [{ target_point: ['does_not_exist'] }] } },
@@ -901,6 +1006,21 @@ describe('ShipmentController', () => {
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
+    it('should map LabelNotReadyException to a 409 SHIPMENT_LABEL_NOT_READY carrying the retry hint', async () => {
+      labelService.fetchLabel.mockRejectedValue(new LabelNotReadyException('1234', 2000));
+      const { res } = makeRes();
+
+      const error: unknown = await controller
+        .downloadLabel('ol_shipment_1', ADMIN_USER, res)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'SHIPMENT_LABEL_NOT_READY',
+        params: { retryAfterMs: 2000 },
+      });
+    });
+
     it('should map LabelDocumentNotSupportedException to 422', async () => {
       labelService.fetchLabel.mockRejectedValue(
         new LabelDocumentNotSupportedException('ol_shipment_1', 'conn-1'),
@@ -943,6 +1063,9 @@ describe('ShipmentController', () => {
         .catch((e: unknown) => e);
 
       expect((err as BadGatewayException).getResponse()).toEqual({
+        statusCode: 502,
+        code: 'SHIPPING_PROVIDER_REJECTED',
+        params: { provider: 'dpd', providerCode: 'sender_postcode' },
         message: 'postcode 22-213 invalid',
         providerCode: 'sender_postcode',
         details: { fieldErrors: { sender: ['postcode 22-213 invalid'] } },
@@ -967,6 +1090,9 @@ describe('ShipmentController', () => {
         .catch((e: unknown) => e);
 
       expect((err as BadGatewayException).getResponse()).toEqual({
+        statusCode: 502,
+        code: 'SHIPPING_PROVIDER_REJECTED',
+        params: { provider: 'dpd', providerCode: 'sender_postcode' },
         message: REDACTED_ERROR_MESSAGE,
         providerCode: 'sender_postcode',
         details: undefined,

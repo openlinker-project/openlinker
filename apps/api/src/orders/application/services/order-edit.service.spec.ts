@@ -7,6 +7,7 @@
  *
  * @module apps/api/src/orders/application/services
  */
+import type { IProductsService } from '@openlinker/core/products';
 import {
   OrderChange,
   OrderRecord,
@@ -26,6 +27,7 @@ import type { SyncLockPort } from '@openlinker/core/sync';
 import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
 import { OrderEditInvalidError, OrderEditNotFoundError, OrderEditRefusedError } from '../errors/order-edit.errors';
 import { OrderEditService } from './order-edit.service';
+import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 
 const ORDER_ID = 'ol_order_1';
 
@@ -58,6 +60,8 @@ const assessment = (overrides: Partial<OrderWorkEditAssessment> = {}): OrderWork
   handedOff: [],
   underway: false,
   fulfilledByLine: {},
+  requiredByLine: {},
+  verifiedByLine: {},
   ...overrides,
 });
 
@@ -100,6 +104,130 @@ function issuedInvoice(
 }
 
 describe('OrderEditService (#3542)', () => {
+  describe('addGift (#3940)', () => {
+    const giftInput = { ...({ internalOrderId: ORDER_ID, actorUserId: 'user-1', dryRun: false } as const), variantId: 'v-gift', quantity: 2 };
+
+    it('should write an op-gift line keyed on the change id and hold its stock when the order is open', async () => {
+      const result = await service.addGift({ ...giftInput, documentForm: 'priced-in' });
+
+      const written = orderRecords.applyOrderEdit.mock.calls[0][0];
+      expect(Object.keys(written.addedLines ?? {})).toEqual(['op-gift:chg-1']);
+      expect(written.addedLines?.['op-gift:chg-1']).toMatchObject({
+        changeId: 'chg-1',
+        variantId: 'v-gift',
+        quantity: 2,
+        gift: { source: 'operator', documentForm: 'priced-in' },
+      });
+      expect(reservations.reserveForOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          atpEffect: 'diagnostic',
+          lines: [expect.objectContaining({ orderLineId: 'op-gift:chg-1', productVariantId: 'v-gift', quantity: 2 })],
+        })
+      );
+      expect(result.gift).toEqual({
+        lineKey: 'op-gift:chg-1',
+        salesDocumentExists: false,
+        reserved: true,
+        onPickList: true,
+      });
+    });
+
+    it('should freeze the gift cost on the entry like a rule gift does (ADR-080)', async () => {
+      await service.addGift(giftInput);
+
+      expect(orderRecords.applyOrderEdit.mock.calls[0][0].addedLines?.['op-gift:chg-1']).toMatchObject({
+        unitCostNet: '3.5000',
+        unitCostCurrency: 'PLN',
+      });
+    });
+
+    it('should refuse a different gift when an earlier gift change is still open, instead of dropping it silently', async () => {
+      const open = new OrderChange(
+        'chg-open', ORDER_ID, 'order.gift_added', 'edit:gift:ol_order_1', 'requested', { variantId: 'v-other', quantity: 1 },
+        'user-1', new Date(), null, null, null, null, new Date(), new Date()
+      );
+      changes.openOrReuse.mockResolvedValue({ change: open, opened: false } as never);
+
+      expect(await refusal(service.addGift(giftInput))).toBe('ORDER_EDIT_CONTENDED');
+      expect(orderRecords.applyOrderEdit).not.toHaveBeenCalled();
+      expect(reservations.reserveForOrder).not.toHaveBeenCalled();
+    });
+
+    it('should finish an interrupted identical gift request on the reused change', async () => {
+      const open = new OrderChange(
+        'chg-open', ORDER_ID, 'order.gift_added', 'edit:gift:ol_order_1', 'requested', { variantId: 'v-gift', quantity: 2 },
+        'user-1', new Date(), null, null, null, null, new Date(), new Date()
+      );
+      changes.openOrReuse.mockResolvedValue({ change: open, opened: false } as never);
+
+      const result = await service.addGift(giftInput);
+
+      expect(result.gift?.lineKey).toBe('op-gift:chg-open');
+    });
+
+    it('should refuse with ORDER_PACKED when the parcel is already closed', async () => {
+      fulfillment.assessForEdit.mockResolvedValue(assessment({ anyParcelClosed: true }));
+
+      expect(await refusal(service.addGift(giftInput))).toBe('ORDER_PACKED');
+      expect(orderRecords.applyOrderEdit).not.toHaveBeenCalled();
+    });
+
+    it('should add the gift and report the warning when a sales document already exists', async () => {
+      invoices.findBlockingInvoiceForOrder.mockResolvedValue(issuedInvoice() as never);
+
+      const result = await service.addGift(giftInput);
+
+      expect(result.gift?.salesDocumentExists).toBe(true);
+      expect(orderRecords.applyOrderEdit).toHaveBeenCalled();
+    });
+
+    it('should put the gift on the open work when OpenLinker packs the routed order itself', async () => {
+      fulfillment.assessForEdit.mockResolvedValue(assessment({ unrouted: false }));
+
+      const result = await service.addGift(giftInput);
+
+      expect(fulfillment.addLineToOpenWork).toHaveBeenCalledWith(
+        expect.objectContaining({ orderLineId: 'op-gift:chg-1', productVariantId: 'v-gift', quantity: 2 })
+      );
+      const accepts = fulfillment.addLineToOpenWork.mock.calls[0][0].acceptsHolder;
+      integrations.resolveAdapterMetadata.mockResolvedValue({ adapterKey: 'openlinker.oms.v1' });
+      await expect(accepts('holder')).resolves.toBe(true);
+      await expect(accepts(null)).resolves.toBe(false);
+      expect(result.gift?.onPickList).toBe(true);
+    });
+
+    it('should say the gift is not on the pick list when the work is held outside or already closed', async () => {
+      fulfillment.assessForEdit.mockResolvedValue(assessment({ unrouted: false }));
+      fulfillment.addLineToOpenWork.mockResolvedValue({ outcome: 'no-eligible-work', workId: null });
+
+      const result = await service.addGift(giftInput);
+
+      expect(result.gift?.onPickList).toBe(false);
+      expect(reservations.reserveForOrder).toHaveBeenCalledWith(expect.objectContaining({ atpEffect: 'published' }));
+    });
+
+    it('should save nothing on a dry run', async () => {
+      const result = await service.addGift({ ...giftInput, dryRun: true });
+
+      expect(orderRecords.applyOrderEdit).not.toHaveBeenCalled();
+      expect(reservations.reserveForOrder).not.toHaveBeenCalled();
+      expect(result.gift?.lineKey).toBeNull();
+    });
+
+    it('should not fail the edit when holding the stock throws', async () => {
+      reservations.reserveForOrder.mockRejectedValue(new Error('no stock'));
+
+      const result = await service.addGift(giftInput);
+
+      expect(result.gift?.reserved).toBe(false);
+      expect(changes.confirm).toHaveBeenCalled();
+    });
+
+    it('should refuse a zero quantity', async () => {
+      await expect(service.addGift({ ...giftInput, quantity: 0 })).rejects.toThrow(/whole number/);
+    });
+  });
+
   let orderRecords: jest.Mocked<Pick<IOrderRecordService, 'getOrderRecord' | 'applyOrderEdit'>>;
   let changes: jest.Mocked<IOrderChangeService>;
   let shipments: jest.Mocked<Pick<IShipmentQueryService, 'getOutboundByOrderId'>>;
@@ -108,12 +236,19 @@ describe('OrderEditService (#3542)', () => {
   >;
   let fiscal: jest.Mocked<Pick<IFiscalRegistrationService, 'getByOrderId'>>;
   let fulfillment: jest.Mocked<IFulfillmentOrderEditService>;
-  let reservations: jest.Mocked<Pick<IReservationService, 'narrowForOrder'>>;
+  let reservations: jest.Mocked<Pick<IReservationService, 'narrowForOrder' | 'reserveForOrder'>>;
+  let products: {
+    getVariant: jest.Mock;
+    getProduct: jest.Mock;
+    getEffectiveTaxRate: jest.Mock;
+    getVariantsByIds: jest.Mock;
+  };
   let reversal: jest.Mocked<Pick<IInventorySaleReversalService, 'reverseLineQuantity'>>;
   let connections: { get: jest.Mock };
   let integrations: { resolveAdapterMetadata: jest.Mock };
   let lock: jest.Mocked<Pick<SyncLockPort, 'acquire' | 'release'>>;
   let refunds: { getRefundSummariesForOrders: jest.Mock };
+  let parcelClosureNotifier: { notifyParcelClosed: jest.Mock; relayRecordedClose: jest.Mock };
   let service: OrderEditService;
   const calls: string[] = [];
 
@@ -154,12 +289,27 @@ describe('OrderEditService (#3542)', () => {
     fiscal = { getByOrderId: jest.fn().mockResolvedValue([]) };
     fulfillment = {
       assessForEdit: jest.fn().mockResolvedValue(assessment()),
+      addLineToOpenWork: jest.fn().mockResolvedValue({ outcome: 'added', workId: 'w1' }),
       lowerLineQuantity: jest.fn().mockImplementation(() => {
         calls.push('work');
-        return Promise.resolve({ outcome: 'applied', cancelledUnits: 2, workIds: ['w1'] });
+        return Promise.resolve({ outcome: 'applied', cancelledUnits: 2, workIds: ['w1'], closedParcels: [] });
       }),
+      holdForSourceChange: jest.fn(),
+      releaseSourceChangeHolds: jest.fn(),
+    };
+    products = {
+      getVariant: jest.fn().mockResolvedValue({ id: 'v-gift', productId: 'p-gift', sku: 'GIFT-1' }),
+      getProduct: jest.fn().mockResolvedValue({ id: 'p-gift', name: 'Mug' }),
+      getEffectiveTaxRate: jest.fn().mockResolvedValue(null),
+      getVariantsByIds: jest.fn().mockResolvedValue([
+        { id: 'v-gift', netUnitCost: '3.5000', costCurrency: 'PLN', costUpdatedAt: new Date('2000-01-01T00:00:00Z') },
+      ]),
     };
     reservations = {
+      reserveForOrder: jest.fn().mockImplementation(() => {
+        calls.push('reserve');
+        return Promise.resolve({ granted: [{}], skipped: [] });
+      }),
       narrowForOrder: jest.fn().mockImplementation(() => {
         calls.push('reservation');
         return Promise.resolve({ narrowed: 1, released: 0, untouched: 0, failed: 0 });
@@ -175,6 +325,7 @@ describe('OrderEditService (#3542)', () => {
     integrations = { resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: 'acme.3pl.v1' }) };
     lock = { acquire: jest.fn().mockResolvedValue('token'), release: jest.fn().mockResolvedValue(undefined) };
     refunds = { getRefundSummariesForOrders: jest.fn().mockResolvedValue(new Map()) };
+    parcelClosureNotifier = { notifyParcelClosed: jest.fn(), relayRecordedClose: jest.fn().mockResolvedValue(undefined) };
 
     service = new OrderEditService(
       orderRecords as unknown as IOrderRecordService,
@@ -188,7 +339,9 @@ describe('OrderEditService (#3542)', () => {
       connections as unknown as IConnectionService,
       integrations as unknown as IIntegrationsService,
       lock as unknown as SyncLockPort,
-      refunds as unknown as IOrderRefundService
+      refunds as unknown as IOrderRefundService,
+      parcelClosureNotifier as unknown as IFulfillmentParcelClosureNotifier,
+      products as unknown as IProductsService
     );
   });
 
@@ -352,22 +505,89 @@ describe('OrderEditService (#3542)', () => {
   describe('lines', () => {
     const lowerL1 = { ...base, lines: [{ orderLineId: 'l1', quantity: 1 }], acknowledgeAcceptedWork: false };
 
+    it('should relay at once a box the lowered quantity closed (#3961)', async () => {
+      fulfillment.lowerLineQuantity.mockResolvedValueOnce({
+        outcome: 'applied',
+        cancelledUnits: 1,
+        workIds: ['w1'],
+        closedParcels: [{ workId: 'w1', closedAt: new Date() }],
+      });
+
+      await service.editLines(lowerL1);
+
+      expect(parcelClosureNotifier.relayRecordedClose).toHaveBeenCalledWith('w1');
+    });
+
+    it('should relay nothing when no box closed', async () => {
+      await service.editLines(lowerL1);
+
+      expect(parcelClosureNotifier.relayRecordedClose).not.toHaveBeenCalled();
+    });
+
     it('should narrow the work, lower the reservation and give the stock back, after the overlay and in that order', async () => {
       const result = await service.editLines(lowerL1);
 
       expect(calls).toEqual(['open', 'overlay', 'work', 'reservation', 'stock', 'confirm']);
-      expect(fulfillment.lowerLineQuantity).toHaveBeenCalledWith({ orderId: ORDER_ID, orderLineId: 'l1', newQuantity: 1 });
+      expect(fulfillment.lowerLineQuantity).toHaveBeenCalledWith({ orderId: ORDER_ID, orderLineId: 'l1', newQuantity: 1, components: [] });
       expect(reservations.narrowForOrder).toHaveBeenCalledWith({
         orderRecordId: ORDER_ID,
-        lines: [{ orderLineId: 'l1', quantity: 1 }],
+        lines: [{ orderLineId: 'l1', quantity: 1, components: [] }],
       });
       expect(reversal.reverseLineQuantity).toHaveBeenCalledWith({
         internalOrderId: ORDER_ID,
         orderLineId: 'l1',
         units: 2,
+        components: [],
         changeId: 'chg-1',
       });
       expect(result.stock).toEqual([{ orderLineId: 'l1', stockRestored: true, detail: null }]);
+    });
+
+    it('should release every component when a bundle line is edited to 0 (#3520)', async () => {
+      const expansion = {
+        v: 1 as const,
+        definitions: [
+          {
+            variantId: 'v-set',
+            version: 1,
+            components: [
+              { variantId: 'v-a', productId: 'pa', quantity: 2 },
+              { variantId: 'v-b', productId: 'pb', quantity: 1 },
+            ],
+          },
+        ],
+      };
+      const items = [
+        { id: 'l1', productId: 'p1', variantId: 'v-set', quantity: 3, price: 10 },
+        { id: 'l2', productId: 'p2', quantity: 1, price: 20 },
+      ];
+      orderRecords.getOrderRecord.mockResolvedValue(
+        recordWithSnapshot({ ...channelSnapshot(), items }, { lineExpansion: expansion })
+      );
+      orderRecords.applyOrderEdit.mockImplementation(() => {
+        calls.push('overlay');
+        return Promise.resolve(
+          recordWithSnapshot(
+            { ...channelSnapshot(), items: items.filter((i) => i.id !== 'l1') },
+            { lineExpansion: expansion, channelSnapshotRaw: { ...channelSnapshot(), items } } as never
+          )
+        );
+      });
+
+      await service.editLines({ ...base, lines: [{ orderLineId: 'l1', quantity: 0 }], acknowledgeAcceptedWork: false });
+
+      const components = [
+        { componentLineId: 'l1~c:v-a', perUnit: 2 },
+        { componentLineId: 'l1~c:v-b', perUnit: 1 },
+      ];
+      expect(fulfillment.lowerLineQuantity).toHaveBeenCalledWith(
+        expect.objectContaining({ orderLineId: 'l1', newQuantity: 0, components })
+      );
+      expect(reservations.narrowForOrder).toHaveBeenCalledWith({
+        orderRecordId: ORDER_ID,
+        lines: [{ orderLineId: 'l1', quantity: 0, components }],
+      });
+      expect(reversal.reverseLineQuantity).toHaveBeenCalledWith(expect.objectContaining({ orderLineId: 'l1', components }));
     });
 
     it('should report not-applicable when nothing was ever decremented', async () => {

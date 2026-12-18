@@ -181,6 +181,36 @@ export class ShipmentOrmEntity {
   @Column({ type: 'timestamp', nullable: true })
   failedAt!: Date | null;
 
+  // The parcel the label was bought with (#4336) - see the domain entity.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  parcelTemplate!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelLengthMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelWidthMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelHeightMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelWeightGrams!: number | null;
+
+  // What the label was bought as (#4337) - see the domain entity.
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  serviceCode!: string | null;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, nullable: true })
+  codAmount!: string | null;
+
+  @Column({ type: 'char', length: 3, nullable: true })
+  codCurrency!: string | null;
+
+  // A void the carrier did not confirm (#4334) - see the domain entity.
+  @Column({ type: 'timestamp', nullable: true })
+  voidInDoubtAt!: Date | null;
+
   @Column({ type: 'text', nullable: true })
   errorMessage!: string | null;
 
@@ -188,6 +218,10 @@ export class ShipmentOrmEntity {
   // for the full rationale.
   @Column({ type: 'text', nullable: true })
   providerCode!: string | null;
+
+  // The carrier's per-field rejection reasons (#4462) - see the domain entity.
+  @Column({ type: 'jsonb', nullable: true })
+  providerFieldErrors!: Record<string, string[]> | null;
 
   // Source-relay claim marker for the waybill (#1947) — see the domain entity
   // for why this is a dedicated column and not inferred from `trackingNumber`.
@@ -266,6 +300,21 @@ export class ShipmentOrmEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   deliveredRelayLastFailureAt!: Date | null;
+
+  // Why this label was added after the order's first one (#4467); NULL for an
+  // ordinary label. Plain varchar, not a PG enum: the harness builds schema by
+  // `synchronize`, and `toDomain` narrows an unknown value to NULL.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  labelReason!: string | null;
+
+  // The shipment a replacement took over from (#4467). By value, no FK.
+  @Column({ type: 'text', nullable: true })
+  replacesShipmentId!: string | null;
+
+  // When a replacement took over from this label while the carrier refused to
+  // cancel it (#4467). Plain `timestamp`, like every timestamp on this table.
+  @Column({ type: 'timestamp', nullable: true })
+  supersededAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

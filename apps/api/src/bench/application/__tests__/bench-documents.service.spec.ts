@@ -17,10 +17,11 @@ import type {
   SalesDocumentRecordView,
   SalesDocumentView,
 } from '@openlinker/core/sales-documents';
-import type { IShipmentQueryService } from '@openlinker/core/shipping';
+import type { IShipmentQueryService, Shipment } from '@openlinker/core/shipping';
 
 import { BenchDocumentsService } from '../services/bench-documents.service';
 import type { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchRouteResolver } from '../services/bench-route.resolver';
 
 const ORDER_ID = 'ol_order_1';
 
@@ -42,6 +43,7 @@ function view(overrides: Partial<SalesDocumentView> = {}): SalesDocumentView {
     blockReason: null,
     unresolvedReason: null,
     blockDetail: null,
+    blockParams: null,
     otherRecords: [],
     afterIssueAttention: null,
     matchedRule: null,
@@ -86,7 +88,7 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
   beforeEach(() => {
     salesDocuments = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     integrations = {
-      getAdapter: jest.fn().mockResolvedValue({ connection: { platformType: 'eparagony' } }),
+      getAdapter: jest.fn().mockResolvedValue({ connection: { platformType: 'eparagony', name: 'Kasa online' } }),
       // Not a `RegulatoryDocumentReader`, so an issued invoice reads as not printable.
       getCapabilityAdapter: jest.fn().mockResolvedValue({}),
     };
@@ -107,7 +109,8 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
       {
         findByFulfillmentWorkIds: jest.fn().mockResolvedValue(new Map()),
       } as unknown as IShipmentQueryService,
-      salesDocuments as unknown as ISalesDocumentViewService
+      salesDocuments as unknown as ISalesDocumentViewService,
+      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver
     );
   });
 
@@ -125,6 +128,7 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
       recordId: 'rec-1',
       connectionId: 'conn-1',
       platformType: 'eparagony',
+      connectionName: 'Kasa online',
       status: 'registered',
       failureMode: null,
       documentReference: '16240',
@@ -176,6 +180,32 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
     const result = await service.getDocuments(work, false);
 
     expect(result.document).toMatchObject({ kind: 'invoice', status: 'issued', printable: true });
+  });
+
+  describe('the authority facts on an invoice (#4338)', () => {
+    it('should carry the KSeF number and the clearance status once the authority assigned one', async () => {
+      withView(
+        view({
+          document: invoice({ regulatoryStatus: 'accepted', clearanceReference: '5252556107-20261127-AB12' }),
+        })
+      );
+
+      const result = await service.getDocuments(work, false);
+
+      expect(result.document).toMatchObject({
+        kind: 'invoice',
+        regulatoryStatus: 'accepted',
+        clearanceReference: '5252556107-20261127-AB12',
+      });
+    });
+
+    it('should report no KSeF number until the authority assigns one', async () => {
+      withView(view({ document: invoice({ regulatoryStatus: 'submitted', clearanceReference: null }) }));
+
+      const result = await service.getDocuments(work, false);
+
+      expect(result.document).toMatchObject({ regulatoryStatus: 'submitted', clearanceReference: null });
+    });
   });
 
   describe('a provider that cannot render (#3648)', () => {
@@ -245,5 +275,172 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
 
     expect(result.document).toBeNull();
     expect(result.noDocument).toEqual({ documentKind: null, blockReason: null, unresolvedReason: null });
+  });
+});
+
+
+describe('BenchDocumentsService - the label (#4333, #4334)', () => {
+  const work = {
+    id: 'work-1',
+    orderId: ORDER_ID,
+    assignedConnectionId: 'oms-1',
+  } as FulfillmentWorkView;
+
+  const shipment = (over: Record<string, unknown>): Shipment =>
+    ({
+      id: 's1',
+      status: 'generated',
+      providerShipmentId: 'p1',
+      trackingNumber: 'T1',
+      carrier: 'inpost',
+      connectionId: 'carrier-1',
+      paczkomatId: null,
+      providerCode: null,
+      errorMessage: null,
+      failedAt: null,
+      voidInDoubtAt: null,
+      createdAt: new Date('2026-11-27T10:00:00Z'),
+      ...over,
+    }) as unknown as Shipment;
+
+  function build(
+    shipments: Shipment[],
+    opts: {
+      autoDispatch?: boolean;
+      route?: unknown;
+    } = {}
+  ): BenchDocumentsService {
+    return new BenchDocumentsService(
+      {} as BenchExecutorResolver,
+      {} as IFulfillmentWorklistService,
+      { getLatestIssuedInvoiceForOrder: jest.fn().mockResolvedValue(null) } as unknown as IInvoiceService,
+      {
+        getAdapter: jest.fn().mockResolvedValue({
+          connection: { platformType: 'inpost', config: { autoDispatch: { enabled: opts.autoDispatch ?? false } } },
+        }),
+      } as unknown as IIntegrationsService,
+      {
+        findByIds: jest.fn().mockResolvedValue([
+          { internalOrderId: ORDER_ID, sourceConnectionId: 'src', sourceDeliveryMethodId: null, sourceDeliveryMethodName: null },
+        ]),
+      } as unknown as IOrderRecordService,
+      {
+        findByFulfillmentWorkIds: jest.fn().mockResolvedValue(new Map([[work.id, shipments]])),
+      } as unknown as IShipmentQueryService,
+      { getForOrders: jest.fn().mockResolvedValue(new Map()) } as unknown as ISalesDocumentViewService,
+      { resolve: jest.fn().mockResolvedValue(opts.route ?? null) } as unknown as BenchRouteResolver
+    );
+  }
+
+  const label = async (svc: BenchDocumentsService): Promise<unknown> =>
+    (await svc.getDocuments(work, true)).label;
+
+  const BUYS = { processorKind: 'ol_managed_carrier', processorAvailable: true };
+
+  describe('pending', () => {
+    it('should report a draft being bought as pending, never unavailable', async () => {
+      const svc = build([shipment({ status: 'draft', providerShipmentId: null })]);
+      expect(await label(svc)).toEqual({
+        state: 'pending',
+        phase: 'purchasing',
+        carrier: 'inpost',
+        carrierConnectionId: 'carrier-1',
+        carrierPlatformType: 'inpost',
+        pickupPoint: null,
+      });
+    });
+
+    it('should report a failed draft as unavailable', async () => {
+      const svc = build([
+        shipment({ status: 'draft', providerShipmentId: null, failedAt: new Date(), errorMessage: 'no' }),
+      ]);
+      expect(await label(svc)).toMatchObject({ state: 'unavailable' });
+    });
+
+    it('should report awaiting-purchase when auto-dispatch will buy the label', async () => {
+      const svc = build([], { autoDispatch: true, route: BUYS });
+      expect(await label(svc)).toEqual({ state: 'pending', phase: 'awaiting-purchase', carrier: null });
+    });
+
+    it('should stay none when auto-dispatch is off', async () => {
+      expect(await label(build([], { autoDispatch: false, route: BUYS }))).toEqual({ state: 'none' });
+    });
+
+    it.each([
+      [{ processorKind: 'omp_fulfilled', processorAvailable: true }],
+      [{ processorKind: 'ol_managed_carrier', processorAvailable: false }],
+      [null],
+    ])('should stay none when the route buys no label (%#)', async (route) => {
+      expect(await label(build([], { autoDispatch: true, route }))).toEqual({ state: 'none' });
+    });
+  });
+
+  describe('the parcel and the sizes on offer (#4336)', () => {
+    const parcel = { template: 'B', lengthMm: null, widthMm: null, heightMm: null, weightGrams: null };
+
+    it('should carry the parcel and the three locker sizes for a locker label', async () => {
+      const svc = build([shipment({ shippingMethod: 'paczkomat', parcel })]);
+      expect(await label(svc)).toMatchObject({
+        state: 'ready',
+        parcel,
+        parcelTemplates: ['small', 'medium', 'large'],
+      });
+    });
+
+    it('should offer no template for a courier, and report parcel null for an older shipment', async () => {
+      const svc = build([shipment({ shippingMethod: 'kurier', parcel: null })]);
+      expect(await label(svc)).toMatchObject({ state: 'ready', parcel: null, parcelTemplates: [] });
+    });
+  });
+
+  describe('which shipment is the label (#4334)', () => {
+    const old = (over: Record<string, unknown> = {}): Shipment =>
+      shipment({
+        id: 'old',
+        status: 'cancelled',
+        trackingNumber: 'OLD',
+        createdAt: new Date('2026-11-27T09:00:00Z'),
+        ...over,
+      });
+
+    it('should show the replacement, not the cancelled label it replaced', async () => {
+      const fresh = shipment({ id: 'new', trackingNumber: 'NEW', createdAt: new Date('2026-11-27T11:00:00Z') });
+      expect(await label(build([old(), fresh]))).toMatchObject({
+        state: 'ready',
+        shipmentId: 'new',
+        trackingNumber: 'NEW',
+      });
+    });
+
+    it('should report a confirmed void as voided after a reload, never ready', async () => {
+      expect(await label(build([old()]))).toEqual({
+        state: 'voided',
+        voidState: 'confirmed',
+        shipmentId: 'old',
+        trackingNumber: 'OLD',
+      });
+    });
+
+    it('should report an in-doubt void as voided/in-doubt although the row is still generated', async () => {
+      const doubtful = shipment({ id: 'd', voidInDoubtAt: new Date(), trackingNumber: 'D' });
+      expect(await label(build([doubtful]))).toEqual({
+        state: 'voided',
+        voidState: 'in-doubt',
+        shipmentId: 'd',
+        trackingNumber: 'D',
+      });
+    });
+
+    it('should report a refused replacement as unavailable, not the void label beneath it', async () => {
+      const refused = shipment({
+        id: 'r',
+        status: 'failed',
+        providerShipmentId: null,
+        failedAt: new Date(),
+        errorMessage: 'refused',
+        createdAt: new Date('2026-11-27T11:00:00Z'),
+      });
+      expect(await label(build([old(), refused]))).toMatchObject({ state: 'unavailable', shipmentId: 'r' });
+    });
   });
 });

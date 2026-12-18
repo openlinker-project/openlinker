@@ -1,8 +1,9 @@
 /**
- * A variant's picture (#3587)
+ * A product or variant picture read through the API image proxy (#3587, #3915)
  *
  * Binds the shared authenticated thumbnail to the api client, so any surface
- * can show the API's variant image proxy path (`imageUrls[0]`).
+ * can show an image proxy path: a variant's `imageUrls[0]`, or a product's
+ * `productImagePath(product)` on the product list and the peek header.
  *
  * @module apps/web/src/features/products/components
  */

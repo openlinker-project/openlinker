@@ -215,7 +215,10 @@ describe('OrderRecordRepository', () => {
         select: jest.fn().mockReturnThis(),
         addSelect,
         andWhere: jest.fn().mockReturnThis(),
+        setParameters: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
         getRawOne: jest.fn().mockResolvedValue(raw),
+        getRawMany: jest.fn().mockResolvedValue([]),
       });
 
       await repository.countByHealth({});
@@ -265,6 +268,9 @@ describe('OrderRecordRepository', () => {
         select: jest.fn().mockReturnThis(),
         addSelect,
         andWhere: jest.fn().mockReturnThis(),
+        setParameters: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        getRawMany: jest.fn().mockResolvedValue([]),
         getRawOne: jest.fn().mockResolvedValue({
           total: '7',
           sales_document_blocked: '2',
@@ -1819,7 +1825,14 @@ describe('OrderRecordRepository', () => {
         }
         // `orderEdits` (#3542) is the one non-written column that is deliberately
         // NOT reset: the overlay it carries has to reach the domain mapping.
-        if (column === 'orderEdits') {
+        // `personalDataErasedAt` (#4289) is read-only here for the same reason:
+        // the erased-order guards read it, and only the retention writer sets it.
+        if (column === 'orderEdits' || column === 'personalDataErasedAt') {
+          continue;
+        }
+        // `lineExpansion` (#3607) is kept for the same reason: the frozen
+        // component list must reach `physicalItems` on the returned record.
+        if (column === 'lineExpansion') {
           continue;
         }
         expect({ column, value: projected[column] }).toEqual({
@@ -1851,13 +1864,19 @@ describe('OrderRecordRepository', () => {
       for (const column of columns) {
         // `orderEdits` is a read-only guard: the DO UPDATE CASE branches read it
         // to keep an operator-edited address, and the statement never writes it.
-        if (column === 'orderEdits') {
+        // `personalDataErasedAt` (#4289) and `buyerDataRedactedAt` (#4178) are
+        // read-only the same way: the buyer-data-gone guards read them.
+        if (
+          column === 'orderEdits' ||
+          column === 'personalDataErasedAt' ||
+          column === 'buyerDataRedactedAt'
+        ) {
           continue;
         }
         const named = sql.includes(`"${column}"`);
         const inWriteSet = UPSERT_WRITE_SET.includes(column);
         // The write set the test asserts against must stay the statement's own.
-        expect(named).toBe(inWriteSet);
+        expect({ column, named }).toEqual({ column, named: inWriteSet });
       }
     });
   });
@@ -1931,7 +1950,7 @@ describe('OrderRecordRepository', () => {
         const updateHalf = sql.slice(sql.indexOf('DO UPDATE SET'));
         expect(insertHalf).toContain('"searchText"');
         expect(updateHalf).toMatch(
-          /"searchText" = CASE WHEN "order_records"\."orderEdits" \? 'address'\s+THEN "order_records"\."searchText" ELSE EXCLUDED\."searchText" END/
+          /"searchText" = CASE WHEN "order_records"\."orderEdits" \? 'address'\s+OR \("order_records"\."personalDataErasedAt" IS NOT NULL OR "order_records"\."buyerDataRedactedAt" IS NOT NULL\)\s+THEN "order_records"\."searchText" ELSE EXCLUDED\."searchText" END/
         );
         expect(writeSet.has('searchText')).toBe(true);
         expect(params).toContain('ord-001 sku-1');
@@ -2716,6 +2735,40 @@ describe('OrderRecordRepository', () => {
       expect(read?.paymentMethodOrUnknown).toBe(expected ?? 'unknown');
     });
 
+    it('pins buyerWantsInvoice into the ready-path statement and coerces it on read (#4437)', async () => {
+      const base = new OrderRecord(
+        'order-123',
+        'customer-456',
+        'source-connection-123',
+        'event-456',
+        { id: 'order-123', orderNumber: 'ORD-001', status: 'pending' },
+        [],
+        'ready',
+        new Date('2025-01-01T10:00:00Z'),
+        new Date('2025-01-01T10:00:00Z'),
+        [],
+      );
+      const domainEntity = Object.assign(Object.create(OrderRecord.prototype) as OrderRecord, base, {
+        buyerWantsInvoice: false,
+      });
+      const savedOrm = createOrmEntity();
+      transactionalManager.query.mockResolvedValue([savedOrm]);
+      transactionalManager.delete.mockResolvedValue(undefined);
+
+      await repository.upsertWithLineItems(domainEntity, []);
+
+      const [sql, params] = transactionalManager.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"buyerWantsInvoice"');
+      expect(params).toContain(false);
+
+      for (const [stored, expected] of [[true, true], [false, false], [null, null]] as const) {
+        const entity = createOrmEntity();
+        entity.buyerWantsInvoice = stored;
+        ormRepository.findOne.mockResolvedValue(entity);
+        expect((await repository.findById('order-123'))?.buyerWantsInvoice).toBe(expected);
+      }
+    });
+
     it('decodes the round-tripped column back to the three domain states', async () => {
       const withColumn = (stored: string | null): OrderRecordOrmEntity => {
         const entity = createOrmEntity();
@@ -2899,25 +2952,87 @@ describe('OrderRecordRepository', () => {
     });
   });
 
+  describe('delivery relay state on the sync status (#4195)', () => {
+    it('should write the fingerprint and the relay report into the status row', async () => {
+      (ormRepository.query as jest.Mock).mockResolvedValue([[], 1]);
+      const at = new Date('2026-11-17T10:00:00Z');
+
+      await repository.updateSyncStatus(
+        'order-123',
+        'dest-1',
+        {
+          destinationConnectionId: 'dest-1',
+          status: 'synced',
+          deliveryFingerprint: 'fp-1',
+          deliveryUpdate: { outcome: 'refused', reason: 'fulfilled', detail: 'shipped', at },
+        },
+        { destinationConnectionId: 'dest-1', status: 'synced', attemptedAt: at }
+      );
+
+      const calls = (ormRepository.query as jest.Mock).mock.calls as unknown[][];
+      const params = calls[0][1] as unknown[];
+      expect(JSON.parse(params[2] as string)).toMatchObject({
+        deliveryFingerprint: 'fp-1',
+        deliveryUpdate: {
+          outcome: 'refused',
+          reason: 'fulfilled',
+          detail: 'shipped',
+          at: at.toISOString(),
+        },
+      });
+    });
+
+    it('should read the persisted fingerprint and report back, and drop an unrecognised outcome', async () => {
+      const entity = createOrmEntity();
+      entity.syncStatus = [
+        {
+          destinationConnectionId: 'a',
+          status: 'synced',
+          deliveryFingerprint: 'fp-1',
+          deliveryUpdate: { outcome: 'updated', at: '2026-11-17T10:00:00.000Z' },
+        },
+        {
+          destinationConnectionId: 'b',
+          status: 'synced',
+          deliveryUpdate: { outcome: 'something-new', at: '2026-11-17T10:00:00.000Z' },
+        },
+      ];
+      ormRepository.findOne.mockResolvedValue(entity);
+
+      const result = await repository.findById('order-123');
+
+      expect(result?.syncStatus[0]).toMatchObject({
+        deliveryFingerprint: 'fp-1',
+        deliveryUpdate: { outcome: 'updated', at: new Date('2026-11-17T10:00:00.000Z') },
+      });
+      expect(result?.syncStatus[1].deliveryUpdate).toBeUndefined();
+    });
+  });
+
   describe('markCancelled (#1984)', () => {
-    it('should issue a COALESCE update carrying the given instant and order id', async () => {
+    it('should issue a first-write-wins update and report the transition from the affected count', async () => {
       (ormRepository.query as jest.Mock).mockResolvedValue([[], 1]);
       const cancelledAt = new Date('2026-08-11T09:00:00Z');
 
-      await repository.markCancelled('order-123', cancelledAt);
+      const transitioned = await repository.markCancelled('order-123', cancelledAt);
 
       expect(ormRepository.query).toHaveBeenCalledWith(
-        expect.stringContaining('COALESCE("cancelledAt", $1)'),
+        expect.stringContaining('"cancelledAt" IS NULL'),
         [cancelledAt, 'order-123']
       );
+      expect(transitioned).toBe(true);
+    });
+
+    it('should report no transition when the order was already cancelled', async () => {
+      (ormRepository.query as jest.Mock).mockResolvedValue([[], 0]);
+
+      await expect(repository.markCancelled('order-123', new Date())).resolves.toBe(false);
     });
 
     it('should not throw when no row matches the given order id', async () => {
       (ormRepository.query as jest.Mock).mockResolvedValue([[], 0]);
 
-      await expect(
-        repository.markCancelled('non-existent-order', new Date())
-      ).resolves.toBeUndefined();
+      await expect(repository.markCancelled('non-existent-order', new Date())).resolves.toBe(false);
     });
   });
 
@@ -3494,7 +3609,7 @@ describe('OrderRecordRepository', () => {
   });
 
   describe('countOrdersByRoutingCountrySince (#2518, ADR-066)', () => {
-    function stubQueryBuilder(rows: { country: string; order_count: string }[]): {
+    function stubQueryBuilder(rows: { country: string; order_count: string; waiting_count?: string }[]): {
       select: jest.Mock;
       addSelect: jest.Mock;
       where: jest.Mock;
@@ -3520,8 +3635,8 @@ describe('OrderRecordRepository', () => {
 
     it('should issue ONE grouped query, never one per country', async () => {
       stubQueryBuilder([
-        { country: 'PL', order_count: '47' },
-        { country: 'DE', order_count: '12' },
+        { country: 'PL', order_count: '47', waiting_count: '0' },
+        { country: 'DE', order_count: '12', waiting_count: '0' },
       ]);
 
       const result = await repository.countOrdersByRoutingCountrySince(
@@ -3530,8 +3645,8 @@ describe('OrderRecordRepository', () => {
 
       expect(ormRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
       expect(result).toEqual([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 0 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
       ]);
     });
 
@@ -3595,6 +3710,177 @@ describe('OrderRecordRepository', () => {
 
       expect(market.orderCount).toBe(47);
       expect(typeof market.orderCount).toBe('number');
+    });
+
+    it('should count waiting orders per market with the order-check waiting scope (#4489)', async () => {
+      const parts = stubQueryBuilder([{ country: 'PL', order_count: '47', waiting_count: '5' }]);
+
+      const [market] = await repository.countOrdersByRoutingCountrySince(new Date());
+
+      expect(market.waitingCount).toBe(5);
+      const waitingSelect = (parts.addSelect.mock.calls as [string, string][]).find(
+        ([, alias]) => alias === 'waiting_count'
+      );
+      expect(waitingSelect?.[0]).toContain('"invoice_records"');
+      expect(waitingSelect?.[0]).toContain('"fiscal_registration_records"');
+      expect(waitingSelect?.[0]).toContain('"cancelledAt" IS NULL');
+      expect(waitingSelect?.[0]).toContain('"hiddenAt" IS NULL');
+    });
+  });
+
+  describe('sales-document order check (#4489)', () => {
+    function stubQueryBuilder(): {
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      select: jest.Mock;
+      addSelect: jest.Mock;
+      orderBy: jest.Mock;
+      addOrderBy: jest.Mock;
+      limit: jest.Mock;
+      getRawAndEntities: jest.Mock;
+      getRawOne: jest.Mock;
+    } {
+      const parts = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        getRawAndEntities: jest.fn().mockResolvedValue({ entities: [], raw: [] }),
+        getRawOne: jest.fn().mockResolvedValue({ waiting: '3', issued: '2' }),
+      };
+      (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(parts);
+      return parts;
+    }
+
+    const since = new Date('2026-11-07T00:00:00.000Z');
+
+    function clauses(parts: { andWhere: jest.Mock }): string[] {
+      return parts.andWhere.mock.calls.map(([sql]) => sql as string);
+    }
+
+    it('should default to the waiting tab and order newest first by the keyset columns', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 21 });
+
+      expect(parts.where).toHaveBeenCalledWith(expect.stringContaining('COALESCE(rec."placedAt", rec."createdAt") >= :since'), { since });
+      expect(clauses(parts)).toContainEqual(expect.stringMatching(/^\(NOT \(EXISTS .*"cancelledAt" IS NULL\)$/s));
+      expect(parts.orderBy).toHaveBeenCalledWith('COALESCE(rec."placedAt", rec."createdAt")', 'DESC');
+      expect(parts.addOrderBy).toHaveBeenCalledWith('rec."internalOrderId"', 'DESC');
+      expect(parts.limit).toHaveBeenCalledWith(21);
+    });
+
+    it('should narrow to orders with a record on the issued tab', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: { tab: 'issued' }, since, limit: 5 });
+
+      expect(clauses(parts)).toContainEqual(expect.stringMatching(/^\(EXISTS \(SELECT 1 FROM "invoice_records"/));
+      expect(clauses(parts).some((sql) => sql.startsWith('(NOT'))).toBe(false);
+    });
+
+    it('should resume strictly after the cursor row, compared at full microsecond precision', async () => {
+      const parts = stubQueryBuilder();
+      // Many rows can share one millisecond (one transaction's `now()`); the
+      // cursor carries the exact instant, so none of them is skipped.
+      const at = '2026-12-01T10:00:00.123456Z';
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5, cursor: { at, id: 'ol_order_9' } });
+
+      expect(parts.andWhere).toHaveBeenCalledWith(
+        '(COALESCE(rec."placedAt", rec."createdAt"), rec."internalOrderId") < (CAST(:cursorAt AS timestamptz), :cursorId)',
+        { cursorAt: at, cursorId: 'ol_order_9' },
+      );
+    });
+
+    it('should return each row with its exact keyset instant for the next cursor', async () => {
+      const parts = stubQueryBuilder();
+      const entity = { internalOrderId: 'ol_order_1' };
+      parts.getRawAndEntities.mockResolvedValue({
+        entities: [entity],
+        raw: [{ order_check_at: '2026-12-01T10:00:00.123456Z' }],
+      });
+      jest.spyOn(repository as unknown as { toDomain: (e: unknown) => unknown }, 'toDomain').mockImplementation((e) => e);
+
+      const rows = await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5 });
+
+      expect(parts.addSelect).toHaveBeenCalledWith(expect.stringContaining('.US"Z"'), 'order_check_at');
+      expect(rows).toEqual([{ record: entity, cursorAt: '2026-12-01T10:00:00.123456Z' }]);
+    });
+
+    it('should count an order whose only record was rejected as waiting, and an in-doubt one as not', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5 });
+
+      const waiting = clauses(parts).find((sql) => sql.startsWith('(NOT'));
+      expect(waiting).toContain(`ir."status" <> 'failed' OR ir."failureMode" IS DISTINCT FROM 'rejected'`);
+      expect(waiting).toContain(`fr."status" <> 'failed' OR fr."failureMode" IS DISTINCT FROM 'rejected'`);
+    });
+
+    it('should apply every filter as its own predicate', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({
+        filters: {
+          tab: 'all',
+          country: ' pl ',
+          connectionId: 'conn-1',
+          q: 'Kowalski',
+          tax: 'no',
+          wants: 'unknown',
+          amountFrom: 100,
+          amountBelow: 450,
+          currency: 'pln',
+          payment: 'cash_on_delivery',
+        },
+        since,
+        limit: 5,
+      });
+
+      const calls = parts.andWhere.mock.calls;
+      expect(calls).toContainEqual([expect.stringContaining('{shippingAddress,country}'), { country: 'PL' }]);
+      expect(calls).toContainEqual(['rec."sourceConnectionId" = :sourceConnectionId', { sourceConnectionId: 'conn-1' }]);
+      expect(calls).toContainEqual([expect.stringContaining('rec."searchText" LIKE :orderCheckSearch'), { orderCheckSearch: '%kowalski%' }]);
+      expect(calls).toContainEqual([`rec."buyerTaxId" = ''`]);
+      expect(calls).toContainEqual(['rec."buyerWantsInvoice" IS NULL']);
+      expect(calls).toContainEqual(['rec."totalAmount" >= :amountFrom', { amountFrom: 100 }]);
+      expect(calls).toContainEqual(['rec."totalAmount" < :amountBelow', { amountBelow: 450 }]);
+      expect(calls).toContainEqual(['rec."currency" = :currency', { currency: 'PLN' }]);
+      expect(calls).toContainEqual(['rec."paymentMethod" = :paymentMethod', { paymentMethod: 'cash_on_delivery' }]);
+    });
+
+    it('should read an unknown fact as NULL and an unknown source as the system placeholder', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({
+        filters: { tax: 'unknown', wants: 'yes', payment: 'unknown', sourceUnknown: true },
+        since,
+        limit: 5,
+      });
+
+      const calls = parts.andWhere.mock.calls;
+      expect(calls).toContainEqual(['rec."buyerTaxId" IS NULL']);
+      expect(calls).toContainEqual(['rec."buyerWantsInvoice" = true']);
+      expect(calls).toContainEqual([`(rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')`]);
+      expect(calls).toContainEqual([
+        'rec."sourceConnectionId" = :systemSourceConnectionId',
+        { systemSourceConnectionId: '00000000-0000-0000-0000-000000000000' },
+      ]);
+    });
+
+    it('should count waiting and issued in one query with the tab ignored', async () => {
+      const parts = stubQueryBuilder();
+
+      const counts = await repository.countSalesDocumentOrderCheck({ tab: 'issued', currency: 'EUR' }, since);
+
+      expect(counts).toEqual({ waiting: 3, issued: 2 });
+      expect(ormRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(parts.select).toHaveBeenCalledWith(expect.stringContaining('FILTER (WHERE (NOT'), 'waiting');
+      expect(clauses(parts).some((sql) => sql.startsWith('(EXISTS'))).toBe(false);
     });
   });
 });

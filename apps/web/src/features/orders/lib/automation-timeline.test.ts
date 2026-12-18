@@ -34,6 +34,8 @@ function run(overrides: Partial<AutomationRun> = {}): AutomationRun {
     dismissedByUserId: null,
     retryOfRunId: null,
     supersededByRetry: false,
+    blockedBy: null,
+    subjectReference: null,
     ...overrides,
   };
 }
@@ -50,7 +52,7 @@ describe('buildAutomationTimelineEvents', () => {
     // S3-8: all three, or the operator cannot get from the order to the rule.
     const [event] = buildAutomationTimelineEvents([run()]);
     expect(event.by).toBe('Automation · Buy a label when packed');
-    expect(event.footer).toBe('Ran because: An order is marked packed');
+    expect(event.footer).toBe('Ran because: An order is marked as packed');
     expect(event.timestamp).toBe('2026-08-20T10:00:00.000Z');
     expect(event.ruleId).toBe('rule-1');
   });

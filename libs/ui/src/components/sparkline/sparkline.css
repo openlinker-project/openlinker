@@ -1,0 +1,24 @@
+/* sparkline: moved verbatim from the app stylesheet, original order kept. */
+.sparkline__line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.sparkline__area {
+  fill: currentColor;
+  opacity: 0.12;
+}
+.sparkline--neutral {
+  color: var(--text-muted);
+}
+.sparkline--success {
+  color: var(--status-success);
+}
+.sparkline--warning {
+  color: var(--status-warning);
+}
+.sparkline--error {
+  color: var(--status-error);
+}

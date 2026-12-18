@@ -99,6 +99,7 @@
  * @see {@link OfferManagerPort}
  */
 import {
+  type AdapterSuppliedParametersReader,
   type DescriptionFormat,
   OfferCreateRejectedException,
   OfferNotFoundOnMarketplaceException,
@@ -148,6 +149,7 @@ import type {
 import type { AllegroCategoryCatalogClient } from '../http/allegro-category-catalog-client';
 import type { IErliHttpClient } from '../http/erli-http-client.interface';
 import type {
+  ErliCategoryAttributeDefinition,
   ErliDeliveryPriceListItem,
   ErliExternalAttribute,
   ErliExternalCategory,
@@ -251,6 +253,29 @@ export const ERLI_RESPONSIBLE_PRODUCERS_CACHE_TTL_SEC = 10 * 60;
  */
 export const ERLI_DELIVERY_PRICE_LISTS_CACHE_TTL_SEC = 10 * 60;
 
+/**
+ * Category-attribute cache TTL (#4456). An Erli category's attribute list does
+ * not depend on the shop ("Wyniki nie są zależne od id sklepu") and changes rarely,
+ * while the status sweep asks about the same few categories on every offer that
+ * Erli reports with a category problem - so it is cached for a day. The borrowed
+ * Allegro category's parameter schema is asked for just as often and is cached
+ * for the same day.
+ */
+export const ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC = 24 * 60 * 60;
+
+/**
+ * Error code for a parameter the adapter could not put on the Erli wire (#4456).
+ * Reported on the create result rather than only debug-logged: a value the
+ * operator supplied that never reaches Erli was otherwise undiagnosable.
+ */
+export const ERLI_PARAMETER_NOT_SENT_CODE = 'PARAMETER_NOT_SENT';
+
+/**
+ * Names of the borrowed Allegro EAN/GTIN parameter (#4456), the same spellings
+ * the web editor hides because it fills that slot from the offer's own EAN.
+ */
+const ERLI_EAN_PARAMETER_NAMES: ReadonlySet<string> = new Set(['ean (gtin)', 'ean', 'gtin', 'kod ean']);
+
 export class ErliOfferManagerAdapter
   implements
     OfferManagerPort,
@@ -262,7 +287,8 @@ export class ErliOfferManagerAdapter
     TaxonomyBorrower,
     ResponsibleProducerReader,
     DeliveryPriceListReader,
-    OfferCurrencyDeclarer
+    OfferCurrencyDeclarer,
+    AdapterSuppliedParametersReader
 {
   /**
    * Connections already told that their Erli tax rate is seller-frozen (#2249).
@@ -293,6 +319,18 @@ export class ErliOfferManagerAdapter
    */
   getDescriptionFormat(): DescriptionFormat {
     return ERLI_DESCRIPTION_FORMAT;
+  }
+
+  /**
+   * `AdapterSuppliedParametersReader` (#1934/F1, #4456). Erli borrows Allegro's
+   * category schema, which marks "Stan" (`11323`) required, and this adapter
+   * writes "Stan" itself from `cmd.condition` ({@link buildConditionAttribute}).
+   * Without the declaration the builder's required-parameter gate ran first,
+   * saw "Stan" unresolved and failed every child of an Erli batch with
+   * `PARAMETER_REQUIRED` - the same defect #1934 fixed for Allegro.
+   */
+  getAdapterSuppliedParameterIds(cmd: Pick<CreateOfferCommand, 'condition'>): readonly string[] {
+    return cmd.condition !== undefined ? [ERLI_CONDITION_PARAMETER_ID] : [];
   }
 
 
@@ -440,8 +478,9 @@ export class ErliOfferManagerAdapter
     // never terminates either and the operator reads "Queued" indefinitely,
     // with the only trace in `sync_jobs.lastError`.
     let body: ErliProductCreateBody;
+    let droppedParamIds: string[];
     try {
-      body = this.buildCreateBody(cmd);
+      ({ body, droppedParamIds } = this.buildCreateBody(cmd));
     } catch (error) {
       if (error instanceof ErliConfigException) {
         throw this.toCreateRejectedFromConfig(error);
@@ -479,7 +518,18 @@ export class ErliOfferManagerAdapter
     // 'validating' would falsely fail valid offers (review #1063). Publication is
     // reconciled by the steady-state erli-offer-status-sync task instead, which
     // tolerates the lag; that path still exercises getOfferStatus (#989).
-    return { externalOfferId, status: 'draft' };
+    if (droppedParamIds.length === 0) {
+      return { externalOfferId, status: 'draft' };
+    }
+    return {
+      externalOfferId,
+      status: 'draft',
+      validationErrors: droppedParamIds.map((id) => ({
+        field: `parameters.${id}`,
+        code: ERLI_PARAMETER_NOT_SENT_CODE,
+        message: `Parameter ${id} was not sent to Erli: it has no value Erli can take (an empty value, or a range that is not two numbers). Fill it in and publish again if Erli needs it.`,
+      })),
+    };
   }
 
   async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
@@ -545,7 +595,209 @@ export class ErliOfferManagerAdapter
     // gets the flag without its own GET. Written before mapping/returning; a 404
     // (handled above → OfferNotFoundOnMarketplaceException) never reaches here.
     await this.writeFrozenStockFlag(externalOfferId, product.frozen);
-    return mapErliStatusToReadResult(product);
+    const result = mapErliStatusToReadResult(product);
+    const finding = await this.findMissingCategoryAttributes(product, result.validationErrors);
+    if (finding === null) {
+      return result;
+    }
+    return {
+      ...result,
+      validationErrors: result.validationErrors.map((error) =>
+        error.code === 'category' ? describeCategoryFinding(error, finding) : error,
+      ),
+    };
+  }
+
+  /**
+   * Which of its category's required attributes Erli never received (#4456).
+   *
+   * `buyableProblems: ['category']` alone says only that Erli did not accept the
+   * category. The usual cause is that the category needs attributes the offer
+   * did not carry (brand, product code...), so when Erli did place the product
+   * in one of its own categories, this reads that category's attribute list and
+   * names the required ones missing from the product's own `attributes`.
+   *
+   * Returns `null` whenever there is nothing to say - no category problem,
+   * nothing missing from Erli's own category, or a failed lookup. A status read
+   * never fails over this: the generic sentence still stands.
+   */
+  private async findMissingCategoryAttributes(
+    product: ErliProductResource,
+    validationErrors: readonly CreateOfferValidationError[],
+  ): Promise<CategoryFinding | null> {
+    if (!validationErrors.some((error) => error.code === 'category')) {
+      return null;
+    }
+    const path = product.categories?.[0];
+    const leaf = path?.[path.length - 1];
+    if (leaf?.id === undefined) {
+      return this.findMissingBorrowedParameters(product);
+    }
+    // Absent means Erli did not report the attributes, not that there are none:
+    // listing every required one as missing would be a false claim.
+    if (product.attributes === undefined) {
+      return null;
+    }
+    let definitions: ErliCategoryAttributeDefinition[];
+    try {
+      definitions = await this.fetchCategoryAttributeDefinitions(String(leaf.id));
+    } catch (error) {
+      this.logger.debug(
+        `Erli category attribute lookup failed (generic copy kept) [connectionId=${this.connectionId}, categoryId=${leaf.id}]: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+    const present = new Set(product.attributes.map((a) => String(a.id)));
+    const names = definitions
+      .filter((d) => d.required === true && d.id !== undefined && !present.has(String(d.id)))
+      .map((d) => d.name ?? String(d.id));
+    return names.length > 0 ? { kind: 'missing', categoryName: leaf.name, names } : null;
+  }
+
+  /**
+   * The usual case (#4456): Erli placed the product in none of its own
+   * categories, so it has no attribute list to compare against. What it does
+   * echo back is what OpenLinker sent - the borrowed Allegro category and the
+   * Allegro parameters - so the missing ones are the category's required
+   * parameters that are not among them. These are the names the operator sees
+   * in OpenLinker's own editor, which is where they get filled in.
+   *
+   * When every required parameter WAS sent, the attributes are not what Erli
+   * is waiting for: Erli did not place the product in any category of its own
+   * (seen live on the sandbox - offers with every parameter sent stayed at
+   * `category` with `categories: []` for days, even where Erli has a category
+   * of the same name, while an offer in another category was placed and became
+   * buyable within minutes). Erli gives no reason, so this reports only what
+   * is observable, as `unmapped`.
+   *
+   * Needs the Allegro catalogue (`fetchCategoryParameters`, only wired when the
+   * connection carries Allegro credentials); without it, `null`.
+   */
+  private async findMissingBorrowedParameters(
+    product: ErliProductResource,
+  ): Promise<CategoryFinding | null> {
+    const allegroCategory = product.externalCategories?.find((c) => c.source === 'allegro');
+    const crumbs = allegroCategory?.breadcrumb ?? [];
+    const categoryId = crumbs[crumbs.length - 1]?.id;
+    const fetchCategoryParameters = this.fetchCategoryParameters;
+    // An absent echo says nothing about what was sent - see the Erli branch above.
+    if (
+      categoryId === undefined ||
+      fetchCategoryParameters === undefined ||
+      product.externalAttributes === undefined
+    ) {
+      return null;
+    }
+    let schema: CategoryParameter[];
+    try {
+      // Per connection: it fixes which Allegro environment the catalogue reads.
+      schema = await this.readThroughCache(
+        `erli:allegro-category-parameters:${this.connectionId}:${categoryId}`,
+        ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC,
+        () => fetchCategoryParameters({ categoryId: String(categoryId) }),
+      );
+    } catch (error) {
+      this.logger.debug(
+        `Allegro category parameter lookup failed (generic copy kept) [connectionId=${this.connectionId}, categoryId=${categoryId}]: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+    const sent = new Set(
+      product.externalAttributes
+        .filter((a) => a.source === 'allegro')
+        .map((a) => String(a.id)),
+    );
+    // The EAN reaches Erli through the product's own `ean` field, so the EAN/GTIN
+    // parameter is not missing when the product carries one.
+    const hasEan = typeof product.ean === 'string' && product.ean.trim() !== '';
+    const names = schema
+      .filter(
+        (p) =>
+          p.required &&
+          p.dependsOn === undefined &&
+          !sent.has(p.id) &&
+          !(hasEan && ERLI_EAN_PARAMETER_NAMES.has(p.name.trim().toLowerCase())),
+      )
+      .map((p) => p.name);
+    return names.length > 0
+      ? { kind: 'missing', categoryName: undefined, names }
+      : { kind: 'unmapped', allegroCategoryId: String(categoryId) };
+  }
+
+  /**
+   * An Erli category's attribute definitions (#4456), cached for a day since
+   * they do not depend on the shop. The swagger documents the response as an
+   * array whose items are themselves arrays, so one level of nesting is
+   * flattened rather than trusted either way.
+   */
+  private async fetchCategoryAttributeDefinitions(
+    categoryId: string,
+  ): Promise<ErliCategoryAttributeDefinition[]> {
+    // Per connection, not global: sandbox and production Erli are different trees.
+    return this.readThroughCache(
+      `erli:category-attributes:${this.connectionId}:${categoryId}`,
+      ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC,
+      async () => {
+        const numericId = Number(categoryId);
+        const res = await this.httpClient.post<unknown>('dictionaries/attributes/_search', {
+          categoryId: Number.isFinite(numericId) ? numericId : categoryId,
+        });
+        const raw: unknown[] = Array.isArray(res.data) ? (res.data as unknown[]) : [];
+        const definitions: ErliCategoryAttributeDefinition[] = [];
+        for (const item of raw) {
+          const entries: unknown[] = Array.isArray(item) ? (item as unknown[]) : [item];
+          for (const entry of entries) {
+            if (typeof entry === 'object' && entry !== null) {
+              definitions.push(entry as ErliCategoryAttributeDefinition);
+            }
+          }
+        }
+        return definitions;
+      },
+    );
+  }
+
+  /**
+   * Read-through cache for the category lookups the status sweep repeats
+   * (#4456). A cache failure never fails the lookup: a read error falls back to
+   * the live fetch and a write error is dropped.
+   */
+  private async readThroughCache<T>(
+    cacheKey: string,
+    ttlSec: number,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    if (this.cache) {
+      try {
+        const cached = await this.cache.get<T>(cacheKey);
+        if (cached) {
+          return cached;
+        }
+      } catch (error) {
+        this.logger.debug(
+          `Category cache read failed (live fetch) [key=${cacheKey}]: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    const value = await load();
+    if (this.cache) {
+      try {
+        await this.cache.set(cacheKey, value, ttlSec);
+      } catch (error) {
+        this.logger.debug(
+          `Category cache write failed (ignored) [key=${cacheKey}]: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    return value;
   }
 
   /**
@@ -985,7 +1237,10 @@ export class ErliOfferManagerAdapter
     return erliTaxRate;
   }
 
-  private buildCreateBody(cmd: CreateOfferCommand): ErliProductCreateBody {
+  private buildCreateBody(cmd: CreateOfferCommand): {
+    body: ErliProductCreateBody;
+    droppedParamIds: string[];
+  } {
     // Erli requires name, images, price, stock, dispatchTime on create. Fail
     // CLOSED locally on every required field (same posture as dispatchTime) so a
     // command missing one is rejected up front instead of burning a round-trip on
@@ -1043,8 +1298,8 @@ export class ErliOfferManagerAdapter
     // attribute array plus the ids dropped in v1 (range-only/empty) for logging.
     const { attributes: paramAttributes, droppedParamIds } = buildExternalAttributes(cmd);
     if (droppedParamIds.length > 0) {
-      this.logger.debug(
-        `Dropped ${droppedParamIds.length} unsupported Erli parameter(s) (range-only/empty, #985 R3) [connectionId=${this.connectionId}]: ${droppedParamIds.join(', ')}`,
+      this.logger.warn(
+        `Not sending ${droppedParamIds.length} Erli parameter(s) with no usable value [connectionId=${this.connectionId}]: ${droppedParamIds.join(', ')}`,
       );
     }
 
@@ -1101,7 +1356,7 @@ export class ErliOfferManagerAdapter
         attributes: groupAttributes.map((a) => a.index as number),
       };
     }
-    return body;
+    return { body, droppedParamIds };
   }
 
   /** Required offer name (Erli product name). Fail closed on absent/blank. */
@@ -1383,6 +1638,40 @@ function mapErliStatusToReadResult(product: ErliProductResource): OfferStatusRea
   }
 }
 
+/** What the status read could find out about Erli's `category` problem (#4456). */
+type CategoryFinding =
+  | { kind: 'missing'; categoryName: string | undefined; names: string[] }
+  | { kind: 'unmapped'; allegroCategoryId: string };
+
+/**
+ * The `category` problem, rewritten to name what Erli is waiting for (#4456).
+ * Keeps the code and scope, so the lifecycle bucket and the shop/offer split
+ * are unchanged; only the words become actionable.
+ */
+function describeCategoryFinding(
+  error: CreateOfferValidationError,
+  finding: CategoryFinding,
+): CreateOfferValidationError {
+  if (finding.kind === 'unmapped') {
+    return {
+      ...error,
+      summary: 'Category not placed on Erli',
+      message: `Erli placed the offer in none of its own categories for the Allegro category ${finding.allegroCategoryId}, although every required parameter was sent, so it cannot be bought. Erli does not say why; choose another category for this product and publish again. An offer published in the last few minutes may still be in Erli's processing, so check again later first.`,
+    };
+  }
+  const missing = finding;
+  const list = missing.names.join(', ');
+  const message =
+    missing.categoryName !== undefined
+      ? `Erli needs these attributes for its category "${missing.categoryName}" before the offer can be bought: ${list}.`
+      : `Erli did not accept the category: the offer was sent without these required category parameters: ${list}.`;
+  return {
+    ...error,
+    summary: `Missing category attributes: ${list}`,
+    message: `${message} Fill them in as the product's category parameters (or map the source attributes for this connection) and publish again.`,
+  };
+}
+
 /**
  * Read-only projection of price + available quantity off an already-fetched
  * `ErliProductResource` (#2024). Each axis reports `null` independently when
@@ -1433,8 +1722,10 @@ function buildExternalCategories(cmd: CreateOfferCommand): ErliExternalCategory[
  * Flatten the neutral, section-tagged `cmd.parameters` (#1071) into one
  * `source:"allegro"` attribute array — Erli has a single flat list, so the
  * Allegro offer/product section split collapses away. Dictionary value-ids win
- * over free-text scalars; range-only and empty entries are dropped in v1
- * (#985 risk R3).
+ * over free-text scalars, and a range goes out as Erli's own `type: "range"`
+ * (#4456; it used to be dropped, #985 risk R3). What is left - an empty value,
+ * or a range that is not two numbers - is returned in `droppedParamIds`, which
+ * the create result reports to the operator.
  *
  * Reads `cmd.parameters` — where `OfferBuilderService` puts the resolved
  * parameters — NOT `overrides.platformParams`, which no longer carries category
@@ -1464,13 +1755,36 @@ function buildExternalAttributes(cmd: CreateOfferCommand): {
     } else if (param.values !== undefined && param.values.length > 0) {
       attributes.push({ source: 'allegro', id: param.id, type: 'string', values: param.values });
     } else {
-      // range-only / empty → dropped in v1 (#985 risk R3). Recorded so the
-      // caller can debug-log it (an operator-supplied parameter that never
-      // reaches Erli is otherwise undiagnosable).
-      droppedParamIds.push(param.id);
+      const range = toErliRange(param.rangeValue);
+      if (range !== null) {
+        attributes.push({ source: 'allegro', id: param.id, type: 'range', values: range });
+      } else {
+        droppedParamIds.push(param.id);
+      }
     }
   }
   return { attributes, droppedParamIds };
+}
+
+/**
+ * Erli's range wants two numbers; Allegro's `rangeValue` carries strings, and a
+ * Polish decimal comma is ordinary in them. Anything that does not read as two
+ * finite numbers is `null`, so it is reported rather than sent as garbage.
+ */
+function toErliRange(
+  rangeValue: { from: string; to: string } | undefined,
+): { from: number; to: number } | null {
+  if (rangeValue === undefined) {
+    return null;
+  }
+  const fromText = rangeValue.from.trim();
+  const toText = rangeValue.to.trim();
+  if (fromText === '' || toText === '') {
+    return null;
+  }
+  const from = Number(fromText.replace(',', '.'));
+  const to = Number(toText.replace(',', '.'));
+  return Number.isFinite(from) && Number.isFinite(to) ? { from, to } : null;
 }
 
 /**

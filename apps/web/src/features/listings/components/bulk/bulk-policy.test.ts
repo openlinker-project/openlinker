@@ -10,6 +10,7 @@ import {
   clampMarkupPercent,
   computeBlockers,
   computeResolvedPrice,
+  bundleStock,
   computeResolvedStock,
   productCategoryIdOf,
   roundHalfUp,
@@ -363,10 +364,14 @@ import {
   distinguishingLabel,
   duplicateEanVariantIds,
   effectiveVariantEan,
+  hasExplicitNoBarcode,
+  variantProductCardIdOf,
   imageCountForVariant,
   isValidGtin,
+  operatorPickedCategory,
   recomputeVariantBlockers,
   siblingStockBlockers,
+  submitCategoryIdOf,
   titleForRow,
   titleForVariant,
   toGtin14,
@@ -397,6 +402,8 @@ function makeVariant(id: string, over: Partial<BulkVariantRow> = {}): BulkVarian
     resolvedCategoryId: 'cat-1',
     resolvedProductCardId: 'card-1',
     resolutionMethod: 'auto_detect',
+    overriddenCard: null,
+    mappingAgrees: false,
     categoryCandidates: [],
     override: {},
     ...over,
@@ -447,6 +454,87 @@ describe('effectiveVariantEan', () => {
         makeVariant('ol_variant_1', { override: { overrides: { ean: '4006381333931' } } })
       )
     ).toBe('4006381333931');
+  });
+});
+
+describe('a cleared barcode is an explicit "no barcode" (#4036)', () => {
+  const cleared = (): BulkVariantRow =>
+    makeVariant('ol_variant_1', { override: { overrides: { ean: '' } } });
+
+  it('should read an empty ean override as no barcode, not as inherit', () => {
+    expect(hasExplicitNoBarcode(cleared())).toBe(true);
+    expect(hasExplicitNoBarcode(makeVariant('ol_variant_1'))).toBe(false);
+    expect(effectiveVariantEan(cleared())).toBeNull();
+  });
+
+  it('should drop the catalogue card together with the barcode', () => {
+    expect(variantProductCardIdOf(makeVariant('ol_variant_1'))).toBe('card-1');
+    expect(variantProductCardIdOf(cleared())).toBeNull();
+    expect(
+      variantProductCardIdOf(
+        makeVariant('ol_variant_1', { override: { overrides: { ean: '', productCardId: 'card-2' } } }),
+      ),
+    ).toBeNull();
+  });
+
+  it('should require product parameters once the card link is gone', () => {
+    const row = makeWizardRow([cleared()]);
+    const blockers = recomputeVariantBlockers(
+      row,
+      row.variants[0],
+      CONFIG,
+      new Map([['cat-1', ['p1']]]),
+      allegroValidate,
+    );
+    expect(blockers).toContain(NEEDS_PARAMS);
+  });
+});
+
+describe('a card-linked variant moved to another category (#4035)', () => {
+  const blockersFor = (variant: BulkVariantRow): string[] => {
+    const row = makeWizardRow([variant]);
+    return recomputeVariantBlockers(row, variant, CONFIG, new Map(), allegroValidate);
+  };
+
+  it('should block the row when the chosen category differs from the card category', () => {
+    const moved = makeVariant('ol_variant_1', { override: { overrides: { categoryId: 'cat-2' } } });
+    expect(blockersFor(moved)).toContain('card-category-mismatch');
+  });
+
+  it('should stay ready when the chosen category is the card category', () => {
+    const same = makeVariant('ol_variant_1', { override: { overrides: { categoryId: 'cat-1' } } });
+    expect(blockersFor(same)).not.toContain('card-category-mismatch');
+    expect(blockersFor(makeVariant('ol_variant_1'))).not.toContain('card-category-mismatch');
+  });
+
+  it('should not block once the barcode is cleared or the card was picked explicitly', () => {
+    const cleared = makeVariant('ol_variant_1', {
+      override: { overrides: { categoryId: 'cat-2', ean: '' } },
+    });
+    const picked = makeVariant('ol_variant_1', {
+      override: { overrides: { categoryId: 'cat-2', productCardId: 'card-9' } },
+    });
+    expect(blockersFor(cleared)).not.toContain('card-category-mismatch');
+    expect(blockersFor(picked)).not.toContain('card-category-mismatch');
+  });
+});
+
+describe('a sibling card in another category than the resolved one (#4035 review)', () => {
+  const card = { id: 'card-1', name: 'Card' } as unknown as BulkVariantRow['overriddenCard'];
+
+  it('should block a resolved-only mismatch with no operator pick', () => {
+    const variant = makeVariant('ol_variant_1');
+    const row = { ...makeWizardRow([variant]), resolvedCategoryId: 'cat-family' };
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, new Map(), allegroValidate);
+    expect(blockers).toContain('card-category-mismatch');
+  });
+
+  it('should never show the advisory chip next to the gating one', () => {
+    const variant = makeVariant('ol_variant_1', { overriddenCard: card });
+    const row = { ...makeWizardRow([variant]), resolvedCategoryId: 'cat-family' };
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, new Map(), allegroValidate);
+    expect(blockers).toContain('card-category-mismatch');
+    expect(blockers).not.toContain('card-category-differs');
   });
 });
 
@@ -837,7 +925,7 @@ describe('computeBlockers - unknown resolve outcome (#2240)', () => {
   };
 
   it('blocks rather than falling through when the discriminant is unrecognised', () => {
-    // The shape of a discriminant added backend-first (the planned `lookup-failed`).
+    // The shape of a discriminant added backend-first.
     const unknown = { kind: 'lookup-failed' } as unknown as ComputeBlockersInput['categoryResult'];
 
     expect(computeBlockers({ ...base, categoryResult: unknown })).toEqual([
@@ -870,6 +958,42 @@ describe('computeBlockers - unknown resolve outcome (#2240)', () => {
   });
 });
 
+describe('computeBlockers - destination did not answer (#4462)', () => {
+  const base: ComputeBlockersInput = {
+    hasVariant: true,
+    categoryResult: { kind: 'unavailable' },
+    pricingPolicy: { mode: 'use-master' },
+    stockPolicy: { mode: 'use-master' },
+    masterPrice: 39,
+    masterStock: 5,
+    masterCurrency: 'PLN',
+    batchCurrency: 'PLN',
+    override: NO_OVERRIDE,
+  };
+
+  it('blocks with its own id, never the no-match one', () => {
+    // `no-match` says "not in the catalogue", which is false when nothing answered.
+    expect(computeBlockers(base)).toEqual(['catalogue-unavailable']);
+  });
+
+  it('clears once a category is pinned at the product tier', () => {
+    expect(computeBlockers({ ...base, productCategoryId: 'cat-picked' })).toEqual([]);
+  });
+
+  it('keeps saying "did not answer" across a reblock', () => {
+    const variant = makeVariant('ol_variant_1', {
+      resolvedCategoryId: null,
+      resolvedProductCardId: null,
+      blockers: ['catalogue-unavailable'],
+    });
+    const row = makeWizardRow([variant]);
+
+    expect(recomputeVariantBlockers(row, variant, CONFIG, new Map())).toEqual([
+      'catalogue-unavailable',
+    ]);
+  });
+});
+
 describe('siblingStockBlockers (#3851)', () => {
   it('should drop a known zero, which lists the sibling out of stock', () => {
     expect(siblingStockBlockers(['no-master-stock', 'no-ean'], 0)).toEqual(['no-ean']);
@@ -885,5 +1009,305 @@ describe('siblingStockBlockers (#3851)', () => {
 
   it('should leave a sibling with a known stock alone', () => {
     expect(siblingStockBlockers([], 4)).toEqual([]);
+  });
+});
+
+// ── Attribute rule preview (#3995) ───────────────────────────────────────────
+import { projectedFor } from './bulk-policy';
+
+describe('attribute rule preview and the required-parameter check (#3995)', () => {
+  const cardless = (id: string, over: Partial<BulkVariantRow> = {}): BulkVariantRow =>
+    makeVariant(id, { resolvedProductCardId: null, ...over });
+  const required = new Map<string, readonly string[]>([['cat-1', ['rozmiar', 'kolor']]]);
+
+  it('should clear needs-product-parameters when the rules fill every required product parameter', () => {
+    const variant = cardless('v1');
+    const row = makeWizardRow([variant]);
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, required, allegroValidate, false, false, {
+      projectedByVariant: new Map([
+        [
+          'v1',
+          {
+            categoryId: 'cat-1',
+            parameters: [
+              { id: 'rozmiar', valuesIds: ['m'], section: 'product' },
+              { id: 'kolor', valuesIds: ['black'], section: 'product' },
+            ],
+          },
+        ],
+      ]),
+    });
+    expect(blockers).not.toContain(NEEDS_PARAMS);
+  });
+
+  it('should keep the flag when a rule covers only some required parameters', () => {
+    const variant = cardless('v1');
+    const row = makeWizardRow([variant]);
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, required, allegroValidate, false, false, {
+      projectedByVariant: new Map([
+        ['v1', { categoryId: 'cat-1', parameters: [{ id: 'rozmiar', valuesIds: ['m'], section: 'product' }] }],
+      ]),
+    });
+    expect(blockers).toContain(NEEDS_PARAMS);
+  });
+
+  it('should count a rule value and an operator value together', () => {
+    const variant = cardless('v1', {
+      override: { overrides: { parameters: [{ id: 'kolor', valuesIds: ['white'], section: 'product' }] } },
+    });
+    const row = makeWizardRow([variant]);
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, required, allegroValidate, false, false, {
+      projectedByVariant: new Map([
+        ['v1', { categoryId: 'cat-1', parameters: [{ id: 'rozmiar', valuesIds: ['m'], section: 'product' }] }],
+      ]),
+    });
+    expect(blockers).not.toContain(NEEDS_PARAMS);
+  });
+
+  it('should not credit a preview computed for a different category', () => {
+    const variant = cardless('v1', { override: { overrides: { categoryId: 'cat-1' } } });
+    const row = makeWizardRow([variant]);
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, required, allegroValidate, false, false, {
+      projectedByVariant: new Map([
+        [
+          'v1',
+          {
+            categoryId: 'cat-old',
+            parameters: [
+              { id: 'rozmiar', valuesIds: ['m'], section: 'product' },
+              { id: 'kolor', valuesIds: ['black'], section: 'product' },
+            ],
+          },
+        ],
+      ]),
+    });
+    expect(blockers).toContain(NEEDS_PARAMS);
+  });
+
+  it('should not let an offer-section rule value satisfy a product-section requirement', () => {
+    const variant = cardless('v1');
+    const row = makeWizardRow([variant]);
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, required, allegroValidate, false, false, {
+      projectedByVariant: new Map([
+        [
+          'v1',
+          {
+            categoryId: 'cat-1',
+            parameters: [
+              { id: 'rozmiar', valuesIds: ['m'], section: 'offer' },
+              { id: 'kolor', valuesIds: ['black'], section: 'offer' },
+            ],
+          },
+        ],
+      ]),
+    });
+    expect(blockers).toContain(NEEDS_PARAMS);
+  });
+
+  it('projectedFor should answer only for the category the variant submits under', () => {
+    const context = {
+      projectedByVariant: new Map([['v1', { categoryId: 'cat-1', parameters: [] }]]),
+    };
+    expect(projectedFor(context, 'v1', 'cat-1')).toEqual([]);
+    expect(projectedFor(context, 'v1', 'cat-2')).toBeUndefined();
+    expect(projectedFor(context, 'v1', null)).toBeUndefined();
+    expect(projectedFor(context, 'v2', 'cat-1')).toBeUndefined();
+  });
+
+  it('submitCategoryIdOf should prefer the variant override, then the product tier, then its own match', () => {
+    const own = cardless('v1', { resolvedCategoryId: 'cat-match' });
+    expect(submitCategoryIdOf(makeWizardRow([own]), own)).toBe('cat-match');
+    const pinned = cardless('v1', { override: { overrides: { categoryId: 'cat-variant' } } });
+    expect(submitCategoryIdOf(makeWizardRow([pinned]), pinned)).toBe('cat-variant');
+  });
+});
+
+describe('catalogue card vs category mapping (#3994)', () => {
+  const card = { allegroCategoryId: 'cat-powerbanki', productCardId: 'card-power' };
+  const mappedVariant = (over: Partial<BulkVariantRow> = {}): BulkVariantRow =>
+    makeVariant('ol_variant_1', {
+      resolvedCategoryId: 'cat-tshirty',
+      resolvedProductCardId: null,
+      resolutionMethod: 'category_mapping',
+      overriddenCard: card,
+      ...over,
+    });
+
+  it('should emit the advisory card chip when a card was set aside for the mapping', () => {
+    const variant = mappedVariant();
+    const row = makeWizardRow([variant]);
+
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, new Map());
+
+    expect(blockers).toContain('card-category-differs');
+  });
+
+  it('should keep the chip on a multi-variant sibling, whose category is always the product pin', () => {
+    // The product tier carries the resolved category for every sibling, which
+    // is what `hasCategoryOverride` reads - the chip must not hide behind it.
+    const variant = mappedVariant();
+    const row: BulkWizardRow = {
+      ...makeWizardRow([variant, makeVariant('ol_variant_2')]),
+      resolvedCategoryId: 'cat-tshirty',
+    };
+
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, new Map());
+
+    expect(blockers).toContain('card-category-differs');
+  });
+
+  it('should drop the chip once the operator picks a category at the product tier', () => {
+    const variant = mappedVariant();
+    const row: BulkWizardRow = {
+      ...makeWizardRow([variant]),
+      override: { overrides: { categoryId: 'cat-powerbanki', productCardId: 'card-power' } },
+    };
+
+    const blockers = recomputeVariantBlockers(row, variant, CONFIG, new Map());
+
+    expect(blockers).not.toContain('card-category-differs');
+  });
+
+  it('should never emit the chip when no card was set aside', () => {
+    const variant = makeVariant('ol_variant_1');
+    const row = makeWizardRow([variant]);
+
+    expect(recomputeVariantBlockers(row, variant, CONFIG, new Map())).not.toContain(
+      'card-category-differs',
+    );
+  });
+
+  it('should treat a resolved category as not picked by the operator', () => {
+    const variant = makeVariant('ol_variant_1');
+    const row: BulkWizardRow = { ...makeWizardRow([variant]), resolvedCategoryId: 'cat-1' };
+
+    expect(operatorPickedCategory(row, variant)).toBe(false);
+    expect(
+      operatorPickedCategory(row, { ...variant, override: { overrides: { categoryId: 'cat-2' } } }),
+    ).toBe(true);
+  });
+
+  it('should resolve the submitted category variant override first, then product tier, then own match', () => {
+    const variant = makeVariant('ol_variant_1', { resolvedCategoryId: 'cat-own' });
+    const row = makeWizardRow([variant]);
+
+    expect(submitCategoryIdOf(row, variant)).toBe('cat-own');
+    expect(submitCategoryIdOf({ ...row, resolvedCategoryId: 'cat-product' }, variant)).toBe(
+      'cat-product',
+    );
+    expect(
+      submitCategoryIdOf(
+        { ...row, resolvedCategoryId: 'cat-product' },
+        { ...variant, override: { overrides: { categoryId: 'cat-variant' } } },
+      ),
+    ).toBe('cat-variant');
+  });
+});
+
+describe('computeBlockers for a bundle (#3520)', () => {
+  const bundle = (suggested: string | null, chosen: string | null, codes: string[] = []) => ({
+    components: [
+      {
+        variantId: 'c1',
+        productId: 'p1',
+        name: 'Kubek',
+        problems: codes.map((code) => ({ code, message: code })),
+      },
+    ],
+    suggestedCategoryId: suggested,
+    chosenCategoryId: chosen,
+  });
+  const input = (over: Partial<ComputeBlockersInput> = {}): ComputeBlockersInput => ({
+    hasVariant: true,
+    categoryResult: { kind: 'no-ean' },
+    pricingPolicy: { mode: 'use-master' },
+    stockPolicy: { mode: 'use-master' },
+    masterPrice: 12,
+    masterStock: 3,
+    masterCurrency: 'PLN',
+    batchCurrency: 'PLN',
+    override: {},
+    platformValidate: allegroValidate,
+    imageCount: 1,
+    effectiveTitle: 'Zestaw poranny kawa i kubek',
+    barcode: '5901234123457',
+    catalogueConsulted: true,
+    ...over,
+  });
+
+  it('should drop the own-barcode category and catalogue chips when a category is suggested', () => {
+    const blockers = computeBlockers(input({ bundle: bundle('74035', '74035') }));
+    expect(blockers).toEqual([]);
+  });
+
+  it('should still ask for a category when nothing is suggested or chosen', () => {
+    expect(computeBlockers(input({ bundle: bundle(null, null) }))).toEqual(['no-match']);
+  });
+
+  it('should say the catalogue card names no category rather than "not in the catalogue"', () => {
+    // The composition panel reports the component as a catalogue card, so the
+    // row must not claim the catalogue has no match.
+    const blockers = computeBlockers(
+      input({ bundle: bundle(null, null), bundleCardWithoutCategory: true }),
+    );
+    expect(blockers).toEqual(['bundle-card-no-category']);
+    expect(blockers).not.toContain('no-match');
+  });
+
+  it('should name a category that differs from the first component card', () => {
+    expect(computeBlockers(input({ bundle: bundle('74035', '110886'), productCategoryId: '110886' }))).toEqual([
+      'allegro:bundle-category-mismatch',
+    ]);
+  });
+
+  it('should carry the component problems through as blockers', () => {
+    expect(
+      computeBlockers(
+        input({ bundle: bundle('74035', '74035', ['PRODUCT_SET_COMPONENT_UNPUBLISHABLE']) }),
+      ),
+    ).toEqual(['allegro:bundle-component-missing']);
+  });
+
+  it('should list at the sets sellable and fall back to the row stock when unknown', () => {
+    const variant = { masterStock: 50 } as unknown as Parameters<typeof bundleStock>[1];
+    const preview = (availableSets: number | null) =>
+      ({ availableSets }) as unknown as Parameters<typeof bundleStock>[0];
+    expect(bundleStock(preview(3), variant)).toBe(3);
+    expect(bundleStock(preview(null), variant)).toBe(50);
+  });
+});
+
+import { variantMissingParameterNames } from './bulk-policy';
+import { erliOfferValidation } from '../erli/erli-offer-validation';
+import type { CategoryParameterLike } from '../../../../shared/plugins';
+
+describe('variantMissingParameterNames (#4456)', () => {
+  const schema: CategoryParameterLike[] = [
+    { id: '11323', name: 'Stan', type: 'dictionary', required: true, restrictions: {} },
+    { id: '1', name: 'Marka', type: 'string', required: true, restrictions: {} },
+    { id: '2', name: 'Kod producenta', type: 'string', required: true, restrictions: {} },
+  ];
+  const namesFor = erliOfferValidation.missingParameterNames;
+
+  it('names what the platform blocker counts, from the variant submit category', () => {
+    const variant = makeVariant('v1', {
+      override: { overrides: { parameters: [{ id: '1', values: ['Silver Monkey'], section: 'product' }] } },
+    });
+    const names = variantMissingParameterNames(
+      makeWizardRow([variant]),
+      variant,
+      { schemaByCategory: new Map([['cat-1', schema]]) },
+      namesFor,
+    );
+    expect(names).toEqual(['Kod producenta']);
+  });
+
+  it('names nothing when the platform declares no names or the schema is not loaded', () => {
+    const variant = makeVariant('v1');
+    const row = makeWizardRow([variant]);
+    expect(variantMissingParameterNames(row, variant, {}, namesFor)).toBeUndefined();
+    expect(
+      variantMissingParameterNames(row, variant, { schemaByCategory: new Map([['cat-1', schema]]) }, undefined),
+    ).toBeUndefined();
   });
 });

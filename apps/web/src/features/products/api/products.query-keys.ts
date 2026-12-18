@@ -14,11 +14,15 @@ function productFilterKey(filters?: ProductFilters): readonly unknown[] {
     filters?.taxRateState ?? '',
     filters?.connectionId ?? 'all',
     filters?.hideFullyStale ?? false,
+    filters?.bundles ?? 'any',
+    filters?.productId ?? '',
   ];
 }
 
 export const productsQueryKeys = {
   all: ['products'] as const,
+  packingSteps: (productId: string, variantId?: string) =>
+    ['products', 'packing-steps', productId, variantId ?? 'product'] as const,
   list: (filters?: ProductFilters, pagination?: ProductPagination, sort?: ProductListSort) =>
     [
       'products',

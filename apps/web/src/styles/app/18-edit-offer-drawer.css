@@ -1,0 +1,23 @@
+/* ============================================================
+   Edit-offer drawer — Suggest button row above the Description
+   field (#485)
+   ============================================================ */
+
+.edit-offer-drawer__description {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.edit-offer-drawer__description-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 2rem;
+}
+
+.edit-offer-drawer__description-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+

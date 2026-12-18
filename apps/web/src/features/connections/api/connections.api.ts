@@ -4,10 +4,16 @@ import type {
   ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
+  ConnectionJobHistory,
+  ConnectionJobHistoryParams,
   ConnectionFilters,
   ConnectionTestResult,
   CreateConnectionInput,
   InstallWebhooksResult,
+  OrderImportRequest,
+  OrderImportStarted,
+  OrderSyncStart,
+  RestartOrderSyncResult,
   RateLimitStatus,
   RotateWebhookSecretResult,
   SubiektBankAccount,
@@ -25,8 +31,17 @@ export interface ConnectionsApi {
   getSubiektBankAccounts: (connectionId: string) => Promise<SubiektBankAccount[]>;
   getSubiektCashRegisters: (connectionId: string) => Promise<SubiektCashRegister[]>;
   getDiagnostics: (connectionId: string) => Promise<ConnectionDiagnostics>;
+  getJobHistory: (
+    connectionId: string,
+    params: ConnectionJobHistoryParams,
+  ) => Promise<ConnectionJobHistory>;
   getById: (connectionId: string) => Promise<Connection>;
   installWebhooks: (connectionId: string) => Promise<InstallWebhooksResult>;
+  restartOrderSync: (
+    connectionId: string,
+    start: OrderSyncStart,
+  ) => Promise<RestartOrderSyncResult>;
+  importOrders: (connectionId: string, input: OrderImportRequest) => Promise<OrderImportStarted>;
   rotateWebhookSecret: (connectionId: string) => Promise<RotateWebhookSecretResult>;
   setWebhookSecret: (connectionId: string, secret: string) => Promise<void>;
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
@@ -106,8 +121,31 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     getDiagnostics(connectionId): Promise<ConnectionDiagnostics> {
       return request<ConnectionDiagnostics>(`/connections/${connectionId}/diagnostics`);
     },
+    getJobHistory(connectionId, params): Promise<ConnectionJobHistory> {
+      const query = new URLSearchParams({
+        result: params.result,
+        limit: String(params.limit),
+        offset: String(params.offset),
+      });
+      if (params.jobType) query.set('jobType', params.jobType);
+      return request<ConnectionJobHistory>(
+        `/connections/${connectionId}/diagnostics/job-history?${query.toString()}`,
+      );
+    },
     getById(connectionId): Promise<Connection> {
       return request<Connection>(`/connections/${connectionId}`);
+    },
+    restartOrderSync(connectionId, start): Promise<RestartOrderSyncResult> {
+      return request<RestartOrderSyncResult>(`/connections/${connectionId}/order-sync/restart`, {
+        method: 'POST',
+        body: JSON.stringify(start),
+      });
+    },
+    importOrders(connectionId, input): Promise<OrderImportStarted> {
+      return request<OrderImportStarted>(`/connections/${connectionId}/order-import`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
     },
     installWebhooks(connectionId): Promise<InstallWebhooksResult> {
       return request<InstallWebhooksResult>(`/connections/${connectionId}/webhooks/install`, {

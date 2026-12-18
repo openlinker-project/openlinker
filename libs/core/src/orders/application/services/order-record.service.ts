@@ -8,7 +8,9 @@
  * @module libs/core/src/orders/application/services
  * @implements {IOrderRecordService}
  */
+import type { LineExpansion } from '@openlinker/core/products';
 import { Injectable, Inject } from '@nestjs/common';
+import type { ObservedSourcePaymentMethod } from '../../domain/types/observed-source-payment-method.types';
 import type { Order, OrderDispatchWindow } from '../../domain/types/order.types';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import { checkPaymentFactsConsistency } from '../../domain/types/payment-facts-consistency.types';
@@ -48,6 +50,7 @@ import type { DestinationRoutingBlock } from '../../domain/types/destination-rou
 import { IAutomationTriggerEmissionService } from '@openlinker/core/automation';
 import { AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN } from '@openlinker/core/automation';
 import { redactAddress } from '../../domain/order-address-redaction';
+import { MIN_BUYER_DATA_RETENTION_DAYS } from '../../domain/types/order-buyer-data-retention.types';
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import { SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS } from '@openlinker/core/sales-documents';
 import type {
@@ -55,9 +58,14 @@ import type {
   SalesDocumentMarketDiscovery,
 } from '@openlinker/core/sales-documents';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import { getPiiConfig, hashAddress, normalizeAddress } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -74,7 +82,10 @@ import {
 import { deriveOrderAnalyticsScalars, deriveOrderLineItems } from '../../domain/order-analytics-projection';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
-import { buildSalesAndChannelAnalytics } from '../../domain/order-sales-aggregation';
+import {
+  buildHourlyTrend,
+  buildSalesAndChannelAnalytics,
+} from '../../domain/order-sales-aggregation';
 import { buildTopProducts } from '../../domain/top-products-aggregation';
 import { buildVariantSales } from '../../domain/variant-sales-aggregation';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -160,6 +171,33 @@ export class OrderRecordService implements IOrderRecordService {
   }
 
   /**
+   * The PII mode for one order write. An order whose buyer data was already
+   * removed because its source's retention period passed (#4178) is written as
+   * under `OL_STORE_PII=false`, so a re-import never restores what was removed.
+   *
+   * The lookup is skipped for an order placed within the last day: removal
+   * needs the order's anchor (ship-by, else placement, else first sight) to be
+   * older than a retention period, and no source may declare one shorter than
+   * a day (`MIN_BUYER_DATA_RETENTION_DAYS`), so such an order cannot have been
+   * redacted. That keeps the extra read off the common path of a fresh order.
+   */
+  private async resolvePiiConfig(
+    internalOrderId: string,
+    placedAt: Date | string | undefined,
+  ): Promise<ReturnType<typeof getPiiConfig>> {
+    const piiConfig = getPiiConfig();
+    if (!piiConfig.storePii) {
+      return piiConfig;
+    }
+    const placedMs = placedAt === undefined ? Number.NaN : new Date(placedAt).getTime();
+    if (!Number.isNaN(placedMs) && Date.now() - placedMs < MIN_BUYER_DATA_RETENTION_DAYS * MILLISECONDS_PER_DAY) {
+      return piiConfig;
+    }
+    const redacted = await this.repository.isBuyerDataRedacted(internalOrderId);
+    return redacted ? { ...piiConfig, storePii: false } : piiConfig;
+  }
+
+  /**
    * Persist order record with PII-aware snapshot
    *
    * Creates a snapshot of the order that respects OL_STORE_PII configuration.
@@ -170,6 +208,10 @@ export class OrderRecordService implements IOrderRecordService {
    * @param sourceConnectionId - Source connection ID (where order originated)
    * @param sourceEventId - Optional source event ID
    */
+  countOrdersForSkusSince(skus: readonly string[], since: Date): Promise<number> {
+    return this.repository.countOrdersMatchingSearchSince(skus, since);
+  }
+
   async persistOrder(
     order: Order,
     sourceConnectionId: string,
@@ -177,7 +219,7 @@ export class OrderRecordService implements IOrderRecordService {
     sourceExternalUrl: string | null = null,
     lineCostCandidates: ReadonlyMap<string, LineCostCandidate> = new Map()
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(order.id, order.placedAt);
     const now = new Date();
 
     // Create PII-aware order snapshot
@@ -221,6 +263,12 @@ export class OrderRecordService implements IOrderRecordService {
         // passed while a PrestaShop order reached the destination adapter with
         // no gross price and was refused for not having one it HAD reported.
         ...(item.unitPriceGross !== undefined && { unitPriceGross: item.unitPriceGross }),
+        // #3929 - the third allowlist this projection has had to grow for: a
+        // gift flag or multipack size dropped here is lost at persistence time
+        // and every later read (hold re-check, destination mirror) sees an
+        // ordinary single-unit line. Absent stays absent.
+        ...(item.gift !== undefined && { gift: item.gift }),
+        ...(item.packQuantity !== undefined && { packQuantity: item.packQuantity }),
       })),
       totals: order.totals,
       shippingAddress: piiConfig.storePii
@@ -248,6 +296,13 @@ export class OrderRecordService implements IOrderRecordService {
       // How the buyer pays (#3294) - present-only like paymentStatus, and NOT
       // PII (a closed four-value vocabulary), so it is kept in both PII modes.
       ...(order.paymentMethod !== undefined && { paymentMethod: order.paymentMethod }),
+      // The source's own gateway id (#3774) - present-only and NOT PII (a technical
+      // module/gateway name); the discovery read groups on it.
+      ...(order.sourcePaymentMethod !== undefined && {
+        sourcePaymentMethod: order.sourcePaymentMethod,
+      }),
+      // Whether the buyer asked for an invoice (#4437) - present-only, not PII.
+      ...(order.buyerWantsInvoice !== undefined && { buyerWantsInvoice: order.buyerWantsInvoice }),
       // Marketplace-sourced COD collect amount (#1435) — present-only, like
       // paymentStatus. Read back by `OrderRecord.codToCollect` for the dispatch
       // COD gate; absent for prepaid orders and sources that don't expose it.
@@ -444,7 +499,22 @@ export class OrderRecordService implements IOrderRecordService {
       null,
       shippingCountry,
       billingCountry,
-      buyerOrderCount
+      buyerOrderCount,
+      // buyerNoteChangedAt .. isGiftOrder: each owned by its own writer, left
+      // at the constructor default only because the new argument sits past them.
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      // Whether the buyer asked for an invoice (#4437), ready path only like paymentMethod.
+      order.buyerWantsInvoice ?? null
     );
 
     // #1985: persist the order record AND its order_line_items rows in one
@@ -452,6 +522,11 @@ export class OrderRecordService implements IOrderRecordService {
     // re-ingested order with a changed item list never leaves stale rows.
     const lineItems = deriveOrderLineItems(order, sourceConnectionId, lineCostCandidates);
     const saved = await this.repository.upsertWithLineItems(orderRecord, lineItems);
+    // #4368 - a source may only ASSERT a present, never clear one: the column's sole
+    // writer is otherwise the operator's PATCH, which a re-ingestion must not undo.
+    if (order.isGiftOrder === true) {
+      await this.repository.setGiftOrder(saved.internalOrderId, true);
+    }
     // #2282 (ADR-057): the write path freezes source attribution, so a
     // divergence between what we asked to persist and what came back means a
     // cross-source re-ingestion was refused. Warn rather than throw.
@@ -514,7 +589,7 @@ export class OrderRecordService implements IOrderRecordService {
     sourceConnectionId: string,
     sourceEventId: string | null
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(internalOrderId, incoming.placedAt);
     const now = new Date();
 
     const snapshot: Record<string, unknown> = {
@@ -554,6 +629,13 @@ export class OrderRecordService implements IOrderRecordService {
       ...(incoming.paymentStatus !== undefined && { paymentStatus: incoming.paymentStatus }),
       // How the buyer pays (#3294) - see persistOrder.
       ...(incoming.paymentMethod !== undefined && { paymentMethod: incoming.paymentMethod }),
+      // The source's own gateway id (#3774) - see persistOrder.
+      ...(incoming.sourcePaymentMethod !== undefined && {
+        sourcePaymentMethod: incoming.sourcePaymentMethod,
+      }),
+      ...(incoming.buyerWantsInvoice !== undefined && {
+        buyerWantsInvoice: incoming.buyerWantsInvoice,
+      }),
       // Marketplace-sourced COD collect amount (#1435) — see persistOrder.
       ...(incoming.codToCollect !== undefined && { codToCollect: incoming.codToCollect }),
       ...(incoming.dispatchTime !== undefined && { dispatchTime: incoming.dispatchTime }),
@@ -715,7 +797,8 @@ export class OrderRecordService implements IOrderRecordService {
    * re-read here would be immediately stale. The caller owns the single
    * refresh.
    *
-   * @returns whether a cancellation instant was written
+   * @returns whether the returned record is now behind the row (a refresh is
+   * owed): true whenever the order is cancelled, false otherwise
    */
   private async recordCancellationIfNeeded(
     internalOrderId: string,
@@ -725,6 +808,11 @@ export class OrderRecordService implements IOrderRecordService {
     if (!isCancelled) {
       return false;
     }
+    // The boolean from the repository says whether THIS call made the transition
+    // (the public `markCancelled` relies on it to relay a cancellation once). Here
+    // the answer owed to the caller is different: `upsert()`'s record never
+    // carries `cancelledAt`, so it is behind the row on EVERY cancelled
+    // ingestion, including a re-poll of an order that was already stamped.
     await this.repository.markCancelled(internalOrderId, cancelledAt);
     return true;
   }
@@ -783,6 +871,12 @@ export class OrderRecordService implements IOrderRecordService {
 
   async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
     return this.repository.findByIds(internalOrderIds);
+  }
+
+  async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
+    const trimmed = orderNumber.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findInternalIdsByOrderNumber(trimmed, limit);
   }
 
   async updateFulfillmentState(
@@ -854,6 +948,14 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.findEarliestOrderDateByConnection(connectionIds);
   }
 
+  async listObservedSourcePaymentMethods(
+    connectionId: string,
+    since: Date,
+    limit: number
+  ): Promise<ObservedSourcePaymentMethod[]> {
+    return this.repository.listObservedSourcePaymentMethods(connectionId, since, limit);
+  }
+
   async countOrdersWithOmsAttention(): Promise<number> {
     return this.repository.countOrdersWithOmsAttention();
   }
@@ -891,8 +993,8 @@ export class OrderRecordService implements IOrderRecordService {
    * pass-through to the repository's first-write-wins absolute-set — see
    * {@link OrderRecordRepositoryPort.markCancelled}.
    */
-  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<void> {
-    await this.repository.markCancelled(internalOrderId, cancelledAt);
+  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
+    return this.repository.markCancelled(internalOrderId, cancelledAt);
   }
 
   async recordEarlyCancellationSignal(
@@ -946,6 +1048,25 @@ export class OrderRecordService implements IOrderRecordService {
       unitsByConnection,
       earliestOrderDateByConnection,
     });
+  }
+
+  async getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]> {
+    const currentReportingCurrency = await this.reportingCurrencySettings.resolve();
+    const rows = await this.repository.getHourlyOrderAggregates(filters, currentReportingCurrency);
+    return buildHourlyTrend(filters.from, filters.to, rows);
+  }
+
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now: Date = new Date()
+  ): Promise<OrderPipelineSummary> {
+    const from =
+      filters.from ??
+      (filters.to
+        ? new Date(filters.to.getTime() - MILLISECONDS_PER_DAY)
+        : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    const to = filters.to ?? new Date(from.getTime() + MILLISECONDS_PER_DAY);
+    return this.repository.countPipeline({ from, to });
   }
 
   /**
@@ -1206,6 +1327,18 @@ export class OrderRecordService implements IOrderRecordService {
    * record is returned untouched for the first, `OrderRecordNotFoundException`
    * thrown for the second.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord> {
+    const found = await this.repository.setGiftOrder(internalOrderId, isGiftOrder);
+    if (!found) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    const record = await this.repository.findById(internalOrderId);
+    if (!record) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    return record;
+  }
+
   async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
     const current = await this.repository.findById(internalOrderId);
     if (!current) {
@@ -1290,6 +1423,19 @@ export class OrderRecordService implements IOrderRecordService {
   /** Merge one operator edit into the overlay (#3542); the repository owns the atomicity. */
   async applyOrderEdit(input: ApplyOrderEditInput): Promise<OrderRecord | null> {
     return this.repository.applyOrderEdit(input);
+  }
+
+  countOpenOrdersByBundleVersion(
+    bundleVariantId: string
+  ): Promise<{ version: number; count: number }[]> {
+    return this.repository.countOpenOrdersByBundleVersion(bundleVariantId);
+  }
+
+  async freezeLineExpansion(
+    internalOrderId: string,
+    expansion: LineExpansion
+  ): Promise<LineExpansion> {
+    return this.repository.freezeLineExpansion(internalOrderId, expansion);
   }
 
   /**

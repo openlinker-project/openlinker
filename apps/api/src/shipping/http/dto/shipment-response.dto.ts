@@ -21,13 +21,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
+  ShipmentLabelReasonValues,
   ShipmentStatusValues,
   ShippingMethodValues,
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
  ShipmentDirection } from '@openlinker/core/shipping';
-import type { Shipment, DeliveryIntent } from '@openlinker/core/shipping';
+import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
 import type { OrderSummary } from '@openlinker/core/orders';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
@@ -36,6 +37,31 @@ import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
  *  `shipment-row-detail.tsx`) so the copy is identical regardless of which
  *  layer ends up doing the redacting for a given caller. */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
+
+export class ShipmentParcelResponseDto {
+  @ApiProperty({ nullable: true, type: String, description: 'Carrier size code (locker shipments).' })
+  template!: string | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  lengthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  widthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  heightMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number })
+  weightGrams!: number | null;
+}
+
+export class ShipmentCashOnDeliveryResponseDto {
+  @ApiProperty({ type: Number, description: 'Amount to collect, in the currency below.' })
+  amount!: number;
+
+  @ApiProperty({ description: 'ISO 4217 currency code.' })
+  currency!: string;
+}
 
 export class ShipmentResponseDto {
   @ApiProperty({ description: 'Internal shipment id (ol_shipment_*)' })
@@ -108,6 +134,62 @@ export class ShipmentResponseDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   cancelledAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When a void the carrier did not confirm was recorded. The label must not be trusted while this is set.',
+  })
+  voidInDoubtAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentParcelResponseDto,
+    description:
+      'The parcel the label was bought with. Null for a shipment created before it was stored; nothing is backfilled.',
+  })
+  parcel!: ShipmentParcelResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The carrier service the label was bought for, as the carrier names it. Null when the carrier reported none, or for a shipment created before it was stored.",
+  })
+  serviceCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentCashOnDeliveryResponseDto,
+    description: 'The cash on delivery the label was bought with. Null when none.',
+  })
+  cashOnDelivery!: ShipmentCashOnDeliveryResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ShipmentLabelReasonValues,
+    description:
+      'Why this label was added after the order\'s first one (#4467). Null for an ordinary label.',
+  })
+  labelReason!: ShipmentLabelReason | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The shipment this replacement took over from (#4467). Null otherwise.',
+  })
+  replacesShipmentId!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When a replacement took over from this label although the carrier did not cancel it (#4467). ' +
+      'The label still exists at the carrier but no longer counts for the order.',
+  })
+  supersededAt!: string | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
@@ -120,6 +202,15 @@ export class ShipmentResponseDto {
       'Structured rejection-code discriminator (#1918) from the same provider rejection that produced `errorMessage` — e.g. `preflight.missing-parcel-template`, `api.http-503`, or a carrier-surfaced code. Unlike `errorMessage`, this is NOT redacted for the `viewer` role: it is a short discriminator, not carrier prose that could embed address fragments.',
   })
   providerCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: 'object',
+    additionalProperties: { type: 'array', items: { type: 'string' } },
+    description:
+      "The carrier's per-field rejection reasons (#4462) that came with `errorMessage`, e.g. `{ \"custom_attributes.target_point\": [\"does_not_exist\"] }`. Redacted (null) for callers without `shipments:write`, like `errorMessage`.",
+  })
+  providerFieldErrors!: Record<string, string[]> | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
@@ -185,10 +276,22 @@ export class ShipmentResponseDto {
     dto.dispatchedAt = shipment.dispatchedAt?.toISOString() ?? null;
     dto.deliveredAt = shipment.deliveredAt?.toISOString() ?? null;
     dto.cancelledAt = shipment.cancelledAt?.toISOString() ?? null;
+    dto.voidInDoubtAt = shipment.voidInDoubtAt?.toISOString() ?? null;
+    dto.parcel = shipment.parcel === null ? null : { ...shipment.parcel };
+    dto.serviceCode = shipment.serviceCode;
+    dto.cashOnDelivery =
+      shipment.cod === null
+        ? null
+        : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
+    dto.labelReason = shipment.labelReason;
+    dto.replacesShipmentId = shipment.replacesShipmentId;
+    dto.supersededAt = shipment.supersededAt?.toISOString() ?? null;
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
     dto.providerCode = shipment.providerCode;
+    // Carrier wording, so hidden from a reader exactly as `errorMessage` is.
+    dto.providerFieldErrors = canWrite ? shipment.providerFieldErrors : null;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;

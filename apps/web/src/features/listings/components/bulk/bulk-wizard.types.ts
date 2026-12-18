@@ -12,7 +12,7 @@
  */
 import type { Product, ProductVariant } from '../../../products';
 import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
-import type { EanMatchCandidate } from '../../api/listings.types';
+import type { EanMatchCandidate, EanMatchCardRef } from '../../api/listings.types';
 
 export const BulkWizardStepValues = [
   'config',
@@ -39,12 +39,20 @@ export const BulkRowBlockerValues = [
   // Barcode present, the destination catalogue returned zero matches, and no
   // configured category mapping covered the product either.
   'no-match',
+  // The destination could not be asked about the barcode (error / timeout, #4462).
+  // Not `no-match`: nothing is known about its catalogue yet.
+  'catalogue-unavailable',
   // Barcode matched several catalogue cards - operator picks one from the candidates.
   'multi-match',
   // The resolve pass reported an outcome this build does not recognise (#2240).
-  // Unreachable today; it exists so a discriminant added backend-first fails
-  // closed instead of producing a ready row with no category.
+  // It exists so a discriminant added backend-first fails closed instead of
+  // producing a ready row with no category.
   'unknown-category-result',
+  // The operator chose a category other than the one the variant's barcode
+  // matched a catalogue card in (#4035). The card link would be refused by the
+  // marketplace, so the row is blocked until the category agrees again or the
+  // barcode is cleared.
+  'card-category-mismatch',
   // Active pricing policy needs a master price and the variant has none.
   'no-master-price',
   // Active stock policy needs a master stock value and the master reports 0.
@@ -129,7 +137,15 @@ export interface BulkVariantRow {
   resolvedCategoryId: string | null;
   /** Catalogue card id from this variant's unique EAN match (#808). */
   resolvedProductCardId: string | null;
-  resolutionMethod: 'auto_detect' | 'category_mapping' | 'manual' | null;
+  resolutionMethod: 'auto_detect' | 'category_mapping' | 'manual' | 'first_component' | null;
+  /**
+   * A catalogue card matched this variant's EAN in a different category than
+   * the operator's mapping, so the mapping was used and the card set aside
+   * (#3994). Null when there was no such disagreement.
+   */
+  overriddenCard: EanMatchCardRef | null;
+  /** The matched card sits in the mapped category (#3994); false = not compared or no card. */
+  mappingAgrees: boolean;
   /** Multi-match candidates for this variant's EAN. */
   categoryCandidates: readonly EanMatchCandidate[];
   /** Per-variant override written by the editor; sent as `perVariantOverrides[variantId]`. */
@@ -161,7 +177,7 @@ export interface BulkWizardRow {
    */
   resolvedProductCardId: string | null;
   /** How the category was resolved (telemetry / UI hint). */
-  resolutionMethod: 'auto_detect' | 'category_mapping' | 'manual' | null;
+  resolutionMethod: 'auto_detect' | 'category_mapping' | 'manual' | 'first_component' | null;
   /** Master variant price captured at resolve (`variant.price`). Null if unset. */
   masterPrice: number | null;
   /** Master stock summed across locations (availability endpoint). Null if absent. */

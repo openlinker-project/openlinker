@@ -236,6 +236,14 @@ export class ReservationService implements IReservationService {
     return null;
   }
 
+  async promoteToPublishedForOrder(
+    orderRecordId: string
+  ): Promise<{ promoted: number; heldOrderLineIds: readonly string[] }> {
+    const promoted = await this.reservations.promoteHeldToPublished(orderRecordId);
+    const held = await this.reservations.listHeldByOrderRecordId(orderRecordId);
+    return { promoted, heldOrderLineIds: [...new Set(held.map((r) => r.orderLineId))] };
+  }
+
   async narrowForOrder(input: NarrowForOrderInput): Promise<NarrowForOrderResult> {
     for (const line of input.lines) {
       if (!Number.isInteger(line.quantity) || line.quantity < 0) {
@@ -244,7 +252,18 @@ export class ReservationService implements IReservationService {
         );
       }
     }
-    const targets = new Map(input.lines.map((line) => [line.orderLineId, line.quantity]));
+    // A bundle line holds nothing itself: its holds sit on the component lines,
+    // so each component is narrowed to `quantity * perUnit` (#3607).
+    const targets = new Map(
+      input.lines.flatMap((line): Array<[string, number]> =>
+        line.components !== undefined && line.components.length > 0
+          ? line.components.map((c): [string, number] => [
+              c.componentLineId,
+              line.quantity * c.perUnit,
+            ])
+          : [[line.orderLineId, line.quantity]]
+      )
+    );
     if (targets.size === 0) {
       return { narrowed: 0, released: 0, untouched: 0, failed: 0 };
     }

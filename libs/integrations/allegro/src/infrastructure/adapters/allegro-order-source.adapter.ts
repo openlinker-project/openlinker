@@ -10,6 +10,13 @@
  * @implements {OrderSourcePort}
  */
 
+import type {
+  OrderFeedBootstrap,
+  OrderReferenceResolver,
+  OrderWindowReader,
+  OrderWindowInput,
+  OrderWindowPage,
+} from '@openlinker/core/orders';
 import { PAYMENT_STATUS, readSourceBuyerNote, readSourceBuyerTaxId } from '@openlinker/core/orders';
 import type {
   OrderSourcePort,
@@ -20,6 +27,8 @@ import type {
   DispatchCarrierHint,
   MappingOption,
   ReturnSourceReader,
+  RefundSourceReader,
+  SourceRefundObservation,
   ReturnDecliner,
   OrderBillingDocumentUploader,
   OrderBillingDocumentLinker,
@@ -59,12 +68,21 @@ import { Logger } from '@openlinker/shared/logging';
 import type { IAllegroHttpClient } from '../http/allegro-http-client.interface';
 import type {
   AllegroCheckoutForm,
+  AllegroCheckoutFormsResponse,
   AllegroDeliveryMethodsResponse,
   AllegroOrderEventsResponse,
+  AllegroOrderEventStatsResponse,
   AllegroShippingRatesResponse,
   AllegroShippingRateDetailResponse,
 } from '../../domain/types/allegro-api.types';
 import { ALLEGRO_ORDER_STATUS_OPTIONS } from '../../domain/types/allegro-order-status.types';
+import { toSourceRefundObservations } from './allegro-payment-refund.mapper';
+import {
+  ALLEGRO_REFUND_MAX_PAGES,
+  ALLEGRO_REFUND_PAGE_LIMIT,
+  type AllegroPaymentRefundWire,
+  type AllegroPaymentRefundsResponse,
+} from '../../domain/types/allegro-payment-refund.types';
 import { deriveAllegroPaymentMethod } from './allegro-payment-method';
 import { ALLEGRO_PAYMENT_TYPE_OPTIONS } from '../../domain/types/allegro-payment-type.types';
 import type {
@@ -72,7 +90,9 @@ import type {
   AllegroOrderShipmentsResponse,
 } from '../../domain/types/allegro-order-fulfillment.types';
 import {
+  ALLEGRO_CARRIER_BY_CANONICAL_CARRIER,
   ALLEGRO_CARRIER_BY_PLATFORM_TYPE,
+  ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER,
   ALLEGRO_FULFILLMENT_STATUS_SENT,
   ALLEGRO_FULFILLMENT_STATUS_CANCELLED,
   ALLEGRO_FULFILLMENT_DISPATCHED_STATUSES,
@@ -97,6 +117,7 @@ import type {
 } from '../../domain/types/allegro-customer-return.types';
 import { toIncomingReturn, toReturnFeedItem } from './allegro-customer-return.mapper';
 import { toNeutralTaxRate } from './allegro-tax-rate.mapper';
+import { toPackQuantity } from './allegro-pack-quantity.mapper';
 import {
   attachBillingDocumentLinkToAllegro,
   uploadBillingDocumentToAllegro,
@@ -118,6 +139,17 @@ type OrderFeedItem = OrderFeedOutput['items'][number];
  */
 const DETERMINISTIC_DECLINE_REFUSAL_STATUSES: readonly number[] = [400, 404, 409];
 
+/** Allegro's answer for a value that names no order: absent (404) or not a valid id (400/422). */
+function isAllegroRejectedReference(error: unknown): boolean {
+  return (
+    error instanceof AllegroApiException &&
+    (error.statusCode === 404 || error.statusCode === 400 || error.statusCode === 422)
+  );
+}
+
+/** Allegro checkout-form and payment ids are both RFC 4122 UUIDs. */
+const ALLEGRO_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Allegro Order Source Adapter
  *
@@ -135,9 +167,13 @@ export class AllegroOrderSourceAdapter
     OrderStatusWriteback,
     OrderFulfillmentReadback,
     ReturnSourceReader,
+    RefundSourceReader,
     ReturnDecliner,
     OrderBillingDocumentUploader,
-    OrderBillingDocumentLinker
+    OrderBillingDocumentLinker,
+    OrderFeedBootstrap,
+    OrderWindowReader,
+    OrderReferenceResolver
 {
   private readonly logger = new Logger(AllegroOrderSourceAdapter.name);
 
@@ -200,6 +236,14 @@ export class AllegroOrderSourceAdapter
           return { outcome: 'applied' };
         }
         case 'delivered':
+        case 'paid': {
+          // #3963: a marketplace is where a payment comes FROM; it is the
+          // relay's origin and never a target of `paid`.
+          return {
+            outcome: 'unsupported',
+            detail: 'Allegro is the source of the payment; nothing to write back',
+          };
+        }
         case 'in-progress': {
           return {
             outcome: 'unsupported',
@@ -425,17 +469,27 @@ export class AllegroOrderSourceAdapter
     return null;
   }
 
-  /** Map the neutral carrier hint → Allegro's fixed carrier vocab (OTHER+name fallback). */
+  /**
+   * Map the neutral carrier hint → Allegro's fixed carrier vocab (OTHER+name
+   * fallback). The real carrier-of-record wins over the connection's
+   * platformType, which for a broker names the broker (#4496).
+   */
   private resolveCarrier(carrier?: DispatchCarrierHint): {
     carrierId: string;
     carrierName?: string;
   } {
+    const realCarrier = carrier?.carrier;
     const platformType = carrier?.platformType;
-    const known = platformType ? ALLEGRO_CARRIER_BY_PLATFORM_TYPE[platformType] : undefined;
+    const known =
+      (realCarrier ? ALLEGRO_CARRIER_BY_CANONICAL_CARRIER[realCarrier] : undefined) ??
+      (platformType ? ALLEGRO_CARRIER_BY_PLATFORM_TYPE[platformType] : undefined);
     if (known) {
       return { carrierId: known };
     }
-    return { carrierId: ALLEGRO_OTHER_CARRIER_ID, carrierName: platformType ?? 'Carrier' };
+    const carrierName = realCarrier
+      ? ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER[realCarrier] ?? realCarrier
+      : platformType ?? 'Carrier';
+    return { carrierId: ALLEGRO_OTHER_CARRIER_ID, carrierName };
   }
 
   private isAlreadySentOrStale(error: unknown): boolean {
@@ -473,6 +527,133 @@ export class AllegroOrderSourceAdapter
    * Uses cursor-based pagination; cursor is the Allegro-assigned event ID
    * (opaque to the caller, monotonic per seller).
    */
+  /**
+   * Id of the seller's newest order event (#4228), so a fresh connection starts
+   * from "now". `/order/event-stats` is Allegro's own "where does the journal
+   * end" read; `null` when the journal is empty. Errors propagate: core retries
+   * the poll rather than importing history.
+   */
+  async headCursor(): Promise<string | null> {
+    const response =
+      await this.httpClient.get<AllegroOrderEventStatsResponse>('/order/event-stats');
+    return response.data.latestEvent?.id ?? null;
+  }
+
+  /**
+   * Resolve what an operator pasted to a checkout-form id (#4458). The number a
+   * buyer sees on Allegro's "Dziękujemy" page is the PAYMENT id, while every
+   * order read is addressed by the checkout-form id; both are UUIDs, so the
+   * value is tried as an order first and then looked up by `payment.id`.
+   *
+   * Returns null only on Allegro's own "no such order": 404, or 400/422 for a
+   * value it refuses as an id (checkout forms are time-based UUIDs, so a
+   * random v4 UUID answers 422), and an empty list on the payment lookup.
+   * Anything else propagates, so core reports "could not check" rather than "not found". One payment that
+   * covers several checkout forms is also null: the reference does not name
+   * one order, and guessing would fetch the wrong one.
+   *
+   * The direct read is repeated by `getOrder` right after; one extra GET on an
+   * operator click is cheaper than a second, cache-shaped seam.
+   */
+  async resolveExternalOrderId(reference: string): Promise<string | null> {
+    const id = reference.trim();
+    if (!ALLEGRO_UUID_PATTERN.test(id)) {
+      return null;
+    }
+    try {
+      await this.httpClient.get(`/order/checkout-forms/${id}`);
+      return id;
+    } catch (error) {
+      if (!isAllegroRejectedReference(error)) {
+        throw error;
+      }
+    }
+    try {
+      const response = await this.httpClient.get<AllegroCheckoutFormsResponse>(
+        '/order/checkout-forms',
+        { queryParams: { 'payment.id': id, limit: 2 } }
+      );
+      const forms = response.data.checkoutForms ?? [];
+      return forms.length === 1 ? forms[0].id : null;
+    } catch (error) {
+      if (isAllegroRejectedReference(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Window read (#4228): the orders PLACED inside a date range, in a chosen
+   * direction, without touching the live feed.
+   *
+   * The live feed is the `/order/events` journal, which only moves forward and
+   * has no date lookup, so a window is read from the checkout-forms list
+   * (`lineItems.boughtAt` filter and sort) instead.
+   *
+   * That endpoint pages by offset only. To keep pages from overlapping or
+   * skipping while orders keep arriving, the window's upper end is ALWAYS
+   * pinned: when the caller gave no `to`, the instant of the walk's first page
+   * is used and carried in the cursor (`offset:<n>@<iso>`), so a newly placed
+   * order can never shift the offsets of an in-flight walk. The tradeoff is
+   * that orders placed after the walk started are not part of it - they reach
+   * OpenLinker through the live feed.
+   *
+   * The `eventKey` cannot match the journal's (that one is the event id, which
+   * a checkout form does not carry), so it is a deterministic
+   * `window:<checkoutFormId>`; window and live reads still converge because
+   * ingestion dedupes on the order id, not the key.
+   *
+   * Throws on any failure: a swallowed error would look like an empty window.
+   * The maximum offset Allegro accepts on this endpoint is not documented in a
+   * source reachable here, so none is enforced; an Allegro rejection surfaces
+   * as the thrown API error.
+   */
+  async listOrdersInWindow(input: OrderWindowInput): Promise<OrderWindowPage> {
+    const limit = Math.min(Math.max(1, input.limit), ALLEGRO_CHECKOUT_FORMS_MAX_LIMIT);
+    const { offset, upperBound } = parseWindowCursor(input.cursor);
+    const lower = input.from ? toWindowInstant(input.from, 'start') : undefined;
+    const upper =
+      upperBound ?? (input.to ? toWindowInstant(input.to, 'end') : new Date().toISOString());
+
+    const queryParams: Record<string, string | number> = {
+      'lineItems.boughtAt.lte': upper,
+      sort: input.direction === 'newest-first' ? '-lineItems.boughtAt' : 'lineItems.boughtAt',
+      limit,
+      offset,
+    };
+    if (lower) {
+      queryParams['lineItems.boughtAt.gte'] = lower;
+    }
+
+    try {
+      const response = await this.httpClient.get<AllegroCheckoutFormsResponse>(
+        '/order/checkout-forms',
+        { queryParams }
+      );
+      const forms = response.data.checkoutForms ?? [];
+      const items: OrderFeedItem[] = forms.map((form) => ({
+        externalOrderId: form.id,
+        eventType: 'created',
+        occurredAt: form.lineItems?.[0]?.boughtAt ?? upper,
+        eventKey: `window:${form.id}`,
+        raw: { source: 'checkout-forms-window' },
+      }));
+      const done = forms.length < limit;
+      return {
+        items,
+        done,
+        nextCursor: done ? null : `offset:${offset + forms.length}@${upper}`,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to list Allegro order window (connection: ${this.connectionId}): ${(error as Error).message}`,
+        error
+      );
+      throw error;
+    }
+  }
+
   async listOrderFeed(input: OrderFeedInput): Promise<OrderFeedOutput> {
     this.logger.debug(
       `Listing Allegro order feed (connection: ${this.connectionId}, fromCursor: ${input.fromCursor || 'none'}, limit: ${input.limit})`
@@ -897,6 +1078,37 @@ export class AllegroOrderSourceAdapter
   }
 
   /**
+   * Settled payment refunds Allegro holds for one checkout form (#4126).
+   *
+   * `GET /payments/refunds?order.id=` (`checkoutForm.id` is silently ignored by the
+   * endpoint and returns every refund of the seller, so it must not be used; the
+   * mapper additionally keeps only rows naming this order). The checkout form itself carries
+   * no refund signal (`payment.paidAmount` stays at the original total), so this
+   * is the only place a seller-side "refund payment" is visible. Only `SUCCESS`
+   * is returned - a pending or failed refund moved no money. `totalValue` is the
+   * whole refund (lines plus delivery), which is what the record needs.
+   */
+  async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    const wires: AllegroPaymentRefundWire[] = [];
+    for (let page = 0; page < ALLEGRO_REFUND_MAX_PAGES; page += 1) {
+      const response = await this.httpClient.get<AllegroPaymentRefundsResponse>(
+        '/payments/refunds',
+        {
+          queryParams: {
+            'order.id': input.externalOrderId,
+            limit: ALLEGRO_REFUND_PAGE_LIMIT,
+            offset: page * ALLEGRO_REFUND_PAGE_LIMIT,
+          },
+        }
+      );
+      const rows = response.data.refunds ?? [];
+      wires.push(...rows);
+      if (rows.length < ALLEGRO_REFUND_PAGE_LIMIT) break;
+    }
+    return toSourceRefundObservations(wires, input.externalOrderId);
+  }
+
+  /**
    * Hydrate a full order by Allegro-native checkout form id.
    *
    * Returns an `IncomingOrder` with the raw buyer details; identifier mapping
@@ -1002,6 +1214,7 @@ export class AllegroOrderSourceAdapter
           // before this epic report nothing here at all, which is exactly the
           // gap the propagation half closes.
           const neutralTaxRate = toNeutralTaxRate(lineItem.tax);
+          const packQuantity = toPackQuantity(lineItem.offer.productSet);
           return {
             id: lineItem.id,
             productRef: { type: 'offer' as const, externalId: lineItem.offer.id },
@@ -1010,6 +1223,7 @@ export class AllegroOrderSourceAdapter
             sku: lineItem.offer.id,
             name: lineItem.offer.name,
             ...(neutralTaxRate ? { taxRate: neutralTaxRate } : {}),
+            ...(packQuantity !== undefined ? { packQuantity } : {}),
             // imageUrl intentionally omitted — Allegro's checkout-form endpoint
             // does not expose a product image URL. Future enrichment from the
             // internal product catalog is tracked as a separate follow-up.
@@ -1042,13 +1256,17 @@ export class AllegroOrderSourceAdapter
         // How the buyer pays (#3294), from the same `payment.type` the status
         // is derived from - mapped only where unambiguous, otherwise `unknown`.
         paymentMethod: deriveAllegroPaymentMethod(checkoutForm.payment),
+        // Whether the buyer asked for an invoice (#4437), only when Allegro says so.
+        ...(typeof checkoutForm.invoice?.required === 'boolean' && {
+          buyerWantsInvoice: checkoutForm.invoice.required,
+        }),
         // The buyer's checkout message (#3538). Allegro always returns the full
         // checkout form, so an absent or blank `messageToSeller` is a positive
         // "the buyer left none" (`null`), not an unread field.
         buyerNote: readSourceBuyerNote(checkoutForm.messageToSeller) ?? null,
         // Allegro's own payment type (#3474) - the key of the operator's
         // payment mapping. Opaque to core; omitted when Allegro sent none.
-        ...(checkoutForm.payment.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
+        ...(checkoutForm.payment?.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
         codToCollect,
         dispatchTime: this.resolveDispatchTime(checkoutForm),
         placedAt,
@@ -1447,6 +1665,26 @@ function isTransportFailure(error: unknown): boolean {
     error instanceof AllegroApiException &&
     (error.statusCode === undefined || error.statusCode >= 500)
   );
+}
+
+/** Allegro's documented page-size ceiling for the checkout-forms list. */
+const ALLEGRO_CHECKOUT_FORMS_MAX_LIMIT = 100;
+
+/** Date-only bounds are whole UTC days (Allegro dates are UTC instants). */
+function toWindowInstant(value: string, edge: 'start' | 'end'): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return edge === 'start' ? `${value}T00:00:00.000Z` : `${value}T23:59:59.999Z`;
+  }
+  return new Date(value).toISOString();
+}
+
+function parseWindowCursor(cursor: string | null): { offset: number; upperBound?: string } {
+  if (!cursor) return { offset: 0 };
+  const match = /^offset:(\d+)(?:@(.+))?$/.exec(cursor);
+  if (!match) {
+    throw new Error(`Invalid Allegro order window cursor: ${cursor}`);
+  }
+  return { offset: Number(match[1]), upperBound: match[2] };
 }
 
 function mapAllegroEventType(type: string): OrderFeedEventType {

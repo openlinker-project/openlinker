@@ -1,15 +1,40 @@
-import type { RouteObject } from 'react-router-dom';
+import { replace, type LoaderFunctionArgs, type RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const productsListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Products' },
+  crumb: { group: 'catalog', page: 'products' },
 };
 const costPricesCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Cost prices' },
+  crumb: { group: 'catalog', page: 'costPrices' },
+};
+const bundlesListCrumb: RouteCrumbHandle = {
+  crumb: { group: 'catalog', page: 'bundles' },
+};
+const bundleNewCrumb: RouteCrumbHandle = {
+  crumb: { group: 'catalog', page: 'bundleNew' },
+};
+const bundleEditCrumb: RouteCrumbHandle = {
+  crumb: { group: 'catalog', page: 'bundleEdit' },
 };
 const productDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Product' },
+  crumb: { group: 'catalog', page: 'product' },
 };
+
+/**
+ * Old links filtered the products list with `?bundles=only` (or the older
+ * `?bundles=true`); bundles have their
+ * own page now (#4559). Replace keeps the dead URL out of history, and any other
+ * query params ride along.
+ */
+export function productsIndexLoader({ request }: Pick<LoaderFunctionArgs, 'request'>): Response | null {
+  const url = new URL(request.url);
+  // Kept inline: importing the products list config here would pull the list engine into the route chunk.
+  const bundles = url.searchParams.get('bundles');
+  if (bundles !== 'only' && bundles !== 'true') return null;
+  url.searchParams.delete('bundles');
+  const search = url.searchParams.toString();
+  return replace(`/products/bundles${search ? `?${search}` : ''}`);
+}
 
 export const productsRoute: RouteObject = {
   path: 'products',
@@ -17,6 +42,7 @@ export const productsRoute: RouteObject = {
     {
       index: true,
       handle: productsListCrumb,
+      loader: productsIndexLoader,
       lazy: async () => {
         const { ProductsListPage } = await import('../../pages/products/products-list-page');
         return { Component: ProductsListPage };
@@ -28,6 +54,39 @@ export const productsRoute: RouteObject = {
       lazy: async () => {
         const { CostPricesPage } = await import('../../pages/products/cost-prices-page');
         return { Component: CostPricesPage };
+      },
+    },
+    {
+      // Static segments outrank `bundles/:variantId`, so this and `new` / `bulk` resolve first.
+      path: 'bundles',
+      handle: bundlesListCrumb,
+      lazy: async () => {
+        const { ProductsListPage } = await import('../../pages/products/products-list-page');
+        return { element: <ProductsListPage scope="bundles" /> };
+      },
+    },
+    {
+      path: 'bundles/new',
+      handle: bundleNewCrumb,
+      lazy: async () => {
+        const { BundleFormPage } = await import('../../pages/products/bundle-form-page');
+        return { Component: BundleFormPage };
+      },
+    },
+    {
+      path: 'bundles/bulk',
+      handle: bundleNewCrumb,
+      lazy: async () => {
+        const { BundleBulkPage } = await import('../../pages/products/bundle-bulk-page');
+        return { Component: BundleBulkPage };
+      },
+    },
+    {
+      path: 'bundles/:variantId',
+      handle: bundleEditCrumb,
+      lazy: async () => {
+        const { BundleFormPage } = await import('../../pages/products/bundle-form-page');
+        return { Component: BundleFormPage };
       },
     },
     {

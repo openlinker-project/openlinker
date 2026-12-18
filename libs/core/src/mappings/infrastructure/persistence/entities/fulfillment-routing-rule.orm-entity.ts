@@ -22,7 +22,10 @@ import {
   Index,
 } from 'typeorm';
 
-import { FulfillmentProcessorKind } from '../../../domain/types/fulfillment-routing.types';
+import {
+  FulfillmentProcessorKind,
+  PROVIDER_SERVICE_ID_MAX_LENGTH,
+} from '../../../domain/types/fulfillment-routing.types';
 
 @Entity('fulfillment_routing_rules')
 @Index(['sourceConnectionId', 'sourceDeliveryMethodId'], { unique: true })
@@ -56,6 +59,9 @@ export class FulfillmentRoutingRuleOrmEntity {
 
   @Column({ type: 'integer', name: 'parcel_default_weight_grams', nullable: true })
   parcelDefaultWeightGrams!: number | null;
+
+  @Column({ type: 'varchar', length: PROVIDER_SERVICE_ID_MAX_LENGTH, name: 'provider_service_id', nullable: true })
+  providerServiceId!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

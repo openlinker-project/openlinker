@@ -17,10 +17,11 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
+import { useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';
 import type { OrderEditsView } from '../api/order-edit.types';
 import type { ParsedOrderSnapshot } from '../api/order-snapshot.schema';
@@ -40,6 +41,8 @@ export interface OrderEditActionProps {
   acceptedWork: boolean;
   /** The parcel is on its way: only the discount can still be edited. */
   shipped?: boolean;
+  /** The order's products are not matched yet: the server refuses every edit (#4517). */
+  notReady?: boolean;
   /** The order is already in a terminal state, so no action is offered. */
   terminal: boolean;
   /** A change (an open cancel request) is already waiting for the channel. */
@@ -53,8 +56,10 @@ export function OrderEditAction({
   amending,
   packed,
   shipped = false,
+  notReady = false,
   ...dialogProps
 }: OrderEditActionProps): ReactElement | null {
+  const copy = useMessages('orders').orderEditAction;
   const demoMode = useDemoMode();
   const write = useWriteAccess('orders:write', demoMode);
   const isAdmin = useIsAdmin();
@@ -65,23 +70,25 @@ export function OrderEditAction({
 
   return (
     <>
-      <ReadOnlyLock active={write.demoReadOnly} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
+      <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
         <Button
           tone="secondary"
           disabled={write.demoReadOnly || amending}
-          title={amending ? 'A change to this order is already waiting for the channel.' : undefined}
+          title={amending ? copy.amendingTitle : undefined}
           data-testid="order-edit-button"
           onClick={() => {
             setOpen(true);
           }}
         >
-          Edit order
+          {copy.button}
         </Button>
       </ReadOnlyLock>
       <OrderEditDialog
         open={open}
         onOpenChange={setOpen}
-        predictedRefusal={packed ? 'ORDER_PACKED' : shipped ? 'ORDER_ALREADY_SHIPPED' : null}
+        predictedRefusal={
+          packed ? 'ORDER_PACKED' : notReady ? 'ORDER_NOT_READY' : shipped ? 'ORDER_ALREADY_SHIPPED' : null
+        }
         {...dialogProps}
       />
     </>

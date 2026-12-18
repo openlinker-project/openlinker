@@ -9,6 +9,7 @@
  * @module libs/core/src/products/domain/ports
  * @see {@link ProductVariantRepository} for the TypeORM implementation
  */
+import type { PackingStep } from '../types/packing-step.types';
 import type { ProductVariant } from '../entities/product-variant.entity';
 import type {
   ProductVariantListFilters,
@@ -34,6 +35,17 @@ export interface ProductVariantRepositoryPort {
    * @returns Product variant domain entity or null if not found
    */
   findById(id: string): Promise<ProductVariant | null>;
+
+  /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such variant. Sole writer. */
+  setPackingSteps(variantId: string, steps: readonly PackingStep[]): Promise<boolean>;
+
+  /** The variant's own stored steps, or `null` when the variant does not exist. */
+  getPackingSteps(variantId: string): Promise<PackingStep[] | null>;
+
+  /** The variant's and its product's steps, per variant id, in ONE query (#4370). */
+  findPackingStepsForVariants(
+    variantIds: readonly string[]
+  ): Promise<Map<string, { variantSteps: PackingStep[]; productSteps: PackingStep[] }>>;
 
   /**
    * Find all variants for a product

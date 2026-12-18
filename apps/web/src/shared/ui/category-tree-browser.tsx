@@ -34,8 +34,8 @@
  * @module apps/web/src/shared/ui
  */
 import { forwardRef, useState, type ReactElement } from 'react';
-import { Button } from './button';
-import { LoadingState, ErrorState, EmptyState } from './feedback-state';
+import { describeApiError } from '../api/describe-api-error';
+import { Button, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 
@@ -230,7 +230,7 @@ export const CategoryTreeBrowser = forwardRef<HTMLDivElement, CategoryTreeBrowse
           {error && (
             <ErrorState
               title={copy.errorTitle}
-              message={error.message}
+              message={describeApiError(error, 'ui')}
               action={onRetry ? <Button onClick={onRetry}>{common.retry}</Button> : undefined}
             />
           )}

@@ -39,7 +39,7 @@ import {
 } from 'react';
 import { interpolate } from '../i18n/interpolate';
 import { useMessages } from '../i18n/use-messages';
-import { Input } from './input';
+import { Input } from '@openlinker/ui';
 
 export interface RangeNumberMarker {
   readonly value: number;

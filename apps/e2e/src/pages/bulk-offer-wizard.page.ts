@@ -194,7 +194,11 @@ export class BulkOfferWizard {
    * desktop twin and keep the label in `hasText` so a copy change still fails.
    */
   get createOffersButton(): Locator {
-    return this.page.locator('button.bulk-review__cta--top', {
+    // The marketplace review step renders ONE CTA, in the sticky action bar
+    // (no `--top` twin since #4002); the shop review step still has a `--top`
+    // desktop twin beside a `--mobile` one. Excluding only `--mobile` matches the
+    // single visible desktop button on both.
+    return this.page.locator('button.bulk-review__cta:not(.bulk-review__cta--mobile)', {
       hasText: /^Create offers \(\d+\)$/,
     });
   }
@@ -232,7 +236,11 @@ export class BulkOfferWizard {
    * count. That silently green-lit a review with unresolved blockers.
    */
   async needsAttentionCount(): Promise<number> {
-    const cell = this.reviewSummary.locator('.attn').filter({ hasText: /need attention/ });
+    // The marketplace strip is three `StatusBadge`s, the need-attention one
+    // pinned by its test id; the shop review still renders the `.attn` cell.
+    const cell = this.page
+      .getByTestId('bulk-summary-attn')
+      .or(this.reviewSummary.locator('.attn').filter({ hasText: /need attention/ }));
     if ((await cell.count()) === 0) {
       throw new Error(
         'Bulk review summary strip is not rendered — cannot read the needs-attention count.',

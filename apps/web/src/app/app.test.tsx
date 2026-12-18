@@ -50,7 +50,7 @@ describe('App', () => {
     const { view } = renderApp(['/']);
 
     expect(
-      await screen.findByRole('heading', { name: 'Analytics' }, { timeout: 10000 }),
+      await screen.findByRole('heading', { name: 'Start' }, { timeout: 10000 }),
     ).toBeInTheDocument();
     const primaryNavigation = within(view.container).getByRole('navigation', {
       name: 'Primary',
@@ -84,24 +84,19 @@ describe('App', () => {
     const primaryNavigation = within(view.container).getByRole('navigation', {
       name: 'Primary',
     });
-    expect(within(primaryNavigation).getByText('Insights').closest('a')).toHaveAttribute(
+    expect(within(primaryNavigation).getByText('System health').closest('a')).toHaveAttribute(
       'href',
       '/insights',
     );
   });
 
-  it('redirects the legacy /analytics bookmark to / (#2740)', async () => {
+  it('renders the analytics report at /analytics, which no longer redirects to / (#4553)', async () => {
     const { router } = renderApp(['/analytics']);
 
-    await waitFor(
-      () => {
-        expect(router.state.location.pathname).toBe('/');
-      },
-      { timeout: 5000 },
-    );
     expect(
       await screen.findByRole('heading', { name: 'Analytics' }, { timeout: 10000 }),
     ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/analytics');
   });
 
   it('redirects legacy /settings/prompt-templates to /ai/prompt-templates (#377)', async () => {

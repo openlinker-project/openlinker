@@ -6,3 +6,4 @@
  * adapter-discovery query from here.
  */
 export { useAdaptersQuery } from './hooks/use-adapters-query';
+export { findPlatformAdapter } from './lib/find-platform-adapter';

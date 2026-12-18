@@ -81,4 +81,20 @@ export {
   RoutingRuleNotFoundError,
   RoutingRuleReorderMismatchError,
 } from './routing/routing-rule-admin.errors';
+export {
+  DEFAULT_PACK_POLICY,
+  describeInvalidPackPolicy,
+  PACK_POLICY_CONFIG_KEY,
+  PackAfterDoneValues,
+  PackDoneCheckValues,
+  PackShelfValues,
+  readPackPolicy,
+} from './packing/pack-policy.types';
+export type {
+  PackAfterDone,
+  PackDoneCheck,
+  PackPolicy,
+  PackPolicyIssue,
+  PackShelf,
+} from './packing/pack-policy.types';
 export * from './oms.tokens';

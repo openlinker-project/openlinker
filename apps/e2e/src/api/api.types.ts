@@ -149,6 +149,10 @@ export interface Product {
    * payload predates the field.
    */
   availableToPromise?: number | null;
+  /** The bundle summary on the LIST read; null for a plain product (#3569). */
+  bundle?: { variantId: string } | null;
+  /** Per-connection listed-variant counts, on the LIST read (#1720). */
+  listingsCoverage?: { connectionId: string; listedVariants: number }[];
   /** Only on the DETAIL read (`GET /products/:id`), never on the list. */
   variants?: ProductVariant[];
   /**
@@ -338,6 +342,15 @@ export interface OrderRecord {
   recordStatus: 'ready' | 'awaiting_mapping' | 'source_deleted';
   createdAt: string;
   updatedAt: string;
+  /**
+   * Why routing deliberately left this order alone (#3455, #3487, #4452);
+   * `own-shop-order` for an order from a shop the operator packs in.
+   */
+  fulfillmentRoutingSkipReason?: string | null;
+  /** Why OpenLinker holds the order instead of mirroring it (#3485). */
+  fulfillmentBlockReason?: string | null;
+  /** Present once OpenLinker holds live fulfilment work for the order (#3482). */
+  handledInOpenLinker?: { stage: string; workCount: number };
   /**
    * Why OpenLinker issued no fiscal document for this order (#2100, ADR-041
    * decision 11). `null` = nothing blocking. Optional so the suite stays green
@@ -625,6 +638,42 @@ export interface DispatchResult {
   shipment?: Shipment;
 }
 
+/** POST /connections/:id/test response (`ConnectionTestResultDto`). */
+export interface ConnectionTestResult {
+  success: boolean;
+  message: string;
+  latencyMs?: number;
+  outcome?: string;
+}
+
+/** GET /shipments query (subset of `ListShipmentsQueryDto` the e2e suite filters on). */
+export interface ListShipmentsQuery {
+  orderId?: string;
+  connectionId?: string;
+  status?: ShipmentStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** GET /pickup-points item (`PickupPointResponseDto`), narrowed to what the e2e suite reads. */
+export interface PickupPoint {
+  providerId: string;
+  name: string;
+  address: { line1: string; city: string; postalCode: string; country: string };
+  status: string;
+  /** `apm` = an unattended locker, `pop` = a staffed point; absent when the carrier does not say. */
+  pointType?: string;
+}
+
+/** GET /pickup-points query (`ListPickupPointsQueryDto`). */
+export interface PickupPointSearchQuery {
+  connectionId: string;
+  postalCode?: string;
+  city?: string;
+  searchText?: string;
+  limit?: number;
+}
+
 /** A raw (binary) response — used for label PDF / UPO retrieval. */
 export interface RawResponse {
   status: number;
@@ -744,20 +793,35 @@ export interface RoutingRule {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Carrier service a broker connection should buy for this rule (#4497); null = the connection default. */
+  providerServiceId?: string | null;
+}
+
+/** `GET /connections/:id/shipping-services` entry: a carrier service a broker connection can buy. */
+export interface ShippingServiceOption {
+  id: string;
+  name: string;
+  carrier: string;
+  methods: string[];
 }
 
 export interface RoutingRuleInput {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Omitting it on a full-replace PUT clears it, so callers re-sending existing rules must carry it over. */
+  providerServiceId?: string | null;
 }
 
 /**
- * PUT /connections/:connectionId/mappings/categories/:sourceCategoryId body —
+ * PUT /connections/:connectionId/mappings/categories/:sourceCategoryId body -
  * the destination (Allegro) category a source (PrestaShop) category maps to.
+ * `:connectionId` is the marketplace the mapping is for.
  * Mirrors the FE `upsertCategoryMapping` payload.
  */
 export interface CategoryMappingInput {
+  /** The master (catalogue) connection that owns the source category (#3993). */
+  sourceConnectionId: string;
   allegroCategoryId: string;
   allegroCategoryName: string;
   allegroCategoryPath?: string;
@@ -777,6 +841,20 @@ export interface CreateConnectionInput {
   credentialsRef?: string;
   adapterKey?: string;
   enabledCapabilities?: string[];
+  /** Where order sync starts (#4228). Absent means `{ mode: 'now' }` for an order source. */
+  orderSyncStart?: OrderSyncStartInput;
+}
+
+/** `orderSyncStart` on `POST /connections` (#4228). `from` is `YYYY-MM-DD` or an ISO date-time. */
+export type OrderSyncStartInput =
+  | { mode: 'now' }
+  | { mode: 'all' }
+  | { mode: 'from'; from: string };
+
+/** The slice of `GET /connections/:id/sync-status` the order-sync-start suite reads (#4228). */
+export interface ConnectionSyncStatus {
+  /** ISO timestamp the feed was started from "now"; null when no start was recorded. */
+  orderSyncStartedAt: string | null;
 }
 
 /** PATCH /connections/:id request body — all fields optional. */
@@ -784,8 +862,12 @@ export interface UpdateConnectionInput {
   name?: string;
   status?: 'active' | 'disabled' | 'error';
   config?: Record<string, unknown>;
+  /** Top-level config keys merged into the stored config, keeping every other key (#4387). */
+  configPatch?: Record<string, unknown>;
   adapterKey?: string;
   enabledCapabilities?: string[];
+  /** Stored when order reading is being switched on (#4228). */
+  orderSyncStart?: { mode: 'now' } | { mode: 'from'; from: string };
 }
 
 /** POST /connections/:id/webhooks/install response (#583). */
@@ -1333,6 +1415,35 @@ export interface BuyerEmailDeliveryView {
   createdAt: string;
 }
 
+/** `GET /sales-documents/batches/:connectionId` (#3583). Only what specs read. */
+export interface SalesDocumentBatchOverview {
+  connectionId: string;
+  queueCounts: Record<string, number>;
+  runningRun: SalesDocumentBatchRun | null;
+}
+
+export interface SalesDocumentBatchRun {
+  id: string;
+  status: string;
+  trigger: string;
+  eligibleCount: number;
+  enqueuedCount: number;
+  blockedCount: number;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface SalesDocumentBatchRunDetail {
+  run: SalesDocumentBatchRun;
+  items: Array<{
+    orderId: string;
+    documentKind: string | null;
+    result: string;
+    outcome: string;
+    blockReason: string | null;
+  }>;
+}
+
 /** One row of `GET /orders/:id/document-emails` (#3550) - the fields G06 reads. */
 export interface DocumentEmailDeliveryView {
   id: string;
@@ -1361,4 +1472,13 @@ export interface FulfillmentWorkPage {
   total: number;
   limit: number;
   offset: number;
+}
+
+/** One offer's persisted live status and the channel's refusals (#2231). */
+export interface ProductOfferStatus {
+  externalOfferId: string;
+  internalVariantId: string;
+  publicationStatus: string | null;
+  /** Omitted when the channel reported nothing. */
+  validationProblems?: Array<{ code: string; summary?: string; message: string }>;
 }

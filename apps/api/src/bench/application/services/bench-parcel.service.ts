@@ -42,6 +42,12 @@
  * @implements {IBenchParcelService}
  */
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  FULFILLMENT_STEP_TICK_SERVICE_TOKEN,
+  type IFulfillmentStepTickService,
+} from '@openlinker/core/fulfillment';
+import { isUnmatchedProductId } from '@openlinker/core/identifier-mapping';
+import { PACKING_STEPS_SERVICE_TOKEN, type IPackingStepsService } from '@openlinker/core/products';
 import { Logger } from '@openlinker/shared/logging';
 import {
   FULFILLMENT_VERIFICATION_SERVICE_TOKEN,
@@ -58,7 +64,10 @@ import {
   OrderRecordNotFoundException,
   IOrderRecordService,
   ORDER_NOTE_SERVICE_TOKEN,
+  ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
   type IOrderNoteService,
+  type IOrderSourceAmendmentEffectsService,
+  type OrderRecord,
 } from '@openlinker/core/orders';
 import {
   INVENTORY_QUERY_SERVICE_TOKEN,
@@ -97,10 +106,14 @@ import type {
 import type {
   BenchActivityEntryView,
   BenchBuyerNoteAcknowledgementResultView,
+  BenchSourceChangeTakenOutRefusal,
+  BenchSourceChangeTakenOutResultView,
   BenchClaimResultView,
   BenchCompleteResultView,
   BenchUndoCompletionResultView,
   BenchParcelLineView,
+  BenchShippingNoticeEntryView,
+  BenchParcelSourceChangeView,
   BenchParcelRefusal,
   BenchParcelView,
   BenchReopenResultView,
@@ -112,6 +125,66 @@ import {
   variantImageProxyPath,
 } from '../../../products/http/product-image-path';
 import { BenchExecutorResolver } from './bench-executor.resolver';
+import { BenchChannelResolver } from './bench-channel.resolver';
+import { BenchOrderHoldOverlay } from './bench-order-hold.overlay';
+import { BenchPackingPolicyResolver } from './bench-packing-policy.resolver';
+import { BenchRouteResolver, type BenchRouteQuery } from './bench-route.resolver';
+
+/**
+ * The order facts a route is resolved from, or `null` when there is no order.
+ *
+ * `?? null` on the two getters: an order record that predates either column
+ * reads `undefined` rather than `null`, and the routing query wants a plain
+ * "no delivery method", which resolves to the default route.
+ */
+function toRouteQuery(order: OrderRecord | undefined): BenchRouteQuery | null {
+  if (order === undefined) return null;
+  return {
+    sourceConnectionId: order.sourceConnectionId,
+    sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
+    methodLabel: order.sourceDeliveryMethodName ?? null,
+  };
+}
+
+/** The stored shipping notice as bench entries, source first, without any platform error text. */
+function toShippingNoticeEntries(order: OrderRecord | undefined): BenchShippingNoticeEntryView[] {
+  if (order === undefined) return [];
+  const entries = Object.entries(order.shippingNotice).map(
+    ([connectionId, entry]): BenchShippingNoticeEntryView => ({
+      connectionId,
+      role: connectionId === order.sourceConnectionId ? 'source' : 'mirror',
+      state: entry.state,
+      at: entry.at,
+    })
+  );
+  return [
+    ...entries.filter((entry) => entry.role === 'source'),
+    ...entries.filter((entry) => entry.role === 'mirror'),
+  ];
+}
+
+/**
+ * A tick counts for the step at its index only while that step still has the
+ * text it was ticked for: steps are read live from the product, so a reorder or
+ * rewrite while the parcel is open must not let an old tick stand in for a step
+ * nobody did (#4371).
+ */
+function tickIsCurrent(
+  tick: { readonly stepIndex: number; readonly stepText: string | null },
+  steps: readonly { readonly text: string }[] | undefined
+): boolean {
+  return tick.stepText !== null && steps?.[tick.stepIndex]?.text === tick.stepText;
+}
+
+/** A packing-step tick was turned down (#4371). */
+export class BenchStepRefusedError extends Error {
+  constructor(
+    public readonly reason: 'not-claimable-by-viewer' | 'not-packable' | 'parcel-closed' | 'no-such-step'
+  ) {
+    super(`Bench step tick refused: ${reason}`);
+    this.name = 'BenchStepRefusedError';
+  }
+}
 
 /** Raised when the work is not a parcel this bench may see at all. */
 export class BenchParcelNotAtThisBenchError extends Error {
@@ -119,6 +192,43 @@ export class BenchParcelNotAtThisBenchError extends Error {
     super(`Work ${workId} is not packing work at this bench`);
     this.name = 'BenchParcelNotAtThisBenchError';
   }
+}
+
+/**
+ * Component physical line id -> its bundle (#3624). Reads the commercial
+ * lines for the bundle's NAME only (what the buyer saw); the grouping itself
+ * comes from the order's frozen expansion.
+ */
+/**
+ * Commercial line ids that are a gift by themselves (#3935): a promotion's,
+ * the channel's or an operator's gift line, not a component of a bundle. No price
+ * or cost is read: the bench shows the marker only.
+ */
+function standaloneGiftLineIds(order: OrderRecord | undefined): ReadonlySet<string> {
+  if (order === undefined) {
+    return new Set();
+  }
+  return new Set(order.orderItems.filter((item) => item.gift !== undefined).map((item) => item.id));
+}
+
+function bundleOf(
+  order: OrderRecord | undefined
+): Map<string, { lineId: string; name: string | null; giftSlot: boolean }> {
+  const result = new Map<string, { lineId: string; name: string | null; giftSlot: boolean }>();
+  if (order === undefined) {
+    return result;
+  }
+  for (const bundle of order.bundleLines) {
+    const name = order.orderItems.find((item) => item.id === bundle.lineId)?.name ?? null;
+    for (const component of bundle.components) {
+      result.set(component.lineId, {
+        lineId: bundle.lineId,
+        name,
+        giftSlot: component.giftSlot === true,
+      });
+    }
+  }
+  return result;
 }
 
 @Injectable()
@@ -158,13 +268,94 @@ export class BenchParcelService implements IBenchParcelService {
     // #3538 - the per-parcel buyer-note acknowledgements of the ORDER, read once
     // per projection so a split order's other parcels can be shown.
     @Inject(FULFILLMENT_WORK_QUERY_SERVICE_TOKEN)
-    private readonly workQuery: IFulfillmentWorkQueryService
+    private readonly workQuery: IFulfillmentWorkQueryService,
+    // #3961 - "Done, I took it out" re-runs the reconcile that held the box.
+    @Inject(ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN)
+    private readonly sourceAmendment: IOrderSourceAmendmentEffectsService,
+    // #3958 - who ships this box, for the label card.
+    private readonly routes: BenchRouteResolver,
+    // #4367 - the channel chip on the order header.
+    private readonly channels: BenchChannelResolver,
+    // #4371 - packing steps from the product card and their ticks at this parcel.
+    @Inject(PACKING_STEPS_SERVICE_TOKEN)
+    private readonly packingSteps: IPackingStepsService,
+    @Inject(FULFILLMENT_STEP_TICK_SERVICE_TOKEN)
+    private readonly stepTicks: IFulfillmentStepTickService,
+    // #4394 - the company's packing rules, read from the holder connection.
+    private readonly policies: BenchPackingPolicyResolver,
+    // A packer's hold is an ORDER hold; see the overlay's note.
+    private readonly orderHolds: BenchOrderHoldOverlay
   ) {}
 
   async getParcel(workId: string): Promise<BenchParcelView> {
     const work = await this.loadBenchWork(workId);
     const state = await this.verification.getState(workId);
     return await this.project(work, state);
+  }
+
+  /**
+   * "Done, I took it out" (#3961). The box was held because the shop lowered a
+   * line and the packer had already scanned more units of it. The packer took
+   * the extra units back out; this voids exactly those scans on THAT line (the
+   * generic undo voids whichever scan was last, often a different item) and
+   * re-runs the same reconcile that held the box, which now finds it matching
+   * and applies the change: narrower work, released hold, stock given back.
+   *
+   * Answers the parcel as it now stands. A box no longer held for a source
+   * change, a line it does not carry, or a packer locked out of the parcel
+   * changes nothing and gets the current parcel back.
+   */
+  async confirmSourceChangeTakenOut(input: {
+    readonly workId: string;
+    readonly workLineId: string;
+    readonly actorUserId: string;
+  }): Promise<BenchSourceChangeTakenOutResultView> {
+    await this.noteActivity(input.actorUserId);
+    const work = await this.loadBenchWork(input.workId);
+    const refused = async (
+      reason: BenchSourceChangeTakenOutRefusal
+    ): Promise<BenchSourceChangeTakenOutResultView> => ({
+      outcome: 'refused',
+      reason,
+      parcel: await this.project(work, await this.verification.getState(input.workId)),
+    });
+
+    // The SAME lock every other bench write checks (ADR-074).
+    if (!isClaimableByViewer(work, input.actorUserId)) return refused('not-claimable-by-viewer');
+    if (!work.activeHolds.some((hold) => hold.fromSourceChange)) {
+      return refused('not-held-for-source-change');
+    }
+    const workLine = work.lines.find((line) => line.id === input.workLineId);
+    if (workLine === undefined) return refused('no-such-line');
+
+    const order = (await this.orders.findByIds([work.orderId]))[0];
+    // The PHYSICAL list: a bundle's work lines carry its component ids, which
+    // only the expansion knows (ADR-083). For an ordinary order the two lists agree.
+    const keep = (order?.physicalItems ?? [])
+      .filter((item) => item.id === workLine.orderLineId)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    await this.verification.voidSurplusOnLine({
+      workId: input.workId,
+      workLineId: input.workLineId,
+      keep,
+      actorUserId: input.actorUserId,
+    });
+    const reconciled = await this.sourceAmendment.reconcile({ internalOrderId: work.orderId });
+    this.logger.log(
+      `bench_source_change_taken_out work=${input.workId} line=${input.workLineId} keep=${String(keep)} outcome=${reconciled.outcome}`
+    );
+    // A box the change left exactly full was closed and recorded as shipped by
+    // core; tell the order's channel now rather than at the next relay sweep.
+    for (const closed of reconciled.closedParcels) {
+      await this.parcelClosureNotifier.relayRecordedClose(closed.workId);
+    }
+
+    const after = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
+    return {
+      outcome: 'taken-out',
+      reason: null,
+      parcel: await this.project(after, await this.verification.getState(input.workId)),
+    };
   }
 
   /**
@@ -238,6 +429,18 @@ export class BenchParcelService implements IBenchParcelService {
         // packable - just not by this packer - so sending it back to the
         // trolley would be an operational error, not a wording one.
         reason: 'not-claimable-by-viewer',
+        parcel: await this.project(work, state),
+      };
+    }
+
+    // #4371: a line with unticked packing steps cannot be scanned in. Checked after the
+    // lock and before the write, so a refused scan records nothing.
+    const stepsBlock = await this.hasOpenSteps(work, input.workLineId);
+    if (stepsBlock) {
+      const state = await this.verification.getState(input.workId);
+      return {
+        outcome: 'refused',
+        reason: 'steps-pending',
         parcel: await this.project(work, state),
       };
     }
@@ -326,6 +529,9 @@ export class BenchParcelService implements IBenchParcelService {
       hasShipped: await this.hasShipped(input.workId),
     });
 
+    // Ticks reset with the scans: the packer starts the parcel over (#4371).
+    if (result.outcome === 'reopened') await this.stepTicks.clearForWork(input.workId);
+
     return {
       outcome: result.outcome,
       reason: result.outcome === 'refused' ? result.reason : null,
@@ -383,6 +589,28 @@ export class BenchParcelService implements IBenchParcelService {
       }
     }
 
+    // #4371: packing-step ticks join the same timeline, each carrying its step's text.
+    const ticks = await this.stepTicks.listForWork(workId);
+    if (ticks.length > 0) {
+      const stepsByVariant = await this.packingSteps.resolveForVariants([
+        ...new Set(work.lines.map((line) => line.productVariantId)),
+      ]);
+      for (const tick of ticks) {
+        const line = lineById.get(tick.workLineId);
+        const text =
+          tick.stepText ??
+          (line === undefined ? undefined : stepsByVariant.get(line.productVariantId)?.[tick.stepIndex]?.text);
+        entries.push({
+          workLineId: tick.workLineId,
+          name: nameForLine(tick.workLineId),
+          kind: 'step-ticked',
+          at: tick.tickedAt.toISOString(),
+          byUserId: tick.tickedByUserId,
+          detail: text ?? null,
+        });
+      }
+    }
+
     // `listVerifications` is already newest-first by `verifiedAt`, which the
     // split above can invalidate (a row's own `undone` entry sorts after its
     // `verified` one, but an OLDER row's undo can still be more recent than
@@ -390,6 +618,57 @@ export class BenchParcelService implements IBenchParcelService {
     // `at`.
     entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
     return entries;
+  }
+
+  /** True when the line has packing steps and at least one is not ticked at this parcel. */
+  private async hasOpenSteps(work: FulfillmentWorkView, workLineId: string): Promise<boolean> {
+    const line = work.lines.find((candidate) => candidate.id === workLineId);
+    if (line === undefined) return false;
+    const steps = (await this.packingSteps.resolveForVariants([line.productVariantId])).get(
+      line.productVariantId
+    );
+    if (steps === undefined || steps.length === 0) return false;
+    const ticked = new Set(
+      (await this.stepTicks.listForWork(work.id))
+        .filter((tick) => tick.workLineId === workLineId && tickIsCurrent(tick, steps))
+        .map((tick) => tick.stepIndex)
+    );
+    return steps.some((_, index) => !ticked.has(index));
+  }
+
+  async tickPackingStep(input: {
+    readonly workId: string;
+    readonly workLineId: string;
+    readonly stepIndex: number;
+    readonly viewerId: string;
+  }): Promise<BenchParcelView> {
+    await this.noteActivity(input.viewerId);
+    const work = await this.loadBenchWork(input.workId);
+    const state = await this.verification.getState(input.workId);
+    if (!isClaimableByViewer(work, input.viewerId)) {
+      throw new BenchStepRefusedError('not-claimable-by-viewer');
+    }
+    if (this.refusalFor(work) !== null) throw new BenchStepRefusedError('not-packable');
+    if (state.closedAt !== null) throw new BenchStepRefusedError('parcel-closed');
+    const line = work.lines.find((candidate) => candidate.id === input.workLineId);
+    const steps =
+      line === undefined
+        ? undefined
+        : (await this.packingSteps.resolveForVariants([line.productVariantId])).get(
+            line.productVariantId
+          );
+    if (steps === undefined || input.stepIndex < 0 || input.stepIndex >= steps.length) {
+      throw new BenchStepRefusedError('no-such-step');
+    }
+    await this.stepTicks.tick({
+      workId: input.workId,
+      workLineId: input.workLineId,
+      stepIndex: input.stepIndex,
+      stepText: steps[input.stepIndex].text,
+      userId: input.viewerId,
+      at: new Date(),
+    });
+    return await this.project(work, state);
   }
 
   async claimParcel(workId: string, viewerId: string): Promise<BenchClaimResultView> {
@@ -500,7 +779,7 @@ export class BenchParcelService implements IBenchParcelService {
 
     // `project` reads the acknowledgements fresh, but the work row it is handed
     // carries `version`-bearing state, so re-fetch like `completeParcel` does.
-    const fresh = await this.worklist.get(workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(workId));
     const state = await this.verification.getState(workId);
     return {
       outcome: applied ? 'acknowledged' : 'already-acknowledged',
@@ -537,7 +816,7 @@ export class BenchParcelService implements IBenchParcelService {
     // was loaded from before this write — re-fetch, the `claimParcel`
     // precedent, or the projection would report a stale token and a `null`
     // `completedAt` for a completion this very call just recorded.
-    const fresh = await this.worklist.get(input.workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
     const state = await this.verification.getState(input.workId);
     return { outcome: 'completed', reason: null, parcel: await this.project(fresh, state) };
   }
@@ -573,7 +852,7 @@ export class BenchParcelService implements IBenchParcelService {
     // `completedAt` and bumped `version` on the row `work` was loaded from, so
     // projecting the stale copy would hand back a token that is already dead
     // and a `completedAt` for a completion this call just took back.
-    const fresh = await this.worklist.get(input.workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
     const state = await this.verification.getState(input.workId);
     return { outcome: 'undone', reason: null, parcel: await this.project(fresh, state) };
   }
@@ -746,7 +1025,7 @@ export class BenchParcelService implements IBenchParcelService {
    */
   private async loadBenchWork(workId: string): Promise<FulfillmentWorkView> {
     // Raises `FulfillmentWorkNotFoundError`, which the controller answers 404.
-    const work = await this.worklist.get(workId);
+    const work = await this.orderHolds.overlayOne(await this.worklist.get(workId));
 
     // Story D2's selection half, through the SHARED predicate rather than
     // restated here — the whole reason `isBenchWorkSelectable` was extracted.
@@ -783,10 +1062,11 @@ export class BenchParcelService implements IBenchParcelService {
     work: FulfillmentWorkView,
     state: ParcelVerificationState
   ): Promise<BenchParcelView> {
+    const orderRead = this.orders.findByIds([work.orderId]).then((records) => records[0]);
     const [order, siblings, lines, packerNotesByOrder, acknowledgements] = await Promise.all([
-      this.orders.findByIds([work.orderId]).then((records) => records[0]),
+      orderRead,
       this.worklist.listSiblingWorkIds([work.orderId]),
-      this.describeLines(work, state),
+      this.describeLines(work, state, orderRead),
       this.notes.getPackerVisibleForOrders([work.orderId]),
       this.workQuery.listBuyerNoteAcknowledgements(work.orderId),
     ]);
@@ -801,6 +1081,18 @@ export class BenchParcelService implements IBenchParcelService {
     // that carries it, whichever write preceded the call.
     const ownAcknowledgement = acknowledgements.find((entry) => entry.workId === work.id);
 
+    // After the order read rather than inside the `Promise.all` above: the
+    // route is resolved FROM the order's source connection and delivery method.
+    const packedByNames =
+      state.packedByUserId === null
+        ? new Map<string, string>()
+        : await this.users.getDisplayNames([state.packedByUserId]);
+    const [route, packingPolicy, channel] = await Promise.all([
+      this.routes.resolve(toRouteQuery(order)),
+      this.policies.resolve(work.id, work.assignedConnectionId),
+      this.channels.resolveOne(order?.sourceConnectionId ?? null),
+    ]);
+
     // Field-by-field, never a spread — see the view type's module note.
     return {
       workId: work.id,
@@ -809,6 +1101,7 @@ export class BenchParcelService implements IBenchParcelService {
       // pre-write value would hand back a token that is stale on arrival — and
       // the client's very next act, E6's reopen, is the one that needs it.
       version: state.version,
+      orderId: work.orderId,
       orderReference: readOrderReference(order) ?? work.orderId,
       buyerName: readBuyerName(order),
       // #3409 (epic #3401) — see the type docblock for why this is now a
@@ -816,13 +1109,21 @@ export class BenchParcelService implements IBenchParcelService {
       totalAmount: order?.totalAmount ?? null,
       currency: order?.currency ?? null,
       carrierName: order?.sourceDeliveryMethodName ?? null,
+      route,
+      channel,
+      channels: toShippingNoticeEntries(order),
+      isGiftOrder: order?.isGiftOrder ?? false,
+      packingPolicy,
       dispatchByAt: order?.dispatchByAt?.toISOString() ?? null,
       parcelIndex: index >= 0 ? index + 1 : 1,
       parcelTotal: parcels.length > 0 ? parcels.length : 1,
       refusal: this.refusalFor(work),
       holdReason: hold?.reason ?? null,
+      sourceChange: describeSourceChange(work, lines, order),
       closedAt: state.closedAt?.toISOString() ?? null,
       packedByUserId: state.packedByUserId,
+      packedByName:
+        state.packedByUserId === null ? null : (packedByNames.get(state.packedByUserId) ?? null),
       // From `work`, unlike `closedAt`/`packedByUserId`/`version` above: none
       // of `verifyUnit` / `reopenParcel` / `undoLastScan` / `claimParcel`
       // writes these three fields, so the work loaded before THIS call's own
@@ -833,6 +1134,7 @@ export class BenchParcelService implements IBenchParcelService {
       assignedToUserId: work.assignedToUserId,
       invoicePrintedAt: work.invoicePrintedAt?.toISOString() ?? null,
       labelPrintedAt: work.labelPrintedAt?.toISOString() ?? null,
+      slipPrintedAt: work.slipPrintedAt?.toISOString() ?? null,
       completedAt: work.completedAt?.toISOString() ?? null,
       lines,
       // D12 (#3531) - flagged notes only, read only, no tags. Absent from the
@@ -843,6 +1145,7 @@ export class BenchParcelService implements IBenchParcelService {
       // all read `null` here, because a packer can only act on words.
       buyerNote:
         typeof order?.buyerNoteState === 'string' ? order.buyerNoteState : null,
+      buyerNoteAt: order?.buyerNoteChangedAt?.toISOString() ?? null,
       hasBuyerNote: order?.hasBuyerNote === true,
       buyerNoteAcknowledgedAt: ownAcknowledgement?.acknowledgedAt.toISOString() ?? null,
       buyerNoteAcknowledgedByUserId: ownAcknowledgement?.acknowledgedByUserId ?? null,
@@ -874,8 +1177,12 @@ export class BenchParcelService implements IBenchParcelService {
    */
   private async describeLines(
     work: FulfillmentWorkView,
-    state: ParcelVerificationState
+    state: ParcelVerificationState,
+    orderRead: Promise<OrderRecord | undefined>
   ): Promise<BenchParcelLineView[]> {
+    const orderForLines = await orderRead;
+    const bundleByComponentLine = bundleOf(orderForLines);
+    const giftLineIds = standaloneGiftLineIds(orderForLines);
     const variantIds = [...new Set(work.lines.map((line) => line.productVariantId))];
     const variants =
       variantIds.length === 0 ? [] : await this.products.getVariantsByIds(variantIds);
@@ -892,18 +1199,44 @@ export class BenchParcelService implements IBenchParcelService {
     const productById = new Map(products.map((product) => [product.id, product]));
     const stateByLine = new Map(state.lines.map((line) => [line.workLineId, line]));
 
+    const [stepsByVariant, ticks] = await Promise.all([
+      this.packingSteps.resolveForVariants(variantIds),
+      this.stepTicks.listForWork(work.id),
+    ]);
+    const lineVariant = new Map(work.lines.map((line) => [line.id, line.productVariantId]));
+    const tickedAt = new Map(
+      ticks
+        .filter((tick) => {
+          const variantId = lineVariant.get(tick.workLineId);
+          return variantId !== undefined && tickIsCurrent(tick, stepsByVariant.get(variantId));
+        })
+        .map((tick) => [`${tick.workLineId}:${String(tick.stepIndex)}`, tick.tickedAt])
+    );
+    const orderItemById = new Map((orderForLines?.orderItems ?? []).map((item) => [item.id, item]));
     return work.lines.map((line) => {
       const variant = variantById.get(line.productVariantId);
       const product = variant === undefined ? undefined : productById.get(variant.productId);
       const counts = stateByLine.get(line.id);
+      // A line with no catalogue behind it (#4280) has only what the marketplace
+      // sent: its own name and SKU are the real facts, not a placeholder.
+      const unmatchedItem = isUnmatchedProductId(line.productVariantId)
+        ? orderItemById.get(line.orderLineId)
+        : undefined;
       return {
         workLineId: line.id,
+        packingSteps: (stepsByVariant.get(line.productVariantId) ?? []).map((step, index) => ({
+          index,
+          text: step.text,
+          tickedAt: tickedAt.get(`${line.id}:${String(index)}`)?.toISOString() ?? null,
+        })),
+        bundle: bundleByComponentLine.get(line.orderLineId) ?? null,
+        gift: giftLineIds.has(line.orderLineId),
         productVariantId: line.productVariantId,
         // `null`, never a placeholder that reads like a name: a variant absent
         // from the catalogue is a fact the packer can act on (match the codes),
         // and a fabricated label is not.
-        name: product?.name ?? null,
-        sku: variant?.sku ?? null,
+        name: product?.name ?? unmatchedItem?.name ?? null,
+        sku: variant?.sku ?? unmatchedItem?.sku ?? null,
         ean: variant?.ean ?? null,
         gtin: variant?.gtin ?? null,
         requiredQuantity: counts?.requiredQuantity ?? 0,
@@ -928,4 +1261,31 @@ export class BenchParcelService implements IBenchParcelService {
       };
     });
   }
+}
+
+/**
+ * What must come back out of a box held for a source change (#3961): per line,
+ * units verified into THIS box beyond what the order now asks for. Read from the
+ * order's effective items (operator overlay applied), so it agrees with the
+ * reconcile that placed the hold.
+ */
+function describeSourceChange(
+  work: FulfillmentWorkView,
+  lines: readonly BenchParcelLineView[],
+  order: OrderRecord | undefined
+): BenchParcelSourceChangeView | null {
+  if (!work.activeHolds.some((hold) => hold.fromSourceChange)) return null;
+  const orderQuantity = new Map<string, number>();
+  for (const item of order?.orderItems ?? []) {
+    orderQuantity.set(item.id, (orderQuantity.get(item.id) ?? 0) + item.quantity);
+  }
+  const orderLineByWorkLine = new Map(work.lines.map((line) => [line.id, line.orderLineId]));
+  const takeOut: Array<{ workLineId: string; units: number }> = [];
+  for (const line of lines) {
+    const orderLineId = orderLineByWorkLine.get(line.workLineId);
+    if (orderLineId === undefined) continue;
+    const units = line.verifiedQuantity - (orderQuantity.get(orderLineId) ?? 0);
+    if (units > 0) takeOut.push({ workLineId: line.workLineId, units });
+  }
+  return { takeOut };
 }

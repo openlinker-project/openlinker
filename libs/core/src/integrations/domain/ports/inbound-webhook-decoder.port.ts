@@ -60,4 +60,13 @@ export interface InboundWebhookDecoderPort {
    * omit it, and the host skips straight to `verify`.
    */
   detectHandshake?(rawBody: Buffer, headers: Record<string, string>): Record<string, unknown> | null;
+
+  /**
+   * The JSON body a provider requires in answer to every delivery the host
+   * accepted, sent with 200 instead of the default bodiless 202. Furgonetka
+   * verifies a webhook only when it answers exactly 200 `{"status":"ok"}`
+   * (measured on its sandbox, 2026-12-07). Optional: providers that accept a
+   * 202 omit it. Refusals (400/401/404) keep their own status either way.
+   */
+  acknowledgement?(): Record<string, unknown>;
 }

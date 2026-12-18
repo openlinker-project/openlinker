@@ -181,6 +181,7 @@ the tag + GitHub Release. You never hand-tag again.
   | `VITE_API_BASE_URL` | `https://api.demo.openlinker.io` | the bundle gets an empty API origin and the app fails its startup config check (`env.ts`) |
   | `VITE_OL_SEO_INDEXABLE` | `true` | the demo is built `noindex` and drops out of search results (#3709) |
   | `VITE_OG_SITE_URL` | `https://app.demo.openlinker.io` | same as above (indexing needs both), and the share card's `og:image` stays relative |
+  | `VITE_APP_ENV` | `demo` | nothing visible: `cd.yml` falls back to the target name (`demo`), so the top-bar badge still reads Demo (#4432) |
 
   Inspect them with `gh variable list --env demo`.
 

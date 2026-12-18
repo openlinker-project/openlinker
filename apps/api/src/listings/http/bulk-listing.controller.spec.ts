@@ -29,6 +29,7 @@ import {
   BulkRetryMissingSnapshotException,
   DuplicateBulkBatchIdempotencyKeyError,
   EmptyBulkSubmissionException,
+  MasterCatalogConnectionNotConfiguredException,
   NoFailedChildrenToRetryException,
 } from '@openlinker/core/listings';
 import type {
@@ -260,6 +261,37 @@ describe('BulkListingController', () => {
       // duplicate-guard modal on a real selection must not be told they
       // selected nothing.
       await expect(submitPromise).rejects.toThrow(/already listed/);
+      await expect(submitPromise).rejects.toMatchObject({
+        response: {
+          statusCode: 400,
+          code: 'BULK_VARIANTS_ALREADY_LISTED',
+          params: { skippedCount: 3 },
+        },
+      });
+    });
+
+    it('maps MasterCatalogConnectionNotConfiguredException to UnprocessableEntityException (HTTP 422) (#4457)', async () => {
+      bulkSubmit.submit.mockRejectedValue(
+        new MasterCatalogConnectionNotConfiguredException('00000000-0000-4000-8000-000000000000')
+      );
+
+      const submitPromise = controller.submit(
+        {
+          connectionId: '00000000-0000-4000-8000-000000000000',
+          productIds: ['v-a'],
+          sharedConfig: { stock: 1, publishImmediately: false },
+        },
+        adminUser
+      );
+
+      await expect(submitPromise).rejects.toBeInstanceOf(UnprocessableEntityException);
+      await expect(submitPromise).rejects.toMatchObject({
+        response: {
+          statusCode: 422,
+          code: 'MASTER_CATALOG_CONNECTION_NOT_CONFIGURED',
+          params: { connectionId: '00000000-0000-4000-8000-000000000000' },
+        },
+      });
     });
 
     it('propagates other exceptions unchanged (Nest filters map them to the documented codes)', async () => {
@@ -313,6 +345,13 @@ describe('BulkListingController', () => {
           createdAt: new Date('2026-05-17T10:01:00Z'),
           updatedAt: new Date('2026-05-17T10:03:00Z'),
           errors: [{ field: 'price', code: 'INVALID', message: 'Price too low' }],
+          request: {
+            schemaVersion: 1,
+            internalVariantId: 'v-b',
+            stock: 1,
+            publishImmediately: true,
+            overrides: { title: 'Edited title', categoryId: 'cat-9' },
+          },
         } as unknown as OfferCreationRecord,
       ];
       bulkSubmit.getBatch.mockResolvedValue({
@@ -352,6 +391,13 @@ describe('BulkListingController', () => {
             updatedAt: '2026-05-17T10:03:00.000Z',
             errors: [{ field: 'price', code: 'INVALID', message: 'Price too low' }],
             productId: null,
+            request: {
+              schemaVersion: 1,
+              internalVariantId: 'v-b',
+              stock: 1,
+              publishImmediately: true,
+              overrides: { title: 'Edited title', categoryId: 'cat-9' },
+            },
           },
         ],
       });
@@ -422,6 +468,12 @@ describe('BulkListingController', () => {
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(InternalServerErrorException);
       expect((error as Error).message).toContain(recordId);
+      expect((error as InternalServerErrorException).getResponse()).toMatchObject({
+        statusCode: 500,
+        code: 'BULK_RETRY_SNAPSHOT_MISSING',
+        params: { recordId, batchId: BATCH_ID },
+      });
+
     });
   });
 });

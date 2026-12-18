@@ -7,7 +7,7 @@
  * family in features/connections/components.
  */
 import type { ReactElement } from 'react';
-import { EntityLabel } from '../../../shared/ui/entity-label';
+import { EntityLabel } from '@openlinker/ui';
 import { useCustomerQuery } from '../hooks/use-customer-query';
 
 interface CustomerEntityLabelProps {

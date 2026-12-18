@@ -95,7 +95,6 @@ const lazyRoutes = collectLazyRoutes([
  * Routes that are intentionally eager (no page module to defer):
  *   - login (first-paint optimization — see `login.route.tsx`)
  *   - prompt-templates-legacy-redirects (inline `<Navigate>` element)
- *   - `/analytics` legacy alias (inline `<Navigate>` to `/`, #2740)
  *
  * #3307 (review fix): `/invoices` (the list) was briefly an inline
  * `<Navigate>` to `/sales-documents`; it is lazy again (`InvoicesListPage`
@@ -136,8 +135,53 @@ const lazyRoutes = collectLazyRoutes([
  * #3555 adds the buyer-email settings list (`settings/buyer-emails`) and its
  * template editor (`settings/buyer-emails/:connectionId/:template`), two lazy
  * routes, from 76 to 78.
+ *
+ * #3624 adds the bundle form twice (`products/bundles/new` and
+ * `products/bundles/:variantId`, one page), from 78 to 80.
+ *
+ * #3940 adds the gift promotions list (`automations/gifts`) and its composer
+ * (`automations/gifts/:ruleId`, `new` included), from 80 to 82.
+ *
+ * #3943 adds the gift cost report (`analytics/gifts`), from 82 to 83.
+ *
+ * #3935 moves gift rules to Promotions: `automations/gifts` and its composer
+ * become redirects (two lazy routes fewer) and `promotions`, `promotions/new`
+ * and `promotions/:promotionId` take their place, from 83 to 84.
+ *
+ * #4029: `/register` joins `/login` under one eager layout route (so a tab
+ * switch does not remount the card), which removes one lazy guest route, and
+ * `/settings/login-page` adds one authenticated lazy route - net 0, still 78.
+ *
+ * #3584 adds the batch issuing screen (`settings/sales-documents/batches/:connectionId`), one
+ * lazy route, from 78 to 79.
+ *
+ * The gifts branch (#3935) and the batch screen (#3584) were counted on separate
+ * branches; where they meet the registered tree holds 85 lazy routes.
+ *
+ * #3974 adds the Shopify plugin's guided setup route (`connections/new/shopify`)
+ * and its OAuth callback (`integrations/shopify/connect/callback`), from 85 to 87.
+ *
+ * The release center adds `whats-new` and `settings/release-center`, from 87 to 89, and the bulk multipack creator (`products/bundles/bulk`) takes it to 90.
+ *
+ * #4289 adds the buyer data rules page (`settings/buyer-data`), from 90 to 91.
+ *
+ * The Amazon plugin adds its guided setup route (`connections/new/amazon`), from 91 to 92.
+ * The packing rules page (`settings/packing/rules`, #4387) is lazy and takes it from 92 to 93.
+ * Furgonetka's setup page (`connections/new/furgonetka`) and OAuth callback
+ * (`integrations/furgonetka/connect/callback`, #4501) take it from 93 to 95.
+ * DHL Parcel's setup page (`connections/new/dhl`, #4508) takes it to 96.
+ *
+ * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
+ * a connection's batches, gifts), from 96 to 102.
+ *
+ * #4563 adds the Help page (`help`), from 102 to 103.
+ *
+ * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
+ *
+ * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
+ * the lazy analytics route, from 104 to 105.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 78;
+const EXPECTED_LAZY_ROUTE_COUNT = 105;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {
@@ -162,6 +206,6 @@ describe('route lazy contract', () => {
         ('Component' in result && result.Component !== undefined) ||
         ('element' in result && result.element !== undefined);
       expect(hasComponentOrElement).toBe(true);
-    },
+    }
   );
 });

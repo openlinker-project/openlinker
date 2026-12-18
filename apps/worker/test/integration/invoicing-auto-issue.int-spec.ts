@@ -55,19 +55,22 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
       postalCode: '60-001',
       country: 'PL',
     },
+    // #4488: the rule engine is the only router and needs a delivery country.
+    shippingAddress: {
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+      address1: 'ul. Testowa 1',
+      city: 'Poznań',
+      postalCode: '60-001',
+      country: 'PL',
+    },
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
   } as Order;
 }
 
-/**
- * `makeOrder()` plus a delivery (shipping) address — the one fact the #2173
- * order-facts mapper needs to build a non-null projection and reach the rule
- * engine at all. Every pre-#2173 fixture in this file uses `makeOrder()`
- * (billing address only), which keeps the rule engine out of the loop
- * entirely — this helper is for the new rule-engine-wiring tests below.
- */
+/** `makeOrder()` delivering to `country`. */
 function makeOrderWithDelivery(country: string, overrides: Partial<Order> = {}): Order {
   return makeOrder({
     shippingAddress: {
@@ -116,8 +119,7 @@ async function seedInvoicingConnection(
     // only resolves credentials when `credentialsRef` is truthy, and the
     // column is NOT NULL so `''` (not `undefined`/`null`) is required here.
     credentialsRef: '',
-    // #2047: `isPrimary` resolves WHICH connection auto-issues once several are
-    // eligible; a single-connection install ignores it entirely.
+    // #4488: `isPrimary` is written only to prove it is no longer read.
     // `bridgeBaseUrl` is required for `SubiektAdapterFactory` to construct the
     // real adapter at all (decision-7's deeper capability check resolves it) —
     // never dialed in these tests, only used to pass config validation.
@@ -142,6 +144,23 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
   let trigger: IAutoIssueTriggerService;
   let salesDocumentRules: ISalesDocumentRulesService;
 
+  /**
+   * #4488: with the primary-connection fallback retired, an order with no rule
+   * and no country default goes to the `'*'` (Rest of world) default - which
+   * is what migration `1966500000001` writes for an install that relied on the
+   * fallback. Seeding the same row here is what keeps these dispatch tests
+   * about dispatch.
+   */
+  async function seedRoutedInvoicingConnection(triggerModel: InvoiceTriggerModel): Promise<string> {
+    const connId = await seedInvoicingConnection(harness, triggerModel);
+    await salesDocumentRules.upsertCountryDefault({
+      country: '*',
+      documentKind: 'invoice',
+      connectionId: connId,
+    });
+    return connId;
+  }
+
   beforeAll(async () => {
     harness = await getTestHarness();
     trigger = harness.get<IAutoIssueTriggerService>(AUTO_ISSUE_TRIGGER_SERVICE_TOKEN);
@@ -160,7 +179,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
 
   describe('auto-on-paid', () => {
     it('a paid order transition enqueues exactly one invoicing.issue job with the deterministic key', async () => {
-      const connId = await seedInvoicingConnection(harness, 'auto-on-paid');
+      const connId = await seedRoutedInvoicingConnection('auto-on-paid');
       const order = makeOrder({ id: 'order-paid-1', paymentStatus: 'paid' });
 
       await trigger.onOrderTransition(order, 'src-conn-1', 'evt-1');
@@ -177,7 +196,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
     });
 
     it('a re-delivered paid event produces NO second job (D7 — deterministic-key short-circuit)', async () => {
-      const connId = await seedInvoicingConnection(harness, 'auto-on-paid');
+      const connId = await seedRoutedInvoicingConnection('auto-on-paid');
       const order = makeOrder({ id: 'order-paid-dupe', paymentStatus: 'paid' });
 
       // First delivery enqueues.
@@ -192,7 +211,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
     });
 
     it('a non-paid order on an auto-on-paid connection enqueues nothing', async () => {
-      await seedInvoicingConnection(harness, 'auto-on-paid');
+      await seedRoutedInvoicingConnection('auto-on-paid');
       await trigger.onOrderTransition(
         makeOrder({ id: 'order-awaiting', paymentStatus: 'awaiting' }),
         'src-conn-1',
@@ -203,7 +222,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
 
   describe('auto-on-shipped', () => {
     it('a shipped order transition enqueues exactly one invoicing.issue job', async () => {
-      const connId = await seedInvoicingConnection(harness, 'auto-on-shipped');
+      const connId = await seedRoutedInvoicingConnection('auto-on-shipped');
       await trigger.onOrderTransition(
         makeOrder({ id: 'order-shipped', status: 'shipped' }),
         'src-conn-1',
@@ -215,7 +234,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
     });
 
     it('a non-shipped order on an auto-on-shipped connection enqueues nothing', async () => {
-      await seedInvoicingConnection(harness, 'auto-on-shipped');
+      await seedRoutedInvoicingConnection('auto-on-shipped');
       await trigger.onOrderTransition(
         makeOrder({ id: 'order-proc', status: 'processing', paymentStatus: 'paid' }),
         'src-conn-1',
@@ -226,7 +245,7 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
 
   describe('manual', () => {
     it('a manual connection produces ZERO invoicing.issue jobs even for a paid+shipped order', async () => {
-      await seedInvoicingConnection(harness, 'manual');
+      await seedRoutedInvoicingConnection('manual');
       await trigger.onOrderTransition(
         makeOrder({ id: 'order-manual', status: 'shipped', paymentStatus: 'paid' }),
         'src-conn-1',
@@ -235,15 +254,12 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
     });
   });
 
-  // #2047: one sale is one invoice, so several eligible Invoicing connections no
-  // longer fan out — exactly one primary auto-issues, and an unresolved primary
-  // issues NOTHING (an uninvoiced order is fixable by hand; two documents for
-  // one sale need a correction of a document that should never have existed).
-  describe('primary-connection lock (#2047)', () => {
-    it('the primary connection is the only one that enqueues, even when siblings would also qualify', async () => {
-      const autoPaid = await seedInvoicingConnection(harness, 'auto-on-paid', { isPrimary: true });
-      // A second connection whose trigger model ALSO matches a paid order —
-      // pre-#2047 this fanned out into two real fiscal documents.
+  // #2047: one sale is one invoice, so several eligible Invoicing connections
+  // never fan out. #4488: which one issues is the rule engine's alone - the
+  // `isPrimary` fallback is retired, so without a rule or default nothing issues.
+  describe('one connection per order (#2047, #4488)', () => {
+    it('only the connection the Rest of world default names enqueues, even when siblings would qualify', async () => {
+      const routed = await seedRoutedInvoicingConnection('auto-on-paid');
       await seedInvoicingConnection(harness, 'auto-on-paid');
       await seedInvoicingConnection(harness, 'manual');
 
@@ -254,12 +270,12 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
 
       const jobs = await invoicingJobs(harness);
       expect(jobs).toHaveLength(1);
-      expect(jobs[0].connectionId).toBe(autoPaid);
-      expect(jobs[0].idempotencyKey).toBe(`invoice:${autoPaid}:order-mixed`);
+      expect(jobs[0].connectionId).toBe(routed);
+      expect(jobs[0].idempotencyKey).toBe(`invoice:${routed}:order-mixed`);
     });
 
-    it('several eligible connections with no primary enqueue NOTHING', async () => {
-      await seedInvoicingConnection(harness, 'auto-on-paid');
+    it('with no rule or default nothing enqueues, even with a connection marked primary', async () => {
+      await seedInvoicingConnection(harness, 'auto-on-paid', { isPrimary: true });
       await seedInvoicingConnection(harness, 'auto-on-shipped');
 
       await trigger.onOrderTransition(
@@ -270,12 +286,12 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
       expect(await invoicingJobs(harness)).toHaveLength(0);
     });
 
-    it('a primary set on a manual connection turns auto-issue off for the whole install', async () => {
-      await seedInvoicingConnection(harness, 'manual', { isPrimary: true });
+    it('a default on a manual connection issues nothing', async () => {
+      await seedRoutedInvoicingConnection('manual');
       await seedInvoicingConnection(harness, 'auto-on-paid');
 
       await trigger.onOrderTransition(
-        makeOrder({ id: 'order-manual-primary', status: 'processing', paymentStatus: 'paid' }),
+        makeOrder({ id: 'order-manual-default', status: 'processing', paymentStatus: 'paid' }),
         'src-conn-1',
       );
 
@@ -283,8 +299,8 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
     });
   });
 
-  // #2173: `AutoIssueTriggerService` now consults the country-agnostic rule
-  // engine (#2170) BEFORE the single-primary resolver, against the REAL
+  // #2173: `AutoIssueTriggerService` consults the country-agnostic rule engine
+  // (#2170) - since #4488 the only router - against the REAL
   // Postgres-backed `SalesDocumentRulesService` (not a mock) — complementing
   // the mocked-rule-engine unit tests in `auto-issue-trigger.service.spec.ts`.
   // `sales_document_rules` / `sales_document_country_defaults` cascade-delete
@@ -312,33 +328,14 @@ describe('Invoicing Auto-Issue Integration (OL #1120)', () => {
       expect(jobs[0].idempotencyKey).toBe(`invoice:${connId}:order-de-country-default`);
     });
 
-    it('an order whose country has NO rule-engine configuration at all falls back to the exact pre-#2170 single-primary behavior', async () => {
-      // No `sales_document_rules` / `sales_document_country_defaults` row
-      // exists for 'PL' at all (only the unrelated seeded
-      // `pl-simplified-invoice-2026` threshold row, which no rule references
-      // here) — this IS what "an untouched install" means.
-      const connId = await seedInvoicingConnection(harness, 'auto-on-paid');
+    it('an order whose country has NO configuration and no Rest of world default is held (#4488)', async () => {
+      // The single lone connection used to win through the retired fallback.
+      await seedInvoicingConnection(harness, 'auto-on-paid', { isPrimary: true });
       const order = makeOrderWithDelivery('PL', {
-        id: 'order-pl-legacy-fallback',
+        id: 'order-pl-held',
         paymentStatus: 'paid',
       });
 
-      await trigger.onOrderTransition(order, 'src-conn-1', 'evt-1');
-
-      const jobs = await invoicingJobs(harness);
-      expect(jobs).toHaveLength(1);
-      expect(jobs[0].connectionId).toBe(connId);
-      expect(jobs[0].idempotencyKey).toBe(`invoice:${connId}:order-pl-legacy-fallback`);
-    });
-
-    it('several eligible operator-configured connections with no primary still enqueue NOTHING when the rule engine has no configuration for the order country (#2047 regression)', async () => {
-      await seedInvoicingConnection(harness, 'auto-on-paid');
-      await seedInvoicingConnection(harness, 'auto-on-paid');
-
-      const order = makeOrderWithDelivery('PL', {
-        id: 'order-pl-ambiguous-fallback',
-        paymentStatus: 'paid',
-      });
       await trigger.onOrderTransition(order, 'src-conn-1', 'evt-1');
 
       expect(await invoicingJobs(harness)).toHaveLength(0);

@@ -7,3 +7,4 @@
  */
 export type { CustomerProjection, CustomerProjectionDetail, CustomerAddress } from './api/customers.types';
 export { useCustomerQuery } from './hooks/use-customer-query';
+export { useCustomersCountQuery } from './hooks/use-customers-count-query';

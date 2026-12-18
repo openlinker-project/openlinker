@@ -30,6 +30,10 @@ describe('deriveAllegroPaymentMethod', () => {
     expect(deriveAllegroPaymentMethod({ type })).toBe('unknown');
   });
 
+  it('should report unknown when no payment was chosen yet (#4454)', () => {
+    expect(deriveAllegroPaymentMethod(null)).toBe('unknown');
+  });
+
   it.each([
     [{ type: 'CASH_ON_DELIVERY', finishedAt: '2026-01-01T00:00:00Z' }],
     [{ type: 'CASH_ON_DELIVERY' }],
@@ -37,6 +41,7 @@ describe('deriveAllegroPaymentMethod', () => {
     [{ type: 'ONLINE' }],
     [{ type: 'WIRE_TRANSFER' }],
     [{ type: 'SPLIT_PAYMENT', finishedAt: '2026-01-01T00:00:00Z' }],
+    [null],
   ])('should agree with the derived payment status for %j', (payment) => {
     expect(
       checkPaymentFactsConsistency({

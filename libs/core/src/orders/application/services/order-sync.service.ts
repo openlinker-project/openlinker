@@ -40,21 +40,38 @@ import type {
 import type { OrderProcessorManagerPort } from '../../domain/ports/order-processor-manager.port';
 import { lowersStockOnOrderCreate } from '../../domain/ports/capabilities/order-create-stock-effect.capability';
 import { isOrderContactRefresher } from '../../domain/ports/capabilities/order-contact-refresher.capability';
+import { isOrderDeliveryUpdater } from '../../domain/ports/capabilities/order-delivery-updater.capability';
+import {
+  computeDeliveryFingerprint,
+  type OrderDeliveryUpdateReport,
+} from '../../domain/types/order-delivery-update.types';
+import type { OrderSyncStatus } from '../../domain/types/order-sync.types';
 import type { OrderCreate, OrderRef } from '../../domain/types/order-processor.types';
-import { OrderStatusValues } from '../../domain/types/order.types';
+import { OrderStatusValues, type OrderItem } from '../../domain/types/order.types';
 import { IIntegrationsService } from '@openlinker/core/integrations';
 import { INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { IMappingConfigService, MAPPING_CONFIG_SERVICE_TOKEN } from '@openlinker/core/mappings';
-import { SyncLockPort, SYNC_LOCK_TOKEN } from '@openlinker/core/sync';
+import {
+  SyncLockPort,
+  SYNC_LOCK_TOKEN,
+  RETRY_CLASSIFIER_REGISTRY_TOKEN,
+  type IRetryClassifierRegistry,
+} from '@openlinker/core/sync';
 import {
   IIdentifierMappingService,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   CORE_ENTITY_TYPE,
   DuplicateIdentifierMappingError,
   MappingAlreadyExistsError,
+  isUnmatchedProductId,
 } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 import { NoOrderDestinationsAvailableException } from '../../domain/exceptions/no-order-destinations-available.exception';
+import {
+  PRODUCT_COVERAGE_ENTITY_TYPES,
+  VARIANT_COVERAGE_ENTITY_TYPES,
+  isOrderOutsideDestinationCatalogue,
+} from '../../domain/types/destination-catalogue-coverage.types';
 import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { deriveDestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import { OrderCreateContendedException } from '../../domain/exceptions/order-create-contended.exception';
@@ -80,6 +97,13 @@ interface DestinationCreateOutcome {
 interface SettledDestination extends DestinationCreateOutcome {
   readonly connectionId: string;
   readonly lowersStock: boolean;
+  readonly delivery: DeliveryRelayOutcome;
+}
+
+/** What the delivery relay leaves for ingestion to store beside the sync status (#4195). */
+interface DeliveryRelayOutcome {
+  readonly fingerprint: string;
+  readonly report?: OrderDeliveryUpdateReport;
 }
 
 @Injectable()
@@ -102,11 +126,19 @@ export class OrderSyncService implements IOrderSyncService {
     @Inject(POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN)
     private readonly postSaleInventoryRefresh: IPostSaleInventoryRefreshService,
     @Inject(MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN)
-    private readonly masterAbsorbedReservations: IMasterAbsorbedReservationService
+    private readonly masterAbsorbedReservations: IMasterAbsorbedReservationService,
+    @Inject(RETRY_CLASSIFIER_REGISTRY_TOKEN)
+    private readonly retryClassifierRegistry: IRetryClassifierRegistry
   ) {}
 
   async syncOrder(request: OrderSyncRequest): Promise<OrderSyncResult[]> {
     const { order, sourceConnectionId, sourceEventId } = request;
+    // #3607: stock sites read the physical products; the mirror keeps `order.items`.
+    // #4280: an unmatched line (catalogue-less mode) has no catalogue product, so
+    // its synthetic id must not reach the stock sites below.
+    const physicalProductIds =
+      request.physicalProductIds ??
+      order.items.map((item) => item.productId).filter((id) => !isUnmatchedProductId(id));
 
     this.logger.log(
       `Syncing order ${order.id} from source connection ${sourceConnectionId}${sourceEventId ? ` (event: ${sourceEventId})` : ''}`
@@ -133,12 +165,21 @@ export class OrderSyncService implements IOrderSyncService {
     // clears the reason there. Without that, a stale routing reason would stand
     // beside a fresh `fulfillmentBlockReason` and assert "the router sent this
     // nowhere" about an order that is in fact held.
+    // #3959 - an unfiltered fan-out that reached nothing is either "nothing to
+    // mirror" (no other order destination exists at all) or "a destination is
+    // switched off". Only that case pays for the extra read.
+    const configuredDestinationCount =
+      destinations.length === 0 && requestedDestinations === undefined
+        ? await this.countConfiguredDestinations(sourceConnectionId)
+        : undefined;
+
     await this.persistDestinationRoutingBlock(
       order.id,
       deriveDestinationRoutingBlock({
         requestedDestinationIds: requestedDestinations,
         resolvedCount: destinations.length,
         unresolvedRequestedIds,
+        configuredDestinationCount,
       })
     );
 
@@ -146,14 +187,15 @@ export class OrderSyncService implements IOrderSyncService {
     // of them is a non-event. `listCapabilityAdapters` is active-only, so they
     // must be told apart here:
     //
-    //   (a) nothing configured / everything inactive  -> throw, as today
-    //   (b) the router deliberately named NOBODY      -> warn, return []
-    //   (c) the router named ids none of which are
-    //       currently eligible                        -> throw, naming them
+    //   (a1) no other destination exists at all       -> return [] (#3959)
+    //   (a2) destinations exist, none is active       -> throw, retryable
+    //   (b)  the router deliberately named NOBODY     -> warn, return []
+    //   (c)  the router named ids none of which are
+    //        currently eligible                       -> throw, naming them
     //
-    // All three are now ALSO persisted as an operator-visible reason by the
-    // write above — (a) writes `null`, since "nothing configured" is not a
-    // routing narrowing and the resulting failed job is what reports it.
+    // All four are persisted as an operator-visible reason by the write above:
+    // `no-destination-configured`, `no-active-destination`,
+    // `routed-to-no-destination` and `routed-destinations-unavailable`.
     if (destinations.length === 0) {
       if (requestedDestinations !== undefined && requestedDestinations.length === 0) {
         // (b) Ruling 1 — a deliberate empty routing decision is a NON-EVENT and
@@ -186,7 +228,22 @@ export class OrderSyncService implements IOrderSyncService {
         return [];
       }
 
-      // (a) and (c). The exception distinguishes them by whether it carries the
+      // (a1) #3959 - no connection other than the source can create orders, in
+      // any status. A shop on its own has nothing to copy its orders to, and
+      // that is a supported setup, not a failure: throwing here ended
+      // ingestion before the sales-document step, so the order never got its
+      // invoice or receipt, and the job retried ten times against a condition
+      // no retry can change. Same non-event treatment as (b); the order carries
+      // the neutral `no-destination-configured` reason written above.
+      if (configuredDestinationCount === 0) {
+        this.logger.log(
+          `Order ${order.id}: no order destination other than source connection ` +
+            `${sourceConnectionId} exists; nothing to mirror`
+        );
+        return [];
+      }
+
+      // (a2) a destination exists but none is active, and (c). The exception distinguishes them by whether it carries the
       // unresolved ids, and #2704 additionally persists (c) as
       // `'routed-destinations-unavailable'` before this throw.
       //
@@ -270,6 +327,27 @@ export class OrderSyncService implements IOrderSyncService {
       }));
     }
 
+    // #4455 — the catalogue-coverage gate. A destination with no mapping for ANY
+    // of the order's lines cannot create the order: every adapter resolves a
+    // line through a mapping on its own connection and throws without one. So
+    // it is not called, and the result is a neutral `skipped_unmapped` instead
+    // of a `failed` row the operator could never fix. Mixed orders still
+    // dispatch and fail explicitly (see `destination-catalogue-coverage.types`).
+    const { dispatchable, outsideCatalogue } = await this.partitionByCatalogueCoverage(
+      order.id,
+      order.items,
+      destinations,
+      record?.syncStatus ?? []
+    );
+    const skippedUnmapped: OrderSyncResult[] = outsideCatalogue.map((connectionId) => ({
+      destinationConnectionId: connectionId,
+      status: 'skipped_unmapped' as const,
+      unmappedLineCount: order.items.length,
+    }));
+    if (dispatchable.length === 0) {
+      return skippedUnmapped;
+    }
+
     // Resolve status mapping once — identical across all destinations
     const resolvedStatus = await this.mappingConfigService.resolveStatusMapping(
       sourceConnectionId,
@@ -278,6 +356,25 @@ export class OrderSyncService implements IOrderSyncService {
     const orderStatus = resolvedStatus
       ? this.validateOrderStatus(resolvedStatus)
       : this.validateOrderStatus(order.status);
+
+    // This projection is an ALLOWLIST and the one that actually feeds the
+    // destination adapter: a field missing here is invisible to every
+    // destination while being present on the order. Shared by the commercial
+    // lines and the physical (bundle component) lines so the two cannot drift.
+    const mapItem = (item: OrderItem): OrderItem => ({
+        id: item.id,
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+        price: item.price,
+        sku: item.sku,
+        ...(item.name !== undefined ? { name: item.name } : {}),
+        ...(item.taxRate !== undefined ? { taxRate: item.taxRate } : {}),
+        ...(item.taxRateCountry !== undefined ? { taxRateCountry: item.taxRateCountry } : {}),
+        ...(item.unitPriceGross !== undefined ? { unitPriceGross: item.unitPriceGross } : {}),
+        ...(item.gift !== undefined ? { gift: item.gift } : {}),
+        ...(item.packQuantity !== undefined ? { packQuantity: item.packQuantity } : {}),
+    });
 
     const orderCreate: OrderCreate = {
       orderNumber: order.orderNumber,
@@ -293,31 +390,19 @@ export class OrderSyncService implements IOrderSyncService {
       // is invisible to every destination while being perfectly present on the
       // order, which is the hardest of the three to diagnose: the data is
       // visibly there and the adapter still says it is not.
-      items: order.items.map((item) => ({
-        id: item.id,
-        productId: item.productId,
-        variantId: item.variantId,
-        quantity: item.quantity,
-        price: item.price,
-        sku: item.sku,
-        // #3710 - the source-reported display label. Without it WooCommerce
-        // creates every line unnamed and Shoper falls back to the SKU or the
-        // raw internal line id: a wrong product name on a merchant's sales
-        // order, with no error anywhere. Spread conditionally so absence stays
-        // absence and the adapters' own fallbacks still apply.
-        ...(item.name !== undefined ? { name: item.name } : {}),
-        // Destinations that settle tax per line need the rate from ingestion:
-        // WooCommerce to convert a gross-priced line to net, Shoper because it
-        // writes a per-line tax and refuses the order without one. Absence must
-        // stay absence so they refuse rather than guess.
-        ...(item.taxRate !== undefined ? { taxRate: item.taxRate } : {}),
-        ...(item.taxRateCountry !== undefined ? { taxRateCountry: item.taxRateCountry } : {}),
-        // #3365 - the source-reported gross unit price. A destination whose
-        // document is gross-priced reads this when `price` is net; without it
-        // the order is refused for not reporting a figure the source DID
-        // report. Spread conditionally so absence stays absence.
-        ...(item.unitPriceGross !== undefined ? { unitPriceGross: item.unitPriceGross } : {}),
-      })),
+      items: order.items.map(mapItem),
+      // #3607: the components a bundle expanded to, for a destination that
+      // moves stock off its own document. Only present when something expanded.
+      ...(request.physicalItems !== undefined && request.physicalItems.length > 0
+        ? {
+            physicalItems: request.physicalItems.map((item) => ({
+              ...mapItem(item),
+              ...(item.parentLineId !== undefined ? { parentLineId: item.parentLineId } : {}),
+              ...(item.giftSlot === true ? { giftSlot: true } : {}),
+              ...(item.shareGross !== undefined ? { shareGross: item.shareGross } : {}),
+            })),
+          }
+        : {}),
       totals: {
         subtotal: order.totals.subtotal,
         tax: order.totals.tax,
@@ -374,7 +459,7 @@ export class OrderSyncService implements IOrderSyncService {
     // serialized per (order, destination) by a lock so converging triggers
     // (webhook + poll, or a job retry) on multiple workers can't double-create.
     const settled = await Promise.allSettled(
-      destinations.map(({ connectionId, adapter }) =>
+      dispatchable.map(({ connectionId, adapter }) =>
         this.createOrderIdempotently(adapter, connectionId, order.id, orderCreate).then(
           async ({ orderRef, created }): Promise<SettledDestination> => {
             // Outside the create lock (released by now) and only for an order
@@ -388,7 +473,18 @@ export class OrderSyncService implements IOrderSyncService {
                 orderCreate
               );
             }
+            const delivery = created
+              ? { fingerprint: computeDeliveryFingerprint(orderCreate) }
+              : await this.relayDeliveryChange(
+                  adapter,
+                  connectionId,
+                  order.id,
+                  orderRef,
+                  orderCreate,
+                  record?.syncStatus.find((row) => row.destinationConnectionId === connectionId)
+                );
             return {
+              delivery,
               connectionId,
               orderRef,
               created,
@@ -423,7 +519,7 @@ export class OrderSyncService implements IOrderSyncService {
     // Runs BEFORE the post-sale refresh is enqueued, so that refresh - whose
     // `setInventory` propagates the master's lowered number - can only ever
     // read an ATP where the absorbed hold is already gone.
-    await this.consumeHoldsAbsorbedByDestinations(order, settled);
+    await this.consumeHoldsAbsorbedByDestinations(order, settled, physicalProductIds);
 
     // Best-effort post-sale close of the "it sold, so re-read the master and
     // propagate" loop (#2623). The sweep (`master.inventory.syncAll`) is the
@@ -440,7 +536,7 @@ export class OrderSyncService implements IOrderSyncService {
     if (anyDestinationSucceeded) {
       try {
         await this.postSaleInventoryRefresh.enqueue({
-          productIds: order.items.map((item) => item.productId),
+          productIds: physicalProductIds,
           // Byte-identical to the key this service used when the logic was
           // private here, so an order mid-flight across the deploy does not
           // re-enqueue under a new key.
@@ -453,11 +549,44 @@ export class OrderSyncService implements IOrderSyncService {
       }
     }
 
-    return settled.map((outcome, index): OrderSyncResult => {
-      const destinationConnectionId = destinations[index].connectionId;
+    // #3984: a destination that refused us for a reason its own plugin classifies
+    // as deferrable (429 / 503) is not a failure the operator should have to
+    // click through. Rethrow AFTER the successful siblings have finished their
+    // post-create steps above: the runner then requeues the job penalty-free
+    // with the plugin's delay (bounded by the deferral budget), and the rerun is
+    // safe because create is idempotent per destination via its mapping, so
+    // destinations that already succeeded hit the skip path. Permanent failures
+    // and errors no classifier calls deferrable still settle as `failed` below.
+    //
+    // Opt-in per caller, and bounded: the runner's deferral budget is spent only
+    // by the job that carries it, so a caller that does not pass
+    // `request.deferralBudget` (or whose budget this deferral would overrun) gets
+    // the pre-#3984 behaviour and the destination settles as `failed` with the
+    // operator's Retry action. Rethrowing past the budget would let the job die
+    // with no per-order `failed` row at all.
+    const transient = settled.find(
+      (outcome): outcome is PromiseRejectedResult =>
+        outcome.status === 'rejected' &&
+        this.canDeferDestinationFailure(outcome.reason, request.deferralBudget)
+    );
+    if (transient) {
+      // Persist the permanent failures of this run first: the rethrow skips the
+      // caller's settle step, and a destination that failed for good would
+      // otherwise show no failed row until the budget is spent.
+      await this.settlePermanentFailuresBeforeDeferral(order.id, dispatchable, settled);
+      this.logger.warn(
+        `Order ${order.id} hit a transient destination failure; retrying sync job: ${
+          transient.reason instanceof Error ? transient.reason.message : String(transient.reason)
+        }`
+      );
+      throw transient.reason;
+    }
+
+    const dispatched = settled.map((outcome, index): OrderSyncResult => {
+      const destinationConnectionId = dispatchable[index].connectionId;
 
       if (outcome.status === 'fulfilled') {
-        const { orderRef } = outcome.value;
+        const { orderRef, created, delivery } = outcome.value;
         this.logger.log(
           `Order ${order.id} synced to destination ${destinationConnectionId} (destination order: ${orderRef.orderId}${orderRef.orderNumber ? `, orderNumber: ${orderRef.orderNumber}` : ''})`
         );
@@ -465,6 +594,9 @@ export class OrderSyncService implements IOrderSyncService {
           destinationConnectionId,
           status: 'success',
           orderRef,
+          created,
+          deliveryFingerprint: delivery.fingerprint,
+          ...(delivery.report ? { deliveryUpdate: delivery.report } : {}),
         };
       }
 
@@ -480,6 +612,174 @@ export class OrderSyncService implements IOrderSyncService {
         error: { message },
       };
     });
+    return [...dispatched, ...skippedUnmapped];
+  }
+
+  /**
+   * #4455 — split the destinations into those that know at least one of the
+   * order's lines (dispatched as before) and those that know none (skipped).
+   *
+   * Never skips a destination that already holds this order (a `synced` row or
+   * an order mapping there): that copy exists and the update path must reach
+   * it even if its catalogue mappings were removed since.
+   *
+   * The mapping reads are shared by every destination, because
+   * `getExternalIds` answers for all connections at once. A read failure skips
+   * nothing: the old behaviour (call the adapter, let it decide) is the safe
+   * fallback, and an unreadable mapping must never turn into "not applicable".
+   */
+  private async partitionByCatalogueCoverage<D extends { connectionId: string }>(
+    internalOrderId: string,
+    lines: readonly OrderItem[],
+    destinations: readonly D[],
+    syncStatus: readonly OrderSyncStatus[]
+  ): Promise<{ dispatchable: D[]; outsideCatalogue: string[] }> {
+    let known: Map<string, Set<string>>;
+    try {
+      known = await this.readCatalogueCoverage(lines);
+    } catch (error) {
+      this.logger.warn(
+        `Order ${internalOrderId}: catalogue coverage could not be read, dispatching to every destination: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return { dispatchable: [...destinations], outsideCatalogue: [] };
+    }
+
+    const dispatchable: D[] = [];
+    const outsideCatalogue: string[] = [];
+    for (const destination of destinations) {
+      const outside =
+        isOrderOutsideDestinationCatalogue(lines, known, destination.connectionId) &&
+        !(await this.destinationAlreadyHoldsOrder(
+          internalOrderId,
+          destination.connectionId,
+          syncStatus
+        ));
+      if (outside) {
+        this.logger.log(
+          `Order ${internalOrderId}: destination ${destination.connectionId} has no mapping for any ` +
+            `of the ${lines.length} line(s); not mirroring it there`
+        );
+        outsideCatalogue.push(destination.connectionId);
+      } else {
+        dispatchable.push(destination);
+      }
+    }
+    return { dispatchable, outsideCatalogue };
+  }
+
+  private async destinationAlreadyHoldsOrder(
+    internalOrderId: string,
+    destinationConnectionId: string,
+    syncStatus: readonly OrderSyncStatus[]
+  ): Promise<boolean> {
+    if (
+      syncStatus.some(
+        (row) => row.destinationConnectionId === destinationConnectionId && row.status === 'synced'
+      )
+    ) {
+      return true;
+    }
+    return (await this.findDestinationMapping(internalOrderId, destinationConnectionId)) !== null;
+  }
+
+  /** Connection ids holding a coverage mapping, keyed by the line's product / variant id. */
+  private async readCatalogueCoverage(
+    lines: readonly OrderItem[]
+  ): Promise<Map<string, Set<string>>> {
+    const lookups = new Map<string, readonly string[]>();
+    for (const line of lines) {
+      // A catalogue-less (#4280) line has no catalogue product, so no mapping
+      // can exist for it anywhere; reading would only spend queries.
+      if (!isUnmatchedProductId(line.productId)) {
+        lookups.set(line.productId, PRODUCT_COVERAGE_ENTITY_TYPES);
+      }
+      if (line.variantId) {
+        lookups.set(line.variantId, VARIANT_COVERAGE_ENTITY_TYPES);
+      }
+    }
+    const known = new Map<string, Set<string>>();
+    await Promise.all(
+      [...lookups].map(async ([internalId, entityTypes]) => {
+        const connections = new Set<string>();
+        for (const entityType of entityTypes) {
+          const mappings = await this.identifierMapping.getExternalIds(entityType, internalId);
+          for (const mapping of mappings) connections.add(mapping.connectionId);
+        }
+        known.set(internalId, connections);
+      })
+    );
+    return known;
+  }
+
+  /**
+   * True when a destination plugin's own classifier says this failure is a
+   * deferrable one AND the caller's deferral budget can still grant the wait.
+   * A deterministic cause wins the tie, mirroring the runner, so a failure one
+   * plugin calls permanent is never re-driven for ever.
+   */
+  private canDeferDestinationFailure(
+    cause: unknown,
+    budget: OrderSyncRequest['deferralBudget']
+  ): boolean {
+    if (!budget) {
+      return false;
+    }
+    if (this.retryClassifierRegistry.isNonRetryable(cause)) {
+      return false;
+    }
+    const deferral = this.retryClassifierRegistry.resolveRetryDeferral(cause);
+    if (deferral === null) {
+      return false;
+    }
+    // Same arithmetic as the runner (`<=`), so "we rethrow" and "the runner
+    // grants it" cannot disagree.
+    return budget.spentMs + deferral.delaySeconds * 1000 <= budget.maxMs;
+  }
+
+  /**
+   * Best-effort `failed` rows for destinations that were rejected and are not
+   * themselves deferrable, written before a sibling's deferral rethrows.
+   */
+  private async settlePermanentFailuresBeforeDeferral(
+    orderId: string,
+    destinations: ReadonlyArray<{ connectionId: string }>,
+    settled: ReadonlyArray<PromiseSettledResult<unknown>>
+  ): Promise<void> {
+    await Promise.all(
+      settled.map(async (outcome, index) => {
+        if (
+          outcome.status !== 'rejected' ||
+          outcome.reason instanceof OrderCreateContendedException ||
+          this.isDeferrableByPlugin(outcome.reason)
+        ) {
+          return;
+        }
+        const destinationConnectionId = destinations[index].connectionId;
+        try {
+          await this.orderRecordService.updateSyncStatus(orderId, destinationConnectionId, {
+            destinationConnectionId,
+            status: 'failed',
+            error:
+              outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+          });
+        } catch (error) {
+          this.logger.warn(
+            `Could not record failed sync status for order ${orderId} on destination ${destinationConnectionId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      })
+    );
+  }
+
+  private isDeferrableByPlugin(cause: unknown): boolean {
+    return (
+      !this.retryClassifierRegistry.isNonRetryable(cause) &&
+      this.retryClassifierRegistry.resolveRetryDeferral(cause) !== null
+    );
   }
 
   /**
@@ -510,9 +810,9 @@ export class OrderSyncService implements IOrderSyncService {
    */
   private async consumeHoldsAbsorbedByDestinations(
     order: OrderSyncRequest['order'],
-    settled: ReadonlyArray<PromiseSettledResult<SettledDestination>>
+    settled: ReadonlyArray<PromiseSettledResult<SettledDestination>>,
+    productIds: readonly string[]
   ): Promise<void> {
-    const productIds = order.items.map((item) => item.productId);
     for (const outcome of settled) {
       if (outcome.status !== 'fulfilled') continue;
       const { connectionId, created, lowersStock } = outcome.value;
@@ -570,6 +870,100 @@ export class OrderSyncService implements IOrderSyncService {
           `${destinationConnectionId} (destination order: ${orderRef.orderId}): ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
+    }
+  }
+
+  /**
+   * Carry a changed delivery point or shipping method to a destination that
+   * already holds the order (`OrderDeliveryUpdater`, #4195).
+   *
+   * Idempotent on the VALUE: the digest of what the copy was last given is kept
+   * on its sync status and compared with the order's current one, so the same
+   * change re-ingested by a poll and a webhook is relayed once. Where no digest
+   * was ever stored (a copy created before the relay existed) the current value
+   * is recorded as the baseline and nothing is relayed: what the copy holds is
+   * unknown, and editing every historical order on first sight would touch
+   * orders nobody changed.
+   *
+   * Never throws: the order is already at the destination. A refusal (the copy
+   * is fulfilled, closed or cancelled) and a destination without the
+   * capability are recorded with their reason and their digest, since asking
+   * again cannot change the answer. A failed call keeps the OLD digest so the
+   * next re-ingestion tries again.
+   */
+  private async relayDeliveryChange(
+    adapter: OrderProcessorManagerPort,
+    destinationConnectionId: string,
+    internalOrderId: string,
+    orderRef: OrderRef,
+    orderCreate: OrderCreate,
+    previous: OrderSyncStatus | undefined
+  ): Promise<DeliveryRelayOutcome> {
+    const current = computeDeliveryFingerprint(orderCreate);
+    const stored = previous?.deliveryFingerprint;
+    if (stored === undefined) {
+      return { fingerprint: current, report: previous?.deliveryUpdate };
+    }
+    if (stored === current) {
+      return { fingerprint: current, report: previous?.deliveryUpdate };
+    }
+
+    const at = new Date();
+    if (!isOrderDeliveryUpdater(adapter)) {
+      this.logger.warn(
+        `Delivery point of order ${internalOrderId} changed at the source, but destination ` +
+          `${destinationConnectionId} cannot edit an order after create; its copy keeps the old one`
+      );
+      return {
+        fingerprint: current,
+        report: {
+          outcome: 'unsupported',
+          detail: 'The destination cannot edit an order after it is created',
+          at,
+        },
+      };
+    }
+
+    try {
+      const result = await adapter.updateOrderDelivery({
+        externalOrderId: orderRef.orderId,
+        order: orderCreate,
+      });
+      if (result.outcome === 'refused') {
+        this.logger.warn(
+          `Destination ${destinationConnectionId} refused the new delivery point of order ` +
+            `${internalOrderId} (destination order ${orderRef.orderId}): ${result.reason}` +
+            `${result.detail ? ` - ${result.detail}` : ''}`
+        );
+        return {
+          fingerprint: current,
+          report: {
+            outcome: 'refused',
+            reason: result.reason,
+            ...(result.detail ? { detail: result.detail } : {}),
+            at,
+          },
+        };
+      }
+      this.logger.log(
+        `Delivery point of order ${internalOrderId} ${result.outcome} at destination ` +
+          `${destinationConnectionId} (destination order ${orderRef.orderId})`
+      );
+      return {
+        fingerprint: current,
+        report: {
+          outcome: result.outcome,
+          ...(result.outcome === 'updated' && result.detail ? { detail: result.detail } : {}),
+          at,
+        },
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Could not update the delivery point of order ${internalOrderId} at destination ` +
+          `${destinationConnectionId} (destination order ${orderRef.orderId}): ${message}`
+      );
+      return { fingerprint: stored, report: { outcome: 'failed', detail: message, at } };
     }
   }
 
@@ -768,6 +1162,20 @@ export class OrderSyncService implements IOrderSyncService {
    * Source-echo ids are excluded from the unresolved set, and that exclusion is
    * load-bearing rather than cosmetic — see the body.
    */
+  /**
+   * How many connections other than the source can create orders, in ANY
+   * status except archived (#3959). Lazy, so no adapter is built and no
+   * credentials are resolved just to count.
+   */
+  private async countConfiguredDestinations(sourceConnectionId: string): Promise<number> {
+    const configured = await this.integrationsService.listCapabilityAdapters({
+      capability: 'OrderProcessorManager',
+      includeAllStatuses: true,
+      lazy: true,
+    });
+    return configured.filter(({ connectionId }) => connectionId !== sourceConnectionId).length;
+  }
+
   private async resolveDestinations(
     sourceConnectionId: string,
     destinationConnectionIds?: readonly string[]

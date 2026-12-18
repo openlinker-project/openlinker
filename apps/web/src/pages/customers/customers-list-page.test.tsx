@@ -17,21 +17,21 @@
  * green suite; never shorten them for convenience.
  */
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { CustomersListPage } from './customers-list-page';
-import { shortenId } from '../../shared/ui/entity-label';
+import { findViewItem } from '../../test/views-menu';
+import { shortenId } from '@openlinker/ui';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type {
   CustomerProjection,
   PaginatedCustomers,
 } from '../../features/customers/api/customers.types';
+import { getMessages } from '../../shared/i18n';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const ALLEGRO_CONNECTION_ID = '3f9c1d2e-8a7b-4c5d-9e0f-1a2b3c4d5e6f';
 const NAMED_CUSTOMER_ID = 'ol_customer_74b1e9c03a2d48f6b85c1e70d92f4a36';
@@ -177,7 +177,7 @@ describe('CustomersListPage', () => {
     renderWithProviders(<CustomersListPage />, { apiClient: mockApiClient });
 
     expect(await screen.findByText('Unable to load customers')).toBeInTheDocument();
-    expect(screen.getByText('Network error')).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').status.other)).toBeInTheDocument();
   });
 
   it('should show empty state with a Browse orders CTA when no customers exist', async () => {
@@ -209,6 +209,23 @@ describe('CustomersListPage', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(await screen.findByRole('link', { name: 'Browse orders' })).toBeInTheDocument();
+  });
+
+  it('filters by last source connection from the Filters panel (#4565)', async () => {
+    const user = userEvent.setup();
+    const api = mockApi();
+    renderWithProviders(<CustomersListPage />, { apiClient: api });
+    await screen.findByText('Jane Smith');
+
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(await screen.findByRole('radio', { name: /Allegro Main/ }));
+
+    await waitFor(() => {
+      expect(api.customers.listRows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lastSourceConnectionId: ALLEGRO_CONNECTION_ID }),
+        expect.anything(),
+      );
+    });
   });
 
   describe('#2093 — name-first column set and the shared Connection cell', () => {
@@ -368,19 +385,13 @@ describe('CustomersListPage', () => {
       // `new URL('…', import.meta.url)`: Vite rewrites the latter into an asset
       // URL at transform time, so `fileURLToPath` then throws on a non-file
       // scheme. Same idiom as `src/test/font-preload-manifest.test.ts`.
-      const css = readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'index.css'),
-        'utf8',
-      );
+      const css = readAppStylesheet();
       const rule = /\.copyable-id__value\s*\{[^}]*?max-width:\s*(\d+)ch/s.exec(css);
       expect(rule).not.toBeNull();
       expect(Number(rule?.[1])).toBeGreaterThanOrEqual(NAMED_CUSTOMER_SHORT_ID.length);
     });
 
-    it('renders the source through the shared ConnectionCell — name over a shortened, copyable id', async () => {
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      vi.stubGlobal('navigator', { clipboard: { writeText } });
-
+    it('renders the source as the connection pill, without a copyable id (#4526)', async () => {
       const { container } = renderWithProviders(<CustomersListPage />, {
         apiClient: mockApi({ items: [makeCustomer()], total: 1, limit: 20, offset: 0 }),
       });
@@ -392,19 +403,17 @@ describe('CustomersListPage', () => {
         return found!;
       });
 
-      expect(within(cell).getByRole('link', { name: 'Allegro Main' })).toHaveAttribute(
+      // #4526: the connection pill, as on the products list, and no copyable id.
+      const chip = cell.querySelector('.connection-chip');
+      expect(chip).not.toBeNull();
+      expect(chip).toHaveAttribute('data-channel', 'allegro');
+      expect(within(cell).getAllByRole('link')).toHaveLength(1);
+      expect(within(cell).getByRole('link')).toHaveAttribute(
         'href',
         `/connections/${ALLEGRO_CONNECTION_ID}`,
       );
-      expect(within(cell).getByText('3f9c1d2e…5e6f')).toBeInTheDocument();
-      // Frame 03 specifies Customers as the no-adornment caller: the column
-      // header already says what the connection is.
-      expect(cell.querySelector('.connection-cell__adornment')).toBeNull();
-
-      fireEvent.click(
-        within(cell).getByRole('button', { name: 'Copy connection ID for Allegro Main' }),
-      );
-      expect(writeText).toHaveBeenCalledWith(ALLEGRO_CONNECTION_ID);
+      expect(within(cell).queryByText('3f9c1d2e…5e6f')).toBeNull();
+      expect(within(cell).queryByRole('button', { name: /Copy connection ID/ })).toBeNull();
     });
 
     it('renders an em dash when the customer has no source connection', async () => {
@@ -653,4 +662,37 @@ describe('CustomersListPage', () => {
     });
   });
 
+  describe('saved views (#4241)', () => {
+    it('should open on the built-in All customers view with the sort it implies', async () => {
+      renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });
+
+      expect(await findViewItem(/^All customers/)).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('should drop a column from the table when the Columns panel hides it', async () => {
+      renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });
+
+      const table = await screen.findByRole('table');
+      expect(within(table).getByRole('columnheader', { name: 'Customer ID' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hide field Customer ID/ }));
+
+      await waitFor(() => {
+        expect(within(table).queryByRole('columnheader', { name: 'Customer ID' })).toBeNull();
+      });
+    });
+
+    it('should sort the page by customer name from the header, nameless rows last', async () => {
+      renderWithProviders(<CustomersListPage />, { apiClient: mockApi() });
+
+      await screen.findByText('Jane Smith');
+      fireEvent.click(screen.getByRole('button', { name: /Customer(, | |$)/ }));
+
+      await waitFor(() => {
+        const rows = screen.getAllByRole('row');
+        expect(rows[1]).toHaveTextContent('Jane Smith');
+      });
+    });
+  });
 });

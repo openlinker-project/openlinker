@@ -17,6 +17,7 @@ import {
 } from '../../features/listings';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
+import { allegroMessages, getAllegroMessages } from './messages';
 import { allegroCallbackRoute } from './allegro-callback.route';
 import { allegroSetupRoute } from './allegro-setup.route';
 import { AllegroExtraSection } from './components/allegro-extra-section';
@@ -36,6 +37,7 @@ declare module '../../app/api/api-client' {
 
 export const allegroPlugin: OpenLinkerPlugin = definePlugin({
   id: 'allegro',
+  messages: allegroMessages,
   platformType: 'allegro',
   build: {
     routes: [allegroCallbackRoute, allegroSetupRoute],
@@ -43,14 +45,42 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Allegro',
+    // The number a buyer sees on "Dziękujemy" is the payment id; the adapter
+    // resolves it to the order, so the hint can offer it (#4458).
+    orderReference: {
+      get label(): string {
+        return getAllegroMessages().plugin.orderReference.label;
+      },
+      get example(): string {
+        return getAllegroMessages().plugin.orderReference.example;
+      },
+      get hint(): string {
+        return getAllegroMessages().plugin.orderReference.hint;
+      },
+    },
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getAllegroMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Allegro',
-      description:
-        'Connect an Allegro seller account. Authorization uses OAuth 2.0 — no manual token paste.',
+      // Getters, not values: the card is read at render, so the copy follows
+      // the active language instead of freezing at module load.
+      get description(): string {
+        return getAllegroMessages().plugin.setupCard.description;
+      },
       to: '/connections/new/allegro',
       badge: 'OAuth 2.0',
     },
     requiresExternalAuthRedirect: true,
+    // One click from the connection page; the server reuses the stored app credentials (#4568, #4569).
+    oauthReauth: {
+      callbackPath: '/integrations/allegro/connect/callback',
+      start(api, input) {
+        if (!api.allegro) throw new Error('Allegro API namespace is not registered');
+        return api.allegro.startOAuth(input);
+      },
+    },
     ExtraConfigSection: AllegroExtraSection,
     supportsListingEdit: true,
     // Allegro Delivery resolves the buyer's locker asynchronously — the order

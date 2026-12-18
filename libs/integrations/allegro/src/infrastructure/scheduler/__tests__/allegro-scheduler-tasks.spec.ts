@@ -35,6 +35,16 @@ const makeConnection = (overrides: Partial<{ config: Record<string, unknown> }> 
   );
 
 describe('buildAllegroSchedulerTasks', () => {
+  it.each([
+    ['allegro-offers-sync', 'OfferManager'],
+    ['allegro-offer-status-sync', 'OfferManager'],
+    ['allegro-quantity-ack-reconcile', 'OfferManager'],
+    ['allegro-shipment-status-sync', 'ShippingProviderManager'],
+  ])('should gate %s on %s so a connection with it off gets no jobs (#4460)', (taskId, capability) => {
+    const task = buildAllegroSchedulerTasks(makeConfig()).find((t) => t.taskId === taskId);
+    expect(task?.requiredCapability).toBe(capability);
+  });
+
   describe('enable gates', () => {
     it('should return the five default-ON tasks by default (env-vars unset) — the two returns tasks are opt-in (#2330)', () => {
       const tasks = buildAllegroSchedulerTasks(makeConfig());

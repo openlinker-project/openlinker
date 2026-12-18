@@ -1,4 +1,4 @@
-import { CheckboxCell } from '@openlinker/web';
+import { CheckboxCell } from '@openlinker/ui';
 
 /**
  * CheckboxCell is a bare native `<input type="checkbox">` (brand orange comes

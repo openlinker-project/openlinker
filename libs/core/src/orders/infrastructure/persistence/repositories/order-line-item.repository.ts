@@ -13,6 +13,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { In, Repository } from 'typeorm';
+import { UNMATCHED_PRODUCT_ID_PREFIX } from '@openlinker/core/identifier-mapping';
 import { OrderLineItemOrmEntity } from '../entities/order-line-item.orm-entity';
 import { OrderRecordOrmEntity } from '../entities/order-record.orm-entity';
 import type { OrderLineItemRepositoryPort } from '../../../domain/ports/order-line-item-repository.port';
@@ -94,6 +95,32 @@ export class OrderLineItemRepository implements OrderLineItemRepositoryPort {
     return grouped;
   }
 
+  async getUnitsSoldByVariants(
+    variantIds: readonly string[],
+    range: { from: Date; to: Date; sourceConnectionId?: string }
+  ): Promise<Map<string, number>> {
+    if (variantIds.length === 0) {
+      return new Map();
+    }
+    const qb = this.repository
+      .createQueryBuilder('li')
+      .innerJoin(OrderRecordOrmEntity, 'rec', 'rec."internalOrderId" = li."orderRecordId"')
+      .select('li."variantId"', 'variant_id')
+      .addSelect('SUM(li."quantity")', 'units')
+      .where(`rec."recordStatus" = 'ready'`)
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere('li."variantId" IN (:...variantIds)', { variantIds })
+      .andWhere('li."placedAt" >= :from', { from: range.from })
+      .andWhere('li."placedAt" < :to', { to: range.to });
+    if (range.sourceConnectionId !== undefined) {
+      qb.andWhere('li."sourceConnectionId" = :connectionId', {
+        connectionId: range.sourceConnectionId,
+      });
+    }
+    const rows = await qb.groupBy('li."variantId"').getRawMany<{ variant_id: string; units: string }>();
+    return new Map(rows.map((row) => [row.variant_id, Number(row.units)]));
+  }
+
   /**
    * Units sold per source connection (#1987). Joins back to `order_records`
    * only to apply the `recordStatus = 'ready' AND cancelledAt IS NULL` scope
@@ -122,7 +149,8 @@ export class OrderLineItemRepository implements OrderLineItemRepositoryPort {
         `COALESCE(SUM(li."quantity") FILTER (WHERE ${isUnconverted}), 0)`,
         'unconverted_units'
       )
-      .where(`rec."recordStatus" = 'ready'`)
+      .where('rec."hiddenAt" IS NULL')
+      .andWhere(`rec."recordStatus" = 'ready'`)
       .andWhere('rec."cancelledAt" IS NULL')
       // `totalAmount IS NOT NULL` aligns this read's population with the two
       // order-level scopes (#2668 review, SUGGESTION 11). Both
@@ -690,7 +718,10 @@ export class OrderLineItemRepository implements OrderLineItemRepositoryPort {
     qb: SelectQueryBuilder<OrderLineItemOrmEntity>,
     filters: SalesAnalyticsFilters
   ): void {
-    qb.andWhere(`rec."recordStatus" = 'ready'`)
+    // #4289: orders hidden by buyer-data retention are not analytics (same
+    // predicate as `OrderRecordRepository.applySalesAnalyticsScope`).
+    qb.andWhere('rec."hiddenAt" IS NULL')
+      .andWhere(`rec."recordStatus" = 'ready'`)
       .andWhere('rec."cancelledAt" IS NULL')
       .andWhere('rec."totalAmount" IS NOT NULL')
       .andWhere('li."placedAt" >= :salesFrom', { salesFrom: filters.from })
@@ -1215,6 +1246,12 @@ export class OrderLineItemRepository implements OrderLineItemRepositoryPort {
       .where('li."taxRate" IS NULL')
       .andWhere('li."sourceConnectionId" = :sourceConnectionId', {
         sourceConnectionId: input.sourceConnectionId,
+      })
+      // #4280: a line accepted without a catalogue match has no product whose
+      // catalogue rate this sweep could ever read, so selecting it would retry
+      // the same hopeless lookup on every run. The prefix holds no LIKE wildcard.
+      .andWhere('li."productId" NOT LIKE :unmatchedPrefix', {
+        unmatchedPrefix: `${UNMATCHED_PRODUCT_ID_PREFIX}%`,
       })
       .orderBy('li."id"', 'ASC')
       .take(input.limit);

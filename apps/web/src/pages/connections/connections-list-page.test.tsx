@@ -88,7 +88,7 @@ describe('ConnectionsListPage', () => {
     it('lists archived as a status filter option', () => {
       renderWithProviders(<ConnectionsListPage />);
 
-      expect(screen.getByRole('option', { name: 'archived' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Archived' })).toBeInTheDocument();
     });
 
     it('shows no row actions to a session without connections:write', async () => {
@@ -253,6 +253,29 @@ describe('ConnectionsListPage', () => {
 
       await screen.findByText(sampleConnection.name);
       expect(screen.queryByRole('link', { name: 'New connection' })).not.toBeInTheDocument();
+    });
+  });
+  describe('search and pagination', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      ...sampleConnection,
+      id: `c-${i}`,
+      name: `Shop ${String(i).padStart(2, '0')}`,
+    }));
+
+    it('pages a long list client-side and filters it by search', async () => {
+      const apiClient = createMockApiClient({
+        connections: { list: vi.fn().mockResolvedValue(many) },
+      });
+      renderWithProviders(<ConnectionsListPage />, { apiClient });
+
+      expect((await screen.findAllByText('Shop 00')).length).toBeGreaterThan(0);
+      expect(screen.queryAllByText('Shop 24')).toHaveLength(0);
+
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search connections' }), {
+        target: { value: 'shop 24' },
+      });
+      expect((await screen.findAllByText('Shop 24')).length).toBeGreaterThan(0);
+      expect(screen.queryAllByText('Shop 00')).toHaveLength(0);
     });
   });
 });

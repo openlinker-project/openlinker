@@ -9,8 +9,10 @@
  *
  * @module libs/core/src/sales-documents/domain/types
  */
+import type { SalesDocumentCondition } from './sales-document-condition.types';
 import {
   compareDecimalAmountStrings,
+  computeSalesDocumentConditionsHash,
   isCurrencyCode,
   isDecimalAmountString,
   isSalesDocumentCondition,
@@ -104,5 +106,62 @@ describe('isSalesDocumentCondition', () => {
   it('rejects an unknown field and a mismatched operator', () => {
     expect(isSalesDocumentCondition({ field: 'orderWeight', op: 'lt', amount: '1', currency: 'PLN' })).toBe(false);
     expect(isSalesDocumentCondition({ field: 'buyerHasTaxId', op: 'gte', value: true })).toBe(false);
+  });
+});
+
+describe('isSalesDocumentCondition - #4437 fields', () => {
+  it.each<unknown>([
+    { field: 'sourceConnection', op: 'in', values: ['conn-a'] },
+    { field: 'sourceConnection', op: 'notIn', values: ['conn-a', 'conn-b'] },
+    { field: 'paymentMethod', op: 'in', values: ['online', 'cash_on_delivery'] },
+    { field: 'buyerWantsInvoice', op: 'eq', value: true },
+    { field: 'orderCurrency', op: 'eq', value: 'EUR' },
+  ])('accepts %p', (value) => {
+    expect(isSalesDocumentCondition(value)).toBe(true);
+  });
+
+  it.each<unknown>([
+    { field: 'sourceConnection', op: 'in', values: [] },
+    { field: 'sourceConnection', op: 'eq', values: ['conn-a'] },
+    { field: 'sourceConnection', op: 'in', values: [''] },
+    { field: 'sourceConnection', op: 'in', values: Array.from({ length: 501 }, (_, i) => `c${i}`) },
+    { field: 'paymentMethod', op: 'notIn', values: ['online'] },
+    { field: 'paymentMethod', op: 'in', values: ['unknown'] },
+    { field: 'buyerWantsInvoice', op: 'eq', value: 'yes' },
+    { field: 'orderCurrency', op: 'eq', value: 'eur' },
+  ])('rejects %p', (value) => {
+    expect(isSalesDocumentCondition(value)).toBe(false);
+  });
+});
+
+describe('computeSalesDocumentConditionsHash', () => {
+  // Pinned from the code before #4437. A change here re-keys every persisted
+  // rule: the hash is a column of the duplicate-guard unique index.
+  it.each<[string, SalesDocumentCondition[]]>([
+    ['481a58ae7441df8921c0707a9d4f1df8f3a6ee5e6e548f0b3538a50c55c5e30c', [{ field: 'buyerHasTaxId', op: 'eq', value: true }]],
+    ['2afe8eb47be7d90059af45c89106788b5bc3465198f954ee2c10f4680b77f14b', [{ field: 'buyerHasTaxId', op: 'eq', value: false }]],
+    ['04773a58ee8dc6ffe860c8786837dd3264da125a821325872e940ddcf7bd8289', [{ field: 'orderCountry', op: 'eq', value: 'PL' }]],
+    ['c5885ec4de25d9d56c586f262df6c99aa5745422d7c2d41a1efc270b7443aaa9', [{ field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' }]],
+    [
+      'c1e5ebfbff2390ee356df3bf3855d86f30703ada6ddd6f232612b2da44eeb033',
+      [
+        { field: 'orderTotalGross', op: 'gte', amount: '450.00', currency: 'PLN' },
+        { field: 'buyerHasTaxId', op: 'eq', value: false },
+      ],
+    ],
+  ])('keeps the pre-#4437 hash %s', (hash, conditions) => {
+    expect(computeSalesDocumentConditionsHash(conditions)).toBe(hash);
+  });
+
+  it('hashes a value set independently of its order and repeats', () => {
+    expect(
+      computeSalesDocumentConditionsHash([{ field: 'sourceConnection', op: 'in', values: ['b', 'a', 'b'] }]),
+    ).toBe(computeSalesDocumentConditionsHash([{ field: 'sourceConnection', op: 'in', values: ['a', 'b'] }]));
+  });
+
+  it('tells in and notIn apart', () => {
+    expect(
+      computeSalesDocumentConditionsHash([{ field: 'sourceConnection', op: 'in', values: ['a'] }]),
+    ).not.toBe(computeSalesDocumentConditionsHash([{ field: 'sourceConnection', op: 'notIn', values: ['a'] }]));
   });
 });

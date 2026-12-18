@@ -29,10 +29,20 @@
       "require": "./dist/currency/testing/index.js",
       "default": "./dist/currency/testing/index.js"
     },
+    "./login-page-settings": {
+      "types": "./dist/login-page-settings/index.d.ts",
+      "require": "./dist/login-page-settings/index.js",
+      "default": "./dist/login-page-settings/index.js"
+    },
     "./operational-settings": {
       "types": "./dist/operational-settings/index.d.ts",
       "require": "./dist/operational-settings/index.js",
       "default": "./dist/operational-settings/index.js"
+    },
+    "./saved-views": {
+      "types": "./dist/saved-views/index.d.ts",
+      "require": "./dist/saved-views/index.js",
+      "default": "./dist/saved-views/index.js"
     },
     "./integrations": {
       "types": "./dist/integrations/index.d.ts",
@@ -83,6 +93,11 @@
       "types": "./dist/fulfillment-authority/index.d.ts",
       "require": "./dist/fulfillment-authority/index.js",
       "default": "./dist/fulfillment-authority/index.js"
+    },
+    "./release-center": {
+      "types": "./dist/release-center/index.d.ts",
+      "require": "./dist/release-center/index.js",
+      "default": "./dist/release-center/index.js"
     },
     "./sales-documents": {
       "types": "./dist/sales-documents/index.d.ts",
@@ -273,6 +288,11 @@
       "types": "./dist/catalog-trust/index.d.ts",
       "require": "./dist/catalog-trust/index.js",
       "default": "./dist/catalog-trust/index.js"
+    },
+    "./promotions": {
+      "types": "./dist/promotions/index.d.ts",
+      "require": "./dist/promotions/index.js",
+      "default": "./dist/promotions/index.js"
     },
     "./automation": {
       "types": "./dist/automation/index.d.ts",

@@ -47,6 +47,7 @@ describe('CustomersController', () => {
   beforeEach(async () => {
     const mockRepository: jest.Mocked<CustomerProjectionRepositoryPort> = {
       findById: jest.fn(),
+      findByIds: jest.fn(),
       findByEmailHash: jest.fn(),
       findMany: jest.fn(),
       findManyRows: jest.fn(),
@@ -56,6 +57,8 @@ describe('CustomersController', () => {
       upsertAddress: jest.fn(),
       findDestinationAddressMapping: jest.fn(),
       upsertDestinationAddressMapping: jest.fn(),
+      clearPersonalData: jest.fn(),
+      redactPersonalDataLastSeenBefore: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -132,6 +135,19 @@ describe('CustomersController', () => {
 
       await expect(controller.getCustomer('nonexistent')).rejects.toThrow(NotFoundException);
     });
+
+    it('should send CUSTOMER_NOT_FOUND with the customer id (#3865)', async () => {
+      repository.findById.mockResolvedValue(null);
+
+      const error = (await controller
+        .getCustomer('nonexistent')
+        .catch((e: unknown) => e)) as NotFoundException;
+
+      expect(error.getResponse()).toMatchObject({
+        code: 'CUSTOMER_NOT_FOUND',
+        params: { customerId: 'nonexistent' },
+      });
+    });
   });
 
   describe('the two-stage read (#2944)', () => {
@@ -163,7 +179,11 @@ describe('CustomersController', () => {
     it('counts under the SAME filters the list applies', async () => {
       repository.findManyRows.mockResolvedValue([]);
       repository.countMany.mockResolvedValue(42);
-      const filters = { search: 'ada', lastSourceConnectionId: 'conn-1' };
+      const filters = {
+        search: 'ada',
+        lastSourceConnectionId: 'conn-1',
+        firstOrderFrom: '2026-12-07T00:00:00.000Z',
+      };
 
       await controller.listCustomers({ ...filters, withTotal: false, limit: 20, offset: 0 });
       const counted = await controller.countCustomers({ ...filters });
@@ -174,9 +194,21 @@ describe('CustomersController', () => {
       // A COMPLETE literal (#2957 review round 4, I2): `toEqual` between the
       // two paths is symmetric and cannot see a mapper dropping the same field
       // on both sides. This fails until a new filter is added here too.
-      expect(countFilters).toStrictEqual({ search: 'ada', lastSourceConnectionId: 'conn-1' });
+      expect(countFilters).toStrictEqual({
+        search: 'ada',
+        lastSourceConnectionId: 'conn-1',
+        firstOrderFrom: new Date('2026-12-07T00:00:00.000Z'),
+      });
       expect(counted).toEqual({ total: 42 });
     });
-  });
 
+    it('should leave firstOrderFrom out of the filters when it is absent (#4552)', async () => {
+      repository.countMany.mockResolvedValue(3);
+
+      await controller.countCustomers({ search: 'ada' });
+
+      const [countFilters] = repository.countMany.mock.calls[0];
+      expect(countFilters).not.toHaveProperty('firstOrderFrom');
+    });
+  });
 });

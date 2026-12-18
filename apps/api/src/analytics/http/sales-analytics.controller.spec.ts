@@ -457,4 +457,93 @@ describe('SalesAnalyticsController', () => {
       });
     });
   });
+
+  describe('granularity=hour (#4552)', () => {
+    const hourlyTrend = [
+      { hour: '2026-08-13T09:00:00.000Z', revenue: 100, orderCount: 2 },
+      { hour: '2026-08-13T10:00:00.000Z', revenue: 0, orderCount: 0 },
+    ];
+    const createHourlyOrderRecordService = (): jest.Mocked<
+      Pick<IOrderRecordService, 'getSalesAndChannelAnalytics' | 'getHourlySalesTrend'>
+    > => ({
+      getSalesAndChannelAnalytics: jest.fn().mockResolvedValue(analytics),
+      getHourlySalesTrend: jest.fn().mockResolvedValue(hourlyTrend),
+    });
+
+    it('should attach the hourly trend to the headline for the same filters', async () => {
+      const orderRecordService = createHourlyOrderRecordService();
+      const controller = createController(
+        orderRecordService,
+        createDisplayCurrencyConversionService()
+      );
+
+      const result = await controller.getSalesAnalytics({
+        from: '2026-08-13T00:00:00.000Z',
+        to: '2026-08-14T00:00:00.000Z',
+        granularity: 'hour',
+      });
+
+      expect(orderRecordService.getHourlySalesTrend).toHaveBeenCalledWith({
+        from: new Date('2026-08-13T00:00:00.000Z'),
+        to: new Date('2026-08-14T00:00:00.000Z'),
+        sourceConnectionId: undefined,
+      });
+      expect(result.headline.hourlyTrend).toEqual(hourlyTrend);
+      expect(result.headline.trend).toEqual(analytics.headline.trend);
+    });
+
+    it('should not read or attach the hourly trend when granularity is absent or day', async () => {
+      for (const granularity of [undefined, 'day'] as const) {
+        const orderRecordService = createHourlyOrderRecordService();
+        const controller = createController(
+          orderRecordService,
+          createDisplayCurrencyConversionService()
+        );
+
+        const result = await controller.getSalesAnalytics({
+          from: '2026-08-13T00:00:00.000Z',
+          to: '2026-08-14T00:00:00.000Z',
+          granularity,
+        });
+
+        expect(orderRecordService.getHourlySalesTrend).not.toHaveBeenCalled();
+        // What reaches the wire: an unset optional field is dropped by JSON.
+        expect(JSON.parse(JSON.stringify(result.headline))).not.toHaveProperty('hourlyTrend');
+      }
+    });
+
+    it('should serve an hourly 8-day local range that spans a clock change (8 d + 1 h)', async () => {
+      const orderRecordService = createHourlyOrderRecordService();
+      const controller = createController(
+        orderRecordService,
+        createDisplayCurrencyConversionService()
+      );
+
+      // Europe/Warsaw, Mon 19 Oct 00:00 (+02:00) to Mon 26 Oct 24:00 (+01:00).
+      await controller.getSalesAnalytics({
+        from: '2026-10-18T22:00:00.000Z',
+        to: '2026-10-26T23:00:00.000Z',
+        granularity: 'hour',
+      });
+
+      expect(orderRecordService.getHourlySalesTrend).toHaveBeenCalled();
+    });
+
+    it('should refuse an hourly range longer than 8 days', async () => {
+      const orderRecordService = createHourlyOrderRecordService();
+      const controller = createController(
+        orderRecordService,
+        createDisplayCurrencyConversionService()
+      );
+
+      await expect(
+        controller.getSalesAnalytics({
+          from: '2026-08-01T00:00:00.000Z',
+          to: '2026-08-10T00:00:00.000Z',
+          granularity: 'hour',
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(orderRecordService.getSalesAndChannelAnalytics).not.toHaveBeenCalled();
+    });
+  });
 });

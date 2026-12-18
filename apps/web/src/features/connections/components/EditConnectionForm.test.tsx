@@ -14,6 +14,19 @@ import { EditConnectionForm } from './EditConnectionForm';
 import { ApiError } from '../../../shared/api/api-error';
 import type { PaginatedInventoryLocations } from '../../inventory';
 import type * as ReactRouterDom from 'react-router-dom';
+import { getMessages } from '../../../shared/i18n';
+import type { ReactElement } from 'react';
+import type { OpenLinkerPlugin } from '../../../shared/plugins';
+import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
+
+/** What the PrestaShop plugin pre-fills the callback URL with; Save persists it (#4451). */
+const CALLBACK_DEFAULT = publicApiBaseUrl();
+
+// The form is now read-only without `connections:write`, so these tests must act as an admin
+// (the default noop session holds no permissions) to exercise the editable form.
+const renderAsAdmin: typeof renderWithProviders = (ui, options = {}) =>
+  renderWithProviders(ui, { sessionAdapter: createAuthenticatedSessionAdapter(), ...options });
+
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -92,21 +105,36 @@ describe('EditConnectionForm', () => {
   });
 
   it('renders pre-filled form fields from the connection', () => {
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />);
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
     expect(screen.getByDisplayValue(sampleConnection.name)).toBeInTheDocument();
-    expect(screen.getByDisplayValue(sampleConnection.platformType)).toBeInTheDocument();
+    expect(screen.getByLabelText('Platform')).toHaveTextContent('PrestaShop');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
   });
 
-  it('shows platform type as disabled and credentials behind a rotate button', () => {
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />);
+  it('shows the platform as a read-only value and credentials behind a rotate button', () => {
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
-    const platformInput = screen.getByDisplayValue(sampleConnection.platformType);
-    expect(platformInput).toBeDisabled();
+    // The platform cannot change, so it is a value, not a disabled input (#4451).
+    expect(screen.queryByDisplayValue(sampleConnection.platformType)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Platform').tagName).toBe('OUTPUT');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
     // The internal credential reference must not be exposed in the UI.
     expect(screen.queryByDisplayValue('db:')).not.toBeInTheDocument();
+  });
+
+  it("shows this platform's default adapter as the adapter key placeholder, not PrestaShop's (#4447)", async () => {
+    const list = vi.fn().mockResolvedValue([
+      { adapterKey: 'prestashop.webservice.v1', platformType: 'prestashop', isDefault: true, supportedCapabilities: [] },
+      { adapterKey: 'shoper.restapi.v1', platformType: 'shoper', isDefault: true, supportedCapabilities: [] },
+    ]);
+    renderAsAdmin(<EditConnectionForm connection={{ ...sampleConnection, platformType: 'shoper' }} />, {
+      apiClient: createMockApiClient({ adapters: { list } }),
+    });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Adapter key')).toHaveAttribute('placeholder', 'shoper.restapi.v1')
+    );
   });
 
   it('submits the update with changed values', async () => {
@@ -115,7 +143,7 @@ describe('EditConnectionForm', () => {
       connections: { update: updateFn, getById: vi.fn().mockResolvedValue(sampleConnection) },
     });
 
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
     const nameInput = screen.getByDisplayValue(sampleConnection.name);
     fireEvent.change(nameInput, { target: { value: 'Updated Store' } });
@@ -128,9 +156,102 @@ describe('EditConnectionForm', () => {
     });
   });
 
+  it('says how many changes are unsaved in the save bar (#4451)', () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    renderAsAdmin(<EditConnectionForm connection={stored} />);
+
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue(stored.name), { target: { value: 'Renamed' } });
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+  });
+
+  it('names a pre-filled callback URL that is not stored yet instead of claiming nothing is written (#4451)', () => {
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
+
+    // Not an operator change, so it is not counted, but the bar still says Save writes it.
+    expect(screen.getByText('No changes of yours. Saving also stores the default callback URL.')).toBeInTheDocument();
+    expect(screen.queryByText('No unsaved changes')).not.toBeInTheDocument();
+    // Styled as unsaved too, or the bar looks clean while Save would still write something.
+    expect(
+      screen.getByText('No changes of yours. Saving also stores the default callback URL.').closest('.edit-connection__savebar'),
+    ).toHaveAttribute('data-dirty', 'true');
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+  });
+
+  it('saves the pre-filled callback URL even when the operator never touches the field (#4451)', async () => {
+    const updateFn = vi.fn().mockResolvedValue(sampleConnection);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.openlinkerCallbackBaseUrl).toBe(CALLBACK_DEFAULT);
+  });
+
+  it('keeps a stored callback URL instead of replacing it with the default (#4451)', async () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    const updateFn = vi.fn().mockResolvedValue(stored);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={stored} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(stored.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.openlinkerCallbackBaseUrl).toBe('https://api.shop.example');
+  });
+
+  it('removes the callback URL key from config when the operator clears the field (#4451)', async () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    const updateFn = vi.fn().mockResolvedValue(stored);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={stored} />, { apiClient });
+
+    fireEvent.change(screen.getByLabelText('OL callback URL'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
+  });
+
+  it('seeds Erli under its own key, callbackBaseUrl, and never under the PrestaShop one (#4451)', async () => {
+    const erli: Connection = {
+      ...sampleConnection,
+      platformType: 'erli',
+      adapterKey: 'erli.shopapi.v1',
+      config: {},
+    };
+    const updateFn = vi.fn().mockResolvedValue(erli);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={erli} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(erli.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.callbackBaseUrl).toBe(CALLBACK_DEFAULT);
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
+  });
+
   it('shows validation errors in summary after submit attempt', async () => {
     const connectionWithBadConfig = { ...sampleConnection, config: {}, name: '' };
-    renderWithProviders(<EditConnectionForm connection={connectionWithBadConfig} />);
+    renderAsAdmin(<EditConnectionForm connection={connectionWithBadConfig} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
@@ -146,15 +267,15 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Unable to update connection')).toBeInTheDocument();
-    expect(screen.getByText('Server error', { selector: '.alert__description' })).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').status.other, { selector: '.alert__description' })).toBeInTheDocument();
     // #3765 - the Alert sits at the top of a long form, so the failure is
     // also reported where the operator is looking.
     expect(await findToastTitle('Changes not saved')).toBeInTheDocument();
-    expect(getToastDescription('Server error')).toBeInTheDocument();
+    expect(getToastDescription(getMessages('errors').status.other)).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -167,12 +288,12 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await findToastTitle('Changes not saved')).toBeInTheDocument();
     expect(
-      getToastDescription('Network unreachable'),
+      getToastDescription(getMessages('errors').status.other),
     ).toBeInTheDocument();
     expect(updateFn).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -188,7 +309,7 @@ describe('EditConnectionForm', () => {
       connections: { update: updateFn, getById: vi.fn().mockResolvedValue(connectionWithRateLimit) },
     });
 
-    renderWithProviders(<EditConnectionForm connection={connectionWithRateLimit} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={connectionWithRateLimit} />, { apiClient });
     fireEvent.change(screen.getByLabelText('Max concurrent requests'), { target: { value: '65' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
@@ -212,11 +333,63 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await findToastTitle('Connection updated')).toBeInTheDocument();
     expect(mockNavigate).toHaveBeenCalledWith(`/connections/${sampleConnection.id}`);
+  });
+
+  it('warns under the storefront field and stays on the form when the module does not answer at the new storefront URL', async () => {
+    const testFn = vi.fn().mockResolvedValue({
+      success: false,
+      status: 404,
+      outcome: 'module-unreachable',
+      message: 'module not reachable',
+      latencyMs: 12,
+    });
+    const updateFn = vi.fn().mockResolvedValue(sampleConnection);
+    const apiClient = createMockApiClient({
+      connections: {
+        update: updateFn,
+        getById: vi.fn().mockResolvedValue(sampleConnection),
+        test: testFn,
+      },
+    });
+
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+      target: { value: 'https://old-tunnel.example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByTestId('storefront-module-warning')).toHaveTextContent(
+      'The OpenLinker module does not answer at https://old-tunnel.example. Orders will not reach the shop.',
+    );
+    // Warn, never block: the save went through.
+    expect(updateFn).toHaveBeenCalled();
+    expect(testFn).toHaveBeenCalledWith(sampleConnection.id);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not re-test the connection when the storefront URL did not change', async () => {
+    const testFn = vi.fn();
+    const apiClient = createMockApiClient({
+      connections: {
+        update: vi.fn().mockResolvedValue(sampleConnection),
+        getById: vi.fn().mockResolvedValue(sampleConnection),
+        test: testFn,
+      },
+    });
+
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(`/connections/${sampleConnection.id}`),
+    );
+    expect(testFn).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('storefront-module-warning')).not.toBeInTheDocument();
   });
 
   it('shows the stockLocationOverride API error only as a field-level error, not also as the generic banner (#3207 review)', async () => {
@@ -270,7 +443,7 @@ describe('EditConnectionForm', () => {
       inventory: { listLocations: vi.fn().mockResolvedValue(locations) },
     });
 
-    renderWithProviders(<EditConnectionForm connection={connectionWithOverride} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={connectionWithOverride} />, { apiClient });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     // The field-level error renders under the Location select (and, since
@@ -279,7 +452,7 @@ describe('EditConnectionForm', () => {
     // bug this test guards against). Exactly two, not `> 0` (#3207
     // review) — the count is deterministic here, and a fixed length also
     // fails loudly if the field and the summary ever stop agreeing.
-    const fieldErrors = await screen.findAllByText(fieldErrorMessage);
+    const fieldErrors = await screen.findAllByText(getMessages('errors').codes.STOCK_LOCATION_OVERRIDE_INVALID);
     expect(fieldErrors).toHaveLength(2);
     // The generic "Unable to update connection" banner must not also render
     // — before the fix, `updateConnection.error` stayed set independently of
@@ -319,7 +492,7 @@ describe('EditConnectionForm', () => {
       inventory: { listLocations },
     });
 
-    renderWithProviders(<EditConnectionForm connection={connectionWithoutInventoryMaster} />, {
+    renderAsAdmin(<EditConnectionForm connection={connectionWithoutInventoryMaster} />, {
       apiClient,
     });
 
@@ -346,7 +519,7 @@ describe('EditConnectionForm', () => {
       inventory: { listLocations },
     });
 
-    renderWithProviders(<EditConnectionForm connection={connectionWithOverride} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={connectionWithOverride} />, { apiClient });
 
     expect(
       screen.queryByLabelText("Assign a location to this connection's stock"),
@@ -383,7 +556,7 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
     // Operator changes something unrelated and saves — never touches the raw
     // JSON block, so `allegroCategoryAccessEnabled` never appears in this
     // form's own state at all.
@@ -421,7 +594,7 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={connectionWithRateLimit} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={connectionWithRateLimit} />, { apiClient });
 
     expect(screen.getByLabelText('Enable rate limiting')).toBeChecked();
     fireEvent.click(screen.getByLabelText('Enable rate limiting'));
@@ -458,7 +631,7 @@ describe('EditConnectionForm', () => {
       },
     });
 
-    renderWithProviders(<EditConnectionForm connection={eparagonyConnection} />, { apiClient });
+    renderAsAdmin(<EditConnectionForm connection={eparagonyConnection} />, { apiClient });
 
     expect(screen.getByRole('radio', { name: 'Print' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('radio', { name: 'Not set' }));
@@ -474,7 +647,7 @@ describe('EditConnectionForm', () => {
 
   describe('structured PrestaShop inputs + raw JSON toggle', () => {
     it('renders Shop URL / Storefront URL / Shop ID inputs for a PrestaShop connection', () => {
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />);
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
       expect(screen.getByLabelText('Shop URL')).toHaveValue('https://example.com');
       expect(screen.getByLabelText('Storefront URL (optional)')).toHaveValue('');
       expect(screen.getByLabelText('Shop ID (optional)')).toHaveValue('');
@@ -497,7 +670,7 @@ describe('EditConnectionForm', () => {
             ),
           },
         });
-        renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+        renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
         // Wait for the carriers query to resolve and the picker to swap
         // out of its loading-state placeholder.
@@ -517,7 +690,7 @@ describe('EditConnectionForm', () => {
           (select as HTMLSelectElement).querySelectorAll('option'),
         ).map((o) => o.textContent ?? '');
         expect(options).toContain('Click and collect');
-        expect(options).toContain('OpenLinker Dynamic — exact Allegro cost');
+        expect(options).toContain('OpenLinker Dynamic - exact Allegro cost');
       });
 
       it('does NOT show the no-fallback warning when OL Dynamic is installed', async () => {
@@ -536,7 +709,7 @@ describe('EditConnectionForm', () => {
             ),
           },
         });
-        renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+        renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
         await screen.findByLabelText('Fallback carrier (optional)');
         // OL Dynamic carrier is in the options, so even though defaultCarrierId
@@ -560,7 +733,7 @@ describe('EditConnectionForm', () => {
             ),
           },
         });
-        renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+        renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
         // Operator-actionable warning. Wait until the carriers query
         // resolves — the warning is suppressed during loading.
@@ -589,7 +762,7 @@ describe('EditConnectionForm', () => {
             ),
           },
         });
-        renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+        renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
         const select = await screen.findByLabelText('Fallback carrier (optional)');
         // Wait for warning to appear after carriers settle.
@@ -614,7 +787,7 @@ describe('EditConnectionForm', () => {
     });
 
     it('keeps the raw JSON textarea hidden by default and reveals it via the toggle', () => {
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />);
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
       expect(screen.queryByLabelText('Config JSON')).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Show raw config JSON' }));
@@ -630,7 +803,7 @@ describe('EditConnectionForm', () => {
       };
       const updateFn = vi.fn().mockResolvedValue(connectionWithStorefront);
       const apiClient = createMockApiClient({ connections: { update: updateFn } });
-      renderWithProviders(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
 
       expect(screen.getByLabelText('Storefront URL (optional)')).toHaveValue('https://example.com');
 
@@ -646,6 +819,7 @@ describe('EditConnectionForm', () => {
             config: {
               baseUrl: 'https://api.example.com',
               storefrontBaseUrl: 'https://new-storefront.example.com',
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
             },
           }),
         );
@@ -659,7 +833,7 @@ describe('EditConnectionForm', () => {
       };
       const updateFn = vi.fn().mockResolvedValue(connectionWithStorefront);
       const apiClient = createMockApiClient({ connections: { update: updateFn } });
-      renderWithProviders(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
 
       fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
         target: { value: '' },
@@ -670,14 +844,72 @@ describe('EditConnectionForm', () => {
         expect(updateFn).toHaveBeenCalled();
       });
       const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
-      expect(payload.config).toEqual({ baseUrl: 'https://api.example.com' });
+      expect(payload.config).toEqual({
+        baseUrl: 'https://api.example.com',
+        openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
+      });
+      expect('storefrontBaseUrl' in payload.config).toBe(false);
+    });
+
+    it('keeps storefrontBaseUrl cleared when the refetched connection still holds it (#4462)', async () => {
+      const connectionWithStorefront: Connection = {
+        ...sampleConnection,
+        config: { baseUrl: 'https://api.example.com', storefrontBaseUrl: 'https://tunnel.example.app' },
+      };
+      const updateFn = vi.fn().mockResolvedValue(connectionWithStorefront);
+      const getByIdFn = vi.fn().mockResolvedValue(connectionWithStorefront);
+      const apiClient = createMockApiClient({ connections: { update: updateFn, getById: getByIdFn } });
+      renderAsAdmin(<EditConnectionForm connection={connectionWithStorefront} />, { apiClient });
+
+      fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+        target: { value: '' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => {
+        expect(updateFn).toHaveBeenCalled();
+      });
+      const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+      expect('storefrontBaseUrl' in payload.config).toBe(false);
+    });
+
+    it('keeps a key a sibling panel saved while this form was being edited (#4462)', async () => {
+      const connectionWithStorefront: Connection = {
+        ...sampleConnection,
+        config: { baseUrl: 'https://api.example.com', storefrontBaseUrl: 'https://tunnel.example.app' },
+      };
+      // A sibling panel saves mid-edit: the query refreshes the prop with a new key.
+      const afterSiblingSave: Connection = {
+        ...connectionWithStorefront,
+        updatedAt: '2026-02-02T00:00:00.000Z',
+        config: { ...connectionWithStorefront.config, siblingSetting: 'on' },
+      };
+      const updateFn = vi.fn().mockResolvedValue(afterSiblingSave);
+      const getByIdFn = vi.fn().mockResolvedValue(afterSiblingSave);
+      const apiClient = createMockApiClient({ connections: { update: updateFn, getById: getByIdFn } });
+      const { rerender } = renderAsAdmin(
+        <EditConnectionForm connection={connectionWithStorefront} />,
+        { apiClient },
+      );
+
+      fireEvent.change(screen.getByLabelText('Storefront URL (optional)'), {
+        target: { value: '' },
+      });
+      rerender(<EditConnectionForm connection={afterSiblingSave} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => {
+        expect(updateFn).toHaveBeenCalled();
+      });
+      const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+      expect(payload.config.siblingSetting).toBe('on');
       expect('storefrontBaseUrl' in payload.config).toBe(false);
     });
 
     it('syncs structured Shop URL edits into the underlying Config JSON payload', async () => {
       const updateFn = vi.fn().mockResolvedValue(sampleConnection);
       const apiClient = createMockApiClient({ connections: { update: updateFn } });
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
 
       fireEvent.change(screen.getByLabelText('Shop URL'), {
         target: { value: 'https://new.example.com' },
@@ -691,7 +923,11 @@ describe('EditConnectionForm', () => {
         expect(updateFn).toHaveBeenCalledWith(
           sampleConnection.id,
           expect.objectContaining({
-            config: { baseUrl: 'https://new.example.com', shopId: '7' },
+            config: {
+              baseUrl: 'https://new.example.com',
+              shopId: '7',
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
+            },
           }),
         );
       });
@@ -704,7 +940,7 @@ describe('EditConnectionForm', () => {
       };
       const updateFn = vi.fn().mockResolvedValue(connectionWithExtras);
       const apiClient = createMockApiClient({ connections: { update: updateFn } });
-      renderWithProviders(<EditConnectionForm connection={connectionWithExtras} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={connectionWithExtras} />, { apiClient });
 
       fireEvent.change(screen.getByLabelText('Shop URL'), {
         target: { value: 'https://rotated.example.com' },
@@ -719,6 +955,7 @@ describe('EditConnectionForm', () => {
               baseUrl: 'https://rotated.example.com',
               customFlag: true,
               nested: { ok: 1 },
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
             },
           }),
         );
@@ -726,7 +963,7 @@ describe('EditConnectionForm', () => {
     });
 
     it('locks the structured inputs and surfaces a warning when raw JSON is invalid', () => {
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />);
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
       fireEvent.click(screen.getByRole('button', { name: 'Show raw config JSON' }));
 
       fireEvent.change(screen.getByLabelText('Config JSON'), {
@@ -743,7 +980,7 @@ describe('EditConnectionForm', () => {
   describe('marketplace branch — Product catalog connection picker', () => {
     it('renders the catalog picker for an Allegro connection and hides it for PrestaShop', async () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop]);
-      const { rerender } = renderWithProviders(
+      const { rerender } = renderAsAdmin(
         <EditConnectionForm connection={allegroConnection} />,
         { apiClient },
       );
@@ -758,7 +995,7 @@ describe('EditConnectionForm', () => {
 
     it('auto-selects the only ProductMaster candidate when config has no stored value', async () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop]);
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -774,7 +1011,7 @@ describe('EditConnectionForm', () => {
         ...allegroConnection,
         config: { environment: 'sandbox', masterCatalogConnectionId: '' },
       };
-      renderWithProviders(<EditConnectionForm connection={optedOut} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={optedOut} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -788,7 +1025,7 @@ describe('EditConnectionForm', () => {
 
     it('does NOT auto-select when 2+ ProductMaster candidates exist', async () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop, secondPrestashop]);
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -808,7 +1045,7 @@ describe('EditConnectionForm', () => {
       // re-fire. This exercises both the run-once ref AND the operator-touched
       // ref, since RHF's `dirtyFields` would clear once value == default.
       const apiClient = apiClientWithCandidates([candidatePrestashop]);
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -833,7 +1070,7 @@ describe('EditConnectionForm', () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop], {
         connections: { update: updateFn, getById: vi.fn().mockResolvedValue(allegroConnection) },
       });
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -866,7 +1103,7 @@ describe('EditConnectionForm', () => {
         ...allegroConnection,
         config: { environment: 'sandbox', masterCatalogConnectionId: staleId },
       };
-      renderWithProviders(<EditConnectionForm connection={stale} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={stale} />, { apiClient });
 
       expect(await screen.findByText('Linked catalog is missing')).toBeInTheDocument();
       const picker = await screen.findByLabelText<HTMLSelectElement>(
@@ -879,7 +1116,7 @@ describe('EditConnectionForm', () => {
 
     it('locks the Select when raw JSON is unparseable', async () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop]);
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -902,7 +1139,7 @@ describe('EditConnectionForm', () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop, secondPrestashop], {
         connections: { update: updateFn, getById: vi.fn().mockResolvedValue(allegroConnection) },
       });
-      renderWithProviders(<EditConnectionForm connection={allegroConnection} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={allegroConnection} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -935,7 +1172,7 @@ describe('EditConnectionForm', () => {
       const apiClient = apiClientWithCandidates([candidatePrestashop, secondPrestashop], {
         connections: { update: updateFn, getById: vi.fn().mockResolvedValue(linked) },
       });
-      renderWithProviders(<EditConnectionForm connection={linked} />, { apiClient });
+      renderAsAdmin(<EditConnectionForm connection={linked} />, { apiClient });
 
       const picker = await screen.findByLabelText<HTMLSelectElement>(
         'Product catalog connection',
@@ -962,6 +1199,47 @@ describe('EditConnectionForm', () => {
     });
   });
 
+  describe('settings contents (#4133)', () => {
+    const stubPlugin = (
+      sectionTitle: string | undefined,
+      Section: () => ReactElement | null,
+    ): OpenLinkerPlugin => ({
+      id: 'stub',
+      platformType: 'prestashop',
+      platform: {
+        displayName: 'Stub',
+        sectionTitle,
+        StructuredConfigSection: Section,
+      } as OpenLinkerPlugin['platform'],
+    });
+
+    it('lists one generic "Platform settings" entry for a plugin without sectionTitle', () => {
+      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, {
+        plugins: [stubPlugin(undefined, () => <p>stub fields</p>)],
+      });
+
+      expect(screen.getByRole('button', { name: 'Platform settings' })).toBeInTheDocument();
+    });
+
+    it('lists the plugin sectionTitle when it declares one', () => {
+      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, {
+        plugins: [stubPlugin('Stub shop', () => <p>stub fields</p>)],
+      });
+
+      expect(screen.getByRole('button', { name: 'Stub shop' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Platform settings' })).not.toBeInTheDocument();
+    });
+
+    it('leaves a slot that renders nothing out of the contents', () => {
+      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, {
+        plugins: [stubPlugin('Stub shop', () => null)],
+      });
+
+      expect(screen.queryByRole('button', { name: 'Stub shop' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'General' })).toBeInTheDocument();
+    });
+  });
+
   describe('demo read-only viewer (#1615)', () => {
     const viewerAdapter = createAuthenticatedSessionAdapter({
       id: 'u2',
@@ -973,7 +1251,7 @@ describe('EditConnectionForm', () => {
 
     it('opens with editable inputs but disables the final submit', async () => {
       mockDemoMode = true;
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, {
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, {
         sessionAdapter: viewerAdapter,
       });
 
@@ -990,7 +1268,7 @@ describe('EditConnectionForm', () => {
       mockDemoMode = true;
       // Default authenticated adapter holds connections:write, so canWrite wins
       // over demo read-only — the affordance stays enabled for a real admin.
-      renderWithProviders(<EditConnectionForm connection={sampleConnection} />, {
+      renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, {
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
 

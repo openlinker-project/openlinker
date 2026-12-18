@@ -20,18 +20,21 @@
 import { Module } from '@nestjs/common';
 import { AutomationModule } from '@openlinker/core/automation';
 import { OrdersModule } from '@openlinker/core/orders';
+import { ReturnsModule } from '@openlinker/core/returns';
 
 import { AutomationDryRunService } from './application/automation-dry-run.service';
+import { AutomationRunReferenceService } from './application/automation-run-reference.service';
 import { AutomationRetryService } from './application/automation-retry.service';
 import { AUTOMATION_RETRY_SERVICE_TOKEN } from './application/automation-retry.tokens';
 import { AUTOMATION_DRY_RUN_SERVICE_TOKEN } from './application/automation-dry-run.tokens';
 import { AutomationsController } from './http/automations.controller';
 
 @Module({
-  imports: [AutomationModule, OrdersModule],
+  imports: [AutomationModule, OrdersModule, ReturnsModule],
   controllers: [AutomationsController],
   providers: [
     AutomationDryRunService,
+    AutomationRunReferenceService,
     { provide: AUTOMATION_DRY_RUN_SERVICE_TOKEN, useExisting: AutomationDryRunService },
     AutomationRetryService,
     { provide: AUTOMATION_RETRY_SERVICE_TOKEN, useExisting: AutomationRetryService },

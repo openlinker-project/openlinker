@@ -1,0 +1,47 @@
+/* fact-list: moved verbatim from the app stylesheet, original order kept. */
+.fact-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.fact-list--bare {
+  border-top: 0;
+}
+.fact-list > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.fact-list dt {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.fact-list dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.fact-list dd.is-muted {
+  color: var(--text-muted);
+}
+.fact-list dd code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.fact-list__row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fact-list__sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}

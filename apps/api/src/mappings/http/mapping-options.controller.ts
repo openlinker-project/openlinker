@@ -38,9 +38,8 @@ import {
   Get,
   Param,
   Query,
+  HttpStatus,
   Inject,
-  NotImplementedException,
-  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -58,8 +57,10 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import {
   isDestinationOptionsReader,
+  isNativeOrderStatusReader,
   isSourceOptionsReader,
   type DestinationOptionsReader,
+  type MappingOption,
   type OrderProcessorManagerPort,
   type OrderSourcePort,
   type SourceOptionsReader,
@@ -67,6 +68,7 @@ import {
 
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { MappingOptionResponseDto } from './dto/mapping-option-response.dto';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { AllegroCategoryResponseDto } from './dto/allegro-category-response.dto';
 import { CategoryPathNodeResponseDto } from './dto/category-path-node-response.dto';
 import { ICategoriesCacheService } from '../../categories/categories-cache.service.interface';
@@ -156,6 +158,20 @@ export class MappingOptionsController {
     @Param('connectionId') connectionId: string
   ): Promise<MappingOptionResponseDto[]> {
     return this.resolveSourceOptions(connectionId, 'listOrderStatuses');
+  }
+
+  @Get('source/native-order-statuses')
+  @ApiOperation({
+    summary: "List the connection's own order statuses by native id (never the paired master's)",
+  })
+  @ApiParam({ name: 'connectionId', type: String })
+  @ApiResponse({ status: 200, type: [MappingOptionResponseDto] })
+  @ApiResponse({ status: 400, description: 'The connection does not have OrderSource enabled' })
+  @ApiResponse({ status: 501, description: 'Adapter does not implement NativeOrderStatusReader' })
+  async getSourceNativeOrderStatuses(
+    @Param('connectionId') connectionId: string
+  ): Promise<MappingOptionResponseDto[]> {
+    return this.readNativeOrderStatuses(await this.connectionPort.get(connectionId));
   }
 
   @Get('source/delivery-methods')
@@ -293,14 +309,20 @@ export class MappingOptionsController {
     connectionId: string,
     method: K
   ): Promise<MappingOptionResponseDto[]> {
-    const partnerConnectionId = await this.resolvePartnerConnectionId(connectionId, 'destination');
+    // ConnectionPort.get throws ConnectionNotFoundException for unknown ids;
+    // that propagates through Nest as a 404 - existing behaviour.
+    const url = await this.connectionPort.get(connectionId);
+    const partnerConnectionId = await this.resolvePartnerConnectionId(url, 'destination');
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderProcessorManagerPort>(
       partnerConnectionId,
       'OrderProcessorManager'
     );
     if (!isDestinationOptionsReader(adapter)) {
-      throw new NotImplementedException(
-        `Adapter for connection ${partnerConnectionId} does not implement DestinationOptionsReader`
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${partnerConnectionId} does not implement DestinationOptionsReader`,
+        { capability: 'DestinationOptionsReader', connectionId: partnerConnectionId }
       );
     }
     return adapter[method]();
@@ -314,14 +336,18 @@ export class MappingOptionsController {
     connectionId: string,
     method: K
   ): Promise<MappingOptionResponseDto[]> {
-    const partnerConnectionId = await this.resolvePartnerConnectionId(connectionId, 'source');
+    const url = await this.connectionPort.get(connectionId);
+    const partnerConnectionId = await this.resolvePartnerConnectionId(url, 'source');
     const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
       partnerConnectionId,
       'OrderSource'
     );
     if (!isSourceOptionsReader(adapter)) {
-      throw new NotImplementedException(
-        `Adapter for connection ${partnerConnectionId} does not implement SourceOptionsReader`
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${partnerConnectionId} does not implement SourceOptionsReader`,
+        { capability: 'SourceOptionsReader', connectionId: partnerConnectionId }
       );
     }
     return adapter[method]();
@@ -340,20 +366,15 @@ export class MappingOptionsController {
    * |---------------------------|-------------|-----------------------------------------------------|
    * | has pairing key (source)  | source      | URL connection (must advertise OrderSource)         |
    * | has pairing key (source)  | destination | the paired master from the pairing key              |
-   * | no pairing key (master)   | source      | the single active OrderSource paired at the URL id  |
+   * | no pairing key (master)   | source      | the single active OrderSource paired at the URL id, |
+   * |                           |             | else the URL connection when it has OrderSource on  |
    * | no pairing key (master)   | destination | URL connection (must advertise OrderProcessorManager) |
    *
    * Throws `BadRequestException` (NOT 501/404) for "no partner configured",
    * "ambiguous partner", and "capability missing" — operator-input issues, not
    * server faults; the FE alert should point at the connection-edit page.
    */
-  private async resolvePartnerConnectionId(
-    urlConnectionId: string,
-    side: ResolvedSide
-  ): Promise<string> {
-    // ConnectionPort.get throws ConnectionNotFoundException for unknown ids;
-    // that propagates through Nest as a 404 — existing behaviour.
-    const url = await this.connectionPort.get(urlConnectionId);
+  private async resolvePartnerConnectionId(url: Connection, side: ResolvedSide): Promise<string> {
     const pairedMasterId = readMasterCatalogConnectionId(url);
 
     if (side === 'source') {
@@ -378,16 +399,27 @@ export class MappingOptionsController {
         }
       }
       if (paired.length === 0) {
-        throw new BadRequestException(
+        // A shop that only sources its own orders (a Shoper connection with no
+        // master, #4465) has no partner to point at: it is its own source.
+        if (url.enabledCapabilities.includes(SOURCE_CAPABILITY)) {
+          return url.id;
+        }
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'MAPPING_SOURCE_NOT_PAIRED',
           `Connection "${url.name}" (${shortId(url.id)}) has no source paired. ` +
-            `Open the marketplace connection's edit page and set its catalog to this connection.`
+            `Open the marketplace connection's edit page and set its catalog to this connection.`,
+          { connectionId: url.id, connectionName: url.name }
         );
       }
       if (paired.length > 1) {
         const ids = paired.map((c) => c.id).join(', ');
-        throw new BadRequestException(
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'MAPPING_SOURCE_PAIRING_AMBIGUOUS',
           `Connection "${url.name}" (${shortId(url.id)}) has multiple paired source connections (${ids}). ` +
-            `Open the mappings page from the source connection you want to configure.`
+            `Open the mappings page from the source connection you want to configure.`,
+          { connectionId: url.id, connectionName: url.name, pairedConnectionIds: ids }
         );
       }
       const [only] = paired;
@@ -401,6 +433,38 @@ export class MappingOptionsController {
     // No pairing key — the URL connection must itself be the destination.
     await this.assertAdvertisesCapability(url, DESTINATION_CAPABILITY);
     return url.id;
+  }
+
+  /**
+   * The URL connection's OWN order statuses, keyed by its platform-native id
+   * (#4465): what a source-side writeback writes (Shoper's
+   * `defaults.dispatchedStatusId`). Deliberately ignores the pairing key: a
+   * paired shop's `destination/order-statuses` answers the MASTER's list, whose
+   * ids often exist in the shop with another meaning.
+   */
+  private async readNativeOrderStatuses(url: Connection): Promise<MappingOption[]> {
+    if (!url.enabledCapabilities.includes(SOURCE_CAPABILITY)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'MAPPING_SIDE_CAPABILITY_UNSUPPORTED',
+        `Connection "${url.name}" (${shortId(url.id)}) does not have ${SOURCE_CAPABILITY} enabled, ` +
+          `so it has no order statuses of its own to list.`,
+        { connectionId: url.id, connectionName: url.name, capability: SOURCE_CAPABILITY }
+      );
+    }
+    const adapter = await this.integrationsService.getCapabilityAdapter<OrderSourcePort>(
+      url.id,
+      SOURCE_CAPABILITY
+    );
+    if (!isNativeOrderStatusReader(adapter)) {
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${url.id} does not implement NativeOrderStatusReader`,
+        { capability: 'NativeOrderStatusReader', connectionId: url.id }
+      );
+    }
+    return adapter.listNativeOrderStatuses();
   }
 
   /**
@@ -431,10 +495,14 @@ export class MappingOptionsController {
   ): Promise<void> {
     const { metadata } = await this.integrationsService.getAdapter(connection.id);
     if (!metadata.supportedCapabilities.includes(capability)) {
-      throw new BadRequestException(
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'MAPPING_SIDE_CAPABILITY_UNSUPPORTED',
         `Connection "${connection.name}" (${shortId(connection.id)}) does not support ${capability}, ` +
-          `so it cannot serve this side of the mappings page.`
+          `so it cannot serve this side of the mappings page.`,
+        { connectionId: connection.id, connectionName: connection.name, capability }
       );
+
     }
   }
 }

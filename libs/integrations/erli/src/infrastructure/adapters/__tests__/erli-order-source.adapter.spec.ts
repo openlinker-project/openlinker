@@ -94,6 +94,40 @@ describe('ErliOrderSourceAdapter', () => {
     adapter = new ErliOrderSourceAdapter(CONNECTION_ID, client);
   });
 
+  describe('headCursor (#4228)', () => {
+    it('should return the highest message id and never mark anything read', async () => {
+      client.get.mockResolvedValue(
+        ok([
+          inboxWire({ id: '00000100', orderId: 'order-a', type: 'orderCreated' }),
+          inboxWire({ id: '00000105', orderId: 'order-b', type: 'orderStatusChanged' }),
+          inboxWire({ id: '00000102', orderId: 'order-c', type: 'orderCreated' }),
+        ]),
+      );
+
+      await expect(adapter.headCursor()).resolves.toBe('00000105');
+      expect(client.get).toHaveBeenCalledWith('/inbox');
+      expect(client.post).not.toHaveBeenCalled();
+    });
+
+    it('should return null for an empty inbox', async () => {
+      client.get.mockResolvedValue(ok([]));
+
+      await expect(adapter.headCursor()).resolves.toBeNull();
+    });
+
+    it('should throw when the inbox body is not an array', async () => {
+      client.get.mockResolvedValue(ok({ nope: true }));
+
+      await expect(adapter.headCursor()).rejects.toThrow('not an array');
+    });
+
+    it('should propagate a read failure', async () => {
+      client.get.mockRejectedValue(new Error('boom'));
+
+      await expect(adapter.headCursor()).rejects.toThrow('boom');
+    });
+  });
+
   describe('listOrderFeed', () => {
     it('should map unread order events (from the top-level array) to OrderFeedItems', async () => {
       client.get.mockResolvedValue(
@@ -847,6 +881,57 @@ describe('ErliOrderSourceAdapter', () => {
       expect(client.post).toHaveBeenCalledWith(
         '/shipping/external',
         [{ vendor: 'inpost', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123' }],
+        { idempotent: true },
+      );
+    });
+
+    it.each([
+      ['ups', 'ups', {}],
+      ['gls', 'gls', {}],
+      ['poczta-polska', 'pocztaPolska', {}],
+      ['dhl', 'dhl', {}],
+      ['orlen', 'orlen', {}],
+      // Erli's swagger requires `status` for these vendors (#4448).
+      ['ambro-express', 'ambroExpress', { status: 'sent' }],
+      ['fedex', 'fedex', { status: 'sent' }],
+    ])(
+      'registers a broker shipment with carrier %s under Erli vendor %s (#4496)',
+      async (carrier, vendor, extra) => {
+        client.patch.mockResolvedValue(ok(undefined, 200));
+        client.post.mockResolvedValue(ok(undefined, 202));
+
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: ORDER_ID,
+          trackingNumber: 'WB-FAKE-123',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+
+        expect(client.post).toHaveBeenCalledWith(
+          '/shipping/external',
+          [{ vendor, orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', ...extra }],
+          { idempotent: true },
+        );
+      },
+    );
+
+    it.each([
+      ['meest', { platformType: 'furgonetka', carrier: 'meest' }],
+      ['a broker with no carrier yet', { platformType: 'furgonetka' }],
+    ])('sends a carrier Erli does not know (%s) as ownTransport with a status (#4448)', async (_label, hint) => {
+      client.patch.mockResolvedValue(ok(undefined, 200));
+      client.post.mockResolvedValue(ok(undefined, 202));
+
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: ORDER_ID,
+        trackingNumber: 'WB-FAKE-123',
+        carrier: hint,
+      });
+
+      expect(client.post).toHaveBeenCalledWith(
+        '/shipping/external',
+        [{ vendor: 'ownTransport', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', status: 'sent' }],
         { idempotent: true },
       );
     });

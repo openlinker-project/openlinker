@@ -33,6 +33,7 @@ export type CodCurrency = (typeof COD_CURRENCY_VALUES)[number];
 export const COD_CURRENCIES_BY_PLATFORM: Record<string, readonly CodCurrency[]> = {
   dpd: ['PLN', 'EUR', 'RON', 'CZK'],
   inpost: ['PLN'],
+  dhl: ['PLN'],
 };
 
 /**

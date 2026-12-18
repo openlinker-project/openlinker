@@ -31,6 +31,7 @@ import { PrestashopIntegrationModule } from '@openlinker/integrations-prestashop
 import { AllegroIntegrationModule } from '@openlinker/integrations-allegro';
 import { AiIntegrationModule } from '@openlinker/integrations-ai';
 import { InpostIntegrationModule } from '@openlinker/integrations-inpost';
+import { DhlIntegrationModule } from '@openlinker/integrations-dhl-parcel';
 import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommerce';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
@@ -40,6 +41,9 @@ import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openl
 import { InfaktIntegrationModule } from '@openlinker/integrations-infakt';
 import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
 import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
+import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
+import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
+import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -49,6 +53,7 @@ export const apiPlugins: PluginEntry[] = [
   AiIntegrationModule.register(),
   InpostIntegrationModule,
   DpdIntegrationModule,
+  DhlIntegrationModule,
   WooCommerceIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,
@@ -73,6 +78,19 @@ export const apiPlugins: PluginEntry[] = [
   // CategoryProvisioner, OrderProcessorManager and OrderSource, plus signed
   // webhooks and one request budget shared by every connection to a shop.
   ShoperIntegrationModule,
+  // #3741: Amazon SP-API - connection, LWA credentials, tester and classifiers,
+  // plus OrderSource, OfferManager, ProductMaster, InventoryMaster, returns
+  // and refunds (catalogue, stock, orders, offers).
+  AmazonIntegrationModule,
+  // #3974: Shopify - connection, token (client credentials, pre-issued token or
+  // OAuth install), tester and classifiers, plus ProductMaster, InventoryMaster,
+  // OrderSource, OrderProcessorManager, ProductPublisher, CategoryProvisioner
+  // and OfferManager, and signed webhooks.
+  ShopifyIntegrationModule,
+  // #4498: Furgonetka.pl shipping broker - OAuth connection with a rotating,
+  // single-use refresh token (refreshed under a lock), tester and classifiers.
+  // The shipping capability joins with its adapter.
+  FurgonetkaIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB). NOT a plugin - it
   // registers no adapter manifest and exposes no capability; it appears here
   // purely as a module-composition seam, exactly as AiIntegrationModule does.

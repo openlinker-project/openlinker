@@ -42,20 +42,48 @@ export const tokens = {
   'space-8': 'var(--space-8)',
 
   // ── Layout heights (#2227) ──────────────────────────────────────
-  // The two pinned strips at the top of the shell.
+  // The pinned top bar.
   'shell-topbar-height': 'var(--shell-topbar-height)',
-  'demo-banner-height': 'var(--demo-banner-height)',
+  'ui-zoom': 'var(--ui-zoom)',
+  'ui-vh': 'var(--ui-vh)',
+  'ui-vw': 'var(--ui-vw)',
+  'ui-dvh': 'var(--ui-dvh)',
+  'layout-max-width': 'var(--layout-max-width)',
 
   // ── Radii ───────────────────────────────────────────────────────
-  'radius-xs': 'var(--radius-xs)',
-  'radius-sm': 'var(--radius-sm)',
-  'radius-md': 'var(--radius-md)',
-  'radius-lg': 'var(--radius-lg)',
-  'radius-xl': 'var(--radius-xl)',
+  'radius-inner': 'var(--radius-inner)',
+  'radius-control': 'var(--radius-control)',
+  'radius-surface': 'var(--radius-surface)',
   'radius-pill': 'var(--radius-pill)',
+  'radius-kbd': 'var(--radius-kbd)',
+  'radius-control-lg': 'var(--radius-control-lg)',
+  'radius-callout': 'var(--radius-callout)',
+  'radius-panel': 'var(--radius-panel)',
+  'radius-dialog': 'var(--radius-dialog)',
+  'radius-2xl': 'var(--radius-2xl)',
+  'radius-stage': 'var(--radius-stage)',
+  // Deprecated aliases kept for plugins built against v0.22.0; write a role above instead.
+  /** @deprecated use `radius-inner` */
+  'radius-xs': 'var(--radius-xs)',
+  /** @deprecated use `radius-control` */
+  'radius-sm': 'var(--radius-sm)',
+  /** @deprecated use `radius-control-lg` */
+  'radius-md': 'var(--radius-md)',
+  /** @deprecated use `radius-surface` */
+  'radius-lg': 'var(--radius-lg)',
+  /** @deprecated use `radius-panel` */
+  'radius-xl': 'var(--radius-xl)',
+
+  // ── Control heights ─────────────────────────────────────────────
+  'control-h-xs': 'var(--control-h-xs)',
+  'control-h-sm': 'var(--control-h-sm)',
+  'control-h': 'var(--control-h)',
+  'control-h-lg': 'var(--control-h-lg)',
 
   // ── Shadows ─────────────────────────────────────────────────────
   'shadow-xs': 'var(--shadow-xs)',
+  'ring-hairline': 'var(--ring-hairline)',
+  'elev-1': 'var(--elev-1)',
   'shadow-sm': 'var(--shadow-sm)',
   'shadow-md': 'var(--shadow-md)',
   'shadow-lg': 'var(--shadow-lg)',
@@ -72,6 +100,7 @@ export const tokens = {
   'ease-out': 'var(--ease-out)',
   'ease-standard': 'var(--ease-standard)',
   'ease-in-out': 'var(--ease-in-out)',
+  'ease-spring': 'var(--ease-spring)',
 
   // ── Tracking (letter-spacing) ───────────────────────────────────
   'tracking-tight': 'var(--tracking-tight)',
@@ -88,6 +117,24 @@ export const tokens = {
   'bg-surface-hover': 'var(--bg-surface-hover)',
   'bg-muted': 'var(--bg-muted)',
   'bg-strong': 'var(--bg-strong)',
+  'bg-selected': 'var(--bg-selected)',
+  'ink': 'var(--ink)',
+  'on-ink': 'var(--on-ink)',
+  'elev-2': 'var(--elev-2)',
+  'elev-3': 'var(--elev-3)',
+  // v8 refinement (#4340): soft ring + shadow layers, warm selection, quiet text.
+  'ring-soft': 'var(--ring-soft)',
+  'shadow-tint-1': 'var(--shadow-tint-1)',
+  'shadow-tint-2': 'var(--shadow-tint-2)',
+  'shadow-tint-3': 'var(--shadow-tint-3)',
+  'elev-soft-1': 'var(--elev-soft-1)',
+  'elev-soft-2': 'var(--elev-soft-2)',
+  'elev-soft-3': 'var(--elev-soft-3)',
+  'bg-hover-soft': 'var(--bg-hover-soft)',
+  'bg-selected-warm': 'var(--bg-selected-warm)',
+  'border-selected-warm': 'var(--border-selected-warm)',
+  'text-quiet': 'var(--text-quiet)',
+  'highlight-top': 'var(--highlight-top)',
   'overlay-scrim': 'var(--overlay-scrim)',
 
   // ── Borders ─────────────────────────────────────────────────────
@@ -180,6 +227,23 @@ export const tokens = {
   'status-disabled-soft': 'var(--status-disabled-soft)',
   'status-disabled-border': 'var(--status-disabled-border)',
   'status-disabled-fg': 'var(--status-disabled-fg)',
+
+  // ── Login stage (#4029) ─────────────────────────────────────────
+  'login-brand-word': 'var(--login-brand-word)',
+  'login-backdrop-opacity': 'var(--login-backdrop-opacity)',
+
+  // ── Sales documents per channel (#4437) ─────────────────────────
+  'sd-prov-eparagony': 'var(--sd-prov-eparagony)',
+  'sd-prov-infakt': 'var(--sd-prov-infakt)',
+  'sd-mark-bg': 'var(--sd-mark-bg)',
+  'sd-mark-fg': 'var(--sd-mark-fg)',
+  'sd-on-color': 'var(--sd-on-color)',
+  'sd-line-img': 'var(--sd-line-img)',
+  'sd-ease': 'var(--sd-ease)',
+  'sd-t2-t0': 'var(--sd-t2-t0)',
+  'sd-t2-t1': 'var(--sd-t2-t1)',
+  'sd-t2-t2': 'var(--sd-t2-t2)',
+  'sd-t2-t3': 'var(--sd-t2-t3)',
 } as const satisfies Record<string, `var(--${string})`>;
 
 /**

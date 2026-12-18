@@ -133,7 +133,7 @@ Skip this section if you're only reading the automated coverage table above.
 
 ## See also
 
-- [Operator tutorial: Pack Bench & Assign Packing Work](../user-guide/10-pack-bench.md)
+- [Operator tutorial: Pack bench](../user-guide/10-pack-bench.md)
 - [ADR-053 — Fulfilment authority vocabulary leaf](../architecture/adrs/053-fulfillment-authority-vocabulary-leaf.md)
 - [ADR-054 — FulfillmentWork as the unit of assignment](../architecture/adrs/054-fulfillment-work-unit-of-assignment.md)
 - [ADR-074 — Fulfillment work pre-assignment](../architecture/adrs/074-fulfillment-work-pre-assignment.md)

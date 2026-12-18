@@ -9,6 +9,7 @@
  *
  * @module domain/types
  */
+import type { OrderDeliveryUpdateReport } from './order-delivery-update.types';
 import type { OrderSyncStatusFilter } from './order-record.types';
 
 /**
@@ -23,7 +24,10 @@ export interface OrderSyncStatus {
   /**
    * Sync status. `'skipped_cancelled'` is terminal — the source cancelled the
    * order before the destination create ran, so provisioning was withheld
-   * (#2284); the reason rides in `error`.
+   * (#2284); the reason rides in `error`. `'skipped_unmapped'` is not
+   * terminal: the destination knew none of the order's lines, so no create was
+   * attempted. The next sync of the order checks again, but nothing starts one
+   * when a product is published; the operator re-runs it with "Check again" (#4455).
    */
   status: OrderSyncStatusFilter;
   /** Timestamp when sync completed (for synced status) */
@@ -34,6 +38,16 @@ export interface OrderSyncStatus {
   externalOrderNumber?: string;
   /** Error message (for failed status) */
   error?: string;
+  /**
+   * Digest of the delivery point and shipping method the destination copy was
+   * last given (#4195). The relay compares it with the order's current digest,
+   * so a change is carried once however often it is re-ingested. Absent on a
+   * copy created before the relay existed: it reads as "unknown", and the
+   * current value is recorded as the baseline instead of being relayed.
+   */
+  deliveryFingerprint?: string;
+  /** What the last delivery relay to this destination did (#4195). */
+  deliveryUpdate?: OrderDeliveryUpdateReport;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { Button, ErrorState } from '@openlinker/web';
+import { Button, ErrorState } from '@openlinker/ui';
 
 export const Default = () => (
   <ErrorState

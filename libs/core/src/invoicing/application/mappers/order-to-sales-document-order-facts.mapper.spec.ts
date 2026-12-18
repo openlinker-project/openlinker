@@ -5,6 +5,8 @@
  */
 import { toSalesDocumentOrderFacts } from './order-to-sales-document-order-facts.mapper';
 import type { Order } from '@openlinker/core/orders';
+import { PaymentMethodValues } from '@openlinker/core/orders';
+import { SalesDocumentPaymentMethodValues } from '@openlinker/core/sales-documents';
 
 function makeOrder(overrides: Partial<Order> = {}): Order {
   return {
@@ -42,7 +44,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts).toEqual({
       country: 'PL',
@@ -50,10 +52,13 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       currency: 'PLN',
       taxTreatment: 'inclusive',
       buyerHasTaxId: undefined,
+      sourceConnectionId: null,
+      // #4488: no placement time, so the record's own creation stands in.
+      placedAt: order.createdAt,
     });
   });
 
-  it('should return null when the order has no shipping address at all (never falls back to billing)', () => {
+  it('should read Rest of world when the order has no shipping address at all (never falls back to billing)', () => {
     const order = makeOrder({
       billingAddress: {
         address1: 'ul. Inna 2',
@@ -63,10 +68,10 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null).country).toBe('*');
   });
 
-  it('should return null when the shipping address country is a blank string', () => {
+  it('should read Rest of world when the shipping address country is a blank string', () => {
     const order = makeOrder({
       shippingAddress: {
         address1: 'ul. Testowa 1',
@@ -76,7 +81,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null).country).toBe('*');
   });
 
   it('should leave buyerHasTaxId undefined when no address asserted a tax id, even for a company buyer (#2599)', () => {
@@ -90,7 +95,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.buyerHasTaxId).toBeUndefined();
   });
@@ -112,7 +117,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.buyerHasTaxId).toBe(true);
+    expect(toSalesDocumentOrderFacts(order, null)?.buyerHasTaxId).toBe(true);
   });
 
   it('should report buyerHasTaxId false only when the source asserted the buyer has none (#2599)', () => {
@@ -126,7 +131,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.buyerHasTaxId).toBe(false);
+    expect(toSalesDocumentOrderFacts(order, null)?.buyerHasTaxId).toBe(false);
   });
 
   it('should carry taxTreatment verbatim, including absent (never re-derived)', () => {
@@ -147,7 +152,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.taxTreatment).toBeUndefined();
     expect(facts?.currency).toBe('EUR');
@@ -175,7 +180,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.taxTreatment).toBe('inclusive');
     expect(facts?.totalGross).toBe(99.99);
@@ -199,7 +204,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.taxTreatment).toBe('exclusive');
+    expect(toSalesDocumentOrderFacts(order, null)?.taxTreatment).toBe('exclusive');
   });
 
   it('should honour totalTaxTreatment even when it disagrees downward from taxTreatment', () => {
@@ -227,6 +232,58 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.taxTreatment).toBe('exclusive');
+    expect(toSalesDocumentOrderFacts(order, null)?.taxTreatment).toBe('exclusive');
+  });
+
+  describe('#4437 facts', () => {
+    const shippingAddress = { address1: 'a', city: 'c', postalCode: 'p', country: 'PL' };
+
+    it('fills source, payment, wants-invoice and placed date when known', () => {
+      const placedAt = new Date('2026-11-30T10:00:00Z');
+      const facts = toSalesDocumentOrderFacts(
+        makeOrder({
+          shippingAddress,
+          paymentMethod: 'cash_on_delivery',
+          buyerWantsInvoice: true,
+          placedAt,
+        }),
+        'conn-allegro',
+      );
+      expect(facts).toMatchObject({
+        sourceConnectionId: 'conn-allegro',
+        paymentMethod: 'cash_on_delivery',
+        buyerWantsInvoice: true,
+        placedAt,
+      });
+    });
+
+    it('leaves every unknown fact absent, never false', () => {
+      const facts = toSalesDocumentOrderFacts(makeOrder({ shippingAddress, paymentMethod: 'unknown' }), 'conn-a');
+      expect(facts).not.toHaveProperty('paymentMethod');
+      expect(facts).not.toHaveProperty('buyerWantsInvoice');
+    });
+
+    it('falls back to the order creation time when the source reported no placement (#4488)', () => {
+      const order = makeOrder({ shippingAddress });
+      expect(toSalesDocumentOrderFacts(order, 'conn-a')?.placedAt).toBe(order.createdAt);
+    });
+
+    it('keeps a positive "does not want an invoice"', () => {
+      expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress, buyerWantsInvoice: false }), null)?.buyerWantsInvoice).toBe(false);
+    });
+
+    it.each([null, '', '   ', '00000000-0000-0000-0000-000000000000'])(
+      'reads source %p as unknown',
+      (source) => {
+        expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress }), source)?.sourceConnectionId).toBeNull();
+      },
+    );
+
+    // The routing vocabulary is declared apart from the orders one; this is what keeps them in step.
+    it('names every payment method the orders context knows, except unknown', () => {
+      expect([...SalesDocumentPaymentMethodValues].sort()).toEqual(
+        PaymentMethodValues.filter((value) => value !== 'unknown').sort(),
+      );
+    });
   });
 });

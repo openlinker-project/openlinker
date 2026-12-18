@@ -120,6 +120,22 @@ export class SalesDocumentMarketRowDto {
 
   @ApiProperty({ type: SalesDocumentMarketOutcomeDto })
   outcome!: SalesDocumentMarketOutcomeDto;
+
+  @ApiProperty({
+    description:
+      'Orders delivered to this country in the discovery window that are still waiting for a sales ' +
+      'document (#4489): no invoice or receipt record yet, not cancelled - the same scope the order ' +
+      'check counts as waiting. 0 for a configured-only market.',
+  })
+  waitingCount!: number;
+
+  @ApiProperty({
+    enum: ['document', 'inherit', 'hold'],
+    description:
+      "The country's last row (#4507): what an order no rule takes gets. `inherit` also stands for a " +
+      'country with no row, which routes the same way.',
+  })
+  lastRowMode!: 'document' | 'inherit' | 'hold';
 }
 
 export class SalesDocumentMarketsResponseDto {

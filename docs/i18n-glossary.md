@@ -22,10 +22,14 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Order line | Pozycja zamówienia | |
 | Listing / offer | Oferta | marketplace listing |
 | Product | Produkt | |
+| Product master | Główny sklep | the connection that owns the product catalogue; use this form everywhere (`oms-onboarding`, `oms-core`, `returns`). `connections.json` capability copy still says "katalog produktów" for the catalogue itself |
 | Variant | Wariant | |
+| Batch | Partia | a bulk offer-creation run; "ponów partię", never "batch" in Polish copy |
 | Customer | Klient | |
 | Buyer | Kupujący | the person who placed the order |
 | Seller | Sprzedawca | |
+| Ship by | Termin wysyłki | the deadline for sending an order; never "Wyślij do", which reads as an address |
+| Clearance | Przyjęcie | a tax authority accepting an invoice (KSeF); "Czeka na przyjęcie" while it waits, never "rozliczenie", which reads as payment |
 | Connection | Połączenie | a configured integration instance |
 | Integration | Integracja | the product type (Allegro, PrestaShop, ...) |
 | Marketplace | Marketplace | kept in English, common in Polish e-commerce |
@@ -37,6 +41,9 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Shipping label | Etykieta nadawcza | |
 | Tracking number | Numer przesyłki | what the buyer is given to follow the parcel; the same identifier as the waybill number, so use "Numer przesyłki" in buyer-facing and status text |
 | Carrier | Przewoźnik | |
+| Delivery method | Metoda dostawy | the buyer's chosen way of delivery on a sales channel |
+| Routing (who ships a delivery method) | Przypisanie przewoźnika | plural "przypisania przewoźników"; never "routing" in Polish copy |
+| Box (at the pack bench) | Karton | what the packer closes; the shipment it becomes is a "paczka" |
 | Parcel locker | Automat paczkowy | "Paczkomat" only for InPost (brand) |
 | Pickup point | Punkt odbioru | |
 | Waybill | List przewozowy | the document; say "List przewozowy" only when the document is meant, otherwise "Numer przesyłki" |
@@ -45,6 +52,8 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Fulfilment task | Zadanie realizacji | |
 | Pack bench | Stanowisko pakowania | |
 | Packer | Pakowacz | |
+| Box | Karton | the physical box a packer fills at the bench |
+| Shelf | Półka | where a packer takes an item from or puts it back |
 | Return | Zwrot | goods coming back |
 | Refund | Zwrot pieniędzy | money going back; never just "zwrot" |
 | Restock | Przyjęcie na stan | |
@@ -64,10 +73,13 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Gross / net | Brutto / netto | |
 | Price change | Zmiana ceny | |
 | Pricing rule | Reguła cenowa | |
+| Attribute rule | Reguła atrybutów | an operator rule that fills a marketplace parameter |
 | Category | Kategoria | |
 | Attribute | Atrybut | |
 | Parameter | Parametr | marketplace category parameter |
 | Mapping | Mapowanie | |
+| Barcode | Kod kreskowy | EAN / GTIN on a product or variant |
+| Catalog product | Produkt z katalogu | a marketplace's own product record a barcode can match, e.g. "produkt z katalogu Allegro" |
 | Sync | Synchronizacja | verb: synchronizuj |
 | Job | Zadanie w tle | background job; never shortened to bare "zadanie", which means the fulfilment task |
 | Webhook | Webhook | |
@@ -76,6 +88,12 @@ Add a row when a new domain term reaches the UI. Change a row only together with
 | Draft | Szkic | |
 | Publish | Opublikuj | |
 | Bulk | Zbiorczo | "Edycja zbiorcza", "Publikacja zbiorcza" |
+| Batch issuing | Wystawianie zbiorcze | sales documents issued together on a schedule |
+| Batch | Partia | one group of documents a run issues, as in "Następna partia" |
+| Run (of a batch) | Uruchomienie | "Uruchom teraz", "Historia uruchomień" |
+| Queue | Kolejka | orders waiting for the next batch |
+| Schedule | Harmonogram | |
+| Reconnect (a connection) | Odnów połączenie | the connection needs its credentials again |
 | Settings | Ustawienia | |
 | Sign in / sign out | Zaloguj się / Wyloguj się | |
 | Language | Język | |

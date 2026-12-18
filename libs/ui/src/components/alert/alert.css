@@ -1,0 +1,100 @@
+/* alert: moved verbatim from the app stylesheet, original order kept. */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  padding: 0.875rem 1rem 0.875rem 1.125rem;
+  background: var(--bg-surface);
+  box-shadow: inset 3px 0 0 var(--border-default);
+}
+.alert--info {
+  border-color: var(--status-info-border);
+  background: var(--status-info-soft);
+  box-shadow: inset 3px 0 0 var(--status-info);
+}
+.alert--success {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  box-shadow: inset 3px 0 0 var(--status-success);
+}
+.alert--warning {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+  box-shadow: inset 3px 0 0 var(--status-warning);
+}
+.alert--conflict {
+  border-color: var(--status-conflict-border);
+  background: var(--status-conflict-soft);
+  box-shadow: inset 3px 0 0 var(--status-conflict);
+}
+.alert--error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+  box-shadow: inset 3px 0 0 var(--status-error);
+}
+.alert__content {
+  display: grid;
+  gap: 0.35rem;
+}
+.alert__title {
+  color: var(--text-primary);
+}
+.alert__description {
+  color: var(--text-secondary);
+}
+.alert__description p {
+  margin: 0;
+}
+.alert__actions {
+  flex-shrink: 0;
+}
+.alert__count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: inherit;
+}
+@media (max-width: 767.98px) {
+.alert {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (max-width: 767.98px) {
+.alert__actions {
+    display: flex;
+  }
+}
+.alert--compact {
+  gap: var(--space-3);
+  padding: 0.8125rem 0.9375rem;
+  border-radius: var(--radius-control);
+  box-shadow: none;
+}
+.alert--compact .alert__content {
+  gap: 0.1875rem;
+}
+.alert--compact .alert__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.alert--compact .alert__description {
+  font-size: 0.8125rem;
+}
+.alert--compact.alert--warning .alert__title {
+  color: var(--status-warning-fg);
+}
+.alert--compact.alert--error .alert__title {
+  color: var(--status-error-fg);
+}
+.alert--compact.alert--info .alert__title {
+  color: var(--status-info-fg);
+}
+@media (max-width: 900px) {
+.alert {
+    flex-direction: column;
+  }
+}

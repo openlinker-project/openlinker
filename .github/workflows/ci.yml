@@ -29,6 +29,8 @@ jobs:
   # intentionally NOT gated, so it always reports. That is where the slot
   # arithmetic comes from: five self-hosted jobs exist, four of them gate away,
   # so a docs-only or draft PR spends 1 self-hosted slot instead of 5.
+  # `docker-migrate-smoke` gates on its own `migrate_image` output instead and
+  # is also `ubuntu-latest`, so it never changes this slot arithmetic.
   #
   # Which checks are *required* is branch-protection state and is not readable
   # from this file. This comment used to claim `Type Check` was the only one;
@@ -63,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      migrate_image: ${{ steps.migrate_filter.outputs.migrate_image }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -75,18 +78,38 @@ jobs:
               - '!docs/**'
               - '!**/*.md'
               - '!docker-compose.yml'
+      # A SEPARATE step on purpose: the step above runs with
+      # `predicate-quantifier: 'every'`, which would AND these paths together
+      # and match nothing. This one uses the default (`some`), so any of the
+      # listed files is enough.
+      - uses: dorny/paths-filter@v3
+        id: migrate_filter
+        with:
+          filters: |
+            migrate_image:
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'apps/api/package.json'
+              - 'apps/api/src/database/**'
+              - 'apps/api/src/plugin-migrations.ts'
+              - '.github/workflows/ci.yml'
 
   lint:
     name: Lint
     timeout-minutes: 30
     # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     needs: changes
     # Skip while draft, and skip when only docs/compose changed. Always run on
     # push (post-merge to main) where there's no PR draft context.
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # check-release-center-catalog.mjs proves each release highlight hash
+          # with `git cat-file`, and the hash may be any commit on main, so a
+          # one-commit clone would report every older hash as missing.
+          fetch-depth: 0
       # actions/checkout@v4 shallow-fetches only the triggering ref, so
       # `refs/remotes/origin/main` is absent on pull_request builds. The
       # migration-ordering invariant (#1013) in check-migration-timestamps.mjs
@@ -106,7 +129,10 @@ jobs:
       - name: Fetch origin/main (baseline for migration-ordering + ADR-number invariants)
         run: |
           if command -v git >/dev/null 2>&1; then
-            git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+            # No --depth: this checkout is already full (fetch-depth: 0 above), and a
+            # depth-1 fetch would re-shallow it at main's tip, hiding the older commits
+            # the release highlight check looks up.
+            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           else
             echo "git not available on this runner — migration-ordering guard will skip (#1020/#662)"
           fi
@@ -129,7 +155,7 @@ jobs:
     name: Type Check
     timeout-minutes: 30
     # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v2
@@ -160,7 +186,7 @@ jobs:
     name: Test
     timeout-minutes: 30
     # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     needs: changes
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
@@ -204,10 +230,10 @@ jobs:
       - name: Run tests
         run: pnpm test:ci
 
-  # apps/web runs on its own runner, in parallel with `test` (#3271).
+  # apps/web and libs/ui run on their own runner, in parallel with `test` (#3271).
   #
-  # It is the only vitest package and the only one with NO workspace
-  # dependencies, and it was the reason the combined job kept going red. Beside
+  # They are the vitest packages, full of React Testing Library suites, and
+  # apps/web was the reason the combined job kept going red. Beside
   # three jest packages under `--workspace-concurrency=4` it was starved to
   # 352-371 s against the 162 s it takes with the box to itself, and RTL tests
   # assert on elapsed behaviour - two consecutive runs failed on two DIFFERENT
@@ -215,13 +241,14 @@ jobs:
   #
   # Splitting costs no extra runner time, it saves it: the two jobs together do
   # less work than the one did, because neither side is starving the other. It
-  # also skips the libs build entirely, since apps/web imports no @openlinker
-  # package (#591), and it needs no mtime normalisation - that fixes jest's
+  # also skips the libs build entirely: apps/web's only workspace dependency
+  # is @openlinker/ui, which it consumes from source (#591), and it needs no
+  # mtime normalisation - that fixes jest's
   # transform cache, and vitest keeps its own in node_modules/.vite.
   test-web:
     name: Test (web)
     timeout-minutes: 30
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     needs: changes
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
@@ -238,6 +265,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run web tests
         run: pnpm test:ci:web
+      # The development-only missing-translation inspector (#4017) must never
+      # reach a production bundle, even with its variable set.
+      - name: Check the translation inspector is not in a build
+        run: pnpm --filter @openlinker/web check:i18n-inspector-build
 
   test-integration:
     name: Integration Tests
@@ -246,7 +277,7 @@ jobs:
     # moves the failure here: 40 (api) + 15 (worker) + ~3 setup = 58.
     timeout-minutes: 65
     # runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     # `needs: changes` only for the cheap path-gate output — NOT an artifact
     # dependency on `test`. This job re-installs deps + rebuilds libs itself;
     # gating on `test` previously serialized the two longest jobs (unit ~6min,
@@ -500,7 +531,7 @@ jobs:
     # run this job at all, silently. A pilot-readiness gate that can be
     # skipped by editing exactly the files it exists to verify is not a gate.
     timeout-minutes: 20
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     # One container name PER RUN, never a shared literal: every self-hosted
     # runner talks to the same Docker daemon, so with a fixed name a second
     # PR's opening `docker rm -f` (or its closing clean-up) removed the first
@@ -607,6 +638,9 @@ jobs:
       - name: Seed a database via the real migration chain
         working-directory: apps/api
         env:
+          # Skip ts-node's whole-project type check (~7 min per step); types are
+          # already checked by the Type Check job, and the SQL still runs as is.
+          TS_NODE_TRANSPILE_ONLY: 'true'
           DB_HOST: ${{ env.PG_GATEWAY_HOST }}
           DB_PORT: ${{ env.PG_HOST_PORT }}
           DB_USERNAME: postgres
@@ -642,6 +676,9 @@ jobs:
       - name: Assert 0 pending migrations against the restored database
         working-directory: apps/api
         env:
+          # Skip ts-node's whole-project type check (~7 min per step); types are
+          # already checked by the Type Check job, and the SQL still runs as is.
+          TS_NODE_TRANSPILE_ONLY: 'true'
           DB_HOST: ${{ env.PG_GATEWAY_HOST }}
           DB_PORT: ${{ env.PG_HOST_PORT }}
           DB_USERNAME: postgres
@@ -695,7 +732,7 @@ jobs:
     name: Build
     timeout-minutes: 30
 #    runs-on: ubuntu-latest
-    runs-on: self-hosted
+    runs-on: integration-tests-runner
     needs: changes
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
@@ -730,3 +767,48 @@ jobs:
         run: docker build --target base -f Dockerfile .
       - name: Build web image
         run: docker build -f apps/web/Dockerfile .
+
+  docker-migrate-smoke:
+    name: Docker Migrate Image Smoke Test
+    # Builds the `migrate` target the deploy workflows ship as
+    # `openlinker-migrate` and runs it against a throwaway Postgres, both
+    # with its own CMD and with the old `pnpm --filter @openlinker/api
+    # migration:run` command server compose files still use (#4600, #4602).
+    # Two image regressions (#4587, #4600) were caught only on staging
+    # because no CI job built this target. The full multi-stage build is
+    # expensive, so it runs on push and only on PRs that touch what the
+    # image or its migration entry depends on.
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.migrate_image == 'true') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build migrate stage
+        run: docker build --target migrate -f Dockerfile . --tag ol-migrate-smoke
+      - name: Start Postgres
+        run: |
+          docker network create ol-migrate-smoke
+          docker run -d --name ol-migrate-pg --network ol-migrate-smoke \
+            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=openlinker postgres:17-alpine
+          for i in $(seq 1 30); do
+            docker exec ol-migrate-pg pg_isready -U postgres -d openlinker && exit 0
+            sleep 2
+          done
+          echo "Postgres did not become ready"; exit 1
+      - name: Run migrations with the image CMD
+        run: |
+          docker run --rm --network ol-migrate-smoke \
+            -e DB_HOST=ol-migrate-pg -e DB_DATABASE=openlinker ol-migrate-smoke
+      - name: Run migrations with the old pnpm command
+        # Already migrated by the step above, so this must exit 0 with
+        # nothing to do. A missing bash / ts-node / source tree fails here.
+        run: |
+          docker run --rm --network ol-migrate-smoke \
+            -e DB_HOST=ol-migrate-pg -e DB_DATABASE=openlinker \
+            --entrypoint pnpm ol-migrate-smoke --filter @openlinker/api migration:run
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f -v ol-migrate-pg >/dev/null 2>&1 || true
+          docker network rm ol-migrate-smoke >/dev/null 2>&1 || true

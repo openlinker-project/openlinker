@@ -2,16 +2,16 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const listingsListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Listings' },
+  crumb: { group: 'catalog', page: 'listings' },
 };
 const listingDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Listing' },
+  crumb: { group: 'catalog', page: 'listing' },
 };
 const bulkWizardCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Bulk listing' },
+  crumb: { group: 'catalog', page: 'bulkListing' },
 };
 const bulkBatchCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Bulk batch' },
+  crumb: { group: 'catalog', page: 'bulkBatch' },
 };
 
 export const listingsRoute: RouteObject = {

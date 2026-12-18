@@ -117,6 +117,8 @@ export function installInpostTestShippingStub(
         providerShipmentId: `stub-${counter}`,
         trackingNumber: null,
         labelPdfRef: `stub:label:${cmd.shipmentId}`,
+        // A carrier that names the service it bought (#4337).
+        serviceCode: 'stub_courier_standard',
       });
     },
     getTracking(_input: { providerShipmentId: string }): Promise<TrackingSnapshot> {

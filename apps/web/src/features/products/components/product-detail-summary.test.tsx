@@ -13,9 +13,16 @@ import { describe, expect, it } from 'vitest';
 import type { ReactElement } from 'react';
 import { ProductDetailFields, ProductDetailLinks } from './product-detail-summary';
 import type { Product } from '../api/products.types';
+import { LocaleProvider } from '../../../shared/i18n';
 
+// TimeDisplay now formats through @openlinker/ui's labels context, which the
+// app's LocaleProvider fills; without it the package falls back to US English.
 function renderWithRouter(ui: ReactElement): ReturnType<typeof render> {
-  return render(<MemoryRouter>{ui}</MemoryRouter>);
+  return render(
+    <LocaleProvider locale="en">
+      <MemoryRouter>{ui}</MemoryRouter>
+    </LocaleProvider>,
+  );
 }
 
 const product: Product = {

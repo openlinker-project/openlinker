@@ -65,6 +65,12 @@ export interface DetectedSalesDocumentMarket {
   readonly country: string;
   /** Orders from that country within the window. Always at least 1 - a zero row cannot exist. */
   readonly orderCount: number;
+  /**
+   * Of those, the ones still waiting for a sales document (#4489): no invoice
+   * or fiscal record, not cancelled, evaluable, not hidden - the order check's
+   * own `waiting` scope.
+   */
+  readonly waitingCount: number;
 }
 
 /**

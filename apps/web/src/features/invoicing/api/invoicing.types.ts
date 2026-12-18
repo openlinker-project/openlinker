@@ -115,6 +115,14 @@ export interface InvoiceRecord {
   status: InvoiceStatus;
   providerInvoiceId: string | null;
   providerInvoiceNumber: string | null;
+  /** Whether the goods left the warehouse in the provider's own books (#3365); null = the provider has no warehouse. */
+  /** Whether the issued document can be printed (the provider renders it, clearance accepted). Order-scoped read only. */
+  printable?: boolean;
+  /** A public link to print from when the provider cannot render the document. Order-scoped read only. */
+  verificationUrl?: string | null;
+  warehouseReleaseOutcome?: 'released' | 'not-released' | 'not-applicable' | null;
+  /** The release document (Subiekt: the WZ); only with `released`. */
+  warehouseReleaseNumber?: string | null;
   regulatoryStatus: RegulatoryStatus;
   clearanceReference: string | null;
   /** Operator-facing clearance diagnostic (e.g. the authority rejection reason);
@@ -211,16 +219,6 @@ export interface IssueInvoiceInput extends IssueInvoiceOptions {
   buyerTaxId?: { scheme: string; value: string };
   /** Warning codes the operator has read and chosen to proceed past. */
   acknowledgeWarnings?: string[];
-}
-
-/**
- * Structured error body shape used to type-narrow `ApiError.details` for the
- * capability-disabled discriminator (plan §2.6). The capability filter emits
- * `{ statusCode, error: <ExceptionName>, message }`.
- */
-export interface CapabilityErrorBody {
-  error?: string;
-  message?: string;
 }
 
 /**

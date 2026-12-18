@@ -11,6 +11,8 @@
 import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
+import { getPrestashopMessages, prestashopMessages } from './messages';
+import { PrestashopShippingNoticeEffect } from './components/prestashop-shipping-notice-effect';
 import { PrestashopConnectionActions } from './components/prestashop-connection-actions';
 import { PrestashopCredentialsPanel } from './components/prestashop-credentials-panel';
 import { PrestashopStructuredSection } from './components/prestashop-structured-section';
@@ -19,18 +21,26 @@ import { prestashopSetupRoute } from './prestashop-setup.route';
 
 export const prestashopPlugin: OpenLinkerPlugin = definePlugin({
   id: 'prestashop',
+  messages: prestashopMessages,
   platformType: 'prestashop',
   build: {
     routes: [prestashopSetupRoute],
   },
   platform: {
     displayName: 'PrestaShop',
+    // The status comes from the order status mapping, so the line links there (#4465).
+    shippingNoticeEffect: PrestashopShippingNoticeEffect,
+    // Getters, not values: the card is read at render, so the copy follows
+    // the active language instead of freezing at module load.
     setupCard: {
       title: 'PrestaShop',
-      description:
-        'Connect a PrestaShop store via the Webservice API. You will need the shop URL and a webservice key.',
+      get description(): string {
+        return getPrestashopMessages().plugin.setupCard.description;
+      },
       to: '/connections/new/prestashop',
-      badge: 'Webservice API',
+      get badge(): string {
+        return getPrestashopMessages().plugin.setupCard.badge;
+      },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
     StructuredConfigSection: PrestashopStructuredSection,

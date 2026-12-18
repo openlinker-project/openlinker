@@ -2,9 +2,10 @@
  * Messages
  *
  * The translation registry (ADR-081). The application core keeps its copy in
- * one JSON file per language - `locales/en.json`, `locales/pl.json` - whose
- * top-level keys are namespaces (`ui`, `format`, `orders` ...). A plugin
- * brings its own namespace in its own folder through `definePluginMessages`.
+ * one JSON file per language AND namespace - `locales/en/<namespace>.json`,
+ * `locales/pl/<namespace>.json` - named after the feature folder (`ui`,
+ * `format`, `orders` ...); `locales/en/index.ts` lists them. A plugin brings
+ * its own namespace in its own folder through `definePluginMessages`.
  *
  * Each namespace has exactly one home, so nothing is looked up across files.
  * The only fallback is within a namespace: the active language first, then
@@ -12,17 +13,18 @@
  * which is complete by construction.
  *
  * The base language ships in the main bundle; every other language is a
- * dynamic import, loaded by `loadMessages` before it is shown.
+ * dynamic import of that namespace's file alone, loaded by `loadMessages`
+ * before it is shown.
  *
  * @module shared/i18n
  */
-import en from '../../locales/en.json';
-import { mergeOverEnglish } from './merge';
+import { en } from '../../locales/en';
+import { mergeOverEnglish, type FallbackTagger } from './merge';
 import { pseudoTree } from './pseudo';
 import { SOURCE_LOCALE, type SupportedLocale } from './i18n.types';
 import type { ResolvedCopy } from './copy.types';
 
-/** The core dictionary, typed from en.json. */
+/** The core dictionary, typed from the English files listed in `locales/en/index.ts`. */
 export type Messages = typeof en;
 export type Namespace = keyof Messages;
 
@@ -35,6 +37,18 @@ export interface NamespaceEntry {
   readonly loaders: Partial<Record<SupportedLocale, MessagesLoader>>;
 }
 
+/**
+ * Development-only hook for the missing-translation inspector (#4017): tags
+ * every string that fell back to the base language and wraps each merged tree
+ * so reads can be recorded. Never installed in a production build.
+ */
+export interface MessagesInstrumentation {
+  readonly tagger: FallbackTagger;
+  readonly wrap: (tree: unknown) => unknown;
+}
+
+let instrumentation: MessagesInstrumentation | null = null;
+
 const registry = new Map<string, NamespaceEntry>();
 const loaded = new Map<string, unknown>();
 const loadedLocales = new Set<SupportedLocale>();
@@ -43,20 +57,16 @@ function cacheKey(locale: SupportedLocale, namespace: string): string {
   return `${locale}:${namespace}`;
 }
 
-// One request for the whole core file, shared by every core namespace.
-let corePolish: Promise<Record<string, unknown>> | null = null;
-function loadCorePolish(): Promise<Record<string, unknown>> {
-  corePolish ??= import('../../locales/pl.json').then(
-    (module) => module.default as Record<string, unknown>,
-  );
-  return corePolish;
-}
+// One lazy chunk per Polish file, so a language switch fetches each core
+// namespace on its own; a namespace with no Polish file keeps its English.
+const corePolishFiles = import.meta.glob<{ default: unknown }>('../../locales/pl/*.json');
 
 for (const [namespace, base] of Object.entries(en as Record<string, Record<string, unknown>>)) {
+  const loadPolish = corePolishFiles[`../../locales/pl/${namespace}.json`];
   registry.set(namespace, {
     baseLocale: SOURCE_LOCALE,
     base,
-    loaders: { pl: () => loadCorePolish().then((all) => all[namespace]) },
+    loaders: loadPolish ? { pl: () => loadPolish().then((module) => module.default) } : {},
   });
 }
 
@@ -88,6 +98,17 @@ export async function loadMessages(locale: SupportedLocale): Promise<void> {
       const key = cacheKey(locale, namespace);
       if (locale === entry.baseLocale || loaded.has(key)) return;
       const load = entry.loaders[locale];
+      if (instrumentation !== null) {
+        // A namespace with no file for the language shows its base for every key.
+        const translated = load ? await load() : undefined;
+        const tagged = mergeOverEnglish(entry.base, translated, {
+          tagger: instrumentation.tagger,
+          locale,
+          namespace,
+        });
+        loaded.set(key, instrumentation.wrap(tagged));
+        return;
+      }
       if (!load) return;
       loaded.set(key, mergeOverEnglish(entry.base, await load()));
     }),
@@ -102,7 +123,8 @@ export async function loadMessages(locale: SupportedLocale): Promise<void> {
  */
 export function isMessagesLoaded(locale: SupportedLocale): boolean {
   for (const [namespace, entry] of registry) {
-    if (locale !== entry.baseLocale && entry.loaders[locale] && !loaded.has(cacheKey(locale, namespace))) {
+    const hasLoad = entry.loaders[locale] !== undefined || instrumentation !== null;
+    if (locale !== entry.baseLocale && hasLoad && !loaded.has(cacheKey(locale, namespace))) {
       return false;
     }
   }
@@ -121,7 +143,7 @@ export function namespaceFor(locale: SupportedLocale, namespace: string): unknow
 }
 
 /**
- * One core namespace for an explicit language, typed from en.json. For code
+ * One core namespace for an explicit language, typed from its English file. For code
  * that already holds the language it formats in - the shared formatters take
  * it as a parameter so a test can pin it.
  */
@@ -147,6 +169,17 @@ export function pseudoNamespaceFor(namespace: string): unknown {
     pseudo.set(namespace, tree);
   }
   return tree;
+}
+
+/**
+ * Install the inspector's instrumentation and drop every merged translation,
+ * so the next `loadMessages` merges again with fallbacks tagged. Called once,
+ * before the first load, from the development-only inspector entry.
+ */
+export function installMessagesInstrumentation(next: MessagesInstrumentation): void {
+  instrumentation = next;
+  loaded.clear();
+  loadedLocales.clear();
 }
 
 export function registeredNamespaces(): readonly string[] {

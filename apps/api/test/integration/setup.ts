@@ -19,6 +19,7 @@ import { VersioningType } from '@nestjs/common';
 import { createIntegrationTestHarness } from '@openlinker/test-kit';
 import { AppModule } from '../../src/app.module';
 import { buildGlobalExceptionFilters } from '../../src/common/filters/global-filters';
+import { createValidationPipe } from '../../src/common/validation/coded-validation.pipe';
 import { API_VERSION } from '../../src/app-info/app-info.types';
 
 const harness = createIntegrationTestHarness({
@@ -28,7 +29,11 @@ const harness = createIntegrationTestHarness({
   // 400/404/409/422/503 rather than a default 500). The list is the FULL set
   // main.ts registers — a partial mirror makes an int-spec assert a 500 the
   // running app never returns, which is a passing test about the wrong app.
+  // The harness's own pipe is off: the pipe main.ts registers is installed in
+  // `configureApp` below, so requests are validated the way the app does it.
+  validationPipe: false,
   configureApp: (app) => {
+    app.useGlobalPipes(createValidationPipe());
     // The SAME roster main.ts registers, from the one producer — a second copy
     // here is a copy that silently stops matching, and this copy is what decides
     // what every status-code assertion in the suite is really testing.
@@ -81,9 +86,16 @@ const harness = createIntegrationTestHarness({
     // cannot reach it; a claim left by one case would otherwise make the next
     // case's decrement a no-op.
     'inventory_sale_decrements',
+    // #3607 - bundle compositions. No foreign key (a definition is keyed by a
+    // variant id by value), so the CASCADE closure walk cannot reach it.
+    'bundle_definitions',
+    // #3624 - multipack confirmations, keyed by value like the definitions.
+    'multipack_confirmations',
     // #3565 — the stock movement ledger. No foreign key (an audit record
     // outlives what it names), so the CASCADE walk cannot reach it.
     'inventory_movements',
+    // #4062 — what OpenLinker sent each channel. No foreign key either.
+    'channel_quantity_pushes',
     'inventory_items',
     // inventory_locations (#2313) — operator-authored locations. Like
     // category_mappings and fulfillment_routing_rules, its FK lives in the
@@ -211,6 +223,8 @@ const harness = createIntegrationTestHarness({
     // Truncate explicitly or a signal from one case still holds the
     // (sourceConnectionId, externalOrderId) slot in the next.
     'order_cancellation_signals',
+    // order_unmatched_line_acceptances (#4461) - same no-FK shape as above.
+    'order_unmatched_line_acceptances',
     // order_column_presets (#3530), order_notes / order_note_revisions
     // (#3531), order_tags / order_tag_assignments (#3532), order_exports
     // (#3534) — no FK to order_records or users (the same
@@ -222,6 +236,10 @@ const harness = createIntegrationTestHarness({
     'order_tag_assignments',
     'order_tags',
     'order_exports',
+    // Batch issuing (#3583): the items' FK to the run exists in the migration
+    // only, so the synchronize-built schema has none; list both.
+    'sales_document_batch_run_items',
+    'sales_document_batch_runs',
     // automation_* (#2358) — the OMS automation v1 storage. NOTHING here
     // carries an FK: not runs/firings -> automation_rules (a deleted rule must
     // neither destroy its history nor be blocked by it), and not subjectId ->
@@ -233,7 +251,20 @@ const harness = createIntegrationTestHarness({
     // wrong behaviour between test cases.
     'automation_runs',
     'automation_trigger_firings',
+    // promotions (#3935): the gift ledger and application log (no FKs, so explicit).
+    'promotions',
+    'promotion_state',
+    'promotion_grants',
+    'promotion_applications',
+    // release center (#4141): sync-built schema has no FK to users, so explicit.
+    'release_item_states',
+    'user_release_state',
+    'return_gift_decisions',
     'automation_rules',
+    // saved_views (#4241): no FK exists in the synchronize-built schema, so the
+    // users truncate cannot cascade into them - truncate explicitly.
+    'saved_view_defaults',
+    'saved_views',
     // destination_categories (#1979) — the taxonomy projection. Marketplace
     // rows are owner-keyed with NO connectionId, so nothing cascades from
     // connections; truncate explicitly or an owner tree leaks between cases.
@@ -248,10 +279,16 @@ const harness = createIntegrationTestHarness({
     // FK, so it never cascades; a row written by one case would otherwise
     // change what every later case resolves as the reporting currency.
     'reporting_currency_setting',
+    // sales_document_settings (#3941) - the singleton OpenLinker-wide gift form on
+    // documents. No FK, so it never cascades; a saved row would change every later
+    // case's resolved default.
+    'sales_document_settings',
     // operational_settings (#2651) — the singleton sweep-budget / deletion-audit
     // row. No FK, so it never cascades; a row written by one case would
     // otherwise change every later case's resolved budgets.
     'operational_settings',
+    // login_page_settings (#4028) - singleton login-page copy row, no FK.
+    'login_page_settings',
     // analytics_remediation_runs (#2468) — the Data Coverage remediation audit
     // ledger. No FK anywhere (its `triggered_by` is a plain text user id, the
     // invoice_records precedent), so nothing cascades into it — and its partial
@@ -382,6 +419,7 @@ const harness = createIntegrationTestHarness({
     OL_WOOCOMMERCE_POLL_SCHEDULER_ENABLED: 'false',
     OL_INPOST_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     OL_DPD_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+    OL_DHL_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     // Erli offer-status reconciliation scheduler (#989). Explicitly disabled to
     // match the file's "disable all background schedulers" intent (#991); the
     // offers int-spec drives OfferStatusSyncService directly regardless.

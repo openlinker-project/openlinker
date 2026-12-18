@@ -22,7 +22,7 @@ describe('BenchLabelController — POST work/:workId/label/replace (#3654)', () 
   let controller: BenchLabelController;
 
   beforeEach(() => {
-    labels = { replaceLabel: jest.fn() } as jest.Mocked<IBenchLabelService>;
+    labels = { replaceLabel: jest.fn(), replaceLabelForShipment: jest.fn() } as jest.Mocked<IBenchLabelService>;
     controller = new BenchLabelController(labels);
   });
 

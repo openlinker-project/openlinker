@@ -18,6 +18,10 @@
  * and `ErliRateLimitException` (429 — handled with Retry-After in the client),
  * plus anything unrecognized.
  *
+ * `ErliMissingScopeException` (403 `SAI-12`, #4459) is non-retryable too: the
+ * key lacks a scope, and every retry hits the same refusal until the operator
+ * adds it in the Erli panel.
+ *
  * `ErliConfigException` is also non-retryable: it signals a deterministic
  * programmer/config error raised before any request leaves the client (bad
  * `baseUrl`/host escape, or a hostile product id failing the `productPath`
@@ -31,13 +35,15 @@ import type { RetryClassifierPort } from '@openlinker/core/sync';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliAuthenticationException } from '../../domain/exceptions/erli-authentication.exception';
 import { ErliConfigException } from '../../domain/exceptions/erli-config.exception';
+import { ErliMissingScopeException } from '../../domain/exceptions/erli-missing-scope.exception';
 
 export class ErliRetryClassifierAdapter implements RetryClassifierPort {
   isNonRetryable(cause: unknown): boolean {
     return (
       cause instanceof ErliApiException ||
       cause instanceof ErliAuthenticationException ||
-      cause instanceof ErliConfigException
+      cause instanceof ErliConfigException ||
+      cause instanceof ErliMissingScopeException
     );
   }
 }

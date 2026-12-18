@@ -21,41 +21,55 @@
  * sizing. This keeps the class the caller passes and adds only the missing
  * behaviour.
  *
- * The letter is decorative — `aria-hidden`, with no `alt` on the image —
- * because the item's name is rendered immediately beside it at all three
- * sites. Announcing it twice is noise to a screen reader, not information.
+ * The placeholder is the mock's parcel pictogram, not a letter (real data
+ * showed letters reading as a name initial). It is decorative - `aria-hidden`,
+ * with no `alt` on the image - because the item's name is rendered immediately
+ * beside it at all three sites.
  *
  * @module apps/web/src/features/bench/components
  */
 import { useCallback, type ReactElement } from 'react';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
-import { AuthenticatedImage } from '../../../shared/ui/authenticated-thumbnail';
+import { useAuthenticatedImage } from '../../../shared/hooks/use-authenticated-image';
 
 export interface BenchThumbProps {
-  /** The bench class for this slot — hero swatch, table cell, or dock strip. */
+  /** The bench class for this slot - hero swatch, table cell, or dock strip. */
   readonly className: string;
   /**
    * The API's own proxy path (`/products/:id/images/:index` or the variant's
    * `/products/variants/:id/images/:index`), not a shop url.
    */
   readonly imageUrl: string | null | undefined;
-  /** Supplies the fallback letter. `null` renders an empty swatch. */
-  readonly name: string | null | undefined;
+  /** Kept for callers; the placeholder no longer depends on the name. */
+  readonly name?: string | null | undefined;
   readonly testId?: string;
 }
 
-export function BenchThumb({ className, imageUrl, name, testId }: BenchThumbProps): ReactElement {
+export function BenchThumb({ className, imageUrl, testId }: BenchThumbProps): ReactElement {
   const apiClient = useApiClient();
   // Memoised, or the hook's effect re-runs on every render and re-fetches.
   const fetchImage = useCallback((path: string) => apiClient.requestBlob(path), [apiClient]);
+  const image = useAuthenticatedImage(imageUrl ?? null, fetchImage);
+  if (image.status === 'ready') {
+    return <img className={className} src={image.objectUrl} alt="" data-testid={testId} />;
+  }
   return (
-    <AuthenticatedImage
-      className={className}
-      imageUrl={imageUrl}
-      name={name}
-      fetchImage={fetchImage}
-      testId={testId}
-    />
+    <span className={`${className} ${className}--empty`} aria-hidden="true" data-testid={testId}>
+      <svg
+        className="bench-thumb__pict"
+        viewBox="0 0 48 48"
+        width="60%"
+        height="60%"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M6 15 24 7l18 8v18L24 41 6 33z" />
+        <path d="M6 15l18 8 18-8M24 23v18" />
+      </svg>
+    </span>
   );
 }

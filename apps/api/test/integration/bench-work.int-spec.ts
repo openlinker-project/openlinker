@@ -78,7 +78,7 @@ describe('Bench work list (#2416)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
-    expect(res.body.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+    expect(res.body.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
     expect(res.body.works).toEqual([]);
     expect(res.body.executorName).toBeNull();
   });
@@ -101,7 +101,8 @@ describe('Bench work list (#2416)', () => {
       adapterKey: null as unknown as undefined,
       credentialsRef: '',
       enabledCapabilities: ['FulfillmentExecutor'],
-      config: {},
+      // Something must claim sourcing, or the list reports routing-off instead of work.
+      config: { sourcingAuthority: { enabled: true, isPrimary: true } },
     });
     const thirdParty = await createTestConnection(dataSource, {
       platformType: 'prestashop',

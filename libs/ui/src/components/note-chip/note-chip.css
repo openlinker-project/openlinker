@@ -1,0 +1,49 @@
+/* note-chip (#4526): a quiet pill for a note that is fine but worth knowing. It rests
+   muted and dashed (nothing to do), and firms up under the pointer. */
+.note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1;
+  cursor: help;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.note-chip__icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: transform var(--duration-slow) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.note-chip:hover,
+.note-chip[aria-expanded='true'] {
+  border-style: solid;
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.note-chip:hover .note-chip__icon,
+.note-chip[aria-expanded='true'] .note-chip__icon {
+  color: var(--text-secondary);
+  transform: rotate(90deg);
+}
+.note-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-chip,
+  .note-chip__icon { transition: none; }
+  .note-chip:hover .note-chip__icon,
+  .note-chip[aria-expanded='true'] .note-chip__icon { transform: none; }
+}

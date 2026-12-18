@@ -53,7 +53,7 @@ describe('BenchOfficeNotes', () => {
       />
     );
 
-    expect(screen.getByText('Notes from the office (2)')).toBeInTheDocument();
+    expect(screen.getByText('Parcel notes (2)')).toBeInTheDocument();
     expect(screen.getByText('Put the paper invoice under the flap.')).toBeInTheDocument();
     expect(screen.getByText('Check both mugs for chipped glaze.')).toBeInTheDocument();
     expect(screen.getByText(/marta\.nowak/)).toBeInTheDocument();
@@ -67,14 +67,18 @@ describe('BenchOfficeNotes', () => {
       />
     );
 
-    expect(screen.getByText(`today ${formatAbsoluteTime(TODAY)}`)).toBeInTheDocument();
+    expect(screen.getByText(formatAbsoluteTime(TODAY))).toBeInTheDocument();
     expect(screen.getByText(`yesterday ${formatAbsoluteTime(YESTERDAY)}`)).toBeInTheDocument();
   });
 
   it('should show the absolute date when the note is older than yesterday', () => {
-    render(<BenchOfficeNotes notes={[note({ id: 'n1', createdAt: LAST_WEEK })]} />);
+    render(
+      <BenchOfficeNotes
+        notes={[note({ id: 'n1', createdAt: LAST_WEEK }), note({ id: 'n2', createdAt: LAST_WEEK })]}
+      />
+    );
 
-    const time = screen.getByText(formatDateTime(LAST_WEEK));
+    const time = screen.getAllByText(formatDateTime(LAST_WEEK))[0];
     expect(time.tagName).toBe('TIME');
     expect(time.textContent).not.toMatch(/today|yesterday/);
   });
@@ -118,6 +122,16 @@ describe('BenchOfficeNotes', () => {
 
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByTestId('bench-office-notes')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Notes from the office/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcel notes/)).not.toBeInTheDocument();
+  });
+
+  it('should read a single note as one line with its author and time in the heading', () => {
+    render(<BenchOfficeNotes notes={[note({ id: 'n1', createdAt: TODAY })]} />);
+
+    expect(
+      screen.getByText(`Parcel note · marta.nowak · ${formatAbsoluteTime(TODAY)}`)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Put the paper invoice under the flap.')).toBeInTheDocument();
+    expect(screen.queryByText(/Parcel notes/)).not.toBeInTheDocument();
   });
 });

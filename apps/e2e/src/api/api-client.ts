@@ -35,6 +35,7 @@ import type {
   ApproveUserInput,
   UserSummary,
   BulkBatchSummary,
+  ProductOfferStatus,
   DescriptionFormatView,
   BulkIssueInvoicesInput,
   BulkIssueInvoicesResult,
@@ -45,6 +46,8 @@ import type {
   Connection,
   ConnectionFilters,
   CreateConnectionInput,
+  ShippingServiceOption,
+  ConnectionSyncStatus,
   UpdateConnectionInput,
   InstallWebhooksResult,
   DispatchResult,
@@ -82,10 +85,14 @@ import type {
   StockMovement,
   OrderRecord,
   Paginated,
+  PickupPoint,
+  PickupPointSearchQuery,
   Product,
   ProductVariant,
   RawResponse,
   RawTextResponse,
+  ConnectionTestResult,
+  ListShipmentsQuery,
   RegisterInput,
   RotateWebhookSecretResponse,
   RoutingRule,
@@ -106,6 +113,10 @@ import type {
   SystemConfig,
   UserListResponse,
   WebhookDeliverySummary,
+  SalesDocumentBatchOverview,
+  SalesDocumentBatchRun,
+  SalesDocumentBatchRunDetail,
+  OrderSyncStartInput,
 } from './api.types';
 
 const API_VERSION_PREFIX = '/v1';
@@ -525,6 +536,12 @@ export class ApiClient {
       ),
     getById: (connectionId: string): Promise<Connection> =>
       this.request<Connection>(`/connections/${connectionId}`),
+    /** Probe the connection (`POST /connections/:id/test`); a failed probe is a 200 with `success: false`. */
+    test: (connectionId: string): Promise<ConnectionTestResult> =>
+      this.request<ConnectionTestResult>(`/connections/${connectionId}/test`, { method: 'POST' }),
+    /** Disable a connection (`PATCH /connections/:id/disable`); `archive` requires it first. */
+    disable: (connectionId: string): Promise<Connection> =>
+      this.request<Connection>(`/connections/${connectionId}/disable`, { method: 'PATCH' }),
     /** Create a connection (admin). Throws `ApiError` (400) on an invalid config/capability set. */
     create: (input: CreateConnectionInput): Promise<Connection> =>
       this.request<Connection>('/connections', {
@@ -537,6 +554,18 @@ export class ApiClient {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
+    /** `GET /connections/:id/sync-status` - queue health plus `orderSyncStartedAt` (#4228). */
+    getSyncStatus: (connectionId: string): Promise<ConnectionSyncStatus> =>
+      this.request<ConnectionSyncStatus>(`/connections/${connectionId}/sync-status`),
+    /** `POST /connections/:id/order-sync/restart` - restart the order sync from a new start (#4228). */
+    restartOrderSync: (connectionId: string, start: OrderSyncStartInput): Promise<unknown> =>
+      this.request<unknown>(`/connections/${connectionId}/order-sync/restart`, {
+        method: 'POST',
+        body: JSON.stringify(start),
+      }),
+    /** Soft-delete a DISABLED connection (`PATCH /connections/:id/archive`); idempotent. */
+    archive: (connectionId: string): Promise<unknown> =>
+      this.request<unknown>(`/connections/${connectionId}/archive`, { method: 'PATCH' }),
     /**
      * Rotate the connection's webhook secret (admin). Returns the new plaintext
      * secret ONCE — the E2E webhook spec uses it to compute the OL-HMAC
@@ -564,6 +593,19 @@ export class ApiClient {
       this.request<Product>(`/products/${productId}`),
     listVariants: (productId: string): Promise<Paginated<ProductVariant>> =>
       this.request<Paginated<ProductVariant>>(`/products/${productId}/variants`),
+  };
+
+  // ── Bundle definitions (#4559) ───────────────────────────────────────────
+  bundleDefinitions = {
+    /** Make `variantId` a bundle of `components` (`POST /bundle-definitions`). */
+    create: (variantId: string, components: { variantId: string; quantity: number }[]): Promise<unknown> =>
+      this.request<unknown>('/bundle-definitions', {
+        method: 'POST',
+        body: JSON.stringify({ variantId, components }),
+      }),
+    /** Retire the bundle definition of `variantId`; the variant is a plain product again. */
+    remove: (variantId: string): Promise<void> =>
+      this.request<void>(`/bundle-definitions/${variantId}`, { method: 'DELETE' }),
   };
 
   // ── Content (per-product, per-channel descriptions) ─────────────────────
@@ -643,6 +685,19 @@ export class ApiClient {
           externalOfferId,
         )}/refresh-status`,
         { method: 'POST', body: JSON.stringify({ internalVariantId }) },
+      ),
+
+    /**
+     * The persisted live status of every offer mapped to a product's variants,
+     * with the refusals the channel reported (#1760/#2231). Read after
+     * `refreshOfferStatus` to see what the channel said, not only its status.
+     */
+    productOfferStatus: (
+      productId: string,
+      connectionId: string,
+    ): Promise<ProductOfferStatus[]> =>
+      this.request<ProductOfferStatus[]>(
+        `/listings/products/${encodeURIComponent(productId)}/offer-status?connectionId=${connectionId}`,
       ),
 
     /**
@@ -854,6 +909,35 @@ export class ApiClient {
       this.request<SalesDocumentRule[]>(`/sales-documents/rules${buildQuery({ country })}`),
     deleteRule: (ruleId: string): Promise<void> =>
       this.request<void>(`/sales-documents/rules/${ruleId}`, { method: 'DELETE' }),
+    /** POST /sales-documents/rules - create a routing rule (#3585 golden path). */
+    createRule: (input: {
+      country: string;
+      conditions: unknown[];
+      documentKind: string;
+      connectionId: string;
+      effectiveFrom: string;
+    }): Promise<SalesDocumentRule> =>
+      this.request<SalesDocumentRule>('/sales-documents/rules', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  };
+
+  // ── Batched sales-document issuing (#3583/#3585) ─────────────────────────
+  salesDocumentBatches = {
+    /** GET /sales-documents/batches/:connectionId - schedules, queue counts, running run. */
+    overview: (connectionId: string): Promise<SalesDocumentBatchOverview> =>
+      this.request<SalesDocumentBatchOverview>(`/sales-documents/batches/${connectionId}`),
+    /** GET .../runs - newest first. */
+    runs: (connectionId: string): Promise<{ runs: SalesDocumentBatchRun[]; total: number }> =>
+      this.request<{ runs: SalesDocumentBatchRun[]; total: number }>(
+        `/sales-documents/batches/${connectionId}/runs`,
+      ),
+    /** GET .../runs/:runId - each order's result and outcome. */
+    run: (connectionId: string, runId: string): Promise<SalesDocumentBatchRunDetail> =>
+      this.request<SalesDocumentBatchRunDetail>(
+        `/sales-documents/batches/${connectionId}/runs/${runId}`,
+      ),
   };
 
   // ── Fiscal registrations (#1908, ADR-042) ────────────────────────────────
@@ -1000,6 +1084,22 @@ export class ApiClient {
       }
     },
     getById: (id: string): Promise<Shipment> => this.request<Shipment>(`/shipments/${id}`),
+    list: (query: ListShipmentsQuery = {}): Promise<Paginated<Shipment>> =>
+      this.request<Paginated<Shipment>>(
+        `/shipments${buildQuery({
+          orderId: query.orderId,
+          connectionId: query.connectionId,
+          status: query.status,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+    /** The label as text, for formats whose bytes are text (ZPL). */
+    getLabelText: (id: string): Promise<RawTextResponse> =>
+      this.requestRawText(`/shipments/${id}/label`),
+    /** Every shipment of an order, newest first (cancelled and delivered ones too). */
+    listForOrder: async (orderId: string): Promise<Shipment[]> =>
+      (await this.request<{ items: Shipment[] }>(`/shipments${buildQuery({ orderId, limit: '50' })}`)).items,
     /** Retrieve the generated label bytes (PDF/ZPL/PNG). */
     getLabel: (id: string): Promise<RawResponse> => this.requestRaw(`/shipments/${id}/label`),
     /** Generate a carrier label for an order (mutating — attended run only). */
@@ -1026,6 +1126,21 @@ export class ApiClient {
      */
     generateProtocol: (shipmentIds: string[]): Promise<RawResponse> =>
       this.requestRawPost('/shipments/bulk/protocol', { shipmentIds }),
+  };
+
+  // ── Pickup points ───────────────────────────────────────────────────────
+  pickupPoints = {
+    /** `GET /pickup-points` - a carrier connection's points near a postcode or city. */
+    search: (query: PickupPointSearchQuery): Promise<PickupPoint[]> =>
+      this.request<PickupPoint[]>(
+        `/pickup-points${buildQuery({
+          connectionId: query.connectionId,
+          postalCode: query.postalCode,
+          city: query.city,
+          searchText: query.searchText,
+          limit: query.limit,
+        })}`,
+      ),
   };
 
   // ── Sync jobs ───────────────────────────────────────────────────────────
@@ -1083,6 +1198,12 @@ export class ApiClient {
      */
     getDestinationOrderStatuses: (connectionId: string): Promise<unknown[]> =>
       this.request<unknown[]>(`/connections/${connectionId}/mappings/options/destination/order-statuses`),
+  };
+
+  // ── Broker carrier services (#4497) ─────────────────────────────────────
+  shippingServices = {
+    list: (connectionId: string): Promise<{ services: ShippingServiceOption[] }> =>
+      this.request<{ services: ShippingServiceOption[] }>(`/connections/${connectionId}/shipping-services`),
   };
 
   // ── Routing rules ───────────────────────────────────────────────────────

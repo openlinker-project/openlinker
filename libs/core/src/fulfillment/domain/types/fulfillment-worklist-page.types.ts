@@ -111,6 +111,8 @@ export interface FulfillmentWorkListFilter {
    */
   readonly parcelClosedAfter?: Date;
   readonly parcelClosedBefore?: Date;
+  /** Only parcels this user packed (#4372): the "Twoje dziś" count. */
+  readonly packedByUserId?: string;
   /**
    * Which end of the creation order the page is taken from (#2416).
    *

@@ -69,12 +69,53 @@ export interface AutomationStepReport {
 /** The attribution used when the statement is OpenLinker's own, not a third party's. */
 export const ATTRIBUTION_OPENLINKER = 'OpenLinker';
 
+/**
+ * Why a step ended the way it did, as a CLOSED code (#4417).
+ *
+ * `detail` is English prose written by the executors and stays for logs and the
+ * job page; a client cannot translate it. The code is what the operator UI
+ * renders in its own language. One member per executor branch - a branch added
+ * without one is caught by the executor specs, which assert a code on every
+ * non-`done` outcome. Old rows carry none, and a reader must treat an absent or
+ * unrecognised code as "no translation", never as an error.
+ */
+export const AutomationStepReasonCodeValues = [
+  'skipped-after-failure',
+  'unknown-action',
+  'unexpected-error',
+  'action-unavailable',
+  'relay-unavailable',
+  'relay-not-for-return',
+  'relay-no-participant',
+  'relay-none-accepted',
+  'relay-failed',
+  'email-wrong-step',
+  'email-no-sender',
+  'email-no-buyer-address',
+  'email-buyer-emails-unavailable',
+  'email-order-unreadable',
+  'email-suppressed',
+  'email-bounced',
+  'email-failed',
+] as const;
+export type AutomationStepReasonCode = (typeof AutomationStepReasonCodeValues)[number];
+
+/** Coerce an untrusted value to the reason-code union. No default. */
+export function isAutomationStepReasonCode(value: unknown): value is AutomationStepReasonCode {
+  return (
+    typeof value === 'string' &&
+    (AutomationStepReasonCodeValues as readonly string[]).includes(value)
+  );
+}
+
 export interface AutomationStepResult {
   readonly stepIndex: number;
   readonly action: AutomationActionKind;
   readonly status: AutomationStepStatus;
   /** Operator-facing detail: what the step produced, or why it did not. */
   readonly detail?: string;
+  /** Closed machine reason for a non-`done` outcome (#4417). See {@link AutomationStepReasonCodeValues}. */
+  readonly reasonCode?: AutomationStepReasonCode;
   /**
    * What the underlying operation actually said, and who said it (#2387).
    *

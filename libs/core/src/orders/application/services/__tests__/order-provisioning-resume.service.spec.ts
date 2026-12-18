@@ -255,4 +255,132 @@ describe('OrderProvisioningResumeService (#2341)', () => {
       status: 'failed',
     });
   });
+
+  describe('resumeMultipackHeldOrders (#3624)', () => {
+    const held = (id: string, reason: string | null): OrderRecord =>
+      ({
+        internalOrderId: id,
+        sourceConnectionId: SOURCE_CONNECTION,
+        sourceEventId: `evt-${id}`,
+        mappingFailureReason: reason,
+        syncStatus: [],
+      }) as unknown as OrderRecord;
+
+    const SCOPE = { variantId: 'v-set' };
+    const repoWith = (find: jest.Mock): void => {
+      (orderRecordRepository as unknown as { findHeldByReasonCode: jest.Mock }).findHeldByReasonCode = find;
+    };
+
+    it('should re-drive the orders the SQL read selected, scoped to the variant offers and the reason code', async () => {
+      const multipack = held(
+        'ol_order_m',
+        'multipack without a bundle [multipack-without-bundle]: line sells 3 units'
+      );
+      const find = jest.fn().mockResolvedValue([multipack]);
+      repoWith(find);
+      orderRecordRepository.findById.mockResolvedValue(multipack);
+
+      const result = await service.resumeMultipackHeldOrders({ ...SCOPE, packQuantity: 3 });
+
+      expect(result).toEqual({ held: 1, enqueued: 1, notResumed: 0, truncated: false, scanFailed: false });
+      expect(find).toHaveBeenCalledWith(
+        {
+          reasonCode: 'multipack-without-bundle',
+          offerRefs: [{ connectionId: SOURCE_CONNECTION, externalId: 'EXT-1' }],
+          packQuantity: 3,
+        },
+        { afterId: null, limit: 100 }
+      );
+    });
+
+    it('should page by keyset so re-driven orders cannot make the scan skip rows (#3520)', async () => {
+      const page1 = Array.from({ length: 100 }, (_, i) => held(`ol_order_${String(1000 + i)}`, 'x'));
+      const page2 = [held('ol_order_2000', 'x')];
+      const find: jest.Mock<Promise<OrderRecord[]>, [unknown, { afterId: string | null; limit: number }]> = jest
+        .fn()
+        .mockResolvedValueOnce(page1)
+        .mockResolvedValueOnce(page2);
+      repoWith(find);
+      orderRecordRepository.findById.mockResolvedValue(null);
+
+      const result = await service.resumeMultipackHeldOrders(SCOPE);
+
+      expect(result.held).toBe(101);
+      expect(find.mock.calls[1][1]).toEqual({ afterId: 'ol_order_1099', limit: 100 });
+      expect(result.truncated).toBe(false);
+    });
+
+    it('should report truncation when the page budget is exhausted instead of returning a short result silently (#3520)', async () => {
+      const full = Array.from({ length: 100 }, (_, i) => held(`ol_order_${String(i)}`, 'x'));
+      repoWith(jest.fn().mockResolvedValue(full));
+      orderRecordRepository.findById.mockResolvedValue(null);
+
+      const result = await service.resumeMultipackHeldOrders(SCOPE);
+
+      expect(result.truncated).toBe(true);
+      expect(result.held).toBe(5000);
+    });
+
+    it('should report a scan failure as a result and never throw', async () => {
+      repoWith(jest.fn().mockRejectedValue(new Error('db down')));
+      await expect(service.resumeMultipackHeldOrders(SCOPE)).resolves.toEqual({
+        held: 0,
+        enqueued: 0,
+        notResumed: 0,
+        truncated: false,
+        scanFailed: true,
+      });
+    });
+  });
+
+  describe('resumeOrdersAwaitingOffer (#4461)', () => {
+    const waiting = (id: string): OrderRecord =>
+      ({
+        internalOrderId: id,
+        sourceConnectionId: SOURCE_CONNECTION,
+        sourceEventId: `evt-${id}`,
+        mappingFailureReason: 'no mapping off-1',
+        syncStatus: [],
+      }) as unknown as OrderRecord;
+
+    const SCOPE = { connectionId: SOURCE_CONNECTION, externalOfferId: 'off-1' };
+    const repoWith = (find: jest.Mock): void => {
+      (orderRecordRepository as unknown as { findHeldByReasonCode: jest.Mock }).findHeldByReasonCode = find;
+    };
+
+    it('should read every waiting order on the offer, with no reason code in the filter', async () => {
+      const find = jest.fn().mockResolvedValue([waiting('ol_order_b')]);
+      repoWith(find);
+
+      const result = await service.resumeOrdersAwaitingOffer(SCOPE);
+
+      expect(find).toHaveBeenCalledWith(
+        { offerRefs: [{ connectionId: SOURCE_CONNECTION, externalId: 'off-1' }] },
+        { afterId: null, limit: 100 }
+      );
+      const filter = (find.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+      expect(filter).not.toHaveProperty('reasonCode');
+      // The offer is named directly; no variant-to-offer lookup as in the multipack release.
+      expect(identifierMapping.getExternalIds).not.toHaveBeenCalledWith('Offer', expect.anything());
+      expect(result).toEqual({ held: 1, enqueued: 1, notResumed: 0, truncated: false, scanFailed: false });
+    });
+
+    it('should skip the order the caller already re-drove', async () => {
+      repoWith(jest.fn().mockResolvedValue([waiting('ol_order_a'), waiting('ol_order_b')]));
+      const findById = orderRecordRepository.findById;
+
+      const result = await service.resumeOrdersAwaitingOffer({ ...SCOPE, excludeOrderId: 'ol_order_a' });
+
+      expect(result.held).toBe(1);
+      expect(findById).toHaveBeenCalledTimes(1);
+      expect(findById).toHaveBeenCalledWith('ol_order_b');
+    });
+
+    it('should report a scan failure as a result and never throw', async () => {
+      repoWith(jest.fn().mockRejectedValue(new Error('db down')));
+      await expect(service.resumeOrdersAwaitingOffer(SCOPE)).resolves.toEqual(
+        expect.objectContaining({ held: 0, scanFailed: true })
+      );
+    });
+  });
 });

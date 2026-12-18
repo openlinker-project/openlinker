@@ -59,6 +59,12 @@ export interface FulfillmentHoldView {
   readonly reason: HoldReason;
   readonly note: string | null;
   readonly placedAt: Date;
+  /**
+   * The hold was placed because the order source changed a line after routing
+   * (#3961), not by a person. Derived from the withheld actor so a surface can
+   * name it without learning service identifiers.
+   */
+  readonly fromSourceChange: boolean;
 }
 
 /** A work object as an operator surface sees it. */
@@ -135,6 +141,11 @@ export interface FulfillmentWorkView {
   readonly invoicePrintedAt: Date | null;
   /** The label sibling of `invoicePrintedAt` (pack-bench completion). Same reading. */
   readonly labelPrintedAt: Date | null;
+  /**
+   * The packing-slip sibling of `labelPrintedAt` (#4369). Optional so a caller that
+   * builds a view by hand and never prints slips reads `null`; the repository always sets it.
+   */
+  readonly slipPrintedAt?: Date | null;
   /**
    * When an operator declared this parcel finished and off the bench (pack-bench completion),
    * or `null` until that act. A DISTINCT completion instant from

@@ -18,6 +18,10 @@ export type { DestinationOptionsReader } from './domain/ports/capabilities/desti
 export { isDestinationOptionsReader } from './domain/ports/capabilities/destination-options-reader.capability';
 export type { SourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
 export { isSourceOptionsReader } from './domain/ports/capabilities/source-options-reader.capability';
+export type { NativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
+export { isNativeOrderStatusReader } from './domain/ports/capabilities/native-order-status-reader.capability';
+export type { PlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
+export { isPlatformPaymentMethodClassifier } from './domain/ports/capabilities/platform-payment-method-classifier.capability';
 // Destination post-create fulfillment update (#858). Retained for order
 // provisioning (OL driving an order it created), outside the relay path;
 // the source-side dispatch notify folded into OrderStatusWriteback (#1168).
@@ -32,6 +36,23 @@ export {
 // asked on the create-skip path only, best-effort.
 export type { OrderContactRefresher } from './domain/ports/capabilities/order-contact-refresher.capability';
 export { isOrderContactRefresher } from './domain/ports/capabilities/order-contact-refresher.capability';
+// Delivery-point edit of an order the destination already holds (#4195): asked
+// on the create-skip path when the source changed the locker or shipping method.
+export type { OrderDeliveryUpdater } from './domain/ports/capabilities/order-delivery-updater.capability';
+export { isOrderDeliveryUpdater } from './domain/ports/capabilities/order-delivery-updater.capability';
+export type {
+  OrderDeliveryRefusalReason,
+  OrderDeliveryUpdateOutcome,
+  OrderDeliveryUpdateReport,
+  OrderDeliveryUpdateResult,
+} from './domain/types/order-delivery-update.types';
+export {
+  OrderDeliveryRefusalReasonValues,
+  OrderDeliveryUpdateOutcomeValues,
+  computeDeliveryFingerprint,
+  isOrderDeliveryRefusalReason,
+  isOrderDeliveryUpdateOutcome,
+} from './domain/types/order-delivery-update.types';
 // Read-back counterpart to OrderFulfillmentUpdater (#834): branch-1
 // shipment-status projection from the OMP's view.
 export type { FulfillmentStatusReader } from './domain/ports/capabilities/fulfillment-status-reader.capability';
@@ -48,11 +69,13 @@ export type {
   OrderWritebackOutcome,
   OrderWritebackResult,
   OrderWritebackScope,
+  OrderWritebackWarning,
 } from './domain/types/order-lifecycle-event.types';
 export {
   OrderLifecycleEventTypeValues,
   OrderWritebackOutcomeValues,
   OrderWritebackScopeValues,
+  OrderWritebackWarningValues,
 } from './domain/types/order-lifecycle-event.types';
 
 // Billing-document uploader (#3549): attaches an issued sales document to the
@@ -89,6 +112,22 @@ export {
   unavailableSourceFulfillmentReadback,
   unsupportedSourceFulfillmentReadback,
 } from './domain/types/source-fulfillment-readback.types';
+export type { OrderFeedBootstrap } from './domain/ports/capabilities/order-feed-bootstrap.capability';
+export { isOrderFeedBootstrap } from './domain/ports/capabilities/order-feed-bootstrap.capability';
+export type { OrderFeedDateBootstrap } from './domain/ports/capabilities/order-feed-date-bootstrap.capability';
+export { isOrderFeedDateBootstrap } from './domain/ports/capabilities/order-feed-date-bootstrap.capability';
+export type {
+  OrderImportDirection,
+  OrderWindowInput,
+  OrderWindowPage,
+  OrderWindowReader,
+} from './domain/ports/capabilities/order-window-reader.capability';
+export {
+  OrderImportDirectionValues,
+  isOrderWindowReader,
+} from './domain/ports/capabilities/order-window-reader.capability';
+export type { OrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
+export { isOrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
@@ -161,7 +200,11 @@ export {
   isDestinationRoutingBlockReason,
   buildDestinationRoutingDetail,
 } from './domain/types/destination-routing-block.types';
-export { PaymentStatusValues, PAYMENT_STATUS } from './domain/types/payment-status.types';
+export {
+  PaymentStatusValues,
+  PAYMENT_STATUS,
+  isRoutingAwaitingPayment,
+} from './domain/types/payment-status.types';
 export type { PaymentStatus } from './domain/types/payment-status.types';
 export {
   PaymentMethodValues,
@@ -169,6 +212,37 @@ export {
   isPaymentMethod,
 } from './domain/types/payment-method.types';
 export type { PaymentMethod } from './domain/types/payment-method.types';
+export {
+  PaymentWritebackStateValues,
+  PaymentWritebackReasonValues,
+  readPaymentWriteback,
+  isPaymentWritebackProblem,
+  hasPaymentWritebackProblem,
+  isCashOnDeliveryOrder,
+  decidePaymentWriteback,
+  paymentWritebackBlock,
+} from './domain/types/payment-writeback.types';
+export type {
+  PaymentWriteback,
+  PaymentWritebackEntry,
+  PaymentWritebackState,
+  PaymentWritebackReason,
+  PaymentWritebackDecision,
+  PaymentWritebackMode,
+  PaymentWritebackDestinationInput,
+  DecidePaymentWritebackInput,
+} from './domain/types/payment-writeback.types';
+export {
+  ShippingNoticeStateValues,
+  SHIPPING_NOTICE_DETAIL_MAX_LENGTH,
+  readShippingNotice,
+  truncateShippingNoticeDetail,
+} from './domain/types/shipping-notice.types';
+export type {
+  ShippingNotice,
+  ShippingNoticeEntry,
+  ShippingNoticeState,
+} from './domain/types/shipping-notice.types';
 export {
   decideBuyerEmail,
   BUYER_EMAIL_SUPPRESSION_MESSAGE,
@@ -186,6 +260,18 @@ export type {
   PaymentFacts,
   PaymentFactsViolation,
 } from './domain/types/payment-facts-consistency.types';
+export {
+  PAYMENT_METHOD_MAP_CONFIG_KEY,
+  PaymentMethodResolutionValues,
+  normalizeSourcePaymentMethodKey,
+  readPaymentMethodMap,
+  findPaymentMethodMapKeyCollisions,
+  resolveSourcePaymentMethod,
+} from './domain/types/payment-method-map.types';
+export type {
+  PaymentMethodResolution,
+  ResolvedSourcePaymentMethod,
+} from './domain/types/payment-method-map.types';
 export type { CodToCollect } from './domain/types/cod-to-collect.types';
 export { toCodToCollect } from './domain/types/cod-to-collect.types';
 export { OrderCreate, OrderRef, OrderSourceRef } from './domain/types/order-processor.types';
@@ -195,6 +281,12 @@ export {
   IncomingOrderItemRef,
   IncomingOrderTotals,
   IncomingOrderAddress,
+  LineGift,
+  GiftSource,
+  GiftSourceValues,
+  GiftDocumentForm,
+  GiftDocumentFormValues,
+  isGiftDocumentForm,
 } from './domain/types/incoming-order.types';
 export {
   OrderFeedEventTypeValues,
@@ -263,7 +355,13 @@ export {
   ChannelSalesAnalytics,
   SalesAndChannelAnalytics,
   DailyTrendPoint,
+  HourlyTrendPoint,
 } from './domain/types/order-sales-analytics.types';
+// Start page order pipeline (#4552).
+export type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from './domain/types/order-pipeline.types';
 
 // Data Coverage detection (epic #2452, mini-epic #2463) — shared vocabulary
 // consumed by the currency-mismatch detector (#2464) and its sibling
@@ -337,6 +435,11 @@ export type {
   EvaluateRefundCeilingInput,
 } from './domain/types/refund-ceiling.types';
 
+// Refund-derived order state (#4130) - derived on read, never stored, so the
+// poll that rewrites `paymentStatus` cannot overwrite it.
+export { deriveOrderRefundState, OrderRefundStateValues } from './domain/types/refund-state.types';
+export type { OrderRefundState, OrderRefundStateView } from './domain/types/refund-state.types';
+
 // Refund EXECUTION (#2371, ADR-056) — the command/result a `RefundExecutor`
 // speaks. Declared here rather than in `returns` because the vocabulary is
 // orders' own and a refund is not inherently about a return.
@@ -374,6 +477,11 @@ export {
   IOrderIngestionService,
   OrderIngestionOptions,
   OrderIngestionResult,
+  OrderImportPageResult,
+  SendOrderToPackingRefusal,
+  SendOrderToPackingResult,
+  SendOrderToPackingOptions,
+  SendOrderToPackingRefusalValues,
 } from './application/interfaces/order-ingestion.service.interface';
 
 // #2408: the fulfilment-router resolution seam moved OUT of this context and
@@ -399,6 +507,62 @@ export {
   type OrderDocumentEmailLocale,
   type OrderDocumentEmailRefusal,
 } from './domain/types/order-document-email.types';
+// Batch issuing (#3583).
+export type {
+  ISalesDocumentBatchService,
+  ExecuteSalesDocumentBatchRunInput,
+  ExecuteSalesDocumentBatchRunResult,
+  SalesDocumentBatchRunDetail,
+  SalesDocumentBatchRunItemView,
+  RequeueUntargetedBatchedResult,
+  SalesDocumentBatchOverview,
+  SalesDocumentQueueSummary,
+  SalesDocumentBatchKindOverview,
+  RequestSalesDocumentBatchRunResult,
+} from './application/interfaces/sales-document-batch.service.interface';
+export { batchedDocumentKinds, documentKindsIssuedBy } from './domain/batched-document-kinds';
+// Rule re-evaluation and the composer preview (#4488).
+export {
+  SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS,
+  SALES_DOCUMENT_REEVALUATION_PAGE_SIZE,
+  SALES_DOCUMENT_RULE_PREVIEW_CAP,
+  SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE,
+  type ISalesDocumentRuleReevaluationService,
+  type SalesDocumentRulePreview,
+  type SalesDocumentRuleSetPreview,
+  type SalesDocumentRuleSetPreviewOutcome,
+  type SalesDocumentRuleReevaluationResult,
+  type RequeueRetiredUnresolvedResult,
+} from './application/interfaces/sales-document-rule-reevaluation.service.interface';
+export {
+  SalesDocumentBatchRun,
+  SalesDocumentBatchRunItem,
+} from './domain/entities/sales-document-batch-run.entity';
+export {
+  SalesDocumentBatchRunTriggerValues,
+  SalesDocumentBatchRunStatusValues,
+  SalesDocumentBatchRunFailureReasonValues,
+  SalesDocumentBatchRunRefusalValues,
+  SalesDocumentBatchRunItemResultValues,
+  SalesDocumentBatchItemOutcomeValues,
+  deriveBatchItemOutcome,
+  isBatchQueueB2b,
+  buildScheduledBatchRunKey,
+  buildManualBatchRunKey,
+} from './domain/types/sales-document-batch-run.types';
+export type {
+  SalesDocumentBatchRunTrigger,
+  SalesDocumentBatchRunStatus,
+  SalesDocumentBatchRunFailureReason,
+  SalesDocumentBatchRunRefusal,
+  SalesDocumentBatchRunItemResult,
+  SalesDocumentBatchItemOutcome,
+  SalesDocumentBatchQueueEntry,
+  SalesDocumentBatchQueueFilter,
+  CreateSalesDocumentBatchRunInput,
+  FinishSalesDocumentBatchRunInput,
+  AppendSalesDocumentBatchRunItemInput,
+} from './domain/types/sales-document-batch-run.types';
 export type {
   SalesDocumentListAmount,
   SalesDocumentListCursor,
@@ -407,6 +571,24 @@ export type {
   SalesDocumentListPage,
   SalesDocumentListPagination,
 } from './domain/types/sales-document-list.types';
+export {
+  SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+  SalesDocumentFactFilterValues,
+  SalesDocumentOrderCheckTabValues,
+} from './domain/types/sales-document-order-check.types';
+export type {
+  SalesDocumentFactFilter,
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckRow,
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckIssuedRef,
+  SalesDocumentOrderCheckItem,
+  SalesDocumentOrderCheckOutcome,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckPagination,
+  SalesDocumentOrderCheckSummary,
+  SalesDocumentOrderCheckTab,
+} from './domain/types/sales-document-order-check.types';
 export type { IOrderFxStampService } from './application/interfaces/order-fx-stamp.service.interface';
 export type { IOrderFxRestatementService } from './application/interfaces/order-fx-restatement.service.interface';
 export type {
@@ -421,11 +603,18 @@ export {
   OrderDestinationRetryInput,
   OrderDestinationRetryResult,
 } from './application/interfaces/order-destination-retry.service.interface';
+export { MULTIPACK_WITHOUT_BUNDLE_REASON_CODE } from './application/services/multipack-hold';
+export type {
+  OrderBundleComponent,
+  OrderBundleLine,
+  RawMultipackLine,
+} from './domain/types/order-bundle-line.types';
 // Release -> provisioning resume (#2341). Closes the gap #2339 stated: releasing
 // a hold un-blocks the next run but nothing enqueued it, and a cursor-based
 // source journal never re-delivers the original event.
 export type {
   IOrderProvisioningResumeService,
+  MultipackReleaseResult,
   OrderProvisioningResumeResult,
   ProvisioningResumeSkipReason,
 } from './application/interfaces/order-provisioning-resume.service.interface';
@@ -460,6 +649,13 @@ export type {
   OrderLifecycleRelayResult,
   OrderLifecycleRelayTargetResult,
 } from './application/interfaces/order-lifecycle-relay.service.interface';
+export type { IOrderShippingNoticeService } from './application/interfaces/order-shipping-notice.service.interface';
+export type {
+  IPaymentWritebackService,
+  PlanPaymentWritebackInput,
+  PushPaymentWritebackInput,
+  PushPaymentWritebackOutcome,
+} from './application/interfaces/payment-writeback.service.interface';
 // #2401: the `dispatch` fulfilment-progress intent consumer.
 export type {
   FulfillmentDispatchIntent,
@@ -469,6 +665,26 @@ export type {
 export { FULFILLMENT_DISPATCH_RELAY_ORIGIN } from './application/services/fulfillment-dispatch-relay.service';
 export type { IOrderRefundService } from './application/interfaces/order-refund.service.interface';
 export { OrderRefundService } from './application/services/order-refund.service';
+export type {
+  IOrderRefundObservationService,
+  RefundObservationResult,
+} from './application/interfaces/order-refund-observation.service.interface';
+export {
+  OrderRefundObservationService,
+  buildObservedRefundIdempotencyKey,
+} from './application/services/order-refund-observation.service';
+export type {
+  IOrderRefundRelayService,
+  RefundRelayResult,
+} from './application/interfaces/order-refund-relay.service.interface';
+export { OrderRefundRelayService } from './application/services/order-refund-relay.service';
+export type { SourceRefundObservation } from './domain/types/source-refund-observation.types';
+export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
+export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
+export {
+  isRefundObservationEnabled,
+  REFUND_OBSERVATION_ENV_VAR,
+} from './domain/types/refund-observation-flag.types';
 export type {
   ITaxRateBackfillService,
   TaxRateBackfillPageInput,
@@ -493,9 +709,43 @@ export type {
   MarginTrendPoint,
   MarginVariantView,
 } from './domain/types/order-margin-analytics.types';
+export type {
+  IOrderBundleDocumentService,
+  GiftSlotCostLine,
+} from './application/services/order-bundle-document.service.interface';
+export type { IGiftReportService } from './application/services/gift-report.service.interface';
+export {
+  summarizeGiftReport,
+  bucketGiftCosts,
+  GiftReportSourceFilterValues,
+} from './domain/types/gift-report.types';
+export type {
+  BundleComponentDemandRow,
+  BundleReport,
+  BundleReportComponent,
+  BundleReportRow,
+  GiftCostBasis,
+  GiftCostGranularity,
+  GiftCostPoint,
+  GiftCostSeries,
+  GiftReportEntry,
+  GiftReportFilters,
+  GiftReportGroup,
+  GiftReportSourceFilter,
+  GiftReportSummary,
+  GiftReportTotals,
+} from './domain/types/gift-report.types';
+export type {
+  IOrderGiftService,
+  ApplyGiftRulesInput,
+  ApplyGiftRulesResult,
+  GiftPreviewInput,
+  GiftPreviewResult,
+} from './application/services/order-gift.service.interface';
 export type { IOrderLineCostService } from './application/services/order-line-cost.service.interface';
 export type {
   OrderLineCostView,
+  OrderGiftSlotCostView,
   OrderLineCostsResult,
 } from './domain/types/order-line-cost.types';
 export type { ICostCoverageService } from './application/services/cost-coverage.service.interface';
@@ -582,11 +832,34 @@ export type { OrderExportColumnId, OrderExportCellValue } from './domain/order-e
 export { buildOrderExportCsv } from './domain/order-export-csv';
 // `searchText` re-derivation under the current PII mode (#3507 G03-14).
 export type { IOrderSearchTextReindexService } from './application/services/order-search-text-reindex.service.interface';
+export type { IOrderBuyerDataRetentionService } from './application/services/order-buyer-data-retention.service.interface';
+export type {
+  OrderBuyerDataRetentionRunResult,
+  OrderBuyerDataRetentionConnectionResult,
+} from './domain/types/order-buyer-data-retention.types';
+export { redactOrderSnapshotBuyerData } from './domain/order-buyer-data-redaction';
 export type {
   OrderSearchTextReindexRow,
   OrderSearchTextRewrite,
   OrderSearchTextReindexRunResult,
 } from './domain/types/order-search-text-reindex.types';
+// Buyer data retention (#4289).
+export type { IBuyerDataRetentionService } from './application/services/buyer-data-retention.service.interface';
+export type {
+  BuyerDataAgeBucket,
+  BuyerDataAgeHistogram,
+  BuyerDataSkippedByReason,
+  BuyerDataRetentionCounts,
+  BuyerDataRetentionPreview,
+  BuyerDataRetentionPreviewInput,
+  BuyerDataRetentionRunResult,
+  BuyerDataRetentionSample,
+} from './domain/types/buyer-data-retention.types';
+export {
+  BUYER_PLACEHOLDER_PREFIX,
+  buildBuyerPlaceholder,
+  eraseBuyerPersonalDataFromSnapshot,
+} from './domain/buyer-data-retention';
 export * from './orders.tokens';
 export type {
   OrderLabelVoiderPort,
@@ -604,10 +877,23 @@ export {
 
 // Domain exceptions
 export { OrderRecordNotFoundException } from './domain/exceptions/order-record-not-found.exception';
+export { OrderSyncStartUnavailableError } from './domain/exceptions/order-sync-start-unavailable.error';
 export { NoBuyerNoteException } from './domain/exceptions/no-buyer-note.exception';
 export { MissingOrderItemMappingError } from './domain/exceptions/missing-order-item-mapping.error';
 export { OrderDestinationNotFoundException } from './domain/exceptions/order-destination-not-found.exception';
 export { OrderDestinationNotRetryableException } from './domain/exceptions/order-destination-not-retryable.exception';
+export { SourceOrderNotFoundException } from './domain/exceptions/source-order-not-found.exception';
+export { SourceOrderLookupFailedException } from './domain/exceptions/source-order-lookup-failed.exception';
+export { SourceOrderSyncInProgressException } from './domain/exceptions/source-order-sync-in-progress.exception';
+export type {
+  ISourceOrderFetchService,
+  SourceOrderPreview,
+  SourceOrderPreviewLine,
+  SourceOrderReferenceKind,
+  SourceOrderSyncResult,
+} from './application/interfaces/source-order-fetch.service.interface';
+export { SourceOrderReferenceKindValues } from './application/interfaces/source-order-fetch.service.interface';
+export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';
 export { OrderSnapshotUnavailableError } from './domain/exceptions/order-snapshot-unavailable.error';
@@ -666,25 +952,34 @@ export {
   addressEditTargetRef,
   lineQuantityEditTargetRef,
   deliveryMethodEditTargetRef,
+  giftEditTargetRef,
   discountEditTargetRef,
   discountRefundTargetRef,
   discountCorrectionTargetRef,
 } from './domain/types/order-change.types';
 // #3542 — the operator-edit overlay and its pure merge.
+export { freezeGiftUnitCost } from './application/services/gift-unit-cost';
+export type { FrozenGiftCost } from './application/services/gift-unit-cost';
 export {
   readOrderEdits,
   applyOrderEditsToSnapshot,
   applyOrderEditsToOrder,
   effectiveLineQuantity,
+  orderEditLockKey,
   describeEditedTotals,
   resolveTotalUnitPrice,
   readLineEditTreatments,
   findUnmatchedLineEdits,
+  olGiftLineKey,
+  addedLineToOrderItem,
+  OL_GIFT_LINE_KEY_PREFIX,
+  OPERATOR_GIFT_LINE_KEY_PREFIX,
 } from './domain/types/order-edits.types';
 export type {
   OrderEdits,
   OrderAddressEdit,
   OrderLineEdit,
+  OrderAddedLineEdit,
   OrderDeliveryMethodEdit,
   OrderEditedTotals,
   ApplyOrderEditInput,
@@ -731,6 +1026,26 @@ export type {
   ApplyOrderCancellationEffectsInput,
   OrderCancellationEffectsResult,
 } from './application/interfaces/order-cancellation-effects.service.interface';
+// #3961 - a line change the order source reports after routing.
+export type {
+  IOrderSourceAmendmentEffectsService,
+  ReconcileSourceAmendmentInput,
+  AcceptSourceChangeInput,
+  SourceAmendmentReconcileOutcome,
+  SourceAmendmentReconcileResult,
+} from './application/interfaces/order-source-amendment-effects.service.interface';
+export {
+  SourceChangeHoldCauseValues,
+  isSourceChangeHoldCause,
+  planSourceAmendment,
+  sourceChangeAcceptTargetRef,
+} from './domain/types/source-amendment-plan.types';
+export type {
+  SourceChangeHoldCause,
+  SourceAmendmentLine,
+  SourceAmendmentPlan,
+  SourceAmendmentPlanInput,
+} from './domain/types/source-amendment-plan.types';
 export type {
   OrderAmendmentRequestKind,
   OrderCorrectionChangeKind,
@@ -808,6 +1123,15 @@ export type { IOrderHoldProjectionReconcileService } from './application/interfa
 export type { HoldProjectionReconcileResult } from './domain/types/order-hold-projection.types';
 export { OrderHoldsModule } from './order-holds.module';
 export * from './domain/types/order-discount-split.types';
+export * from './domain/types/unmatched-line-acceptance.types';
+export type {
+  IOrderUnmatchedLinesService,
+  AcceptUnmatchedLinesInput,
+  MatchUnmatchedOfferInput,
+  MatchUnmatchedOfferResult,
+  UnmatchedLinesResumeResult,
+} from './application/interfaces/order-unmatched-lines.service.interface';
+export * from './domain/exceptions/unmatched-line.exceptions';
 
 // Automatic buyer emails, opt-in per connection (#3554).
 export { BuyerEmailDelivery } from './domain/entities/buyer-email-delivery.entity';
@@ -829,3 +1153,4 @@ export type {
   SendBuyerEmailTestInput,
   SendBuyerEmailTestResult,
 } from './application/interfaces/buyer-email-notification.service.interface';
+export type { ObservedSourcePaymentMethod } from './domain/types/observed-source-payment-method.types';

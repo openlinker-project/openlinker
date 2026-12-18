@@ -59,7 +59,7 @@ describe('SalesDocumentCountryDefaultRepository', () => {
       });
 
       expect(ormRepository.upsert).toHaveBeenCalledWith(
-        { country: 'PL', documentKind: 'invoice', connectionId: 'conn-1' },
+        { country: 'PL', mode: 'document', documentKind: 'invoice', connectionId: 'conn-1' },
         { conflictPaths: ['country'] },
       );
       expect(ormRepository.findOneOrFail).toHaveBeenCalledWith({
@@ -83,13 +83,41 @@ describe('SalesDocumentCountryDefaultRepository', () => {
       });
 
       expect(ormRepository.upsert).toHaveBeenCalledWith(
-        { country: 'PL', documentKind: 'fiscal-receipt', connectionId: 'conn-receipt-only' },
+        { country: 'PL', mode: 'document', documentKind: 'fiscal-receipt', connectionId: 'conn-receipt-only' },
         { conflictPaths: ['country'] },
       );
       expect(saved.documentKind).toBe('fiscal-receipt');
     });
 
-    it('should never fall back to findOne + create/save (no TOCTOU window)', async () => {
+    // #4507: a non-document last row clears the target so the CHECK holds.
+    it('should write a hold row with no kind and no connection, even if the input names them', async () => {
+      ormRepository.findOneOrFail.mockResolvedValue(
+        ormRow({ mode: 'hold', documentKind: null, connectionId: null }),
+      );
+
+      const saved = await repository.upsert({
+        country: 'PL',
+        mode: 'hold',
+        documentKind: 'invoice',
+        connectionId: 'conn-1',
+      });
+
+      expect(ormRepository.upsert).toHaveBeenCalledWith(
+        { country: 'PL', mode: 'hold', documentKind: null, connectionId: null },
+        { conflictPaths: ['country'] },
+      );
+      expect(saved).toMatchObject({ mode: 'hold', documentKind: null, connectionId: null });
+    });
+
+    it('should read a mode this build does not know as hold, never as a route', async () => {
+      ormRepository.findOne.mockResolvedValue(ormRow({ mode: 'future-mode' }));
+
+      const row = await repository.findById('default-1');
+
+      expect(row?.mode).toBe('hold');
+    });
+
+        it('should never fall back to findOne + create/save (no TOCTOU window)', async () => {
       ormRepository.findOneOrFail.mockResolvedValue(ormRow());
 
       await repository.upsert({ country: 'DE', documentKind: 'fiscal-receipt', connectionId: 'conn-1' });

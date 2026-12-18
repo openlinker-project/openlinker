@@ -46,18 +46,9 @@
  * @module apps/web/src/features/returns/components
  */
 import { useMemo, useState, type FormEvent, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input } from '@openlinker/ui';
 import { isUnmappedApiError } from '../../../shared/api/api-error';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { WriteAccess } from '../../../shared/auth/use-permission';
 // Cross-feature import goes through the orders barrel — the same route
@@ -65,7 +56,6 @@ import type { WriteAccess } from '../../../shared/auth/use-permission';
 import { useOrdersQuery } from '../../orders';
 import { useMatchReturnToOrderMutation } from '../hooks/use-match-return-to-order-mutation';
 import { readMatchRefusalReason } from '../lib/match-error';
-import { MATCH_RETURN_DIALOG_COPY as COPY } from '../lib/match-return-dialog.copy';
 
 /** Recent orders offered as suggestions, matching the command-palette bound. */
 const RECENT_ORDERS_LIMIT = 20;
@@ -94,6 +84,7 @@ export function MatchReturnDialog({
   onMatched,
   writeAccess,
 }: MatchReturnDialogProps): ReactElement {
+  const COPY = useMessages('returns').matchReturnDialog;
   const [value, setValue] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   // A DISTINCT rendering from the mutation's own `isError` — a lost race is a
@@ -150,7 +141,7 @@ export function MatchReturnDialog({
         onError: (error) => {
           const reason = readMatchRefusalReason(error);
           if (reason === 'unknown-order') {
-            setFieldError(COPY.unknownOrder(trimmed));
+            setFieldError(interpolate(COPY.unknownOrder, { typed: trimmed }));
             return;
           }
           if (reason === 'already-attributed') {
@@ -228,9 +219,10 @@ export function MatchReturnDialog({
 
               {resolvedOrder !== null ? (
                 <p className="text-muted match-return-dialog__resolved-order">
-                  {COPY.resolvedOrder(
-                    resolvedOrder.syncStatus[0]?.externalOrderNumber ?? resolvedOrder.internalOrderId,
-                  )}
+                  {interpolate(COPY.resolvedOrder, {
+                    orderNumber:
+                      resolvedOrder.syncStatus[0]?.externalOrderNumber ?? resolvedOrder.internalOrderId,
+                  })}
                 </p>
               ) : null}
 

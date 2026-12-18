@@ -1,0 +1,156 @@
+{
+  "columnsPanel": {
+    "alwaysFirst": "zawsze pierwsza",
+    "announceColumnHidden": "Kolumna {position} ukryta",
+    "announceColumnMoved": "Kolumna przeniesiona na pozycję {position}",
+    "announceHidden": "Pole {name} ukryte",
+    "announceMoved": "Pole {name} przeniesione do kolumny {position}",
+    "beside": "Obok",
+    "besideLabel": "Postaw {name} obok, w osobnej kolumnie",
+    "columnGroup": "Kolumna {position}",
+    "columnLeft": "Kolumna {position} w lewo",
+    "columnRight": "Kolumna {position} w prawo",
+    "description": "Ułóż tabelę po swojemu. Proponujemy układ, ale nic nie jest na sztywno.",
+    "done": "Gotowe",
+    "dropColumnHere": "Przenieś kolumnę tutaj",
+    "dropOwnColumn": "Upuść tutaj: osobna kolumna",
+    "hiddenFields": "Ukryte pola",
+    "hideColumn": "Ukryj kolumnę {position}",
+    "hideColumnTitle": "Ukryj kolumnę",
+    "hideField": "Ukryj pole {name}",
+    "hideFieldTitle": "Ukryj pole",
+    "layout": "Układ tabeli",
+    "layoutHint": "Przeciągnij pole na kolumnę, żeby było pod innym. Upuść je między kolumnami, żeby stało obok. Bez myszy: przyciski przy polu.",
+    "left": "W lewo",
+    "noCustomViews": "Zapisane dla Ciebie na tej liście. Ta lista nie ma własnych widoków.",
+    "oneField": "Jedno pole",
+    "ownTag": "Twój układ",
+    "restoreSuggested": "Przywróć proponowany układ",
+    "right": "W prawo",
+    "show": "Pokaż",
+    "showLabel": "Pokaż pole {name}",
+    "sort": "Sortowanie",
+    "sortableTitle": "Można po nim sortować",
+    "stackedFields": {
+      "few": "{n} pola jedno pod drugim",
+      "many": "{n} pól jedno pod drugim",
+      "one": "{n} pole jedno pod drugim",
+      "other": "{n} pola jedno pod drugim"
+    },
+    "suggestedTag": "Proponowany",
+    "title": "Kolumny i sortowanie",
+    "trigger": "Kolumny i sortowanie",
+    "under": "Pod: {name}",
+    "underLabel": "Postaw {name} pod polem {target}"
+  },
+  "deleteDialog": {
+    "body": "Dane nie zostaną zmienione. Usunięte zostaną tylko zapisane filtry i kolumny.",
+    "confirm": "Usuń widok",
+    "sharedWarning": "Widok zniknie dla wszystkich.",
+    "title": "Usunąć „{name}”?",
+    "unsavedWarning": "Niezapisane zmiany też zostaną utracone."
+  },
+  "edited": {
+    "changes": {
+      "columns": "Kolumny",
+      "fields": "Pola",
+      "filters": "Filtry",
+      "sort": "Sortowanie"
+    },
+    "group": "Niezapisane zmiany widoku",
+    "reset": "Cofnij zmiany",
+    "saveAsMine": "Zapisz jako mój widok…",
+    "saveAsNew": "Zapisz jako nowy…",
+    "saveAsView": "Zapisz jako widok…",
+    "saveChanges": "Zapisz zmiany",
+    "status": "Widok {name} ma niezapisane zmiany: {changes}.",
+    "tag": "Zmieniono · {changes}"
+  },
+  "errors": {
+    "conflict": "Ktoś inny zmienił „{name}” w trakcie edycji. Wczytaj widoki ponownie i powtórz zmianę.",
+    "conflictAction": "Wczytaj ponownie",
+    "generic": "Nie udało się zapisać widoku. Spróbuj ponownie."
+  },
+  "repair": {
+    "body": "Brakujące elementy są pomijane, dopóki tego nie naprawisz.",
+    "dismiss": "Zamknij",
+    "fix": "Usuń brakujące elementy i zapisz",
+    "issues": {
+      "invalidFilterValue": "Filtr „{name}” nie przyjmuje już wartości „{value}”, więc ten widok go pomija.",
+      "unknownColumn": "Kolumna „{name}” już nie istnieje.",
+      "unknownFilter": "Filtr „{name}” już nie istnieje, więc ten widok go pomija.",
+      "unknownPart": "Pole kolumny „{column}” już nie istnieje.",
+      "unknownSort": "Pole sortowania już nie istnieje, używamy: „{fallback}”."
+    },
+    "saveAsMine": "Zapisz jako mój widok…",
+    "title": "Ten widok wymaga naprawy."
+  },
+  "saveDialog": {
+    "cancel": "Anuluj",
+    "createDescription": "Zapisuje bieżące filtry, sortowanie i kolumny pod wybraną nazwą.",
+    "createTitle": "Zapisz jako nowy widok",
+    "defaultCheck": "Otwieraj: {page} w tym widoku domyślnie",
+    "errors": {
+      "required": "Wpisz nazwę widoku.",
+      "taken": "Widok o tej nazwie już istnieje."
+    },
+    "everyone": "Wszyscy",
+    "layoutNote": "Układ kolumn jest osobisty i nie zapisuje się w widoku. Inni zobaczą kolumny widoku.",
+    "nameLabel": "Nazwa",
+    "namePlaceholder": "np. Allegro, gotowe do pakowania",
+    "onlyMe": "Tylko ja",
+    "renameDescription": "Zmienia nazwę widoku. Jego filtry i kolumny zostają bez zmian.",
+    "renameTitle": "Zmień nazwę widoku",
+    "saveName": "Zapisz nazwę",
+    "saveView": "Zapisz widok",
+    "scopeAdminsOnly": "Tylko administratorzy",
+    "scopeHint": {
+      "personal": "Widoczny tylko na Twoim koncie.",
+      "shared": "Widzą go wszyscy. Edytować i usuwać mogą go tylko administratorzy.",
+      "viewer": "Widoki wspólne tworzą administratorzy. Możesz skopiować taki widok do własnych."
+    },
+    "scopeLabel": "Kto go widzi",
+    "summary": {
+      "label": "Co zostanie zapisane",
+      "sort": "Sortowanie: {label}"
+    }
+  },
+  "sortField": {
+    "ascending": "{label}, sortowanie rosnąco",
+    "descending": "{label}, sortowanie malejąco",
+    "sortable": "{label}, sortuj"
+  },
+  "toasts": {
+    "copied": "Skopiowano do Twoich widoków.",
+    "copiedWithChanges": "Skopiowano wraz z bieżącymi zmianami.",
+    "defaultSet": "{page}: domyślnie otworzy się „{name}”.",
+    "deleted": "Usunięto „{name}”.",
+    "deletedDefault": "{page}: teraz otwiera się {fallback}.",
+    "discarded": "Odrzucono zmiany w widoku „{name}”.",
+    "renamed": "Zmieniono nazwę na „{name}”.",
+    "savedChanges": "Zapisano zmiany w widoku „{name}”.",
+    "savedView": "Zapisano widok „{name}”.",
+    "savedViewShared": "Zapisano widok „{name}” dla wszystkich.",
+    "undo": "Cofnij"
+  },
+  "viewsBar": {
+    "actionsFor": "Działania dla widoku {name}",
+    "builtIn": "Wbudowane",
+    "copyWord": "kopia",
+    "defaultBadge": "Domyślny",
+    "defaultForMe": "Mój domyślny ✓",
+    "delete": "Usuń",
+    "duplicate": "Skopiuj do moich",
+    "group": "Widoki",
+    "itemWithCount": "{name}, {count}",
+    "mine": "Moje",
+    "none": "Jeszcze brak.",
+    "openByDefault": "Otwieraj domyślnie",
+    "rename": "Zmień nazwę",
+    "saveNew": "Zapisz bieżące filtry jako nowy widok…",
+    "shared": "Wspólne",
+    "triggerAttention": "W jednym z widoków coś wymaga uwagi",
+    "triggerWithActive": "Widoki, aktywny: {name}",
+    "viewsButton": "Widoki"
+  }
+}

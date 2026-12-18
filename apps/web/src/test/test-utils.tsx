@@ -8,13 +8,18 @@ import { ApiClientProvider } from '../app/api/api-client-provider';
 import { ApiError } from '../shared/api/api-error';
 import type { BenchApi } from '../features/bench/api/bench-work.api';
 import type { Connection } from '../features/connections/api/connections.types';
+import { resolveTriggerModelForKind } from '../features/connections/lib/resolve-trigger-model-for-kind';
+import type {
+  SalesDocumentIssueModesResponse,
+  SalesDocumentKindIssueModeView,
+} from '../features/sales-documents/api/sales-document-channel.types';
 import type { EanCategoryMatchStreamEvent } from '../features/listings/api/listings.types';
 import { createNoopSessionAdapter } from '../shared/auth/noop-session-adapter';
 import type { SessionAdapter } from '../shared/auth/session-adapter';
 import { SessionProvider } from '../shared/auth/session-provider';
 import { PermissionValues, type Session, type SessionUser } from '../shared/auth/session.types';
 import { ToastProvider } from '../shared/ui/toast-provider';
-import { TooltipProvider } from '../shared/ui/tooltip';
+import { TooltipProvider } from '@openlinker/ui';
 import { LocaleProvider } from '../shared/i18n';
 import type { OpenLinkerPlugin } from '../shared/plugins';
 import { PluginRegistryProvider } from '../shared/plugins';
@@ -24,6 +29,8 @@ import { IN_TREE_MOCK_API_NAMESPACES, type PluginMockApiNamespacesFactory } from
 interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   apiClient?: ApiClient;
   route?: string;
+  /** Location state for `route`, as a `<Link state>` would carry it. */
+  routeState?: unknown;
   sessionAdapter?: SessionAdapter;
   /**
    * Override the in-tree plugin manifest visible to `usePlatform()` /
@@ -179,19 +186,82 @@ function withTwoStageReads<T extends Record<string, unknown>>(namespace: T): T {
   };
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * What `GET /sales-documents/settings/issue-modes` answers for these connections: the server reads
+ * the UNREDACTED config, so a test listing connections with a config gets the matching modes by
+ * default. A test about a read role overrides it, since that role's listed config is `{}`.
+ */
+export function issueModesFromConnections(
+  connections: readonly Connection[]
+): SalesDocumentIssueModesResponse {
+  const modeOf = (config: unknown, kind: string): SalesDocumentKindIssueModeView => {
+    const sd = isPlainRecord(config) && isPlainRecord(config.salesDocument) ? config.salesDocument : {};
+    const schedules = isPlainRecord(sd.batchSchedules) ? sd.batchSchedules : {};
+    const schedule = schedules[kind];
+    return {
+      triggerModel: resolveTriggerModelForKind(config, kind).model,
+      dailyBatchTime:
+        isPlainRecord(schedule) && schedule.frequency === 'daily' && typeof schedule.time === 'string'
+          ? schedule.time
+          : null,
+    };
+  };
+  return {
+    connections: connections.map((c) => {
+      const sd = isPlainRecord(c.config?.salesDocument) ? c.config.salesDocument : {};
+      return {
+        connectionId: c.id,
+        documentKind: typeof sd.documentKind === 'string' ? sd.documentKind : null,
+        invoice: modeOf(c.config, 'invoice'),
+        'fiscal-receipt': modeOf(c.config, 'fiscal-receipt'),
+      };
+    }),
+  };
+}
+
 export function createMockApiClient(
   overrides: DeepPartialApiClient = {},
-  mockApiNamespaces: readonly PluginMockApiNamespacesFactory[] = IN_TREE_MOCK_API_NAMESPACES,
+  mockApiNamespaces: readonly PluginMockApiNamespacesFactory[] = IN_TREE_MOCK_API_NAMESPACES
 ): ApiClient {
   const core: CoreApiClient = {
     request: overrides.request ?? vi.fn(),
-    requestBlob: overrides.requestBlob ?? vi.fn(),
+    // Rejects by default: a surface asking for a proxied picture falls back to
+    // its placeholder, as it would when the API has no image.
+    requestBlob: overrides.requestBlob ?? vi.fn().mockRejectedValue(new Error('No image in this test')),
     requestFile: overrides.requestFile ?? vi.fn(),
     requestStream: overrides.requestStream ?? vi.fn(),
     adapters: {
       list: vi.fn().mockResolvedValue([]),
       ...overrides.adapters,
     } as ApiClient['adapters'],
+    buyerData: {
+      preview: vi.fn().mockResolvedValue({
+        toHide: 120,
+        toErase: 40,
+        alreadyHiddenDueForErase: 0,
+        total: 1000,
+        totalOrders: 1500,
+        skippedProtected: 3,
+        skippedByReason: { openReturn: 2, hold: 1, invoicePending: 0 },
+        samples: [{ orderRef: 'OL-91240', placedAt: '2024-12-01T10:00:00.000Z', maskedBuyer: 'J. K.' }],
+      }),
+      ageHistogram: vi.fn().mockResolvedValue({
+        bucketUnit: 'month',
+        buckets: Array.from({ length: 36 }, (_, ageMonths) => ({
+          ageMonths,
+          visible: Math.max(0, 60 - ageMonths),
+          hidden: 0,
+          erased: 0,
+        })),
+        totalOrders: 1500,
+        oldestPlacedAt: '2023-12-01T10:00:00.000Z',
+      }),
+      ...overrides.buyerData,
+    },
     buyerEmails: {
       listForOrder: vi.fn().mockResolvedValue([]),
       sendTest: vi.fn().mockResolvedValue(undefined),
@@ -223,7 +293,13 @@ export function createMockApiClient(
       listRunsBySubject: vi.fn().mockResolvedValue(null),
       listRunFeed: vi
         .fn()
-        .mockResolvedValue({ runs: [], limit: 50, hasMore: false, recordingAvailable: true, note: null }),
+        .mockResolvedValue({
+          runs: [],
+          limit: 50,
+          hasMore: false,
+          recordingAvailable: true,
+          note: null,
+        }),
       replace: vi.fn(),
       remove: vi.fn().mockResolvedValue(undefined),
       ...overrides.automations,
@@ -393,8 +469,22 @@ export function createMockApiClient(
     connections: {
       create: vi.fn().mockResolvedValue(sampleConnection),
       disable: vi.fn().mockResolvedValue({ ...sampleConnection, status: 'disabled' }),
-      archive: vi.fn().mockResolvedValue({ ...sampleConnection, status: 'archived', credentialsBacked: true, credentialsStored: false }),
-      restore: vi.fn().mockResolvedValue({ ...sampleConnection, status: 'disabled', credentialsBacked: true, credentialsStored: false }),
+      archive: vi
+        .fn()
+        .mockResolvedValue({
+          ...sampleConnection,
+          status: 'archived',
+          credentialsBacked: true,
+          credentialsStored: false,
+        }),
+      restore: vi
+        .fn()
+        .mockResolvedValue({
+          ...sampleConnection,
+          status: 'disabled',
+          credentialsBacked: true,
+          credentialsStored: false,
+        }),
       getBankAccounts: vi.fn().mockResolvedValue([]),
       setDefaultBankAccount: vi.fn().mockResolvedValue(undefined),
       getDiagnostics: vi.fn().mockResolvedValue({
@@ -406,6 +496,16 @@ export function createMockApiClient(
         recentErrors: [],
         recentJobs: [],
       }),
+      getJobHistory: vi
+        .fn()
+        .mockResolvedValue({
+          items: [],
+          total: 0,
+          windowTotal: 0,
+          errorTotal: 0,
+          jobTypes: [],
+          since: '2026-01-01T00:00:00.000Z',
+        }),
       getById: vi.fn().mockResolvedValue(sampleConnection),
       list: vi.fn().mockResolvedValue([sampleConnection]),
       test: vi.fn().mockResolvedValue({ success: true, status: 200, message: 'OK', latencyMs: 42 }),
@@ -503,7 +603,9 @@ export function createMockApiClient(
       // #1909 — empty list default: the normal never-registered state, never a
       // 404 (OpenLinker never asserts an order requires a receipt).
       listForOrder: vi.fn().mockResolvedValue([]),
-      sendEmail: vi.fn().mockResolvedValue({ delivered: true, recipient: null, sentVia: 'openlinker' }),
+      sendEmail: vi
+        .fn()
+        .mockResolvedValue({ delivered: true, recipient: null, sentVia: 'openlinker' }),
       register: vi.fn().mockResolvedValue({
         orderId: 'ord_1',
         connectionId: 'conn_fiscal',
@@ -550,6 +652,7 @@ export function createMockApiClient(
       // #3568. An install with no movements; the count is only requested for a full page.
       listMovements: vi.fn().mockResolvedValue({ items: [], limit: 20, offset: 0 }),
       countMovements: vi.fn().mockResolvedValue({ total: 0 }),
+      listMovementPushes: vi.fn().mockResolvedValue({ items: [] }),
       listActiveLocations: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 1 }),
       bootstrapLocations: vi.fn().mockResolvedValue({ created: [], existingCodes: [] }),
       // #3569 - the honest default is a stock view that names no variants, so a
@@ -574,7 +677,7 @@ export function createMockApiClient(
       getForOrder: vi
         .fn()
         .mockRejectedValue(
-          new ApiError('No invoice for order', 404, { message: 'No invoice for order' }),
+          new ApiError('No invoice for order', 404, { message: 'No invoice for order' })
         ),
       // #758 — empty paginated list default so the /invoices list page (and any
       // other `invoicing.list` caller) does not hit `undefined` once `list` is
@@ -591,9 +694,7 @@ export function createMockApiClient(
       // UPO preview/download path don't hit `undefined`.
       downloadUpo: vi.fn().mockResolvedValue(new Blob([''], { type: 'application/pdf' })),
       // #1228 — resolves to an empty HTML blob by default for FA(3) doc tests.
-      downloadDocument: vi
-        .fn()
-        .mockResolvedValue(new Blob([''], { type: 'text/html' })),
+      downloadDocument: vi.fn().mockResolvedValue(new Blob([''], { type: 'text/html' })),
       // #2076 — 409 default ("no content snapshot for this invoice"), mirroring
       // the real endpoint's terminal 409 and the `getForOrder` 404 precedent
       // above. This puts correction-flow tests on the picker's manual-entry
@@ -602,7 +703,7 @@ export function createMockApiClient(
       getContent: vi
         .fn()
         .mockRejectedValue(
-          new ApiError('No content snapshot', 409, { message: 'No content snapshot' }),
+          new ApiError('No content snapshot', 409, { message: 'No content snapshot' })
         ),
       // #2558 — default so a rejected-clearance resend affordance doesn't hit
       // `undefined` in a test that doesn't override it.
@@ -721,6 +822,16 @@ export function createMockApiClient(
         blocked: 0,
         ready: 0,
       }),
+      // #4552 - the Start page pipeline; every step empty by default.
+      pipelineSummary: vi.fn().mockResolvedValue({
+        new: 0,
+        toPack: 0,
+        packed: 0,
+        shipped: 0,
+        delivered: 0,
+        failed: 0,
+        dueToday: 0,
+      }),
       getById: vi.fn().mockResolvedValue(null),
       listLineCosts: vi.fn().mockResolvedValue({ currency: null, lines: [] }),
       listDocumentEmails: vi.fn().mockResolvedValue([]),
@@ -747,6 +858,21 @@ export function createMockApiClient(
         .fn()
         .mockRejectedValue(new ApiError('Adapter does not support live offer reading', 422, null)),
       updateOfferFields: vi.fn().mockResolvedValue({ jobId: 'job-1' }),
+      // #3962 - a live product with nothing held: the product page's sales
+      // channels section renders nothing and the products banner stays away.
+      previewBundleOffers: vi.fn().mockResolvedValue({ entries: [] }),
+      getProductSaleStatus: vi.fn().mockResolvedValue({
+        productId: '',
+        deletedAtSource: false,
+        deletedAt: null,
+        staleVariantIds: [],
+        staleSkus: [],
+        ordersSinceDeletion: null,
+        checkedAt: null,
+        rows: [],
+      }),
+      getSaleHoldAttentionCount: vi.fn().mockResolvedValue({ productsStillOnSale: 0 }),
+      releaseSaleHolds: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       // ADR-046: the frontend holds no default format, so a component that
       // mounts a description editor renders a disabled placeholder until this
       // read resolves. Defaulting it permissively here keeps every existing
@@ -813,7 +939,7 @@ export function createMockApiClient(
       getCatalogProduct: vi
         .fn()
         .mockRejectedValue(
-          new ApiError('Adapter does not support catalog product reading', 422, null),
+          new ApiError('Adapter does not support catalog product reading', 422, null)
         ),
       // #632 — default to a no-match outcome so existing wizard tests that
       // don't opt in behave as if the BE returned "manual / null". Tests that
@@ -874,6 +1000,14 @@ export function createMockApiClient(
       revoke: vi.fn().mockResolvedValue(undefined),
       ...overrides.mcpTokens,
     } as ApiClient['mcpTokens'],
+    savedViews: {
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn().mockResolvedValue(undefined),
+      setDefault: vi.fn().mockResolvedValue(undefined),
+      ...overrides.savedViews,
+    } as ApiClient['savedViews'],
     posthogSettings: {
       get: vi.fn().mockResolvedValue({
         enabled: false,
@@ -894,6 +1028,34 @@ export function createMockApiClient(
       clearCredentials: vi.fn().mockResolvedValue(undefined),
       ...overrides.posthogSettings,
     } as ApiClient['posthogSettings'],
+    gifts: {
+      addGiftToOrder: vi.fn(),
+      ...overrides.gifts,
+    } as ApiClient['gifts'],
+    promotions: {
+      list: vi.fn().mockResolvedValue([]),
+      get: vi.fn(),
+      create: vi.fn(),
+      replace: vi.fn(),
+      remove: vi.fn().mockResolvedValue(undefined),
+      reorder: vi.fn().mockResolvedValue([]),
+      resume: vi.fn(),
+      evaluate: vi.fn(),
+      history: vi.fn().mockResolvedValue({ items: [] }),
+      ...overrides.promotions,
+    } as ApiClient['promotions'],
+    bundles: {
+      findMany: vi.fn().mockResolvedValue([]),
+      get: vi.fn(),
+      history: vi.fn().mockResolvedValue([]),
+      usedIn: vi.fn().mockResolvedValue([]),
+      usedInMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      syncFromMaster: vi.fn(),
+      confirmMultipack: vi.fn(),
+      ...overrides.bundles,
+    } as ApiClient['bundles'],
     products: withTwoStageReads({
       list: vi.fn().mockResolvedValue({
         items: [],
@@ -930,7 +1092,9 @@ export function createMockApiClient(
       getCostSummary: vi
         .fn()
         .mockResolvedValue({ variantsWithoutCost: 0, productsWithoutCost: 0, variantsWithCost: 0 }),
-      getCostWorklist: vi.fn().mockResolvedValue({ currency: 'PLN', items: [], limit: 20, offset: 0 }),
+      getCostWorklist: vi
+        .fn()
+        .mockResolvedValue({ currency: 'PLN', items: [], limit: 20, offset: 0 }),
       countCostWorklist: vi.fn().mockResolvedValue({ total: 0 }),
       bulkFillVariantCost: vi.fn(),
       ...overrides.products,
@@ -1002,6 +1166,7 @@ export function createMockApiClient(
     // `vi.fn<BenchApi['x']>()` parameter is what turns a future drift into a
     // compile error rather than a payload that merely looks plausible.
     bench: {
+      classifyScan: vi.fn<BenchApi['classifyScan']>().mockResolvedValue({ kind: 'unknown', productName: null }),
       listWork: vi.fn<BenchApi['listWork']>().mockResolvedValue({
         works: [],
         executorName: null,
@@ -1064,14 +1229,33 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      placeBenchHold: vi
+        .fn<BenchApi['placeBenchHold']>()
+        .mockRejectedValue(new Error('bench.placeBenchHold not stubbed')),
+      reportProductNotFound: vi
+        .fn<BenchApi['reportProductNotFound']>()
+        .mockRejectedValue(new Error('bench.reportProductNotFound not stubbed')),
+      tickPackingStep: vi
+        .fn<BenchApi['tickPackingStep']>()
+        .mockRejectedValue(new Error('bench.tickPackingStep not stubbed')),
+      downloadPackingSlip: vi
+        .fn<BenchApi['downloadPackingSlip']>()
+        .mockRejectedValue(new Error('bench.downloadPackingSlip not stubbed')),
       // #3340 — the ONLY print call that stamps `labelPrintedAt`. Reachable
       // through the work, never the shipment id.
       downloadLabel: vi
         .fn<BenchApi['downloadLabel']>()
         .mockRejectedValue(new Error('bench.downloadLabel not stubbed')),
+      // #4335 — looks at the label without marking it printed.
+      downloadLabelPreview: vi
+        .fn<BenchApi['downloadLabelPreview']>()
+        .mockRejectedValue(new Error('bench.downloadLabelPreview not stubbed')),
       replaceLabel: vi
         .fn<BenchApi['replaceLabel']>()
         .mockRejectedValue(new Error('bench.replaceLabel not stubbed')),
+      replaceShipmentLabel: vi
+        .fn<BenchApi['replaceShipmentLabel']>()
+        .mockRejectedValue(new Error('bench.replaceShipmentLabel not stubbed')),
       listUnlabelledParcels: vi
         .fn<BenchApi['listUnlabelledParcels']>()
         .mockResolvedValue({ parcels: [], total: 0, truncated: false }),
@@ -1083,6 +1267,9 @@ export function createMockApiClient(
       undoLastScan: vi
         .fn<BenchApi['undoLastScan']>()
         .mockRejectedValue(new Error('bench.undoLastScan not stubbed')),
+      confirmSourceChangeTakenOut: vi
+        .fn<BenchApi['confirmSourceChangeTakenOut']>()
+        .mockRejectedValue(new Error('bench.confirmSourceChangeTakenOut not stubbed')),
       pingPresence: vi
         .fn<BenchApi['pingPresence']>()
         .mockRejectedValue(new Error('bench.pingPresence not stubbed')),
@@ -1123,6 +1310,21 @@ export function createMockApiClient(
       list: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
       ...overrides.salesDocumentList,
     } as ApiClient['salesDocumentList'],
+    // #3584 — batch issuing. Default: nothing scheduled, nothing queued, no runs.
+    salesDocumentBatch: {
+      getOverview: vi.fn().mockResolvedValue({
+        connectionId: '',
+        schedules: [],
+        queueCounts: {},
+        runningRun: null,
+      }),
+      getQueue: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], total: 0 }),
+      getRun: vi.fn().mockResolvedValue(null),
+      startRun: vi.fn().mockResolvedValue({ jobId: 'job-1' }),
+      getQueueSummary: vi.fn().mockResolvedValue({ waiting: 0, byConnection: [] }),
+      ...overrides.salesDocumentBatch,
+    } as ApiClient['salesDocumentBatch'],
     salesDocumentRules: {
       listRules: vi.fn().mockResolvedValue([]),
       createRule: vi.fn().mockResolvedValue(null),
@@ -1134,9 +1336,7 @@ export function createMockApiClient(
       // not opt in renders neither banner: an "overlapping" default would put
       // a conflict warning on every unrelated test, and a "disjoint" one would
       // claim a non-collision nothing checked.
-      checkRuleOverlap: vi
-        .fn()
-        .mockResolvedValue({ overlapping: [], disjoint: [], undecided: [] }),
+      checkRuleOverlap: vi.fn().mockResolvedValue({ overlapping: [], disjoint: [], undecided: [] }),
       listCountryDefaults: vi.fn().mockResolvedValue([]),
       upsertCountryDefault: vi.fn().mockResolvedValue(null),
       deleteCountryDefault: vi.fn().mockResolvedValue(undefined),
@@ -1149,10 +1349,23 @@ export function createMockApiClient(
         acknowledgedAt: '2026-01-01T00:00:00.000Z',
       }),
       clearAcknowledgment: vi.fn().mockResolvedValue(undefined),
+      listIssueModes: vi.fn(async () =>
+        issueModesFromConnections((await core.connections.list()) ?? [])
+      ),
       listMarkets: vi.fn().mockResolvedValue({
         windowDays: 30,
         since: '2026-01-01T00:00:00.000Z',
         markets: [],
+      }),
+      // #4437. Nothing waiting and no orders is the honest empty state a test opts out of.
+      updateRule: vi.fn().mockResolvedValue(null),
+      enableRule: vi.fn().mockResolvedValue(null),
+      disableRule: vi.fn().mockResolvedValue(null),
+      previewRule: vi.fn().mockResolvedValue({ count: 0, capped: false, sample: [] }),
+      orderCheck: vi.fn().mockResolvedValue({
+        items: [],
+        summary: { waiting: 0, issued: 0, outcomes: [] },
+        nextCursor: null,
       }),
       ...overrides.salesDocumentRules,
     } as ApiClient['salesDocumentRules'],
@@ -1163,6 +1376,20 @@ export function createMockApiClient(
       getCountryFacts: vi.fn().mockResolvedValue({ windowDays: 30, countries: [] }),
       ...overrides.deliveryOnDocuments,
     } as ApiClient['deliveryOnDocuments'],
+    giftDocuments: {
+      getSettings: vi.fn().mockResolvedValue({
+        giftDocumentForm: 'technical-cent',
+        giftDocumentFormSource: 'default',
+        updatedAt: null,
+      }),
+      saveSettings: vi.fn().mockResolvedValue({
+        giftDocumentForm: 'technical-cent',
+        giftDocumentFormSource: 'setting',
+        updatedAt: null,
+      }),
+      getProviders: vi.fn().mockResolvedValue({ providers: [] }),
+      ...overrides.giftDocuments,
+    } as ApiClient['giftDocuments'],
     // #3056. The default is a connection with no sourcing rules — the honest
     // empty ruleset, so a test that renders the table without opting in gets
     // the "no rules yet" branch rather than rows it never declared.
@@ -1184,7 +1411,34 @@ export function createMockApiClient(
     // ingestion IS configured — so a test that renders the list without opting
     // in gets the neutral "no returns yet" branch rather than the
     // configuration claim, which no test should assert by accident.
+    giftReport: {
+      getGiftReport: vi.fn().mockResolvedValue({ groups: [], totals: [] }),
+      getGiftBundleReport: vi.fn().mockResolvedValue({ bundles: [], demand: [] }),
+      ...overrides.giftReport,
+    } as ApiClient['giftReport'],
+    releaseState: {
+      getState: vi.fn().mockResolvedValue({ enabled: false, cursor: null, user: [], installation: [] }),
+      updateCursor: vi.fn(),
+      updateItems: vi.fn().mockResolvedValue([]),
+      updateSteps: vi.fn().mockResolvedValue([]),
+      ...overrides.releaseState,
+    } as ApiClient['releaseState'],
+    returnGifts: {
+      getReturnGifts: vi.fn().mockResolvedValue({ gifts: [], currency: null, refundDeductionGross: 0 }),
+      decideReturnGift: vi.fn(),
+      ...overrides.returnGifts,
+    } as ApiClient['returnGifts'],
     returns: {
+      // A plain (non-bundle) line: the preview answers, and nothing blocks the restock.
+      getBundleReturnPreview: vi.fn().mockResolvedValue({
+        isBundle: false,
+        paidPerUnitGross: null,
+        components: [],
+        splitRefusal: null,
+        splitRefusalVariantIds: [],
+        returnedShareGross: null,
+        allegroRefundHintGross: null,
+      }),
       list: vi.fn().mockResolvedValue({
         items: [],
         total: 0,
@@ -1193,9 +1447,7 @@ export function createMockApiClient(
         counts: { total: 0, orphan: 0, attributed: 0 },
         droppedCount: 0,
       }),
-      getIngestionAvailability: vi
-        .fn()
-        .mockResolvedValue({ configured: true, connectionIds: [] }),
+      getIngestionAvailability: vi.fn().mockResolvedValue({ configured: true, connectionIds: [] }),
       // #2383 — the order detail page reads this on every render. Defaulted to
       // the no-returns case so every existing order test keeps its behaviour.
       listReturnEventsForOrder: vi.fn().mockResolvedValue([]),
@@ -1211,6 +1463,16 @@ export function createMockApiClient(
         limit: 20,
         offset: 0,
       }),
+      summary: vi.fn().mockResolvedValue({
+        total: 0,
+        byStatus: { draft: 0, generated: 0, dispatched: 0, 'in-transit': 0, delivered: 0, failed: 0, cancelled: 0 },
+        byProcessor: { omp: 0, carrier: 0 },
+        byMethod: { paczkomat: 0, pickup: 0, kurier: 0, omp: 0 },
+        byConnection: {},
+        waybillRelayStuck: 0,
+        toSend: 0,
+        failedCauseGroups: [],
+      }),
       generateLabel: vi.fn().mockResolvedValue({ kind: 'omp_fulfilled' }),
       cancel: vi.fn().mockResolvedValue({
         id: 'ol_shipment_1',
@@ -1225,6 +1487,8 @@ export function createMockApiClient(
       downloadLabel: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       bulkGenerateLabels: vi.fn().mockResolvedValue({ results: [] }),
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      // An empty catalog: the service picker renders nothing unless a test supplies one.
+      listShippingServices: vi.fn().mockResolvedValue([]),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {
@@ -1240,6 +1504,8 @@ export function createMockApiClient(
       }),
       getById: vi.fn().mockResolvedValue(null),
       lookupJobForWebhookEvent: vi.fn().mockResolvedValue(null),
+      // Default: the worker has not created the row yet.
+      lookupJobByIdempotencyKey: vi.fn().mockRejectedValue(new Error('not found')),
       retry: vi.fn().mockResolvedValue(null),
       listGrouped: vi.fn().mockResolvedValue({
         groups: [],
@@ -1284,6 +1550,26 @@ export function createMockApiClient(
       getConfig: vi.fn().mockResolvedValue({ demoMode: false }),
       ...overrides.system,
     } as ApiClient['system'],
+    loginPageSettings: {
+      get: vi.fn().mockResolvedValue({
+        copy: { pl: {}, en: {} },
+        registration: { value: false, source: 'default' },
+        maxLength: {
+          headline: 60,
+          headlineAccent: 60,
+          lead: 280,
+          formTitle: 60,
+          formSubtitle: 140,
+          support: 500,
+          registerTitle: 60,
+          registerSubtitle: 140,
+        },
+        updatedAt: null,
+        updatedBy: null,
+      }),
+      update: vi.fn().mockResolvedValue(undefined),
+      ...overrides.loginPageSettings,
+    } as ApiClient['loginPageSettings'],
   };
 
   // Fold plugin mock defaults, layering caller overrides per namespace. Caller
@@ -1333,7 +1619,7 @@ const DEFAULT_TEST_USER: SessionUser = {
 };
 
 export function createAuthenticatedSessionAdapter(
-  user: SessionUser = DEFAULT_TEST_USER,
+  user: SessionUser = DEFAULT_TEST_USER
 ): SessionAdapter {
   const token = 'test-jwt-token';
   return {
@@ -1411,11 +1697,12 @@ export function stubUnavailableLocalStorage(): () => void {
 
 export function renderWithProviders(
   ui: ReactElement,
-  options: RenderWithProvidersOptions = {},
+  options: RenderWithProvidersOptions = {}
 ): RenderResult {
   const {
     apiClient = createMockApiClient(),
     route = '/',
+    routeState,
     sessionAdapter = createNoopSessionAdapter(),
     plugins = inTreePlugins,
     dataRouter = false,
@@ -1425,7 +1712,7 @@ export function renderWithProviders(
   // reach it through context rather than through a route element captured once.
   const router = dataRouter
     ? createMemoryRouter([{ path: '*', element: <DataRouterChildrenSlot /> }], {
-        initialEntries: [route],
+        initialEntries: [routeState === undefined ? route : { pathname: route, state: routeState }],
       })
     : null;
   const queryClient = new QueryClient({
@@ -1466,7 +1753,9 @@ export function renderWithProviders(
           <RouterProvider router={router} />
         </DataRouterChildrenContext.Provider>
       ) : (
-        <MemoryRouter initialEntries={[route]}>{withProviders(children)}</MemoryRouter>
+        <MemoryRouter initialEntries={[routeState === undefined ? route : { pathname: route, state: routeState }]}>
+          {withProviders(children)}
+        </MemoryRouter>
       ),
     ...renderOptions,
   });

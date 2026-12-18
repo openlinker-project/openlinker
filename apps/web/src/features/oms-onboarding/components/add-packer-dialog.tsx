@@ -9,17 +9,9 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import type { PackerSummary } from '../../users';
-import { omsOnboardingCopy as COPY } from '../lib/oms-onboarding.copy';
+import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import { PackerCreator } from './step-packers';
 
 export interface AddPackerDialogProps {
@@ -30,6 +22,7 @@ export interface AddPackerDialogProps {
 }
 
 export function AddPackerDialog({ open, onOpenChange, packers, demoReadOnly }: AddPackerDialogProps): ReactElement {
+  const COPY = useOmsOnboardingCopy();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="dialog-add-packer">

@@ -24,6 +24,7 @@ const PLATFORM_LABELS: Readonly<Record<string, string>> = {
   ksef: 'KSeF',
   inpost: 'InPost',
   'dpd-polska': 'DPD Polska',
+  dhl: 'DHL Parcel Polska',
   openlinker: 'OpenLinker',
 };
 

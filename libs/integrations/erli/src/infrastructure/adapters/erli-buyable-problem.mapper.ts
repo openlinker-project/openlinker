@@ -96,10 +96,14 @@ const ERLI_BUYABLE_PROBLEM_COPY: Record<ErliBuyableProblem, ErliBuyableProblemCo
     scope: 'offer',
     priority: 21,
   },
+  // #4456 - the usual cause is not the category id itself but the attributes
+  // that category requires (brand, product code...), which Erli needs before it
+  // accepts the category. The adapter replaces this sentence with the missing
+  // attribute names whenever Erli placed the product in a category it can read.
   category: {
-    summary: 'Category missing or not accepted',
+    summary: 'Category not accepted',
     message:
-      "Erli did not accept the category sent with this offer. Map the product's category for this connection and publish again.",
+      "Erli did not accept the category sent with this offer. Erli accepts a category only when the offer carries the attributes that category requires, such as brand or product code. Fill in the category's required parameters for this product (or map the product's category and attributes for this connection) and publish again.",
     scope: 'offer',
     priority: 22,
   },

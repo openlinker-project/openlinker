@@ -1,4 +1,4 @@
-import { KeyValueList, StatusBadge } from '@openlinker/web';
+import { KeyValueList, StatusBadge } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui (primitives-section "KeyValueList & RawPayloadPanel").

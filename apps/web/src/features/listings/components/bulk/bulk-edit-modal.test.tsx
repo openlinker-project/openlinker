@@ -11,11 +11,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders, createMockApiClient } from '../../../../test/test-utils';
 import { BulkEditModal } from './bulk-edit-modal';
 import type * as CategoryParametersStepModule from '../category-parameters-step';
 import type { BulkVariantRow, BulkWizardRow } from './bulk-wizard.types';
 import type { EanMatchCandidate } from '../../api/listings.types';
+import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
 import type { Product, ProductVariant } from '../../../products';
 import type { Connection } from '../../../connections';
 
@@ -126,6 +128,8 @@ function makeVariantRow(variant: ProductVariant, opts: { candidates?: EanMatchCa
     resolvedCategoryId: null,
     resolvedProductCardId: null,
     resolutionMethod: null,
+    overriddenCard: null,
+    mappingAgrees: false,
     categoryCandidates: opts.candidates ?? [],
     override: {},
   };
@@ -524,7 +528,7 @@ describe('BulkEditModal', () => {
     expect(baseOverride.overrides?.productCardId).toBe('card-B');
   });
 
-  it('renders a manual category-id input instead of the tree picker when the destination cannot browse', () => {
+  it('renders a manual category-id input named after the destination when it cannot browse', () => {
     renderWithProviders(
       <BulkEditModal
         open
@@ -538,7 +542,29 @@ describe('BulkEditModal', () => {
       />,
     );
 
+    // The label names the platform whose category IDs the field takes - here
+    // the destination's own, since the Allegro fixture declares no other source.
     expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+  });
+
+  it('names the borrowed taxonomy in the manual category label, not the destination (#1045)', () => {
+    // Erli takes Allegro category IDs (its plugin declares categoryIdSource), so
+    // the operator must be told to look up an Allegro ID, not an Erli one.
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={makeRow()}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Erli category ID')).not.toBeInTheDocument();
   });
 
   it('omits a blank category from the saved base override so the backend resolves it at submit (#1096)', async () => {
@@ -914,7 +940,9 @@ describe('BulkEditModal', () => {
     expect(screen.getByTestId('category-parameters-step')).toBeInTheDocument();
   });
 
-  it('hides the category-parameter step for a borrows destination even with required params (#1367)', () => {
+  // #4494: Allegro's Review does not count missing parameters (its adapter
+  // fills Stan itself), so the editor must not mark them either.
+  it('marks no missing parameter for a platform whose blocker does not count them (#4494)', () => {
     mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
     renderWithProviders(
       <BulkEditModal
@@ -922,6 +950,25 @@ describe('BulkEditModal', () => {
         onOpenChange={() => undefined}
         row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
         connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    const step = screen.getByTestId('category-parameters-step');
+    expect(step.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
+  it('hides the category-parameter step for a destination that neither browses nor reads its schema (#1367)', () => {
+    mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
+        connection={{ ...connection, platformType: 'unknown-marketplace' }}
         canBrowseCategories={false}
         currency="PLN"
         defaults={DEFAULTS}
@@ -930,7 +977,84 @@ describe('BulkEditModal', () => {
     );
 
     expect(screen.queryByText('Category parameters')).not.toBeInTheDocument();
+  });
+
+  // #4456: Erli borrows Allegro ids and has no tree to browse, but its Review
+  // blocks a row on the category's required parameters, so the editor must show
+  // the fields the blocker names - next to the manual category id.
+  it('shows the category-parameter step for Erli, which reads the schema without browsing (#4456)', () => {
+    mockCategoryParameters = [
+      { id: '248811', name: 'Marka', type: 'string', required: true, section: 'product', restrictions: {} },
+    ];
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{
+          ...makeRow(),
+          resolvedCategoryId: 'cat-1',
+          override: { overrides: { categoryId: 'cat-1' } },
+        }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: erliApiClient() },
+    );
+
     expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+    expect(screen.getByText('Category parameters')).toBeInTheDocument();
+  });
+
+  // #4456: Erli has no tree of its own, but the taxonomy read model serves the
+  // borrowed Allegro tree for its connection - so the band names the category by
+  // its path and offers the same picker, instead of a bare id.
+  it('names an Erli category by its borrowed path and offers the picker (#4456)', async () => {
+    const getCategoryPath = vi.fn().mockResolvedValue([
+      { id: '4', name: 'Elektronika' },
+      { id: '252023', name: 'Powerbanki' },
+    ]);
+    const client = erliApiClient();
+    client.mappings.getCategoryPath = getCategoryPath;
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: '252023' }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: client },
+    );
+
+    expect(await screen.findByText('Powerbanki')).toBeInTheDocument();
+    expect(getCategoryPath).toHaveBeenCalledWith('conn_erli', '252023');
+    expect(screen.getByRole('button', { name: 'Change category' })).toBeInTheDocument();
+  });
+
+  it('says the path is not synced instead of leaving a bare id unexplained (#4456)', async () => {
+    const client = erliApiClient();
+    client.mappings.getCategoryPath = vi.fn().mockResolvedValue([]);
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: '252023' }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: client },
+    );
+
+    expect(await screen.findByText('path not synced yet')).toBeInTheDocument();
   });
 
   describe('multi-variant editor (#1741)', () => {
@@ -980,7 +1104,7 @@ describe('BulkEditModal', () => {
           onSave={() => undefined}
         />,
       );
-      expect(screen.getByText('category not set')).toBeInTheDocument();
+      expect(screen.getByText('Category not set')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('radio', { name: /Shared base/ }));
       fireEvent.change(screen.getByLabelText('Allegro category ID'), {
@@ -988,9 +1112,45 @@ describe('BulkEditModal', () => {
       });
       fireEvent.click(screen.getByRole('radio', { name: /Rozmiar: M/ }));
 
-      expect(screen.queryByText('category not set')).not.toBeInTheDocument();
+      expect(screen.queryByText('Category not set')).not.toBeInTheDocument();
       // The cause is still true - only its consequence went away.
-      expect(screen.getByText('no catalog match')).toBeInTheDocument();
+      expect(screen.getByText('No catalog match')).toBeInTheDocument();
+    });
+
+    // #4003: a plugin blocker used to fall to the nameless "needs attention".
+    it('should name a plugin blocker in the variant panel when the row carries one', () => {
+      const row = makeMultiRow();
+      const blockedRow: BulkWizardRow = {
+        ...row,
+        variants: row.variants.map((v) =>
+          v.variantId === 'var_m'
+            ? { ...v, blockers: ['allegro:needs-product-parameters', 'acme:unknown-check'] }
+            : v,
+        ),
+      };
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={blockedRow}
+          connection={connection}
+          canBrowseCategories={false}
+          currency="PLN"
+          defaults={DEFAULTS}
+          focusVariantId="var_m"
+          onSave={() => undefined}
+        />,
+      );
+
+      expect(screen.getByText('add product params')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Allegro needs product parameters to create a product card for this variant.',
+        ),
+      ).toBeInTheDocument();
+      // An id no descriptor knows still says which check it is.
+      expect(screen.getByText('Needs attention: acme:unknown-check')).toBeInTheDocument();
+      expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
     });
 
     it('shows the variant category without expanding the disclosure (#2240)', () => {
@@ -1216,6 +1376,53 @@ describe('BulkEditModal', () => {
       );
       expect(screen.getByText('Show optional fields (1)')).toBeInTheDocument();
       expect(screen.getByLabelText('Zalezny for Rozmiar: M')).toBeInTheDocument();
+    });
+
+    // #4038 - the bulk editor reuses the shared combobox converter, so a
+    // dictionary pick on a custom-values parameter must reach the save as the
+    // entry id in `valuesIds`, never as the id sent for free text.
+    it('saves a dictionary pick on a custom-values parameter as valuesIds (#4038)', async () => {
+      const onSave = vi.fn();
+      const user = userEvent.setup();
+      mockCategoryParameters = [
+        {
+          id: '201017',
+          name: 'Materiał dominujący',
+          type: 'dictionary',
+          required: true,
+          restrictions: { customValuesEnabled: true },
+          section: 'product',
+          dictionary: [
+            { id: '201017_2317', value: 'bawełna' },
+            { id: '201017_2318', value: 'len' },
+          ],
+        },
+      ];
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={{ ...makeMultiRow(), override: { overrides: { categoryId: 'cat_men' } } }}
+          connection={connection}
+          canBrowseCategories={true}
+          currency="PLN"
+          defaults={DEFAULTS}
+          focusVariantId="var_m"
+          onSave={onSave}
+        />,
+      );
+
+      await user.click(
+        await screen.findByRole('combobox', { name: 'Materiał dominujący for Rozmiar: M' }),
+      );
+      await user.click(within(screen.getByRole('listbox')).getByText('bawełna'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+      await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+
+      expect(savedVariantParams(onSave, 'var_m')).toContainEqual(
+        expect.objectContaining({ id: '201017', valuesIds: ['201017_2317'] }),
+      );
     });
 
     describe('attribute prefill (#3851)', () => {
@@ -2352,5 +2559,81 @@ describe('BulkEditModal', () => {
       };
       expect(baseOverride.overrides?.platformParams?.deliveryPriceList).toBe('Kurier');
     });
+  });
+});
+
+describe('BulkEditModal for a bundle (#3520)', () => {
+  const bundle: BundleOfferPreviewOk = {
+    variantId: 'var_1',
+    status: 'ok',
+    suggestedCategoryId: '74035',
+    availableSets: 4,
+    limitingComponentVariantId: 'c1',
+    components: [
+      {
+        variantId: 'c1',
+        productId: 'p-c1',
+        name: 'Kawa 250 g',
+        sku: 'KAW-250',
+        quantity: 1,
+        giftSlot: false,
+        imageUrl: null,
+        mode: 'own-offer',
+        externalOfferId: '778',
+        cardCategoryId: '74035',
+        problems: [],
+      },
+      {
+        variantId: 'c2',
+        productId: 'p-c2',
+        name: 'Kubek 350 ml',
+        sku: 'KUB-350',
+        quantity: 1,
+        giftSlot: false,
+        imageUrl: null,
+        mode: 'new-product',
+        problems: [],
+      },
+    ],
+  };
+
+  function renderBundle(): void {
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={makeRow()}
+        connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={vi.fn()}
+        bundles={new Map([['var_1', bundle]])}
+      />,
+    );
+  }
+
+  it('should say the product is a set instead of a simple product', () => {
+    renderBundle();
+    expect(screen.getByText('Set · 2 products')).toBeInTheDocument();
+    expect(screen.queryByText('Simple product · no variants')).not.toBeInTheDocument();
+  });
+
+  it('should list the components on the marketplace with their modes', () => {
+    renderBundle();
+    expect(screen.getByText('Set contents on Allegro')).toBeInTheDocument();
+    expect(screen.getByText('Kubek 350 ml')).toBeInTheDocument();
+    expect(screen.getByText('your offer 778')).toBeInTheDocument();
+    expect(screen.getByText('new product')).toBeInTheDocument();
+  });
+
+  it('should explain that a set needs no barcode of its own', () => {
+    renderBundle();
+    expect(screen.getByText(/A set does not need its own barcode/)).toBeInTheDocument();
+  });
+
+  it('should not ask for single-product category parameters', () => {
+    renderBundle();
+    expect(screen.queryByTestId('category-parameters-step')).not.toBeInTheDocument();
   });
 });

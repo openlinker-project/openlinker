@@ -35,6 +35,11 @@
  *                      purchase) — self-configuring, skips per-scenario when
  *                      the stack lacks the order/connection a test needs.
  *                      `retries: 0` (each spec dispatches real ShipX calls).
+ *   - `dhl`          - DHL Parcel Polska against the live DHL24 sandbox (#4512):
+ *                      wizard, courier/service-point/COD labels, ZPL, protocol,
+ *                      cancel, reconcile, preflight, tracking poll. Skips
+ *                      without DHL_SANDBOX_* env. `retries: 0` (books real
+ *                      sandbox shipments).
  *   - `invoicing`    — inFakt provider run, payment marking, bulk issue/resend/
  *                      e-mail, KOR corrections, FA(3) field parity + preview,
  *                      and Transfer bank accounts (#1573). Unattended — orders
@@ -53,6 +58,15 @@
  *   - `orders`       - orders list/detail UI coverage (#2148). Read-only:
  *                      every spec narrows with URL params that cannot match and
  *                      asserts on copy and URL state. `retries: 1`.
+ *   - `ui-cleanup`   - Start, orders and products cleanup (15.12 brainstorm):
+ *                      broken-only connections, first steps, Help card,
+ *                      payment-coloured totals, coloured stock, movable SKU.
+ *                      READ-ONLY (edge states are patched responses).
+ *   - `catalog-cleanup` - catalog and orders cleanup (#4566): list toolbar,
+ *                      Views menu, field layout, products/bundles lists, peek,
+ *                      product page, orders status popover, Help, connection
+ *                      chip. Mutating (Postgres seed, one bundle definition,
+ *                      both removed after); `retries: 0`.
  *   - `perf`         - resolve-step latency + progress measurement for the bulk
  *                      publish wizard (#2205). Every OL route the wizard touches
  *                      is stubbed in-test, so it needs no seeded catalogue and
@@ -67,6 +81,11 @@
  *                      (#3912, ADR-082): settings tab, wizards, live eparagony
  *                      sandbox receipts, preview, visual parity. Own auth bootstrap.
  *                      `retries: 0` (registers real sandbox receipts).
+ *   - `buyer-data`   - buyer data retention rules (#4289): the general settings
+ *                      page, the new-connection wizard and the connection edit.
+ *                      Mutating: switches the GLOBAL buyer data setting on and
+ *                      the last test off again. Needs `E2E_DATABASE_URL` and the
+ *                      setting OFF before the run. `retries: 0`.
  *   - `g11`          - G11 product and analytics suite (#3591): variant pictures,
  *                      cost price, margin, cost work list, CSV export. Mutating;
  *                      reads its stand from `E2E_G11_SETUP`. `retries: 0`.
@@ -82,6 +101,10 @@
  *                      the confirmation says about variants that will not be
  *                      listed. Stubbed the same way, screenshots attached per
  *                      state. `retries: 1` (nothing is mutated).
+ *   - `oms-mvp-g10`  - batched sales-document issuing (#3585, mockup M15):
+ *                      mockup baselines, the live screen in every M15 state
+ *                      (reads stubbed), and a seeded golden path through a
+ *                      real batch run. `retries: 0` (the golden path seeds).
  *
  * Reporters: html + list. Retries are per-project: read-only projects (setup,
  * smoke) retry once; the mutating golden-path project runs with `retries: 0` —
@@ -241,6 +264,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      name: 'release-center',
+      testMatch: /release-center\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Access-control coverage — independent of golden-path/full-flow. Depends
       // only on `setup` for the admin storageState the UI-reflection spec's
       // admin-session assertions consume; the viewer/guest browser cases build
@@ -253,12 +283,63 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // UI cleanup from the 15.12 brainstorm: Start shows only what is broken,
+      // four first steps on a fresh install and a Help card; orders lead with
+      // products and colour the total by payment; products show stock as a
+      // coloured number and a movable SKU. READ-ONLY: every edge state is a
+      // patched API response, so a retry is harmless.
+      name: 'ui-cleanup',
+      testMatch: /tests\/ui-cleanup\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Sidebar and Start page (#4555). Touches only this browser's own
+      // localStorage, so a retry is harmless.
+      name: 'navigation',
+      testMatch: /navigation\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Furgonetka broker against its live sandbox (#4502). `retries: 0`: every
+      // case buys or cancels a real sandbox label.
+      name: 'furgonetka',
+      // Anchored on `tests/`: a checkout whose own path contains `furgonetka/`
+      // would otherwise match every spec in the suite.
+      testMatch: /tests\/furgonetka\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE, screenshot: 'on' },
+    },
+    {
+      // Which delivery method a Shoper parcel carries, per carrier. `retries: 0`:
+      // every case creates a Shoper order and buys a real sandbox label.
+      name: 'shoper-parcels',
+      testMatch: /tests\/shoper-parcels\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Unattended InPost shipping coverage (#1572) — independent of the
       // golden-path/full-flow projects. `retries: 0`: each spec dispatches a
       // real ShipX label/cancel/protocol call, and a silent retry would
       // double-dispatch against the shared sandbox order.
       name: 'shipping',
       testMatch: /shipping\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // DHL Parcel Polska against the live DHL24 sandbox (#4512). Opt-in: skips
+      // without DHL_SANDBOX_* env. `retries: 0` - every case books, renders or
+      // deletes a real sandbox shipment, so a retry would book a second one.
+      name: 'dhl',
+      testMatch: /dhl\/.*\.spec\.ts/,
       retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
@@ -299,6 +380,21 @@ export default defineConfig({
       name: 'orders',
       testMatch: /orders\/.*\.spec\.ts/,
       retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Catalog and orders cleanup (#4566, epic #4556): list toolbar, Views
+      // menu, personal field layout, products Filters panel and publish rule,
+      // bundles list, product peek and page, orders status popover and views,
+      // the Help page and the sandbox-free connection chip. MUTATING: seeds a
+      // sandbox marketplace connection, an offer mapping and two orders in
+      // Postgres (`support/catalog-cleanup-seed.ts`) and makes one product a
+      // bundle through the API, all removed again in `afterAll`/`finally`.
+      // `retries: 0`: a retry would re-seed mid-assertion.
+      name: 'catalog-cleanup',
+      testMatch: /catalog-cleanup\/.*\.spec\.ts/,
+      retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
@@ -404,6 +500,17 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Live Erli sandbox (#4456/#4493): publishes real offers and reads their
+      // status back after Erli's ~20 min lag. Opt-in (`E2E_TEST_ERLI_LIVE`),
+      // never retried - a retry would publish a second set of offers.
+      name: 'erli-live',
+      testMatch: /erli\/.*\.spec\.ts/,
+      retries: 0,
+      timeout: 60 * 60_000,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Category-blocker states in the bulk publish wizard (#2240). Every OL
       // route the wizard touches is stubbed in-test, so it needs no seeded
       // catalogue and no Allegro connection. `retries: 1` (nothing is mutated).
@@ -427,6 +534,18 @@ export default defineConfig({
       testMatch: /label-download-errors\/.*\.spec\.ts/,
       retries: 1,
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Demo-prep rough edges (#4462): before/after screenshots of four screens on
+      // a real stack (failed label, Products sync, unconfirmed receipt, storefront
+      // URL). Self-configuring via E2E_RE_* env; E2E_RE_BASELINE=1 captures without
+      // asserting (the `main` run). `retries: 0` - it asks ShipX for a label and
+      // edits a connection (restored in `finally`).
+      name: 'integration-rough-edges',
+      testMatch: /integration-rough-edges\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
       // Analytics mockup-parity: screenshots + content assertions comparing the
@@ -503,6 +622,48 @@ export default defineConfig({
       retries: 0,
       dependencies: ['delivery-on-documents-auth'],
       use: { ...devices['Desktop Chrome'], storageState: DELIVERY_STORAGE_STATE },
+    },
+    {
+      // Buyer data retention rules (#4289). MUTATING: the first test turns the
+      // GLOBAL setting on and the last one switches it off again, so run it on a
+      // stack you control with the setting off. `E2E_DATABASE_URL` must point at
+      // the stack's Postgres (connection cleanup goes through it). `retries: 0`:
+      // a retry would start from a setting the failed run left switched on.
+      name: 'buyer-data',
+      testMatch: /buyer-data\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    // Amazon (#4262, layer 1: fake SP-API). One project per SP-API region; the
+    // specs read the region from the project name. MUTATING (creates Amazon
+    // connections, enqueues jobs against the fake), `retries: 0`, one worker.
+    // Needs the isolated stack in `amazon-stack/` and `E2E_DATABASE_URL`.
+    {
+      name: 'amazon-auth',
+      testMatch: /amazon\/amazon-auth\.setup\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    ...(['eu', 'na', 'fe'] as const).map((region) => ({
+      name: `amazon-${region}`,
+      testMatch: /amazon\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['amazon-auth'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    })),
+    {
+      // G10 batched sales-document issuing (#3585, mockup M15). Mockup
+      // baselines read the committed file; the live-state spec stubs the
+      // screen's reads; the golden path seeds Postgres (the
+      // `sales-document-*-seed.ts` exception) and runs a real batch through
+      // the worker. MUTATING, so `retries: 0`: a retry would re-seed mid-run.
+      // Scoped to `g10/` only - the sibling `oms-mvp/g03/` specs belong to
+      // their own epic and are not adopted here.
+      name: 'oms-mvp-g10',
+      testMatch: /oms-mvp\/g10\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
   ],
 });

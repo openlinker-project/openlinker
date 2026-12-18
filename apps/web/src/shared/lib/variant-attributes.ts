@@ -99,3 +99,15 @@ export function formatVariantAttributes(attributes: Record<string, string>): str
     .map((key) => `${key}: ${attributes[key] ?? ''}`)
     .join(' · ');
 }
+
+/**
+ * The values alone ("Black · XL"), in the same order as {@link formatVariantAttributes}. The
+ * pack bench shows this: next to the product name the key ("Color") is noise a packer already
+ * knows, and the value is what tells two variants of one product apart.
+ */
+export function formatVariantValues(attributes: Record<string, string>): string {
+  return Object.keys(attributes)
+    .sort()
+    .map((key) => attributes[key] ?? '')
+    .join(' · ');
+}

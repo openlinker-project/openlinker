@@ -1,8 +1,8 @@
 /**
  * OrdersListPage — search + filter bar (#3507, mockup m4b-orders-filters)
  *
- * The accordion Filters panel, the active-filter chips, the quick-filter row,
- * the phone bottom sheet, keyboard shortcuts, the header button group, and the
+ * The Filters side panel (#4026, a bottom sheet on phones), the active-filter
+ * pills, keyboard shortcuts, the header button group, and the
  * viewer's read-only list (U5). URL semantics are unchanged from the toolbar
  * these replace, so every assertion is on what reaches `orders.list`.
  */
@@ -17,6 +17,11 @@ import {
 import type { Connection } from '../../features/connections';
 import type { OrderFilters, OrderRecord, PaginatedOrders } from '../../features/orders/api/orders.types';
 import { OrdersListPage } from './orders-list-page';
+
+/** The orders list's Order cell is a products-menu trigger named after the order. */
+const orderRowName = (ref: string): string => `Products and order ID ${ref}`;
+const findOrderRow = (ref: string): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: orderRowName(ref) });
 
 vi.mock('../../features/demo', () => ({ captureDemoEvent: vi.fn() }));
 
@@ -95,33 +100,30 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('OrdersListPage filter bar', () => {
-  it('should disclose the Filters panel with its four groups when the toggle is pressed', async () => {
+  it('should open the Filters side panel with its sections when the toggle is pressed', async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     const toggle = screen.getByTestId('orders-filter-toggle');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'All filters' })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const region = screen.getByRole('region', { name: 'Filters' });
-    expect(toggle).toHaveAttribute('aria-controls', region.id);
-    for (const legend of ['Source & dates', 'Shipment', 'Exceptions', 'Tags']) {
-      expect(within(region).getByRole('group', { name: legend })).toBeInTheDocument();
+    const panel = await screen.findByRole('dialog', { name: 'All filters' });
+    for (const section of ['Stage', 'Source & dates', 'Shipment', 'Gifts', 'Exceptions', 'Tags']) {
+      expect(within(panel).getByText(section)).toBeInTheDocument();
     }
-    // Focus stays on the toggle — an accordion, not a dialog.
-    expect(toggle).toHaveFocus();
+    // Bundles have their own page (#4562): no bundle filter here.
+    expect(within(panel).queryByLabelText('With a bundle')).toBeNull();
   });
 
   it('should show a chip per active filter and remove only that filter when its × is pressed', async () => {
     const user = userEvent.setup();
     const { list } = setup('/orders?sourceConnectionId=conn_allegro_1&fulfillmentState=not-shipped&offset=20');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     const chips = screen.getByRole('group', { name: 'Active filters' });
     expect(within(chips).getByText('Allegro Store')).toBeInTheDocument();
-    expect(screen.getByTestId('orders-filter-toggle')).toHaveAccessibleName('Filters 2 active');
 
     await user.click(
       within(chips).getByRole('button', { name: 'Remove filter Source: Allegro Store' }),
@@ -137,7 +139,7 @@ describe('OrdersListPage filter bar', () => {
   it('should clear every filter in one go when Clear all is pressed', async () => {
     const user = userEvent.setup();
     const { list } = setup('/orders?sourceConnectionId=conn_allegro_1&invoicing=blocked&tag=t1&due=breaching');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     await user.click(
       within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', {
@@ -155,26 +157,28 @@ describe('OrdersListPage filter bar', () => {
     expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument();
   });
 
-  it('should send hasBuyerNote=true to the server when the "With buyer note" chip is pressed', async () => {
+  it('should send hasBuyerNote=true to the server from the buyer-note check in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     expect(lastFilters(list).hasBuyerNote).toBeUndefined();
 
+    await user.click(screen.getByTestId('orders-filter-toggle'));
     await user.click(screen.getByTestId('orders-filter-buyer-note'));
 
     await waitFor(() => {
       expect(lastFilters(list).hasBuyerNote).toBe(true);
     });
-    expect(screen.getByTestId('orders-filter-buyer-note')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('should read hasBuyerNote from the URL so the filter survives a reload', async () => {
+    const user = userEvent.setup();
     const { list } = setup('/orders?hasBuyerNote=true');
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     expect(lastFilters(list).hasBuyerNote).toBe(true);
-    expect(screen.getByTestId('orders-filter-buyer-note')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByTestId('orders-filter-toggle'));
+    expect(screen.getByTestId('orders-filter-buyer-note')).toBeChecked();
   });
 
   it('should show the buyer-note indicator on a row only when the order has a note', async () => {
@@ -189,15 +193,86 @@ describe('OrdersListPage filter bar', () => {
       route: '/orders',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
 
     expect((await screen.findAllByTestId('order-buyer-note-hint')).length).toBeGreaterThan(0);
+  });
+
+  it('should send hidden=true and not by default when "Hidden orders" is checked in the panel', async () => {
+    const user = userEvent.setup();
+    const { list } = setup();
+    await findOrderRow('ALG-1');
+    expect(lastFilters(list).hidden).toBeUndefined();
+    await user.click(screen.getByTestId('orders-filter-toggle'));
+
+    await user.click(screen.getByLabelText('Hidden orders'));
+
+    await waitFor(() => {
+      expect(lastFilters(list).hidden).toBe(true);
+    });
+  });
+
+  it('should read hidden from the URL so the filter survives a reload', async () => {
+    const { list } = setup('/orders?hidden=true');
+    await findOrderRow('ALG-1');
+
+    expect(lastFilters(list).hidden).toBe(true);
+  });
+
+  it('should show the Hidden badge, with the erased tooltip, on hidden orders', async () => {
+    const list = vi.fn().mockResolvedValue(
+      paginated([
+        { ...order, hiddenAt: '2026-11-01T00:00:00.000Z', personalDataErasedAt: '2026-11-02T00:00:00.000Z' },
+        { ...order, internalOrderId: 'ol_order_2', orderSnapshot: { ...order.orderSnapshot, orderNumber: 'ALG-2' } },
+      ]),
+    );
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: createMockApiClient({
+        orders: { list },
+        connections: { list: vi.fn().mockResolvedValue([connection]) },
+      }),
+      route: '/orders?hidden=true',
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await findOrderRow('ALG-1');
+
+    // The badge lives in the status details (#4562), one popover per row.
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole('button', { name: /^Status: .*Show details$/ }))[0]);
+    const badges = await screen.findAllByTestId('order-hidden-badge');
+    expect(badges.length).toBeGreaterThan(0);
+    expect(badges.every((b) => b.getAttribute('title')?.includes('erased') === true)).toBe(true);
+  });
+
+  it('should show the Hidden badge on the mobile card too', async () => {
+    const viewport = mockMobileViewport();
+    try {
+      const list = vi.fn().mockResolvedValue(
+        paginated([{ ...order, hiddenAt: '2026-11-01T00:00:00.000Z', personalDataErasedAt: null }]),
+      );
+      renderWithProviders(<OrdersListPage />, {
+        apiClient: createMockApiClient({
+          orders: { list },
+          connections: { list: vi.fn().mockResolvedValue([connection]) },
+        }),
+        route: '/orders?hidden=true',
+        sessionAdapter: createAuthenticatedSessionAdapter(),
+      });
+      await findOrderRow('ALG-1');
+
+      // The mobile card shares the status popover with the table (#4562).
+      const user = userEvent.setup();
+      await user.click((await screen.findAllByRole('button', { name: /^Status: .*Show details$/ }))[0]);
+      expect(await screen.findByTestId('order-hidden-badge')).toBeInTheDocument();
+    } finally {
+      viewport.restore();
+    }
   });
 
   it('should send packed=false when "Not packed yet" is chosen in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(screen.getByTestId('orders-filter-toggle'));
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Packing' }), 'false');
@@ -210,7 +285,7 @@ describe('OrdersListPage filter bar', () => {
   it('should filter by SLA when a Ship-by segment is chosen in the panel', async () => {
     const user = userEvent.setup();
     const { list } = setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(screen.getByTestId('orders-filter-toggle'));
 
     await user.click(screen.getByRole('radio', { name: 'Overdue' }));
@@ -222,32 +297,42 @@ describe('OrdersListPage filter bar', () => {
 
   it('should focus the search box when "/" is pressed outside a field', async () => {
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     fireEvent.keyDown(document.body, { key: '/' });
     expect(screen.getByRole('searchbox', { name: 'Search orders' })).toHaveFocus();
   });
 
-  it('should toggle the panel when "F" is pressed and ignore it while typing in search', async () => {
+  it('should open the panel when "F" is pressed and ignore it while typing in search', async () => {
     setup();
-    await screen.findByText('ALG-1');
-    fireEvent.keyDown(document.body, { key: 'f' });
-    expect(screen.getByRole('region', { name: 'Filters' })).toBeInTheDocument();
+    await findOrderRow('ALG-1');
 
     const search = screen.getByRole('searchbox', { name: 'Search orders' });
     fireEvent.keyDown(search, { key: 'f' });
-    expect(screen.getByRole('region', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'All filters' })).not.toBeInTheDocument();
 
-    fireEvent.keyDown(document.body, { key: 'F' });
-    expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'f' });
+    expect(await screen.findByRole('dialog', { name: 'All filters' })).toBeInTheDocument();
   });
 
-  it('should keep the header actions on one row inside a button group', async () => {
-    setup();
-    await screen.findByText('ALG-1');
-    const refresh = screen.getByRole('button', { name: /^Refresh/ });
-    const group = refresh.closest('.button-group');
+  it('should keep Export and Sync now on one row inside a button group, with no Refresh', async () => {
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([order])) },
+      connections: {
+        list: vi
+          .fn()
+          .mockResolvedValue([{ ...connection, enabledCapabilities: ['OrderSource'] }]),
+      },
+    });
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: mockApi,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await findOrderRow('ALG-1');
+    const sync = await screen.findByTestId('orders-sync-now');
+    const group = sync.closest('.button-group');
     expect(group).not.toBeNull();
     expect(within(group as HTMLElement).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull();
   });
 
   it('should render no row checkboxes when the viewer cannot write orders (U5)', async () => {
@@ -261,7 +346,7 @@ describe('OrdersListPage filter bar', () => {
         permissions: ['orders:read'],
       }),
     );
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     expect(screen.queryByRole('checkbox', { name: 'Select ol_order_1' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Select all visible orders' })).not.toBeInTheDocument();
   });
@@ -269,7 +354,7 @@ describe('OrdersListPage filter bar', () => {
   it('should offer row checkboxes and an Export N bulk action when the user can write and export', async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText('ALG-1');
+    await findOrderRow('ALG-1');
     await user.click(await screen.findByRole('checkbox', { name: 'Select ol_order_1' }));
     expect(screen.getByRole('button', { name: 'Export 1' })).toBeInTheDocument();
   });
@@ -279,14 +364,13 @@ describe('OrdersListPage filter bar', () => {
     try {
       const user = userEvent.setup();
       setup();
-      await screen.findAllByText('ALG-1');
+      await screen.findAllByRole('button', { name: orderRowName('ALG-1') });
       await user.click(screen.getByTestId('orders-filter-toggle'));
-      const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-      expect(sheet).toHaveClass('dialog__content--sheet');
+      const sheet = await screen.findByRole('dialog', { name: 'All filters' });
       expect(within(sheet).getByText('Source & dates')).toBeInTheDocument();
       await user.click(within(sheet).getByRole('button', { name: 'Show 1 order' }));
       await waitFor(() => {
-        expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'All filters' })).not.toBeInTheDocument();
       });
     } finally {
       viewport.restore();
@@ -303,7 +387,7 @@ describe('OrdersListPage filter bar', () => {
     });
     const search = await screen.findByRole('searchbox', { name: 'Search orders' });
     await waitFor(() => {
-      expect(search).toHaveAttribute('placeholder', 'Search by order number, SKU or tracking number…');
+      expect(search).toHaveAttribute('placeholder', 'Search by order number, SKU, tracking number or OpenLinker ID…');
     });
   });
 
@@ -317,7 +401,7 @@ describe('OrdersListPage filter bar', () => {
     });
     expect(await screen.findByRole('searchbox', { name: 'Search orders' })).toHaveAttribute(
       'placeholder',
-      'Search by order number, buyer, email, SKU or tracking number…',
+      'Search by order number, buyer, email, SKU, tracking number or OpenLinker ID…',
     );
   });
 

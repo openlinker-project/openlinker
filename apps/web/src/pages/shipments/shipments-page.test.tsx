@@ -7,6 +7,8 @@ import {
 } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { ShipmentsPage } from './shipments-page';
+import { ApiError } from '../../shared/api/api-error';
+import { getMessages } from '../../shared/i18n';
 import type { PaginatedShipments, Shipment } from '../../features/shipments/api/shipments.types';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type { SessionUser } from '../../shared/auth/session.types';
@@ -116,14 +118,14 @@ describe('ShipmentsPage', () => {
 
   it('should show error state when fetch fails', async () => {
     const mockApi = createMockApiClient({
-      shipments: { list: vi.fn().mockRejectedValue(new Error('Service unavailable')) },
+      shipments: { list: vi.fn().mockRejectedValue(new ApiError('Service unavailable', 503, {})) },
       connections: { list: vi.fn().mockResolvedValue([]) },
     });
 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
     expect(await screen.findByText('Unable to load shipments')).toBeInTheDocument();
-    expect(screen.getByText('Service unavailable')).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').status['5xx'])).toBeInTheDocument();
   });
 
   it('should show empty state without a CTA when no shipments exist and no filter is active', async () => {
@@ -153,7 +155,7 @@ describe('ShipmentsPage', () => {
     expect(screen.getByRole('button', { name: /clear filters/i })).toBeInTheDocument();
   });
 
-  it('should hide method-specific columns when no connection declares the shipping capability', async () => {
+  it('should fold the method and Paczkomat under the Processor badge whatever the capabilities (#4044)', async () => {
     const mockApi = createMockApiClient({
       shipments: { list: vi.fn().mockResolvedValue(page([makeShipment()])) },
       connections: { list: vi.fn().mockResolvedValue([makeConnection({ supportedCapabilities: [] })]) },
@@ -161,8 +163,11 @@ describe('ShipmentsPage', () => {
 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
-    expect((await screen.findAllByText('generated')).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Method')).not.toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    const method = table.querySelector('.shipments-processor-cell__method');
+    expect(method?.textContent).toBe('Paczkomat · POZ08A');
+    // Method is sorted from the Processor header, never hidden.
+    expect(within(table).getByRole('button', { name: /method/i })).toBeInTheDocument();
   });
 
   it('should show method-specific columns when a connection declares the shipping capability', async () => {
@@ -406,7 +411,7 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     vi.unstubAllGlobals();
   });
 
-  it('should expand and collapse the row accordion, showing the Regenerate action', async () => {
+  it('should open the shipment peek with the Regenerate action and close it again (#4044)', async () => {
     const failed = makeShipment({
       id: 'ol_shipment_failed',
       status: 'failed',
@@ -427,29 +432,20 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const toggle = await screen.findByRole('button', {
-      name: `Expand details for shipment ${failed.id}`,
-    });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const arrow = await screen.findByRole('button', { name: /open details for shipment/i });
     expect(screen.queryByRole('link', { name: /regenerate label/i })).not.toBeInTheDocument();
 
-    fireEvent.click(toggle);
+    fireEvent.click(arrow);
 
-    expect(
-      await screen.findByRole('link', { name: /regenerate label/i }),
-    ).toBeInTheDocument();
-    const expandedToggle = screen.getByRole('button', {
-      name: `Collapse details for shipment ${failed.id}`,
+    const peek = await screen.findByRole('dialog');
+    expect(within(peek).getByRole('link', { name: /regenerate label/i })).toBeInTheDocument();
+    // Open order comes first and goes to the order.
+    expect(within(peek).getByRole('link', { name: 'Open order' })).toHaveAttribute('href', '/orders/ol_order_1');
+
+    fireEvent.click(within(peek).getByRole('button', { name: /close/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    // The attribute, not just the label — nothing else in the repo pins it,
-    // and AT users depend on it rather than on the accessible name.
-    expect(expandedToggle).toHaveAttribute('aria-expanded', 'true');
-
-    fireEvent.click(expandedToggle);
-    expect(screen.queryByRole('link', { name: /regenerate label/i })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: `Expand details for shipment ${failed.id}` }),
-    ).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('should render the Order column id as a link to the order (not "Unknown")', async () => {
@@ -635,7 +631,8 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
 
     const table = await screen.findByRole('table');
     expect(table.querySelector('.connection-cell [aria-busy="true"]')).not.toBeNull();
-    expect(within(table).queryByText('Unknown')).toBeNull();
+    // Scoped to the connection cell: the customer cell legitimately reads "Unknown" while ITS own lookup settles.
+    expect(table.querySelector('.connection-cell')?.textContent ?? '').not.toContain('Unknown');
   });
 
   it('should issue one connections request for the whole page, never one per row', async () => {
@@ -676,13 +673,13 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
 
     // "Processor" and "which carrier connection" are one question, so the fold
     // hosts here rather than beside.
-    const fold = table.querySelector('.shipments-processor-cell .conn-fold');
+    const fold = table.querySelector('.shipments-processor-stack .conn-fold');
     expect(fold).not.toBeNull();
 
     const foldEl = fold as HTMLElement;
-    // The carrier dot, same adornment the desktop cell passes on this page.
-    expect(foldEl.querySelector('.conn-fold__adornment .conn-dot')).not.toBeNull();
-    expect(within(foldEl).getByRole('link', { name: 'InPost' })).toBeInTheDocument();
+    // The connection pill, same as the desktop cell on this page (#4526).
+    expect(foldEl.querySelector('.connection-chip')).not.toBeNull();
+    expect(within(foldEl).getAllByRole('link')).toHaveLength(1);
     // No copyable id: the tablet form answers "which connection", not "give me
     // its id" — copying reveals on row hover, which touch does not have.
     expect(foldEl.querySelector('.copyable-id')).toBeNull();
@@ -710,25 +707,19 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     expect(within(table).queryByText('Provider')).not.toBeInTheDocument();
 
     // The hand-rolled `.shipments-page__provider` span is gone; the column is
-    // the shared cell, which adds the shortened id + Copy the old one lacked.
+    // the shared cell with the connection pill (#4526).
     const connectionCell = table.querySelector('.connection-cell');
     expect(connectionCell).not.toBeNull();
     expect(table.querySelector('.shipments-page__provider')).toBeNull();
 
     const cell = connectionCell as HTMLElement;
-    // Scoped to the cell — `ConnectionDot` also carries a duplicate `sr-only`
-    // "InPost" for its accessible name, and "InPost" is separately an
-    // `<option>` in the toolbar's connection filter.
-    expect(within(cell).getByRole('link', { name: 'InPost' })).toHaveAttribute(
-      'href',
-      '/connections/conn_inpost',
-    );
-    // The carrier glyph the column already showed, now the cell's adornment.
-    expect(cell.querySelector('.connection-cell__adornment .conn-dot')).not.toBeNull();
-    // Copy writes the full connection id, never the shortened display form.
-    expect(
-      within(cell).getByRole('button', { name: 'Copy connection ID for InPost' }),
-    ).toBeInTheDocument();
+    // Scoped to the cell - "InPost" is separately an `<option>` in the toolbar's
+    // connection filter. One link: the pill, with no copyable id under it (#4526).
+    const chip = cell.querySelector('.connection-chip');
+    expect(chip).not.toBeNull();
+    expect(within(cell).getAllByRole('link')).toHaveLength(1);
+    expect(within(cell).getByRole('link')).toHaveAttribute('href', '/connections/conn_inpost');
+    expect(within(cell).queryByRole('button', { name: /Copy connection ID/ })).toBeNull();
   });
 
   it('should render the Action column with a plain, non-interactive severity label per status', async () => {
@@ -835,17 +826,15 @@ describe('ShipmentsPage — row accordion + Order/Provider columns (#1826)', () 
     renderWithProviders(<ShipmentsPage />, { apiClient: mockApi });
 
     const table = await screen.findByRole('table');
-    // `DataTable` marks a frozen column's header/cell with `data-table__sticky-col`
-    // and freezes the auto expander cell alongside them — so the header row
-    // carries three: expander + Status + Order. Freezing Status alone left a
-    // horizontally-scrolled row showing a failure with no way to tell which
-    // order it belonged to (#1905).
+    // `DataTable` marks a frozen column's header/cell with `data-table__sticky-col`:
+    // Status + Order on the left, and the peek arrow pinned on the right (#4044).
+    // Freezing Status alone left a horizontally-scrolled row showing a failure
+    // with no way to tell which order it belonged to (#1905).
     const frozenHeaders = table.querySelectorAll('thead .data-table__sticky-col');
     expect(frozenHeaders.length).toBe(3);
-    // The Order header is the outermost frozen data column.
     const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent);
-    expect(headers[1]).toContain('Status');
-    expect(headers[2]).toContain('Order');
+    expect(headers[0]).toContain('Status');
+    expect(headers[1]).toContain('Order');
   });
 });
 
@@ -872,6 +861,7 @@ describe('ShipmentsPage — cause-first triage strip (#1826)', () => {
 
     renderWithProviders(<ShipmentsPage />, {
       apiClient: mockApi,
+      route: '/shipments?status=failed',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
@@ -899,6 +889,7 @@ describe('ShipmentsPage — cause-first triage strip (#1826)', () => {
 
     renderWithProviders(<ShipmentsPage />, {
       apiClient: mockApi,
+      route: '/shipments?status=failed',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
@@ -920,6 +911,7 @@ describe('ShipmentsPage — cause-first triage strip (#1826)', () => {
 
     renderWithProviders(<ShipmentsPage />, {
       apiClient: mockApi,
+      route: '/shipments?status=failed',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
@@ -942,6 +934,7 @@ describe('ShipmentsPage — cause-first triage strip (#1826)', () => {
 
     renderWithProviders(<ShipmentsPage />, {
       apiClient: mockApi,
+      route: '/shipments?status=failed',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
@@ -1129,7 +1122,7 @@ describe('ShipmentsPage — viewer-role redaction (#1826)', () => {
     expect(screen.queryByText(/sender postal code not serviceable/i)).not.toBeInTheDocument();
   });
 
-  it('should keep the status chip and accordion visible but hide write actions for a viewer session', async () => {
+  it('should keep the status chip and peek visible but hide write actions for a viewer session', async () => {
     const failed = makeShipment({
       id: 'ol_shipment_failed',
       status: 'failed',
@@ -1150,14 +1143,12 @@ describe('ShipmentsPage — viewer-role redaction (#1826)', () => {
     // Chip stays visible (redacted, not hidden).
     expect(await screen.findByText('failed')).toBeInTheDocument();
 
-    const toggle = screen.getByRole('button', { name: `Expand details for shipment ${failed.id}` });
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: /open details for shipment/i }));
 
-    // Scoped to the accordion — the status cell shows the same redacted
+    // Scoped to the peek — the status cell shows the same redacted
     // placeholder, so an unscoped query would find two matches.
-    await screen.findByText('Shipment failed'); // the accordion's own field label
-    const detail = document.querySelector('.data-table__detail') as HTMLElement;
-    expect(detail).not.toBeNull();
+    const detail = await screen.findByRole('dialog');
+    await within(detail).findByText('Shipment failed'); // the detail's own field label
     expect(within(detail).getByText('Details hidden for this role.')).toBeInTheDocument();
     expect(within(detail).queryByRole('link', { name: /regenerate label/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /review connection settings/i })).not.toBeInTheDocument();
@@ -1290,6 +1281,7 @@ describe('ShipmentsPage — mobile card parity (#1826)', () => {
 
       renderWithProviders(<ShipmentsPage />, {
         apiClient: mockApi,
+        route: '/shipments?status=failed',
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
 

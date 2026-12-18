@@ -53,11 +53,13 @@ describe('OrderRecordService', () => {
   beforeEach(async () => {
     process.env.OL_PII_HASH_SALT = 'test-salt-for-hashing';
     repository = {
+      isBuyerDataRedacted: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       findByIds: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),
+      listObservedSourcePaymentMethods: jest.fn(),
       upsert: jest.fn(),
       upsertWithLineItems: jest.fn(),
       updateSyncStatus: jest.fn(),
@@ -67,6 +69,8 @@ describe('OrderRecordService', () => {
       updateOmsAttention: jest.fn(),
       countOrdersWithOmsAttention: jest.fn(),
       getDailyOrderAggregates: jest.fn(),
+      getHourlyOrderAggregates: jest.fn(),
+      countPipeline: jest.fn(),
       getMedianOrderValue: jest.fn(),
       getNetMedianOrderValue: jest.fn(),
       findCurrencyMismatchOrders: jest.fn(),
@@ -76,6 +80,7 @@ describe('OrderRecordService', () => {
       clearFxStampForRestatement: jest.fn(),
       countRemainingCurrencyMismatch: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       countEarlierOrdersForCustomer: jest.fn().mockResolvedValue(0),
     } as unknown as jest.Mocked<OrderRecordRepositoryPort>;
 
@@ -282,6 +287,21 @@ describe('OrderRecordService', () => {
       expect(callArg.recordStatus).toBe('ready');
     });
 
+    it('should keep a re-imported order redacted once its buyer data was removed (#4178)', async () => {
+      const order = createMockOrder();
+      repository.isBuyerDataRedacted.mockResolvedValueOnce(true);
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      expect(repository.isBuyerDataRedacted).toHaveBeenCalledWith(order.id);
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.orderSnapshot.shippingAddress).toEqual(
+        expect.objectContaining({ address1: '[REDACTED]', city: '[REDACTED]' }),
+      );
+      expect(callArg.orderSnapshot).not.toHaveProperty('customerEmail');
+    });
+
     it('should keep cost out of the order snapshot and forward the candidates to the line derivation (#3588)', async () => {
       const order = createMockOrder();
       order.items[0].variantId = 'ol_variant_1';
@@ -389,6 +409,35 @@ describe('OrderRecordService', () => {
       // source does not report gross", and a present-but-empty key would have
       // to be re-checked by every consumer.
       expect('unitPriceGross' in snapshotItems[0]).toBe(false);
+    });
+
+    it('serialises gift and packQuantity into the snapshot, and keeps them absent otherwise (#3929)', async () => {
+      const order = createMockOrder();
+      order.items[0].gift = { source: 'channel', ruleRef: 'promo-1' };
+      order.items[0].packQuantity = 3;
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const snapshotItems = (
+        repository.upsertWithLineItems.mock.calls[0][0].orderSnapshot as {
+          items: Array<Record<string, unknown>>;
+        }
+      ).items;
+      expect(snapshotItems[0]).toMatchObject({
+        gift: { source: 'channel', ruleRef: 'promo-1' },
+        packQuantity: 3,
+      });
+
+      const plain = createMockOrder();
+      await service.persistOrder(plain, 'source-connection-123', 'event-457');
+      const plainItems = (
+        repository.upsertWithLineItems.mock.calls[1][0].orderSnapshot as {
+          items: Array<Record<string, unknown>>;
+        }
+      ).items;
+      expect('gift' in plainItems[0]).toBe(false);
+      expect('packQuantity' in plainItems[0]).toBe(false);
     });
 
     it('keeps every tax key absent when the order line carries no rate (#2254)', async () => {
@@ -501,6 +550,27 @@ describe('OrderRecordService', () => {
       expect(callArg.fulfillmentBlock).toBeNull();
     });
 
+    it.each([
+      [true, true],
+      [false, false],
+      [undefined, null],
+    ])('should persist buyerWantsInvoice %p as %p, leaving the slots before it at their defaults (#4437)', async (value, expected) => {
+      const order = createMockOrder();
+      if (value !== undefined) order.buyerWantsInvoice = value;
+
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.buyerWantsInvoice).toBe(expected);
+      expect('buyerWantsInvoice' in callArg.orderSnapshot).toBe(value !== undefined);
+      expect(callArg.isGiftOrder).toBe(false);
+      expect(callArg.shippingNotice).toEqual({});
+      expect(callArg.paymentWriteback).toEqual({});
+      expect(callArg.hiddenAt).toBeNull();
+    });
+
     it('should leave the payment method absent when the source reported none (#3294)', async () => {
       const order = createMockOrder();
       expect(order.paymentMethod).toBeUndefined();
@@ -515,6 +585,30 @@ describe('OrderRecordService', () => {
       expect(callArg.orderSnapshot).not.toHaveProperty('paymentMethod');
       expect(callArg.paymentMethod).toBeNull();
       expect(callArg.paymentMethodOrUnknown).toBe('unknown');
+    });
+
+    it('should keep the source gateway id in the snapshot, verbatim (#3774)', async () => {
+      const order = createMockOrder();
+      order.sourcePaymentMethod = 'PayU';
+
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.orderSnapshot['sourcePaymentMethod']).toBe('PayU');
+    });
+
+    it('should leave the source gateway id absent when the source reported none (#3774)', async () => {
+      const order = createMockOrder();
+      expect(order.sourcePaymentMethod).toBeUndefined();
+
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.orderSnapshot).not.toHaveProperty('sourcePaymentMethod');
     });
 
     it('should warn, and still persist, when the payment facts contradict each other (#3294)', async () => {
@@ -1115,11 +1209,26 @@ describe('OrderRecordService', () => {
       order.status = 'cancelled';
       const refetched = { cancelledAt: new Date() } as unknown as OrderRecord;
       repository.upsertWithLineItems.mockResolvedValue({ cancelledAt: null } as unknown as OrderRecord);
+      repository.markCancelled.mockResolvedValue(true);
       repository.findById.mockResolvedValue(refetched);
 
       const result = await service.persistOrder(order, 'source-connection-123', 'event-456');
 
       expect(result).toBe(refetched);
+    });
+
+    it('re-reads the record when markCancelled reports no transition (already stamped), because upsert never carries cancelledAt', async () => {
+      const order = createMockOrder();
+      order.status = 'cancelled';
+      const saved = { cancelledAt: null } as unknown as OrderRecord;
+      const stamped = { cancelledAt: new Date('2026-08-01T00:00:00Z') } as unknown as OrderRecord;
+      repository.upsertWithLineItems.mockResolvedValue(saved);
+      repository.markCancelled.mockResolvedValue(false);
+      repository.findById.mockResolvedValue(stamped);
+
+      const result = await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      expect(result).toBe(stamped);
     });
 
     it('does not call markCancelled or re-fetch for a non-cancelled order', async () => {
@@ -1754,9 +1863,9 @@ describe('OrderRecordService', () => {
 
     it('returns configured and unconfigured markets alike, most orders first', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
 
       const result = await service.discoverSalesDocumentMarkets(new Date());
@@ -1764,9 +1873,9 @@ describe('OrderRecordService', () => {
       // No `configured` / `hasTemplate` flag: classification is the caller's
       // job, so this read cannot become a second source of truth for it.
       expect(result.markets).toEqual([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
     });
 
@@ -1781,8 +1890,8 @@ describe('OrderRecordService', () => {
 
     it('issues ONE read, never one per country', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
       ]);
 
       await service.discoverSalesDocumentMarkets(new Date());
@@ -1799,6 +1908,23 @@ describe('OrderRecordService', () => {
       expect(repository.upsert).not.toHaveBeenCalled();
       expect(repository.upsertWithLineItems).not.toHaveBeenCalled();
       expect(repository.updateSalesDocumentBlock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listObservedSourcePaymentMethods (#3774)', () => {
+    it('delegates to the repository as a pure passthrough', async () => {
+      const rows = [{ sourcePaymentMethod: 'payu', orderCount: 2, lastSeenAt: new Date() }];
+      repository.listObservedSourcePaymentMethods.mockResolvedValue(rows);
+      const since = new Date('2026-06-01T00:00:00.000Z');
+
+      const result = await service.listObservedSourcePaymentMethods('conn-1', since, 100);
+
+      expect(result).toBe(rows);
+      expect(repository.listObservedSourcePaymentMethods).toHaveBeenCalledWith(
+        'conn-1',
+        since,
+        100
+      );
     });
   });
 
@@ -1983,6 +2109,79 @@ describe('OrderRecordService', () => {
       expect(repository.findEarliestOrderDateByConnection).toHaveBeenCalledWith([]);
       expect(result.headline.revenue).toBe(0);
       expect(result.channels).toEqual([]);
+    });
+  });
+
+  describe('getHourlySalesTrend (#4552)', () => {
+    it('should zero-fill every UTC hour of the range around the stamped rows', async () => {
+      reportingCurrencySettings.resolve.mockResolvedValue('EUR');
+      repository.getHourlyOrderAggregates.mockResolvedValue([
+        { hour: new Date('2026-08-01T10:00:00.000Z'), revenue: 120, orderCount: 3 },
+      ]);
+      const filters = {
+        from: new Date('2026-08-01T09:30:00.000Z'),
+        to: new Date('2026-08-01T12:00:00.000Z'),
+      };
+
+      const trend = await service.getHourlySalesTrend(filters);
+
+      expect(repository.getHourlyOrderAggregates).toHaveBeenCalledWith(filters, 'EUR');
+      expect(trend).toEqual([
+        { hour: '2026-08-01T09:00:00.000Z', revenue: 0, orderCount: 0 },
+        { hour: '2026-08-01T10:00:00.000Z', revenue: 120, orderCount: 3 },
+        { hour: '2026-08-01T11:00:00.000Z', revenue: 0, orderCount: 0 },
+      ]);
+    });
+  });
+
+  describe('getOrderPipelineSummary (#4552)', () => {
+    const summary = {
+      new: 1,
+      toPack: 2,
+      packed: 3,
+      shipped: 4,
+      delivered: 5,
+      failed: 6,
+      dueToday: 7,
+    };
+
+    beforeEach(() => {
+      repository.countPipeline.mockResolvedValue(summary);
+    });
+
+    it('should default to the current UTC day when no bound is given', async () => {
+      const result = await service.getOrderPipelineSummary(
+        {},
+        new Date('2026-08-01T17:45:00.000Z')
+      );
+
+      expect(result).toBe(summary);
+      expect(repository.countPipeline).toHaveBeenCalledWith({
+        from: new Date('2026-08-01T00:00:00.000Z'),
+        to: new Date('2026-08-02T00:00:00.000Z'),
+      });
+    });
+
+    it('should pass an explicit window through unchanged', async () => {
+      const from = new Date('2026-07-31T22:00:00.000Z');
+      const to = new Date('2026-08-01T22:00:00.000Z');
+
+      await service.getOrderPipelineSummary({ from, to });
+
+      expect(repository.countPipeline).toHaveBeenCalledWith({ from, to });
+    });
+
+    it('should put the missing bound 24 hours from the given one', async () => {
+      const from = new Date('2026-07-31T22:00:00.000Z');
+      await service.getOrderPipelineSummary({ from });
+      expect(repository.countPipeline).toHaveBeenLastCalledWith({
+        from,
+        to: new Date('2026-08-01T22:00:00.000Z'),
+      });
+
+      const to = new Date('2026-08-01T22:00:00.000Z');
+      await service.getOrderPipelineSummary({ to });
+      expect(repository.countPipeline).toHaveBeenLastCalledWith({ from, to });
     });
   });
 
@@ -2252,6 +2451,27 @@ describe('OrderRecordService', () => {
         pagination
       );
       expect(result).toEqual({ items: [], total: 0 });
+    });
+  });
+
+  describe('setGiftOrder (#4368)', () => {
+    it('should set the flag and return the re-read record', async () => {
+      const record = { internalOrderId: 'order-1', isGiftOrder: true } as OrderRecord;
+      repository.setGiftOrder.mockResolvedValue(true);
+      repository.findById.mockResolvedValue(record);
+
+      const result = await service.setGiftOrder('order-1', true);
+
+      expect(repository.setGiftOrder).toHaveBeenCalledWith('order-1', true);
+      expect(result).toBe(record);
+    });
+
+    it('should throw when the order does not exist', async () => {
+      repository.setGiftOrder.mockResolvedValue(false);
+
+      await expect(service.setGiftOrder('missing', true)).rejects.toThrow(
+        OrderRecordNotFoundException
+      );
     });
   });
 

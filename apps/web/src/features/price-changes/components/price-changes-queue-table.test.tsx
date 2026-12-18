@@ -129,7 +129,7 @@ describe('PriceChangesQueueTable', () => {
         new ApiError(
           'Price change episode ep-1 changed since it was last read (expected version …, current …)',
           409,
-          null,
+          { code: 'PRICE_CHANGE_STALE' },
         ),
       );
     const apiClient = createMockApiClient({
@@ -148,7 +148,7 @@ describe('PriceChangesQueueTable', () => {
     // `findToastDescription` (see its docblock in test-utils.tsx) - #3314
     expect(
       await findToastDescription(
-        /changed again while you were reviewing — refresh and take another look/,
+        /changed again while you were reviewing - refresh and take another look/,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/expected version/)).not.toBeInTheDocument();
@@ -507,10 +507,12 @@ describe('PriceChangesQueueTable', () => {
     renderWithProviders(<PriceChangesQueueTable />, { apiClient });
     await screen.findByText('Ergonomic Office Chair');
 
-    const group = await screen.findByRole('group', { name: 'Filter by connection' });
-    expect(within(group).getByRole('button', { name: 'All 202' })).toBeInTheDocument();
-    expect(within(group).getByRole('button', { name: 'Allegro — PL 201' })).toBeInTheDocument();
-    expect(within(group).getByRole('button', { name: 'WooCommerce — EU Store 1' })).toBeInTheDocument();
+    // The filters live in the Filters panel (#4565); the counts ride the Connection choices.
+    await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /^Allegro — PL/ }).closest('label')).toHaveTextContent('201');
+    });
+    expect(screen.getByRole('radio', { name: /^WooCommerce — EU Store/ }).closest('label')).toHaveTextContent('1');
   });
 
   describe('write-access gating (listings:write, useWriteAccess + ReadOnlyLock, #3164 review)', () => {
@@ -558,19 +560,20 @@ describe('PriceChangesQueueTable', () => {
     });
   });
   describe('chip counts never assert a number the read did not supply (#3164 re-review, #3325)', () => {
-    it('renders an em dash, not 0, when the counts read fails', async () => {
+    it('renders no count, not 0, when the counts read fails', async () => {
       const apiClient = createMockApiClient({
         priceChanges: { counts: vi.fn().mockRejectedValue(new Error('boom')) },
       });
 
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
 
-      const group = await screen.findByRole('group', { name: 'Filter by connection' });
-      const allChip = within(group).getByRole('button', { name: /^All/ });
-      await waitFor(() => expect(allChip).toHaveTextContent('—'));
+      await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
       // The point of the fix: a failed read must not read as "zero open
-      // episodes", which is a different and usually false claim.
-      expect(allChip).not.toHaveTextContent('0');
+      // episodes", which is a different and usually false claim - so no option
+      // carries a number at all.
+      const group = await screen.findByRole('radiogroup', { name: 'Connection' });
+      expect(within(group).getAllByRole('radio').length).toBeGreaterThan(0);
+      expect(group.querySelectorAll('.filter-check__count')).toHaveLength(0);
     });
 
     it('renders no count at all while the counts read is still in flight', async () => {
@@ -580,9 +583,10 @@ describe('PriceChangesQueueTable', () => {
 
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
 
-      const group = await screen.findByRole('group', { name: 'Filter by connection' });
-      const allChip = within(group).getByRole('button', { name: /^All/ });
-      expect(allChip.querySelector('.chip__count')).toBeNull();
+      await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+      const group = await screen.findByRole('radiogroup', { name: 'Connection' });
+      expect(within(group).getAllByRole('radio').length).toBeGreaterThan(0);
+      expect(group.querySelectorAll('.filter-check__count')).toHaveLength(0);
     });
   });
 
@@ -704,11 +708,14 @@ describe('PriceChangesQueueTable', () => {
       renderWithProviders(<PriceChangesQueueTable />, { apiClient });
       await screen.findByText('Ergonomic Office Chair');
 
-      await userEvent.click(screen.getByRole('button', { name: /Allegro — PL/ }));
+      await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+      await userEvent.click(await screen.findByRole('radio', { name: /^Allegro — PL/ }));
 
       await waitFor(() => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ connectionId: 'dest-1' }));
       });
+      // The applied filter reads back as a pill.
+      expect(document.querySelector('.filter-chip__value')?.textContent).toBe('Allegro — PL');
     });
 
     describe('mobile card view', () => {

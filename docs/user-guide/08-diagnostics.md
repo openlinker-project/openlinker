@@ -37,6 +37,8 @@ Use the **status filter** to show only dead or running jobs when investigating a
 
 > 🔍 **If orders or inventory updates are missing:** filter by `dead` status and look for `marketplace.order.sync` or `inventory.propagate` jobs. Dead jobs indicate a persistent error — click the job to read the failure reason.
 
+> 🔑 **If a connection shows "Needs reauthorisation" ("Re-auth" in the list):** the platform rejected its credentials and OpenLinker paused it. Save new credentials in the connection's settings (for Shoper, **Paste a new token**). The connection goes back to active on save. The new credentials are not tested at that moment: if they are wrong too, the next sync fails and the connection is paused again.
+
 ### Job detail
 
 <!-- screenshot: job detail page showing status, job ID, connection, attempts, timestamps, idempotency key, and the collapsible payload section -->

@@ -18,6 +18,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const WEB_SRC = join(__dirname, '..', '..');
 
@@ -46,7 +47,7 @@ function returnsClassNames(source: string): string[] {
 
 describe('returns stylesheet coverage', () => {
   it('defines a rule for every returns-* class the feature renders', () => {
-    const css = readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+    const css = readAppStylesheet();
     const sources = [
       ...collectSources(join(WEB_SRC, 'features', 'returns')),
       ...collectSources(join(WEB_SRC, 'pages', 'returns')),

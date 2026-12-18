@@ -21,19 +21,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
+import { Alert, Button, FormErrorSummary, FormField, Input, StatusBadge } from '@openlinker/ui';
 import {
   readCreateUserConflictField,
   useCreateUserMutation,
   type PackerSummary,
 } from '../../users';
-import { omsOnboardingCopy as COPY } from '../lib/oms-onboarding.copy';
+import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import { WIZARD_STEPS } from '../lib/onboarding-state';
 import {
   ADD_PACKER_DEFAULTS,
@@ -42,6 +37,7 @@ import {
   type AddPackerFormValues,
 } from './step-packers.schema';
 import { StepPanel } from './step-panel';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export interface StepPackersProps {
   readonly packers: readonly PackerSummary[];
@@ -70,6 +66,7 @@ export interface PackerCreatorProps {
  * it (leaving the step, closing the dialog) also discards the password.
  */
 export function PackerCreator({ packers, canWrite, demoReadOnly }: PackerCreatorProps): ReactElement {
+  const COPY = useOmsOnboardingCopy();
   const createUser = useCreateUserMutation();
   const [created, setCreated] = useState<CreatedPacker | null>(null);
   const [copied, setCopied] = useState(false);
@@ -80,8 +77,8 @@ export function PackerCreator({ packers, canWrite, demoReadOnly }: PackerCreator
     resolver: zodResolver(addPackerFormSchema),
   });
 
-  const validationMessages = Object.values(form.formState.errors).flatMap((error) =>
-    error?.message ? [String(error.message)] : []
+  const validationMessages = Object.values(form.formState.errors).flatMap((fieldError) =>
+    fieldError?.message ? [String(fieldError.message)] : []
   );
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -132,7 +129,7 @@ export function PackerCreator({ packers, canWrite, demoReadOnly }: PackerCreator
         ) : null}
         {unmappedError !== null ? (
           <Alert tone="error" title={COPY.step2.createFailedTitle}>
-            {unmappedError.message}
+            {describeApiError(unmappedError)}
           </Alert>
         ) : null}
         <div className="oms-onboarding__fields">
@@ -185,7 +182,7 @@ export function PackerCreator({ packers, canWrite, demoReadOnly }: PackerCreator
             tone="secondary"
             data-testid="btn-add-packer"
             disabled={disabled}
-            title={demoReadOnly ? DEMO_READ_ONLY_ACTION_MESSAGE : !canWrite ? COPY.adminOnly : undefined}
+            title={demoReadOnly ? demoReadOnlyActionMessage() : !canWrite ? COPY.adminOnly : undefined}
           >
             {createUser.isPending ? COPY.step2.adding : COPY.step2.add}
           </Button>
@@ -233,6 +230,7 @@ export function PackerCreator({ packers, canWrite, demoReadOnly }: PackerCreator
 }
 
 export function StepPackers({ packers, canWrite, demoReadOnly, onBack, onContinue }: StepPackersProps): ReactElement {
+  const COPY = useOmsOnboardingCopy();
   return (
     <StepPanel
       step={WIZARD_STEPS.packers}

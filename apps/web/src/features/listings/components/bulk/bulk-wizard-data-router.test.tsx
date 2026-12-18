@@ -18,7 +18,7 @@ import { SessionProvider } from '../../../../shared/auth/session-provider';
 import { LocaleProvider } from '../../../../shared/i18n';
 import { PluginRegistryProvider } from '../../../../shared/plugins';
 import { ToastProvider } from '../../../../shared/ui/toast-provider';
-import { TooltipProvider } from '../../../../shared/ui/tooltip';
+import { TooltipProvider } from '@openlinker/ui';
 import { createMockApiClient } from '../../../../test/test-utils';
 import type { Connection } from '../../../connections';
 import type { Product, ProductVariant } from '../../../products';
@@ -39,6 +39,8 @@ const resolved: BulkResolveOutcome = {
       resolvedCategoryId: null,
       resolvedProductCardId: null,
       resolutionMethod: null,
+      overriddenCard: null,
+      mappingAgrees: false,
       masterPrice: 39,
       masterStock: 5,
       masterCurrency: 'PLN',
@@ -90,6 +92,7 @@ async function renderWizardInDataRouter(): Promise<void> {
     },
     listings: {
       checkPublishedVariants: vi.fn().mockResolvedValue({ publishedVariantIds: [] }),
+      previewBundleOffers: vi.fn().mockResolvedValue({ entries: [] }),
       bulkCreate,
     },
   });

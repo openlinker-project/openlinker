@@ -39,6 +39,11 @@
 /apps/worker/                      @piotrswierzy
 /apps/web/                         @piotrswierzy
 
+# Design system: the @openlinker/ui package and its claude.ai sync setup.
+# Pull requests here may come from outside engineering (see libs/ui/DESIGN.md).
+/libs/ui/                          @piotrswierzy
+/.design-sync/                     @piotrswierzy
+
 # In-tree adapters — see GOVERNANCE.md for the policy on plugin
 # authors co-maintaining their own integration package
 /libs/integrations/allegro/        @piotrswierzy

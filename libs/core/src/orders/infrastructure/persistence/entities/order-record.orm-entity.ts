@@ -22,6 +22,13 @@ export interface OrderSyncStatusJson {
   externalOrderId?: string;
   externalOrderNumber?: string;
   error?: string;
+  deliveryFingerprint?: string;
+  deliveryUpdate?: {
+    outcome: string;
+    reason?: string;
+    detail?: string;
+    at: string;
+  };
 }
 
 /**
@@ -69,6 +76,35 @@ export interface SyncAttemptJson {
 @Index('IDX_order_records_fulfillmentBlockReason', ['fulfillmentBlockReason'], {
   where: '"fulfillmentBlockReason" IS NOT NULL',
 })
+@Index('IDX_order_records_paymentWritebackProblem', ['paymentWritebackProblem'], {
+  where: '"paymentWritebackProblem" = true',
+})
+// #4025: the orders list's "newest first" sort is `placedAt DESC NULLS LAST`.
+// The plain `placedAt` index above is ASC NULLS LAST, whose backward scan yields
+// DESC NULLS FIRST - the wrong null position, so the planner cannot use it for a
+// LIMIT and sorts the whole scope instead. The migration builds this index as
+// `("placedAt" DESC NULLS LAST)`. TypeORM's `@Index` cannot express a sort order
+// and does not compare one, so the declaration here carries only the name and
+// column: it keeps a future `migration:generate` from dropping the index, and
+// gives the `synchronize`-built test schema an index of the same name. That
+// schema's index is therefore ASCENDING under this name: a migration-parity spec
+// on `order_records` must compare this index by name, not by definition.
+@Index('IDX_order_records_placedAt_desc', ['placedAt'])
+// Batch issuing queue (#3583): the orders waiting for one connection's next
+// batch run, keyset-paged by order id. Partial on the one reason that means
+// "queued", so it holds only queued orders. Declared here AND in the migration
+// for the `synchronize`-built integration schema.
+@Index(
+  'IDX_order_records_sales_document_batch_queue',
+  ['salesDocumentBlockConnectionId', 'internalOrderId'],
+  { where: `"salesDocumentBlockReason" = 'trigger-model-batched'` }
+)
+// Payment-state filter (#4440): an EXPRESSION index the migration creates over
+// the snapshot `paymentStatus` with cash on delivery folded in. TypeORM cannot
+// declare an expression, so this is `synchronize: false`: it only stops
+// `migration:generate` from dropping the real index, and the `synchronize`-built
+// test schema does not get one (slower there, never wrong).
+@Index('IDX_order_records_payment_state', { synchronize: false })
 export class OrderRecordOrmEntity {
   @PrimaryColumn({ type: 'text' })
   internalOrderId!: string;
@@ -159,6 +195,25 @@ export class OrderRecordOrmEntity {
   dispatchByAt!: Date | null;
 
   /**
+   * When the buyer's personal data was removed from this order because its
+   * source's retention period passed (#4178, `buyerDataRetentionDays` on the
+   * adapter manifest). `NULL` = not removed. Sole writer
+   * `OrderRecordRepository.redactBuyerData`; never part of the ingestion upsert,
+   * which reads it to keep a re-imported order redacted.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  buyerDataRedactedAt!: Date | null;
+
+  /**
+   * This order is a present (#4368): the bench shows a gift chip and prints a
+   * packing slip without prices. Named `isGiftOrder` so it cannot be confused
+   * with the free-item "gift" line. Sole writer `setGiftOrder`; never part of
+   * the ingestion upsert, so re-ingestion cannot clear an operator's choice.
+   */
+  @Column({ type: 'boolean', default: false })
+  isGiftOrder!: boolean;
+
+  /**
    * Per-order fulfillment rollup (#1108) — denormalized projection of the
    * order's shipment lifecycle (`not-shipped | dispatched | delivered |
    * failed`), pushed from the shipping context. Indexed so the orders list can
@@ -211,6 +266,29 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'text', nullable: true })
   salesDocumentBlockDetail!: string | null;
+
+  /**
+   * The values behind `salesDocumentBlockDetail` (#3866), for the frontend to
+   * phrase in the operator's language. Same PII rule and single writer as the
+   * detail; coerced on read.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  salesDocumentBlockParams!: Record<string, unknown> | null;
+
+  /**
+   * The connection and document kind the block above is ABOUT (#3583), when
+   * routing named one. Set today only for `trigger-model-batched`, where the
+   * pair is the order's place in that connection's batch queue
+   * (`IDX_order_records_sales_document_batch_queue`). Written exclusively by
+   * `updateSalesDocumentBlock`, in the same statement as the reason, so the
+   * queue can never name a connection the reason has already left; never by
+   * the ingestion upsert (excluded from `toOrm` like its siblings).
+   */
+  @Column({ type: 'text', nullable: true })
+  salesDocumentBlockConnectionId!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  salesDocumentBlockDocumentKind!: string | null;
 
   /**
    * The `sales_document_rules` row that decided this order's document kind
@@ -363,6 +441,14 @@ export class OrderRecordOrmEntity {
   paymentMethod!: string | null;
 
   /**
+   * Whether the buyer asked for an invoice at checkout (#4437). `NULL` = the
+   * source did not say (every row that predates the column). Written only on
+   * the `'ready'` path, like `paymentMethod`.
+   */
+  @Column({ type: 'boolean', nullable: true })
+  buyerWantsInvoice!: boolean | null;
+
+  /**
    * The buyer's checkout note (#3538), three states in one column like
    * `buyerTaxId`: `NULL` = not asserted or not stored, `''` = asserted none,
    * otherwise the text. Round-trip through `encodeBuyerNoteColumn` /
@@ -405,6 +491,23 @@ export class OrderRecordOrmEntity {
   buyerNoteChangedAt!: Date | null;
 
   /**
+   * When the buyer data retention rule hid this order from the default lists
+   * (#4289). Sole writer `hideForBuyerDataRetention`; excluded from `toOrm` and
+   * from the ingestion upsert, so a re-poll can never un-hide an order.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  hiddenAt!: Date | null;
+
+  /**
+   * When the buyer's personal data was erased from this order (#4289). Sole
+   * writer `erasePersonalDataForRetention`. Excluded from `toOrm`, and the
+   * ingestion upsert reads it to keep the erased state rather than restore the
+   * source's copy.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  personalDataErasedAt!: Date | null;
+
+  /**
    * Shipping / billing address country (#3538, D7), ISO-3166 alpha-2, `NULL`
    * when the address is absent. Country is not PII and survives redaction.
    * Ready-path only.
@@ -435,6 +538,18 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   orderEdits!: Record<string, unknown> | null;
+
+  /**
+   * The bundle definitions frozen onto this order at ingestion (#3607, ADR-083
+   * decision 2). `NULL` = no expansion recorded (physical lines = commercial).
+   *
+   * Sole writer `OrderRecordRepository.freezeLineExpansion`, conditional on the
+   * column still being NULL. Named in NEITHER half of the ingestion upsert, so a
+   * re-poll can never replace it - which is what makes a later edit of a
+   * definition leave open orders alone.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  lineExpansion!: Record<string, unknown> | null;
 
   /**
    * Per-order reporting-currency snapshot (#2124, ADR-040) — six columns
@@ -608,6 +723,35 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   omsAttention!: AuthorityAttentionEntry[] | null;
+
+  /**
+   * Per-destination payment writeback record (#3963), keyed by destination
+   * connection id: whether a payment that arrived after a shop got the order
+   * reached that shop. It is also the at-most-once claim (a per-key
+   * conditional `jsonb_set`). Sole writers `claimPaymentWriteback` /
+   * `recordPaymentWriteback` / `markPaymentWritebackHandled`; deliberately NOT
+   * round-tripped through `toOrm`, so a re-ingestion can never reset a claim.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  paymentWriteback!: Record<string, unknown> | null;
+
+  /**
+   * What each connection answered to "this order shipped" (#4383), keyed by
+   * connection id. Display state only. Sole writer `recordShippingNotice` (a
+   * single-key `jsonb_set`); deliberately NOT round-tripped through `toOrm`, so
+   * a re-ingestion can never overwrite it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  shippingNotice!: Record<string, unknown> | null;
+
+  /**
+   * Denormalised "a shop still shows this order unpaid and OpenLinker gave up"
+   * flag (#3963), recomputed in the same statement as every write to
+   * `paymentWriteback`. It exists so the orders-list filter and its count use a
+   * tiny partial index instead of a jsonb scan (the #2943 pattern).
+   */
+  @Column({ type: 'boolean', default: false })
+  paymentWritebackProblem!: boolean;
 
   /**
    * Why the fulfilment intercept HELD this order (#2396) — or NULL when it did

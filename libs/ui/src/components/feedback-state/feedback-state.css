@@ -1,0 +1,48 @@
+/* feedback-state: moved verbatim from the app stylesheet, original order kept. */
+.state-card__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+.empty-state {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+.state-card,
+.state-card__header,
+.state-card__actions {
+  display: grid;
+  gap: 0.75rem;
+}
+.state-card__actions {
+  justify-items: start;
+}
+.empty-state,
+.state-card {
+  padding: 1rem;
+}
+.empty-state {
+  text-align: left;
+}
+.state-card {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+.state-card__header {
+  gap: 0.4rem;
+}
+.state-card__message {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.state-card--error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+}
+.state-card--denied {
+  border-color: var(--border-default);
+  background: var(--bg-surface-muted);
+}

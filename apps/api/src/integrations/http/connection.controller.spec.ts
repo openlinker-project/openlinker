@@ -66,6 +66,7 @@ describe('ConnectionController', () => {
     recentFiscalRegistrations: [],
     recentInvoices: [],
     unreadableSources: [],
+    latestSuccessByJobType: new Map(),
     ...overrides,
   });
 
@@ -76,6 +77,7 @@ describe('ConnectionController', () => {
       list: jest.fn(),
       get: jest.fn(),
       update: jest.fn(),
+      updateWithEffects: jest.fn(),
       updateCredentials: jest.fn(),
       testConnection: jest.fn(),
       installWebhooks: jest.fn().mockResolvedValue({
@@ -85,6 +87,8 @@ describe('ConnectionController', () => {
       disable: jest.fn(),
       archive: jest.fn(),
       restore: jest.fn(),
+      restartOrderSync: jest.fn(),
+      startOrderImport: jest.fn(),
     } as unknown as jest.Mocked<ConnectionService>;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -138,7 +142,7 @@ describe('ConnectionController', () => {
           // and its degradation policy are the service's own behaviour and are
           // tested in connection-diagnostics.service.spec.ts.
           provide: CONNECTION_DIAGNOSTICS_SERVICE_TOKEN,
-          useValue: { getDiagnostics: jest.fn() },
+          useValue: { getDiagnostics: jest.fn(), getJobHistory: jest.fn() },
         },
       ],
     }).compile();
@@ -378,6 +382,21 @@ describe('ConnectionController', () => {
   });
 
   describe('update', () => {
+    it('should report how many queued jobs the update discarded (#4460)', async () => {
+      service.updateWithEffects.mockResolvedValue({
+        connection: mockConnection,
+        removedQueuedJobs: 170,
+      });
+
+      const result = await controller.update(
+        'connection-123',
+        { enabledCapabilities: ['OrderSource'] },
+        mockAdminUser
+      );
+
+      expect(result.removedQueuedJobs).toBe(170);
+    });
+
     it('should update connection and return DTO', async () => {
       const updatedConnection = new Connection(
         'connection-123',
@@ -393,25 +412,25 @@ describe('ConnectionController', () => {
         ['ProductMaster', 'InventoryMaster', 'OrderSource', 'OrderProcessorManager', 'OfferManager']
       );
 
-      service.update.mockResolvedValue(updatedConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: updatedConnection, removedQueuedJobs: 0 });
 
       const dto = { name: 'Updated Name' };
       const result = await controller.update('connection-123', dto, mockAdminUser);
 
       expect(result).toBeInstanceOf(ConnectionResponseDto);
       expect(result.name).toBe('Updated Name');
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         name: 'Updated Name',
       });
     });
 
     it('should handle partial updates', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { status: 'disabled' as const };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         status: 'disabled',
       });
     });
@@ -425,40 +444,40 @@ describe('ConnectionController', () => {
     // controller forwards each of them to the service untouched, with no
     // schema stripping any of the three keys.
     it('should forward config.salesDocument.documentKind unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { salesDocument: { documentKind: 'invoice' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { salesDocument: { documentKind: 'invoice' } },
       });
     });
 
     it('should forward config.invoicing.isPrimary unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { invoicing: { isPrimary: true } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { invoicing: { isPrimary: true } },
       });
     });
 
     it('should forward config.invoicing.triggerModel unchanged (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { invoicing: { triggerModel: 'on-paid' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { invoicing: { triggerModel: 'on-paid' } },
       });
     });
 
     it('should forward all three routing fields together in one write (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = {
         config: {
@@ -468,16 +487,16 @@ describe('ConnectionController', () => {
       };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', { config: dto.config });
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', { config: dto.config });
     });
 
     it('should clear the document kind by writing an empty string, matching the FE "Nothing" option (#2532)', async () => {
-      service.update.mockResolvedValue(mockConnection);
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
 
       const dto = { config: { salesDocument: { documentKind: '' } } };
       await controller.update('connection-123', dto, mockAdminUser);
 
-      expect(service.update).toHaveBeenCalledWith('connection-123', {
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
         config: { salesDocument: { documentKind: '' } },
       });
     });
@@ -607,6 +626,34 @@ describe('ConnectionController', () => {
     });
   });
 
+  describe('getJobHistory (#4530)', () => {
+    it('passes the defaults through and maps the page', async () => {
+      const since = new Date('2026-12-02T12:00:00Z');
+      connectionDiagnosticsService.getJobHistory.mockResolvedValue({
+        since,
+        page: { items: [], total: 0, windowTotal: 0, errorTotal: 0, jobTypes: ['marketplace.orders.poll'] },
+        latestSuccessByJobType: new Map(),
+      });
+
+      const result = await controller.getJobHistory('connection-123', {});
+
+      expect(connectionDiagnosticsService.getJobHistory).toHaveBeenCalledWith('connection-123', {
+        result: 'all',
+        jobType: undefined,
+        limit: 10,
+        offset: 0,
+      });
+      expect(result).toEqual({
+        items: [],
+        total: 0,
+        windowTotal: 0,
+        errorTotal: 0,
+        jobTypes: ['marketplace.orders.poll'],
+        since: since.toISOString(),
+      });
+    });
+  });
+
   describe('updateCredentials', () => {
     it('should delegate to service and return 204', async () => {
       service.updateCredentials.mockResolvedValue(undefined);
@@ -636,6 +683,63 @@ describe('ConnectionController', () => {
       await expect(
         controller.updateCredentials('connection-123', { credentials: { webserviceApiKey: 'K' } })
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('order sync start (#4228)', () => {
+    it('should answer the restart body the service produced', async () => {
+      service.restartOrderSync.mockResolvedValue({ applied: false, reason: 'already-following-feed' });
+
+      const result = await controller.restartOrderSync('connection-123', { mode: 'now' });
+
+      expect(result).toEqual({ applied: false, reason: 'already-following-feed' });
+      expect(service.restartOrderSync).toHaveBeenCalledWith('connection-123', { mode: 'now' });
+    });
+
+    it('should hand a from start with its order to the service', async () => {
+      service.restartOrderSync.mockResolvedValue({ applied: true });
+
+      await controller.restartOrderSync('connection-123', {
+        mode: 'from',
+        from: '2026-10-01',
+        order: 'newest-first',
+      });
+
+      expect(service.restartOrderSync).toHaveBeenCalledWith('connection-123', {
+        mode: 'from',
+        from: '2026-10-01',
+        order: 'newest-first',
+      });
+    });
+
+    it('should delegate the manual import and return its run id', async () => {
+      service.startOrderImport.mockResolvedValue({ runId: 'manual:connection-123:abc' });
+
+      const result = await controller.startOrderImport('connection-123', {
+        from: '2026-10-01',
+        direction: 'newest-first',
+      });
+
+      expect(result).toEqual({ runId: 'manual:connection-123:abc' });
+      expect(service.startOrderImport).toHaveBeenCalledWith('connection-123', {
+        from: '2026-10-01',
+        direction: 'newest-first',
+      });
+    });
+
+    it('should pass an order sync start from the update body to the service', async () => {
+      service.updateWithEffects.mockResolvedValue({ connection: mockConnection, removedQueuedJobs: 0 });
+
+      await controller.update(
+        'connection-123',
+        { enabledCapabilities: ['OrderSource'], orderSyncStart: { mode: 'all' } },
+        mockAdminUser
+      );
+
+      expect(service.updateWithEffects).toHaveBeenCalledWith('connection-123', {
+        enabledCapabilities: ['OrderSource'],
+        orderSyncStart: { mode: 'all' },
+      });
     });
   });
 

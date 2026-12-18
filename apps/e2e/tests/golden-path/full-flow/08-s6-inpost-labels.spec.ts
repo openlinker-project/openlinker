@@ -50,6 +50,7 @@ fullFlowSegment(() => {
             sourceDeliveryMethodId: r.sourceDeliveryMethodId,
             processorKind: r.processorKind,
             processorConnectionId: r.processorConnectionId,
+            providerServiceId: r.providerServiceId ?? null,
           })),
           { sourceDeliveryMethodId: deliveryMethodId, processorKind: 'ol_managed_carrier', processorConnectionId: inpost!.id },
         ]);

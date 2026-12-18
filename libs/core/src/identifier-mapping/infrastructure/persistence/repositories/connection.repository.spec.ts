@@ -288,6 +288,39 @@ describe('ConnectionRepository', () => {
     });
   });
 
+  describe('update with configPatch (#4387)', () => {
+    it('should merge the sent keys into the row it locks and keep every other key', async () => {
+      const locked: ConnectionOrmEntity = {
+        ...mockOrmEntity,
+        config: { baseUrl: 'https://example.com', autoDispatch: { enabled: true } },
+      };
+      const txRepo = {
+        findOne: jest.fn().mockResolvedValue(locked),
+        save: jest.fn((entity: ConnectionOrmEntity) => Promise.resolve(entity)),
+      };
+      const transaction = jest.fn(
+        async (work: (manager: { getRepository: () => typeof txRepo }) => Promise<unknown>) =>
+          work({ getRepository: () => txRepo })
+      );
+      Object.assign(ormRepository, { manager: { transaction } });
+
+      const result = await repository.update('connection-123', {
+        configPatch: { packPolicy: { shelf: 'report' } },
+      });
+
+      expect(txRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'connection-123' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(result.config).toEqual({
+        baseUrl: 'https://example.com',
+        autoDispatch: { enabled: true },
+        packPolicy: { shelf: 'report' },
+      });
+      expect(ormRepository.findOne).not.toHaveBeenCalled();
+    });
+  });
+
   describe('disable', () => {
     it('should set status to disabled', async () => {
       ormRepository.findOne.mockResolvedValue(mockOrmEntity);

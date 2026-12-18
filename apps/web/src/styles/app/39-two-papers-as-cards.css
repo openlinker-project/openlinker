@@ -1,0 +1,123 @@
+/* ── The two papers, as cards (mockup-parity epic #3401) ─────────────────
+ * The mockup's `.docs`: one card for what goes IN the box and one for what
+ * goes ON it, side by side, so the distinction is structural rather than
+ * something a packer has to read for. */
+.bench-documents__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-4);
+}
+
+.bench-documents__card {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  align-content: start;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+}
+
+.bench-documents__card h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bench-documents__card h4 {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.bench-documents__card p {
+  margin: 0;
+  font-size: 0.78125rem;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+/* The mockup's `.doc-card__slot`: which side of the box this paper is for. */
+.bench-documents__card .bench-documents__slot {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── Change size (#3655) ─────────────────────────────────────────────────
+ * Every control is at least 44px: the bench is used on a phone and a tablet. */
+.bench-documents__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bench-documents__touch,
+.bench-change-size__action,
+.bench-change-size__mode,
+.bench-change-size__control {
+  min-height: 44px;
+}
+
+.bench-change-size__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.bench-change-size__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bench-change-size__modes legend {
+  width: 100%;
+  margin-bottom: var(--space-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bench-change-size__notice {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* ── The printer-binding line (mockup-parity epic #3401, #3437) ──────────
+ * The mockup's line under `.docs`: "Printing to Zebra ZD420 · Bench 3 — this
+ * station's printer, always." Rendered from the signed-in packer's own
+ * `packStationLabel`; absent entirely when unset. */
+.bench-documents__printer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.71875rem;
+  color: var(--text-muted);
+}
+
+.bench-documents__printer-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--status-success);
+}
+
+/* ── The item-list caption strip (mockup-parity epic #3401) ──────────────── */
+
+
+/* Reserves the row so the transient badge never reflows the card under a
+   packer's hands (the mockup's own `min-height:18px`). */
+
+
+/* The topbar is the one row that cannot wrap without hiding the sign-out, so
+   on a phone the two pieces that are merely orientation give way: the
+   breadcrumb (the bench is the only screen a packer has) and the name beside
+   the avatar (the identity bar under it already says who is signed in). */
+

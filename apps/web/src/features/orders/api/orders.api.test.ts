@@ -9,6 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createOrdersApi } from './orders.api';
+import { SEND_TO_PACKING_BULK_MAX } from './order-bulk-actions.types';
 
 function recordingApi(): { api: ReturnType<typeof createOrdersApi>; paths: string[] } {
   const paths: string[] = [];
@@ -198,6 +199,35 @@ describe('orders api — lifecycle phase (#2310)', () => {
     expect(paths[0]).toContain('/orders/lifecycle-summary');
     expect(paths[0]).toContain('sourceConnectionId=conn-1');
   });
+
+  it('sends hidden=true to the summaries so the KPI cards match the hidden list (#4289)', async () => {
+    const { api, paths } = recordingApi();
+
+    await api.statusSummary({ hidden: true });
+    await api.slaSummary({ hidden: true });
+    await api.lifecycleSummary({ hidden: true });
+    await api.statusSummary({});
+
+    expect(paths[0]).toContain('hidden=true');
+    expect(paths[1]).toContain('hidden=true');
+    expect(paths[2]).toContain('hidden=true');
+    expect(paths[3]).not.toContain('hidden');
+  });
+
+  it('sends the pipeline window only when given (#4552)', async () => {
+    const { api, paths } = recordingApi();
+
+    await api.pipelineSummary({
+      from: '2026-12-12T23:00:00.000Z',
+      to: '2026-12-13T23:00:00.000Z',
+    });
+    await api.pipelineSummary();
+
+    expect(paths[0]).toBe(
+      '/orders/pipeline-summary?from=2026-12-12T23%3A00%3A00.000Z&to=2026-12-13T23%3A00%3A00.000Z',
+    );
+    expect(paths[1]).toBe('/orders/pipeline-summary');
+  });
 });
 
 describe('orders api — retryRouting (#3558)', () => {
@@ -249,5 +279,79 @@ describe('orders api - post-import edits (#3544)', () => {
 
     expect(calls[0].init).toEqual({ method: 'POST' });
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({ acknowledgeAboveCeiling: true });
+  });
+});
+
+describe('orders api — bulk send to packing (#4463)', () => {
+  it('splits a large selection into batches the backend accepts and merges the answers', async () => {
+    const bodies: { orderIds: string[]; takeOverFromShop?: boolean }[] = [];
+    const request = vi.fn(async (_path: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { orderIds: string[] };
+      bodies.push(body);
+      return {
+        total: body.orderIds.length,
+        routed: body.orderIds.length,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: body.orderIds.map((orderId) => ({ orderId, outcome: 'routed' })),
+      } as never;
+    });
+    const api = createOrdersApi(request, vi.fn(async () => new Blob()));
+    const ids = Array.from({ length: SEND_TO_PACKING_BULK_MAX * 2 + 1 }, (_, i) => `o${String(i)}`);
+
+    const result = await api.bulkSendToPacking(ids, { takeOverFromShop: true });
+
+    expect(bodies.map((b) => b.orderIds.length)).toEqual([
+      SEND_TO_PACKING_BULK_MAX,
+      SEND_TO_PACKING_BULK_MAX,
+      1,
+    ]);
+    expect(bodies.every((b) => b.takeOverFromShop === true)).toBe(true);
+    expect(result.total).toBe(ids.length);
+    expect(result.routed).toBe(ids.length);
+    expect(result.results.map((r) => r.orderId)).toEqual(ids);
+  });
+
+  it('should keep the batches already sent when a later one fails', async () => {
+    let call = 0;
+    const request = vi.fn(async (_path: string, init?: RequestInit) => {
+      call += 1;
+      if (call === 2) throw new Error('Network error');
+      const body = JSON.parse(String(init?.body)) as { orderIds: string[] };
+      return {
+        total: body.orderIds.length,
+        routed: body.orderIds.length,
+        alreadyRouted: 0,
+        held: 0,
+        skipped: 0,
+        refused: 0,
+        notFound: 0,
+        failed: 0,
+        results: body.orderIds.map((orderId) => ({ orderId, outcome: 'routed' })),
+      } as never;
+    });
+    const api = createOrdersApi(request, vi.fn(async () => new Blob()));
+    const ids = Array.from({ length: SEND_TO_PACKING_BULK_MAX * 2 + 1 }, (_, i) => `o${String(i)}`);
+
+    const result = await api.bulkSendToPacking(ids);
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.total).toBe(ids.length);
+    expect(result.routed).toBe(SEND_TO_PACKING_BULK_MAX);
+    expect(result.failed).toBe(SEND_TO_PACKING_BULK_MAX + 1);
+    expect(result.results.at(-1)).toEqual({ orderId: ids.at(-1), outcome: 'failed', reason: 'not-sent' });
+  });
+
+  it('should fail the whole request when the first batch fails', async () => {
+    const request = vi.fn(async () => {
+      throw new Error('Network error');
+    });
+    const api = createOrdersApi(request as never, vi.fn(async () => new Blob()));
+
+    await expect(api.bulkSendToPacking(['o1'])).rejects.toThrow('Network error');
   });
 });

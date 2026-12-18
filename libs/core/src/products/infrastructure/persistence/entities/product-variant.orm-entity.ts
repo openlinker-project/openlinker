@@ -146,6 +146,13 @@ export class ProductVariantOrmEntity {
   @Column({ type: 'text', nullable: true })
   costUpdatedByUserId!: string | null;
 
+  /**
+   * The office's "do this before the box closes" steps (#4370). OpenLinker-owned: never part of a
+   * master upsert, written only by the packing-steps service. Default `[]`.
+   */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  packingSteps!: { text: string }[];
+
   @CreateDateColumn()
   createdAt!: Date;
 

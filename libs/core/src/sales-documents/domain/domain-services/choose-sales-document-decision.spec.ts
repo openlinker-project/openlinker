@@ -45,22 +45,22 @@ describe('chooseSalesDocumentDecision', () => {
     );
   });
 
-  it('should fall back to the connection-configured resolver on no-configuration-for-country', () => {
+  it('should hold the order on no-configuration-for-country instead of falling back to a primary (#4488)', () => {
     expect(
       chooseSalesDocumentDecision({
         ruleDecision: { kind: 'unresolved', reason: 'no-configuration-for-country' },
-        candidates: [candidate({ connectionId: 'conn-only' })],
+        candidates: [candidate({ connectionId: 'conn-only', isPrimary: true })],
       }),
-    ).toEqual({ kind: 'route', documentKind: 'invoice', connectionId: 'conn-only' });
+    ).toEqual({ kind: 'unresolved', reason: 'no-configuration-for-country' });
   });
 
-  it('should treat an absent rule-engine answer exactly like no-configuration-for-country', () => {
+  it('should hold an order with no rule-engine answer the same way', () => {
     expect(
       chooseSalesDocumentDecision({
         ruleDecision: null,
-        candidates: [candidate({ connectionId: 'conn-only' })],
+        candidates: [candidate({ connectionId: 'conn-only', isPrimary: true })],
       }),
-    ).toEqual({ kind: 'route', documentKind: 'invoice', connectionId: 'conn-only' });
+    ).toEqual({ kind: 'unresolved', reason: 'no-configuration-for-country' });
   });
 
   it('should report null when no candidate carries a configured document kind', () => {
@@ -74,14 +74,5 @@ describe('chooseSalesDocumentDecision', () => {
 
   it('should report null when there are no candidates at all', () => {
     expect(chooseSalesDocumentDecision({ ruleDecision: null, candidates: [] })).toBeNull();
-  });
-
-  it('should report the ambiguity rather than picking one of several non-primary candidates', () => {
-    expect(
-      chooseSalesDocumentDecision({
-        ruleDecision: null,
-        candidates: [candidate({ connectionId: 'conn-a' }), candidate({ connectionId: 'conn-b' })],
-      }),
-    ).toEqual({ kind: 'unresolved', reason: 'ambiguous-connection-no-primary' });
   });
 });

@@ -58,6 +58,12 @@ export const SalesDocumentOverlapDisjointReasonValues = [
   'order-country',
   /** Their effective windows do not overlap, so they are never live together. */
   'effective-window',
+  /** No connection satisfies both rules' channel sets (#4437). */
+  'source-connection',
+  /** They name no payment method in common (#4437). */
+  'payment-method',
+  /** One wants a buyer who asked for an invoice, the other one who did not (#4437). */
+  'buyer-wants-invoice',
 ] as const;
 export type SalesDocumentOverlapDisjointReason =
   (typeof SalesDocumentOverlapDisjointReasonValues)[number];
@@ -134,10 +140,23 @@ export function salesDocumentRuleWindowsOverlap(
   return aFrom.getTime() <= bEnd.getTime() && bFrom.getTime() <= aEnd.getTime();
 }
 
+/**
+ * A channel set: `notIn: false` = only these ids, `notIn: true` = any id but
+ * these. The set of connections is open, so a `notIn` set is never empty.
+ */
+interface ConnectionSet {
+  readonly ids: ReadonlySet<string>;
+  readonly notIn: boolean;
+}
+
 /** One rule's conjunction, reduced to a bound per field. */
 interface RuleBounds {
   readonly buyerHasTaxId?: boolean;
+  readonly buyerWantsInvoice?: boolean;
   readonly orderCountry?: string;
+  readonly sourceConnection?: ConnectionSet;
+  readonly paymentMethods?: ReadonlySet<string>;
+  /** From `orderCurrency` or an amount's currency: both pin the order's currency. */
   readonly currency?: string;
   /** Inclusive lower bound from `gte`. */
   readonly lower?: string;
@@ -178,8 +197,38 @@ function reduceToBounds(conditions: readonly unknown[]): BoundsResult {
       bounds = { ...bounds, orderCountry: condition.value.toUpperCase() };
       continue;
     }
-    if (bounds.currency !== undefined && bounds.currency !== condition.currency) {
+    if (condition.field === 'buyerWantsInvoice') {
+      bounds = { ...bounds, buyerWantsInvoice: condition.value };
+      continue;
+    }
+    // The two set fields are conjunctive, like the amount bounds.
+    if (condition.field === 'sourceConnection') {
+      const own: ConnectionSet = { ids: new Set(condition.values), notIn: condition.op === 'notIn' };
+      bounds = {
+        ...bounds,
+        sourceConnection:
+          bounds.sourceConnection === undefined
+            ? own
+            : intersectConnectionSets(bounds.sourceConnection, own),
+      };
+      continue;
+    }
+    if (condition.field === 'paymentMethod') {
+      const own = new Set<string>(condition.values);
+      bounds = {
+        ...bounds,
+        paymentMethods:
+          bounds.paymentMethods === undefined ? own : intersectSets(bounds.paymentMethods, own),
+      };
+      continue;
+    }
+    const currency = condition.field === 'orderCurrency' ? condition.value : condition.currency;
+    if (bounds.currency !== undefined && bounds.currency !== currency) {
       return { ok: false, reason: 'multi-currency-rule' };
+    }
+    if (condition.field === 'orderCurrency') {
+      bounds = { ...bounds, currency };
+      continue;
     }
     // Several `gte`s narrow to the largest, several `lt`s to the smallest -
     // the conjunction, not the last one written.
@@ -207,6 +256,24 @@ function reduceToBounds(conditions: readonly unknown[]): BoundsResult {
  * otherwise the reason they provably cannot.
  */
 function disjointReason(a: RuleBounds, b: RuleBounds): SalesDocumentOverlapDisjointReason | null {
+  if (a.sourceConnection !== undefined && b.sourceConnection !== undefined) {
+    const both = intersectConnectionSets(a.sourceConnection, b.sourceConnection);
+    if (!both.notIn && both.ids.size === 0) return 'source-connection';
+  }
+  if (
+    a.buyerWantsInvoice !== undefined &&
+    b.buyerWantsInvoice !== undefined &&
+    a.buyerWantsInvoice !== b.buyerWantsInvoice
+  ) {
+    return 'buyer-wants-invoice';
+  }
+  if (
+    a.paymentMethods !== undefined &&
+    b.paymentMethods !== undefined &&
+    intersectSets(a.paymentMethods, b.paymentMethods).size === 0
+  ) {
+    return 'payment-method';
+  }
   if (
     a.buyerHasTaxId !== undefined &&
     b.buyerHasTaxId !== undefined &&
@@ -238,6 +305,21 @@ function disjointReason(a: RuleBounds, b: RuleBounds): SalesDocumentOverlapDisjo
     }
   }
   return null;
+}
+
+function intersectSets(a: ReadonlySet<string>, b: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set([...a].filter((id) => b.has(id)));
+}
+
+/**
+ * in & in = intersection; in & notIn = in minus notIn; notIn & notIn = any id
+ * outside the union, which is never empty because the set of connections is open.
+ */
+function intersectConnectionSets(a: ConnectionSet, b: ConnectionSet): ConnectionSet {
+  if (a.notIn && b.notIn) return { ids: new Set([...a.ids, ...b.ids]), notIn: true };
+  if (!a.notIn && !b.notIn) return { ids: intersectSets(a.ids, b.ids), notIn: false };
+  const [only, except] = a.notIn ? [b, a] : [a, b];
+  return { ids: new Set([...only.ids].filter((id) => !except.ids.has(id))), notIn: false };
 }
 
 function pickTighter(

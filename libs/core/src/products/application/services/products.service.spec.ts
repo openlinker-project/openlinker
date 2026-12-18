@@ -51,6 +51,9 @@ describe('ProductsService', () => {
 
   const mockProductRepo: jest.Mocked<ProductRepositoryPort> = {
     findById: jest.fn(),
+    setPackingSteps: jest.fn(),
+    getPackingSteps: jest.fn(),
+    findIdsWithPackingSteps: jest.fn(),
     findByIds: jest.fn(),
     findMany: jest.fn(),
     findManyRows: jest.fn(),
@@ -64,6 +67,9 @@ describe('ProductsService', () => {
 
   const mockVariantRepo: jest.Mocked<ProductVariantRepositoryPort> = {
     findById: jest.fn(),
+    setPackingSteps: jest.fn(),
+    getPackingSteps: jest.fn(),
+    findPackingStepsForVariants: jest.fn(),
     findByProductId: jest.fn(),
     findByProductIds: jest.fn(),
     countByProductIds: jest.fn(),

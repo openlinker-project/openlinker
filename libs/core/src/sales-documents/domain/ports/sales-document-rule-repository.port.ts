@@ -4,7 +4,11 @@
  * @module libs/core/src/sales-documents/domain/ports
  */
 import type { SalesDocumentRule } from '../entities/sales-document-rule.entity';
-import type { SalesDocumentRuleInput } from '../types/sales-document-rule-write.types';
+import type {
+  SalesDocumentRuleInput,
+  SalesDocumentRuleStatus,
+  SalesDocumentRuleWrite,
+} from '../types/sales-document-rule-write.types';
 
 export interface SalesDocumentRuleRepositoryPort {
   findById(id: string): Promise<SalesDocumentRule | null>;
@@ -39,7 +43,16 @@ export interface SalesDocumentRuleRepositoryPort {
    */
   findByCountryAndConditionsHash(country: string, conditionsHash: string): Promise<SalesDocumentRule[]>;
 
-  create(input: SalesDocumentRuleInput & { conditionsHash: string }): Promise<SalesDocumentRule>;
+  create(
+    input: SalesDocumentRuleInput & { conditionsHash: string; status: SalesDocumentRuleStatus },
+  ): Promise<SalesDocumentRule>;
+
+  /**
+   * Overwrite a saved rule's editable fields (#4488). Returns the rule as
+   * stored, or `null` when no rule has that id. A unique-index collision is
+   * thrown as `SalesDocumentRuleConflictException`, like {@link create}.
+   */
+  update(id: string, write: SalesDocumentRuleWrite): Promise<SalesDocumentRule | null>;
 
   delete(id: string): Promise<void>;
 

@@ -58,6 +58,12 @@ import type {
   SalesDocumentView,
 } from '@openlinker/core/sales-documents';
 import { SalesDocumentConditionDto } from '../../../sales-documents/http/dto/sales-document-condition.dto';
+import { SalesDocumentOrderCheckFactsDto } from '../../../sales-documents/http/dto/sales-document-order-check-response.dto';
+import { SalesDocumentRoutingTraceDto } from '../../../sales-documents/http/dto/sales-document-dry-run-result-response.dto';
+import {
+  SalesDocumentBlockParamsDto,
+  toSalesDocumentBlockParamsDto,
+} from './sales-document-block-params.dto';
 
 export class SalesDocumentIdentityDto {
   @ApiProperty({ description: "The underlying record's own id, for the per-document routes." })
@@ -302,6 +308,13 @@ export class SalesDocumentViewResponseDto {
   blockDetail!: string | null;
 
   @ApiProperty({
+    type: SalesDocumentBlockParamsDto,
+    nullable: true,
+    description: 'The values behind blockDetail (#3866), for the operator-facing sentence.',
+  })
+  blockParams!: SalesDocumentBlockParamsDto | null;
+
+  @ApiProperty({
     type: [SalesDocumentOtherRecordDto],
     description:
       'Records for this order on OTHER connections. Empty for the overwhelming majority of orders; a ' +
@@ -332,6 +345,26 @@ export class SalesDocumentViewResponseDto {
       'suggestion only: whether a correction is due is the operator\'s call.',
   })
   afterIssueAttention!: SalesDocumentAfterIssueAttention | null;
+
+  @ApiPropertyOptional({
+    type: SalesDocumentRoutingTraceDto,
+    nullable: true,
+    description:
+      'How the CURRENT rules answer this order (#4489): the decision, the tier that produced it and ' +
+      'every consulted rule condition by condition - for an order with a document as well as one ' +
+      'still waiting. `null` when the order carries too little to evaluate. DETAIL-ONLY: absent on ' +
+      'the paged `GET /orders` list.',
+  })
+  trace?: SalesDocumentRoutingTraceDto | null;
+
+  @ApiPropertyOptional({
+    type: SalesDocumentOrderCheckFactsDto,
+    nullable: true,
+    description:
+      'The order facts `trace` was evaluated on (#4437), from the order record\'s own columns. ' +
+      '`null` exactly when `trace` is; DETAIL-ONLY like `trace`.',
+  })
+  traceFacts?: SalesDocumentOrderCheckFactsDto | null;
 }
 
 /**
@@ -352,9 +385,24 @@ export function toSalesDocumentViewDto(view: SalesDocumentView): SalesDocumentVi
     blockReason: view.blockReason,
     unresolvedReason: view.unresolvedReason,
     blockDetail: view.blockDetail,
+    blockParams: toSalesDocumentBlockParamsDto(view.blockParams),
     otherRecords: view.otherRecords.map(toOtherRecordDto),
     matchedRule: view.matchedRule === null ? null : toMatchedRuleViewDto(view.matchedRule),
     afterIssueAttention: view.afterIssueAttention,
+    ...(view.trace === undefined
+      ? {}
+      : { trace: view.trace === null ? null : SalesDocumentRoutingTraceDto.fromDomain(view.trace) }),
+    ...(view.traceFacts === undefined
+      ? {}
+      : {
+          traceFacts:
+            view.traceFacts === null
+              ? null
+              : SalesDocumentOrderCheckFactsDto.fromFacts(
+                  view.traceFacts,
+                  view.traceFacts.placedAt ?? new Date(0),
+                ),
+        }),
   };
 }
 

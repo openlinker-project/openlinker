@@ -14,6 +14,7 @@ Before writing or modifying code, read the relevant doc(s):
 | Topic | File |
 |---|---|
 | System architecture, layers, bounded contexts | `docs/architecture-overview.md` |
+| Full sub-capability inventory (code-synced) | `docs/capabilities.md` |
 | Coding standards, naming, file structure | `docs/engineering-standards.md` |
 | Testing standards and practices | `docs/testing-guide.md` |
 | Code review standards | `docs/code-review-guide.md` |
@@ -117,11 +118,12 @@ See `docs/engineering-standards.md` for the full list. Key patterns:
 
 The helpers below live in `apps/web/src/shared/i18n/` from #3856 on.
 
-- Never write user-visible text inline in TSX, a toast, a validation message or a constant. Add it to the feature's namespace in **both** `apps/web/src/locales/en.json` and `pl.json` in the same edit (a plugin: its own `plugins/<id>/locales/`), keys sorted (`pnpm i18n:sort`), and read it with `useMessages('<namespace>')`.
+- Never write user-visible text inline in TSX, a toast, a validation message or a constant. Add it to the feature's namespace in **both** `apps/web/src/locales/en/<namespace>.json` and `pl/<namespace>.json` in the same edit (a plugin: its own `plugins/<id>/locales/`), keys sorted (`pnpm i18n:sort`), and read it with `useMessages('<namespace>')`.
 - Write the Polish yourself, using `docs/i18n-glossary.md`. Never copy English into `pl` as a placeholder.
 - A key in a tight spot (button, nav item, chip, table header) gets a character budget in `locales/limits.json` that `check-locales` enforces in both languages.
 - Counts use `usePlural` (`one/few/many/other` for Polish); numbers, money and dates use `useFormat`.
 - Interpolate `{name}`; use `renderRich` for a link or bold word inside a sentence; one sentence per key.
+- An API error is shown with `describeApiError(error, '<namespace>')`, never its English `error.message`; copy for a code lives in `errors.json` or the feature's `apiErrors.<CODE>`.
 - Plain hyphen, never an em dash. Copy speaks to operators, never names classes, env vars or capabilities.
 - Delete a key the moment nothing reads it.
 

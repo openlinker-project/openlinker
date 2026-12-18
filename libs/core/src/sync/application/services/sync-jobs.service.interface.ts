@@ -86,6 +86,14 @@ export interface ISyncJobsService {
   ): Promise<number>;
 
   /**
+   * Discard a connection's queued jobs of the given types (#4460) - the
+   * cross-context seam for "this capability was switched off".
+   *
+   * @returns Number of jobs discarded.
+   */
+  discardQueuedJobs(connectionId: string, jobTypes: readonly JobType[]): Promise<number>;
+
+  /**
    * Find the most recently succeeded job for a connection + job type,
    * ordered by completion time (`updatedAt`) — the cross-context read seam
    * for "when did this connection last successfully run job X" (#1982,
@@ -93,6 +101,18 @@ export interface ISyncJobsService {
    * succeeded job exists yet.
    */
   findLastSucceededJob(connectionId: string, jobType: JobType): Promise<SyncJob | null>;
+
+  /**
+   * The newest queued or running job of a type on a connection whose payload
+   * carries `payloadKey` = `value` (#4458). A miss is "probably not", never a
+   * guarantee: a job still in the stream has no row yet.
+   */
+  findActiveJobByPayloadValue(
+    connectionId: string,
+    jobType: JobType,
+    payloadKey: string,
+    value: string
+  ): Promise<SyncJob | null>;
 
   /**
    * Find the registered scheduler task for a platform + job type, but only

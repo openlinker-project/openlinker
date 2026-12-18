@@ -20,6 +20,7 @@ This guide walks you through setting up the Allegro integration in OpenLinker, i
    - Example: `https://api.openlinker.com/integrations/allegro/oauth/callback`
    - Must match exactly what you'll use in the OAuth flow
    - Can be `http://localhost:3000/integrations/allegro/oauth/callback` for local development
+5. Select the API permissions (scopes). See [Permissions (scopes)](#permissions-scopes).
 
 ### Production Environment
 
@@ -27,6 +28,34 @@ This guide walks you through setting up the Allegro integration in OpenLinker, i
 2. Create a production application
 3. Note your **Client ID** and **Client Secret**
 4. Configure **Redirect URI** (must be HTTPS in production)
+5. Select the API permissions (scopes). See [Permissions (scopes)](#permissions-scopes).
+
+### Permissions (scopes)
+
+You choose the scopes when you register the Allegro application, not on the consent screen. The consent screen shows only the scopes that the application already has. Select these scopes:
+
+| Scope | When you need it |
+|---|---|
+| `allegro:api:profile:read` | Always |
+| `allegro:api:orders:read` | Always (order import) |
+| `allegro:api:orders:write` | Always (shipping status, tracking, documents) |
+| `allegro:api:sale:offers:read` | Always (offers) |
+| `allegro:api:sale:offers:write` | Always (offer create, stock updates) |
+| `allegro:api:sale:settings:read` | Always (delivery, return and warranty settings) |
+| `allegro:api:payments:read` | Optional. Without it, OpenLinker does not see refunds made on Allegro. |
+| `allegro:api:shipments:read` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
+| `allegro:api:shipments:write` | Only for Allegro Delivery ("Wysyłam z Allegro") labels |
+
+The list comes from `ALLEGRO_REQUIRED_PERMISSIONS` in `src/infrastructure/adapters/allegro-connection-tester.adapter.ts`. If you add a scope later, re-authenticate the connection so that Allegro issues a token with the new scope. The connection test (connection page, **Actions** tab, **Test the connection**) lists every missing scope.
+
+### Product catalogue: linked or none
+
+The setup wizard asks if the connection uses a product catalogue (`config.catalogueMode`):
+
+- **Linked to a catalog** (`linked`): OpenLinker matches Allegro orders and offers to products of a catalogue connection (for example PrestaShop) by barcode.
+- **No catalog** (`none`): a marketplace-only setup. Orders are imported, but each line stays as Allegro sent it and is not linked to a product. Stock is not tracked, and you cannot create offers from OpenLinker.
+
+For the full explanation, see [Getting Started, §5.3](../../../../docs/getting-started.md#53-product-catalogue-linked-or-none).
 
 ## 2. Environment Variables
 
@@ -107,7 +136,7 @@ curl -X POST http://localhost:3000/integrations/allegro/oauth/connect \
 
 1. Open the `authorizationUrl` from the response in your browser
 2. Log in to your Allegro account (sandbox or production)
-3. Grant permissions to the application
+3. Grant access to the application. The consent screen shows the scopes that you selected when you registered the application (see [Permissions (scopes)](#permissions-scopes)).
 4. You'll be redirected to your `redirectUri` with a `code` parameter
 
 ### Step 3: Complete OAuth Callback
@@ -168,6 +197,29 @@ or
 ```
 
 The environment determines which Allegro API endpoints are used.
+
+### Sender address (Allegro Delivery labels)
+
+Allegro Delivery requires a ship-from contact on every label. Set it on the connection edit page, in the **Sender address** section (shown when the connection has the shipping capability), or directly in `config.senderAddress`:
+
+```json
+{
+  "senderAddress": {
+    "name": "ACME Store",
+    "email": "warehouse@acme.pl",
+    "phone": "+48123123123",
+    "address": {
+      "street": "ul. Magazynowa",
+      "buildingNumber": "3",
+      "city": "Warszawa",
+      "postCode": "00-001",
+      "countryCode": "PL"
+    }
+  }
+}
+```
+
+`name` and `company` are optional; every other field is required. Without a complete sender address, label creation is refused before Allegro is called (`preflight.missing-sender-address`) and the error lists the missing fields.
 
 ## 7. Next Steps
 

@@ -31,20 +31,19 @@ import { useOrdersQuery } from '../features/orders/hooks/use-orders-query';
 import { useProductsQuery } from '../features/products/hooks/use-products-query';
 import { useSyncJobsQuery } from '../features/sync-jobs/hooks/use-sync-jobs-query';
 import { useDebouncedValue } from '../shared/hooks/use-debounced-value';
-import { CommandPalette } from '../shared/ui/command-palette';
-import type { PaletteGroup, PaletteItem } from '../shared/ui/command-palette';
+import { CommandPalette } from '@openlinker/ui';
+import type { PaletteGroup, PaletteItem } from '@openlinker/ui';
 import { useSession } from '../shared/auth/use-session';
 import { useDemoMode } from '../features/system';
 import { captureDemoEvent } from '../features/demo';
 import { useOmsRoutingState } from '../features/fulfillment-authority';
 import {
-  BASE_NAV_GROUPS,
-  isNavItemVisible,
-  isOmsNavItemVisible,
+  baseNavLeaves,
+  navLeafAccess,
   navRoleOf,
   sessionNeedsOmsRouting,
 } from './nav-registry';
-import type { LiveNavGroup } from './nav-registry.types';
+import { useMessages } from '../shared/i18n';
 
 // ── Recents ──────────────────────────────────────────────────────────
 
@@ -186,6 +185,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
   );
   const syncJobsQuery = useSyncJobsQuery(undefined, { limit: 20 });
   const demoMode = useDemoMode();
+  const copy = useMessages('app');
   const isAdmin = session.status === 'authenticated' && session.user?.role === 'admin';
   // Same `requiresOms` gate as the sidebar (#3505) — and the same cached read.
   const omsRouting = useOmsRoutingState({
@@ -196,43 +196,34 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const navItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
-    for (const group of BASE_NAV_GROUPS) {
-      if (group.kind !== 'live') continue;
-      const liveGroup = group as LiveNavGroup;
-      // In demo mode the admin areas are locked in the sidebar for non-admins —
-      // keep them out of the command palette too, so ⌘K can't bypass the lock.
-      // Admins keep full access in every mode (#1379).
-      if (demoMode && !isAdmin && liveGroup.requiresRole !== undefined) continue;
-      for (const item of liveGroup.items) {
-        // Same per-item permission AND role gates the sidebar applies
-        // (#2358 review I5, #3108) via the shared `isNavItemVisible` — two
-        // independent implementations of this check is how ⌘K became a way
-        // around whichever one drifted.
-        if (
-          !isNavItemVisible(item, {
-            permissions: session.user?.permissions,
-            role: navRoleOf(session),
-          })
-        ) {
-          continue;
-        }
-        // …and the sidebar's routing gate, so ⌘K cannot surface an entry the
-        // sidebar hides for a routing-off install.
-        if (!isOmsNavItemVisible(item, omsRouting)) {
-          continue;
-        }
-        if (
-          searchTerm.length === 0 ||
-          item.label.toLowerCase().includes(searchTerm) ||
-          item.to.toLowerCase().includes(searchTerm)
-        ) {
-          items.push({
-            id: 'nav:' + item.to,
-            label: item.label,
-            description: item.to,
-            onSelect: () => handleSelect({ id: 'nav:' + item.to, label: item.label, to: item.to }),
-          });
-        }
+    // Same gates as the sidebar through the shared `navLeafAccess` (#2358
+    // review I5, #3108, #3505, #1379): two independent implementations of this
+    // check is how ⌘K became a way around whichever one drifted. Only `open`
+    // entries are listed, so a locked admin area stays out of reach here too.
+    for (const { item, group } of baseNavLeaves()) {
+      const access = navLeafAccess(item, {
+        isAdmin,
+        demoMode,
+        permissions: session.user?.permissions,
+        role: navRoleOf(session),
+        omsRouting,
+      });
+      if (access !== 'open') continue;
+      const label = copy.pages[item.page];
+      // The group the entry sits under in the sidebar; the top block has no
+      // heading there, so it shows the address instead.
+      const description = group.headless ? item.to : copy.sections[group.section];
+      if (
+        searchTerm.length === 0 ||
+        label.toLowerCase().includes(searchTerm) ||
+        item.to.toLowerCase().includes(searchTerm)
+      ) {
+        items.push({
+          id: 'nav:' + item.to,
+          label,
+          description,
+          onSelect: () => handleSelect({ id: 'nav:' + item.to, label, description, to: item.to }),
+        });
       }
     }
     return items;
@@ -245,6 +236,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
     session.user?.permissions,
     session.user?.role,
     omsRouting,
+    copy,
   ]);
 
   // ── Connection source ─────────────────────────────────────────────
@@ -362,16 +354,16 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const groups = useMemo<PaletteGroup[]>(() => {
     const out: PaletteGroup[] = [];
-    if (recentItems.length > 0) out.push({ key: 'recents', heading: 'Recent', items: recentItems });
-    if (navItems.length > 0) out.push({ key: 'nav', heading: 'Navigation', items: navItems });
+    if (recentItems.length > 0) out.push({ key: 'recents', heading: copy.palette.recent, items: recentItems });
+    if (navItems.length > 0) out.push({ key: 'nav', heading: copy.palette.navigation, items: navItems });
     if (connectionItems.length > 0)
-      out.push({ key: 'connections', heading: 'Connections', items: connectionItems });
-    if (orderItems.length > 0) out.push({ key: 'orders', heading: 'Orders', items: orderItems });
+      out.push({ key: 'connections', heading: copy.palette.connections, items: connectionItems });
+    if (orderItems.length > 0) out.push({ key: 'orders', heading: copy.palette.orders, items: orderItems });
     if (productItems.length > 0)
-      out.push({ key: 'products', heading: 'Products', items: productItems });
-    if (syncJobItems.length > 0) out.push({ key: 'jobs', heading: 'Jobs', items: syncJobItems });
+      out.push({ key: 'products', heading: copy.palette.products, items: productItems });
+    if (syncJobItems.length > 0) out.push({ key: 'jobs', heading: copy.palette.jobs, items: syncJobItems });
     return out;
-  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems]);
+  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems, copy]);
 
   const isLoading =
     connectionsQuery.isLoading ||

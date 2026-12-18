@@ -31,7 +31,7 @@ import {
   ATTENTION_UNKNOWN_COPY,
   attentionTitle,
   type AttentionTitleParams,
-} from './attention-reason.copy';
+} from './attention-reason-text';
 import {
   ATTENTION_REASON_MIRROR,
   attentionBadgeTone,
@@ -39,7 +39,7 @@ import {
   type AuthorityAttentionBadge,
   type AuthorityAttentionReason,
 } from './attention-reason';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /**
  * One inert state as a row carries it.

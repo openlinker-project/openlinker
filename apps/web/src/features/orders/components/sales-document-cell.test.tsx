@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { SalesDocumentCell } from './sales-document-cell';
@@ -136,7 +136,7 @@ describe('SalesDocumentCell (#2552/#2553)', () => {
         },
       }),
     });
-    expect(screen.getByText('Authority rejected')).toBeInTheDocument();
+    expect(screen.getByText('Rejected at clearance')).toBeInTheDocument();
     expect(container.querySelector('.sales-doc--error')).toBeInTheDocument();
   });
 
@@ -155,7 +155,7 @@ describe('SalesDocumentCell (#2552/#2553)', () => {
 
       expect(
         screen.getByText(
-          /more than one setup could issue this document/i,
+          /this country has both an invoice default and a receipt default/i,
         ),
       ).toBeInTheDocument();
     });
@@ -235,7 +235,10 @@ describe('SalesDocumentCell (#2552/#2553)', () => {
 
       await user.keyboard('{Escape}');
 
-      expect(screen.queryByRole('link', { name: /issue invoice/i })).not.toBeInTheDocument();
+      // The animated panel (#4526) stays in the DOM for its exit animation.
+      await waitFor(() => {
+        expect(screen.queryByRole('link', { name: /issue invoice/i })).not.toBeInTheDocument();
+      });
       expect(trigger).toHaveFocus();
     });
 

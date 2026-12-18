@@ -19,9 +19,15 @@ import {
   useState,
   type PropsWithChildren,
   type ReactElement,
+  type ReactNode,
 } from 'react';
+import { UiLabelsProvider } from '@openlinker/ui';
 import { env } from '../config/env';
 import { setActiveLocale } from './active-locale';
+import { useFormat } from './use-format';
+import { useActiveLocale } from './use-locale';
+import { useMessages } from './use-messages';
+import { usePlural } from './use-plural';
 import { applyZodLocale } from './zod-locale';
 import { getBcp47Locale } from './locale';
 import { isMessagesLoaded, loadMessages } from './messages';
@@ -36,12 +42,9 @@ import {
   SOURCE_LOCALE,
   type LocaleContextValue,
   type SupportedLocale,
-  type TranslationCatalog,
 } from './i18n.types';
 
 export const LocaleContext = createContext<LocaleContextValue | null>(null);
-
-const EMPTY_CATALOG: TranslationCatalog = Object.freeze({});
 
 interface LocaleProviderProps extends PropsWithChildren {
   /**
@@ -49,11 +52,6 @@ interface LocaleProviderProps extends PropsWithChildren {
    * deployment default.
    */
   locale?: SupportedLocale;
-  /**
-   * Catalog for the legacy `t(key, fallback)` seam (#612); new copy lives in
-   * typed copy files instead.
-   */
-  catalog?: TranslationCatalog;
 }
 
 function announceLocale(locale: SupportedLocale): void {
@@ -69,7 +67,6 @@ function initialLocale(pinned: SupportedLocale | undefined): SupportedLocale {
 
 export function LocaleProvider({
   locale: pinned,
-  catalog = EMPTY_CATALOG,
   children,
 }: LocaleProviderProps): ReactElement {
   const [locale, setLocaleState] = useState<SupportedLocale>(() => {
@@ -154,10 +151,31 @@ export function LocaleProvider({
       locale,
       setLocale,
       pseudo,
-      t: (key, fallback) => catalog[key] ?? fallback,
     }),
-    [locale, setLocale, pseudo, catalog],
+    [locale, setLocale, pseudo],
   );
 
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return (
+    <LocaleContext.Provider value={value}>
+      <UiLabelsBridge>{children}</UiLabelsBridge>
+    </LocaleContext.Provider>
+  );
+}
+
+/**
+ * Feeds @openlinker/ui's components the app's own `ui` copy, number formatting
+ * and plural rules, so they print exactly what they printed when they lived in
+ * this app. Mounted inside the locale context, so a locale switch (or the
+ * pseudo-locale) reaches them like any other copy.
+ */
+function UiLabelsBridge({ children }: { children: ReactNode }): ReactElement {
+  const locale = useActiveLocale();
+  const labels = useMessages('ui');
+  const format = useFormat();
+  const plural = usePlural();
+  return (
+    <UiLabelsProvider locale={locale} labels={labels} format={format} plural={plural}>
+      {children}
+    </UiLabelsProvider>
+  );
 }

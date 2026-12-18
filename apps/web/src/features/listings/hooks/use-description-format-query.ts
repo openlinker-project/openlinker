@@ -22,7 +22,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { listingsQueryKeys } from '../api/listings.query-keys';
-import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
+import type { DescriptionFormat } from '@openlinker/ui';
 
 export const DESCRIPTION_FORMAT_STALE_TIME_MS = 60 * 60 * 1000;
 

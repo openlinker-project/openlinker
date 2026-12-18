@@ -17,11 +17,13 @@ export interface AutomationRunFeedPagination {
 export function useAutomationRunFeedQuery(
   filters: AutomationActivityFilters,
   pagination: AutomationRunFeedPagination = {},
+  options?: { enabled?: boolean },
 ): UseQueryResult<AutomationRunLog | null> {
   const apiClient = useApiClient();
 
   return useQuery({
     queryKey: automationQueryKeys.runFeed(filters, pagination),
     queryFn: () => apiClient.automations.listRunFeed(filters, pagination),
+    ...options,
   });
 }

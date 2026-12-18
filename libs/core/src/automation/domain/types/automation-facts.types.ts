@@ -65,10 +65,12 @@ export interface AutomationSubjectFacts {
   /** ISO-4217 of `totalGross`. Absent = unknown; never inferred from the country. */
   readonly currency?: string;
   /**
-   * The reason of the hold this firing is ABOUT (T1/T2/T3). Absent = unknown,
-   * which is also how a subject with no hold at all presents — both mean the
-   * evaluator cannot assert a reason, and both must read as unknown rather than
-   * as a non-match, because they are not statements about the operator's rule.
+   * The reason of the hold this firing is ABOUT (T1/T2/T3).
+   *
+   * Three states (#4411): a `HoldReason` is a known open hold; `null` is KNOWN,
+   * no open hold (a `holdReason eq X` condition reads `false`); `undefined` means
+   * the caller did not look, and the condition reads `unknown`. Collapsing the
+   * last two would make "this order has no hold" unsayable.
    */
-  readonly holdReason?: HoldReason;
+  readonly holdReason?: HoldReason | null;
 }

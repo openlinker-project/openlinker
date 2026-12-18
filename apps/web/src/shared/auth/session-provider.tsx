@@ -31,8 +31,11 @@ export function SessionProvider({ adapter, children }: SessionProviderProps): Re
   }, [adapter]);
 
   const clearSession = useCallback(async (): Promise<void> => {
-    await adapter.clearSession();
+    // Anonymous BEFORE the logout request: on a slow network a locked bench
+    // otherwise kept its way back to the app, and the app re-signed in from
+    // the still-valid refresh cookie (#4340).
     setSession(ANONYMOUS_SESSION);
+    await adapter.clearSession();
   }, [adapter]);
 
   useEffect(() => {

@@ -17,7 +17,11 @@ import type { SyncLockPort } from '@openlinker/core/sync';
 import { orderFromReadySnapshot } from '@openlinker/core/orders';
 
 import type { IBenchParcelService } from '../interfaces/bench-parcel.service.interface';
-import { BenchLabelService, BenchLabelShipmentNotFoundError } from '../services/bench-label.service';
+import {
+  BenchLabelService,
+  BenchLabelShipmentNotFoundError,
+  LabelShipmentNotFoundError,
+} from '../services/bench-label.service';
 import { BenchParcelNotAtThisBenchError } from '../services/bench-parcel.service';
 
 jest.mock('@openlinker/core/orders', () => ({
@@ -257,5 +261,70 @@ describe('BenchLabelService', () => {
     expect(result).toEqual({ outcome: 'refused', reason: 'replace-in-progress' });
     expect(cancellation.cancel).not.toHaveBeenCalled();
     expect(lock.release).not.toHaveBeenCalled();
+  });
+
+  describe('replaceLabelForShipment (the order page door)', () => {
+    const byShipment = (parcel: Parameters<BenchLabelService['replaceLabel']>[0]['parcel']) => ({
+      shipmentId: 'ship-1',
+      parcel,
+      actorUserId: 'user-1',
+    });
+
+    beforeEach(() => {
+      Object.assign(shipments, {
+        getById: jest.fn().mockResolvedValue(shipment({ fulfillmentWorkId: 'work-1' })),
+        getOutboundByOrderId: jest.fn().mockResolvedValue([shipment({ fulfillmentWorkId: 'work-1' })]),
+      });
+    });
+
+    it('should void the shipment label and buy a new one for the shipment own order, linked to its work', async () => {
+      const result = await service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'large' }));
+      expect(result).toMatchObject({ outcome: 'replaced', cancelledShipmentId: 'ship-1', newShipmentId: 'ship-2' });
+      const arg = dispatch.dispatch.mock.calls[0][0];
+      expect(arg.orderId).toBe('ol_order_1');
+      expect(arg.fulfillmentWorkId).toBe('work-1');
+      expect(parcels.getWorkForDocuments).not.toHaveBeenCalled();
+    });
+
+    it('should take the lock of the shipment work, so the bench door and this one exclude each other', async () => {
+      await service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'a' }));
+      expect(lock.acquire).toHaveBeenCalledWith('bench:label-replace:work:work-1', expect.any(Number));
+    });
+
+    it('should take a shipment-keyed lock and omit the work link when the shipment belongs to no work', async () => {
+      (shipments.getById as jest.Mock).mockResolvedValue(shipment({ fulfillmentWorkId: null }));
+      (shipments.getOutboundByOrderId as jest.Mock).mockResolvedValue([shipment({ fulfillmentWorkId: null })]);
+      await service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'a' }));
+      expect(lock.acquire).toHaveBeenCalledWith('bench:label-replace:work:shipment:ship-1', expect.any(Number));
+      expect(dispatch.dispatch.mock.calls[0][0].fulfillmentWorkId).toBeUndefined();
+    });
+
+    it('should resolve "keep the size" against the shipment own connection', async () => {
+      await service.replaceLabelForShipment(byShipment({ kind: 'weight', weightGrams: 1200 }));
+      expect(integrations.getAdapter).toHaveBeenCalledWith('conn-carrier');
+      expect(dispatch.dispatch.mock.calls[0][0].parcel).toEqual({ template: 'small', weightGrams: 1200 });
+    });
+
+    it('should raise a not-found error for an unknown shipment before touching anything', async () => {
+      (shipments.getById as jest.Mock).mockResolvedValue(null);
+      await expect(service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'a' }))).rejects.toBeInstanceOf(
+        LabelShipmentNotFoundError
+      );
+      expect(lock.acquire).not.toHaveBeenCalled();
+    });
+
+    it('should refuse already-handed-over before cancelling, exactly as the bench door does', async () => {
+      (shipments.getOutboundByOrderId as jest.Mock).mockResolvedValue([shipment({ status: 'in-transit' as never })]);
+      const result = await service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'a' }));
+      expect(result).toEqual({ outcome: 'refused', reason: 'already-handed-over' });
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+    });
+
+    it('should refuse replace-in-progress when the lock is held', async () => {
+      lock.acquire.mockResolvedValue(null as never);
+      const result = await service.replaceLabelForShipment(byShipment({ kind: 'template', template: 'a' }));
+      expect(result).toEqual({ outcome: 'refused', reason: 'replace-in-progress' });
+      expect(cancellation.cancel).not.toHaveBeenCalled();
+    });
   });
 });

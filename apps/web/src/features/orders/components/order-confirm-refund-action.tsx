@@ -15,10 +15,11 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { useMessages } from '../../../shared/i18n';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { ConfirmOrderRefundDialog } from './confirm-order-refund-dialog';
 
@@ -26,6 +27,7 @@ export interface OrderConfirmRefundActionProps {
   internalOrderId: string;
   currency: string | null;
   orderTotal: string | null;
+  sourceConnectionId?: string | null;
   /** The order is cancelled, or has an open or confirmed cancel request. */
   visible: boolean;
 }
@@ -34,6 +36,7 @@ export function OrderConfirmRefundAction({
   visible,
   ...dialogProps
 }: OrderConfirmRefundActionProps): ReactElement | null {
+  const copy = useMessages('orders').confirmOrderRefund;
   const demoMode = useDemoMode();
   const write = useWriteAccess('orders:write', demoMode);
   const [open, setOpen] = useState(false);
@@ -42,7 +45,7 @@ export function OrderConfirmRefundAction({
 
   return (
     <>
-      <ReadOnlyLock active={write.demoReadOnly} message={DEMO_READ_ONLY_ACTION_MESSAGE}>
+      <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
         <Button
           tone="primary"
           disabled={write.demoReadOnly}
@@ -51,7 +54,7 @@ export function OrderConfirmRefundAction({
             setOpen(true);
           }}
         >
-          Confirm refund
+          {copy.action}
         </Button>
       </ReadOnlyLock>
       <ConfirmOrderRefundDialog open={open} onOpenChange={setOpen} {...dialogProps} />

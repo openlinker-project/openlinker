@@ -28,11 +28,12 @@
  * @module apps/web/src/features/buyer-emails/hooks
  */
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 import { automationQueryKeys, type AutomationRule } from '../../automation';
 import { connectionsQueryKeys } from '../../connections';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import type { BuyerEmailTemplate, BuyerEmailTemplateSettings } from '../api/buyer-emails.types';
-import { BUYER_EMAILS_COPY } from '../lib/buyer-emails.copy';
+import { getMessages, interpolate } from '../../../shared/i18n';
 import {
   readBuyerEmailsSettings,
   withBuyerEmailsSettings,
@@ -80,7 +81,9 @@ export function useSaveBuyerEmailTemplateMutation(): UseMutationResult<
         });
       } catch (error) {
         throw new BuyerEmailSaveError(
-          BUYER_EMAILS_COPY.editor.saveSettingsFailed(messageOf(error)),
+          interpolate(getMessages('buyer-emails').editor.saveSettingsFailed, {
+            reason: describeApiError(error, 'buyer-emails'),
+          }),
           'settings',
         );
       }
@@ -97,7 +100,9 @@ export function useSaveBuyerEmailTemplateMutation(): UseMutationResult<
           );
         } catch (error) {
           throw new BuyerEmailSaveError(
-            BUYER_EMAILS_COPY.editor.saveWordingFailed(messageOf(error)),
+            interpolate(getMessages('buyer-emails').editor.saveWordingFailed, {
+              reason: describeApiError(error, 'buyer-emails'),
+            }),
             'wording',
           );
         }
@@ -112,8 +117,4 @@ export function useSaveBuyerEmailTemplateMutation(): UseMutationResult<
       }
     },
   });
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
