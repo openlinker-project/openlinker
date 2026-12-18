@@ -59,6 +59,7 @@ import type { FiscalRegistrationRecord } from '@openlinker/core/fiscalization';
 import type { InvoiceRecord } from '@openlinker/core/invoicing';
 import {
   ConnectionDiagnosticsSourceValues,
+  isRecurringBusinessFailure,
   type ConnectionDiagnosticsSource,
 } from '../../application/types/connection-diagnostics.types';
 
@@ -86,6 +87,14 @@ export class RecentJobSummaryDto {
 
   @ApiProperty({
     description:
+      "Business result of a succeeded run: 'ok' or 'business_failure' (the run ended without " +
+      'doing its work); null while the job has not finished or for a row that predates the field.',
+    nullable: true,
+  })
+  outcome!: string | null;
+
+  @ApiProperty({
+    description:
       "When this job's failure stopped being current (ISO 8601); null while it is still open " +
       '(#4530). A succeeded job that recorded an error carries its own updatedAt. A failed job of a ' +
       'recurring, connection-wide type carries the time a newer run of the same type succeeded; a ' +
@@ -110,6 +119,7 @@ export class RecentJobSummaryDto {
     dto.createdAt = new Date(job.createdAt).toISOString();
     dto.updatedAt = new Date(job.updatedAt).toISOString();
     dto.lastError = job.lastError ?? null;
+    dto.outcome = job.outcome ?? null;
     dto.supersededAt = supersededAt(job, latestSuccessByJobType)?.toISOString() ?? null;
     return dto;
   }
@@ -125,20 +135,25 @@ export function supersededAt(
   job: JobFields,
   latestSuccessByJobType: ReadonlyMap<string, Date>
 ): Date | null {
-  const failed = job.status === 'dead' || (job.lastError ?? null) !== null;
-  if (!failed) return null;
+  if (!jobFailed(job)) return null;
   const endedAt = new Date(job.updatedAt);
-  if (job.status === 'succeeded') return endedAt;
+  if (job.status === 'succeeded' && !isRecurringBusinessFailure(job)) return endedAt;
   // A per-entity job is fixed only by its own run: another order's success fixes nothing here.
   if (!isConnectionWideJobType(job.jobType)) return null;
   const latest = latestSuccessByJobType.get(job.jobType);
   return latest && latest.getTime() > endedAt.getTime() ? latest : null;
 }
 
+function jobFailed(job: JobFields): boolean {
+  return (
+    job.status === 'dead' || (job.lastError ?? null) !== null || isRecurringBusinessFailure(job)
+  );
+}
+
 /** The fields of a job the summary reads; both the entity and the persisted shape satisfy it. */
 type JobFields = Pick<
   SyncJob,
-  'id' | 'jobType' | 'status' | 'attempts' | 'createdAt' | 'updatedAt' | 'lastError'
+  'id' | 'jobType' | 'status' | 'attempts' | 'createdAt' | 'updatedAt' | 'lastError' | 'outcome'
 >;
 
 /** One (timestamp, message) observation, from whichever source produced it. */
@@ -221,10 +236,12 @@ export class ConnectionDiagnosticsResponseDto {
     dto.connectionName = connection.name;
     dto.connectionStatus = connection.status;
 
-    const succeededJobs = recentJobs.filter((j) => j.status === 'succeeded');
+    const succeededJobs = recentJobs.filter(
+      (j) => j.status === 'succeeded' && !isRecurringBusinessFailure(j)
+    );
     // 'failed' status is never written — markFailed() re-queues jobs as 'queued'.
     // Capture dead jobs and any retrying job that has a recorded error.
-    const failedJobs = recentJobs.filter((j) => j.status === 'dead' || j.lastError !== null);
+    const failedJobs = recentJobs.filter(jobFailed);
 
     const succeeded: Observation[] = succeededJobs.map((j) => ({
       at: new Date(j.updatedAt),

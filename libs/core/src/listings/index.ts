@@ -26,6 +26,7 @@ export type {
   PollOnceResult,
   OfferPollCadenceConfig,
 } from './application/types/offer-status-poll.types';
+export { OFFER_POLL_REVIEW_BUDGET_MS } from './application/types/offer-status-poll.types';
 export type { ICategoryResolutionService } from './application/interfaces/category-resolution.service.interface';
 export type {
   CategoryResolutionInput,

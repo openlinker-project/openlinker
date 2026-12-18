@@ -321,6 +321,38 @@ describe('ConnectionDiagnosticsResponseDto.fromDomain - failures a later run fix
     expect(dto.recentErrors).toEqual(['rejected']);
   });
 
+  function refusedPoll(updatedAt: Date): SyncJob {
+    return new SyncJob('r', 'marketplace.orders.poll', 'connection-123', {}, 'succeeded', 'key-r', 1, 10, updatedAt, null, null, null, updatedAt, updatedAt, 'business_failure');
+  }
+
+  it('should report a recurring job that ended as a business failure as the last failure', () => {
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [refusedPoll(failedAt)], [], [], [], new Map(),
+    );
+
+    expect(dto.lastFailedAt).toBe(failedAt.toISOString());
+    expect(dto.lastSucceededAt).toBeNull();
+    expect(dto.recentJobs[0]?.outcome).toBe('business_failure');
+    expect(dto.recentJobs[0]?.supersededAt).toBeNull();
+  });
+
+  it('should treat a business failure as fixed once a newer run of the same job type succeeded', () => {
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(
+      CONNECTION, [refusedPoll(failedAt)], [], [], [], new Map([['marketplace.orders.poll', fixedAt]]),
+    );
+
+    expect(dto.lastFailedAt).toBeNull();
+    expect(dto.lastSupersededFailureAt).toBe(failedAt.toISOString());
+    expect(dto.recentJobs[0]?.supersededAt).toBe(fixedAt.toISOString());
+  });
+
+  it('should not report a per-entity business failure as a connection failure', () => {
+    const rejectedOffer = new SyncJob('o', 'marketplace.offer.create', 'connection-123', {}, 'succeeded', 'key-o', 1, 10, failedAt, null, null, null, failedAt, failedAt, 'business_failure');
+    const dto = ConnectionDiagnosticsResponseDto.fromDomain(CONNECTION, [rejectedOffer], [], [], [], new Map());
+
+    expect(dto.lastFailedAt).toBeNull();
+  });
+
   it('should leave a job without an error unmarked', () => {
     const ok = job('a', 'marketplace.orders.poll', 'succeeded', fixedAt);
     const dto = ConnectionDiagnosticsResponseDto.fromDomain(CONNECTION, [ok], [], [], [], new Map([['marketplace.orders.poll', fixedAt]]));

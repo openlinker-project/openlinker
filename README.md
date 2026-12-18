@@ -55,6 +55,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
+| **[Empik Marketplace](./libs/integrations/mirakl/)** *(Mirakl · [guide](./libs/integrations/mirakl/docs/empik-setup-guide.md))* | Marketplace *(source + fulfilment + offers with card creation + returns intake, optional catalogue and stock master)* | ✅ Live, early |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |
@@ -67,7 +68,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[eparagony.pl](./libs/integrations/eparagony/)** *([guide](./libs/integrations/eparagony/docs/setup-guide.md))* | Fiscal receipts · Invoicing *(the vendor drives the seller's fiscal printer and relays invoices to KSeF)* | ✅ Live |
 | **[OpenLinker OMS](./libs/oms/)** | Order management *(routing, fulfilment work, pack bench; off until an operator enables it)* | ✅ Live, opt-in |
 | BigCommerce · Magento | Shop | 📋 Planned |
-| eBay · OLX · Empik · Bol | Marketplace | 📋 Planned |
+| eBay · OLX · Bol | Marketplace | 📋 Planned |
 | FedEx · ORLEN Paczka · GLS | Shipping *(siblings under `ShippingProviderManagerPort`)* | 📋 Planned |
 | Fakturownia · iFirma · wFirma | Invoicing *(siblings under `InvoicingPort`)* | 📋 Planned |
 
