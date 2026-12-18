@@ -187,12 +187,24 @@ export interface MiraklOrderDocument {
   readonly type?: string;
 }
 
-/** OR74 answer: per-file outcome, errors listed separately. */
+/**
+ * OR74 answer. `order_documents` lists only the documents that failed
+ * (Mirakl's `OR74_Response_200_OrderDocuments`), each with its own error list
+ * and the invalid input it was given; `document_errors` is not a real Mirakl
+ * field but is read as a defensive fallback.
+ */
 export interface MiraklDocumentUploadResult {
   readonly errors_count?: number;
   readonly order_documents?: ReadonlyArray<{
-    readonly file_name?: string;
-    readonly type_code?: string;
+    readonly errors?: ReadonlyArray<{
+      readonly code?: string;
+      readonly field?: string;
+      readonly message?: string;
+    }>;
+    readonly input?: {
+      readonly file_name?: string;
+      readonly type_code?: string;
+    };
   }>;
   readonly document_errors?: ReadonlyArray<{
     readonly file_name?: string;

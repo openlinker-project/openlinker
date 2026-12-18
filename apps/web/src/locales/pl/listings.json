@@ -481,6 +481,10 @@
         "detail": "Dodaj co najmniej jedno zdjęcie do produktu albo do tej oferty. Pierwsze zdjęcie będzie okładką karty.",
         "title": "Nowa karta produktu w Empik wymaga zdjęcia."
       },
+      "missingEan": {
+        "detail": "Dodaj prawidłowy EAN. Empik odrzuca ofertę bez niego, nawet gdy kategoria jest już ustawiona.",
+        "title": "Empik wymaga numeru EAN dla każdej oferty."
+      },
       "newCard": {
         "detail": "Karta trafi do Empiku z najbliższym importem kart (najwyżej co 15 minut). Empik sprawdza nowe karty; oferta zostanie wystawiona, gdy Empik przyjmie kartę, co może chwilę potrwać.",
         "title": "Empik nie ma jeszcze karty produktu dla tego EAN, więc OpenLinker ją utworzy."
@@ -1725,6 +1729,7 @@
       "cardMissingParameters": "brak danych karty",
       "cardNoDescription": "karta bez opisu",
       "cardNoImage": "karta bez zdjęcia",
+      "missingEan": "brak EAN",
       "newCard": "nowa karta Empik"
     }
   },

@@ -169,10 +169,18 @@ describe('MiraklOfferManagerAdapter', () => {
   });
 
   describe('status of an offer OpenLinker just created (#4278)', () => {
+    type Write = { status: string; importId?: string; error?: string; createdAt?: Date };
+    const DEFAULT_CREATED_AT = new Date('2026-01-01T00:00:00Z');
+
     function withCreate(
-      created: { status: string; importId: string; error?: string } | null,
-      tracker: Partial<Record<'getStatus' | 'getErrorReport', jest.Mock>> = {}
+      created: Write | null,
+      tracker: Partial<Record<'getStatus' | 'getErrorReport', jest.Mock>> = {},
+      card: Write | null = null
     ): MiraklOfferManagerAdapter {
+      const findLatest = jest.fn((_connectionId: string, kind: string) => {
+        const write = kind === 'card' ? card : created;
+        return Promise.resolve(write ? { createdAt: DEFAULT_CREATED_AT, ...write } : null);
+      });
       return new MiraklOfferManagerAdapter({
         connectionId: 'conn-1',
         adapterKey: 'empik.mirakl.v1',
@@ -181,9 +189,7 @@ describe('MiraklOfferManagerAdapter', () => {
           get: jest.fn().mockResolvedValue({ status: 200, data: { offers: [], total_count: 0 } }),
         } as unknown as IMiraklHttpClient,
         importTracker: tracker as unknown as IMiraklImportTracker,
-        writes: {
-          findLatest: jest.fn().mockResolvedValue(created),
-        } as unknown as MiraklOfferWriteRepositoryPort,
+        writes: { findLatest } as unknown as MiraklOfferWriteRepositoryPort,
         taxonomyOwner: 'empik',
         cardAttributes: empikOperatorProfile.cardAttributes,
       });
@@ -226,6 +232,53 @@ describe('MiraklOfferManagerAdapter', () => {
       await expect(withCreate(null).getOfferStatus('OL-x')).rejects.toBeInstanceOf(
         OfferNotFoundOnMarketplaceException
       );
+    });
+
+    it('should report not found once the create import applied and the offer disappeared from OF21 (bug 1a)', async () => {
+      // A deleted offer must not read as a 7-day `activating` because its old
+      // `applied` write is still the newest `offer` row.
+      const adapter = withCreate({ status: 'applied', importId: '1' });
+
+      await expect(adapter.getOfferStatus('OL-x')).rejects.toBeInstanceOf(
+        OfferNotFoundOnMarketplaceException
+      );
+    });
+
+    it('should let a newer card request decide over an older `offer` row for the same SKU (bug 1b)', async () => {
+      // A variant relisted within the retention window carries both an older
+      // `offer` row (its previous create) and a newer `card` row; the newer
+      // one must not be shadowed by the older.
+      const adapter = withCreate(
+        { status: 'applied', importId: '1', createdAt: new Date('2026-01-01T00:00:00Z') },
+        {},
+        { status: 'submitted', createdAt: new Date('2026-02-01T00:00:00Z') }
+      );
+
+      expect(await adapter.getOfferStatus('OL-x')).toEqual({
+        publicationStatus: 'activating',
+        validationErrors: [],
+        awaitingMarketplaceReview: true,
+      });
+    });
+
+    it('should let a newer failed `offer` row shadow an older, already-settled card request (bug 1b)', async () => {
+      const adapter = withCreate(
+        {
+          status: 'failed',
+          importId: '1',
+          error: 'The product does not exist',
+          createdAt: new Date('2026-02-01T00:00:00Z'),
+        },
+        {},
+        { status: 'applied', createdAt: new Date('2026-01-01T00:00:00Z') }
+      );
+
+      expect(await adapter.getOfferStatus('OL-x')).toEqual({
+        publicationStatus: 'inactive',
+        validationErrors: [
+          { code: 'MIRAKL_OFFER_IMPORT_FAILED', message: 'The product does not exist' },
+        ],
+      });
     });
   });
 });

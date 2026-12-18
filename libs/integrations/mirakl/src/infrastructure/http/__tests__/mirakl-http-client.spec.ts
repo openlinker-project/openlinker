@@ -143,7 +143,7 @@ describe('MiraklHttpClient', () => {
       expect(await file.text()).toBe('offer-sku;quantity\nSKU-1;7\n');
     });
 
-    it('should send binary content and extra form fields when uploading a document', async () => {
+    it('should send binary content and a plain-string extra form field when uploading a document', async () => {
       fetchMock.mockResolvedValue(fakeResponse({ status: 200, body: '{"errors_count":0}' }));
       await makeClient(fetchMock).postFile('/api/orders/1001-A/documents', {
         fieldName: 'files',
@@ -158,6 +158,29 @@ describe('MiraklHttpClient', () => {
       expect(file.name).toBe('FV-1.pdf');
       expect(await file.text()).toBe('%PDF');
       expect(form.get('order_documents')).toBe('{"order_documents":[]}');
+    });
+
+    it('should send a typed extra form field with its own Content-Type', async () => {
+      fetchMock.mockResolvedValue(fakeResponse({ status: 200, body: '{"errors_count":0}' }));
+      await makeClient(fetchMock).postFile('/api/orders/1001-A/documents', {
+        fieldName: 'files',
+        fileName: 'FV-1.pdf',
+        contentType: 'application/pdf',
+        content: new Uint8Array([37, 80, 68, 70]),
+        fields: {
+          order_documents: {
+            value: '{"order_documents":[{"file_name":"FV-1.pdf","type_code":"CUSTOMER_INVOICE"}]}',
+            contentType: 'application/json',
+          },
+        },
+      });
+
+      const form = calls(fetchMock)[0][1].body as FormData;
+      const part = form.get('order_documents') as File;
+      expect(part.type).toBe('application/json');
+      expect(await part.text()).toBe(
+        '{"order_documents":[{"file_name":"FV-1.pdf","type_code":"CUSTOMER_INVOICE"}]}'
+      );
     });
 
     it('should return the body verbatim when reading text', async () => {

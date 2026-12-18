@@ -33,14 +33,17 @@ export class MiraklOfferReader {
 
   /**
    * The offer with exactly this `shop_sku`, or `null` when Mirakl has none.
-   * `fresh` skips the memo: a stock write must read the live number.
+   * `fresh` skips the memo: a stock write must read the live number. Asks for
+   * {@link MIRAKL_MAX_PAGE_SIZE} rows: OF21 matches on more than the exact
+   * sku (a prefix near-miss), so a page cap left to Mirakl's own default could
+   * push the real match past it and read back as "no offer".
    */
   async readBySku(sku: string, options: { fresh?: boolean } = {}): Promise<MiraklOffer | null> {
     if (!options.fresh && this.memo.has(sku)) {
       return this.memo.get(sku) ?? null;
     }
     const { data } = await this.httpClient.get<MiraklOffersPage>(OFFERS_PATH, {
-      queryParams: { sku },
+      queryParams: { sku, max: MIRAKL_MAX_PAGE_SIZE },
     });
     const offers: unknown = data?.offers;
     // A malformed answer must not read as "no offer": that is the product-deleted signal.
@@ -60,8 +63,13 @@ export class MiraklOfferReader {
     const { data } = await this.httpClient.get<MiraklOffersPage>(OFFERS_PATH, {
       queryParams: { max: size, offset },
     });
-    const offers = data?.offers ?? [];
-    for (const offer of offers) {
+    const offers: unknown = data?.offers;
+    // A malformed answer must not read as "no offers left": that would end a
+    // sweep early and silently drop the rest of the catalogue.
+    if (!Array.isArray(offers)) {
+      throw new MiraklNetworkException(`Mirakl ${OFFERS_PATH} returned no "offers" array`);
+    }
+    for (const offer of offers as readonly MiraklOffer[]) {
       if (offer.shop_sku) {
         this.memo.set(offer.shop_sku, offer);
       }
@@ -69,14 +77,9 @@ export class MiraklOfferReader {
     const total = typeof data?.total_count === 'number' ? data.total_count : undefined;
     const read = offers.length;
     return {
-      offers,
+      offers: offers as readonly MiraklOffer[],
       read,
       hasMore: read === size && (total === undefined || offset + read < total),
     };
-  }
-
-  /** Forget one sku, after a write to it. */
-  forget(sku: string): void {
-    this.memo.delete(sku);
   }
 }

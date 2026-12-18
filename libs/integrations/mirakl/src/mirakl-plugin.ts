@@ -94,6 +94,13 @@ export function buildMiraklAdapterManifest(profile: MiraklOperatorProfile): Adap
     // No operator choice yet: the Empik setup form renders no start field, so a
     // new connection gets the server's default "now" (seeded by headCursor).
     orderSyncStartModes: [],
+    // Grouping is carried by the card's own explicit group attribute
+    // (`variantGroup.groupId`, `mirakl-card.policy.ts`), independent of
+    // category (#1924): each offer is its own card, so a per-variant category
+    // override is ordinary metadata, never a split. Left undeclared, every
+    // Mirakl connection would silently fall back to the most restrictive
+    // `'parent-child'` default and lose per-variant category overrides.
+    variantGrouping: 'explicit-group',
     displayName: profile.displayName,
     version: profile.version,
     isDefault: true,

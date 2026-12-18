@@ -10,6 +10,7 @@ import {
   EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
   EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
   EMPIK_CARD_NO_IMAGE_BLOCKER,
+  EMPIK_MISSING_EAN_BLOCKER,
   EMPIK_NEW_CARD_NOTICE,
   empikOfferValidation,
 } from './empik-offer-validation';
@@ -31,9 +32,27 @@ describe('empikOfferValidation', () => {
     expect(empikOfferValidation.validateRow(row())).toEqual([]);
   });
 
-  it('should leave a row without an EAN to the host barcode check', () => {
+  it('should block a row without an EAN, whatever the category outcome is (#4273)', () => {
+    // The host's own `no-ean` chip only fires when its category check ran - a
+    // category override (or the host resolving it at submit) skips that
+    // check entirely, which is exactly when Empik's `EAN_REQUIRED` refusal
+    // would otherwise go unflagged.
     expect(
       empikOfferValidation.validateRow(row({ barcode: '  ', willLinkProductCard: false }))
+    ).toEqual([EMPIK_MISSING_EAN_BLOCKER]);
+    expect(empikOfferValidation.validateRow(row({ barcode: undefined }))).toEqual([
+      EMPIK_MISSING_EAN_BLOCKER,
+    ]);
+  });
+
+  it('should not require an EAN for a bundle row - its components carry theirs', () => {
+    expect(
+      empikOfferValidation.validateRow(
+        row({
+          barcode: null,
+          bundle: { components: [], suggestedCategoryId: null, chosenCategoryId: null },
+        })
+      )
     ).toEqual([]);
   });
 
@@ -82,6 +101,7 @@ describe('empikOfferValidation', () => {
     const byId = new Map(empikOfferValidation.blockers.map((blocker) => [blocker.id, blocker]));
 
     expect([...byId.keys()]).toEqual([
+      EMPIK_MISSING_EAN_BLOCKER,
       EMPIK_NEW_CARD_NOTICE,
       EMPIK_CARD_NO_IMAGE_BLOCKER,
       EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
@@ -89,6 +109,8 @@ describe('empikOfferValidation', () => {
     ]);
     expect(byId.get(EMPIK_NEW_CARD_NOTICE)?.advisory).toBe(true);
     expect(byId.get(EMPIK_CARD_NO_IMAGE_BLOCKER)?.advisory).toBeUndefined();
+    expect(byId.get(EMPIK_MISSING_EAN_BLOCKER)?.advisory).toBeUndefined();
+    expect(byId.get(EMPIK_MISSING_EAN_BLOCKER)?.field).toBe('ean');
     expect(empikOfferValidation.needsCategoryParameterSchema).toBe(true);
   });
 });

@@ -26,6 +26,15 @@ describe('readEmpikOfferSettings', () => {
       leadTimeToShip: 3,
     });
   });
+
+  // #4273 - an explicit `undefined` must read exactly like the key being
+  // absent, since clearing the lead time input writes it that way rather
+  // than deleting the key.
+  it('should drop an explicit undefined lead time, same as an absent one', () => {
+    expect(
+      readEmpikOfferSettings({ leadTimeToShip: undefined, logisticClass: '1' })
+    ).toEqual({ logisticClass: '1' });
+  });
 });
 
 describe('empikBulkConfigIsComplete', () => {
@@ -34,5 +43,16 @@ describe('empikBulkConfigIsComplete', () => {
       empikBulkConfigIsComplete({ platformParams: { leadTimeToShip: 0, logisticClass: '1' } })
     ).toBe(true);
     expect(empikBulkConfigIsComplete({ platformParams: { leadTimeToShip: 2 } })).toBe(false);
+  });
+
+  // #4273 - `EmpikBulkConfigSection` clears a stale value by writing
+  // `leadTimeToShip: undefined` rather than removing the key; completeness
+  // must not keep reading the batch as ready once that happens.
+  it('should NOT read the batch as complete once a valid lead time is explicitly cleared', () => {
+    expect(
+      empikBulkConfigIsComplete({
+        platformParams: { leadTimeToShip: undefined, logisticClass: '1' },
+      })
+    ).toBe(false);
   });
 });

@@ -441,6 +441,10 @@
         "detail": "Add at least one image to the product or to this offer. The first image becomes the card cover.",
         "title": "A new Empik product card needs an image."
       },
+      "missingEan": {
+        "detail": "Add a valid EAN. Empik refuses an offer without one, even when a category is already set.",
+        "title": "Empik requires an EAN on every offer."
+      },
       "newCard": {
         "detail": "The card goes to Empik with the next card import (at most every 15 minutes). Empik reviews new cards; the offer is listed once Empik accepts the card, which can take a while.",
         "title": "Empik has no product card for this EAN yet, so OpenLinker will create one."
@@ -1561,6 +1565,7 @@
       "cardMissingParameters": "card details missing",
       "cardNoDescription": "card needs description",
       "cardNoImage": "card needs image",
+      "missingEan": "missing EAN",
       "newCard": "new Empik card"
     }
   },

@@ -80,3 +80,42 @@ describe('MiraklOfferWriteRepository card throttle', () => {
     expect(settled).toEqual(['id-2']);
   });
 });
+
+describe('MiraklOfferWriteRepository.failPendingReturningIds', () => {
+  const row = (id: string): MiraklOfferWrite =>
+    new MiraklOfferWrite(id, 'conn-1', 'card', id, '{}', null, 'pending', null, 1, null, new Date(), new Date());
+
+  it('should return only the ids this call actually failed, not every write it was given', async () => {
+    const { repository, query } = setup();
+    // One write's version has moved on since it was read (a concurrent
+    // recordPending or settle), so the conditional UPDATE leaves it alone.
+    query.mockResolvedValue([[{ id: 'id-1' }], 1]);
+
+    const failed = await repository.failPendingReturningIds(
+      [row('id-1'), row('id-2')],
+      'The queued card could not be read'
+    );
+
+    const [sql] = query.mock.calls[0] as [string];
+    expect(sql).toContain('RETURNING w."id"');
+    expect(sql).toContain(`WHERE w."id" = sent.id AND w."version" = sent.version AND w."status" = 'pending'`);
+    expect(failed).toEqual(['id-1']);
+  });
+
+  it('should return no ids, and make no query, for an empty list', async () => {
+    const { repository, query } = setup();
+
+    expect(await repository.failPendingReturningIds([], 'reason')).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('failPending should report the count of what it actually failed, via the same statement', async () => {
+    const { repository, query } = setup();
+    query.mockResolvedValue([[{ id: 'id-1' }], 1]);
+
+    const count = await repository.failPending([row('id-1'), row('id-2')], 'reason');
+
+    expect(count).toBe(1);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+});

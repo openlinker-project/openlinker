@@ -260,8 +260,12 @@ export class MiraklHttpClient implements IMiraklHttpClient {
           new Blob([body.file.content], { type: body.file.contentType }),
           body.file.fileName,
         );
-        for (const [name, value] of Object.entries(body.file.fields ?? {})) {
-          form.append(name, value);
+        for (const [name, field] of Object.entries(body.file.fields ?? {})) {
+          if (typeof field === 'string') {
+            form.append(name, field);
+          } else {
+            form.append(name, new Blob([field.value], { type: field.contentType }));
+          }
         }
         return form;
       }

@@ -157,10 +157,24 @@ describe('Empik catalogue and stock master (#4284)', () => {
         content: `offer-sku;quantity\n${SKU};6\n`,
       }),
     ]);
+    // The queue row kept its bookkeeping JSON (`{"target":6,"delta":-4}`,
+    // #4284 review a81757462) until this reconcile pass; it is FROZEN to the
+    // plain absolute quantity actually sent, under the offer's lock, before
+    // the file leaves - a resend after a lost acknowledgement would send
+    // this same `'6'` again rather than recomputing a stale delta against a
+    // later OF21 read.
     expect(await empik.writes.findLatest(connectionId, 'stock', SKU)).toMatchObject({
       status: 'submitted',
       value: '6',
     });
+
+    // Nothing is left pending, so a second pass sends no further file.
+    await harness
+      .getApp()
+      .get<IOfferQuantityAckReconcileService>(OFFER_QUANTITY_ACK_RECONCILE_SERVICE_TOKEN)
+      .reconcile(connectionId, 50);
+
+    expect(empik.fake.imports).toHaveLength(1);
   });
 
   it('M4: an offer gone from Empik stales the product it was read in as', async () => {

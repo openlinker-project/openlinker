@@ -116,6 +116,9 @@ function setup(options: {
     latestImportAt: jest.fn().mockResolvedValue(options.lastImportAt ?? null),
     markSubmitted: jest.fn((rows: readonly MiraklOfferWrite[]) => Promise.resolve(rows.length)),
     failPending: jest.fn().mockResolvedValue(0),
+    failPendingReturningIds: jest.fn((rows: readonly MiraklOfferWrite[]) =>
+      Promise.resolve(rows.map((row) => row.id))
+    ),
     settleWrites: jest.fn((rows: readonly MiraklOfferWrite[]) =>
       Promise.resolve(rows.map((row) => row.id))
     ),
@@ -191,11 +194,23 @@ describe('MiraklCardCreationPass sending cards', () => {
 
     await pass.run();
 
-    expect(writes.failPending).toHaveBeenCalledWith(
+    expect(writes.failPendingReturningIds).toHaveBeenCalledWith(
       queued,
       expect.stringContaining('IMPORT_INVALID')
     );
     expect(writes.markSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('should drop the offer mapping only of the cards a refused file actually failed (bug 3c)', async () => {
+    const queued = [card('OL-1', '111', 'pending'), card('OL-2', '222', 'pending')];
+    const { pass, writes, postFile, deleteMapping } = setup({ queued });
+    postFile.mockRejectedValueOnce(new MiraklApiException('bad', 400, 'IMPORT_INVALID'));
+    writes.failPendingReturningIds.mockResolvedValue(['id-OL-2']);
+
+    await pass.run();
+
+    expect(deleteMapping).toHaveBeenCalledTimes(1);
+    expect(deleteMapping).toHaveBeenCalledWith('Offer', 'OL-2', 'conn-1');
   });
 });
 
@@ -328,6 +343,25 @@ describe('MiraklCardCreationPass following sent cards', () => {
     expect(writes.settleWrites).toHaveBeenCalledWith(sent, 'failed', 'Plik niepoprawny');
   });
 
+  it('should fail every card of an import that reported failed lines but gave no error report at all (bug 3a)', async () => {
+    // Waiting for a report that never arrives would otherwise leave the
+    // cards open for up to the 48-hour review budget.
+    const sent = [
+      card('OL-1', '111', 'submitted', '30532'),
+      card('OL-2', '222', 'submitted', '30532'),
+    ];
+    const { pass, writes, tracker } = setup({ sent });
+    tracker.getStatus.mockResolvedValue(
+      status({ state: 'done', rawStatus: 'COMPLETE', hasErrorReport: true })
+    );
+    tracker.getProductErrorReports.mockResolvedValue([]);
+
+    const result = await pass.run();
+
+    expect(writes.settleWrites).toHaveBeenCalledWith(sent, 'failed', expect.any(String));
+    expect(result).toEqual({ settled: 2, waiting: 0 });
+  });
+
   it('should fail the cards of a failed import', async () => {
     const sent = [card('OL-1', '111', 'submitted', '30532')];
     const { pass, writes, tracker } = setup({ sent });
@@ -386,8 +420,28 @@ describe('MiraklCardCreationPass giving up', () => {
 
     await pass.run();
 
-    expect(writes.failPending).toHaveBeenCalledWith(queued, expect.stringContaining('48 hours'));
+    expect(writes.failPendingReturningIds).toHaveBeenCalledWith(
+      queued,
+      expect.stringContaining('48 hours')
+    );
     expect(postFile).not.toHaveBeenCalled();
+  });
+
+  it('should drop the offer mapping only of the rows the statement actually failed (bug 3c)', async () => {
+    // One of the two past-review cards was already replaced or settled by a
+    // concurrent pass, so the conditional UPDATE underneath left it alone -
+    // its offer mapping must not be dropped along with the one that failed.
+    const queued = [
+      card('OL-1', '111', 'pending', null, PAST_REVIEW),
+      card('OL-2', '222', 'pending', null, PAST_REVIEW),
+    ];
+    const { pass, writes, deleteMapping } = setup({ queued });
+    writes.failPendingReturningIds.mockResolvedValue(['id-OL-1']);
+
+    await pass.run();
+
+    expect(deleteMapping).toHaveBeenCalledTimes(1);
+    expect(deleteMapping).toHaveBeenCalledWith('Offer', 'OL-1', 'conn-1');
   });
 });
 
@@ -429,6 +483,54 @@ describe('MiraklCardCreationPass stock and price at go-live', () => {
 
     expect(post).toHaveBeenCalledWith('/api/offers', {
       offers: [expect.objectContaining({ shop_sku: 'OL-1', quantity: 3, price: '10.00' })],
+    });
+  });
+
+  it('should pick up stock created before the card was queued but replaced (upserted) after it (bug 3b)', async () => {
+    // `recordPending` upserts a pending row in place: its `createdAt` stays
+    // the original insert time while `updatedAt` moves forward on every
+    // replace, so comparing against `createdAt` would miss it.
+    const queuedAt = new Date(NOW.getTime() - 60 * 60 * 1000);
+    const sent = [card('OL-1', '111', 'submitted', '30532', queuedAt)];
+    const createdBeforeCard = new Date(queuedAt.getTime() - 60_000);
+    const upsertedAfterCard = new Date(queuedAt.getTime() + 60_000);
+    const stock = new MiraklOfferWrite(
+      'stock-OL-1',
+      'conn-1',
+      'stock',
+      'OL-1',
+      '9',
+      null,
+      'failed',
+      'imp-9',
+      2,
+      'Offer not found',
+      createdBeforeCard,
+      upsertedAfterCard
+    );
+    const { pass, post } = setup({ sent, cards: ['111'], latest: [stock] });
+
+    await pass.run();
+
+    expect(post).toHaveBeenCalledWith('/api/offers', {
+      offers: [expect.objectContaining({ shop_sku: 'OL-1', quantity: 9 })],
+    });
+  });
+
+  it('should keep the queued quantity when the recorded stock value is not a number (bug 3b)', async () => {
+    const queuedAt = new Date(NOW.getTime() - 60 * 60 * 1000);
+    const sent = [card('OL-1', '111', 'submitted', '30532', queuedAt)];
+    const later = new Date(queuedAt.getTime() + 60_000);
+    const { pass, post } = setup({
+      sent,
+      cards: ['111'],
+      latest: [recorded('stock', 'OL-1', 'not-a-number', later)],
+    });
+
+    await pass.run();
+
+    expect(post).toHaveBeenCalledWith('/api/offers', {
+      offers: [expect.objectContaining({ shop_sku: 'OL-1', quantity: 3 })],
     });
   });
 });

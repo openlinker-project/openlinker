@@ -164,6 +164,46 @@ describe('MiraklCatalog.fetchCategoryParameters', () => {
     });
   });
 
+  it('should offer an attribute as free text when its (capped) value list read fails', async () => {
+    const get = jest.fn((path: string) => {
+      if (path === '/api/products/attributes') {
+        return Promise.resolve({
+          status: 200,
+          data: {
+            attributes: [{ code: '800', label: 'Wydawca', type: 'LIST', values_list: 'PUB' }],
+          },
+        });
+      }
+      return Promise.reject(new MiraklApiException('down', 500));
+    });
+
+    const parameters = await catalog(get).fetchCategoryParameters({ categoryId: '8-853-1' });
+
+    expect(parameters.find((parameter) => parameter.id === '800')).toMatchObject({
+      type: 'string',
+    });
+  });
+
+  it('should throw, not fall back to free text, when a card needs the uncapped list and the read fails (bug 2)', async () => {
+    const get = jest.fn((path: string) => {
+      if (path === '/api/products/attributes') {
+        return Promise.resolve({
+          status: 200,
+          data: {
+            attributes: [{ code: '800', label: 'Wydawca', type: 'LIST', values_list: 'PUB' }],
+          },
+        });
+      }
+      return Promise.reject(new MiraklApiException('down', 500));
+    });
+
+    // Swallowing the error here would send the operator's typed label as raw
+    // text where Mirakl expects a list code; the caller must fail the create.
+    await expect(
+      catalog(get).readCardAttributes('8-853-1', new Set(['800']))
+    ).rejects.toBeInstanceOf(MiraklApiException);
+  });
+
   it('should read several value lists at once rather than one after another', async () => {
     let inFlight = 0;
     let peak = 0;

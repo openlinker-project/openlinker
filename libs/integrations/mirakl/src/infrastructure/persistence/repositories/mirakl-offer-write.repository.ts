@@ -118,15 +118,23 @@ export class MiraklOfferWriteRepository implements MiraklOfferWriteRepositoryPor
   }
 
   async failPending(writes: readonly MiraklOfferWrite[], reason: string): Promise<number> {
-    if (writes.length === 0) return 0;
-    const result: unknown = await this.repository.query(
+    return (await this.failPendingReturningIds(writes, reason)).length;
+  }
+
+  async failPendingReturningIds(
+    writes: readonly MiraklOfferWrite[],
+    reason: string
+  ): Promise<string[]> {
+    if (writes.length === 0) return [];
+    const rows = (await this.repository.query(
       `UPDATE "mirakl_offer_writes" AS w
           SET "status" = 'failed', "error" = $1, "updatedAt" = now()
          FROM unnest($2::uuid[], $3::int[]) AS sent(id, version)
-        WHERE w."id" = sent.id AND w."version" = sent.version AND w."status" = 'pending'`,
+        WHERE w."id" = sent.id AND w."version" = sent.version AND w."status" = 'pending'
+        RETURNING w."id"`,
       [truncate(reason), writes.map((write) => write.id), writes.map((write) => write.version)]
-    );
-    return affected(result);
+    )) as unknown;
+    return returnedIds(rows);
   }
 
   async findSubmitted(
