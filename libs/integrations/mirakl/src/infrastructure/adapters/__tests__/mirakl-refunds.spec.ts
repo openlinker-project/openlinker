@@ -141,6 +141,45 @@ describe('MiraklRefundExecutor', () => {
     expect(http.put).not.toHaveBeenCalled();
   });
 
+  describe('cancelled lines', () => {
+    const WITH_CANCELLED: MiraklOrder = {
+      ...ORDER,
+      order_lines: [
+        { order_line_id: 'L1', order_line_state: 'CANCELED', price: 40, shipping_price: 0, refunds: [] },
+        { order_line_id: 'L2', order_line_state: 'SHIPPED', price: 30, shipping_price: 0, refunds: [] },
+      ],
+    };
+
+    it('should allocate the refund only to the live line when another line is cancelled', async () => {
+      const http = fakeHttp(WITH_CANCELLED);
+
+      await executor(http.client).executeRefund(command({ amount: '30.00' }));
+
+      const [, body] = http.put.mock.calls[0] as [string, { refunds: Array<{ order_line_id: string }> }];
+      expect(body.refunds.map((refund) => refund.order_line_id)).toEqual(['L2']);
+    });
+
+    it('should refuse a refund above what the live lines have left when a cancelled line had room', async () => {
+      const http = fakeHttp(WITH_CANCELLED);
+
+      const result = await executor(http.client).executeRefund(command({ amount: '35.00' }));
+
+      expect(result.outcome).toBe('denied');
+      expect(result.providerMessage).toContain('30.00 PLN left');
+      expect(http.put).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should deny a refund on a tax-excluded order without calling OR28', async () => {
+    const http = fakeHttp({ ...ORDER, order_tax_mode: 'TAX_EXCLUDED' });
+
+    const result = await executor(http.client).executeRefund(command({ amount: '10.00' }));
+
+    expect(result.outcome).toBe('denied');
+    expect(result.providerMessage).toContain('TAX_EXCLUDED');
+    expect(http.put).not.toHaveBeenCalled();
+  });
+
   it('should answer a repeated key from the first refund without sending again', async () => {
     const http = fakeHttp();
     const cache = new InMemoryCacheAdapter();

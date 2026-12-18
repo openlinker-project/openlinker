@@ -54,7 +54,10 @@ interface Harness {
   postFile: jest.Mock;
 }
 
-function setup(pending: Partial<Record<MiraklOfferWriteKind, MiraklOfferWrite[]>> = {}): Harness {
+function setup(
+  pending: Partial<Record<MiraklOfferWriteKind, MiraklOfferWrite[]>> = {},
+  resolveStockValue?: (write: MiraklOfferWrite) => Promise<string | null>
+): Harness {
   const store = {
     recordPending: jest.fn(),
     findPending: jest.fn((_c: string, kind: MiraklOfferWriteKind) =>
@@ -77,7 +80,8 @@ function setup(pending: Partial<Record<MiraklOfferWriteKind, MiraklOfferWrite[]>
     { postFile } as unknown as IMiraklHttpClient,
     tracker,
     store,
-    () => NOW
+    () => NOW,
+    resolveStockValue
   );
   return { reconciler, store, tracker, postFile };
 }
@@ -99,6 +103,24 @@ describe('MiraklOfferWriteReconciler send', () => {
       })
     );
     expect(store.markSubmitted).toHaveBeenCalledWith(pending, 'imp-9');
+    expect(result).toEqual({ reconciled: 0, stillPending: 2 });
+  });
+
+  it('should send the quantity the resolver computes from a fresh read and leave an unresolved line pending', async () => {
+    const first = write('stock', 'SKU-1', '{"target":9,"delta":-1}');
+    const second = write('stock', 'SKU-2', '{"target":4,"delta":-1}');
+    const resolve = jest.fn((row: MiraklOfferWrite) =>
+      Promise.resolve(row.offerSku === 'SKU-1' ? '6' : null)
+    );
+    const { reconciler, store, postFile } = setup({ stock: [first, second] }, resolve);
+
+    const result = await reconciler.reconcile(50);
+
+    expect(postFile).toHaveBeenCalledWith(
+      '/api/offers/stock/imports',
+      expect.objectContaining({ content: 'offer-sku;quantity\nSKU-1;6\n' })
+    );
+    expect(store.markSubmitted).toHaveBeenCalledWith([first], 'imp-9');
     expect(result).toEqual({ reconciled: 0, stillPending: 2 });
   });
 

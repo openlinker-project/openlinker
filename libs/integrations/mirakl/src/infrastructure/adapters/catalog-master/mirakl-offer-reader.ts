@@ -12,6 +12,7 @@
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters/catalog-master
  */
+import { MiraklNetworkException } from '../../../domain/exceptions/mirakl-network.exception';
 import type { MiraklOffer, MiraklOffersPage } from '../../../domain/types/mirakl-offer.types';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import { MIRAKL_MAX_PAGE_SIZE } from '../../http/mirakl-pagination';
@@ -41,8 +42,14 @@ export class MiraklOfferReader {
     const { data } = await this.httpClient.get<MiraklOffersPage>(OFFERS_PATH, {
       queryParams: { sku },
     });
+    const offers: unknown = data?.offers;
+    // A malformed answer must not read as "no offer": that is the product-deleted signal.
+    if (!Array.isArray(offers)) {
+      throw new MiraklNetworkException(`Mirakl ${OFFERS_PATH} returned no "offers" array`);
+    }
     // OF21 may match on more than the shop sku; only an exact match is this offer.
-    const offer = (data?.offers ?? []).find((candidate) => candidate.shop_sku === sku) ?? null;
+    const offer =
+      (offers as readonly MiraklOffer[]).find((candidate) => candidate.shop_sku === sku) ?? null;
     this.memo.set(sku, offer);
     return offer;
   }

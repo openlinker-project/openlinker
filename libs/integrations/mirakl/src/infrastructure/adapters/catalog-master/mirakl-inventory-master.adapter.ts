@@ -17,9 +17,12 @@
  *    interleave their read and write;
  * 2. answers a repeated idempotency key from the cache as `deduplicated`
  *    (seven days, the WooCommerce / PrestaShop #2368 shape);
- * 3. reads the current quantity: the newest queued or sent, not yet settled
- *    target for the offer, else OF21 (`mirakl-master-stock.policy.ts`);
- * 4. queues `max(0, current + delta)` in `mirakl_offer_writes`.
+ * 3. reads OF21 fresh and adds the delta still waiting to be sent for the
+ *    offer (`mirakl-master-stock.policy.ts`); a sent row does not count;
+ * 4. queues the target and the accumulated delta in `mirakl_offer_writes`.
+ *
+ * The reconciler recomputes the quantity from a fresh OF21 read plus that
+ * delta when it builds the STO01 file, so a sale Empik made meanwhile is kept.
  *
  * A failure in steps 1-3 (no mapping, lock busy or down, OF21 unreadable) has
  * queued nothing and throws `MiraklStockChangeNotSupportedException`, the
@@ -68,14 +71,19 @@ import { MiraklConfigException } from '../../../domain/exceptions/mirakl-config.
 import { MiraklNotSupportedException } from '../../../domain/exceptions/mirakl-not-supported.exception';
 import { MiraklStockChangeNotSupportedException } from '../../../domain/exceptions/mirakl-stock-change-not-supported.exception';
 import {
+  accumulateMiraklStockDelta,
   computeMiraklStockTarget,
+  encodeMiraklStockQueueValue,
   readMiraklOfferQuantity,
+  readMiraklStockQueueValue,
   resolveMiraklCurrentStock,
 } from '../../../domain/policies/mirakl-master-stock.policy';
 import { formatMiraklQuantity } from '../../../domain/policies/mirakl-offer-file.policy';
 import type { MiraklOfferWriteRepositoryPort } from '../../../domain/ports/mirakl-offer-write-repository.port';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import type { IMiraklImportTracker } from '../../imports/mirakl-import-tracker.interface';
+import type { MiraklQueuedStock } from '../../../domain/policies/mirakl-master-stock.policy';
+import type { MiraklOfferWrite } from '../../../domain/entities/mirakl-offer-write.entity';
 import { MiraklOfferWriteReconciler } from '../mirakl-offer-write-reconciler';
 import type { MiraklMasterIdentity } from './mirakl-master-identity';
 import type { MiraklOfferReader } from './mirakl-offer-reader';
@@ -108,7 +116,10 @@ export interface MiraklInventoryMasterSettings {
 interface StockPosition {
   readonly sku: string;
   readonly productId: string;
+  /** OF21's number overlaid with the delta still waiting to be sent. */
   readonly quantity: number;
+  readonly observed: number;
+  readonly queued: MiraklQueuedStock | null;
 }
 
 type AdjustmentPlan =
@@ -119,6 +130,7 @@ type AdjustmentPlan =
       readonly idempotency: InventoryIdempotencySupport;
       readonly current: StockPosition;
       readonly target: number;
+      readonly delta: number;
     };
 
 export class MiraklInventoryMasterAdapter
@@ -171,8 +183,37 @@ export class MiraklInventoryMasterAdapter
       this.connectionId,
       this.settings.httpClient,
       this.settings.importTracker,
-      this.store()
+      this.store(),
+      this.now,
+      (write) => this.resolveStockLine(write)
     ).reconcile(limit);
+  }
+
+  /**
+   * The quantity of a queued stock line, from a fresh OF21 read plus the delta
+   * still waiting; `null` leaves the line pending (offer or read unavailable).
+   */
+  private async resolveStockLine(write: MiraklOfferWrite): Promise<string | null> {
+    const queued = readMiraklStockQueueValue(write.value);
+    if (!queued) {
+      return null;
+    }
+    if (queued.delta === null) {
+      return write.value;
+    }
+    try {
+      const offer = await this.settings.reader.readBySku(write.offerSku, { fresh: true });
+      if (!offer) {
+        return null;
+      }
+      return formatMiraklQuantity(readMiraklOfferQuantity(offer.quantity) + queued.delta);
+    } catch (error) {
+      this.logger.warn(
+        `Could not read OF21 for offer ${write.offerSku}; its stock line stays pending: ` +
+          `${error instanceof Error ? error.message : String(error)} [connectionId=${this.connectionId}]`
+      );
+      return null;
+    }
   }
 
   reserveInventory(_productId: string, _quantity: number, _orderId: string): Promise<void> {
@@ -198,7 +239,7 @@ export class MiraklInventoryMasterAdapter
     const { store, idempotency, current, target } = plan;
 
     await store.recordPending(this.connectionId, 'stock', [
-      { offerSku: sku, value: formatMiraklQuantity(target) },
+      { offerSku: sku, value: encodeMiraklStockQueueValue(target, plan.delta) },
     ]);
     if (idempotency === 'honoured') {
       await this.rememberAppliedKey(adjustment.idempotencyKey);
@@ -237,14 +278,15 @@ export class MiraklInventoryMasterAdapter
     }
 
     const current = await this.readPosition(adjustment.productId, true);
-    const { target, clamped } = computeMiraklStockTarget(current.quantity, adjustment.quantity);
+    const delta = accumulateMiraklStockDelta(current.observed, current.queued, adjustment.quantity);
+    const { target, clamped } = computeMiraklStockTarget(current.observed, delta);
     if (clamped) {
       this.logger.warn(
         `Stock adjustment ${adjustment.quantity} on offer ${sku} would go below zero ` +
           `(current ${current.quantity}); queueing 0 (connection: ${this.connectionId})`
       );
     }
-    return { kind: 'queue', store, idempotency, current, target };
+    return { kind: 'queue', store, idempotency, current, target, delta };
   }
 
   /**
@@ -282,8 +324,9 @@ export class MiraklInventoryMasterAdapter
     const queued = this.settings.writes
       ? await this.settings.writes.findLatest(this.connectionId, 'stock', sku)
       : null;
-    const quantity = resolveMiraklCurrentStock(readMiraklOfferQuantity(offer.quantity), queued);
-    return { sku, productId, quantity };
+    const observed = readMiraklOfferQuantity(offer.quantity);
+    const quantity = resolveMiraklCurrentStock(observed, queued);
+    return { sku, productId, quantity, observed, queued };
   }
 
   private async toInventory(position: StockPosition): Promise<Inventory> {

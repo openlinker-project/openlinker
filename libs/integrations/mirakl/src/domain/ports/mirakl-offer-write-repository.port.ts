@@ -61,14 +61,15 @@ export interface MiraklOfferWriteRepositoryPort {
 
   /**
    * Settle submitted writes one by one (a card the operator accepted or
-   * refused). Each row only while still submitted; returns the rows settled.
+   * refused). Each row only while still submitted; returns the ids of the rows
+   * this call settled, so a caller never acts on a row another pass settled.
    * `updatedAt` keeps the time the row was sent, which `latestImportAt` reads.
    */
   settleWrites(
     writes: readonly MiraklOfferWrite[],
     status: 'applied' | 'failed',
     reason?: string
-  ): Promise<number>;
+  ): Promise<string[]>;
 
   /**
    * When a file of this kind was last sent for the connection, or null. Exact

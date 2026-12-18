@@ -10,10 +10,12 @@
  * `mirakl_offer_writes`, and the offer-writes pass sends everything queued as
  * one file, the #4277 path.
  *
- * "Current" is therefore the newest queued or sent-but-unsettled target for
- * the offer when there is one, else OF21. A settled write is OF21's business
- * again: once Mirakl applied it, a sale made on the marketplace since is only
- * visible there.
+ * A queued stock row keeps the DELTA not yet sent beside the target computed
+ * from it. "Current" is the fresh OF21 number plus that delta: a sale made on
+ * the marketplace since the last OF21 read is only visible there, so the
+ * target is never built on the previous target. A sent row does not count:
+ * once it is on its way OF21 is the number to read. The reconciler recomputes
+ * the quantity from a fresh OF21 read when it builds the file.
  *
  * @module libs/integrations/mirakl/src/domain/policies
  */
@@ -25,19 +27,66 @@ export interface MiraklQueuedStock {
   readonly value: string;
 }
 
-/**
- * The quantity to treat as current: a queued or sent, not yet settled target,
- * else OF21's.
- */
+/** A queued stock row: the target and the delta it was computed from. */
+export interface MiraklStockQueueValue {
+  readonly target: number;
+  /** `null` for a row queued as a plain quantity, before deltas were kept. */
+  readonly delta: number | null;
+}
+
+export function encodeMiraklStockQueueValue(target: number, delta: number): string {
+  return JSON.stringify({ target, delta });
+}
+
+/** The queued value, or `null` when it is neither the JSON form nor a quantity. */
+export function readMiraklStockQueueValue(value: string): MiraklStockQueueValue | null {
+  const plain = Number(value);
+  if (value.trim() !== '' && Number.isInteger(plain)) {
+    return plain >= 0 ? { target: plain, delta: null } : null;
+  }
+  try {
+    const { target, delta } = JSON.parse(value) as { target?: unknown; delta?: unknown };
+    if (
+      typeof target === 'number' &&
+      Number.isInteger(target) &&
+      target >= 0 &&
+      typeof delta === 'number' &&
+      Number.isInteger(delta)
+    ) {
+      return { target, delta };
+    }
+  } catch {
+    // Not JSON: unreadable.
+  }
+  return null;
+}
+
+/** The delta waiting to be sent, plus the new one. */
+export function accumulateMiraklStockDelta(
+  observed: number,
+  queued: MiraklQueuedStock | null,
+  delta: number
+): number {
+  return pendingMiraklStockDelta(observed, queued) + delta;
+}
+
+function pendingMiraklStockDelta(observed: number, queued: MiraklQueuedStock | null): number {
+  if (!queued || queued.status !== 'pending') {
+    return 0;
+  }
+  const value = readMiraklStockQueueValue(queued.value);
+  if (!value) {
+    return 0;
+  }
+  return value.delta ?? value.target - observed;
+}
+
+/** The quantity to treat as current: OF21's, plus the delta waiting to be sent. */
 export function resolveMiraklCurrentStock(
   observed: number,
   queued: MiraklQueuedStock | null
 ): number {
-  if (!queued || (queued.status !== 'pending' && queued.status !== 'submitted')) {
-    return observed;
-  }
-  const target = Number(queued.value);
-  return Number.isInteger(target) && target >= 0 ? target : observed;
+  return Math.max(0, observed + pendingMiraklStockDelta(observed, queued));
 }
 
 /** The quantity to write: never below zero, never fractional. */

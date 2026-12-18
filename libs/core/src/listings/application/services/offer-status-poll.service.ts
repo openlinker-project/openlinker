@@ -295,9 +295,11 @@ export class OfferStatusPollService implements IOfferStatusPollService {
     record: OfferCreationRecord,
     awaitingReview = false
   ): Promise<void> {
-    const nextAttempt = current.pollAttempt + 1;
-    // An attempt past the normal budget was only reachable through a review, so
-    // the record keeps the review budget until the offer is live or refused.
+    // Entering a review moves the counter past the normal budget, so later polls
+    // keep the review budget even when the marketplace stops reporting it.
+    const nextAttempt = awaitingReview
+      ? Math.max(current.pollAttempt + 1, this.cadence.maxAttempts + 1)
+      : current.pollAttempt + 1;
     const inReviewBudget = awaitingReview || current.pollAttempt > this.cadence.maxAttempts;
     const cap = inReviewBudget
       ? this.cadence.maxAttempts + OFFER_POLL_REVIEW_MAX_ATTEMPTS

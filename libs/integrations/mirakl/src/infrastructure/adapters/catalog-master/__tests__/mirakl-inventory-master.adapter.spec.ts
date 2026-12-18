@@ -13,6 +13,7 @@ import { MiraklNotSupportedException } from '../../../../domain/exceptions/mirak
 import type { MiraklOfferWriteRepositoryPort } from '../../../../domain/ports/mirakl-offer-write-repository.port';
 import type { MiraklOfferWriteStatus } from '../../../../domain/types/mirakl-offer-write.types';
 import type { IMiraklImportTracker } from '../../../imports/mirakl-import-tracker.interface';
+import { encodeMiraklStockQueueValue } from '../../../../domain/policies/mirakl-master-stock.policy';
 import { MiraklInventoryMasterAdapter } from '../mirakl-inventory-master.adapter';
 import { MiraklOfferReader } from '../mirakl-offer-reader';
 import { CONNECTION_ID, fakeIdentity, fakeOffers } from './mirakl-master.fixture';
@@ -87,6 +88,11 @@ function memoryQueue(): MemoryQueue {
   } as unknown as MemoryQueue;
 }
 
+/** A queued stock row as the adapter writes it: the target and the delta behind it. */
+function queued(target: number, delta: number, status: MiraklOfferWriteStatus = 'pending'): QueuedRow {
+  return { offerSku: 'A', value: encodeMiraklStockQueueValue(target, delta), status };
+}
+
 interface SetupOptions {
   quantity?: number;
   cache?: CachePort;
@@ -137,11 +143,18 @@ describe('MiraklInventoryMasterAdapter reads', () => {
     await expect(adapter.getAvailableQuantity('ol_product_A')).resolves.toBe(6);
   });
 
-  it('should report a queued target instead of the stale OF21 number', async () => {
+  it('should report the fresh OF21 number plus the delta still waiting to be sent', async () => {
     const { adapter, queue } = setup({ quantity: 10 });
-    queue.rows.push({ offerSku: 'A', value: '4', status: 'submitted' });
+    queue.rows.push(queued(4, -6));
 
     await expect(adapter.getAvailableQuantity('ol_product_A')).resolves.toBe(4);
+  });
+
+  it('should report OF21 for a sent write', async () => {
+    const { adapter, queue } = setup({ quantity: 10 });
+    queue.rows.push(queued(4, -6, 'submitted'));
+
+    await expect(adapter.getAvailableQuantity('ol_product_A')).resolves.toBe(10);
   });
 
   it('should report a missing offer as deleted at the master', async () => {
@@ -161,7 +174,7 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
 
     expect(http.get).toHaveBeenCalledWith('/api/offers', { queryParams: { sku: 'A' } });
     expect(http.postFile).not.toHaveBeenCalled();
-    expect(queue.rows).toEqual([{ offerSku: 'A', value: '7', status: 'pending' }]);
+    expect(queue.rows).toEqual([queued(7, -3)]);
     expect(result).toMatchObject({
       quantity: 7,
       available: 7,
@@ -174,35 +187,47 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
 
     const result = await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -5 });
 
-    expect(queue.rows[0].value).toBe('0');
+    expect(queue.rows[0]).toEqual(queued(0, -5));
     expect(result.quantity).toBe(0);
   });
 
-  it('should build on a queued target that has not reached Mirakl yet', async () => {
+  it('should sum the deltas not yet sent', async () => {
     const { adapter, queue } = setup({ quantity: 10 });
 
     await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -1 });
     await adapter.adjustInventory({ productId: 'ol_product_A', quantity: 3 });
 
-    expect(queue.rows).toEqual([{ offerSku: 'A', value: '12', status: 'pending' }]);
+    expect(queue.rows).toEqual([queued(12, 2)]);
   });
 
-  it('should build on a sent target Mirakl has not settled', async () => {
-    const { adapter, queue } = setup({ quantity: 10 });
-    queue.rows.push({ offerSku: 'A', value: '8', status: 'submitted' });
+  it('should keep a sale Empik made itself when another change follows, ending at 6', async () => {
+    const { adapter, http, queue } = setup({ quantity: 10 });
+    await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -1 });
+    // Empik sells 2 before the queued -1 is sent: OF21 is 8 now.
+    Object.assign(http.offers[0], { quantity: 8 });
+
+    const result = await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -1 });
+
+    expect(queue.rows).toEqual([queued(6, -2)]);
+    expect(result.quantity).toBe(6);
+  });
+
+  it('should read OF21 for a sent write instead of freezing on its target', async () => {
+    const { adapter, queue } = setup({ quantity: 7 });
+    queue.rows.push(queued(9, -1, 'submitted'));
 
     await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -1 });
 
-    expect(queue.rows.at(-1)).toEqual({ offerSku: 'A', value: '7', status: 'pending' });
+    expect(queue.rows.at(-1)).toEqual(queued(6, -1));
   });
 
   it('should trust OF21 again once the write is settled', async () => {
     const { adapter, queue } = setup({ quantity: 9 });
-    queue.rows.push({ offerSku: 'A', value: '8', status: 'applied' });
+    queue.rows.push(queued(8, -2, 'applied'));
 
     await adapter.adjustInventory({ productId: 'ol_product_A', quantity: -1 });
 
-    expect(queue.rows.at(-1)).toEqual({ offerSku: 'A', value: '8', status: 'pending' });
+    expect(queue.rows.at(-1)).toEqual(queued(8, -1));
   });
 
   it('should apply a key once and answer a repeat as deduplicated', async () => {
@@ -219,7 +244,7 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
       idempotencyKey: 'sale:1',
     });
 
-    expect(queue.rows).toEqual([{ offerSku: 'A', value: '8', status: 'pending' }]);
+    expect(queue.rows).toEqual([queued(8, -2)]);
     expect(first.adjustmentOutcome).toMatchObject({
       disposition: 'applied',
       idempotency: 'honoured',
@@ -246,7 +271,7 @@ describe('MiraklInventoryMasterAdapter.adjustInventory', () => {
     });
 
     expect(retry.adjustmentOutcome?.disposition).toBe('applied');
-    expect(queue.rows).toEqual([{ offerSku: 'A', value: '8', status: 'pending' }]);
+    expect(queue.rows).toEqual([queued(8, -2)]);
   });
 
   it('should report a key as unsupported without a cache', async () => {
