@@ -5,17 +5,17 @@
  * `live-walk.spec.ts`'s steps, or the wizard by hand, first). Every test reads
  * the wizard's own `data-state` and skips unless it is `status-on`.
  *
- *   1. Golden path (#3453, attended): one Allegro order placed after step 7
+ *   1. Golden path (#3453, attended): one Allegro order placed after step 8
  *      reaches `/fulfillment` as Unassigned, is NOT created in PrestaShop, and
  *      lowers the PrestaShop stock by the sold quantity.
- *   2. Step 4 rule (#3485, attended): an Allegro order for a product with no
+ *   2. Step 5 rule (#3485, attended): an Allegro order for a product with no
  *      stock in the product master waits in `/orders` with a reason
  *      (`routing-refused`) instead of going anywhere.
- *   3. Step 4 rule (#3487, unattended): an order placed in the PrestaShop store
+ *   3. Step 5 rule (#3487, unattended): an order placed in the PrestaShop store
  *      itself never reaches `/fulfillment` (`own-shop-order`).
  *
  * The issue numbers its rules against the 4-step mockup ("step 3"); in the
- * shipped 7-step wizard they are listed on step 4, "See what changes".
+ * shipped 8-step wizard they are listed on step 5, "See what changes".
  *
  * MUTATING: buys on the Allegro sandbox (operator) and synthesizes a
  * PrestaShop order. The attended tests run only with `E2E_ATTENDED=1`, through
@@ -226,7 +226,13 @@ test.describe('OMS onboarding - orders after packing is on (#3458)', () => {
     jobs,
     poll,
   }) => {
-    test.skip(resolvePrestashopStore(world) === undefined, 'no active PrestaShop connection');
+    const store = resolvePrestashopStore(world);
+    test.skip(store === undefined, 'no active PrestaShop connection');
+    // #4452: a store order is skipped only when the operator said the shop packs its own orders.
+    test.skip(
+      store?.config?.['ownShopOrdersBypassRouting'] !== true,
+      'the PrestaShop connection does not say it packs its own orders (ownShopOrdersBypassRouting)',
+    );
     test.skip(buildPrestashopWebserviceClient(world) === null, 'OL_PS_WEBSERVICE_KEY is needed to place a shop order');
     await requirePackingOn(page);
 

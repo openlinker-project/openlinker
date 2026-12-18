@@ -610,10 +610,12 @@ plugin (auto-accept + pick-list UI; progress from the store-associate surface), 
   (§4.2, #3453), never the order. The router-filtered fan-out therefore matters for **third-party
   OMS postures** (§13.2), where the destination shop is still a commercial destination; under the
   OL-OMS an OL-executed routed order does not reach `syncOrder` at all. Four classes of order are
-  **outside routing** and keep today's path: an order whose source is a product master is not
-  routed (#3487, it is the master's own order); an `omp_fulfilled` order is not routed (#3488, the
-  marketplace ships it); an order already mirrored into a product master before the switch is not
-  routed on re-ingest (#3455); and in the other direction an order the router **cannot place** is
+  **outside routing** and keep today's path: an order whose source is a product master the
+  operator said packs its own orders is not routed (#3487, narrowed by #4452: `ProductMaster`
+  alone no longer decides it); an `omp_fulfilled` order is not routed (#3488, the marketplace
+  ships it); an order already mirrored into a product master before the switch is not routed on
+  re-ingest (#3455), unless the operator takes it over with "send to packing" (#4463); and in the
+  other direction an order the router **cannot place** is
   held in OpenLinker, not mirrored to every product master (#3485). A filtered-out destination gets no `syncStatus[]` entry by
   design, which means the branch-1 status-sync/`fulfillmentState` path never fires for it — that
   is acceptable *only because* nothing load-bearing depends on it for routed orders: their

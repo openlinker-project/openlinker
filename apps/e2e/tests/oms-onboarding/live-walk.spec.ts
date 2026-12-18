@@ -6,8 +6,8 @@
  * mockup-drawn state to the committed mockup (`assertMockupParity`):
  *
  *   step 1 Confirm -> stock syncing/complete -> 2 sales documents -> 3 packers
- *   (empty, then one added) -> 4 what changes -> 5 automations -> 6 who
- *   decides -> 7 turn on -> waiting for the first order -> first order arrived
+ *   (empty, then one added) -> 4 shipping -> 5 what changes -> 6 automations
+ *   -> 7 who decides -> 8 turn on -> waiting for the first order -> first order arrived
  *   -> status on -> stop dialog -> status off.
  *
  * MUTATING, and opt-in through `E2E_OMS_ONBOARDING_WALK=1`: Confirm creates the
@@ -115,24 +115,33 @@ test.describe('OMS onboarding - the full live walk (#3458)', () => {
     await assertMockupParity(wizard, page, { source, preset: 's2-added', mockupState: 'step-2-packer-added' }, testInfo);
     await wizard.byTestId('btn-continue-step-2').click();
 
-    // ── Step 4: what changes ──────────────────────────────────────────────
-    await wizard.expectState('step-4-what-changes');
+    // ── Step 4: shipping (live only) ──────────────────────────────────────
+    // Left on the default (no label bought on accept); Continue waits for the
+    // routing-rule counts to load.
+    await wizard.expectState('step-4-shipping');
+    await note();
+    const continueShipping = wizard.byTestId('btn-continue-shipping');
+    await expect(continueShipping).toBeEnabled({ timeout: 30_000 });
+    await continueShipping.click();
+
+    // ── Step 5: what changes ──────────────────────────────────────────────
+    await wizard.expectState('step-5-what-changes');
     await note();
     await expect(wizard.byTestId('btn-continue-step-3')).toBeDisabled();
     await assertMockupParity(wizard, page, { source, preset: 's3', mockupState: 'step-3-what-changes' }, testInfo);
     await wizard.byTestId('input-ack').check();
     await wizard.byTestId('btn-continue-step-3').click();
 
-    // ── Steps 5 and 6 (live only) ─────────────────────────────────────────
-    await wizard.expectState('step-5-automations');
-    await note();
-    await wizard.byTestId('btn-continue-step-5').click();
-    await wizard.expectState('step-6-who-decides');
+    // ── Steps 6 and 7 (live only) ─────────────────────────────────────────
+    await wizard.expectState('step-6-automations');
     await note();
     await wizard.byTestId('btn-continue-step-6').click();
+    await wizard.expectState('step-7-who-decides');
+    await note();
+    await wizard.byTestId('btn-continue-step-7').click();
 
-    // ── Step 7: turn on ───────────────────────────────────────────────────
-    await wizard.expectState('step-7-turn-on');
+    // ── Step 8: turn on ───────────────────────────────────────────────────
+    await wizard.expectState('step-8-turn-on');
     await note();
     await assertMockupParity(wizard, page, { source, preset: 's4', mockupState: 'step-4-turn-on' }, testInfo);
 

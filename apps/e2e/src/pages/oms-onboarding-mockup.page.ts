@@ -8,12 +8,13 @@
  * product-master setup with `[data-testid="mockup-source-chip"][data-source=...]`;
  * the resulting state is written to `body[data-state]` / `body[data-source]`.
  *
- * ## The mockup has 4 steps, the shipped wizard has 7
+ * ## The mockup has 4 steps, the shipped wizard has 8
  *
  * The mockup was drawn for #3457 as a four-step flow. The wizard that shipped
- * added sales documents (step 2), automations (5) and who decides (6), so the
+ * added sales documents (step 2), shipping (4), automations (6) and who
+ * decides (7), so the
  * step numbers in the live `data-state` names moved. `LIVE_STATE_FOR_MOCKUP`
- * is the one place that maps a mockup name onto the live one; the three
+ * is the one place that maps a mockup name onto the live one; the four
  * live-only steps have no mockup baseline and are listed in
  * `LIVE_ONLY_STATES` so the live spec still visits them.
  *
@@ -72,8 +73,8 @@ export const LIVE_STATE_FOR_MOCKUP: Record<string, string> = {
   'step-1-stock-complete': 'step-1-stock-complete',
   'step-2-packers-empty': 'step-3-packers-empty',
   'step-2-packer-added': 'step-3-packer-added',
-  'step-3-what-changes': 'step-4-what-changes',
-  'step-4-turn-on': 'step-7-turn-on',
+  'step-3-what-changes': 'step-5-what-changes',
+  'step-4-turn-on': 'step-8-turn-on',
   'waiting-first-order': 'waiting-first-order',
   'first-order-arrived': 'first-order-arrived',
   'status-on': 'status-on',
@@ -84,12 +85,13 @@ export const LIVE_STATE_FOR_MOCKUP: Record<string, string> = {
 /** Live wizard states the 4-step mockup does not draw. */
 export const LIVE_ONLY_STATES = [
   'step-2-sales-documents',
-  'step-5-automations',
-  'step-6-who-decides',
+  'step-4-shipping',
+  'step-6-automations',
+  'step-7-who-decides',
 ] as const;
 
 /**
- * Mockup `data-testid`s the 7-step wizard does not carry, each for a stated
+ * Mockup `data-testid`s the 8-step wizard does not carry, each for a stated
  * reason. Anything else the mockup shows in a state must be present live.
  */
 export const MOCKUP_ONLY_TEST_IDS: ReadonlyMap<string, string> = new Map([
@@ -101,7 +103,7 @@ export const MOCKUP_ONLY_TEST_IDS: ReadonlyMap<string, string> = new Map([
   ['btn-go-step-2', 'replaced by btn-step-* on the setup checklist'],
 ]);
 
-/** Harness-only ids, and the stepper's numbered parts (7 live steps vs 4). */
+/** Harness-only ids, and the stepper's numbered parts (8 live steps vs 4). */
 export function isHarnessOrNumberedTestId(testId: string): boolean {
   return (
     testId.startsWith('mockup-') ||
