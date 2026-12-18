@@ -411,6 +411,7 @@
     }
   },
   "connectionDiagnosticsPanel": {
+    "businessFailureHint": "This run finished without doing its work.",
     "columns": {
       "attempts": "Attempts",
       "jobType": "Job type",
@@ -442,6 +443,7 @@
       "typeLabel": "Job type"
     },
     "jobStatuses": {
+      "businessFailure": "Did not complete",
       "dead": "Failed",
       "failed": "Failed",
       "queued": "Queued",

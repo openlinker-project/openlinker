@@ -50,6 +50,7 @@ import {
 import type { IConnectionDiagnosticsService } from '../interfaces/connection-diagnostics.service.interface';
 import {
   CONNECTION_JOB_HISTORY_WINDOW_DAYS,
+  isRecurringBusinessFailure,
   type ConnectionDiagnosticsReads,
   type ConnectionDiagnosticsSource,
   type ConnectionJobHistory,
@@ -139,9 +140,10 @@ export class ConnectionDiagnosticsService implements IConnectionDiagnosticsServi
   ): Promise<ReadonlyMap<string, Date>> {
     const open = jobs.filter(
       (j) =>
-        j.status !== 'succeeded' &&
-        (j.status === 'dead' || (j.lastError ?? null) !== null) &&
-        isConnectionWideJobType(j.jobType)
+        isRecurringBusinessFailure(j) ||
+        (j.status !== 'succeeded' &&
+          (j.status === 'dead' || (j.lastError ?? null) !== null) &&
+          isConnectionWideJobType(j.jobType))
     );
     if (open.length === 0) return new Map();
     const since = new Date(Math.min(...open.map((j) => new Date(j.updatedAt).getTime())));

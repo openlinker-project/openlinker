@@ -245,6 +245,8 @@ export interface RecentJobSummary {
   createdAt: string;
   updatedAt: string;
   lastError: string | null;
+  /** `business_failure` when a succeeded run ended without doing its work. Absent on an older API. */
+  outcome?: string | null;
   /**
    * When a newer run of the same job type succeeded, making this job's failure
    * no longer current (#4530); null when it did not fail or nothing succeeded
