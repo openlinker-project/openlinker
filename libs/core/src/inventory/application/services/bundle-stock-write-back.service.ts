@@ -20,13 +20,22 @@
  *   over it would fight the shop's own stock logic.
  * - **The master is read before the write.** The delta is the computed number
  *   minus what the master holds now, not minus the mirror, which may lag a sale
- *   the shop made a moment ago. Under the same per-position lock the sale
- *   decrement takes, so the two never interleave their read and write.
+ *   the shop made a moment ago. The read and the write run under a lock on the
+ *   bundle's own position, so two write-backs of the same bundle never
+ *   interleave. (The key has the sale decrement's shape, but the sale decrement
+ *   locks COMPONENT positions, so in practice it only serialises write-backs.)
+ * - **No idempotency key on the write.** The delta is recomputed from a fresh
+ *   read on every run, so a lost answer is healed by the next read, not by a
+ *   key. A key built from the numbers would recur when the shop drifts back to
+ *   the same value, and a master that remembers keys (PrestaShop for 7 days,
+ *   the Subiekt bridge) would skip the repeat correction.
  * - **The mirror is cheap to compare first.** An unchanged number costs one
  *   local read, never a call to the shop.
  *
- * Best-effort and never throws: the next component write (or master sync
- * propagation) runs it again.
+ * Never throws. A `contended` or `failed` outcome is returned to the propagation
+ * job, which retries itself: this path is event-driven with no cron backstop,
+ * so a dropped write would leave the shop on a wrong number until an unrelated
+ * component write.
  *
  * @module libs/core/src/inventory/application/services
  * @implements {IBundleStockWriteBackService}
@@ -167,7 +176,6 @@ export class BundleStockWriteBackService implements IBundleStockWriteBackService
                 variantId: input.variantId,
                 quantity: delta,
                 reason: 'bundle_stock',
-                idempotencyKey: `bundle-stock:${owner}:${input.variantId}:${current.available}:${target}`,
               })
             ).available;
       const position = resolved.position;

@@ -29,6 +29,7 @@ import {
   IAvailabilityService,
   AVAILABILITY_SERVICE_TOKEN,
   BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  type BundleStockWriteBackOutcome,
   type IBundleStockWriteBackService,
 } from '@openlinker/core/inventory';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
@@ -348,9 +349,11 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // A bundle the shop sells under its own SKU keeps a stock row there that
       // only OpenLinker can compute; set it to what the components allow. The
       // write-back above skips the product master, so nothing else would.
-      // Best-effort: the service never throws.
+      // The service never throws; a `contended` / `failed` outcome retries this
+      // job below, after the rest of the fan-out has run.
+      let bundleWriteBack: BundleStockWriteBackOutcome | undefined;
       if (payload.variantId && !variantIsStale) {
-        await this.bundleStockWriteBack.writeBack({
+        bundleWriteBack = await this.bundleStockWriteBack.writeBack({
           productId: payload.productId,
           variantId: payload.variantId,
           quantity: promisableQuantity,
@@ -374,6 +377,17 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
           variantId: payload.variantId,
           observedAt: payload.inventoryUpdatedAt,
         });
+      }
+
+      // This job is event-driven with no cron backstop: a bundle write-back that
+      // backed off (another write-back of the bundle held the lock) or failed
+      // would otherwise leave the shop on a wrong number until an unrelated
+      // component write. The retry recomputes the number; the fan-out above is
+      // keyed, so it does not enqueue twice.
+      if (bundleWriteBack === 'contended' || bundleWriteBack === 'failed') {
+        throw new Error(
+          `bundle stock write-back ${bundleWriteBack} for variant ${payload.variantId}; retrying`
+        );
       }
 
       return { outcome: 'ok' };

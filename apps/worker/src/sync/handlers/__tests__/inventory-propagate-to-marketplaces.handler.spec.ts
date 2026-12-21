@@ -209,6 +209,18 @@ describe('InventoryPropagateToMarketplacesHandler', () => {
         });
       });
 
+      it.each(['contended', 'failed'])(
+        'should retry the job when the bundle stock write-back is %s, after the rest of the fan-out',
+        async (outcome) => {
+          bundleStockWriteBack.writeBack.mockResolvedValue(outcome);
+
+          await expect(
+            handler.execute(createJob({ productId: 'set-product', variantId: 'set-variant' }))
+          ).rejects.toBeInstanceOf(SyncJobExecutionError);
+          expect(orderRoutingRetry.rerouteHeldOrdersForVariant).toHaveBeenCalled();
+        }
+      );
+
       it('should enqueue nothing extra for a variant that feeds no bundle', async () => {
         await handler.execute(createJob({ productId: 'product-id', variantId: 'variant-id' }));
         expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();

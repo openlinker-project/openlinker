@@ -72,6 +72,16 @@ describe('BundleStockWriteBackService', () => {
     expect(syncLock.release).toHaveBeenCalled();
   });
 
+  it('should write the same correction again when the shop drifts back to the same number', async () => {
+    await service.writeBack(input);
+    await service.writeBack(input);
+
+    expect(adapter.adjustInventory).toHaveBeenCalledTimes(2);
+    // No key: a master that remembers keys would skip the repeat (PrestaShop for 7 days).
+    const calls = adapter.adjustInventory.mock.calls as [{ idempotencyKey?: string }][];
+    expect(calls.map(([adjustment]) => adjustment.idempotencyKey)).toEqual([undefined, undefined]);
+  });
+
   it('should not call the shop when the mirror already holds the number', async () => {
     positions = [position({ availableQuantity: 93 })];
 

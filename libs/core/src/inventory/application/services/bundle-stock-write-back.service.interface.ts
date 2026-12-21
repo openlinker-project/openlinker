@@ -19,9 +19,9 @@ export const BundleStockWriteBackOutcomeValues = [
   'no-owner',
   /** The master composes this bundle itself and keeps its stock. */
   'native-bundle',
-  /** Another write to this position is in flight; the next propagation retries. */
+  /** Another write-back of this bundle is in flight; the propagation job retries. */
   'contended',
-  /** The master could not be read or written; logged, the next propagation retries. */
+  /** The master could not be read or written; logged, the propagation job retries. */
   'failed',
 ] as const;
 export type BundleStockWriteBackOutcome = (typeof BundleStockWriteBackOutcomeValues)[number];
@@ -34,7 +34,10 @@ export interface BundleStockWriteBackInput {
 }
 
 export interface IBundleStockWriteBackService {
-  /** Never throws: the propagation it runs in must not fail for it. */
+  /**
+   * Never throws. The caller retries its job on `contended` / `failed`: the
+   * propagation is event-driven with no cron backstop.
+   */
   writeBack(input: BundleStockWriteBackInput): Promise<BundleStockWriteBackOutcome>;
 
   /**
