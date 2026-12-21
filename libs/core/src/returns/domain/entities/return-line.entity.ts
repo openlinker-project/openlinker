@@ -72,6 +72,13 @@ export class ReturnLine {
     public readonly setAsideReason: ReturnSetAsideReason | null = null,
     public readonly quantitySetAside: number = 0,
     /** #4624 E3: units found in the parcel beyond the source's announcement. */
-    public readonly quantityAdvisedExtra: number = 0
+    public readonly quantityAdvisedExtra: number = 0,
+    /**
+     * #4624 E2: the marketplace commission claim filed for this line, its id
+     * and status verbatim (never interpreted), and when OpenLinker filed it.
+     */
+    public readonly commissionClaimId: string | null = null,
+    public readonly commissionClaimStatus: string | null = null,
+    public readonly commissionClaimedAt: Date | null = null
   ) {}
 }

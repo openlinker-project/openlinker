@@ -1544,7 +1544,10 @@ export class ReturnRepository implements ReturnRepositoryPort {
       isReturnItemCondition(entity.condition) ? entity.condition : null,
       isReturnSetAsideReason(entity.setAsideReason) ? entity.setAsideReason : null,
       Number(entity.quantitySetAside ?? 0),
-      Number(entity.quantityAdvisedExtra ?? 0)
+      Number(entity.quantityAdvisedExtra ?? 0),
+      entity.commissionClaimId ?? null,
+      entity.commissionClaimStatus ?? null,
+      entity.commissionClaimedAt ?? null
     );
   }
 
@@ -1974,6 +1977,30 @@ export class ReturnRepository implements ReturnRepositoryPort {
       return result.affected ?? 0;
     } catch (error) {
       throw new ReturnPersistenceError('settleRefundState', error);
+    }
+  }
+
+  async recordCommissionClaim(
+    lineId: string,
+    claim: { claimId: string | null; status: string | null; at: Date }
+  ): Promise<void> {
+    try {
+      // A later answer may fill in what an earlier one lacked, never erase it,
+      // and the first filing instant stays.
+      await this.lines
+        .createQueryBuilder()
+        .update(ReturnLineOrmEntity)
+        .set({
+          commissionClaimId: () => 'COALESCE(:claimId, "commissionClaimId")',
+          commissionClaimStatus: () => 'COALESCE(:status, "commissionClaimStatus")',
+          commissionClaimedAt: () => 'COALESCE("commissionClaimedAt", :at)',
+          updatedAt: () => 'now()',
+        })
+        .where('"id" = :lineId', { lineId })
+        .setParameters({ claimId: claim.claimId, status: claim.status, at: claim.at })
+        .execute();
+    } catch (error) {
+      throw new ReturnPersistenceError('recordCommissionClaim', error);
     }
   }
 

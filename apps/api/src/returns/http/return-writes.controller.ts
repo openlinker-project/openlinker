@@ -124,6 +124,7 @@ import {
 } from '../dto/return-custody.dto';
 import {
   AuthorizeReturnResponseDto,
+  CommissionClaimResponseDto,
   ConfirmReturnRefundDto,
   ConfirmReturnRefundResponseDto,
   MatchReturnToOrderDto,
@@ -927,6 +928,22 @@ export class ReturnWritesController {
     @Param('returnId') returnId: string
   ): Promise<ReturnCorrectionProposalResponseDto> {
     return this.toProposalDto(await this.proposals.previewProposal(returnId));
+  }
+
+  @Post(':returnId/commission-claim')
+  @Roles('admin', 'operator')
+  @ApiOperation({
+    summary: 'File the marketplace commission claim for a return',
+    description:
+      'Allegro: files a refund claim (`POST /order/refund-claims`) for every line tied to an order line and ' +
+      'not claimed before. The seller gets the sales commission back; the buyer refund is a separate act. ' +
+      'Per line: one refused line does not stop the others. An already-claimed line is a success.',
+  })
+  @ApiResponse({ status: 201, type: CommissionClaimResponseDto })
+  @ApiResponse({ status: 404, description: 'Return not found' })
+  @ApiResponse({ status: 409, description: 'The return is an orphan, or a refund attempt holds it (retryable).' })
+  async claimCommission(@Param('returnId') returnId: string): Promise<CommissionClaimResponseDto> {
+    return this.refunds.claimCommissionRefunds(returnId);
   }
 
   @Post(':returnId/correction-proposal')

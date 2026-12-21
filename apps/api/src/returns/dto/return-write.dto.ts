@@ -250,3 +250,35 @@ export class ConfirmReturnRefundResponseDto {
   })
   refundCeiling!: RefundCeilingVerdictDto;
 }
+
+/** One return line's commission claim (#4624 E2). */
+export class CommissionClaimLineDto {
+  @ApiProperty()
+  lineId!: string;
+
+  @ApiProperty({
+    enum: ['filed', 'already-claimed', 'refused', 'unknown', 'no-order-line', 'claimed-before'],
+    description:
+      '`filed` / `already-claimed` / `refused`: the marketplace answer. `unknown`: no answer, the claim may ' +
+      'exist, asking again is safe. `no-order-line`: the line is not tied to an order line. `claimed-before`: ' +
+      'filed earlier, not sent again.',
+  })
+  outcome!: string;
+
+  @ApiProperty({ nullable: true })
+  claimId!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The claim's status verbatim." })
+  status!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The marketplace's own words, verbatim." })
+  message!: string | null;
+}
+
+export class CommissionClaimResponseDto {
+  @ApiProperty({ description: "False when the return's channel takes no commission claims; nothing was sent." })
+  supported!: boolean;
+
+  @ApiProperty({ type: [CommissionClaimLineDto] })
+  lines!: CommissionClaimLineDto[];
+}

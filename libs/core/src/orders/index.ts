@@ -136,6 +136,16 @@ export { isEmbeddedReturnsReader } from './domain/ports/capabilities/embedded-re
 // method on the read-only `ReturnSourceReader`. See the capability's docblock.
 export type { ReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
 export { isReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
+export type {
+  CommissionRefundClaimCommand,
+  CommissionRefundClaimOutcome,
+  CommissionRefundClaimResult,
+  CommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
+export {
+  CommissionRefundClaimOutcomeValues,
+  isCommissionRefundClaimer,
+} from './domain/ports/capabilities/commission-refund-claimer.capability';
 export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 

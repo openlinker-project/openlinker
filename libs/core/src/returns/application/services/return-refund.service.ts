@@ -67,6 +67,7 @@ import {
   decideRefundCeiling,
   describeRefundCeilingVerdict,
   evaluateRefundCeiling,
+  isCommissionRefundClaimer,
   isRefundExecutor,
   REFUND_CEILING_ACKNOWLEDGED_LOG_TOKEN,
   REFUND_CEILING_UNKNOWN_LOG_TOKEN,
@@ -100,6 +101,8 @@ import {
 } from './return-refund-lock';
 import type {
   ChannelRefundSettlement,
+  CommissionClaimLineResult,
+  CommissionClaimResult,
   IReturnRefundService,
   RecordRefundObservationInput,
   TriggerRefundInput,
@@ -341,6 +344,66 @@ export class ReturnRefundService implements IReturnRefundService {
       }
     }
     return moved;
+  }
+
+  async claimCommissionRefunds(returnId: string): Promise<CommissionClaimResult> {
+    const record = await this.returns.assertAttributedForTrigger(returnId, REFUND_TRIGGER);
+    const adapter = await this.integrations.getCapabilityAdapter<OrderSourcePort>(
+      record.sourceConnectionId,
+      'OrderSource'
+    );
+    if (!isCommissionRefundClaimer(adapter) || record.externalOrderId === null) {
+      return { supported: false, lines: [] };
+    }
+    const externalOrderId = record.externalOrderId;
+    const token = await this.lock.acquire(returnRefundLockKey(returnId), RETURN_REFUND_LOCK_TTL_MS);
+    if (token === null) {
+      throw new ReturnRefundContendedError(returnId);
+    }
+    try {
+      const current = await this.requireReturn(returnId);
+      const lines: CommissionClaimLineResult[] = [];
+      for (const line of current.lines) {
+        const skip = (outcome: 'no-order-line' | 'claimed-before'): CommissionClaimLineResult => ({
+          lineId: line.id,
+          outcome,
+          claimId: line.commissionClaimId,
+          status: line.commissionClaimStatus,
+          message: null,
+        });
+        if (line.resolvedOrderLineId === null) {
+          lines.push(skip('no-order-line'));
+          continue;
+        }
+        if (line.commissionClaimedAt !== null) {
+          lines.push(skip('claimed-before'));
+          continue;
+        }
+        const quantity = line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised;
+        try {
+          const answer = await adapter.claimCommissionRefund({
+            externalOrderId,
+            sourceOrderLineId: line.resolvedOrderLineId,
+            quantity: Math.max(1, quantity),
+          });
+          if (answer.outcome !== 'refused') {
+            await this.repository.recordCommissionClaim(line.id, {
+              claimId: answer.claimId,
+              status: answer.status,
+              at: new Date(),
+            });
+          }
+          lines.push({ lineId: line.id, ...answer });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          this.logger.warn(`Return ${returnId}: commission claim for line ${line.id} has no answer: ${message}`);
+          lines.push({ lineId: line.id, outcome: 'unknown', claimId: null, status: null, message });
+        }
+      }
+      return { supported: true, lines };
+    } finally {
+      await this.lock.release(returnRefundLockKey(returnId), token);
+    }
   }
 
   /**

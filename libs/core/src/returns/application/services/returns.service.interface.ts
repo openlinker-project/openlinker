@@ -412,6 +412,13 @@ export interface IReturnsService {
   getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability>;
 
   /**
+   * #4624 E2: whether the return's channel takes a commission claim
+   * (`CommissionRefundClaimer` in its manifest). Read from the manifest, so no
+   * adapter is built; an unreadable connection reports false.
+   */
+  isCommissionClaimSupported(record: ReturnRecord): Promise<boolean>;
+
+  /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the
    * #2332 bucket** (#2372), beside the background re-attribution reconcile.
    *

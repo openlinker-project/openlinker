@@ -88,6 +88,7 @@ describe('ReturnsController', () => {
     getReturnIngestionAvailability: jest.Mock;
     getDeclineAvailability: jest.Mock;
     getAuthorizeAvailability: jest.Mock;
+    isCommissionClaimSupported: jest.Mock;
   };
 
   beforeEach(() => {
@@ -127,6 +128,7 @@ describe('ReturnsController', () => {
         .mockResolvedValue({ configured: false, connectionIds: [] }),
       getDeclineAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
       getAuthorizeAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
+      isCommissionClaimSupported: jest.fn().mockResolvedValue(false),
     };
 
     custody = {
@@ -314,6 +316,7 @@ describe('ReturnsController', () => {
         'authorizedAt',
         'bucket',
         'closedAt',
+        'commissionClaimSupported',
         'counters',
         'createdAt',
         'declineAvailability',
@@ -396,6 +399,9 @@ describe('ReturnsController', () => {
           'condition',
           'setAsideReason',
           'quantitySetAside',
+          'commissionClaimId',
+          'commissionClaimStatus',
+          'commissionClaimedAt',
         ].sort()
       );
       // Null is a real state ("could not be matched to a line"), never a blank.

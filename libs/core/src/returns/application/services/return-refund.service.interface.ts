@@ -122,6 +122,27 @@ export interface RecordRefundObservationInput {
   actorUserId?: string | null;
 }
 
+/** What happened to one return line's commission claim (#4624 E2). */
+export interface CommissionClaimLineResult {
+  lineId: string;
+  /**
+   * `filed` / `already-claimed` / `refused`: the marketplace's answer.
+   * `unknown`: the call failed without an answer; the claim may exist.
+   * `no-order-line`: the line is not tied to an order line, so nothing to claim.
+   * `claimed-before`: OpenLinker filed it earlier; not sent again.
+   */
+  outcome: 'filed' | 'already-claimed' | 'refused' | 'unknown' | 'no-order-line' | 'claimed-before';
+  claimId: string | null;
+  status: string | null;
+  message: string | null;
+}
+
+export interface CommissionClaimResult {
+  /** False when the return's channel takes no commission claims; nothing was sent. */
+  supported: boolean;
+  lines: CommissionClaimLineResult[];
+}
+
 /** A refund the channel made on its own, as the order source reported it (#4624 E2). */
 export interface ChannelRefundSettlement {
   externalRefundId: string;
@@ -176,4 +197,16 @@ export interface IReturnRefundService {
    * @returns how many return lines moved.
    */
   settleChannelRefunds(internalOrderId: string, refunds: readonly ChannelRefundSettlement[]): Promise<number>;
+
+  /**
+   * File the marketplace commission claim (Allegro refund claims) for every
+   * line of the return tied to an order line and not claimed before. A seller
+   * money flow, separate from the buyer refund. Per line, never all-or-nothing:
+   * one refused line does not stop the others.
+   *
+   * @throws {ReturnNotFoundError}
+   * @throws {ReturnNotAttributedError} an orphan has no order to claim against.
+   * @throws {ReturnRefundContendedError} a refund attempt holds the return.
+   */
+  claimCommissionRefunds(returnId: string): Promise<CommissionClaimResult>;
 }

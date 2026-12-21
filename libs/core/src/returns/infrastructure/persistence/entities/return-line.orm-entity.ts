@@ -174,6 +174,16 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'integer', default: 0 })
   quantityAdvisedExtra!: number;
 
+  /** #4624 E2: the marketplace's commission claim for this line, verbatim. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimId!: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  commissionClaimStatus!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  commissionClaimedAt!: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

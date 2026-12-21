@@ -141,6 +141,15 @@ export class ReturnLineResponseDto {
 
   @ApiProperty({ description: '#4624: how many received units are parked.' })
   quantitySetAside!: number;
+
+  @ApiProperty({ nullable: true, description: "#4624 E2: the marketplace's commission claim id, when one was filed." })
+  commissionClaimId!: string | null;
+
+  @ApiProperty({ nullable: true, description: "#4624 E2: the commission claim's status, verbatim." })
+  commissionClaimStatus!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624 E2: when OpenLinker filed the commission claim.' })
+  commissionClaimedAt!: string | null;
 }
 
 /**
@@ -452,6 +461,9 @@ export class ReturnResponseDto extends ReturnListItemResponseDto {
 
   @ApiProperty({ type: ReturnAuthorizeAvailabilityDto })
   authorizeAvailability!: ReturnAuthorizeAvailabilityDto;
+
+  @ApiProperty({ description: "#4624 E2: whether the return's channel takes a commission claim (Allegro)." })
+  commissionClaimSupported!: boolean;
 
   @ApiProperty({
     type: ReturnRestockTargetDto,

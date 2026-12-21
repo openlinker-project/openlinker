@@ -754,6 +754,16 @@ export interface ReturnRepositoryPort {
   ): Promise<number>;
 
   /**
+   * #4624 E2: record the marketplace commission claim filed for a line. A
+   * later answer fills in a missing id or status and never erases one; the
+   * first filing instant stays.
+   */
+  recordCommissionClaim(
+    lineId: string,
+    claim: { claimId: string | null; status: string | null; at: Date }
+  ): Promise<void>;
+
+  /**
    * The money states currently on a return's lines, for naming a refusal
    * (#2371). Read only on the refusal path — see
    * {@link ReturnRepositoryPort.claimRefundAttempt}.

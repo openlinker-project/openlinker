@@ -28,13 +28,12 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   type IIdentifierMappingService,
 } from '@openlinker/core/identifier-mapping';
-import {
-  ORDER_REFUND_SERVICE_TOKEN,
-  type IOrderRefundService,
-} from '@openlinker/core/orders';
+import { ORDER_REFUND_SERVICE_TOKEN, type IOrderRefundService } from '@openlinker/core/orders';
 import {
   RETURN_REFUND_SERVICE_TOKEN,
+  RETURN_REPOSITORY_TOKEN,
   RETURNS_SERVICE_TOKEN,
+  type ReturnRepositoryPort,
   type IReturnRefundService,
   type IReturnsService,
   type IncomingReturn,
@@ -220,5 +219,61 @@ describe('Return Refund Trigger Integration', () => {
     await expect(
       refunds().recordRefundObservation(returnId, { observedState: 'refunded' })
     ).rejects.toMatchObject({ name: 'ReturnRefundObservationInvalidError' });
+  });
+
+  describe('#4624 E2: channel refunds and commission claims', () => {
+    const lineRow = async (returnId: string): Promise<Record<string, unknown>> => {
+      const rows: Array<Record<string, unknown>> = await harness
+        .getDataSource()
+        .query(`SELECT * FROM "return_lines" WHERE "returnId" = $1`, [returnId]);
+      return rows[0];
+    };
+
+    it('should settle a line the channel refunded by order line, once', async () => {
+      const { returnId, internalOrderId } = await seedAttributedReturn();
+      await harness
+        .getDataSource()
+        .query(`UPDATE "return_lines" SET "resolvedOrderLineId" = 'li-1' WHERE "returnId" = $1`, [
+          returnId,
+        ]);
+      const refund = {
+        externalRefundId: 'rf-1',
+        occurredAt: new Date('2026-12-21T10:00:00Z'),
+        lines: [{ sourceOrderLineId: 'li-1' }],
+      };
+
+      expect(await refunds().settleChannelRefunds(internalOrderId, [refund])).toBe(1);
+      expect((await lineRow(returnId)).moneyState).toBe('refunded');
+      expect(await refunds().settleChannelRefunds(internalOrderId, [refund])).toBe(0);
+      await expect(
+        refunds().triggerRefund(returnId, {
+          amount: '1.00',
+          currency: 'PLN',
+          reason: 'withdrawal',
+          note: null,
+        })
+      ).rejects.toThrow();
+    });
+
+    it('should keep the first claim id and filing instant while a later answer fills in the status', async () => {
+      const { returnId } = await seedAttributedReturn();
+      const lineId = (await lineRow(returnId)).id as string;
+      const repo = harness
+        .getApp()
+        .get<ReturnRepositoryPort>(RETURN_REPOSITORY_TOKEN, { strict: false });
+      const first = new Date('2026-12-21T10:00:00Z');
+
+      await repo.recordCommissionClaim(lineId, { claimId: 'claim-1', status: null, at: first });
+      await repo.recordCommissionClaim(lineId, {
+        claimId: null,
+        status: 'GRANTED',
+        at: new Date('2026-12-22T10:00:00Z'),
+      });
+
+      const row = await lineRow(returnId);
+      expect(row.commissionClaimId).toBe('claim-1');
+      expect(row.commissionClaimStatus).toBe('GRANTED');
+      expect((row.commissionClaimedAt as Date).toISOString()).toBe(first.toISOString());
+    });
   });
 });

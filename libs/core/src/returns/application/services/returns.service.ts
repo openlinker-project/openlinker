@@ -92,6 +92,7 @@ import type {
 const RETURN_SOURCE_READER_CAPABILITY = 'ReturnSourceReader';
 const RETURN_DECLINER_CAPABILITY = 'ReturnDecliner';
 const RETURN_AUTHORIZER_CAPABILITY = 'ReturnAuthorizer';
+const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
 
 @Injectable()
 export class ReturnsService implements IReturnsService {
@@ -542,6 +543,18 @@ export class ReturnsService implements IReturnsService {
           `the attempt can surface the real reason: ${(error as Error).message}`
       );
       return { supported: true, reason: null };
+    }
+  }
+
+  async isCommissionClaimSupported(record: ReturnRecord): Promise<boolean> {
+    if (record.internalOrderId === null || record.externalOrderId === null) {
+      return false;
+    }
+    try {
+      const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
+      return adapter.metadata.supportedCapabilities.includes(COMMISSION_CLAIMER_CAPABILITY);
+    } catch {
+      return false;
     }
   }
 

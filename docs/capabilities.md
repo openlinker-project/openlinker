@@ -176,6 +176,7 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderCreateStockEffect` | Declare that creating an order on this destination lowered the shop's own stock, so core may consume the order's holds on positions that destination masters. Probed after the create; anything but a declared `true` keeps the holds until dispatch. Shoper answers from its `shopping_update_stock_on_buy` setting; PrestaShop from the state `validateOrder` created the order in (not `PS_STOCK_MANAGEMENT`, which does not gate the decrement), refusing packs and legacy `depends_on_stock` rows; WooCommerce from the `_reduced_stock` item meta on the created order's lines (stock drops only for a paid-like status on a stock-managed product). PrestaShop and WooCommerce answer for the order the same adapter instance just created, so a skipped create answers `false`. | `lowersStockOnOrderCreate` | `isOrderCreateStockEffect` |
 | `ReturnSourceReader` | Read-only, cursor-capable ingestion of customer returns from an order source (feed plus per-return hydrate). Advertised-without-dispatch. | `listReturnFeed` · `getReturn` | `isReturnSourceReader` |
 | `ReturnDecliner` | Ask the source to decline a customer return's refund. The one return write, kept separate so `ReturnSourceReader` stays read-only. | `declineReturn` | `isReturnDecliner` |
+| `CommissionRefundClaimer` | File a claim for the sales commission of a returned item (Allegro refund claims). A seller money flow, separate from the buyer refund. | `claimCommissionRefund` | `isCommissionRefundClaimer` |
 | `EmbeddedReturnsReader` | List the returns a source reports only inside an order (#4624, Erli), as keys its `getReturn` hydrates. Core asks after each order sync and enqueues the ordinary per-return sync, so a feedless source rides the same path. Guard-only. | `listReturnIdsForOrder` | `isEmbeddedReturnsReader` |
 | `ReturnAuthorizer` | Ask the source to approve a return the buyer requested (#4624). An already-approved return answers as a success; a deterministic refusal raises `ReturnAuthorizeRejectedBySourceError`. Advertised-without-dispatch. | `authorizeReturn` | `isReturnAuthorizer` |
 | `RefundExecutor` | Ask the source to actually move the buyer's money ([ADR-056](./architecture/adrs/056-refund-and-fiscal-authority-never-leave-ol.md)). A destination may also implement it, only to mirror a refund already paid on the source (#4100). Guard-only and opt-in per connection on the adapters that have it. | `executeRefund` | `isRefundExecutor` |
@@ -191,7 +192,7 @@ operator-set value) for the price-change currency-mismatch guard.
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
-`ReturnDecliner` - Allegro and Shopify. `ReturnAuthorizer` - Shopify. `RefundSourceReader`,
+`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ReturnAuthorizer` - Shopify. `RefundSourceReader`,
 `OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.
 `OrderDeliveryUpdater` - Shopify. `OrderContactRefresher` - Shoper and Shopify.

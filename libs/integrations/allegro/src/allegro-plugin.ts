@@ -128,6 +128,9 @@ export const allegroAdapterManifest: AdapterMetadata = {
     // rule: listed here for host-side discovery, resolved only by narrowing the
     // dispatched `OrderSource` adapter with `isReturnDecliner`.
     'ReturnDecliner',
+    // `CommissionRefundClaimer` (#4624 E2, #2379): the seller's commission claim
+    // for a returned item. Same advertised-without-dispatch rule.
+    'CommissionRefundClaimer',
   ],
   // The event journal has no date lookup, so a start date is not offered (#4228).
   orderSyncStartModes: ['now', 'all'],

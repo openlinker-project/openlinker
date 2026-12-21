@@ -545,4 +545,100 @@ describe('ReturnRefundService', () => {
       expect(repository.settleRefundState).not.toHaveBeenCalled();
     });
   });
+
+  describe('claimCommissionRefunds (#4624 E2)', () => {
+    function withLines(lines: Array<Partial<ReturnLine>>): ReturnRecord {
+      const built = lines.map(
+        (patch) =>
+          Object.assign(Object.create(ReturnLine.prototype), buildLine(), patch) as ReturnLine
+      );
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        lines: built,
+      }) as ReturnRecord;
+    }
+
+    it('should claim each order-tied line once, keep going past a refusal, and record only real answers', async () => {
+      const record = withLines([
+        { id: 'a', resolvedOrderLineId: 'li-a', quantityReceived: 2 },
+        { id: 'b', resolvedOrderLineId: 'li-b', quantityReceived: 0, quantityAdvised: 1 },
+        { id: 'c', resolvedOrderLineId: null },
+        {
+          id: 'd',
+          resolvedOrderLineId: 'li-d',
+          commissionClaimedAt: new Date(),
+          commissionClaimId: 'old',
+        },
+      ]);
+      returns.assertAttributedForTrigger.mockResolvedValue(record);
+      repository.findById = jest.fn().mockResolvedValue(record);
+      repository.recordCommissionClaim = jest.fn().mockResolvedValue(undefined);
+      const claimCommissionRefund = jest
+        .fn()
+        .mockResolvedValueOnce({
+          outcome: 'filed',
+          claimId: 'cl-a',
+          status: 'IN_PROGRESS',
+          message: null,
+        })
+        .mockResolvedValueOnce({
+          outcome: 'refused',
+          claimId: null,
+          status: null,
+          message: 'Termin minął',
+        });
+      integrations.getCapabilityAdapter = jest.fn().mockResolvedValue({ claimCommissionRefund });
+
+      const result = await service.claimCommissionRefunds(RETURN_ID);
+
+      expect(result.supported).toBe(true);
+      expect(result.lines.map((l) => l.outcome)).toEqual([
+        'filed',
+        'refused',
+        'no-order-line',
+        'claimed-before',
+      ]);
+      expect(claimCommissionRefund).toHaveBeenNthCalledWith(1, {
+        externalOrderId: 'ext-order-1',
+        sourceOrderLineId: 'li-a',
+        quantity: 2,
+      });
+      expect(claimCommissionRefund).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ quantity: 1 })
+      );
+      expect(repository.recordCommissionClaim).toHaveBeenCalledTimes(1);
+      expect(repository.recordCommissionClaim).toHaveBeenCalledWith(
+        'a',
+        expect.objectContaining({ claimId: 'cl-a' })
+      );
+    });
+
+    it('should report a line with no answer as unknown and not record it, so a retry asks again', async () => {
+      const record = withLines([{ id: 'a', resolvedOrderLineId: 'li-a' }]);
+      returns.assertAttributedForTrigger.mockResolvedValue(record);
+      repository.findById = jest.fn().mockResolvedValue(record);
+      repository.recordCommissionClaim = jest.fn();
+      integrations.getCapabilityAdapter = jest
+        .fn()
+        .mockResolvedValue({
+          claimCommissionRefund: jest.fn().mockRejectedValue(new Error('503')),
+        });
+
+      const result = await service.claimCommissionRefunds(RETURN_ID);
+
+      expect(result.lines[0]).toMatchObject({ outcome: 'unknown', message: '503' });
+      expect(repository.recordCommissionClaim).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should send nothing when the channel takes no commission claims', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(buildReturn());
+
+      expect(await service.claimCommissionRefunds(RETURN_ID)).toEqual({
+        supported: false,
+        lines: [],
+      });
+      expect(lock.acquire).not.toHaveBeenCalled();
+    });
+  });
 });

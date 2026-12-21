@@ -29,6 +29,9 @@ import type {
   ReturnSourceReader,
   RefundSourceReader,
   RefundExecutor,
+  CommissionRefundClaimCommand,
+  CommissionRefundClaimResult,
+  CommissionRefundClaimer,
   ExecuteRefundCommand,
   RefundExecutionResult,
   SourceRefundObservation,
@@ -68,6 +71,7 @@ import { unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { getAllegroSalesCenterOrderUrl } from '../http/allegro-hosts';
 import { Logger } from '@openlinker/shared/logging';
+import { claimAllegroCommissionRefund } from './allegro-commission-claim';
 import { executeAllegroRefund } from './allegro-refund-executor';
 import type { IAllegroHttpClient } from '../http/allegro-http-client.interface';
 import type {
@@ -173,6 +177,7 @@ export class AllegroOrderSourceAdapter
     ReturnSourceReader,
     RefundSourceReader,
     ReturnDecliner,
+    CommissionRefundClaimer,
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
     OrderFeedBootstrap,
@@ -1092,6 +1097,11 @@ export class AllegroOrderSourceAdapter
    * is returned - a pending or failed refund moved no money. `totalValue` is the
    * whole refund (lines plus delivery), which is what the record needs.
    */
+  /** #4624 E2: claim the commission of a returned item back from Allegro. */
+  claimCommissionRefund(command: CommissionRefundClaimCommand): Promise<CommissionRefundClaimResult> {
+    return claimAllegroCommissionRefund(this.httpClient, command);
+  }
+
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     const wires: AllegroPaymentRefundWire[] = [];
     for (let page = 0; page < ALLEGRO_REFUND_MAX_PAGES; page += 1) {
