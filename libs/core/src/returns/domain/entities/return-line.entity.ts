@@ -59,6 +59,10 @@ export class ReturnLine {
     public readonly disposedAt: Date | null,
     public readonly note: string | null,
     public readonly createdAt: Date,
-    public readonly updatedAt: Date
+    public readonly updatedAt: Date,
+    /** The source's own reason code, verbatim (#4624). `reason` stays the reporting axis. */
+    public readonly sourceReasonCode: string | null = null,
+    /** The source's own label for that reason, when it sends one. */
+    public readonly sourceReasonLabel: string | null = null
   ) {}
 }

@@ -56,7 +56,12 @@ function LineItemCell({ line }: { line: ReturnLine }): ReactElement {
       </span>
       {line.reason !== '' ? (
         <span className="text-muted returns-line-item__reason">
-          {copy.reasonLabel}: {line.reason}
+          {copy.reasonLabel}: {describeReturnLineReason(line, copy.reasons)}
+        </span>
+      ) : null}
+      {line.note !== null && line.note !== '' ? (
+        <span className="text-muted returns-line-item__reason">
+          {copy.lineNoteLabel}: {line.note}
         </span>
       ) : null}
     </span>
@@ -151,7 +156,7 @@ export function ReturnLinesTable({
         detail: (line) => (
           <KeyValueList
             items={[
-              { id: 'reason', label: copy.reasonLabel, value: line.reason },
+              { id: 'reason', label: copy.reasonLabel, value: describeReturnLineReason(line, copy.reasons) },
               {
                 id: 'custody',
                 label: copy.custodyLabel,
@@ -178,4 +183,22 @@ export function ReturnLinesTable({
       }}
     />
   );
+}
+
+/**
+ * The reason as the operator reads it (#4624): the source's own label when it
+ * sent one, otherwise the reporting category, with the source's code beside it
+ * so `DONT_LIKE_IT` and `SIZE_TOO_SMALL` are not both just "other".
+ */
+export function describeReturnLineReason(
+  line: Pick<ReturnLine, 'reason' | 'sourceReasonCode' | 'sourceReasonLabel'>,
+  reasons: Record<string, string>
+): string {
+  if (line.sourceReasonLabel) {
+    return line.sourceReasonLabel;
+  }
+  const category = reasons[line.reason] ?? line.reason;
+  return line.sourceReasonCode && line.sourceReasonCode !== line.reason
+    ? `${category} (${line.sourceReasonCode})`
+    : category;
 }

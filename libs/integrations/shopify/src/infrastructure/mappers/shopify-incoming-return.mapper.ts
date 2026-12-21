@@ -60,6 +60,9 @@ function mapLine(line: ShopifyReturnLineNode): IncomingReturnLine {
   const sku = nonEmpty(orderLine?.sku);
   const name = nonEmpty(orderLine?.name);
   const reason = nonEmpty(line.returnReasonDefinition?.handle);
+  const reasonLabel = nonEmpty(line.returnReasonDefinition?.name);
+  // #4624: what the buyer wrote, kept as the line note rather than lost in `raw`.
+  const buyerComment = nonEmpty(line.customerNote) ?? nonEmpty(line.returnReasonNote);
   const price =
     orderLine === null ? NaN : Number(orderLine.discountedUnitPriceAfterAllDiscountsSet.shopMoney.amount);
   return {
@@ -68,7 +71,9 @@ function mapLine(line: ShopifyReturnLineNode): IncomingReturnLine {
     ...(name === undefined ? {} : { name }),
     quantity: line.quantity ?? 0,
     ...(Number.isFinite(price) ? { unitPrice: price } : {}),
-    ...(reason === undefined ? {} : { reasonRaw: mapShopifyReasonHandle(reason) }),
+    ...(reason === undefined ? {} : { reasonRaw: mapShopifyReasonHandle(reason), reasonCode: reason }),
+    ...(reasonLabel === undefined ? {} : { reasonLabel }),
+    ...(buyerComment === undefined ? {} : { buyerComment }),
     raw: line,
   };
 }

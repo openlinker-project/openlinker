@@ -431,7 +431,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "externalOrderId" = COALESCE(EXCLUDED."externalOrderId", "returns"."externalOrderId"),
          -- The source's own words, refreshed verbatim (latest-wins): a source
          -- that stops sending a status has genuinely stopped saying it.
-         "rawStatus" = EXCLUDED."rawStatus",
+         -- A read that reports no status never blanks a known one (#4624: an
+         -- Allegro return read back with status null wiped FINISHED to '').
+         "rawStatus" = COALESCE(NULLIF(EXCLUDED."rawStatus", ''), "returns"."rawStatus"),
          "rawPayload" = EXCLUDED."rawPayload",
          -- Opening happened once. A write that omits it must not erase it.
          "openedAt" = COALESCE(EXCLUDED."openedAt", "returns"."openedAt"),
@@ -486,7 +488,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
       return;
     }
 
-    const columnsPerRow = 9;
+    const columnsPerRow = 11;
     const values = input.lines
       .map(
         (_line, rowIndex) =>
@@ -507,12 +509,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
       line.reason,
       line.quantityAdvised,
       line.note,
+      line.sourceReasonCode,
+      line.sourceReasonLabel,
     ]);
 
     await manager.query(
       `INSERT INTO "return_lines" (
          "returnId", "lineIndex", "externalLineId", "offerId", "sku", "name",
-         "reason", "quantityAdvised", "note"
+         "reason", "quantityAdvised", "note", "sourceReasonCode", "sourceReasonLabel"
        ) VALUES ${values}
        ON CONFLICT ("returnId", "lineIndex") DO UPDATE SET
          "externalLineId" = EXCLUDED."externalLineId",
@@ -522,6 +526,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "reason" = EXCLUDED."reason",
          "quantityAdvised" = EXCLUDED."quantityAdvised",
          "note" = EXCLUDED."note",
+         "sourceReasonCode" = EXCLUDED."sourceReasonCode",
+         "sourceReasonLabel" = EXCLUDED."sourceReasonLabel",
          -- Every Wave-2 column and the line's own id/createdAt are absent by
          -- design — see the enumeration in upsertFromSource's docblock.
          "updatedAt" = now()`,
@@ -1410,7 +1416,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.disposedAt,
       entity.note,
       entity.createdAt,
-      entity.updatedAt
+      entity.updatedAt,
+      entity.sourceReasonCode ?? null,
+      entity.sourceReasonLabel ?? null
     );
   }
 

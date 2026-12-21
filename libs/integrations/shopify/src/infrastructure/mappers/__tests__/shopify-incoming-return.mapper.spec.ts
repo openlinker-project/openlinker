@@ -111,6 +111,25 @@ describe('Shopify return reason handles', () => {
     expect(incoming.lines[0].raw).toBe(line);
   });
 
+  it('should keep the handle as the source code, the definition name as its label, and the customer note (#4624)', () => {
+    const line = returnLine({ customerNote: '  Za mały rozmiar  ', returnReasonNote: 'ignored when a customer note exists' });
+    const incoming = mapShopifyReturnToIncoming(shopifyReturn({ returnLineItems: { nodes: [line] } }));
+
+    expect(incoming.lines[0]).toMatchObject({
+      reasonRaw: 'other',
+      reasonCode: 'size-too-small',
+      reasonLabel: 'Size too small',
+      buyerComment: 'Za mały rozmiar',
+    });
+  });
+
+  it('should fall back to the return reason note when the customer left no note', () => {
+    const line = returnLine({ customerNote: null, returnReasonNote: 'Kolor inny niż na zdjęciu' });
+    const incoming = mapShopifyReturnToIncoming(shopifyReturn({ returnLineItems: { nodes: [line] } }));
+
+    expect(incoming.lines[0].buyerComment).toBe('Kolor inny niż na zdjęciu');
+  });
+
   it('should leave the reason unset when the line carries no reason', () => {
     const incoming = mapShopifyReturnToIncoming(
       shopifyReturn({ returnLineItems: { nodes: [returnLine({ returnReasonDefinition: null })] } }),

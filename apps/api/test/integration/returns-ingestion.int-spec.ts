@@ -63,7 +63,7 @@ import { ReturnObservationMissingExternalIdError } from '@openlinker/core/return
 import { createTestConnection } from './helpers/test-connection.helper';
 import {
   getTestHarness,
-  IntegrationTestHarness,
+  type IntegrationTestHarness,
   resetTestHarness,
   teardownTestHarness,
 } from './setup';
@@ -96,7 +96,10 @@ describe('Returns Ingestion Integration', () => {
   const query = async <T = Record<string, unknown>>(
     sql: string,
     params: unknown[] = []
-  ): Promise<T[]> => (await harness.getDataSource().query(sql, params)) as T[];
+  ): Promise<T[]> => {
+    const rows: T[] = await harness.getDataSource().query(sql, params);
+    return rows;
+  };
 
   const countReturns = async (): Promise<number> => {
     const rows = await query<{ c: number }>(`SELECT COUNT(*)::int AS c FROM "returns"`);
@@ -235,6 +238,44 @@ describe('Returns Ingestion Integration', () => {
       // The row itself is untouched; the caller re-reads for the true value.
       const reread = await service().getReturn(record.id);
       expect(reread?.authorizedAt).not.toBeNull();
+    });
+  });
+
+  describe('the source reason and the buyer comment (#4624)', () => {
+    it('should store the source code, label and comment, and refresh them on a re-read', async () => {
+      const { record } = await service().upsertFromObservation(
+        connectionA,
+        observation({
+          lines: [
+            {
+              quantity: 1,
+              reasonRaw: 'other',
+              reasonCode: 'size-too-small',
+              reasonLabel: 'Za mały rozmiar',
+              buyerComment: 'M jest za małe',
+            },
+          ],
+        })
+      );
+
+      const stored = await service().getReturn(record.id);
+      expect(stored?.lines[0]).toMatchObject({
+        reason: 'other',
+        sourceReasonCode: 'size-too-small',
+        sourceReasonLabel: 'Za mały rozmiar',
+        note: 'M jest za małe',
+      });
+    });
+
+    it('should never blank a known raw status with a read that reports none', async () => {
+      const { record } = await service().upsertFromObservation(
+        connectionA,
+        observation({ rawStatus: 'FINISHED' })
+      );
+      await service().upsertFromObservation(connectionA, observation({ rawStatus: '' }));
+
+      const stored = await service().getReturn(record.id);
+      expect(stored?.rawStatus).toBe('FINISHED');
     });
   });
 

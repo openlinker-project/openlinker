@@ -195,6 +195,7 @@
       "empty": "Kanał nie zgłosił żadnych pozycji dla tego zwrotu.",
       "expandLine": "Zapisz, co się stało z {name}",
       "itemLabel": "Produkt",
+      "lineNoteLabel": "Uwagi",
       "moneyLabel": "Pieniądze",
       "notTrackedYet": "Jeszcze nieśledzone",
       "notTrackedYetHint": "OpenLinker nie śledzi jeszcze towaru ani zwrotu pieniędzy przy zwrocie. Zapisuje to, co zgłasza kanał, a w kolejnej wersji zacznie to się zmieniać.",
@@ -202,6 +203,13 @@
       "orderLineLabel": "Pozycja zamówienia",
       "quantityLabel": "Zgłoszono",
       "reasonLabel": "Powód",
+      "reasons": {
+        "defective": "Towar był wadliwy",
+        "notAsDescribed": "Towar nie zgadzał się z ofertą",
+        "other": "Inny powód",
+        "withdrawal": "Kupujący zmienił zdanie",
+        "wrongItem": "Wysłano niewłaściwy towar"
+      },
       "receivedLabel": "Przyjęto",
       "receivedOfAdvised": "Przyjęto {received} z {advised}",
       "restockedLabel": "Przyjęto na stan",

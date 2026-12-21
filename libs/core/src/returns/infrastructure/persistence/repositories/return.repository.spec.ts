@@ -330,6 +330,8 @@ describe('ReturnRepository.upsertFromSource', () => {
         reason: 'withdrawal',
         quantityAdvised: 2,
         note: null,
+        sourceReasonCode: null,
+        sourceReasonLabel: null,
       },
     ],
     ...overrides,
@@ -475,6 +477,8 @@ describe('ReturnRepository.upsertFromSource', () => {
             reason: 'withdrawal',
             quantityAdvised: 1,
             note: null,
+            sourceReasonCode: null,
+            sourceReasonLabel: null,
           },
           {
             lineIndex: 1,
@@ -485,14 +489,16 @@ describe('ReturnRepository.upsertFromSource', () => {
             reason: 'defective',
             quantityAdvised: 3,
             note: null,
+            sourceReasonCode: null,
+            sourceReasonLabel: null,
           },
         ],
       })
     );
 
-    expect(lineSql()).toContain('($1, $2, $3, $4, $5, $6, $7, $8, $9)');
-    expect(lineSql()).toContain('($10, $11, $12, $13, $14, $15, $16, $17, $18)');
-    expect((calls()[1][1] as unknown[]).length).toBe(18);
+    expect(lineSql()).toContain('($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)');
+    expect(lineSql()).toContain('($12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)');
+    expect((calls()[1][1] as unknown[]).length).toBe(22);
   });
 
   it('should keep a line the source stopped reporting, and warn about it', async () => {

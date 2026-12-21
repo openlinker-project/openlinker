@@ -290,6 +290,9 @@ export interface ReturnLine {
   receivedAt: string | null;
   disposedAt: string | null;
   note: string | null;
+  /** The source's own reason code and label (#4624). Optional so older fixtures still type-check. */
+  sourceReasonCode?: string | null;
+  sourceReasonLabel?: string | null;
 }
 
 /**

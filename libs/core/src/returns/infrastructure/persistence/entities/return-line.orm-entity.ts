@@ -148,6 +148,12 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'text', nullable: true })
   note!: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  sourceReasonCode!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  sourceReasonLabel!: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

@@ -50,6 +50,9 @@ export interface UpsertReturnLineInput {
   reason: RefundReason;
   quantityAdvised: number;
   note: string | null;
+  /** The source's own reason code and label, verbatim (#4624). */
+  sourceReasonCode: string | null;
+  sourceReasonLabel: string | null;
 }
 
 /**

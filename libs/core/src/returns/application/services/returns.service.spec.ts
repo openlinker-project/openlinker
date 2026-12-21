@@ -185,6 +185,33 @@ describe('ReturnsService', () => {
       ]);
     });
 
+    it('should keep the source reason code and label, and the buyer comment as the note (#4624)', async () => {
+      await service.upsertFromObservation(
+        CONNECTION,
+        buildObservation({
+          lines: [
+            {
+              quantity: 1,
+              reasonRaw: 'SIZE_TOO_SMALL',
+              reasonLabel: 'Za mały rozmiar',
+              buyerComment: 'Rozmiar M jest za mały',
+            },
+            { quantity: 1 },
+          ],
+        })
+      );
+
+      expect(lastInput().lines).toEqual([
+        expect.objectContaining({
+          reason: 'other',
+          sourceReasonCode: 'SIZE_TOO_SMALL',
+          sourceReasonLabel: 'Za mały rozmiar',
+          note: 'Rozmiar M jest za mały',
+        }),
+        expect.objectContaining({ sourceReasonCode: null, sourceReasonLabel: null, note: null }),
+      ]);
+    });
+
     it('should carry the fields with no column of their own into rawPayload', async () => {
       await service.upsertFromObservation(
         CONNECTION,

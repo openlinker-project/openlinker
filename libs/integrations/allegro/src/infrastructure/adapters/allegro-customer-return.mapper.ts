@@ -132,9 +132,11 @@ export function toIncomingReturnLine(item: AllegroCustomerReturnItemWire): Incom
     // `reason.type` only — `userComment` is buyer free text and is deliberately
     // NOT concatenated in. Core maps `reasonRaw` onto a `RefundReason`
     // vocabulary, and prepending prose would defeat every one of those matches
-    // for exactly the returns whose buyer bothered to explain themselves. The
-    // comment survives in `raw`.
+    // for exactly the returns whose buyer bothered to explain themselves.
     reasonRaw: optionalString(item.reason?.type),
+    // #4624: the buyer's own words travel as their own field, never merged into
+    // `reasonRaw`. The live run lost them entirely (line note was always null).
+    buyerComment: optionalString(item.reason?.userComment?.trim()),
     serialNumbers: item.serialNumbers,
     raw: item,
   };

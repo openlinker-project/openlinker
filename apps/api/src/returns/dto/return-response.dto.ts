@@ -121,6 +121,15 @@ export class ReturnLineResponseDto {
 
   @ApiProperty({ nullable: true })
   note!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: "The source's own reason code, verbatim. `reason` stays the five-value reporting axis.",
+  })
+  sourceReasonCode!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The source's own label for that reason, when it sends one." })
+  sourceReasonLabel!: string | null;
 }
 
 /**

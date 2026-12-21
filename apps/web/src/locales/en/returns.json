@@ -193,6 +193,7 @@
       "empty": "The channel reported no lines for this return.",
       "expandLine": "Record what happened to {name}",
       "itemLabel": "Item",
+      "lineNoteLabel": "Note",
       "moneyLabel": "Refund",
       "notTrackedYet": "Not tracked yet",
       "notTrackedYetHint": "OpenLinker does not yet follow the goods or the refund for a return. It records what the channel reports, and this will start moving in a later release.",
@@ -200,6 +201,13 @@
       "orderLineLabel": "Order line",
       "quantityLabel": "Advised",
       "reasonLabel": "Reason",
+      "reasons": {
+        "defective": "Item was faulty",
+        "notAsDescribed": "Item did not match the listing",
+        "other": "Something else",
+        "withdrawal": "Buyer changed their mind",
+        "wrongItem": "Wrong item was sent"
+      },
       "receivedLabel": "Received",
       "receivedOfAdvised": "{received} of {advised} received",
       "restockedLabel": "Restocked",

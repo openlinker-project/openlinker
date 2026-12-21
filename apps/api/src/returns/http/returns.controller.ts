@@ -582,6 +582,8 @@ export class ReturnsController {
       receivedAt: this.toIso(line.receivedAt),
       disposedAt: this.toIso(line.disposedAt),
       note: line.note,
+      sourceReasonCode: line.sourceReasonCode,
+      sourceReasonLabel: line.sourceReasonLabel,
     };
   }
 

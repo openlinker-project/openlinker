@@ -167,8 +167,13 @@ describe('Allegro customer-return mapper (#2330)', () => {
       });
       expect(line.reasonRaw).toBe('MISTAKE');
       expect(line.reasonRaw).not.toContain('Purchased');
-      // The comment is not lost — it rides in raw.
+      // The comment is not lost — it rides in raw, and as its own field (#4624).
       expect(line.raw).toMatchObject({ reason: { userComment: 'Purchased by mistake' } });
+      expect(line.buyerComment).toBe('Purchased by mistake');
+    });
+
+    it('should report no buyer comment when the buyer wrote nothing', () => {
+      expect(toIncomingReturnLine({ reason: { type: 'MISTAKE', userComment: '  ' } }).buyerComment).toBeUndefined();
     });
 
     it('should emit no externalLineId — Allegro assigns none and core must not invent one', () => {

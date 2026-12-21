@@ -878,7 +878,9 @@ export class ReturnsService implements IReturnsService {
       name: line.name ?? null,
       reason: toRefundReasonOrOther(line.reasonRaw),
       quantityAdvised: line.quantity,
-      note: null,
+      note: line.buyerComment ?? null,
+      sourceReasonCode: line.reasonCode ?? line.reasonRaw ?? null,
+      sourceReasonLabel: line.reasonLabel ?? null,
     };
   }
 }

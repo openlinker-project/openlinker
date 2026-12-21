@@ -58,6 +58,25 @@ export interface IncomingReturnLine {
    */
   reasonRaw?: string;
 
+  /**
+   * The source's own reason code, when the adapter already narrowed
+   * `reasonRaw` onto OpenLinker's vocabulary (Shopify maps its handle itself).
+   * Absent means `reasonRaw` IS the source's code (#4624).
+   */
+  reasonCode?: string;
+
+  /**
+   * The source's own human label for the reason, when it sends one (Shopify's
+   * reason definition name). Never derived adapter-side from the code.
+   */
+  reasonLabel?: string;
+
+  /**
+   * What the buyer wrote about this line, verbatim (#4624). Stored as the line
+   * note, never folded into `reasonRaw`, where prose would defeat the mapping.
+   */
+  buyerComment?: string;
+
   serialNumbers?: string[];
 
   /**

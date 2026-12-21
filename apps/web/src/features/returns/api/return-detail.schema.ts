@@ -79,6 +79,8 @@ const returnLineSchema = z.object({
   receivedAt: z.string().nullish(),
   disposedAt: z.string().nullish(),
   note: z.string().nullish(),
+  sourceReasonCode: z.string().nullish(),
+  sourceReasonLabel: z.string().nullish(),
 });
 
 const restockBlockSchema = z.object({
@@ -285,6 +287,8 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       receivedAt: orNull(line.data.receivedAt),
       disposedAt: orNull(line.data.disposedAt),
       note: orNull(line.data.note),
+      sourceReasonCode: orNull(line.data.sourceReasonCode),
+      sourceReasonLabel: orNull(line.data.sourceReasonLabel),
     });
   }
 
