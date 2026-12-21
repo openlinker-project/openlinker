@@ -140,6 +140,32 @@ describe('resolveFailureCopy', () => {
   });
 });
 
+describe('resolveFailureCopy - provider rejection naming fields (#4624)', () => {
+  it('should add the refused field names the adapter stored', () => {
+    const copy = resolveFailureCopy(
+      makeRecord({
+        status: 'failed',
+        failureMode: 'rejected',
+        failureCode: 'provider-rejected',
+        failureReason: 'inFakt refused these fields: services.tax_symbol.',
+      }),
+    );
+    expect(copy).toContain('services.tax_symbol');
+  });
+
+  it('should keep the fixed copy alone when the stored reason is the generic one', () => {
+    const copy = resolveFailureCopy(
+      makeRecord({
+        status: 'failed',
+        failureMode: 'rejected',
+        failureCode: 'provider-rejected',
+        failureReason: 'The invoicing provider rejected the request.',
+      }),
+    );
+    expect(copy).not.toContain('The invoicing provider rejected the request.');
+  });
+});
+
 describe('resolveFailureCopy - connection missing a setting (#3772)', () => {
   it('should show the stored reason, which names the missing setting', () => {
     const reason = 'This connection has no seller tax number set, which every invoice requires.';

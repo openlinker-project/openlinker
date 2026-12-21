@@ -245,6 +245,29 @@ describe('InfaktHttpClient', () => {
       });
     });
 
+    it('should name the refused fields, never their values, on a 422 validation body (#4624)', async () => {
+      fetchMock.mockResolvedValue(
+        fakeResponse(
+          422,
+          '{"errors":{"services":[{"tax_symbol":["is not included in the list"]}],"client_tax_code":["5252556107 invalid"]}}',
+        ),
+      );
+      const error = await client.post('async/invoices.json', {}).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        reason: 'inFakt refused these fields: services.tax_symbol, client_tax_code.',
+        reasonIsOperatorSafe: true,
+        failureMode: 'rejected',
+      });
+      expect(JSON.stringify((error as InfaktApiError).reason)).not.toContain('5252556107');
+    });
+
+    it('should leave the reason unset when the 422 body lists no fields', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(422, '{"error":"invalid"}'));
+      const error = await client.post('invoices.json', {}).catch((e: unknown) => e);
+      expect((error as InfaktApiError).reason).toBeUndefined();
+      expect((error as InfaktApiError).reasonIsOperatorSafe).toBeUndefined();
+    });
+
     it('should throw InfaktApiError with statusCode on a 500 response', async () => {
       fetchMock.mockResolvedValue(fakeResponse(500, '{"error":"internal"}'));
       await expect(client.get('invoices/x.json')).rejects.toMatchObject({ statusCode: 500 });
