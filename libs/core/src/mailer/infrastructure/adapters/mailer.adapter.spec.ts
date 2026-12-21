@@ -149,8 +149,6 @@ describe('DbBackedMailerAdapter', () => {
   ): jest.Mocked<IMailerSettingsService> => ({
     getSettings: jest.fn(),
     updateSettings: jest.fn(),
-    setSmtpPassword: jest.fn(),
-    clearSmtpPassword: jest.fn(),
     resolveTransportConfig: jest.fn().mockResolvedValue(resolved),
   });
 
@@ -158,6 +156,7 @@ describe('DbBackedMailerAdapter', () => {
     ({
       resolveTransport: jest.fn().mockResolvedValue(null),
       resolveAccountTransport: jest.fn().mockResolvedValue(null),
+      hasAny: jest.fn().mockResolvedValue(false),
     }) as unknown as IMailboxService;
 
   const mailboxTransport: ResolvedMailboxTransport = {
@@ -220,6 +219,54 @@ describe('DbBackedMailerAdapter', () => {
   beforeEach(() => {
     sendMailMock.mockClear();
     createTransportMock.mockClear();
+  });
+
+  const smtpLegacy = {
+    transport: 'smtp' as const,
+    smtpHost: 'legacy.example',
+    smtpPort: 587,
+    smtpSecure: false,
+    smtpUser: 'legacy',
+    smtpPassword: 'legacy-pass',
+    fromAddress: 'old@shop.example',
+  };
+
+  it('sends an account email through the mailbox chosen for account emails (#4472)', async () => {
+    const mailboxes = noMailboxes();
+    (mailboxes.resolveAccountTransport as jest.Mock).mockResolvedValue(mailboxTransport);
+    const settings = buildSettings(smtpLegacy);
+    const adapter = new DbBackedMailerAdapter(settings, mailboxes);
+
+    await adapter.sendEmail({ to: 'admin@x.com', subject: 'Reset', text: 'T' });
+
+    expect(createTransportMock).toHaveBeenCalledWith(expect.objectContaining({ host: 'smtp.gmail.com' }));
+    expect(sendMailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '"Shop A" <shop@a.example>', to: 'admin@x.com' })
+    );
+    expect(settings.resolveTransportConfig).not.toHaveBeenCalled();
+  });
+
+  it('does not send an account email through the legacy settings once mailboxes exist but none is chosen (#4472)', async () => {
+    const mailboxes = noMailboxes();
+    (mailboxes.hasAny as jest.Mock).mockResolvedValue(true);
+    const settings = buildSettings(smtpLegacy);
+    const consoleSpy = jest.spyOn(ConsoleMailerAdapter.prototype, 'sendEmail');
+    const adapter = new DbBackedMailerAdapter(settings, mailboxes);
+
+    await adapter.sendEmail({ to: 'admin@x.com', subject: 'Reset', text: 'T' });
+
+    expect(consoleSpy).toHaveBeenCalled();
+    expect(createTransportMock).not.toHaveBeenCalled();
+    expect(settings.resolveTransportConfig).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('still sends through the legacy settings on an install with no mailbox at all (#4472)', async () => {
+    const adapter = new DbBackedMailerAdapter(buildSettings(smtpLegacy), noMailboxes());
+
+    await adapter.sendEmail({ to: 'admin@x.com', subject: 'Reset', text: 'T' });
+
+    expect(createTransportMock).toHaveBeenCalledWith(expect.objectContaining({ host: 'legacy.example' }));
   });
 
   it('sends via the console adapter when the resolved transport is console', async () => {

@@ -24,4 +24,6 @@ export interface IMailboxService {
   resolveTransport(id: string): Promise<ResolvedMailboxTransport | null>;
   /** The mailbox chosen for account emails, or null. */
   resolveAccountTransport(): Promise<ResolvedMailboxTransport | null>;
+  /** True once any mailbox exists. */
+  hasAny(): Promise<boolean>;
 }

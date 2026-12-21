@@ -66,7 +66,16 @@ export class MailboxService implements IMailboxService {
   ): Promise<MailboxView> {
     const existing = await this.require(id);
     if (password !== undefined) {
-      await this.writePassword(existing.credentialsRef, password);
+      // A mailbox migrated from the old "Mail" settings shares the legacy ref
+      // with every other migrated mailbox, so its first own password moves it
+      // to a ref of its own instead of changing theirs (#4472).
+      if (existing.credentialsRef === MAILER_SMTP_CREDENTIALS_REF) {
+        const ref = mailboxCredentialsRef(id);
+        await this.writePassword(ref, password);
+        await this.repository.setCredentialsRef(id, ref);
+      } else {
+        await this.writePassword(existing.credentialsRef, password);
+      }
     }
     const updated = await this.repository.update(id, patch);
     if (!updated) throw new MailboxNotFoundException(id);
@@ -106,6 +115,10 @@ export class MailboxService implements IMailboxService {
   async resolveAccountTransport(): Promise<ResolvedMailboxTransport | null> {
     const row = await this.repository.findAccount();
     return row ? this.toTransport(row) : null;
+  }
+
+  async hasAny(): Promise<boolean> {
+    return this.repository.hasAny();
   }
 
   private async require(id: string): Promise<Mailbox> {

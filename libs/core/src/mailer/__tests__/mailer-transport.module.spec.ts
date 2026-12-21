@@ -31,10 +31,13 @@ describe('MailerTransportModule binding', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         { provide: MAILER_SETTINGS_SERVICE_TOKEN, useValue: { resolveTransportConfig } },
-        // #4472: no mailbox is chosen for account emails, so the settings decide.
+        // #4472: an install with no mailbox at all, so the legacy settings decide.
         {
           provide: MAILBOX_SERVICE_TOKEN,
-          useValue: { resolveAccountTransport: jest.fn().mockResolvedValue(null) },
+          useValue: {
+            resolveAccountTransport: jest.fn().mockResolvedValue(null),
+            hasAny: jest.fn().mockResolvedValue(false),
+          },
         },
         ...declared,
       ],

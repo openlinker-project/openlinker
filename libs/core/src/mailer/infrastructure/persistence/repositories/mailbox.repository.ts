@@ -65,6 +65,14 @@ export class MailboxRepository implements MailboxRepositoryPort {
     await this.orm.update({ id }, { lastTestAt: at, lastTestError: error });
   }
 
+  async setCredentialsRef(id: string, credentialsRef: string): Promise<void> {
+    await this.orm.update({ id }, { credentialsRef, updatedAt: new Date() });
+  }
+
+  async hasAny(): Promise<boolean> {
+    return (await this.orm.count({ take: 1 })) > 0;
+  }
+
   private toDomain(row: MailboxOrmEntity): Mailbox {
     return new Mailbox(
       row.id,

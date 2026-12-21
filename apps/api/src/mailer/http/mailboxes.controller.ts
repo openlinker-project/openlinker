@@ -8,16 +8,13 @@
  * @module apps/api/src/mailer/http
  */
 import {
-  BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
   Inject,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -38,6 +35,7 @@ import {
 import { scrubEmailAddresses } from '@openlinker/core/sales-documents';
 import { MAILER_TOKEN, type MailerPort } from '@openlinker/core/users';
 import { AuthenticatedUser } from '../../auth/auth.types';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import {
@@ -68,16 +66,31 @@ export class MailboxesController {
 
   // Operators edit automation rules, whose send-email step picks a mailbox per
   // connection, so they need the list too; a viewer sees the page read-only.
+  // Only an admin sees the SMTP server, login and the server's raw test error,
+  // as with the old admin-only `GET /mailer-settings`.
   @Roles('admin', 'operator', 'viewer')
   @Get('mailboxes')
   @ApiOperation({ summary: 'List the mailboxes and what sends from each (never returns passwords)' })
   @ApiResponse({ status: 200, type: MailboxListResponseDto })
-  async list(@Res({ passthrough: true }) res: Response): Promise<MailboxListResponseDto> {
+  async list(
+    @Res({ passthrough: true }) res: Response,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<MailboxListResponseDto> {
     res.setHeader('Cache-Control', 'no-store');
     const [views, usageOf] = await Promise.all([this.mailboxes.list(), this.usageReader()]);
+    const admin = user?.role === 'admin';
     return {
       accountMailboxId: views.find((v) => v.isAccount)?.id ?? null,
-      mailboxes: views.map((v) => MailboxResponseDto.from(v, usageOf(v))),
+      mailboxes: views.map((v) => {
+        const dto = MailboxResponseDto.from(v, usageOf(v));
+        if (admin) return dto;
+        return {
+          ...dto,
+          smtpHost: '',
+          smtpUser: '',
+          lastTestError: dto.lastTestError === null ? null : 'The last test email failed.',
+        };
+      }),
     };
   }
 
@@ -123,10 +136,13 @@ export class MailboxesController {
     const view = await this.notFound(() => this.mailboxes.get(id));
     const usage = (await this.usageReader())(view);
     if (isMailboxUsed(usage)) {
-      throw new ConflictException({
-        message: 'This mailbox is still in use. Choose another mailbox there first.',
-        usage,
-      });
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'MAILBOX_IN_USE',
+        'This mailbox is still in use. Choose another mailbox there first.',
+        { mailboxId: id },
+        { usage }
+      );
     }
     await this.mailboxes.delete(id, user?.id);
   }
@@ -142,7 +158,11 @@ export class MailboxesController {
     const view = await this.notFound(() => this.mailboxes.get(id));
     const to = user?.id ? await this.users.getEmail(user.id) : null;
     if (!to) {
-      throw new BadRequestException('Your account has no email address to send the test to.');
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'MAILBOX_TEST_NO_RECIPIENT',
+        'Your account has no email address to send the test to.'
+      );
     }
     let error: string | null = null;
     try {
@@ -193,7 +213,9 @@ export class MailboxesController {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof MailboxNotFoundException) throw new NotFoundException(error.message);
+      if (error instanceof MailboxNotFoundException) {
+        throw codedHttpError(HttpStatus.NOT_FOUND, 'MAILBOX_NOT_FOUND', error.message);
+      }
       throw error;
     }
   }

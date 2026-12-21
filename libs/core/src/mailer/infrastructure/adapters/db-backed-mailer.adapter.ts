@@ -1,10 +1,11 @@
 /**
  * DB-Backed Mailer Adapter
  *
- * Bound to `MAILER_TOKEN`. On every `sendEmail()` call, reads the
- * effective transport configuration through `IMailerSettingsService`
- * (DB row → env var fallback → console default) and delegates to a
- * freshly-built `ConsoleMailerAdapter` or `SmtpMailerAdapter`.
+ * Bound to `MAILER_TOKEN`. A message naming a mailbox goes out through that
+ * mailbox; anything else through the mailbox chosen for account emails. With
+ * mailboxes present but none chosen, account emails are logged, not sent.
+ * Only an install with no mailbox at all still reads the legacy transport
+ * through `IMailerSettingsService` (DB row → env var fallback → console).
  *
  * **No cache.** Mirrors `MultiProviderAiCompletionAdapter`'s read-through
  * model: the settings lookup is a singleton-row PK query (plus, for SMTP,
@@ -48,6 +49,15 @@ export class DbBackedMailerAdapter implements MailerPort {
 
     const account = await this.mailboxes.resolveAccountTransport();
     if (account) return this.sendThroughMailbox(account, message);
+
+    // Once mailboxes exist, "no account mailbox" means what the Mailboxes page
+    // says: account emails are not sent (only logged). The legacy "Mail"
+    // settings / MAIL_* env still serve an install that has no mailbox yet.
+    if (await this.mailboxes.hasAny()) {
+      this.logger.warn('[mail] no mailbox is chosen for account emails, so this one is not sent');
+      await new ConsoleMailerAdapter().sendEmail(message);
+      return;
+    }
 
     const config = await this.settings.resolveTransportConfig();
 

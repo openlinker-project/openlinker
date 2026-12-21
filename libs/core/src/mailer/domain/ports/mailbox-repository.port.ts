@@ -18,4 +18,8 @@ export interface MailboxRepositoryPort {
   /** Marks one mailbox (or none) as the sender of account emails. */
   setAccount(id: string | null): Promise<void>;
   recordTest(id: string, at: Date, error: string | null): Promise<void>;
+  /** Points the mailbox at another password; a migrated mailbox leaves the shared legacy ref this way. */
+  setCredentialsRef(id: string, credentialsRef: string): Promise<void>;
+  /** True once any mailbox exists, which retires the legacy "Mail" settings fallback. */
+  hasAny(): Promise<boolean>;
 }

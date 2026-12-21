@@ -1,8 +1,9 @@
 /**
  * Mailboxes API Client (#4472)
  *
- * Thin HTTP adapter over the admin-only `/mailer/mailboxes` and
- * `/mailer/account-mailbox` endpoints. A delete refused because the mailbox is
+ * Thin HTTP adapter over `/mailer/mailboxes` and `/mailer/account-mailbox`.
+ * Writes are admin-only; the list is readable by an operator and a viewer too,
+ * with the SMTP server, login and raw test error left out for them. A delete refused because the mailbox is
  * in use rejects with a 409 `ApiError` whose details carry the usage.
  *
  * @module apps/web/src/features/mailboxes/api
