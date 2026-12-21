@@ -94,25 +94,11 @@ export function resolveFailureCopy(invoice: InvoiceRecord): string {
     return invoice.failureReason;
   }
   const known = failureCodeCopy(code);
-  // #4624: a provider rejection whose adapter named the refused fields (field
-  // NAMES only, PII-free by the adapter's opt-in) says which ones; the fixed
-  // copy alone left the operator guessing.
-  if (
-    known !== null &&
-    code === 'provider-rejected' &&
-    invoice.failureReason &&
-    invoice.failureReason !== GENERIC_PROVIDER_REJECTED_REASON
-  ) {
-    return `${known} ${invoice.failureReason}`;
-  }
   if (known !== null) {
     return known;
   }
   return copy.unknown;
 }
-
-/** Core's fixed `failureReason` for `provider-rejected` when the adapter named nothing. */
-const GENERIC_PROVIDER_REJECTED_REASON = 'The invoicing provider rejected the request.';
 
 /**
  * The fixed operator copy for a known `failureCode`, or `null` for an absent or
