@@ -153,7 +153,12 @@
     "description": "Adresy, z których OpenLinker wysyła e-maile do Twojego zespołu i do kupujących.",
     "loadError": "Nie udało się wczytać skrzynek.",
     "loading": "Wczytywanie skrzynek…",
-    "noDefault": "{names} nie ma domyślnej skrzynki. Kupujący z tych połączeń dostaną e-mail tylko z reguły, która sama wybrała skrzynkę.",
+    "noDefault": {
+      "few": "{names} nie mają domyślnej skrzynki. Kupujący z tych połączeń dostaną e-mail tylko z reguły, która sama wybrała skrzynkę.",
+      "many": "{names} nie mają domyślnej skrzynki. Kupujący z tych połączeń dostaną e-mail tylko z reguły, która sama wybrała skrzynkę.",
+      "one": "{names} nie ma domyślnej skrzynki. Kupujący z tego połączenia dostaną e-mail tylko z reguły, która sama wybrała skrzynkę.",
+      "other": "{names} nie mają domyślnej skrzynki. Kupujący z tych połączeń dostaną e-mail tylko z reguły, która sama wybrała skrzynkę."
+    },
     "title": "Skrzynki pocztowe"
   }
 }

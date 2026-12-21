@@ -50,6 +50,7 @@ import { readConnectionAddresses, readConnectionMailboxId, takesOrders, useMailb
 import {
   AutomationEmailChannels,
   EMAIL_FORMAT,
+  appendMergeField,
   channelsFor,
   countOutcomes,
   outcomeOf,
@@ -158,13 +159,14 @@ function EditorForm({
       editorRef.current.insertText(token);
       return;
     }
-    const current = form.getValues('body');
-    const next = /<\/p>$/.test(current) ? current.replace(/<\/p>$/, ` ${token}</p>`) : `${current}<p>${token}</p>`;
-    form.setValue('body', next, { shouldDirty: true, shouldValidate: true });
+    form.setValue('body', appendMergeField(form.getValues('body'), token), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   const onSave = form.handleSubmit((values) => {
-    const split = splitOff(values.senders, channelIds);
+    const split = splitOff(values.senders, channelIds, readChannelScope(rule.conditions) !== null);
     if (split.scope !== null && split.scope.length === 0) {
       showToast({ description: COPY.channels.noneOn, tone: 'error' });
       return;

@@ -44,13 +44,20 @@ export function scopeAsOff(
   return next;
 }
 
-/** The table's senders back to real senders and a channel list (`null` when none is off). */
+/**
+ * The table's senders back to real senders and a channel list. `null` (every
+ * channel, including ones added later) only when none is off AND the rule had
+ * no list: a fixed list stays a fixed list, even when it names every channel
+ * there is today (#4472).
+ */
 export function splitOff(
   senders: Readonly<Record<string, string>>,
   channelIds: readonly string[],
+  hadList = false,
 ): { senders: Record<string, string>; scope: string[] | null } {
   const clean: Record<string, string> = {};
   for (const [id, pick] of Object.entries(senders)) if (pick !== NO_MAILBOX) clean[id] = pick;
   const off = channelIds.filter((id) => senders[id] === NO_MAILBOX);
-  return { senders: clean, scope: off.length === 0 ? null : channelIds.filter((id) => !off.includes(id)) };
+  if (off.length === 0 && !hadList) return { senders: clean, scope: null };
+  return { senders: clean, scope: channelIds.filter((id) => !off.includes(id)) };
 }

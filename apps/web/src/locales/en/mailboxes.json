@@ -153,7 +153,10 @@
     "description": "The addresses OpenLinker sends email from, to your team and to buyers.",
     "loadError": "Could not load mailboxes.",
     "loading": "Loading mailboxes…",
-    "noDefault": "{names} has no default mailbox. Buyers from these connections only get email from a rule that picked a mailbox itself.",
+    "noDefault": {
+      "one": "{names} has no default mailbox. Buyers from this connection only get email from a rule that picked a mailbox itself.",
+      "other": "{names} have no default mailbox. Buyers from these connections only get email from a rule that picked a mailbox itself."
+    },
     "title": "Mailboxes"
   }
 }

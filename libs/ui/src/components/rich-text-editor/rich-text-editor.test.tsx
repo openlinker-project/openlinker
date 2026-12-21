@@ -299,6 +299,24 @@ describe('RichTextEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith('<p>Order {order.reference}</p>');
   });
 
+  it('should insert at the caret in HTML source mode too', async () => {
+    const ref = createRef<RichTextEditorHandle>();
+    render(<RichTextEditor format={format()} value="<p>Order</p>" onChange={vi.fn()} editorRef={ref} aria-label="Message" />);
+    await screen.findByRole('textbox', { name: 'Message' });
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /HTML source/ });
+    fireEvent.change(source, { target: { value: '<p>Order is here</p>' } });
+    fireEvent.focus(source);
+    source.setSelectionRange(8, 8);
+
+    await act(async () => {
+      ref.current?.insertText('{x} ');
+      await Promise.resolve();
+    });
+
+    expect(source.value).toBe('<p>Order{x}  is here</p>');
+  });
+
   it('should insert nothing while disabled', async () => {
     const onChange = vi.fn();
     const ref = createRef<RichTextEditorHandle>();

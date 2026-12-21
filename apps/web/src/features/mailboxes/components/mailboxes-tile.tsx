@@ -10,13 +10,14 @@
 import type { ReactElement } from 'react';
 import { SettingsIndexRow } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { useMessages, usePlural } from '../../../shared/i18n';
 import { useConnectionsQuery } from '../../connections';
 import { useMailboxesQuery } from '../hooks/use-mailboxes-query';
 import { connectionsMissingMailbox } from '../lib/connection-mailbox';
 
 function MailboxesLive(): ReactElement {
   const copy = useMessages('mailboxes').tile;
+  const plural = usePlural();
   const query = useMailboxesQuery();
   const connectionsQuery = useConnectionsQuery();
   const mailboxes = query.data?.mailboxes;
@@ -35,7 +36,7 @@ function MailboxesLive(): ReactElement {
       value={mailboxes ? String(mailboxes.length) : undefined}
       notice={
         missing.length > 0
-          ? interpolate(copy.noDefault, { names: missing.map((c) => c.name).join(', ') })
+          ? plural(missing.length, copy.noDefault, { names: missing.map((c) => c.name).join(', ') })
           : undefined
       }
       tone={missing.length > 0 ? 'warning' : undefined}

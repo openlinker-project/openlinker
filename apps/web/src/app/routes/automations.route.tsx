@@ -28,7 +28,7 @@ const automationActivityCrumb: RouteCrumbHandle = {
 };
 
 const buyerEmailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'buyerEmail' },
+  crumb: { group: 'administration', page: 'buyerEmail' },
 };
 
 const automationTriggerCrumb: RouteCrumbHandle = {

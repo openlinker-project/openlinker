@@ -296,6 +296,8 @@ export function RichTextEditor({
   const baselineAccepted = useRef(false);
   /** Whether the operator has put a caret in the editor; before that, an insert goes at the end. */
   const everFocused = useRef(false);
+  const sourceArea = useRef<HTMLTextAreaElement>(null);
+  const sourceFocused = useRef(false);
   // A call site whose override field is optional can hand us `undefined` at
   // runtime even where the prop type says `string`. Normalising here keeps the
   // byte counter and the sync effect from throwing on it.
@@ -383,7 +385,20 @@ export function RichTextEditor({
     () => ({
       insertText: (text: string) => {
         if (sourceMode) {
-          setSourceDraft((draft) => draft + text);
+          if (disabled) return;
+          const area = sourceArea.current;
+          if (area === null || !sourceFocused.current) {
+            setSourceDraft((draft) => draft + text);
+            return;
+          }
+          const { selectionStart, selectionEnd, value: draft } = area;
+          setSourceDraft(draft.slice(0, selectionStart) + text + draft.slice(selectionEnd));
+          const caret = selectionStart + text.length;
+          // The new value lands on the next render; put the caret after the text then.
+          requestAnimationFrame(() => {
+            area.focus();
+            area.setSelectionRange(caret, caret);
+          });
           return;
         }
         if (editor === null || disabled) return;
@@ -425,6 +440,7 @@ export function RichTextEditor({
 
   const enterSourceMode = useCallback(() => {
     setSourceDraft(editor?.getHTML() ?? safeValue);
+    sourceFocused.current = false;
     setSourceMode(true);
   }, [editor, value]);
 
@@ -517,6 +533,10 @@ export function RichTextEditor({
 
       {sourceMode ? (
         <textarea
+          ref={sourceArea}
+          onFocus={() => {
+            sourceFocused.current = true;
+          }}
           className="rich-text__source"
           spellCheck={false}
           aria-label={

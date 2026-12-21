@@ -20,5 +20,7 @@ describe('channel scope (#4472)', () => {
     expect(table).toEqual({ a: 'mb-1', b: 'none' });
     expect(splitOff(table, ['a', 'b'])).toEqual({ senders: { a: 'mb-1' }, scope: ['a'] });
     expect(splitOff({ a: 'mb-1' }, ['a', 'b'])).toEqual({ senders: { a: 'mb-1' }, scope: null });
+    // A fixed list that names every channel stays a list, so a channel added later is not swept in.
+    expect(splitOff({ a: 'mb-1' }, ['a', 'b'], true)).toEqual({ senders: { a: 'mb-1' }, scope: ['a', 'b'] });
   });
 });
