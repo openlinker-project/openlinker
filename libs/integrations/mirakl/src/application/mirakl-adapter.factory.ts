@@ -49,6 +49,7 @@ import {
 } from '../infrastructure/adapters/mirakl-order-source.adapter';
 import { MiraklRefundExecutor } from '../infrastructure/adapters/mirakl-refunds';
 import type { MiraklOfferWriteRepositoryPort } from '../domain/ports/mirakl-offer-write-repository.port';
+import type { MiraklRefundStorePort } from '../domain/ports/mirakl-refund-store.port';
 import { MiraklImportTracker } from '../infrastructure/imports/mirakl-import-tracker';
 import type {
   IMiraklAdapterFactory,
@@ -66,6 +67,8 @@ export interface MiraklAdapterFactoryDeps {
   readonly offerWrites?: () => MiraklOfferWriteRepositoryPort | undefined;
   /** Serialises stock writes per offer when Mirakl is the stock master (#4284). */
   readonly lock?: () => SyncLockPort | undefined;
+  /** Refund keys and sent line refunds, read and written by the refund halves. */
+  readonly refundStore?: () => MiraklRefundStorePort | undefined;
 }
 
 export class MiraklAdapterFactory implements IMiraklAdapterFactory {
@@ -165,6 +168,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
       invoiceTypeCode: this.profile.invoiceDocumentTypeCode,
       catalogMaster: (connection.enabledCapabilities ?? []).includes('ProductMaster'),
       cache: master.cache,
+      refundStore: this.deps.refundStore?.(),
     };
     // Only an explicit `true` sends refunds; anything else keeps recording them.
     if (config.refundsThroughMarketplace !== true) {
@@ -180,7 +184,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
         httpClient,
         this.profile.brand,
         this.profile.refundReasonCodes,
-        master.cache
+        settings.refundStore
       )
     );
   }

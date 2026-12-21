@@ -16,8 +16,9 @@
  *   a defect and not retried, because the same request fails the same way; the
  *   order is retried on the next poll only if it is still waiting.
  *
- * Authentication, rate-limit and network failures propagate, so the poll job
- * fails and retries rather than reporting a partial pass as done.
+ * Authentication, rate-limit and network failures propagate and end the pass.
+ * The order source catches all but authentication and reads the feed anyway;
+ * the orders still waiting are tried again on the next poll.
  *
  * Acceptance does not check stock (the MVP assumption of #4275); a stock-checked
  * or manual acceptance needs a core sub-capability and is a follow-up.

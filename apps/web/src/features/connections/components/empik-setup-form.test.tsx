@@ -72,10 +72,27 @@ describe('EmpikSetupForm', () => {
         platformType: 'empik',
         adapterKey: 'empik.mirakl.v1',
         credentials: { apiKey: 'key-123' },
-        config: { environment: 'staging', shopId: '6881' },
+        config: { environment: 'staging', orderAcceptance: 'off', shopId: '6881' },
       });
     });
     expect(await findToastTitle('Connection created')).toBeInTheDocument();
+  });
+
+  it('should create the connection with automatic acceptance when the seller turns it on', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Empik shop' });
+    const apiClient = createMockApiClient({ connections: { create } });
+    renderWithProviders(<EmpikSetupForm />, { apiClient });
+
+    fireEvent.click(screen.getByTestId('empik-order-acceptance-switch'));
+    await fillAndReachReview();
+    expect(screen.getByText('Automatic')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Empik Marketplace' }));
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ config: expect.objectContaining({ orderAcceptance: 'auto' }) }),
+      );
+    });
   });
 
   it('should show a passing connection test after the connection is created', async () => {

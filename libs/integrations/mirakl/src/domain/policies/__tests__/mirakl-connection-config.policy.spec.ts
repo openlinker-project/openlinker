@@ -64,14 +64,14 @@ describe('readMiraklShopId', () => {
 });
 
 describe('resolveMiraklOrderAcceptance', () => {
-  it('should return off only for an explicit off', () => {
-    expect(resolveMiraklOrderAcceptance('off')).toBe('off');
+  it('should return auto only for an explicit auto', () => {
+    expect(resolveMiraklOrderAcceptance('auto')).toBe('auto');
   });
 
-  it.each([undefined, null, 'auto', 'manual', 1])(
-    'should return auto when the value is %p',
+  it.each([undefined, null, 'off', 'manual', 1])(
+    'should return off when the value is %p',
     (value) => {
-      expect(resolveMiraklOrderAcceptance(value)).toBe('auto');
+      expect(resolveMiraklOrderAcceptance(value)).toBe('off');
     },
   );
 });

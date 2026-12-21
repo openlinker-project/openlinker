@@ -5,7 +5,8 @@
  * Empik runs on Mirakl and authenticates a shop with one static API key, sent
  * raw in the `Authorization` header by the backend plugin (#4274). The form
  * collects a connection name, the key, the environment (Production or
- * Staging) and an optional shop id.
+ * Staging), an optional shop id and whether new orders are accepted
+ * automatically (`config.orderAcceptance`, off by default).
  *
  * The payload persists the neutral `config.environment` choice; the backend
  * maps it to the operator's host, so no Empik URL is stored on the connection.
@@ -33,6 +34,7 @@ export const empikSetupSchema = z.object({
     .string()
     .trim()
     .refine((value) => value === '' || /^[1-9]\d{0,15}$/.test(value), msg('shopIdInvalid')),
+  acceptOrdersAutomatically: z.boolean(),
 });
 
 export type EmpikSetupFormValues = z.input<typeof empikSetupSchema>;
@@ -43,6 +45,7 @@ export const EMPIK_SETUP_DEFAULT_VALUES: EmpikSetupFormValues = {
   apiKey: '',
   environment: 'production',
   shopId: '',
+  acceptOrdersAutomatically: false,
 };
 
 export function toCreateConnectionInput(values: EmpikSetupFormSubmission): CreateConnectionInput {
@@ -53,6 +56,7 @@ export function toCreateConnectionInput(values: EmpikSetupFormSubmission): Creat
     credentials: { apiKey: values.apiKey },
     config: {
       environment: values.environment,
+      orderAcceptance: values.acceptOrdersAutomatically ? 'auto' : 'off',
       ...(values.shopId === '' ? {} : { shopId: values.shopId }),
     },
   };

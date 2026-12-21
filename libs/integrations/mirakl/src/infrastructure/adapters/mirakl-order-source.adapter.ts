@@ -5,9 +5,10 @@
  * no webhooks and no change journal, so the feed is a poll over closed
  * `last_updated_date` windows (`mirakl-order-feed.policy.ts`).
  *
- * **This read path writes.** Before reading a page, `listOrderFeed` accepts
- * every order waiting for acceptance (OR21) unless the connection sets
- * `orderAcceptance: 'off'`. It is done here deliberately:
+ * **This read path can write.** When the connection sets
+ * `orderAcceptance: 'auto'` (the seller's opt-in; the default is `off`),
+ * `listOrderFeed` accepts every order waiting for acceptance (OR21) before it
+ * reads a page. It is done here deliberately:
  *
  * - On Mirakl an order is not an order until the seller accepts each line, and
  *   it lapses after the operator's deadline (5 days on Empik). Every other
@@ -16,6 +17,11 @@
  *   accepting there is the one place that cannot be skipped.
  * - An accepted order changes `last_updated_date` and so comes back through the
  *   feed itself on this or the next poll; nothing else needs to remember it.
+ *
+ * A failed acceptance pass never stops the feed: a rate limit or a network
+ * fault is logged, the feed is read anyway, and the waiting orders are tried
+ * again on the next poll. Only an authentication failure propagates, because
+ * the read that follows would fail the same way.
  *
  * A stock-checked or manual acceptance needs a core sub-capability and a job
  * type of its own; that is a follow-up, not this adapter.
@@ -68,6 +74,7 @@ import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlin
 import type { CachePort } from '@openlinker/shared/cache';
 import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
+import { MiraklAuthenticationException } from '../../domain/exceptions/mirakl-authentication.exception';
 import { MiraklNetworkException } from '../../domain/exceptions/mirakl-network.exception';
 import {
   buildFeedEventKey,
@@ -78,6 +85,7 @@ import {
   INGESTIBLE_ORDER_STATES,
   type MiraklFeedWindow,
 } from '../../domain/policies/mirakl-order-feed.policy';
+import type { MiraklRefundStorePort } from '../../domain/ports/mirakl-refund-store.port';
 import type { MiraklOrderAcceptance } from '../../domain/types/mirakl-connection.types';
 import type { MiraklOrder, MiraklOrdersPage } from '../../domain/types/mirakl-order.types';
 import type { IMiraklHttpClient } from '../http/mirakl-http-client.interface';
@@ -113,11 +121,15 @@ export interface MiraklOrderSourceOptions {
    */
   readonly catalogMaster?: boolean;
   /**
-   * Host cache, read to skip refunds OpenLinker sent itself when observing
-   * refunds (see `mirakl-refunds.ts`), and to answer a return the returns feed
-   * just read without another RT11 call (see `mirakl-return-source.ts`).
+   * Host cache, read to answer a return the returns feed just read without
+   * another RT11 call (see `mirakl-return-source.ts`).
    */
   readonly cache?: CachePort;
+  /**
+   * Refund state in Postgres, read to skip refunds OpenLinker sent itself when
+   * observing refunds (see `mirakl-refunds.ts`).
+   */
+  readonly refundStore?: MiraklRefundStorePort;
   readonly now?: () => Date;
 }
 /**
@@ -178,13 +190,13 @@ export class MiraklOrderSourceAdapter
       settings.invoiceTypeCode ?? DEFAULT_INVOICE_TYPE_CODE
     );
     this.returns = new MiraklReturnSource(connectionId, httpClient, this.now, settings.cache);
-    this.refunds = new MiraklRefundReader(connectionId, httpClient, settings.cache);
+    this.refunds = new MiraklRefundReader(connectionId, httpClient, settings.refundStore);
     this.terminalRawStatuses = this.returns.terminalRawStatuses;
   }
 
   async listOrderFeed(input: OrderFeedInput): Promise<OrderFeedOutput> {
     if (this.acceptance === 'auto') {
-      await new MiraklOrderAcceptor(this.connectionId, this.httpClient).acceptWaitingOrders();
+      await this.acceptWaitingOrders();
     }
 
     const maxPages = Math.max(1, Math.ceil(input.limit / MIRAKL_MAX_PAGE_SIZE));
@@ -275,6 +287,21 @@ export class MiraklOrderSourceAdapter
 
   listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     return this.refunds.listRefunds(input);
+  }
+
+  private async acceptWaitingOrders(): Promise<void> {
+    try {
+      await new MiraklOrderAcceptor(this.connectionId, this.httpClient).acceptWaitingOrders();
+    } catch (error) {
+      if (error instanceof MiraklAuthenticationException) {
+        throw error;
+      }
+      this.logger.warn(
+        `Order acceptance failed on connection ${this.connectionId}; reading the feed anyway, ` +
+          `waiting orders are tried again on the next poll: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 
   private readWindow(

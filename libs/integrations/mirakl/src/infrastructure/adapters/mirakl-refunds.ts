@@ -20,13 +20,14 @@
  * by OR28 when the order carries them) are refunded in proportion to the part
  * refunded.
  *
- * Mirakl takes no idempotency key and keeps no note, so the guard is the host
- * cache: before the call the key is marked as being sent, after it the result
- * is stored. A retry finds the stored result and answers from it; a retry that
- * finds the "being sent" mark throws, because the earlier call may have moved
- * the money (core then blocks further attempts). Without a cache nothing is
- * sent. A refusal Mirakl answers with 4xx, a 429 that outlived the client's
- * retries and a rejected key wrote nothing, so the mark is dropped and the
+ * Mirakl takes no idempotency key and keeps no note, so the guard is a row in
+ * `mirakl_refund_attempts` (Postgres, never the host cache: a flushed cache
+ * must not let a refund be sent twice). Before the call the key is claimed as
+ * being sent in one conditional insert, after it the result is stored. A retry
+ * finds the stored result and answers from it; a retry that finds the "being
+ * sent" row throws, because the earlier call may have moved the money (core
+ * then blocks further attempts). Without the store nothing is sent. A refusal Mirakl answers with 4xx, a 429 that outlived the client's
+ * retries and a rejected key wrote nothing, so the row is released and the
  * answer is `denied`, the one outcome core lets retry. OR28 is sent as a
  * non-idempotent request, so the client never re-sends it after a 5xx or a
  * timeout; those stay in doubt. A failed order read before the call sent
@@ -42,19 +43,16 @@
  * hand it to core as a NEW refund made outside OpenLinker: counted twice, and
  * relayed a second time to the order's copies in other channels. Core keys an
  * observation by the line refund id, which is not the id the executor records,
- * so the reader has to leave these out itself. The executor marks the line
+ * so the reader has to leave these out itself. The executor records the line
  * refund ids it created (the ids in the OR28 answer, plus the ids that appear
- * on the order between its read before the call and a read after it) in the
- * host cache for {@link SENT_MARK_TTL_SECONDS}; the reader skips a marked id.
- * The executor refuses to send without a cache, so every refund it sent is
- * marked. A mark lost to a flushed cache would let that one refund be observed
- * again; the warning the executor logs when it cannot read the order back says
- * so for the case it can see.
+ * on the order between its read before the call and a read after it) in
+ * `mirakl_sent_line_refunds`; the reader skips a recorded id. The executor
+ * refuses to send without the store, so every refund it sent is recorded,
+ * except when the write itself fails; the executor logs that case.
  *
- * Concurrency: the check of the idempotency key and the "sending" mark are not
- * one atomic step. Two calls with one key at the same moment are kept apart by
- * core's per-order refund lock (`order:refund:{id}`), which every refund write
- * holds; this class relies on it rather than repeating it.
+ * Concurrency: the claim is one conditional insert on the key's primary key,
+ * so two calls with one key cannot both send. Core's per-order refund lock
+ * (`order:refund:{id}`) also keeps two refunds of one order apart.
  *
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
@@ -65,12 +63,16 @@ import type {
   RefundReason,
   SourceRefundObservation,
 } from '@openlinker/core/orders';
-import type { CachePort } from '@openlinker/shared/cache';
 import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../domain/exceptions/mirakl-api.exception';
 import { MiraklAuthenticationException } from '../../domain/exceptions/mirakl-authentication.exception';
 import { MiraklRateLimitException } from '../../domain/exceptions/mirakl-rate-limit.exception';
 import { MiraklRefundInDoubtException } from '../../domain/exceptions/mirakl-refund-in-doubt.exception';
+import type { MiraklRefundStorePort } from '../../domain/ports/mirakl-refund-store.port';
+import type {
+  MiraklRefundAttempt,
+  MiraklRefundAttemptClaim,
+} from '../../domain/types/mirakl-refund-store.types';
 import type {
   MiraklOrder,
   MiraklOrderLine,
@@ -83,10 +85,6 @@ import { describeMiraklFailure, readMiraklOrder } from './mirakl-order-reader';
 const REFUND_PATH = '/api/orders/refund';
 const REFUNDED_STATE = 'REFUNDED';
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
-/** How long a refund key is remembered: well past any retry of the same refund. */
-const KEY_TTL_SECONDS = 60 * 60 * 24 * 90;
-/** How long a sent line refund is remembered: well past any payout delay. */
-const SENT_MARK_TTL_SECONDS = 60 * 60 * 24 * 180;
 
 interface MiraklRefundRequestLine {
   order_line_id: string;
@@ -104,10 +102,6 @@ interface MiraklRefundResponse {
     readonly order_refund_id?: string;
   }>;
 }
-
-type StoredRefund =
-  | { readonly state: 'sending' }
-  | { readonly state: 'sent'; readonly providerRefundId: string | null };
 
 function toCents(amount: number | string | undefined): number {
   const value = typeof amount === 'string' ? Number(amount) : amount ?? 0;
@@ -167,11 +161,6 @@ function proportionalTaxes(
   }));
 }
 
-/** Cache key marking a line refund OpenLinker sent itself. */
-function sentMarkKey(connectionId: string, lineRefundId: string): string {
-  return `mirakl:refund-sent:${connectionId}:${lineRefundId}`;
-}
-
 /** The ids of every refund already on the order's lines. */
 function lineRefundIds(order: MiraklOrder): Set<string> {
   const ids = new Set<string>();
@@ -191,7 +180,7 @@ export class MiraklRefundReader {
   constructor(
     private readonly connectionId: string,
     private readonly httpClient: IMiraklHttpClient,
-    private readonly cache: CachePort | undefined
+    private readonly store: MiraklRefundStorePort | undefined
   ) {}
 
   /**
@@ -207,13 +196,17 @@ export class MiraklRefundReader {
     if (!order) {
       return [];
     }
+    const sentByOpenLinker = await this.sentByOpenLinker(order);
     const observations: SourceRefundObservation[] = [];
     for (const line of order.order_lines ?? []) {
       for (const refund of line.refunds ?? []) {
         if (!refund.id || refundStateOf(refund) !== REFUNDED_STATE) {
           continue;
         }
-        if (await this.sentByOpenLinker(refund.id)) {
+        if (sentByOpenLinker.has(refund.id)) {
+          this.logger.debug(
+            `Skipping refund ${refund.id}: OpenLinker sent it (connection: ${this.connectionId})`
+          );
           continue;
         }
         if (order.order_tax_mode === 'TAX_EXCLUDED') {
@@ -235,18 +228,11 @@ export class MiraklRefundReader {
     return observations;
   }
 
-  private async sentByOpenLinker(lineRefundId: string): Promise<boolean> {
-    if (!this.cache) {
-      return false;
+  private async sentByOpenLinker(order: MiraklOrder): Promise<ReadonlySet<string>> {
+    if (!this.store) {
+      return new Set();
     }
-    const marked = await this.cache.get<true>(sentMarkKey(this.connectionId, lineRefundId));
-    if (marked === true) {
-      this.logger.debug(
-        `Skipping refund ${lineRefundId}: OpenLinker sent it (connection: ${this.connectionId})`
-      );
-      return true;
-    }
-    return false;
+    return this.store.findSentLineRefunds(this.connectionId, [...lineRefundIds(order)]);
   }
 }
 
@@ -258,7 +244,7 @@ export class MiraklRefundExecutor {
     private readonly httpClient: IMiraklHttpClient,
     private readonly brand: string,
     private readonly reasonCodes: Readonly<Record<RefundReason, string>>,
-    private readonly cache: CachePort | undefined
+    private readonly store: MiraklRefundStorePort | undefined
   ) {}
 
   async executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
@@ -273,37 +259,27 @@ export class MiraklRefundExecutor {
         `The amount ${command.amount} is not a positive amount with at most two decimals.`
       );
     }
-    if (!this.cache) {
+    const store = this.store;
+    if (!store) {
       return denied(
-        `${this.brand} takes no idempotency key and this host has no cache to remember one; refund in the ${this.brand} panel.`
+        `${this.brand} takes no idempotency key and this host has no store to remember one; refund in the ${this.brand} panel.`
       );
     }
 
-    const cacheKey = this.cacheKey(command.idempotencyKey);
-    let stored: StoredRefund | null;
+    const keyHash = hashKey(command.idempotencyKey);
+    let stored: MiraklRefundAttempt | null;
     try {
-      stored = await this.cache.get<StoredRefund>(cacheKey);
+      stored = await store.findAttempt(this.connectionId, keyHash);
     } catch (error) {
-      // Nothing was sent yet: a cache fault here is a pre-send blip, not a
+      // Nothing was sent yet: a read fault here is a pre-send blip, not a
       // refusal, and must not become a permanent in-doubt block.
       return denied(
-        `Could not read the idempotency key from the cache, so nothing was sent to ${this.brand}: ` +
+        `Could not read the idempotency key, so nothing was sent to ${this.brand}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
     }
-    if (stored?.state === 'sent') {
-      this.logger.warn(
-        `Refund ${cacheKey} was already sent to ${this.brand} order ${command.externalOrderId}; ` +
-          `answering from it (connection: ${this.connectionId})`
-      );
-      return this.accepted(stored.providerRefundId);
-    }
-    if (stored?.state === 'sending') {
-      throw new MiraklRefundInDoubtException(
-        command.externalOrderId,
-        this.connectionId,
-        'an earlier attempt with the same key did not finish; check the order before refunding again'
-      );
+    if (stored) {
+      return this.answerFromStored(stored, keyHash, command.externalOrderId);
     }
 
     let order: MiraklOrder | null;
@@ -342,15 +318,20 @@ export class MiraklRefundExecutor {
       );
     }
 
+    let claim: MiraklRefundAttemptClaim;
     try {
-      await this.cache.set<StoredRefund>(cacheKey, { state: 'sending' }, KEY_TTL_SECONDS);
+      claim = await store.claimAttempt(this.connectionId, keyHash);
     } catch (error) {
-      // Still nothing sent: without this mark a crash mid-call could not be
+      // Still nothing sent: without this row a crash mid-call could not be
       // told apart from a fresh attempt, so refuse rather than risk it.
       return denied(
         `Could not mark the refund as being sent, so nothing was sent to ${this.brand}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
+    }
+    if (claim.state !== 'claimed') {
+      // Another call took the key between the read above and this claim.
+      return this.answerFromStored(claim, keyHash, command.externalOrderId);
     }
     let response: MiraklRefundResponse;
     try {
@@ -365,15 +346,7 @@ export class MiraklRefundExecutor {
         error instanceof MiraklAuthenticationException
       ) {
         // Mirakl turned the request away before processing it: nothing was written.
-        try {
-          await this.cache.delete(cacheKey);
-        } catch (deleteError) {
-          this.logger.warn(
-            `Could not release idempotency key ${cacheKey} after ${this.brand} refused the ` +
-              `refund before processing it (connection: ${this.connectionId}): ` +
-              `${deleteError instanceof Error ? deleteError.message : String(deleteError)}`
-          );
-        }
+        await this.release(keyHash, 'before processing it');
         return denied(
           `${this.brand} did not take the refund (${error.message}); nothing was sent, try again later.`
         );
@@ -386,15 +359,7 @@ export class MiraklRefundExecutor {
         error.statusCode !== 429
       ) {
         // A 4xx validation answer wrote nothing: the key is free again.
-        try {
-          await this.cache.delete(cacheKey);
-        } catch (deleteError) {
-          this.logger.warn(
-            `Could not release idempotency key ${cacheKey} after ${this.brand} refused the ` +
-              `refund (connection: ${this.connectionId}): ` +
-              `${deleteError instanceof Error ? deleteError.message : String(deleteError)}`
-          );
-        }
+        await this.release(keyHash, 'with a validation error');
         return denied(
           `${this.brand} refused the refund: ${describeMiraklFailure(error.statusCode, error.miraklCode)}`
         );
@@ -406,24 +371,52 @@ export class MiraklRefundExecutor {
       response?.refunds?.find((refund) => refund.order_refund_id)?.order_refund_id ??
       response?.refunds?.find((refund) => refund.refund_id)?.refund_id ??
       null;
-    await this.markSentLineRefunds(command.externalOrderId, lineRefundIds(order), response);
+    await this.markSentLineRefunds(store, command.externalOrderId, lineRefundIds(order), response);
     try {
-      await this.cache.set<StoredRefund>(
-        cacheKey,
-        { state: 'sent', providerRefundId },
-        KEY_TTL_SECONDS
-      );
+      await store.markAttemptSent(this.connectionId, keyHash, providerRefundId);
     } catch (error) {
       // The refund already succeeded on Mirakl: report it accepted even
-      // though a retry under this key will not find the stored result.
+      // though a retry under this key finds the row still marked as sending.
       this.logger.warn(
-        `Could not cache the sent result for refund ${cacheKey} on ${this.brand} order ` +
-          `${command.externalOrderId}; a retry under the same key will not find it and may be ` +
-          `answered as in-doubt (connection: ${this.connectionId}): ` +
+        `Could not store the sent result for refund key ${keyHash} on ${this.brand} order ` +
+          `${command.externalOrderId}; a retry under the same key will be answered as in-doubt ` +
+          `(connection: ${this.connectionId}): ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
     }
     return this.accepted(providerRefundId);
+  }
+
+  private answerFromStored(
+    stored: MiraklRefundAttempt,
+    keyHash: string,
+    externalOrderId: string
+  ): RefundExecutionResult {
+    if (stored.state === 'sent') {
+      this.logger.warn(
+        `Refund key ${keyHash} was already sent to ${this.brand} order ${externalOrderId}; ` +
+          `answering from it (connection: ${this.connectionId})`
+      );
+      return this.accepted(stored.providerRefundId);
+    }
+    throw new MiraklRefundInDoubtException(
+      externalOrderId,
+      this.connectionId,
+      'an earlier attempt with the same key did not finish; check the order before refunding again'
+    );
+  }
+
+  /** Frees a key Mirakl refused before writing anything. Never throws. */
+  private async release(keyHash: string, when: string): Promise<void> {
+    try {
+      await this.store?.releaseAttempt(this.connectionId, keyHash);
+    } catch (error) {
+      this.logger.warn(
+        `Could not release refund key ${keyHash} after ${this.brand} refused the refund ${when} ` +
+          `(connection: ${this.connectionId}): ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 
   private plan(
@@ -490,6 +483,7 @@ export class MiraklRefundExecutor {
    * record an executed refund as unknown.
    */
   private async markSentLineRefunds(
+    store: MiraklRefundStorePort,
     externalOrderId: string,
     before: ReadonlySet<string>,
     response: MiraklRefundResponse | undefined
@@ -521,20 +515,14 @@ export class MiraklRefundExecutor {
       );
       return;
     }
-    for (const id of created) {
-      try {
-        await this.cache?.set<true>(
-          sentMarkKey(this.connectionId, id),
-          true,
-          SENT_MARK_TTL_SECONDS
-        );
-      } catch (error) {
-        this.logger.warn(
-          `Could not mark refund ${id} as sent by OpenLinker; once paid out it may be ` +
-            `recorded a second time (connection: ${this.connectionId}): ` +
-            `${error instanceof Error ? error.message : String(error)}`
-        );
-      }
+    try {
+      await store.recordSentLineRefunds(this.connectionId, [...created]);
+    } catch (error) {
+      this.logger.warn(
+        `Could not record refunds ${[...created].join(', ')} as sent by OpenLinker; once paid ` +
+          `out they may be recorded a second time (connection: ${this.connectionId}): ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 
@@ -546,9 +534,9 @@ export class MiraklRefundExecutor {
       providerMessage: `Sent to ${this.brand}; the refund is paid out by ${this.brand}.`,
     };
   }
+}
 
-  private cacheKey(idempotencyKey: string): string {
-    const hash = createHash('sha256').update(idempotencyKey).digest('hex');
-    return `mirakl:refund:${this.connectionId}:${hash}`;
-  }
+/** Core's idempotency key, hashed so the stored key has a fixed length. */
+function hashKey(idempotencyKey: string): string {
+  return createHash('sha256').update(idempotencyKey).digest('hex');
 }

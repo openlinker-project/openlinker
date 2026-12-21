@@ -1171,6 +1171,11 @@
         "label": "Connection name",
         "placeholder": "My {platform} shop"
       },
+      "orderAcceptance": {
+        "description": "OpenLinker accepts every new {platform} order without checking stock. Leave it off to accept orders in the {platform} seller panel.",
+        "label": "Order acceptance",
+        "switchLabel": "Accept new orders automatically"
+      },
       "shopId": {
         "description": "Only needed when one API key has access to several shops. Leave empty to use the key's own shop.",
         "label": "Shop ID (optional)"
@@ -1179,6 +1184,8 @@
     "latency": "({ms}ms)",
     "platformFallback": "the marketplace",
     "review": {
+      "acceptanceAutomatic": "Automatic",
+      "acceptanceManual": "In the {platform} seller panel",
       "defaultShop": "The key's own shop",
       "name": "Name"
     },

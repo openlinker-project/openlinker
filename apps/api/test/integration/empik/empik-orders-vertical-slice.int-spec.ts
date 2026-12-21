@@ -163,7 +163,7 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
   }
 
   it('E0: a connection created with the default "now" start seeds at the head, then ingests only an order accepted after it', async () => {
-    connectionId = await seedEmpikConnection(dataSource, {});
+    connectionId = await seedEmpikConnection(dataSource, { orderAcceptance: 'auto' });
     await seedOfferMapping();
     const cursors = harness.getApp().get<ISyncCursorsService>(SYNC_CURSORS_SERVICE_TOKEN);
     // What ConnectionService.create stores for every order-importing connection.
@@ -193,7 +193,7 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
   });
 
   it('E1: accepts a waiting order on the poll and ingests it with lines, VAT, delivery, payment and NIP', async () => {
-    connectionId = await seedEmpikConnection(dataSource, {});
+    connectionId = await seedEmpikConnection(dataSource, { orderAcceptance: 'auto' });
     await seedOfferMapping();
     empik.fake.putOrder(waitingOrder('E1-A'));
 
@@ -227,7 +227,7 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
   });
 
   it('E2: a replayed poll enqueues the same change under the same key and keeps one order', async () => {
-    connectionId = await seedEmpikConnection(dataSource, {});
+    connectionId = await seedEmpikConnection(dataSource, { orderAcceptance: 'auto' });
     await seedOfferMapping();
     empik.fake.putOrder(waitingOrder('E2-A'));
     const queue = harness.getApp().get<SyncJobQueuePort>(SYNC_JOB_QUEUE_TOKEN);
@@ -263,7 +263,7 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
   });
 
   it('E4: an ORDER_INVALID_STATE answer does not fail the poll', async () => {
-    connectionId = await seedEmpikConnection(dataSource, {});
+    connectionId = await seedEmpikConnection(dataSource, { orderAcceptance: 'auto' });
     empik.fake.putOrder(waitingOrder('E4-A'));
     empik.fake.failNextAccept(
       new MiraklApiException('invalid state', 400, 'ORDER_INVALID_STATE', 'Order is not waiting')
@@ -273,7 +273,7 @@ describe('Empik Orders Vertical Slice Integration (#4275)', () => {
   });
 
   it('E5: a cash-on-delivery order is ingested as cod with the amount to collect', async () => {
-    connectionId = await seedEmpikConnection(dataSource, {});
+    connectionId = await seedEmpikConnection(dataSource, { orderAcceptance: 'auto' });
     await seedOfferMapping();
     empik.fake.putOrder(
       waitingOrder('E5-A', { shipping_type_code: 'COURIER_POD', shipping_pudo_id: undefined })

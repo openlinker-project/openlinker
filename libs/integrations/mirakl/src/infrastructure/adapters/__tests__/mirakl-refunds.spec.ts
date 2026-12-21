@@ -4,7 +4,6 @@
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
 import type { ExecuteRefundCommand } from '@openlinker/core/orders';
-import { InMemoryCacheAdapter } from '@openlinker/shared/cache/testing';
 import { Logger } from '@openlinker/shared/logging';
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import { MiraklAuthenticationException } from '../../../domain/exceptions/mirakl-authentication.exception';
@@ -14,6 +13,7 @@ import type { MiraklOrder } from '../../../domain/types/mirakl-order.types';
 import { empikOperatorProfile } from '../../../operators/empik.profile';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import { MiraklRefundExecutor, MiraklRefundReader } from '../mirakl-refunds';
+import { InMemoryMiraklRefundStore } from './in-memory-mirakl-refund-store';
 
 const ORDER: MiraklOrder = {
   order_id: '1001-A',
@@ -63,14 +63,14 @@ function command(overrides: Partial<ExecuteRefundCommand> = {}): ExecuteRefundCo
 
 function executor(
   http: IMiraklHttpClient,
-  cache: InMemoryCacheAdapter | null = new InMemoryCacheAdapter()
+  store: InMemoryMiraklRefundStore | null = new InMemoryMiraklRefundStore()
 ): MiraklRefundExecutor {
   return new MiraklRefundExecutor(
     'conn-1',
     http,
     'Empik',
     empikOperatorProfile.refundReasonCodes,
-    cache ?? undefined
+    store ?? undefined
   );
 }
 
@@ -183,10 +183,10 @@ describe('MiraklRefundExecutor', () => {
 
   it('should answer a repeated key from the first refund without sending again', async () => {
     const http = fakeHttp();
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
 
-    await executor(http.client, cache).executeRefund(command());
-    const second = await executor(http.client, cache).executeRefund(command());
+    await executor(http.client, store).executeRefund(command());
+    const second = await executor(http.client, store).executeRefund(command());
 
     expect(http.put).toHaveBeenCalledTimes(1);
     expect(second).toMatchObject({ outcome: 'accepted', providerRefundId: 'OR-1' });
@@ -195,12 +195,12 @@ describe('MiraklRefundExecutor', () => {
   it('should treat a key whose first attempt did not finish as in doubt', async () => {
     const http = fakeHttp();
     http.put.mockRejectedValueOnce(new Error('socket hang up'));
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
 
-    await expect(executor(http.client, cache).executeRefund(command())).rejects.toThrow(
+    await expect(executor(http.client, store).executeRefund(command())).rejects.toThrow(
       'socket hang up'
     );
-    await expect(executor(http.client, cache).executeRefund(command())).rejects.toBeInstanceOf(
+    await expect(executor(http.client, store).executeRefund(command())).rejects.toBeInstanceOf(
       MiraklRefundInDoubtException
     );
     expect(http.put).toHaveBeenCalledTimes(1);
@@ -222,13 +222,24 @@ describe('MiraklRefundExecutor', () => {
   ])('should deny %s and free the key, because Mirakl wrote nothing', async (_name, error) => {
     const http = fakeHttp();
     http.put.mockRejectedValueOnce(error);
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
 
-    const first = await executor(http.client, cache).executeRefund(command());
-    const second = await executor(http.client, cache).executeRefund(command());
+    const first = await executor(http.client, store).executeRefund(command());
+    const second = await executor(http.client, store).executeRefund(command());
 
     expect(first.outcome).toBe('denied');
     expect(second.outcome).toBe('accepted');
+  });
+
+  it('should answer as in doubt when another call claimed the key after the read', async () => {
+    const http = fakeHttp();
+    const store = new InMemoryMiraklRefundStore();
+    jest.spyOn(store, 'claimAttempt').mockResolvedValueOnce({ state: 'sending' });
+
+    await expect(executor(http.client, store).executeRefund(command())).rejects.toBeInstanceOf(
+      MiraklRefundInDoubtException
+    );
+    expect(http.put).not.toHaveBeenCalled();
   });
 
   it('should deny a refund whose order cannot be read, sending nothing', async () => {
@@ -244,16 +255,16 @@ describe('MiraklRefundExecutor', () => {
   it('should deny a 4xx refusal and free the key for a corrected retry', async () => {
     const http = fakeHttp();
     http.put.mockRejectedValueOnce(new MiraklApiException('bad', 400, 'INVALID'));
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
 
-    const first = await executor(http.client, cache).executeRefund(command());
-    const second = await executor(http.client, cache).executeRefund(command());
+    const first = await executor(http.client, store).executeRefund(command());
+    const second = await executor(http.client, store).executeRefund(command());
 
     expect(first.outcome).toBe('denied');
     expect(second.outcome).toBe('accepted');
   });
 
-  it('should send nothing without a cache, an order or a matching currency', async () => {
+  it('should send nothing without a store, an order or a matching currency', async () => {
     const http = fakeHttp();
 
     expect((await executor(http.client, null).executeRefund(command())).outcome).toBe(
@@ -269,24 +280,24 @@ describe('MiraklRefundExecutor', () => {
     expect(http.put).not.toHaveBeenCalled();
   });
 
-  describe('cache faults', () => {
-    it('should deny rather than send when the pre-send cache read fails', async () => {
+  describe('store faults', () => {
+    it('should deny rather than send when the pre-send key read fails', async () => {
       const http = fakeHttp();
-      const cache = new InMemoryCacheAdapter();
-      jest.spyOn(cache, 'get').mockRejectedValue(new Error('redis down'));
+      const store = new InMemoryMiraklRefundStore();
+      jest.spyOn(store, 'findAttempt').mockRejectedValue(new Error('db down'));
 
-      const result = await executor(http.client, cache).executeRefund(command());
+      const result = await executor(http.client, store).executeRefund(command());
 
       expect(result.outcome).toBe('denied');
       expect(http.put).not.toHaveBeenCalled();
     });
 
-    it('should deny rather than send when the "sending" mark cannot be written', async () => {
+    it('should deny rather than send when the key cannot be claimed', async () => {
       const http = fakeHttp();
-      const cache = new InMemoryCacheAdapter();
-      jest.spyOn(cache, 'set').mockRejectedValueOnce(new Error('redis down'));
+      const store = new InMemoryMiraklRefundStore();
+      jest.spyOn(store, 'claimAttempt').mockRejectedValueOnce(new Error('db down'));
 
-      const result = await executor(http.client, cache).executeRefund(command());
+      const result = await executor(http.client, store).executeRefund(command());
 
       expect(result.outcome).toBe('denied');
       expect(http.put).not.toHaveBeenCalled();
@@ -300,10 +311,10 @@ describe('MiraklRefundExecutor', () => {
       async (_name, error) => {
         const http = fakeHttp();
         http.put.mockRejectedValueOnce(error);
-        const cache = new InMemoryCacheAdapter();
-        jest.spyOn(cache, 'delete').mockRejectedValueOnce(new Error('redis down'));
+        const store = new InMemoryMiraklRefundStore();
+        jest.spyOn(store, 'releaseAttempt').mockRejectedValueOnce(new Error('db down'));
 
-        const result = await executor(http.client, cache).executeRefund(command());
+        const result = await executor(http.client, store).executeRefund(command());
 
         expect(result.outcome).toBe('denied');
       }
@@ -312,26 +323,20 @@ describe('MiraklRefundExecutor', () => {
     it('should still deny a 4xx refusal when releasing the key fails', async () => {
       const http = fakeHttp();
       http.put.mockRejectedValueOnce(new MiraklApiException('bad', 400, 'INVALID'));
-      const cache = new InMemoryCacheAdapter();
-      jest.spyOn(cache, 'delete').mockRejectedValueOnce(new Error('redis down'));
+      const store = new InMemoryMiraklRefundStore();
+      jest.spyOn(store, 'releaseAttempt').mockRejectedValueOnce(new Error('db down'));
 
-      const result = await executor(http.client, cache).executeRefund(command());
+      const result = await executor(http.client, store).executeRefund(command());
 
       expect(result.outcome).toBe('denied');
     });
 
-    it('should still report the refund accepted when caching the sent result fails', async () => {
+    it('should still report the refund accepted when storing the sent result fails', async () => {
       const http = fakeHttp();
-      const cache = new InMemoryCacheAdapter();
-      let calls = 0;
-      jest.spyOn(cache, 'set').mockImplementation(() => {
-        calls++;
-        // First write is the pre-send "sending" mark; the post-send "sent"
-        // write (second) is the one that fails here.
-        return calls === 1 ? Promise.resolve() : Promise.reject(new Error('redis down'));
-      });
+      const store = new InMemoryMiraklRefundStore();
+      jest.spyOn(store, 'markAttemptSent').mockRejectedValueOnce(new Error('db down'));
 
-      const result = await executor(http.client, cache).executeRefund(command());
+      const result = await executor(http.client, store).executeRefund(command());
 
       expect(result.outcome).toBe('accepted');
       expect(result.providerRefundId).toBe('OR-1');
@@ -365,7 +370,7 @@ describe('MiraklRefundReader', () => {
     const refunds = await new MiraklRefundReader(
       'conn-1',
       http.client,
-      new InMemoryCacheAdapter()
+      new InMemoryMiraklRefundStore()
     ).listRefunds({
       externalOrderId: '1001-A',
     });
@@ -409,7 +414,7 @@ describe('MiraklRefundReader', () => {
     const refunds = await new MiraklRefundReader(
       'conn-1',
       http.client,
-      new InMemoryCacheAdapter()
+      new InMemoryMiraklRefundStore()
     ).listRefunds({ externalOrderId: '1001-A' });
 
     expect(refunds).toEqual([
@@ -440,7 +445,7 @@ describe('MiraklRefundReader', () => {
     const refunds = await new MiraklRefundReader(
       'conn-1',
       http.client,
-      new InMemoryCacheAdapter()
+      new InMemoryMiraklRefundStore()
     ).listRefunds({ externalOrderId: '1001-A' });
 
     expect(refunds).toEqual([
@@ -468,20 +473,20 @@ describe('a refund OpenLinker sent, once Empik pays it out', () => {
   }
 
   it('should not be observed again when the refund answer names its line refund', async () => {
-    const cache = new InMemoryCacheAdapter();
-    await executor(fakeHttp().client, cache).executeRefund(command());
+    const store = new InMemoryMiraklRefundStore();
+    await executor(fakeHttp().client, store).executeRefund(command());
 
     const refunds = await new MiraklRefundReader(
       'conn-1',
       fakeHttp(paidOut('R-1')).client,
-      cache
+      store
     ).listRefunds({ externalOrderId: '1001-A' });
 
     expect(refunds.map((refund) => refund.externalRefundId)).toEqual(['R-OUTSIDE']);
   });
 
   it('should not be observed again when only the order read back shows its line refund', async () => {
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
     const http = fakeHttp();
     http.put.mockResolvedValueOnce({ status: 200, data: {} });
     http.get
@@ -502,31 +507,31 @@ describe('a refund OpenLinker sent, once Empik pays it out', () => {
           ],
         },
       });
-    await executor(http.client, cache).executeRefund(command());
+    await executor(http.client, store).executeRefund(command());
 
     const refunds = await new MiraklRefundReader(
       'conn-1',
       fakeHttp(paidOut('R-NEW')).client,
-      cache
+      store
     ).listRefunds({ externalOrderId: '1001-A' });
 
     expect(refunds.map((refund) => refund.externalRefundId)).toEqual(['R-OUTSIDE']);
   });
 
   it('should still accept the refund when the order cannot be read back', async () => {
-    const cache = new InMemoryCacheAdapter();
+    const store = new InMemoryMiraklRefundStore();
     const http = fakeHttp();
     http.get
       .mockResolvedValueOnce({ status: 200, data: { orders: [ORDER] } })
       .mockRejectedValueOnce(new Error('timeout'));
 
-    const result = await executor(http.client, cache).executeRefund(command());
+    const result = await executor(http.client, store).executeRefund(command());
 
     expect(result.outcome).toBe('accepted');
     const refunds = await new MiraklRefundReader(
       'conn-1',
       fakeHttp(paidOut('R-1')).client,
-      cache
+      store
     ).listRefunds({ externalOrderId: '1001-A' });
     expect(refunds.map((refund) => refund.externalRefundId)).toEqual(['R-OUTSIDE']);
   });

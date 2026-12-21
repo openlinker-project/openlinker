@@ -3,14 +3,14 @@
  *
  * Two-step wizard for creating an Empik Marketplace connection:
  *   1. Credentials - connection name, the shop API key, the environment
- *      (Production or Staging, persisted as `config.environment`) and an
- *      optional shop id for a key that reaches several shops.
+ *      (Production or Staging, persisted as `config.environment`), an
+ *      optional shop id for a key that reaches several shops, and whether new
+ *      orders are accepted automatically (`config.orderAcceptance`, off by
+ *      default because acceptance does not check stock).
  *   2. Review & connect.
  *
  * Same shape as the Erli wizard without its sales-documents step, which is a
- * follow-up for Empik. Orders are accepted automatically (#4275); the
- * connection config `orderAcceptance` can turn that off and has no field here
- * yet. After a successful create the form offers "Test connection", which
+ * follow-up for Empik. After a successful create the form offers "Test connection", which
  * calls the generic `/connections/:id/test` endpoint (the backend probes
  * Mirakl A01).
  *
@@ -27,7 +27,7 @@ import { useNavigate } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { usePlatform } from '../../../shared/plugins';
-import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select, SetupStepper } from '@openlinker/ui';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select, SetupStepper, Switch } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import type { ConnectionTestResult } from '../api/connections.types';
@@ -231,6 +231,19 @@ export function EmpikSetupForm(): ReactElement {
                 invalid={Boolean(form.formState.errors.shopId)}
               />
             </FormField>
+
+            <FormField
+              label={copy.fields.orderAcceptance.label}
+              name="acceptOrdersAutomatically"
+              description={interpolate(copy.fields.orderAcceptance.description, { platform })}
+            >
+              <Switch
+                checked={values.acceptOrdersAutomatically}
+                onCheckedChange={(next) => form.setValue('acceptOrdersAutomatically', next, { shouldDirty: true })}
+                label={copy.fields.orderAcceptance.switchLabel}
+                data-testid="empik-order-acceptance-switch"
+              />
+            </FormField>
           </>
         ) : null}
 
@@ -244,6 +257,12 @@ export function EmpikSetupForm(): ReactElement {
             <dd>{copy.environments[values.environment]}</dd>
             <dt>{copy.fields.shopId.label}</dt>
             <dd className="mono-text">{values.shopId?.trim() ? values.shopId : copy.review.defaultShop}</dd>
+            <dt>{copy.fields.orderAcceptance.label}</dt>
+            <dd>
+              {values.acceptOrdersAutomatically
+                ? copy.review.acceptanceAutomatic
+                : interpolate(copy.review.acceptanceManual, { platform })}
+            </dd>
           </dl>
         ) : null}
 

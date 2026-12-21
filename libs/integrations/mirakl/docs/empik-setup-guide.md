@@ -161,8 +161,9 @@ that is both the stock source and a stock write-back target, so you choose.
 Nothing to change after creating the connection. Your shop stays the source of
 truth, and OpenLinker:
 
-- **accepts new orders** automatically (Mirakl `OR21`, every line) and reads
-  them every 5 minutes;
+- **reads orders** every 5 minutes and, if you switched on **Accept new orders
+  automatically** in the setup wizard, accepts them first (Mirakl `OR21`,
+  every line, without a stock check);
 - **sends stock and price** changes in one file per kind every 5 minutes
   (`STO01`, `PRI01`); Mirakl asks sellers not to import more often;
 - **links offers** you already have on Empik to your products by SKU and EAN
@@ -225,7 +226,7 @@ connection -> raw JSON):
 {
   "environment": "production",
   "shopId": 2001,
-  "orderAcceptance": "auto",
+  "orderAcceptance": "off",
   "carrierCodes": { "dpd-polska": "dpd" },
   "offerDefaults": { "leadTimeToShip": 2, "logisticClass": "1" }
 }
@@ -235,7 +236,7 @@ connection -> raw JSON):
 |---|---|
 | `environment` | `production` (default) or `staging` |
 | `shopId` | Only for a key that reaches several shops |
-| `orderAcceptance` | `auto` (default) accepts every waiting order; `off` leaves acceptance to you in the Empik panel. Acceptance does not check stock. |
+| `orderAcceptance` | `off` (default) leaves acceptance to you in the Empik panel; `auto` accepts every waiting order. Acceptance does not check stock. |
 | `carrierCodes` | Carrier code Empik expects (`OR23`), keyed by the shipping connection's platform type. Overrides the built-in table (InPost to a parcel locker goes as `paczkomatyinpost`, other InPost as `inpostpaczkakurierska`). A carrier with no code is sent by name. |
 | `offerDefaults` | Lead time (days) and logistic class every new offer needs; the offer wizard can override them per batch. |
 
@@ -331,7 +332,8 @@ without spending a job attempt.
 
 Check that the `empik-orders-poll` task is not switched off and that the
 connection has `OrderSource`. Orders still waiting for acceptance are not read
-until they are accepted; with `orderAcceptance: "off"` accept them in the panel.
+until they are accepted; with `orderAcceptance: "off"` (the default) accept them
+in the panel.
 The first run reads the last 7 days.
 
 ### Creating the connection is refused with a capability conflict

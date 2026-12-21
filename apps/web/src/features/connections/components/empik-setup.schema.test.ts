@@ -4,7 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { empikSetupSchema, toCreateConnectionInput } from './empik-setup.schema';
 
-const base = { name: 'Empik', apiKey: 'key', environment: 'staging' as const, shopId: '' };
+const base = {
+  name: 'Empik',
+  apiKey: 'key',
+  environment: 'staging' as const,
+  shopId: '',
+  acceptOrdersAutomatically: false,
+};
 
 describe('empikSetupSchema', () => {
   it('should accept an empty shop id', () => {
@@ -21,19 +27,26 @@ describe('empikSetupSchema', () => {
 });
 
 describe('toCreateConnectionInput', () => {
-  it('should send the environment and omit an empty shop id', () => {
+  it('should send the environment, acceptance off and omit an empty shop id', () => {
     expect(toCreateConnectionInput(base)).toEqual({
       name: 'Empik',
       platformType: 'empik',
       adapterKey: 'empik.mirakl.v1',
       credentials: { apiKey: 'key' },
-      config: { environment: 'staging' },
+      config: { environment: 'staging', orderAcceptance: 'off' },
     });
+  });
+
+  it('should send automatic acceptance when the seller turned it on', () => {
+    expect(
+      toCreateConnectionInput({ ...base, acceptOrdersAutomatically: true }).config
+    ).toMatchObject({ orderAcceptance: 'auto' });
   });
 
   it('should send the shop id when one is given', () => {
     expect(toCreateConnectionInput({ ...base, shopId: '6881' }).config).toEqual({
       environment: 'staging',
+      orderAcceptance: 'off',
       shopId: '6881',
     });
   });

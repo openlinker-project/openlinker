@@ -27,9 +27,12 @@ runs every 5 minutes (`OL_EMPIK_ORDERS_POLL_SCHEDULER_ENABLED=false` turns it
 off) and:
 
 1. Accepts every order waiting for acceptance (OR21, every line accepted),
-   unless the connection sets `orderAcceptance: 'off'`. Acceptance does not check
-   stock. `ORDER_INVALID_STATE` counts as already handled; other refusals are
-   logged and not retried.
+   only when the connection sets `orderAcceptance: 'auto'` (the setup wizard
+   asks; the default is `off`). Acceptance does not check stock.
+   `ORDER_INVALID_STATE` counts as already handled; other refusals are logged
+   and not retried. A rate limit or network fault ends the acceptance pass but
+   not the poll: the feed is still read, and waiting orders are tried again on
+   the next poll. Only an authentication failure fails the poll.
 2. Reads orders changed in a closed `last_updated_date` window (OR11), with a
    2-minute overlap and a 7-day lookback on the first run. Orders still in
    `STAGING` or `WAITING_ACCEPTANCE` are not read. A window that does not fit is
@@ -219,15 +222,17 @@ fixture is to be checked against the first real one.
   then shipping, with line taxes in proportion. More than is left is refused
   before sending. The reason maps to the operator's refund codes (Empik: RE02
   `REFUND`, in the operator profile).
-- Mirakl takes no idempotency key, so the key is kept in the host cache: a
-  retry answers from the first refund, and a retry of an attempt that did not
-  finish throws (outcome unknown) instead of refunding again. No cache, no
-  refund. A sent refund is `accepted`: the operator pays it out later.
+- Mirakl takes no idempotency key, so the key (hashed) is kept in Postgres,
+  `mirakl_refund_attempts`, claimed by one conditional insert just before
+  OR28: a retry answers from the first refund, and a retry of an attempt that
+  did not finish throws (outcome unknown) instead of refunding again. A
+  flushed cache cannot make a refund go out twice. A sent refund is
+  `accepted`: the operator pays it out later.
 - A refund OpenLinker sent is not reported by the reader once paid out, or
   core would record it a second time as made outside OpenLinker and relay it
   to the order's other channels again. The sender marks the line refunds it
   created (ids in the OR28 answer, plus ids new on the order when it is read
-  back) in the host cache for 180 days, and the reader skips marked ids.
+  back) in `mirakl_sent_line_refunds`, and the reader skips them.
 
 Not checked live: staging has no orders to refund.
 

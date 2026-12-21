@@ -1207,6 +1207,11 @@
         "label": "Nazwa połączenia",
         "placeholder": "Mój sklep {platform}"
       },
+      "orderAcceptance": {
+        "description": "OpenLinker przyjmuje każde nowe zamówienie z {platform} bez sprawdzania stanu. Zostaw wyłączone, aby przyjmować zamówienia w panelu sprzedawcy {platform}.",
+        "label": "Akceptacja zamówień",
+        "switchLabel": "Akceptuj nowe zamówienia automatycznie"
+      },
       "shopId": {
         "description": "Potrzebne tylko wtedy, gdy jeden klucz API ma dostęp do kilku sklepów. Zostaw puste, aby używać sklepu przypisanego do klucza.",
         "label": "ID sklepu (opcjonalnie)"
@@ -1215,6 +1220,8 @@
     "latency": "({ms} ms)",
     "platformFallback": "marketplace",
     "review": {
+      "acceptanceAutomatic": "Automatyczna",
+      "acceptanceManual": "W panelu sprzedawcy {platform}",
       "defaultShop": "Sklep przypisany do klucza",
       "name": "Nazwa"
     },

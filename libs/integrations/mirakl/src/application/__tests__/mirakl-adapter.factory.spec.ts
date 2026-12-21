@@ -138,10 +138,10 @@ describe('MiraklAdapterFactory', () => {
       return fetchMock.mock.calls.map((call) => (call as unknown[])[0] as string);
     }
 
-    it('should build an order source that accepts waiting orders by default', async () => {
+    it('should build an order source that accepts waiting orders when acceptance is auto', async () => {
       const fetchMock = ordersFetch();
       const { orderSource } = await factory.createAdapters(
-        connection({}),
+        connection({ orderAcceptance: 'auto' }),
         resolver({ apiKey: 'k' }),
         fetchMock as unknown as typeof fetch,
         MASTER
@@ -152,22 +152,25 @@ describe('MiraklAdapterFactory', () => {
       expect(requestedUrls(fetchMock)[0]).toContain('order_state_codes=WAITING_ACCEPTANCE');
     });
 
-    it('should build an order source that leaves waiting orders alone when acceptance is off', async () => {
-      const fetchMock = ordersFetch();
-      const { orderSource } = await factory.createAdapters(
-        connection({ orderAcceptance: 'off' }),
-        resolver({ apiKey: 'k' }),
-        fetchMock as unknown as typeof fetch,
-        MASTER
-      );
+    it.each([{}, { orderAcceptance: 'off' }])(
+      'should build an order source that leaves waiting orders alone for config %p',
+      async (config) => {
+        const fetchMock = ordersFetch();
+        const { orderSource } = await factory.createAdapters(
+          connection(config),
+          resolver({ apiKey: 'k' }),
+          fetchMock as unknown as typeof fetch,
+          MASTER
+        );
 
-      await orderSource.listOrderFeed({ fromCursor: null, limit: 100 });
+        await orderSource.listOrderFeed({ fromCursor: null, limit: 100 });
 
-      expect(requestedUrls(fetchMock).some((url) => url.includes('=WAITING_ACCEPTANCE&'))).toBe(
-        false
-      );
-      expect(requestedUrls(fetchMock)).toHaveLength(1);
-    });
+        expect(requestedUrls(fetchMock).some((url) => url.includes('=WAITING_ACCEPTANCE&'))).toBe(
+          false
+        );
+        expect(requestedUrls(fetchMock)).toHaveLength(1);
+      }
+    );
 
     it('should read refunds but send none unless the connection opted in', async () => {
       const { orderSource } = await factory.createAdapters(

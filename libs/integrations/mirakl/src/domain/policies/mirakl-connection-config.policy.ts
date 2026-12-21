@@ -64,12 +64,12 @@ export function isMiraklOrderAcceptance(value: unknown): value is MiraklOrderAcc
 }
 
 /**
- * Acceptance mode for a connection. Only an explicit `off` turns acceptance
- * off: the validator refuses any other value on save, and a row written around
- * it should keep the default rather than silently stop accepting.
+ * Acceptance mode for a connection. Only an explicit `auto` turns acceptance
+ * on: automatic acceptance takes every order without a stock check, so the
+ * seller opts in. Any other value, including a missing one, is `off`.
  */
 export function resolveMiraklOrderAcceptance(value: unknown): MiraklOrderAcceptance {
-  return value === 'off' ? 'off' : 'auto';
+  return value === 'auto' ? 'auto' : 'off';
 }
 
 /** Result of reading `offerDefaults` (connection) or the wizard's `platformParams`. */

@@ -11,6 +11,9 @@ import {
   isSourceOptionsReader,
 } from '@openlinker/core/orders';
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
+import { MiraklAuthenticationException } from '../../../domain/exceptions/mirakl-authentication.exception';
+import { MiraklNetworkException } from '../../../domain/exceptions/mirakl-network.exception';
+import { MiraklRateLimitException } from '../../../domain/exceptions/mirakl-rate-limit.exception';
 import {
   FEED_OVERLAP_MS,
   FEED_READ_LAG_MS,
@@ -110,6 +113,46 @@ describe('MiraklOrderSourceAdapter.listOrderFeed', () => {
           'WAITING_ACCEPTANCE'
       )
     ).toBe(false);
+  });
+
+  describe('a failed acceptance pass', () => {
+    const waiting = buildMiraklOrder({
+      order_id: '2003-A',
+      order_state: 'WAITING_ACCEPTANCE',
+      order_lines: [{ order_line_id: '2003-A-1', order_line_state: 'WAITING_ACCEPTANCE' }],
+    });
+    const accepted = buildMiraklOrder({
+      order_id: '2004-A',
+      last_updated_date: new Date(NOW.getTime() - 10 * 60_000).toISOString(),
+    });
+
+    it.each([
+      ['a rate limit', new MiraklRateLimitException('429', 22_000)],
+      ['a network fault', new MiraklNetworkException('socket hang up')],
+    ])('should still read the feed after %s', async (_label, error) => {
+      const { client, put, feedQueries } = setup(windowed([accepted]), [waiting]);
+      put.mockRejectedValueOnce(error);
+
+      const result = await new MiraklOrderSourceAdapter('conn-1', client, 'auto', {
+        now,
+      }).listOrderFeed({ fromCursor: null, limit: 200 });
+
+      expect(put).toHaveBeenCalledTimes(1);
+      expect(feedQueries.length).toBeGreaterThan(0);
+      expect(result.items.map((item) => item.externalOrderId)).toEqual(['2004-A']);
+    });
+
+    it('should fail the poll on an authentication failure', async () => {
+      const { client, put } = setup(() => page([]), [waiting]);
+      put.mockRejectedValueOnce(new MiraklAuthenticationException('unauthorized', 401));
+
+      await expect(
+        new MiraklOrderSourceAdapter('conn-1', client, 'auto', { now }).listOrderFeed({
+          fromCursor: null,
+          limit: 200,
+        })
+      ).rejects.toBeInstanceOf(MiraklAuthenticationException);
+    });
   });
 
   it('should read a closed window from the cursor and advance the cursor to its end', async () => {

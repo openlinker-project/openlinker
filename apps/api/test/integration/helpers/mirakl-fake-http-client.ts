@@ -210,7 +210,8 @@ export class MiraklFakeHttpClient implements IMiraklHttpClient {
     if (!this.orders.has(orderId)) {
       return Promise.reject(new MiraklApiException('not found', 404, 'ORDER_NOT_FOUND'));
     }
-    const described = JSON.parse(file.fields?.order_documents ?? '{}') as {
+    const field = file.fields?.order_documents;
+    const described = JSON.parse((typeof field === 'string' ? field : field?.value) ?? '{}') as {
       order_documents?: Array<{ file_name: string; type_code: string }>;
     };
     for (const entry of described.order_documents ?? []) {
