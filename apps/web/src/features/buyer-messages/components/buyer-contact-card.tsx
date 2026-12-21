@@ -130,7 +130,7 @@ function Bubble({ m, pending }: { m: BuyerMessage; pending?: boolean }): ReactEl
         </span>
       ))}
       <span className="bm-msg__meta">
-        {m.author === 'buyer' ? copy.buyer : pending ? copy.sending : copy.seller}
+        {m.author === 'buyer' ? copy.buyer : m.author === 'system' ? copy.system : pending ? copy.sending : copy.seller}
         {!pending && (
           <>
             {' · '}

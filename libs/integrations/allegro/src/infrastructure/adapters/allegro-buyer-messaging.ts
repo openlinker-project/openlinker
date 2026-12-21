@@ -294,7 +294,9 @@ export class AllegroBuyerMessaging {
   private issueMessage(m: AllegroIssueMessage): IncomingBuyerMessage {
     return {
       externalMessageId: m.id,
-      author: m.author?.role === 'BUYER' ? 'buyer' : 'seller',
+      // Allegro writes its own notes into the claim chat (deadlines, the problem
+      // summary); those are neither party (#4624 live run).
+      author: m.author?.role === 'BUYER' ? 'buyer' : m.author?.role === 'SELLER' ? 'seller' : 'system',
       text: m.text ?? '',
       createdAt: m.createdAt ?? '',
       attachments: (m.attachments ?? []).map((a) => ({

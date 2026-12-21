@@ -101,6 +101,7 @@
     "sendFailed": "The message was not sent. The text stayed in the field. Try again.",
     "sendVia": "Send through {channel}",
     "sending": "Sending…",
+    "system": "Channel notice",
     "title": "Contact with the buyer",
     "tooManyFiles": "File limit: {count}. Remove one to send.",
     "viewer": "You have view-only access. An operator or administrator can reply."

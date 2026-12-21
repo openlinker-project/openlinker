@@ -32,7 +32,8 @@ export const BUYER_MESSAGES_POLL_JOB_TYPE = 'marketplace.buyerMessages.poll';
 export const BuyerThreadKindValues = ['conversation', 'claim'] as const;
 export type BuyerThreadKind = (typeof BuyerThreadKindValues)[number];
 
-export const BuyerMessageAuthorValues = ['buyer', 'seller'] as const;
+/** `system` is the channel itself speaking (an Allegro claim's automatic notes, #4624), never the seller. */
+export const BuyerMessageAuthorValues = ['buyer', 'seller', 'system'] as const;
 export type BuyerMessageAuthor = (typeof BuyerMessageAuthorValues)[number];
 
 export interface BuyerMessageAttachment {
