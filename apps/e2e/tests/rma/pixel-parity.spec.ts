@@ -13,6 +13,7 @@
  *
  * @module tests/rma
  */
+import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../src/fixtures/test';
 import { RMA_COMPARE_REGION, RMA_MOCKUP_NOW, RMA_STATES } from '../../src/support/rma-v2-states';
 import { RmaV2MockupPage, RMA_MOCKUP_ROOT } from '../../src/pages/rma-v2-mockup.page';
@@ -64,12 +65,15 @@ for (const state of RMA_STATES) {
         expect(distinctColours(live), 'the live region is blank').toBeGreaterThan(8);
         const { ratio, image } = diffPng(live, reference);
         const name = `${state.id}--${viewport.name}--${theme}`;
-        await testInfo.attach(`${name} - live`, { body: live, contentType: 'image/png' });
-        await testInfo.attach(`${name} - mockup`, { body: reference, contentType: 'image/png' });
-        await testInfo.attach(`${name} - diff ${(ratio * 100).toFixed(2)}%`, {
-          body: image,
-          contentType: 'image/png',
-        });
+        // Written as files too, so a failing run can be inspected without the HTML report.
+        for (const [kind, body] of [['live', live], ['mockup', reference], ['diff', image]] as const) {
+          const path = testInfo.outputPath(`${name}-${kind}.png`);
+          writeFileSync(path, body);
+          await testInfo.attach(kind === 'diff' ? `${name} - diff ${(ratio * 100).toFixed(2)}%` : `${name} - ${kind}`, {
+            path,
+            contentType: 'image/png',
+          });
+        }
         expect(ratio, `differing pixels in ${name}`).toBeLessThanOrEqual(BUDGET);
       });
     }

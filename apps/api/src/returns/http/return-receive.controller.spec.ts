@@ -53,6 +53,7 @@ describe('ReturnReceiveController', () => {
     const order = {
       orderSnapshot: { billingAddress: { firstName: 'Kamil', lastName: 'Wrona' } },
       orderItems: [{ id: 'item-1', productId: 'prod-1', variantId: 'var-1', quantity: 10 }],
+      bundleLines: [],
     };
 
     const view = await build(record, order).getReceiveView('ol_return_1');
@@ -107,5 +108,30 @@ describe('ReturnReceiveController', () => {
     const queue = await build(record).getReceiveQueue();
 
     expect(queue).toEqual([expect.objectContaining({ returnId: 'ol_return_3', waybill: 'AD000123' })]);
+  });
+
+  it('should list a bundle line with its components so each is checked on its own', async () => {
+    const record = {
+      id: 'ol_return_4',
+      externalReturnId: 'R-4',
+      internalOrderId: 'ol_order_4',
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      rawPayload: null,
+      lines: [line({ name: 'Zestaw mydeł, 3 sztuki' })],
+    };
+    const order = {
+      orderSnapshot: {},
+      orderItems: [{ id: 'item-1', productId: 'prod-1', variantId: 'var-1', quantity: 1 }],
+      bundleLines: [
+        { lineId: 'item-1', components: [{ lineId: 'c', variantId: 'var-1', productId: 'prod-1', quantity: 1, perUnit: 1 }] },
+      ],
+    };
+
+    const view = await build(record, order).getReceiveView('ol_return_4');
+
+    expect(view.lines[0]?.components).toEqual([
+      { variantId: 'var-1', name: 'Kubek', sku: 'MUG', ean: '5907001230045', imageUrl: '/products/prod-1/images/0', perUnit: 1 },
+    ]);
   });
 });

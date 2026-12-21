@@ -86,7 +86,8 @@ export function ReceiveScan({
           <p className="rv-scan__next">
             <span className="rv-muted">{copy.closed.next}</span>
             <button type="button" className="rv-link" onClick={() => onPick(next.returnId)}>
-              <span className="rv-mono">#{next.displayNumber}</span> {parcelTitle(next, copy.switcher)}
+              <span className="rv-mono">#{next.displayNumber}</span>{' '}
+              {parcelTitle(next, copy.switcher)}
             </button>
           </p>
         )}

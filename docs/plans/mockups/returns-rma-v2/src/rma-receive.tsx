@@ -107,7 +107,7 @@ function ScanStart({ go, closed }: { go: Go; closed: keyof typeof SUMMARY | null
     )}
     <section className="rv-card rv-scan">
       <h2>Zeskanuj etykietę paczki</h2>
-      <p>Numer przesyłki albo kod zwrotu z Allegro.</p>
+      <p>Numer przesyłki, kod zwrotu albo EAN produktu.</p>
       <NewPin n={15} />
       <form className="rv-scan__row" onSubmit={(e) => { e.preventDefault(); go('receive-item'); }}>
         <Input aria-label="Kod z etykiety" placeholder="Zeskanuj albo wpisz" autoFocus />
@@ -315,7 +315,7 @@ function Inspect({ kind, ctx, units, go, startCount = {} }: { kind: 'return' | '
                 {firstOfBundle && <span className="rv-box__group">{u.bundle}</span>}
                 <button type="button" className="rv-box__row" aria-current={i === cur || undefined} data-indent={!!u.bundle || undefined} onClick={() => setCur(i)}>
                   <Thumb src={u.img} size={36} />
-                  <span className="rv-box__text"><b>{u.short}</b><small data-done={ready(u) || undefined}>{state}</small></span>
+                  <span className="rv-box__text"><b>{u.name}</b><small data-done={ready(u) || undefined}>{state}</small></span>
                   <span className="rv-box__n" data-over={(counts[u.id] ?? uq) > uq || undefined}><b>{ready(u) && !a.missing ? (counts[u.id] ?? uq) : 0}</b>/{uq}</span>
                 </button>
               </li>

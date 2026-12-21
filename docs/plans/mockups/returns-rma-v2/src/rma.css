@@ -262,7 +262,7 @@
 .rv-box__row[aria-current] { background: var(--bg-selected-warm); }
 .rv-box__row[data-indent] { padding-left: var(--space-4); }
 .rv-box__text { display: grid; gap: 1px; min-width: 0; }
-.rv-box__text b { font-size: 0.875rem; font-weight: 500; }
+.rv-box__text b { font-size: 0.875rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rv-box__text small { font-size: 0.8125rem; color: var(--text-secondary); }
 .rv-box__text small[data-done] { color: var(--text-primary); }
 .rv-box__n { font-size: 0.875rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

@@ -48,7 +48,9 @@ export function ReceiveSwitcher({
   const idx = current ? queue.findIndex((p) => p.returnId === current.returnId) : -1;
   const needle = q.toLocaleLowerCase();
   const list = queue.filter((p) =>
-    `${p.displayNumber} ${parcelTitle(p, copy.switcher)} ${p.buyerName ?? ''}`.toLocaleLowerCase().includes(needle)
+    `${p.displayNumber} ${parcelTitle(p, copy.switcher)} ${p.buyerName ?? ''}`
+      .toLocaleLowerCase()
+      .includes(needle)
   );
   const pick = (p: ReturnReceiveView): void => {
     setOpen(false);
@@ -62,10 +64,22 @@ export function ReceiveSwitcher({
 
   return (
     <div className="rv-sw" ref={box}>
-      <button type="button" className="rv-sw__nav" aria-label={copy.switcher.prev} disabled={idx <= 0} onClick={() => step(-1)}>
+      <button
+        type="button"
+        className="rv-sw__nav"
+        aria-label={copy.switcher.prev}
+        disabled={idx <= 0}
+        onClick={() => step(-1)}
+      >
         <Chevron dir="left" />
       </button>
-      <button type="button" className="rv-sw__pick" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="rv-sw__pick"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         {current ? (
           <>
             <span className="rv-mono">#{current.displayNumber}</span>
@@ -77,7 +91,9 @@ export function ReceiveSwitcher({
         ) : (
           <>
             <b>{copy.switcher.pick}</b>
-            <span className="rv-sw__pos">{interpolate(copy.switcher.waiting, { count: queue.length })}</span>
+            <span className="rv-sw__pos">
+              {interpolate(copy.switcher.waiting, { count: queue.length })}
+            </span>
           </>
         )}
         <Chevron dir="down" />
@@ -121,7 +137,9 @@ export function ReceiveSwitcher({
                     </small>
                   </span>
                   <span className="rv-pop__note">
-                    {p.waybill ? interpolate(copy.switcher.waybill, { waybill: p.waybill }) : copy.switcher.noWaybill}
+                    {p.waybill
+                      ? interpolate(copy.switcher.waybill, { waybill: p.waybill })
+                      : copy.switcher.noWaybill}
                   </span>
                 </button>
               </li>

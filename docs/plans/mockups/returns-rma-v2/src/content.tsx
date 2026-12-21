@@ -43,7 +43,7 @@ export const TODAY: Shot[] = [
 
 export interface ProposalPage { path: string; crumb: Crumb; pages?: { path: string; crumb: Crumb }[] }
 export const PROPOSAL_PAGE = (s: StateId, _variant?: string): ProposalPage => {
-  if (s.startsWith('receive')) return { path: '/returns/receive', crumb: { group: 'Zwroty', title: 'Przyjęcie' } };
+  if (s.startsWith('receive')) return { path: '/returns/receive', crumb: { group: 'sales', page: 'returnsReceive' } };
   if (s === 'detail-channel-done') return { path: '/returns/A-4519-Z1', crumb: { group: 'Zwroty', title: '#A-4519-Z1' } };
   if (s === 'detail-request') return { path: '/returns/SH-2240', crumb: { group: 'Zwroty', title: '#SH-2240' } };
   if (s === 'detail-cancelled') return { path: '/returns/E-2318-Z1', crumb: { group: 'Zwroty', title: '#E-2318-Z1' } };

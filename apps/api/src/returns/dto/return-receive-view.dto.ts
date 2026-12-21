@@ -9,6 +9,15 @@
  */
 import { ApiProperty } from '@nestjs/swagger';
 
+export class ReturnReceiveComponentDto {
+  @ApiProperty() variantId!: string;
+  @ApiProperty({ nullable: true }) name!: string | null;
+  @ApiProperty({ nullable: true }) sku!: string | null;
+  @ApiProperty({ nullable: true }) ean!: string | null;
+  @ApiProperty({ nullable: true }) imageUrl!: string | null;
+  @ApiProperty({ description: 'Units of this component in one unit of the bundle.' }) perUnit!: number;
+}
+
 export class ReturnReceiveLineDto {
   @ApiProperty()
   id!: string;
@@ -48,6 +57,12 @@ export class ReturnReceiveLineDto {
 
   @ApiProperty({ type: [String], description: 'Serial numbers the channel reported for this line.' })
   serialNumbers!: string[];
+
+  @ApiProperty({
+    type: [ReturnReceiveComponentDto],
+    description: 'The components when the line is a bundle, checked one by one; empty otherwise.',
+  })
+  components!: ReturnReceiveComponentDto[];
 }
 
 export class ReturnReceiveViewDto {

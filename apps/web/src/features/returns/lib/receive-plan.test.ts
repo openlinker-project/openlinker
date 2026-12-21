@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { groupReceivedUnits, planReceiveWrites } from './receive-plan';
+import { groupReceivedUnits, planReceiveWrites, type ReceiveUnitDecision } from './receive-plan';
 
 describe('planReceiveWrites', () => {
   it('should receive, then restock, one unit in new condition', () => {
     expect(
-      planReceiveWrites([{ lineId: 'l1', expected: 1, count: 1, verdict: { condition: 'new', fate: 'stock' } }])
+      planReceiveWrites([
+        { lineId: 'l1', expected: 1, count: 1, verdict: { condition: 'new', fate: 'stock' } },
+      ])
     ).toEqual([
       { kind: 'receive', lineId: 'l1', quantity: 1, condition: 'new' },
       { kind: 'dispose', lineId: 'l1', quantity: 1, disposition: 'restock' },
@@ -12,13 +14,21 @@ describe('planReceiveWrites', () => {
   });
 
   it('should write nothing for a unit marked missing', () => {
-    expect(planReceiveWrites([{ lineId: 'l1', expected: 1, count: 1, verdict: { missing: true } }])).toEqual([]);
+    expect(
+      planReceiveWrites([{ lineId: 'l1', expected: 1, count: 1, verdict: { missing: true } }])
+    ).toEqual([]);
   });
 
   it('should announce extra units first and send the surplus back while the rest goes to stock', () => {
     expect(
       planReceiveWrites([
-        { lineId: 'mug', expected: 2, count: 3, verdict: { condition: 'new', fate: 'stock' }, surplus: 'back' },
+        {
+          lineId: 'mug',
+          expected: 2,
+          count: 3,
+          verdict: { condition: 'new', fate: 'stock' },
+          surplus: 'back',
+        },
       ])
     ).toEqual([
       { kind: 'advise-extra', lineId: 'mug', quantity: 1 },
@@ -30,9 +40,20 @@ describe('planReceiveWrites', () => {
 
   it('should restock the surplus too when the operator adds it to the return', () => {
     const writes = planReceiveWrites([
-      { lineId: 'mug', expected: 2, count: 3, verdict: { condition: 'new', fate: 'stock' }, surplus: 'add' },
+      {
+        lineId: 'mug',
+        expected: 2,
+        count: 3,
+        verdict: { condition: 'new', fate: 'stock' },
+        surplus: 'add',
+      },
     ]);
-    expect(writes).toContainEqual({ kind: 'dispose', lineId: 'mug', quantity: 3, disposition: 'restock' });
+    expect(writes).toContainEqual({
+      kind: 'dispose',
+      lineId: 'mug',
+      quantity: 3,
+      disposition: 'restock',
+    });
   });
 
   it('should receive each condition separately when units differ', () => {
@@ -58,7 +79,58 @@ describe('planReceiveWrites', () => {
 
   it('should receive only what was counted when fewer units arrived', () => {
     expect(
-      groupReceivedUnits([{ lineId: 'mug', expected: 2, count: 1, verdict: { condition: 'used', fate: 'hold' } }])
+      groupReceivedUnits([
+        { lineId: 'mug', expected: 2, count: 1, verdict: { condition: 'used', fate: 'hold' } },
+      ])
     ).toEqual([{ lineId: 'mug', condition: 'used', shelf: 'hold', quantity: 1, surplus: 0 }]);
+  });
+});
+
+describe('planReceiveWrites for a bundle line', () => {
+  const component = (
+    variantId: string,
+    fate: 'stock' | 'dispose' | 'hold',
+    missing = false
+  ): ReceiveUnitDecision => ({
+    lineId: `set:${variantId}`,
+    bundle: { lineId: 'set', variantId, sets: 1 },
+    expected: 1,
+    count: missing ? 0 : 1,
+    verdict: missing ? { missing: true } : { condition: 'new' as const, fate },
+  });
+
+  it('should receive the set once and restock only the components that came back', () => {
+    expect(
+      planReceiveWrites([
+        component('a', 'stock'),
+        component('b', 'stock'),
+        component('c', 'stock', true),
+      ])
+    ).toEqual([
+      { kind: 'receive', lineId: 'set', quantity: 1, condition: 'new' },
+      {
+        kind: 'dispose',
+        lineId: 'set',
+        quantity: 1,
+        disposition: 'restock',
+        returnedVariantIds: ['a', 'b'],
+      },
+    ]);
+  });
+
+  it('should restock the whole set without naming components when all came back to stock', () => {
+    const writes = planReceiveWrites([component('a', 'stock'), component('b', 'stock')]);
+    expect(writes[1]).toEqual({
+      kind: 'dispose',
+      lineId: 'set',
+      quantity: 1,
+      disposition: 'restock',
+    });
+  });
+
+  it('should write nothing for a set none of whose components arrived', () => {
+    expect(
+      planReceiveWrites([component('a', 'stock', true), component('b', 'stock', true)])
+    ).toEqual([]);
   });
 });

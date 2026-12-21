@@ -46,10 +46,10 @@ export const TABS = [
 /* ---------- receiving ---------- */
 export interface Parcel { id: string; title: string; buyer: string; channel: string; kind: 'return' | 'complaint' | 'exchange'; img: string; note: string; to: string }
 export const PARCELS: Parcel[] = [
-  { id: 'A-4471-Z1', title: 'Koszulka Adidas Essentials i 3 mydła', buyer: 'Anna Kowalska', channel: 'Allegro', kind: 'return', img: 'products/OL-ADIDAS-IA4845.jpg', note: 'Doręczona dziś', to: 'receive-item' },
+  { id: 'A-4471-Z1', title: 'Koszulka Adidas Essentials, szara, M i 3 inne', buyer: 'Anna Kowalska', channel: 'Allegro', kind: 'return', img: 'products/OL-ADIDAS-IA4845.jpg', note: 'Bez numeru przesyłki', to: 'receive-item' },
   { id: 'W-1130-R1', title: 'Wiertarko-wkrętarka Bosch GSR 12V-15', buyer: 'Piotr Zieliński', channel: 'WooCommerce', kind: 'complaint', img: 'products/OL-BOSCH-GSR12V15.jpg', note: 'Bez numeru przesyłki', to: 'receive-complaint' },
-  { id: 'S-1120-W1', title: 'Koszulka Adidas Essentials, M', buyer: 'Ola Nowak', channel: 'Shoper', kind: 'exchange', img: 'products/OL-ADIDAS-IA4845.jpg', note: 'Bez numeru przesyłki', to: 'receive-exchange' },
-  { id: 'E-2291-Z1', title: 'Kubek emaliowany 300 ml, 2 sztuki', buyer: 'Kamil Wrona', channel: 'Erli', kind: 'return', img: 'products/OL-MUG-LIN-300.jpg', note: 'Doręczona wczoraj', to: 'receive-qty' },
+  { id: 'S-1120-W1', title: 'Koszulka Adidas Essentials, szara, M', buyer: 'Ola Nowak', channel: 'Shoper', kind: 'exchange', img: 'products/OL-ADIDAS-IA4845.jpg', note: 'Bez numeru przesyłki', to: 'receive-exchange' },
+  { id: 'E-2291-Z1', title: 'Kubek emaliowany 300 ml, biały, 2 szt.', buyer: 'Kamil Wrona', channel: 'Erli', kind: 'return', img: 'products/OL-MUG-LIN-300.jpg', note: 'Bez numeru przesyłki', to: 'receive-qty' },
   { id: 'SH-2210-Z1', title: 'Aparat Canon PowerShot SX740 HS', buyer: 'Tomasz Nowicki', channel: 'Shopify', kind: 'return', img: 'products/OL-CANON-SX740LE.jpg', note: 'Bez numeru przesyłki', to: 'receive-item' },
 ];
 export const KIND_LABEL = { return: 'Zwrot', complaint: 'Reklamacja', exchange: 'Wymiana' } as const;

@@ -228,7 +228,9 @@
 }
 .rv-opt:hover { background: var(--bg-muted); }
 .rv-opt[data-on] { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1.5px var(--border-selected-warm); }
-.rv-opt input { position: absolute; opacity: 0; pointer-events: none; }
+/* Typed and later in the cascade than the app's `input[type='radio']:disabled` (opacity 0.5), which the
+   mockup's unlayered sheet never met: here both sit in layer `app`, so specificity decides. */
+.rv-opt input, .rv-opt input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
 .rv-opt:has(input:focus-visible) { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .rv-opt__label { font-size: 0.9375rem; font-weight: 500; color: var(--text-primary); }
 .rv-opt__hint { font-size: 0.8125rem; color: var(--text-secondary); }
@@ -273,7 +275,7 @@
 .rv-box__row[aria-current] { background: var(--bg-selected-warm); }
 .rv-box__row[data-indent] { padding-left: var(--space-4); }
 .rv-box__text { display: grid; gap: 1px; min-width: 0; }
-.rv-box__text b { font-size: 0.875rem; font-weight: 500; }
+.rv-box__text b { font-size: 0.875rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rv-box__text small { font-size: 0.8125rem; color: var(--text-secondary); }
 .rv-box__text small[data-done] { color: var(--text-primary); }
 .rv-box__n { font-size: 0.875rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

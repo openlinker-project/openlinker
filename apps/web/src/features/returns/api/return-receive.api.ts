@@ -16,6 +16,15 @@ export type ReturnItemCondition = (typeof RETURN_ITEM_CONDITION_VALUES)[number];
 export const RETURN_SET_ASIDE_REASON_VALUES = ['repair', 'hold', 'send_back'] as const;
 export type ReturnSetAsideReason = (typeof RETURN_SET_ASIDE_REASON_VALUES)[number];
 
+const componentSchema = z.object({
+  variantId: z.string(),
+  name: z.string().nullable(),
+  sku: z.string().nullable(),
+  ean: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  perUnit: z.number(),
+});
+
 const lineSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
@@ -32,6 +41,7 @@ const lineSchema = z.object({
   setAsideReason: z.string().nullable(),
   custodyState: z.string(),
   serialNumbers: z.array(z.string()),
+  components: z.array(componentSchema),
 });
 
 const viewSchema = z.object({
@@ -63,10 +73,21 @@ export interface ReturnReceiveApi {
     lineId: string,
     input: { quantity: number; condition?: ReturnItemCondition; note?: string }
   ) => Promise<void>;
-  dispose: (returnId: string, lineId: string, input: { quantity: number; disposition: 'restock' | 'scrap' }) => Promise<void>;
-  setAside: (returnId: string, lineId: string, input: { quantity: number; reason: ReturnSetAsideReason }) => Promise<void>;
+  dispose: (
+    returnId: string,
+    lineId: string,
+    input: { quantity: number; disposition: 'restock' | 'scrap'; returnedVariantIds?: string[] }
+  ) => Promise<void>;
+  setAside: (
+    returnId: string,
+    lineId: string,
+    input: { quantity: number; reason: ReturnSetAsideReason }
+  ) => Promise<void>;
   adviseExtra: (returnId: string, lineId: string, input: { quantity: number }) => Promise<void>;
-  addLine: (returnId: string, input: { quantity: number; sku?: string; name?: string }) => Promise<string>;
+  addLine: (
+    returnId: string,
+    input: { quantity: number; sku?: string; name?: string }
+  ) => Promise<string>;
   addPhoto: (returnId: string, lineId: string, file: Blob) => Promise<string>;
 }
 
@@ -88,7 +109,9 @@ export function createReturnReceiveApi(request: ApiRequest): ReturnReceiveApi {
       return viewSchema.parse(await request<unknown>(`/returns/${enc(returnId)}/receive-view`));
     },
     async lookup(code): Promise<ReturnParcelMatch[]> {
-      return z.array(matchSchema).parse(await request<unknown>(`/returns/lookup?code=${enc(code)}`));
+      return z
+        .array(matchSchema)
+        .parse(await request<unknown>(`/returns/lookup?code=${enc(code)}`));
     },
     async receive(returnId, lineId, input): Promise<void> {
       await request<unknown>(linePath(returnId, lineId, 'receive'), post(input));

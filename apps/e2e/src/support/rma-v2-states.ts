@@ -11,6 +11,7 @@
  * @module support
  */
 import type { Page } from '@playwright/test';
+import { openReceive, RECEIVE_STUB_IDS } from './rma-receive-stubs';
 
 export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
 
@@ -38,12 +39,20 @@ export const RMA_STATES: readonly RmaState[] = [
   { id: 'create', label: 'Nowy zwrot', phase: 'E5' },
   { id: 'rules', label: 'Reguły', phase: 'E7' },
   { id: 'report', label: 'Raport powodów', phase: 'E7' },
-  { id: 'receive-scan', label: 'Przyjęcie: skan', phase: 'E3' },
-  { id: 'receive-item', label: 'Przyjęcie: zwrot', phase: 'E3' },
+  { id: 'receive-scan', label: 'Przyjęcie: skan', phase: 'E3', open: (page) => openReceive(page) },
+  { id: 'receive-item', label: 'Przyjęcie: zwrot', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.main) },
   { id: 'receive-complaint', label: 'Przyjęcie: reklamacja', phase: 'E3' },
   { id: 'receive-exchange', label: 'Przyjęcie: wymiana', phase: 'E3' },
-  { id: 'receive-qty', label: 'Przyjęcie: 2 sztuki', phase: 'E3' },
-  { id: 'receive-over', label: 'Przyjęcie: więcej niż zgłoszono', phase: 'E3' },
+  { id: 'receive-qty', label: 'Przyjęcie: 2 sztuki', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.mug) },
+  {
+    id: 'receive-over',
+    label: 'Przyjęcie: więcej niż zgłoszono',
+    phase: 'E3',
+    open: async (page) => {
+      await openReceive(page, RECEIVE_STUB_IDS.mug);
+      await page.getByRole('button', { name: 'Więcej' }).click();
+    },
+  },
   { id: 'receive-over-done-add', label: 'Nadwyżka: paczka sprawdzona, dopisz', phase: 'E3' },
   { id: 'receive-over-done-back', label: 'Nadwyżka: paczka sprawdzona, odeślij', phase: 'E3' },
   { id: 'receive-over-done-hold', label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia', phase: 'E3' },

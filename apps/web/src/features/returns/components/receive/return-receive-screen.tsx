@@ -20,7 +20,11 @@ import { interpolate, useMessages } from '../../../../shared/i18n';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import type { ReturnReceiveApi, ReturnReceiveView } from '../../api/return-receive.api';
-import { planReceiveWrites, type ReceiveUnitDecision, type ReceiveWrite } from '../../lib/receive-plan';
+import {
+  planReceiveWrites,
+  type ReceiveUnitDecision,
+  type ReceiveWrite,
+} from '../../lib/receive-plan';
 import { groupReceivedUnits } from '../../lib/receive-plan';
 import { ReceiveInspect } from './receive-inspect';
 import { ReceiveScan, type ClosedParcel } from './receive-scan';
@@ -59,7 +63,10 @@ export function ReturnReceiveScreen(): ReactElement {
   });
 
   const [phase, setPhase] = useState<'inspect' | 'summary'>('inspect');
-  const [decisions, setDecisions] = useState<{ decisions: ReceiveUnitDecision[]; notes: Record<string, string> } | null>(null);
+  const [decisions, setDecisions] = useState<{
+    decisions: ReceiveUnitDecision[];
+    notes: Record<string, string>;
+  } | null>(null);
   const [closed, setClosed] = useState<ClosedParcel | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
@@ -74,7 +81,10 @@ export function ReturnReceiveScreen(): ReactElement {
       } catch (error) {
         showToast({
           tone: 'error',
-          description: interpolate(copy.closed.error, { id: p.view.displayNumber, message: describeApiError(error, 'returns') }),
+          description: interpolate(copy.closed.error, {
+            id: p.view.displayNumber,
+            message: describeApiError(error, 'returns'),
+          }),
         });
       } finally {
         void queryClient.invalidateQueries({ queryKey: ['returns'] });
@@ -106,27 +116,46 @@ export function ReturnReceiveScreen(): ReactElement {
       if (matches.length === 0) setScanError(interpolate(copy.scan.noMatch, { code }));
       else open(matches[0].returnId);
     },
-    onError: (error) => setScanError(interpolate(copy.scan.error, { message: describeApiError(error, 'returns') })),
+    onError: (error) =>
+      setScanError(interpolate(copy.scan.error, { message: describeApiError(error, 'returns') })),
   });
 
   const photo = useMutation({
-    mutationFn: ({ lineId, file }: { lineId: string; file: File }) => api.addPhoto(returnId ?? '', lineId, file),
-    onSuccess: (_id, { lineId }) => setPhotoCounts((c) => ({ ...c, [lineId]: (c[lineId] ?? 0) + 1 })),
-    onError: (error) => showToast({ tone: 'error', description: interpolate(copy.photo.failed, { message: describeApiError(error, 'returns') }) }),
+    mutationFn: ({ lineId, file }: { lineId: string; file: File }) =>
+      api.addPhoto(returnId ?? '', lineId, file),
+    onSuccess: (_id, { lineId }) =>
+      setPhotoCounts((c) => ({ ...c, [lineId]: (c[lineId] ?? 0) + 1 })),
+    onError: (error) =>
+      showToast({
+        tone: 'error',
+        description: interpolate(copy.photo.failed, {
+          message: describeApiError(error, 'returns'),
+        }),
+      }),
   });
 
   const addLine = useMutation({
-    mutationFn: (input: { name: string }) => api.addLine(returnId ?? '', { quantity: 1, name: input.name }),
+    mutationFn: (input: { name: string }) =>
+      api.addLine(returnId ?? '', { quantity: 1, name: input.name }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.view(returnId ?? '') }),
-    onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+    onError: (error) =>
+      showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
   });
 
   const close = (): void => {
     if (!view.data || !decisions) return;
-    const p: PendingClose = { view: view.data, ...decisions, timer: setTimeout(() => void commit(p), RECEIVE_UNDO_MS) };
+    const p: PendingClose = {
+      view: view.data,
+      ...decisions,
+      timer: setTimeout(() => void commit(p), RECEIVE_UNDO_MS),
+    };
     pending.current = p;
-    const stock = groupReceivedUnits(decisions.decisions).filter((g) => g.shelf === 'stock').reduce((n, g) => n + g.quantity, 0);
-    const aside = groupReceivedUnits(decisions.decisions).filter((g) => g.shelf !== 'stock' && g.shelf !== 'dispose').reduce((n, g) => n + g.quantity, 0);
+    const stock = groupReceivedUnits(decisions.decisions)
+      .filter((g) => g.shelf === 'stock')
+      .reduce((n, g) => n + g.quantity, 0);
+    const aside = groupReceivedUnits(decisions.decisions)
+      .filter((g) => g.shelf !== 'stock' && g.shelf !== 'dispose')
+      .reduce((n, g) => n + g.quantity, 0);
     setClosed({
       displayNumber: view.data.displayNumber,
       facts: [
@@ -144,14 +173,27 @@ export function ReturnReceiveScreen(): ReactElement {
     setParams({});
   };
 
-  const queueItems = (queue.data ?? []).filter((p) => p.returnId !== pending.current?.view.returnId);
-  const current = returnId === null ? null : view.data ?? queueItems.find((p) => p.returnId === returnId) ?? null;
+  const queueItems = (queue.data ?? []).filter(
+    (p) => p.returnId !== pending.current?.view.returnId
+  );
+  const current =
+    returnId === null ? null : view.data ?? queueItems.find((p) => p.returnId === returnId) ?? null;
 
   return (
     <div className="rv rv--receive">
-      <ReceiveSwitcher queue={queueItems} current={current} onPick={open} onUnknown={() => open(null)} />
+      <ReceiveSwitcher
+        queue={queueItems}
+        current={current}
+        onPick={open}
+        onUnknown={() => open(null)}
+      />
       {queue.isError ? (
-        <ErrorState title={copy.page.title} message={interpolate(copy.page.loadError, { message: describeApiError(queue.error, 'returns') })} />
+        <ErrorState
+          title={copy.page.title}
+          message={interpolate(copy.page.loadError, {
+            message: describeApiError(queue.error, 'returns'),
+          })}
+        />
       ) : null}
       {returnId === null ? (
         <ReceiveScan
@@ -165,7 +207,12 @@ export function ReturnReceiveScreen(): ReactElement {
       ) : view.isPending ? (
         <LoadingState title={copy.page.title} message={copy.page.loading} />
       ) : view.isError ? (
-        <ErrorState title={copy.page.title} message={interpolate(copy.page.loadError, { message: describeApiError(view.error, 'returns') })} />
+        <ErrorState
+          title={copy.page.title}
+          message={interpolate(copy.page.loadError, {
+            message: describeApiError(view.error, 'returns'),
+          })}
+        />
       ) : phase === 'summary' && decisions ? (
         <ReceiveSummary
           view={view.data}
@@ -209,7 +256,11 @@ async function runWrites(
       case 'receive': {
         const note = noted.has(w.lineId) ? undefined : notes[w.lineId]?.trim() || undefined;
         noted.add(w.lineId);
-        await api.receive(returnId, w.lineId, { quantity: w.quantity, condition: w.condition, ...(note ? { note } : {}) });
+        await api.receive(returnId, w.lineId, {
+          quantity: w.quantity,
+          condition: w.condition,
+          ...(note ? { note } : {}),
+        });
         break;
       }
       case 'dispose':

@@ -14,6 +14,7 @@ import {
   ORDER_RECORD_SERVICE_TOKEN,
   readOrderLabel,
   type IOrderRecordService,
+  type OrderBundleComponent,
   type OrderItem,
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
@@ -105,11 +106,20 @@ export class ReturnReceiveController {
       record.lines.map((line) => ({ record, line, item: itemFor(record, line) }))
     );
 
+    // A return line on a bundle order line is checked component by component.
+    const componentsFor = (record: ReturnRecord, line: ReturnLine): OrderBundleComponent[] => {
+      const order = record.internalOrderId === null ? null : orderById.get(record.internalOrderId);
+      if (!order || line.resolvedOrderLineId === null) return [];
+      return order.bundleLines.find((b) => b.lineId === line.resolvedOrderLineId)?.components ?? [];
+    };
     const variantIds = [
       ...new Set(
         pairs
-          .map(({ line, item }) => line.resolvedVariantId ?? item?.variantId ?? null)
-          .filter((id): id is string => id !== null)
+          .flatMap(({ record, line, item }) => [
+            line.resolvedVariantId ?? item?.variantId ?? null,
+            ...componentsFor(record, line).map((c) => c.variantId),
+          ])
+          .filter((id): id is string => id !== null && id !== '')
       ),
     ];
     const variants = new Map(
@@ -119,6 +129,7 @@ export class ReturnReceiveController {
       ...new Set([
         ...[...variants.values()].map((v) => v.productId),
         ...pairs.map(({ item }) => item?.productId).filter((id): id is string => !!id),
+        ...pairs.flatMap(({ record, line }) => componentsFor(record, line).map((c) => c.productId)),
       ]),
     ];
     const products = new Map(
@@ -153,6 +164,18 @@ export class ReturnReceiveController {
           setAsideReason: line.setAsideReason,
           custodyState: line.custodyState,
           serialNumbers: serialNumbersFor(record, line.lineIndex),
+          components: componentsFor(record, line).map((c) => {
+            const cv = variants.get(c.variantId);
+            const cp = products.get(cv?.productId ?? c.productId);
+            return {
+              variantId: c.variantId,
+              name: cp?.name ?? cv?.sku ?? null,
+              sku: cv?.sku ?? null,
+              ean: cv?.ean ?? null,
+              imageUrl: cp && (cp.images?.length ?? 0) > 0 ? `/products/${cp.id}/images/0` : null,
+              perUnit: c.perUnit,
+            };
+          }),
         };
       });
       return {
