@@ -11,15 +11,15 @@
     "title": "Paczka"
   },
   "closed": {
+    "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
+    "blockedPacker": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Przekaż to osobie, która obsługuje zwroty.",
     "error": "Nie udało się zapisać paczki #{id}: {message}",
     "factAside": "{count} szt. poza stanem",
     "factStock": "+{count} szt. na stanie",
     "next": "Następna z listy:",
-    "title": "Paczka #{id} zamknięta",
-    "undo": "Cofnij",
-    "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
     "openReturn": "Otwórz zwrot",
-    "blockedPacker": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Przekaż to osobie, która obsługuje zwroty."
+    "title": "Paczka #{id} zamknięta",
+    "undo": "Cofnij"
   },
   "conditions": {
     "damaged": "Uszkodzony",
@@ -59,11 +59,13 @@
     "inBoxOne": "z 1 w paczce",
     "kind": "Zwrot",
     "less": "Mniej",
+    "lessSign": "−",
     "missing": "Brak w paczce",
     "missingHint": "Oznaczone jako brak w paczce.",
     "missingToggle": "Tego nie ma w paczce",
     "missingUndo": "Jednak jest",
     "more": "Więcej",
+    "moreSign": "+",
     "nextPiece": "Następna sztuka",
     "nextProduct": "Następny produkt",
     "noReason": "Bez podania przyczyny",
@@ -71,17 +73,15 @@
     "piece": "Sztuka {n}",
     "pieces": "Sztuki",
     "qtyLabel": "Sztuk w paczce",
-    "serial": "Numer seryjny",
-    "waiting": "Czeka",
     "quote": "„{text}”",
-    "lessSign": "−",
-    "moreSign": "+"
+    "serial": "Numer seryjny",
+    "waiting": "Czeka"
   },
   "page": {
+    "backToBench": "Wróć do pakowania",
     "loadError": "Nie udało się wczytać paczek: {message}",
-    "title": "Przyjęcie zwrotów",
     "loading": "Wczytuję paczkę.",
-    "backToBench": "Wróć do pakowania"
+    "title": "Przyjęcie zwrotów"
   },
   "photo": {
     "add": "Dodaj zdjęcie",
@@ -113,6 +113,7 @@
     "effectWaits": "Zwrot #{id} czeka na rozliczenie na stronie zwrotu",
     "effects": "Po zamknięciu paczki",
     "missingWhere": "bez zwrotu pieniędzy",
+    "nameCount": "{name} × {count}",
     "shelfBack": "Do odesłania",
     "shelfBackWhere": "poza stanem, do klienta",
     "shelfDispose": "Utylizacja",
@@ -126,8 +127,7 @@
     "shelfStockWhere": "wracają do sprzedaży",
     "surplus": "{count} szt. ponad zgłoszenie",
     "title": "Paczka #{id} sprawdzona",
-    "units": "Sztuki",
-    "nameCount": "{name} × {count}"
+    "units": "Sztuki"
   },
   "surplus": {
     "add": {

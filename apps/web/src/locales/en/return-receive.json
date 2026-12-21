@@ -11,15 +11,15 @@
     "title": "Parcel"
   },
   "closed": {
+    "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
+    "blockedPacker": "Parcel #{id}: {count} pcs did not reach stock because {cause} Pass it to whoever handles returns.",
     "error": "Could not save parcel #{id}: {message}",
     "factAside": "{count} pcs off stock",
     "factStock": "+{count} pcs in stock",
     "next": "Next on the list:",
-    "title": "Parcel #{id} closed",
-    "undo": "Undo",
-    "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
     "openReturn": "Open return",
-    "blockedPacker": "Parcel #{id}: {count} pcs did not reach stock because {cause} Pass it to whoever handles returns."
+    "title": "Parcel #{id} closed",
+    "undo": "Undo"
   },
   "conditions": {
     "damaged": "Damaged",
@@ -59,11 +59,13 @@
     "inBoxOne": "of 1 in the parcel",
     "kind": "Return",
     "less": "Fewer",
+    "lessSign": "−",
     "missing": "Not in the parcel",
     "missingHint": "Marked as not in the parcel.",
     "missingToggle": "This is not in the parcel",
     "missingUndo": "It is here",
     "more": "More",
+    "moreSign": "+",
     "nextPiece": "Next unit",
     "nextProduct": "Next product",
     "noReason": "No reason given",
@@ -71,17 +73,15 @@
     "piece": "Unit {n}",
     "pieces": "Units",
     "qtyLabel": "Units in the parcel",
-    "serial": "Serial number",
-    "waiting": "Waiting",
     "quote": "“{text}”",
-    "lessSign": "−",
-    "moreSign": "+"
+    "serial": "Serial number",
+    "waiting": "Waiting"
   },
   "page": {
+    "backToBench": "Back to packing",
     "loadError": "Could not load parcels: {message}",
-    "title": "Receive returns",
     "loading": "Loading the parcel.",
-    "backToBench": "Back to packing"
+    "title": "Receive returns"
   },
   "photo": {
     "add": "Add photo",
@@ -113,6 +113,7 @@
     "effectWaits": "Return #{id} waits for settlement on the return page",
     "effects": "When the parcel is closed",
     "missingWhere": "no refund",
+    "nameCount": "{name} × {count}",
     "shelfBack": "To send back",
     "shelfBackWhere": "off stock, back to the buyer",
     "shelfDispose": "Dispose",
@@ -126,8 +127,7 @@
     "shelfStockWhere": "back on sale",
     "surplus": "{count} pcs over the announcement",
     "title": "Parcel #{id} checked",
-    "units": "Units",
-    "nameCount": "{name} × {count}"
+    "units": "Units"
   },
   "surplus": {
     "add": {

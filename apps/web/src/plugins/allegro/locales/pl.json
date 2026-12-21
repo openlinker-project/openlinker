@@ -54,6 +54,13 @@
   "allegroSetupRoute": {
     "crumb": "Połącz Allegro"
   },
+  "allegroStructuredSection": {
+    "refunds": {
+      "description": "Zwrot potwierdzony w OpenLinkerze trafia do Allegro, które oddaje kupującemu pieniądze za zwrócone pozycje i dostawę.",
+      "label": "Zwracaj pieniądze przez Allegro",
+      "warning": "Nie potwierdzaj w OpenLinkerze zwrotu, który zrobiłeś już w panelu Allegro. Kupujący dostanie pieniądze drugi raz."
+    }
+  },
   "plugin": {
     "orderReference": {
       "example": "3e895572-9297-…",

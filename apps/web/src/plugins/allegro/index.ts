@@ -20,7 +20,9 @@ import { definePlugin } from '../define-plugin';
 import { allegroMessages, getAllegroMessages } from './messages';
 import { allegroCallbackRoute } from './allegro-callback.route';
 import { allegroSetupRoute } from './allegro-setup.route';
+import { allegroConnectionConfig } from './allegro-connection-config';
 import { AllegroExtraSection } from './components/allegro-extra-section';
+import { AllegroStructuredSection } from './components/allegro-structured-section';
 import { extractAllegroContentPublishErrors } from './extract-content-publish-errors';
 
 // Lazy-loaded bulk config section (#1096) — migrates the delivery-policy +
@@ -82,6 +84,9 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     ExtraConfigSection: AllegroExtraSection,
+    // Refunds through Allegro opt-in (#4624 E2).
+    StructuredConfigSection: AllegroStructuredSection,
+    connectionConfig: allegroConnectionConfig,
     supportsListingEdit: true,
     // Allegro Delivery resolves the buyer's locker asynchronously — the order
     // arrives before the pickup-point payload (#839 AC-3, #893).
