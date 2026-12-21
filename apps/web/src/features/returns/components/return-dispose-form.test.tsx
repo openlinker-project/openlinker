@@ -78,6 +78,26 @@ function renderForm(
 }
 
 describe('ReturnDisposeForm (#2380)', () => {
+  it('should hold a restock until the operator confirms the stock, when the source shop restocks returns itself (#4624)', async () => {
+    const onSubmit = renderForm({ ...resolved, sourceRestocksOnReturn: true });
+
+    const submit = screen.getByRole('button', { name: disposeCopy.submit });
+    expect(screen.getByText(disposeCopy.doubleStockTitle)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText(disposeCopy.doubleStockConfirm));
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  });
+
+  it('should not warn about double stock when the master is another system', () => {
+    renderForm();
+
+    expect(screen.queryByText(disposeCopy.doubleStockTitle)).toBeNull();
+  });
+
   it('should name the connection the stock will land in', () => {
     renderForm();
 

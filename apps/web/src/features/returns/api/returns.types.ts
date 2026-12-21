@@ -349,6 +349,11 @@ export interface ReturnRestockTarget {
   connectionName: string | null;
   /** Set only on `ambiguous-inventory-master` (connections) or `ambiguous-owner` (owners). */
   candidateCount: number | null;
+  /**
+   * #4624: the master is this return's own source and can restock a return
+   * handled in its own admin, so the dispose form warns before restocking.
+   */
+  sourceRestocksOnReturn?: boolean;
 }
 
 /** A refused restock, keyed to its LINE — see `returnLineId`. */

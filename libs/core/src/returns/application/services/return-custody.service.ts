@@ -445,7 +445,11 @@ export class ReturnCustodyService implements IReturnCustodyService {
    * (the owner is not among the ACTIVE candidates) can still occur.
    */
   async getRestockTarget(lineId: string): Promise<ReturnRestockTarget> {
-    let candidates: Array<{ connectionId: string; connection: Connection }>;
+    let candidates: Array<{
+      connectionId: string;
+      connection: Connection;
+      metadata: { restocksOnSourceReturn?: boolean };
+    }>;
 
     try {
       candidates = await this.integrations.listCapabilityAdapters<InventoryMasterPort>({
@@ -472,6 +476,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
         status: 'resolved',
         connectionId: classified.chosen.connectionId,
         connectionName: classified.chosen.connection.name,
+        sourceRestocksOnReturn: await this.sourceRestocksOnReturn(lineId, classified.chosen),
       };
     }
 
@@ -525,7 +530,34 @@ export class ReturnCustodyService implements IReturnCustodyService {
       status: 'resolved',
       connectionId: ownerCandidate.connectionId,
       connectionName: ownerCandidate.connection.name,
+      sourceRestocksOnReturn: await this.sourceRestocksOnReturn(lineId, ownerCandidate),
     };
+  }
+
+  /**
+   * #4624: whether the restock master declares it restocks returns handled in
+   * its own admin AND is this return's own source. Read from the manifest, so no
+   * adapter is built. Best effort: a failed read answers `false`, because the
+   * answer only decides whether to show a warning.
+   */
+  private async sourceRestocksOnReturn(
+    lineId: string,
+    master: { connectionId: string; metadata: { restocksOnSourceReturn?: boolean } }
+  ): Promise<boolean> {
+    if (master.metadata.restocksOnSourceReturn !== true) {
+      return false;
+    }
+    try {
+      const { record } = await this.requireLineWithRecord(lineId);
+      return record.sourceConnectionId === master.connectionId;
+    } catch (error) {
+      this.logger.warn(
+        `Return line ${lineId}: could not read the return for the double-stock warning: ${
+          (error as Error).message
+        }`
+      );
+      return false;
+    }
   }
 
   /**

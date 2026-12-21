@@ -1291,6 +1291,38 @@ describe('ReturnCustodyService', () => {
         status: 'resolved',
         connectionId: 'conn-master',
         connectionName: 'Main shop',
+        sourceRestocksOnReturn: false,
+      });
+    });
+
+    it('should warn when the master is the return\'s own source and restocks returns itself (#4624)', async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: 'conn-1',
+          connection: { id: 'conn-1', name: 'Shopify' },
+          adapter: { adjustInventory },
+          metadata: { restocksOnSourceReturn: true },
+        },
+      ]);
+
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toMatchObject({
+        status: 'resolved',
+        sourceRestocksOnReturn: true,
+      });
+    });
+
+    it('should not warn when the restocking master is not where the return came from (#4624)', async () => {
+      integrations.listCapabilityAdapters.mockResolvedValue([
+        {
+          connectionId: 'conn-master',
+          connection: { id: 'conn-master', name: 'PrestaShop' },
+          adapter: { adjustInventory },
+          metadata: { restocksOnSourceReturn: true },
+        },
+      ]);
+
+      await expect(service.getRestockTarget(LINE_ID)).resolves.toMatchObject({
+        sourceRestocksOnReturn: false,
       });
     });
 
@@ -1341,7 +1373,12 @@ describe('ReturnCustodyService', () => {
 
       const target = await service.getRestockTarget(LINE_ID);
 
-      expect(target).toEqual({ status: 'resolved', connectionId: 'b', connectionName: 'Two' });
+      expect(target).toEqual({
+        status: 'resolved',
+        connectionId: 'b',
+        connectionName: 'Two',
+        sourceRestocksOnReturn: false,
+      });
     });
 
     it('should report adapter-unresolved when the owner is not an active candidate', async () => {

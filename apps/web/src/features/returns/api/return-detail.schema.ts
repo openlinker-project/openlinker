@@ -117,6 +117,7 @@ const restockTargetSchema = z.object({
   connectionId: z.string().nullish(),
   connectionName: z.string().nullish(),
   candidateCount: z.number().nullish(),
+  sourceRestocksOnReturn: z.boolean().nullish(),
 });
 
 const declineAvailabilitySchema = z.object({
@@ -384,6 +385,7 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
                 connectionId: orNull(target.connectionId),
                 connectionName: orNull(target.connectionName),
                 candidateCount: orNull(target.candidateCount),
+                sourceRestocksOnReturn: target.sourceRestocksOnReturn === true,
               },
         ];
       })

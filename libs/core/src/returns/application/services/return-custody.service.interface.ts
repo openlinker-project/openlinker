@@ -171,7 +171,18 @@ export const ReturnRestockTargetStatusValues = [
 export type ReturnRestockTargetStatus = (typeof ReturnRestockTargetStatusValues)[number];
 
 export type ReturnRestockTarget =
-  | { status: 'resolved'; connectionId: string; connectionName: string }
+  | {
+      status: 'resolved';
+      connectionId: string;
+      connectionName: string;
+      /**
+       * #4624: the master is the connection this return came from, and it can
+       * restock a return handled in its own admin. A restock through OpenLinker
+       * would then add the units a second time, so the form warns first. Core
+       * cannot see whether that happened, so this never refuses anything.
+       */
+      sourceRestocksOnReturn: boolean;
+    }
   | { status: 'ambiguous-inventory-master'; candidateCount: number }
   | { status: 'no-inventory-master' }
   | { status: 'adapter-unresolved' }

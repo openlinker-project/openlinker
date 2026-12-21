@@ -469,6 +469,7 @@ export class ReturnsController {
           : target.status === 'ambiguous-owner'
             ? target.ownerCount
             : null,
+      sourceRestocksOnReturn: target.status === 'resolved' && target.sourceRestocksOnReturn,
     };
   }
 

@@ -312,6 +312,14 @@ export class ReturnRestockTargetDto {
     description: 'How many connections claim the capability. Set only on `ambiguous-inventory-master`.',
   })
   candidateCount!: number | null;
+
+  @ApiProperty({
+    description:
+      'True when the restock master is the connection this return came from and it can restock a ' +
+      'return handled in its own admin, so an OpenLinker restock may add the units twice (#4624). ' +
+      'A warning only; false on every status but `resolved`.',
+  })
+  sourceRestocksOnReturn!: boolean;
 }
 
 /**

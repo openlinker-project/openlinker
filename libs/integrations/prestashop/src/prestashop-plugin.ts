@@ -64,6 +64,8 @@ export interface CreatePrestashopPluginDeps {
  */
 export const prestashopAdapterManifest: AdapterMetadata = {
   adapterKey: 'prestashop.webservice.v1',
+  // The shop can restock a return handled in its own admin (#4624).
+  restocksOnSourceReturn: true,
   platformType: 'prestashop',
   supportedCapabilities: [
     'ProductMaster',

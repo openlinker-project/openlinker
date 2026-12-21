@@ -51,6 +51,8 @@ import { buildWooCommerceSchedulerTasks } from './infrastructure/scheduler/wooco
  */
 export const woocommerceAdapterManifest: AdapterMetadata = {
   adapterKey: 'woocommerce.restapi.v3',
+  // The shop can restock a return handled in its own admin (#4624).
+  restocksOnSourceReturn: true,
   platformType: 'woocommerce',
   supportedCapabilities: [
     'ProductMaster',
