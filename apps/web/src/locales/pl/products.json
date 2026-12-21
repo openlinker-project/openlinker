@@ -555,7 +555,7 @@
     "savedViews": {
       "money": "Cena, synchronizacja, utworzenie",
       "moneyUpdated": "Ostatnia synchronizacja",
-      "productFields": "Nazwa, SKU",
+      "productFields": "Nazwa, a pod nią SKU, dopóki nie dasz SKU własnego miejsca",
       "sourceFields": "Połączenie, status",
       "views": {
         "noTaxRate": "Bez stawki VAT"
@@ -577,14 +577,18 @@
         "one": "{n} zestaw",
         "other": "{n} zestawu"
       },
-      "masterAria": "{n} w magazynie w systemie głównym",
-      "masterHint": "{n} w magazynie w systemie głównym. \"Do sprzedaży\" to tyle, ile zostaje po odjęciu rezerwacji i zapasu bezpieczeństwa.",
+      "legendLow": "żółty: zostało tyle co próg albo mniej",
+      "legendOk": "neutralny: jest towar",
+      "legendZero": "czerwony: brak",
+      "masterNote": "Na stanie to tyle, ile zostaje po odjęciu rezerwacji i zapasu bezpieczeństwa.",
       "masterTitle": "W systemie głównym",
       "notKnown": "Nieznany",
       "notKnownTitle": "OpenLinker nie zna tej wartości. To nie jest zero.",
-      "reserved": "zarezerw. {n}",
-      "toSell": "do sprzedaży",
-      "toSellWithStatus": "{n} do sprzedaży · {status}"
+      "numberAria": "{n} szt., {status}",
+      "onHand": "Na stanie",
+      "reservedLabel": "Zarezerwowane",
+      "threshold": "Próg niskiego stanu",
+      "units": "{n} szt."
     },
     "syncNow": {
       "action": "Synchronizuj teraz",

@@ -114,8 +114,10 @@ test.describe('catalog cleanup: products list', () => {
     await pages.productsList.goto();
     const panel = await new ListToolbar(page).openColumns();
     const suggested = await panel.columns.count();
+    // Onto the neighbouring column: the panel scrolls at 720px, and a drag whose
+    // target is scrolled out of view never lands.
     const lastField = panel.columns.last().locator('.sv-fl-field').first();
-    await lastField.dragTo(panel.columns.first());
+    await lastField.dragTo(panel.columns.nth(suggested - 2));
     await expect(panel.columns).toHaveCount(suggested - 1);
     await expect(panel.layoutTag).toHaveText('Your layout');
     await panel.restoreButton.click();

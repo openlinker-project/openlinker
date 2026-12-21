@@ -2,11 +2,10 @@
  * Start page (#4553)
  *
  * The landing page at `/`: today's order flow with the problems under the
- * stage they block, then one tile per area (connections, sales, catalogue,
- * automations). Every link sits on a fact; the page never lists pages, which
- * is the sidebar's job. Each tile loads and fails on its own, and a failed read
- * shows a retry, never a zero. A deployment with no connection at all gets the
- * first-steps list instead.
+ * stage they block, then what is broken in connections and sync (nothing when
+ * nothing is), then three guides. Every link sits on a fact. Each card loads and
+ * fails on its own, and a failed read shows a retry, never a zero. A deployment
+ * with no connection at all gets the four first steps on top.
  *
  * @module pages/start
  */
@@ -18,7 +17,6 @@ import { useAnalyticsTrustQuery } from '../../features/analytics';
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { useConnectionsQuery } from '../../features/connections';
 import { useCustomersCountQuery } from '../../features/customers';
-import { useListingsCountQuery } from '../../features/listings';
 import { useOrderPipelineSummaryQuery } from '../../features/orders';
 import { useReturnsQuery } from '../../features/returns';
 import { useSalesDocumentQueueSummaryQuery } from '../../features/sales-documents';
@@ -27,7 +25,7 @@ import { usePermission } from '../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { capitalize, localDay, localWeekStart, START_REFRESH_MS } from './start-page.lib';
 import { isBrokenConnection, liveConnections, StartTile, tileState } from './start-tile';
-import { AutomationsTile, CatalogTile, ConnectionsTile, SalesTile } from './start-tiles';
+import { ConnectionsTile, HelpTile } from './start-tiles';
 import { useNow } from './use-now';
 import './start-page.css';
 
@@ -47,7 +45,6 @@ export function StartPage(): ReactElement {
   );
   const trust = useAnalyticsTrustQuery();
   const deadJobs = useSyncJobsQuery({ status: 'dead' }, { limit: 1 }, { refetchInterval: START_REFRESH_MS });
-  const listings = useListingsCountQuery({ includeLifecycleCounts: true });
 
   // "as of" names when the order counts were read, not the clock: a failed refetch must not move it.
   const asOf = pipeline.dataUpdatedAt > 0 ? new Date(pipeline.dataUpdatedAt) : now;
@@ -60,11 +57,11 @@ export function StartPage(): ReactElement {
   // once every read behind it answered: "nothing is waiting" from a failed read is false.
   let description = interpolate(copy.description.date, { date: dateText });
   if (fresh) {
-    description = plural(SETUP_STEPS.length - 1, copy.description.setup, { date: dateText });
-  } else if (connections.isSuccess && pipeline.isSuccess && deadJobs.isSuccess && listings.isSuccess) {
+    description = plural(SETUP_STEPS.length, copy.description.setup, { date: dateText });
+  } else if (connections.isSuccess && pipeline.isSuccess && deadJobs.isSuccess) {
     const brokenConnections = liveConnections(connections.data).filter(isBrokenConnection).length;
     const urgent = (pipeline.data.failed > 0 ? 1 : 0) + brokenConnections + (deadJobs.data.total > 0 ? 1 : 0);
-    const warnings = (pipeline.data.dueToday > 0 ? 1 : 0) + ((listings.data.lifecycleCounts?.Invalid ?? 0) > 0 ? 1 : 0);
+    const warnings = pipeline.data.dueToday > 0 ? 1 : 0;
     const tasks = urgent + warnings;
     if (tasks === 0) description = interpolate(copy.description.clear, { date: dateText });
     else if (urgent === 0)
@@ -79,17 +76,12 @@ export function StartPage(): ReactElement {
 
   return (
     <PageLayout title={copy.title} description={description}>
-      {fresh ? (
-        <Setup />
-      ) : (
-        <div className="start-page">
-          <OrdersCard pipeline={pipeline} now={now} asOf={asOf} />
-          <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
-          <SalesTile now={now} />
-          <CatalogTile listings={listings} connections={connections} />
-          <AutomationsTile />
-        </div>
-      )}
+      <div className="start-page" data-tour="start-page">
+        {fresh ? <FirstSteps /> : null}
+        <OrdersCard pipeline={pipeline} now={now} asOf={asOf} />
+        <ConnectionsTile connections={connections} trust={trust} deadJobs={deadJobs} />
+        <HelpTile />
+      </div>
     </PageLayout>
   );
 }
@@ -213,43 +205,31 @@ function OrdersCard({ pipeline, now, asOf }: { pipeline: PipelineQuery; now: Dat
 /* ---------- nowa instalacja ---------- */
 
 const SETUP_STEPS = [
-  { key: 'account', to: null },
   { key: 'shop', to: '/adapters' },
   { key: 'marketplace', to: '/adapters' },
-  { key: 'salesDocuments', to: '/settings/sales-documents' },
   { key: 'carrier', to: '/connections' },
+  { key: 'salesDocuments', to: '/settings/sales-documents' },
 ] as const;
 
-function Setup(): ReactElement {
+/** Shown only while the install has no live connection; the first one removes it. */
+function FirstSteps(): ReactElement {
   const copy = useMessages('start').setup;
   const canWrite = usePermission('connections:write');
-  // Only the account exists on a fresh install, so the next step is always the first one after it.
-  const next = 1;
   return (
-    <section className="start-setup" aria-labelledby="start-setup-title">
+    <section className="start-card start-setup" aria-labelledby="start-setup-title">
       <h2 className="start-card__title" id="start-setup-title">
         {copy.title}
       </h2>
-      <ol className="start-setup__list">
+      <p className="start-quiet start-card__line">{copy.lede}</p>
+      <ol className="start-steps">
         {SETUP_STEPS.map((step, index) => {
           const stepCopy = copy.steps[step.key];
-          const done = step.to === null;
           return (
-            <li
-              key={step.key}
-              className="start-step"
-              data-done={done ? '' : undefined}
-              data-next={index === next ? '' : undefined}
-            >
-              <span className="start-step__mark" aria-hidden="true">
-                {done ? null : index + 1}
-              </span>
-              <span className="start-step__text">
-                <span className="start-step__label">{stepCopy.title}</span>
-                <span className="start-step__reason">{stepCopy.detail}</span>
-              </span>
-              {step.to !== null && canWrite && 'cta' in stepCopy ? (
-                <Link to={step.to} className={`button button--${index === next ? 'primary' : 'secondary'}`}>
+            <li key={step.key} className="start-step">
+              <strong className="start-step__label">{interpolate(copy.stepTitle, { n: index + 1, title: stepCopy.title })}</strong>
+              <span className="start-step__reason">{stepCopy.detail}</span>
+              {canWrite ? (
+                <Link to={step.to} className={`button button--${index === 0 ? 'primary' : 'secondary'} button--sm`}>
                   {stepCopy.cta}
                 </Link>
               ) : null}

@@ -1,72 +1,30 @@
 {
-  "automations": {
-    "enabled": {
-      "few": "reguły włączone",
-      "many": "reguł włączonych",
-      "one": "reguła włączona",
-      "other": "reguły włączonej"
-    },
-    "lastRun": "Ostatnio: „{name}”, {when}.",
-    "neverRan": "Żadna reguła jeszcze nie zadziałała.",
-    "title": "Automatyzacje"
-  },
-  "catalog": {
-    "bundles": {
-      "few": "{n} zestawy",
-      "many": "{n} zestawów",
-      "one": "{n} zestaw",
-      "other": "{n} zestawu"
-    },
-    "channels": {
-      "few": "w {n} kanałach",
-      "many": "w {n} kanałach",
-      "one": "w {n} kanale",
-      "other": "w {n} kanału"
-    },
-    "invalid": {
-      "few": "{n} oferty z błędem",
-      "many": "{n} ofert z błędem",
-      "one": "{n} oferta z błędem",
-      "other": "{n} oferty z błędem"
-    },
-    "offers": {
-      "few": "aktywne oferty",
-      "many": "aktywnych ofert",
-      "one": "aktywna oferta",
-      "other": "aktywnej oferty"
-    },
-    "offersIn": {
-      "few": "aktywne oferty {channels}",
-      "many": "aktywnych ofert {channels}",
-      "one": "aktywna oferta {channels}",
-      "other": "aktywnej oferty {channels}"
-    },
-    "products": {
-      "few": "{n} produkty",
-      "many": "{n} produktów",
-      "one": "{n} produkt",
-      "other": "{n} produktu"
-    },
-    "promotions": {
-      "few": "{n} promocje trwają",
-      "many": "{n} promocji trwa",
-      "one": "{n} promocja trwa",
-      "other": "{n} promocji trwa"
-    },
-    "title": "Katalog i oferty"
-  },
   "connections": {
-    "checkedAgo": "Sprawdzone {when}",
-    "disabled": "Wyłączone",
+    "effectOrders": "Nowe zamówienia z {name} nie spływają",
+    "effectSync": "Synchronizacja z {name} stoi",
+    "errorTitle": "{name}: błąd połączenia",
     "jobs": "Zadania w tle",
-    "jobsAllPassed": "Wszystkie przeszły",
     "jobsCheck": "Sprawdź {n}",
     "jobsKind": "synchronizacja",
+    "jobsTitle": {
+      "few": "{n} zadania w tle nie przeszły",
+      "many": "{n} zadań w tle nie przeszło",
+      "one": "{n} zadanie w tle nie przeszło",
+      "other": "{n} zadania w tle nie przeszło"
+    },
     "needsSignIn": "Wymaga logowania",
-    "ordersAgo": "Zamówienia {when}",
+    "problemLabel": "Nie działa: {title}",
+    "reasonReauth": "Platforma odrzuca dane logowania",
     "reauth": "Zaloguj ponownie",
+    "reauthTitle": "{name}: wymaga logowania",
     "title": "Połączenia i synchronizacja",
-    "working": "Działa"
+    "why": {
+      "effect": "Skutek",
+      "lastError": "Ostatni błąd",
+      "lastOrder": "Ostatnie zamówienie",
+      "latest": "Najnowsze",
+      "reason": "Powód"
+    }
   },
   "description": {
     "asOf": "stan na {time}",
@@ -92,6 +50,10 @@
     },
     "withTasks": "{date}. {tasks}.",
     "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "help": {
+    "all": "Cała pomoc",
+    "title": "Pomoc"
   },
   "orders": {
     "customers": "Klienci",
@@ -133,41 +95,32 @@
       "other": "{n} zamówienia do {time}"
     }
   },
-  "sales": {
-    "chartLabel": "Sprzedaż narastająco: dziś {today} do {time}, tydzień temu o tej porze {lastWeek}",
-    "lastWeek": "Tydzień temu o tej porze {amount}",
-    "legendLastWeek": "{weekday} tydzień temu",
-    "legendToday": "Dziś",
-    "title": "Sprzedaż"
-  },
   "setup": {
+    "lede": "Cztery kroki, po których pierwsze zamówienie spłynie samo.",
+    "stepTitle": "{n}. {title}",
     "steps": {
-      "account": {
-        "detail": "Gotowe",
-        "title": "Załóż konto"
-      },
       "carrier": {
-        "cta": "Dodaj",
-        "detail": "Żeby drukować etykiety z listy zamówień",
+        "cta": "Dodaj przewoźnika",
+        "detail": "Żeby drukować etykiety z listy zamówień.",
         "title": "Dodaj przewoźnika"
       },
       "marketplace": {
         "cta": "Wybierz marketplace",
-        "detail": "Allegro, Erli i inne: stąd spływają zamówienia",
+        "detail": "Allegro, Erli: stąd spływają zamówienia. W kreatorze ustawisz mapowania.",
         "title": "Połącz marketplace"
       },
       "salesDocuments": {
         "cta": "Ustaw",
-        "detail": "Faktura czy paragon, i w jakim systemie",
+        "detail": "Faktura czy paragon, i w jakim systemie.",
         "title": "Ustaw dokumenty sprzedaży"
       },
       "shop": {
-        "cta": "Wybierz sklep",
-        "detail": "Stąd OpenLinker bierze produkty i stany",
-        "title": "Połącz sklep lub hurtownię"
+        "cta": "Połącz sklep",
+        "detail": "Stąd biorą się produkty i stany.",
+        "title": "Połącz sklep"
       }
     },
-    "title": "Pierwsze kroki"
+    "title": "Nie wiesz od czego zacząć?"
   },
   "tile": {
     "denied": "Twoja rola nie widzi tych danych.",

@@ -106,6 +106,7 @@ export interface ProductsListConfigInput {
   lockedHeader: (context: ViewHeaderContext) => ReactNode;
   cells: {
     product: (row: Product) => ReactNode;
+    sku: (row: Product) => ReactNode;
     source: (row: Product) => ReactNode;
     stock: (row: Product) => ReactNode;
     listings: (row: Product) => ReactNode;
@@ -143,6 +144,8 @@ export function createProductsListRegistry(input: ProductsListConfigInput): List
       width: '29%',
     },
     columns: withColumnLayout([
+      // Hidden by default: the SKU then sits under the name in the locked column.
+      { id: 'sku', label: labels.sku, defaultVisible: false, width: '12%', header: labels.sku, sortKey: 'sku', render: cells.sku },
       { id: 'source', label: labels.source, description: labels.sourceFields, defaultVisible: true, width: '14%', header: labels.source, render: cells.source },
       { id: 'stock', label: labels.stock, defaultVisible: true, width: '16%', header: labels.stock, sortKey: 'stock', render: cells.stock },
       { id: 'listings', label: labels.listings, defaultVisible: true, width: '19%', header: labels.listings, render: cells.listings },
