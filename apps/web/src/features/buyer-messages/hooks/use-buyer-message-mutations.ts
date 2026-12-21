@@ -1,6 +1,6 @@
 /**
- * Buyer-message writes (#3609): reply, Amazon message type, customer note,
- * check now. Each refreshes what it changed.
+ * Buyer-message writes (#3609): reply, mark read, Amazon message type,
+ * customer note, check now. Each refreshes what it changed.
  *
  * @module apps/web/src/features/buyer-messages/hooks
  */
@@ -19,6 +19,26 @@ export function useReplyToBuyerMutation(
     mutationFn: (input) => api.buyerMessages.reply(threadId, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: buyerMessagesQueryKeys.thread(threadId) });
+      await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
+      if (internalOrderId) {
+        await queryClient.invalidateQueries({
+          queryKey: buyerMessagesQueryKeys.orderContact(internalOrderId),
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+}
+
+export function useMarkBuyerThreadReadMutation(
+  threadId: string,
+  internalOrderId: string | null
+): UseMutationResult<void, Error, void> {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.buyerMessages.markThreadRead(threadId),
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['buyer-messages', 'inbox'] });
       if (internalOrderId) {
         await queryClient.invalidateQueries({

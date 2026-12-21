@@ -85,9 +85,19 @@ function contact(over: Partial<OrderBuyerContact>): OrderBuyerContact {
   };
 }
 
+const viewer = createAuthenticatedSessionAdapter({
+  id: 'u2',
+  username: 'viewer',
+  email: 'viewer@example.com',
+  role: 'viewer',
+  permissions: [],
+  analyticsConsent: true,
+});
+
 function render(
   c: OrderBuyerContact | null,
-  extra: Record<string, unknown> = {}
+  extra: Record<string, unknown> = {},
+  sessionAdapter = createAuthenticatedSessionAdapter()
 ): ReturnType<typeof createMockApiClient> {
   const apiClient = createMockApiClient({
     buyerMessages: {
@@ -98,7 +108,7 @@ function render(
   });
   renderWithProviders(<BuyerContactCard internalOrderId="ol_order_1" channelLabel="Allegro" />, {
     apiClient,
-    sessionAdapter: createAuthenticatedSessionAdapter(),
+    sessionAdapter,
   });
   return apiClient;
 }
@@ -136,6 +146,7 @@ describe('BuyerContactCard (#3609)', () => {
       .mockRejectedValue(
         new ApiError('refused', 422, {
           code: 'BUYER_MESSAGE_REFUSED',
+          params: { reason: 'channel-refused' },
           providerMessage: 'Limit wiadomości',
         })
       );
@@ -146,6 +157,131 @@ describe('BuyerContactCard (#3609)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Limit wiadomości');
     expect(screen.getByLabelText('Reply')).toHaveValue('Tak');
+  });
+
+  it('should explain a coded refusal in plain words instead of the channel text', async () => {
+    const reply = vi.fn().mockRejectedValue(
+      new ApiError('refused', 422, {
+        code: 'BUYER_MESSAGE_REFUSED',
+        params: { reason: 'module-outdated' },
+      })
+    );
+    render(contact({ threads: [thread] }), { reply });
+
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'Tak' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The OpenLinker module in the shop is too old to send replies. Update the module in the shop.'
+    );
+  });
+
+  it('should fall back to the generic refusal for a reason this build does not know', async () => {
+    const reply = vi.fn().mockRejectedValue(
+      new ApiError('refused', 422, { code: 'BUYER_MESSAGE_REFUSED', params: { reason: 'new' } })
+    );
+    render(contact({ threads: [thread] }), { reply });
+
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'Tak' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Allegro did not accept the message. The text stayed in the field.'
+    );
+  });
+
+  it('should mark an unread thread read once when an operator opens it', async () => {
+    const markThreadRead = vi.fn().mockResolvedValue(undefined);
+    render(contact({ threads: [thread] }), { markThreadRead });
+
+    await waitFor(() => expect(markThreadRead).toHaveBeenCalledWith('t-1'));
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    expect(markThreadRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('should never mark a thread read for a viewer', async () => {
+    const markThreadRead = vi.fn().mockResolvedValue(undefined);
+    render(contact({ threads: [thread] }), { markThreadRead }, viewer);
+
+    expect(await screen.findByText('Czy mogę dopisać drugą paczkę?')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reply')).toBeDisabled();
+    expect(markThreadRead).not.toHaveBeenCalled();
+  });
+
+  it('should not mark a thread that is already read', async () => {
+    const markThreadRead = vi.fn().mockResolvedValue(undefined);
+    const read = { ...thread, unread: false };
+    render(contact({ threads: [read] }), {
+      markThreadRead,
+      openThread: vi.fn().mockResolvedValue({ ...opened, record: read }),
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toBeEnabled());
+    expect(markThreadRead).not.toHaveBeenCalled();
+  });
+
+  it('should render nothing for an order OpenLinker does not know', async () => {
+    const api = render(null, {
+      orderContact: vi.fn().mockRejectedValue(
+        new ApiError('missing', 404, { code: 'BUYER_MESSAGE_ORDER_NOT_FOUND' })
+      ),
+    });
+    await waitFor(() => expect(api.buyerMessages.orderContact).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId('contact-card')).toBeNull());
+    expect(screen.queryByText(/Could not load/)).toBeNull();
+  });
+
+  it('should send a message type with its text', async () => {
+    const sendMessageType = vi.fn().mockResolvedValue(undefined);
+    render(
+      contact({
+        capabilities: caps({
+          platformType: 'amazon',
+          readsThreads: false,
+          reply: 'message-types',
+          messagesPanelName: 'Seller Central',
+        }),
+        messageTypes: [
+          {
+            id: 'confirmDeliveryDetails',
+            text: { maxLength: 2000 },
+            files: null,
+            needsCoverageDates: false,
+          },
+        ],
+      }),
+      { sendMessageType }
+    );
+    fireEvent.change(await screen.findByLabelText('Message type'), {
+      target: { value: 'confirmDeliveryDetails' },
+    });
+    fireEvent.change(screen.getByLabelText(/Text in the buyer/), { target: { value: ' Hi ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send through Allegro' }));
+    await waitFor(() =>
+      expect(sendMessageType).toHaveBeenCalledWith('ol_order_1', {
+        typeId: 'confirmDeliveryDetails',
+        text: 'Hi',
+        files: [],
+        coverage: null,
+      })
+    );
+  });
+
+  it('should save a note for the buyer and clear the field', async () => {
+    const writeCustomerNote = vi.fn().mockResolvedValue(undefined);
+    render(
+      contact({
+        capabilities: caps({ platformType: 'shop', readsThreads: false, reply: 'customer-note' }),
+        customerNotes: { mode: 'append', notes: [], privateNote: null },
+      }),
+      { writeCustomerNote }
+    );
+    const field = await screen.findByLabelText('New note for the buyer');
+    await waitFor(() => expect(field).toBeEnabled());
+    fireEvent.change(field, { target: { value: 'Paczka jutro' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(writeCustomerNote).toHaveBeenCalledWith('ol_order_1', 'Paczka jutro'));
+    await waitFor(() => expect(field).toHaveValue(''));
   });
 
   it('should say when OpenLinker has no access to the messages', async () => {

@@ -12,49 +12,29 @@
  *
  * @module apps/web/src/features/buyer-messages/components
  */
-import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Select, StatusBadge, Textarea } from '@openlinker/ui';
+import { Button, Select, StatusBadge } from '@openlinker/ui';
 
 import { ApiError } from '../../../shared/api/api-error';
-import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { useDemoMode } from '../../system';
-import type {
-  BuyerContactCapabilities,
-  BuyerMessage,
-  BuyerReplyLimits,
-  BuyerThread,
-  OrderBuyerContact,
-} from '../api/buyer-messages.types';
+import { interpolate, useFormat } from '../../../shared/i18n';
+import type { BuyerContactCapabilities, BuyerMessage, BuyerThread } from '../api/buyer-messages.types';
 import {
   useCheckBuyerMessagesMutation,
-  useReplyToBuyerMutation,
-  useSendOrderMessageTypeMutation,
-  useWriteCustomerNoteMutation,
+  useMarkBuyerThreadReadMutation,
 } from '../hooks/use-buyer-message-mutations';
 import { useOpenBuyerThreadQuery } from '../hooks/use-open-buyer-thread-query';
 import { useOrderBuyerContactQuery } from '../hooks/use-order-buyer-contact-query';
-import { describeFileTypes, findFileProblem, formatBytes } from '../lib/reply-files';
-
-type Copy = ReturnType<typeof useMessages<'buyer-messages'>>['contact'];
-
-function useCopy(): Copy {
-  return useMessages('buyer-messages').contact;
-}
-
-function useCanWrite(): { canWrite: boolean; visible: boolean } {
-  const demoMode = useDemoMode();
-  return useWriteAccess('orders:write', demoMode);
-}
-
-function FileGlyph(): ReactElement {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M3 1h4l2 2v8H3z" fill="none" stroke="currentColor" />
-    </svg>
-  );
-}
+import { describeFileTypes, formatBytes } from '../lib/reply-files';
+import {
+  FileGlyph,
+  useCanWriteBuyerMessages as useCanWrite,
+  useContactCopy as useCopy,
+  type ContactCopy as Copy,
+} from './buyer-contact-parts';
+import { BuyerReplyForm } from './buyer-reply-form';
+import { CustomerNoteForm } from './customer-note-form';
+import { MessageTypeForm } from './message-type-form';
 
 function OpenIn({ url, channel }: { url: string | null; channel: string }): ReactElement | null {
   const copy = useCopy();
@@ -164,157 +144,6 @@ function Bubble({ m, pending }: { m: BuyerMessage; pending?: boolean }): ReactEl
   );
 }
 
-function Composer({
-  threadId,
-  internalOrderId,
-  claim,
-  limits,
-  channel,
-  hint,
-}: {
-  threadId: string;
-  internalOrderId: string | null;
-  claim: boolean;
-  limits: BuyerReplyLimits;
-  channel: string;
-  hint: ReactNode;
-}): ReactElement {
-  const copy = useCopy();
-  const { canWrite } = useCanWrite();
-  const [text, setText] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const reply = useReplyToBuyerMutation(threadId, internalOrderId);
-  const fileProblem = findFileProblem(files, limits.attachments);
-  const locked = !canWrite || reply.isPending;
-
-  const send = (): void => {
-    reply.mutate(
-      { text: text.trim(), files },
-      {
-        onSuccess: () => {
-          setText('');
-          setFiles([]);
-        },
-      }
-    );
-  };
-
-  let foot: ReactNode;
-  if (reply.isError) {
-    const err = reply.error;
-    foot = (
-      <p className="bm-error" role="alert">
-        {err instanceof ApiError && err.code === 'BUYER_MESSAGE_REFUSED' && err.providerMessage
-          ? interpolate(copy.refused, { channel, reason: err.providerMessage })
-          : copy.sendFailed}
-      </p>
-    );
-  } else if (fileProblem && limits.attachments) {
-    foot = (
-      <p className="bm-error" role="alert">
-        {fileProblem.kind === 'too-many'
-          ? interpolate(copy.tooManyFiles, { count: String(limits.attachments.maxCount) })
-          : interpolate(copy.fileRejected, {
-              channel,
-              file: fileProblem.file,
-              types: describeFileTypes(limits.attachments.mimeTypes),
-              size: formatBytes(limits.attachments.maxBytes),
-            })}
-      </p>
-    );
-  } else if (reply.data?.buyerEmailed === false && text === '' && files.length === 0) {
-    foot = (
-      <p className="bm-warning" role="status">
-        {interpolate(copy.buyerNotEmailed, { channel })}
-      </p>
-    );
-  } else if (!canWrite) {
-    foot = <p className="bm-quiet bm-small">{copy.viewer}</p>;
-  } else {
-    foot = <p className="bm-quiet bm-small">{hint}</p>;
-  }
-
-  const id = `bm-reply-${threadId}`;
-  return (
-    <div className="bm-composer" data-testid="message-composer">
-      <label className="bm-composer__label" htmlFor={id}>
-        {claim ? copy.claimReplyLabel : copy.replyLabel}
-      </label>
-      <Textarea
-        id={id}
-        rows={3}
-        value={text}
-        maxLength={limits.maxTextLength}
-        placeholder={copy.placeholder}
-        disabled={locked}
-        invalid={reply.isError}
-        onChange={(e) => setText(e.target.value)}
-      />
-      {files.length > 0 && (
-        <div className="bm-files">
-          {files.map((f, i) => (
-            <span
-              key={`${f.name}-${i}`}
-              className={`bm-file${fileProblem?.kind === 'rejected' && fileProblem.file === f.name ? ' bm-file--bad' : ''}`}
-            >
-              <FileGlyph /> {f.name} <span className="bm-quiet">{formatBytes(f.size)}</span>{' '}
-              <button
-                type="button"
-                className="bm-linkbtn"
-                disabled={locked}
-                onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}
-              >
-                {copy.removeFile}
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="bm-composer__row">
-        {limits.attachments ? (
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              accept={limits.attachments.mimeTypes.join(',')}
-              onChange={(e) => {
-                const picked = Array.from(e.target.files ?? []);
-                setFiles((all) => [...all, ...picked]);
-                e.target.value = '';
-              }}
-            />
-            <Button
-              tone="ghost"
-              className="button--sm"
-              disabled={locked}
-              onClick={() => fileInput.current?.click()}
-            >
-              {copy.addFile}
-            </Button>
-          </>
-        ) : (
-          <span className="bm-quiet bm-small">{copy.noFiles}</span>
-        )}
-        <span className="bm-quiet bm-small tabular bm-composer__count">
-          {text.length} / {limits.maxTextLength}
-        </span>
-        <Button
-          tone="primary"
-          className="button--sm"
-          disabled={locked || text.trim() === '' || fileProblem !== null}
-          onClick={send}
-        >
-          {reply.isPending ? copy.sending : copy.send}
-        </Button>
-      </div>
-      <div className="bm-composer__foot">{foot}</div>
-    </div>
-  );
-}
-
 /** One opened thread: messages fetched from the channel, then the reply box. */
 export function BuyerThreadPanel({
   thread,
@@ -329,6 +158,16 @@ export function BuyerThreadPanel({
   const format = useFormat();
   const opened = useOpenBuyerThreadQuery(thread.id);
   const claim = thread.kind === 'claim';
+  const { canWrite } = useCanWrite();
+  const markRead = useMarkBuyerThreadReadMutation(thread.id, thread.internalOrderId);
+  const { mutate: markReadMutate } = markRead;
+  // Opening is a read; marking read is a write a viewer must never make. Once per thread:
+  // the list row (`thread`) is refreshed after the write, so a re-opened thread is not marked again.
+  const unreadOnOpen = thread.unread && opened.data?.record.unread === true;
+  const askedToMark = markRead.isPending || markRead.isSuccess || markRead.isError;
+  useEffect(() => {
+    if (canWrite && unreadOnOpen && !askedToMark) markReadMutate();
+  }, [canWrite, unreadOnOpen, askedToMark, markReadMutate]);
 
   if (opened.isPending) return <Skeleton />;
   if (opened.isError) {
@@ -373,7 +212,7 @@ export function BuyerThreadPanel({
       {record.closed ? (
         <p className="bm-limit">{copy.claimClosed}</p>
       ) : caps.reply === 'message' && limits ? (
-        <Composer
+        <BuyerReplyForm
           key={record.id}
           threadId={record.id}
           internalOrderId={record.internalOrderId}
@@ -426,208 +265,6 @@ function pickThread(threads: BuyerThread[]): BuyerThread | null {
   );
 }
 
-function MessageTypes({
-  contact,
-  channel,
-  panel,
-}: {
-  contact: OrderBuyerContact;
-  channel: string;
-  /** Where the channel keeps the messages it does not pass on. */
-  panel: string;
-}): ReactElement {
-  const copy = useCopy();
-  const { canWrite } = useCanWrite();
-  const [typeId, setTypeId] = useState('');
-  const [text, setText] = useState('');
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const send = useSendOrderMessageTypeMutation(contact.internalOrderId);
-  const types = contact.messageTypes ?? [];
-  const t = types.find((x) => x.id === typeId);
-  // OpenLinker sends no files to the channel, so a type that needs one is sent in the channel's panel.
-  const needsFile = (t?.files?.minCount ?? 0) > 0;
-  const ready = Boolean(t) && !needsFile && (!t?.needsCoverageDates || (start !== '' && end !== ''));
-  const typeName = (id: string): string => (copy.messageTypeNames as Record<string, string>)[id] ?? id;
-  if (types.length === 0)
-    return <p className="bm-quiet bm-small">{interpolate(copy.noMessageTypes, { channel })}</p>;
-  return (
-    <div className="bm-composer" data-testid="message-composer">
-      <label className="bm-composer__label" htmlFor="bm-type">
-        {copy.messageTypeLabel}
-      </label>
-      <Select
-        id="bm-type"
-        value={typeId}
-        disabled={!canWrite}
-        onChange={(e) => setTypeId(e.target.value)}
-      >
-        <option value="">{interpolate(copy.messageTypePlaceholder, { channel })}</option>
-        {types.map((x) => (
-          <option key={x.id} value={x.id}>
-            {typeName(x.id)}
-          </option>
-        ))}
-      </Select>
-      <div className="bm-type-slot">
-        {t?.text && (
-          <Textarea
-            rows={3}
-            maxLength={t.text.maxLength}
-            value={text}
-            disabled={!canWrite}
-            placeholder={copy.messageTypeText}
-            aria-label={copy.messageTypeText}
-            onChange={(e) => setText(e.target.value)}
-          />
-        )}
-        {t?.needsCoverageDates && (
-          <div className="bm-composer__row">
-            <label className="bm-small">
-              {copy.coverageStart}{' '}
-              <input
-                type="date"
-                value={start}
-                disabled={!canWrite}
-                onChange={(e) => setStart(e.target.value)}
-              />
-            </label>
-            <label className="bm-small">
-              {copy.coverageEnd}{' '}
-              <input
-                type="date"
-                value={end}
-                disabled={!canWrite}
-                onChange={(e) => setEnd(e.target.value)}
-              />
-            </label>
-          </div>
-        )}
-        {needsFile && (
-          <p className="bm-quiet bm-small">{interpolate(copy.messageTypeNeedsFile, { panel })}</p>
-        )}
-        {!t && (
-          <p className="bm-quiet bm-small">{interpolate(copy.messageTypeHint, { channel })}</p>
-        )}
-      </div>
-      <div className="bm-composer__row">
-        <span className="bm-composer__count" />
-        <Button
-          tone="primary"
-          className="button--sm"
-          disabled={!ready || !canWrite || send.isPending}
-          onClick={() =>
-            send.mutate({
-              typeId,
-              text: text.trim() || null,
-              files: [],
-              coverage: t?.needsCoverageDates ? { startDate: start, endDate: end } : null,
-            })
-          }
-        >
-          {send.isPending ? copy.sending : interpolate(copy.sendVia, { channel })}
-        </Button>
-      </div>
-      <div className="bm-composer__foot">
-        {send.isError ? (
-          <p className="bm-error" role="alert">
-            {send.error instanceof ApiError && send.error.providerMessage
-              ? interpolate(copy.refused, { channel, reason: send.error.providerMessage })
-              : copy.sendFailed}
-          </p>
-        ) : send.isSuccess ? (
-          <p className="bm-quiet bm-small">{interpolate(copy.messageTypeSent, { channel })}</p>
-        ) : !canWrite ? (
-          <p className="bm-quiet bm-small">{copy.viewer}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function CustomerNote({
-  contact,
-  channel,
-}: {
-  contact: OrderBuyerContact;
-  channel: string;
-}): ReactElement {
-  const copy = useCopy();
-  const format = useFormat();
-  const { canWrite } = useCanWrite();
-  const notes = contact.customerNotes;
-  const replace = notes?.mode === 'replace';
-  const current = replace ? notes?.notes[0]?.text ?? '' : '';
-  const [text, setText] = useState(current);
-  const save = useWriteCustomerNoteMutation(contact.internalOrderId);
-  const dirty = replace ? text !== current : text.trim() !== '';
-  return (
-    <>
-      {!replace && notes && notes.notes.length > 0 && (
-        <ul className="bm-sent">
-          {notes.notes.map((n, i) => (
-            <li key={`${n.createdAt ?? ''}-${i}`}>
-              <span lang="und">{n.text}</span>
-              {n.createdAt && (
-                <span className="bm-quiet bm-small tabular">
-                  {interpolate(copy.savedAt, { date: format.dateTime(n.createdAt) })}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="bm-composer" data-testid="message-composer">
-        <label className="bm-composer__label" htmlFor="bm-note">
-          {replace ? copy.publicNoteLabel : copy.customerNoteLabel}
-        </label>
-        <Textarea
-          id="bm-note"
-          rows={replace ? 2 : 3}
-          value={text}
-          maxLength={5000}
-          disabled={!canWrite || save.isPending}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <div className="bm-composer__row">
-          <span className="bm-quiet bm-small">
-            {interpolate(replace ? copy.publicNoteHint : copy.customerNoteHint, { channel })}
-          </span>
-          <span className="bm-composer__count" />
-          <Button
-            tone={replace ? 'secondary' : 'primary'}
-            className="button--sm"
-            disabled={!canWrite || !dirty || save.isPending}
-            onClick={() =>
-              save.mutate(text.trim(), { onSuccess: () => (replace ? undefined : setText('')) })
-            }
-          >
-            {replace ? interpolate(copy.saveInChannel, { channel }) : copy.saveNote}
-          </Button>
-        </div>
-        <div className="bm-composer__foot">
-          {save.isError ? (
-            <p className="bm-error" role="alert">
-              {interpolate(copy.saveFailed, { channel })}
-            </p>
-          ) : save.isSuccess ? (
-            <p className="bm-quiet bm-small">{interpolate(copy.saved, { channel })}</p>
-          ) : !canWrite ? (
-            <p className="bm-quiet bm-small">{copy.viewer}</p>
-          ) : null}
-        </div>
-      </div>
-      {replace && notes?.privateNote && (
-        <div className="bm-quote">
-          <span className="bm-eyebrow">{copy.privateNote}</span>
-          <p>{notes.privateNote}</p>
-          <span className="bm-quiet bm-small">{copy.readOnly}</span>
-        </div>
-      )}
-    </>
-  );
-}
-
 export interface BuyerContactCardProps {
   internalOrderId: string;
   /** The order's channel, resolved by the page (e.g. "Allegro"). */
@@ -655,6 +292,10 @@ export function BuyerContactCard({
         <Skeleton />
       </section>
     );
+  }
+  // An order OpenLinker does not know has no contact to show, same as an unknown channel.
+  if (query.error instanceof ApiError && query.error.code === 'BUYER_MESSAGE_ORDER_NOT_FOUND') {
+    return null;
   }
   if (query.isError) {
     return (
@@ -757,7 +398,12 @@ export function BuyerContactCard({
           {contact.failedParts.includes('messageTypes') ? (
             <p className="bm-error">{interpolate(copy.loadFailed, { channel })}</p>
           ) : (
-            <MessageTypes contact={contact} channel={channel} panel={caps.messagesPanelName ?? channel} />
+            <MessageTypeForm
+              internalOrderId={contact.internalOrderId}
+              types={contact.messageTypes ?? []}
+              channel={channel}
+              panel={caps.messagesPanelName ?? channel}
+            />
           )}
         </>
       ) : caps.reply === 'customer-note' ? (
@@ -773,9 +419,10 @@ export function BuyerContactCard({
           {contact.failedParts.includes('customerNotes') ? (
             <p className="bm-error">{interpolate(copy.loadFailed, { channel })}</p>
           ) : (
-            <CustomerNote
+            <CustomerNoteForm
               key={contact.customerNotes?.notes[0]?.text ?? ''}
-              contact={contact}
+              internalOrderId={contact.internalOrderId}
+              notes={contact.customerNotes}
               channel={channel}
             />
           )}

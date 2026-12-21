@@ -280,6 +280,7 @@ export function createMockApiClient(
         failedParts: [],
       }),
       openThread: vi.fn(),
+      markThreadRead: vi.fn().mockResolvedValue(undefined),
       reply: vi.fn(),
       sendMessageType: vi.fn(),
       writeCustomerNote: vi.fn(),

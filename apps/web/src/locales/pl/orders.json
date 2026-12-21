@@ -1193,7 +1193,7 @@
     },
     "chips": {
       "blocked": "Zablokowane",
-      "buyerMessage": "Wiadomość kupującego",
+      "buyerMessage": "Wiadomość",
       "buyerMessageValue": "Nowa",
       "buyerNote": "Notatka klienta",
       "buyerNoteValue": "Jest",

@@ -7,14 +7,19 @@
  * messages still appears in the channel filter, marked, and says where its
  * messages are instead of showing an empty list as if nobody wrote.
  *
+ * Filter, channel, opened thread and page live in the URL, so a link or a
+ * reload lands on the same view.
+ *
  * @module apps/web/src/pages/orders
  */
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Chip,
   EmptyState,
   ErrorState,
+  ListPagination,
   LoadingState,
   PageLayout,
   Popover,
@@ -35,18 +40,46 @@ import { interpolate, useFormat, useMessages } from '../../shared/i18n';
 import { usePlatforms } from '../../shared/plugins';
 
 const FILTERS: BuyerInboxFilter[] = ['all', 'unread', 'awaiting', 'claim'];
+const PAGE_SIZE = 50;
+
+function readFilter(value: string | null): BuyerInboxFilter {
+  return FILTERS.find((f) => f === value) ?? 'all';
+}
+
+function readOffset(value: string | null): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
 
 export function BuyerMessagesPage(): ReactElement {
   const m = useMessages('buyer-messages');
   const copy = m.inbox;
   const format = useFormat();
   const platforms = usePlatforms();
-  const [filter, setFilter] = useState<BuyerInboxFilter>('all');
-  const [connectionId, setConnectionId] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filter = readFilter(searchParams.get('filter'));
+  const connectionId = searchParams.get('connectionId') ?? '';
+  const selected = searchParams.get('thread');
+  const offset = readOffset(searchParams.get('offset'));
   // On a narrow screen only one pane shows: the list, or the opened thread with a way back.
-  const [opened, setOpened] = useState(false);
-  const query = useBuyerInboxQuery({ filter, connectionId: connectionId || undefined, limit: 100 });
+  const opened = selected !== null;
+  const update = (patch: Record<string, string | null>): void => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === '') next.delete(key);
+      else next.set(key, value);
+    }
+    setSearchParams(next);
+  };
+  // A new filter or channel is a new list: back to its first page, nothing opened.
+  const changeView = (patch: Record<string, string | null>): void =>
+    update({ ...patch, offset: null, thread: null });
+  const query = useBuyerInboxQuery({
+    filter,
+    connectionId: connectionId || undefined,
+    limit: PAGE_SIZE,
+    offset,
+  });
 
   const connections = query.data?.connections ?? [];
   const capsById = new Map(connections.map((c) => [c.connectionId, c]));
@@ -104,10 +137,7 @@ export function BuyerMessagesPage(): ReactElement {
           <Button
             tone="secondary"
             className="button--sm"
-            onClick={() => {
-              setFilter('all');
-              setConnectionId('');
-            }}
+            onClick={() => changeView({ filter: null, connectionId: null })}
           >
             {copy.showAll}
           </Button>
@@ -127,10 +157,7 @@ export function BuyerMessagesPage(): ReactElement {
                 data-testid="inbox-row"
                 className={`bm-row${active ? ' is-active' : ''}${t.unread ? ' is-unread' : ''}`}
                 aria-current={active ? 'true' : undefined}
-                onClick={() => {
-                  setSelected(t.id);
-                  setOpened(true);
-                }}
+                onClick={() => update({ thread: t.id })}
               >
                 <span className="bm-row__top">
                   <span
@@ -210,7 +237,11 @@ export function BuyerMessagesPage(): ReactElement {
       <div className="bm-inbox__bar">
         <div className="bm-chips" role="group" aria-label={copy.listLabel}>
           {FILTERS.map((f) => (
-            <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
+            <Chip
+              key={f}
+              active={filter === f}
+              onClick={() => changeView({ filter: f === 'all' ? null : f })}
+            >
               {filterLabel[f]}
               {f === 'unread' && query.data ? (
                 <span className="tabular"> {query.data.counts.unread}</span>
@@ -221,10 +252,7 @@ export function BuyerMessagesPage(): ReactElement {
         <Select
           aria-label={copy.channelLabel}
           value={connectionId}
-          onChange={(e) => {
-            setConnectionId(e.target.value);
-            setSelected(null);
-          }}
+          onChange={(e) => changeView({ connectionId: e.target.value })}
           className="bm-inbox__channel"
         >
           <option value="">{copy.allChannels}</option>
@@ -238,14 +266,31 @@ export function BuyerMessagesPage(): ReactElement {
       </div>
       <div className="bm-inbox-wrap">
         <div className={`bm-inbox${opened ? ' is-open' : ''}`}>
-          <div className="bm-inbox__left">{list}</div>
+          <div className="bm-inbox__left">
+            {list}
+            {query.data && items.length > 0 && (
+              <ListPagination
+                variant="quiet"
+                offset={offset}
+                limit={PAGE_SIZE}
+                rowCount={items.length}
+                total={query.data.total}
+                totalState="known"
+                showTotalLoader={false}
+                rowsArePlaceholder={query.isPlaceholderData}
+                onOffsetChange={(next) =>
+                  update({ offset: next > 0 ? String(next) : null, thread: null })
+                }
+              />
+            )}
+          </div>
           <div className="bm-inbox__right">
             {showPane && row && rowCaps ? (
               <div key={row.id} className="bm-stack">
                 <button
                   type="button"
                   className="bm-linkbtn bm-inbox__back"
-                  onClick={() => setOpened(false)}
+                  onClick={() => update({ thread: null })}
                 >
                   ← {copy.back}
                 </button>

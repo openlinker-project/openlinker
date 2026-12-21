@@ -18,6 +18,8 @@ export interface BuyerMessagesApi {
   connections: () => Promise<BuyerContactCapabilities[]>;
   orderContact: (internalOrderId: string) => Promise<OrderBuyerContact>;
   openThread: (threadId: string) => Promise<OpenedBuyerThread>;
+  /** Marks the thread read in OpenLinker and, best effort, in the channel. */
+  markThreadRead: (threadId: string) => Promise<void>;
   reply: (threadId: string, input: { text: string; files: File[] }) => Promise<BuyerReplyResponse>;
   sendMessageType: (
     internalOrderId: string,
@@ -51,6 +53,9 @@ export function createBuyerMessagesApi(request: ApiRequest): BuyerMessagesApi {
     },
     openThread(threadId): Promise<OpenedBuyerThread> {
       return request<OpenedBuyerThread>(`/buyer-messages/threads/${enc(threadId)}`);
+    },
+    async markThreadRead(threadId): Promise<void> {
+      await request<unknown>(`/buyer-messages/threads/${enc(threadId)}/read`, { method: 'POST' });
     },
     reply(threadId, input): Promise<BuyerReplyResponse> {
       const body = new FormData();
