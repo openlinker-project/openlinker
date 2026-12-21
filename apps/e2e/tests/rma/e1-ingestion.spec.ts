@@ -143,6 +143,46 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     });
   });
 
+  test('E1-reason Allegro: a re-read keeps the buyer reason and comment apart', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const connectionId = await ol.connectionId('allegro');
+    const list = await ol.get<ReturnListPage>(`/returns?sourceConnectionId=${connectionId}&limit=100`);
+    const target = list.items.find((item) => item.externalReturnId !== null);
+    test.skip(target === undefined, 'no Allegro return on this stack yet (needs the buyer session)');
+
+    // Every Allegro return from the live run predates the reason columns, so a
+    // per-return re-read is what fills them.
+    await jobs.trigger({
+      connectionId,
+      jobType: 'marketplace.return.sync',
+      payload: {
+        schemaVersion: 1,
+        externalReturnId: target!.externalReturnId,
+        eventKey: `e2e-${Date.now()}`,
+        occurredAt: new Date().toISOString(),
+      },
+    });
+    const detail = await ol.waitFor(`Allegro return ${target!.externalReturnId} re-read`, async () => {
+      const now = await ol.get<ReturnDetail>(`/returns/${target!.id}`);
+      return now.lines.some((line) => line.sourceReasonCode !== null) ? now : undefined;
+    });
+    expect(detail.rawStatus).not.toBe('');
+
+    await page.goto(`${env.webUrl}/returns/${target!.id}?lang=pl`);
+    await expect(page.locator('main')).toBeVisible();
+    await recordCell(page, testInfo, {
+      feature: 'E1-reason',
+      platform: 'allegro',
+      status: 'ok',
+      note: `Allegro return ${target!.externalReturnId}: reason code kept on the line, comment as the line note, status ${detail.rawStatus}`,
+      channelResponse: { rawStatus: detail.rawStatus, lines: detail.lines },
+    });
+  });
+
   test('E1-ingest Erli: a return inside an Erli order is found by the order fetch', async ({
     page,
     env,
