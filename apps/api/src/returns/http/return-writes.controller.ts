@@ -1188,8 +1188,10 @@ export class ReturnWritesController {
           order === null
             ? null
             : {
-                totalAmount: order.totalAmount,
-                currency: order.currency,
+                // The channel's totals stand in while the order awaits mapping,
+                // so its ceiling is checked rather than skipped (#4624 E2).
+                totalAmount: order.totalAmount ?? order.nativeTotals?.amount ?? null,
+                currency: order.currency ?? order.nativeTotals?.currency ?? null,
                 taxTreatment: order.taxTreatment,
                 totalTaxTreatment: order.totalTaxTreatment,
               },

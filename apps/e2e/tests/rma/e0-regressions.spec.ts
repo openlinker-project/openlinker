@@ -9,22 +9,18 @@
  *
  * @module apps/e2e/tests/rma
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
 import { expect, test } from '../../src/fixtures/test';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
 import { findOrderByNumber, shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
+import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
 
-const run = promisify(execFile);
 const RMA = process.env.E2E_RMA === '1';
 const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
 const SHOPIFY_TSHIRT_M = 'gid://shopify/ProductVariant/68451785834777';
 const SHOPIFY_STOCKED_LOCATION = 'gid://shopify/Location/118877028633';
 const SHOPIFY_EMPTY_LOCATION = 'gid://shopify/Location/118876700953';
-const WC_CONTAINER = process.env.E2E_WC_CONTAINER ?? 'olrma-woocommerce';
 
 interface ReturnDetail {
   id: string;
@@ -334,20 +330,6 @@ function requireShopify(): ShopifyAdmin {
 }
 
 /** A fresh paid order and a buyer return request on Shopify, both ingested by OpenLinker. */
-/** The OpenLinker order id once the WooCommerce order poll picked it up. */
-async function wooOrderInOl(
-  ol: RmaOl,
-  jobs: { trigger(input: { connectionId: string; jobType: string }): Promise<string> },
-  connectionId: string,
-  wooOrderId: string,
-): Promise<string> {
-  const found = await ol.waitFor(`WooCommerce order ${wooOrderId} in OpenLinker`, async () => {
-    await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
-    return findOrderByNumber(ol, connectionId, wooOrderId);
-  });
-  return found.internalOrderId;
-}
-
 interface CorrectionPreview {
   proposal: {
     invoiceRecordId: string;
@@ -437,8 +419,3 @@ async function createShoperOrder(quantity: number): Promise<string> {
   return String(body);
 }
 
-/** Run PHP inside the WordPress container through WP-CLI. */
-async function wp(php: string): Promise<string> {
-  const { stdout } = await run('docker', ['exec', WC_CONTAINER, 'wp', '--allow-root', 'eval', php]);
-  return stdout;
-}

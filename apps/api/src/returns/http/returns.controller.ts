@@ -453,7 +453,10 @@ export class ReturnsController {
           executedBy: refund.executedBy,
         })
       ),
-      orderCurrency: orderRecord?.currency ?? null,
+      // An order still awaiting product mapping has no denormalized currency
+      // yet; the channel's own totals carry it, and refunding must not wait
+      // for the mapping (#4624 E2).
+      orderCurrency: orderRecord?.currency ?? orderRecord?.nativeTotals?.currency ?? null,
       restockAttestations: restockAttestations.map(
         (attestation): ReturnRestockAttestationDto => ({
           eventId: attestation.eventId,
