@@ -42,7 +42,15 @@ import {
   readWooCommerceGatewayId,
 } from './woocommerce-payment-method';
 import type { Connection } from '@openlinker/core/identifier-mapping';
+import type {
+  ExecuteRefundCommand,
+  RefundExecutionResult,
+  RefundExecutor,
+  RefundSourceReader,
+  SourceRefundObservation,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
+import { executeWooCommerceRefund, listWooCommerceRefunds } from './order-source/woocommerce-refunds';
 import type { IWooCommerceHttpClient } from '../http/woocommerce-http-client.interface';
 import { WooCommerceHttpResponseException } from '../http/woocommerce-http-response.exception';
 import { WooCommerceResourceNotFoundException } from '../../domain/exceptions/woocommerce-resource-not-found.exception';
@@ -78,7 +86,9 @@ export class WooCommerceOrderSourceAdapter
     OrderSourcePort,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    RefundSourceReader,
+    RefundExecutor
 {
   private readonly logger = new Logger(WooCommerceOrderSourceAdapter.name);
 
@@ -86,6 +96,16 @@ export class WooCommerceOrderSourceAdapter
     private readonly httpClient: IWooCommerceHttpClient,
     private readonly connection: Connection,
   ) {}
+
+  /** #4624 E2: the refunds WooCommerce holds for one order. */
+  listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
+    return listWooCommerceRefunds(this.httpClient, input.externalOrderId);
+  }
+
+  /** #4624 E2: ask WooCommerce (and its payment gateway) to refund. */
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeWooCommerceRefund(this.httpClient, command);
+  }
 
   /**
    * Seconds the seeded cursor is moved behind the newest order's modification
