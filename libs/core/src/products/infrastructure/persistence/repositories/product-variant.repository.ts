@@ -36,6 +36,35 @@ import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
  * Deterministic variant order (#3588): without an ORDER BY the heap order moves
  * on every UPDATE (each cost PATCH), so the product page's rows jumped.
  */
+/**
+ * Mapping types that keep a stale variant visible in the list counts (#4623).
+ * A `ProductVariant` mapping means the master still names the variant, so its
+ * staleness is a real deletion. An `Offer` or `ShopProduct` mapping means a
+ * listing was paused with it.
+ */
+const SUPERSEDED_SYNTHETIC_MAPPING_TYPES = [
+  CORE_ENTITY_TYPE.ProductVariant,
+  CORE_ENTITY_TYPE.Offer,
+  CORE_ENTITY_TYPE.ShopProduct,
+];
+
+/**
+ * A stale variant that replaced nothing at the source (#4623): the synthetic
+ * variant of a simple product that later got combinations. The adapter drops
+ * its `ProductVariant` mapping, the product keeps live variants, and no listing
+ * points at it. Read-only join on `identifier_mappings` (ADR-036).
+ */
+const SUPERSEDED_SYNTHETIC_VARIANT_SQL = `variant."isStale" = true
+  AND NOT EXISTS (
+    SELECT 1 FROM identifier_mappings im
+    WHERE im."internalId" = variant."id"
+      AND im."entityType" IN (:...supersededMappingTypes)
+  )
+  AND EXISTS (
+    SELECT 1 FROM product_variants live
+    WHERE live."productId" = variant."productId" AND live."isStale" = false
+  )`;
+
 export const VARIANT_STABLE_ORDER = { sku: { direction: 'ASC', nulls: 'LAST' }, id: 'ASC' } as const;
 
 @Injectable()
@@ -136,6 +165,9 @@ export class ProductVariantRepository implements ProductVariantRepositoryPort {
     if (staleOnly) {
       queryBuilder.andWhere('variant.isStale = true');
     }
+    queryBuilder.andWhere(`NOT (${SUPERSEDED_SYNTHETIC_VARIANT_SQL})`, {
+      supersededMappingTypes: SUPERSEDED_SYNTHETIC_MAPPING_TYPES,
+    });
 
     const rows = await queryBuilder
       .groupBy('variant.productId')
