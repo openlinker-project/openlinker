@@ -79,6 +79,7 @@ import {
   ReturnBundleRefusedError,
   ReturnLineNotFoundError,
   ReturnNotFoundError,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   type AttestStockResult,
   type BundleReturnInput,
@@ -1152,6 +1153,11 @@ export class ReturnWritesController {
                 candidatesPriceOrRateDiffer: line.candidatesPriceOrRateDiffer,
                 componentCredit: line.componentCredit ?? null,
               })),
+              delivery: {
+                status: result.proposal.delivery.status,
+                explanation: describeCorrectionDeliveryStatus(result.proposal.delivery.status),
+                candidates: result.proposal.delivery.candidates.map((candidate) => ({ ...candidate })),
+              },
             },
     };
   }

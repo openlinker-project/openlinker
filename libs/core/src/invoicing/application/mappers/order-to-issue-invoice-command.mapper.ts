@@ -548,9 +548,13 @@ function applyDelivery(
   order: Order,
   delivery: ResolvedDeliveryLine
 ): InvoiceLine[] {
-  const spread = spreadIntoProductLines(productLines, order, delivery);
+  const products = productLines.map((line) => ({ ...line, lineKind: line.lineKind ?? ('product' as const) }));
+  const spread = spreadIntoProductLines(products, order, delivery);
   if (spread !== null) return spread;
-  return [...productLines, ...deliveryLinesFor(order, delivery)];
+  return [
+    ...products,
+    ...deliveryLinesFor(order, delivery).map((line) => ({ ...line, lineKind: 'delivery' as const })),
+  ];
 }
 
 /**

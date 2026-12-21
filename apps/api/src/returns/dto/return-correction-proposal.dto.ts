@@ -14,9 +14,11 @@
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ReturnCorrectionDeliveryStatusValues,
   ReturnCorrectionLineStatusValues,
   ReturnCorrectionNoMatchReasonValues,
   ReturnCorrectionProposalOutcomeValues,
+  type ReturnCorrectionDeliveryStatus,
   type ReturnCorrectionLineStatus,
   type ReturnCorrectionNoMatchReason,
   type ReturnCorrectionProposalOutcome,
@@ -107,6 +109,25 @@ export class ReturnCorrectionProposalLineDto {
   } | null;
 }
 
+export class ReturnCorrectionDeliveryDto {
+  @ApiProperty({
+    enum: ReturnCorrectionDeliveryStatusValues,
+    description:
+      'Whether the invoice delivery charge can be credited too (#3290). Crediting it is the ' +
+      'operator\'s choice, never added on its own.',
+  })
+  status!: ReturnCorrectionDeliveryStatus;
+
+  @ApiProperty({ description: 'Operator-facing sentence for `status`, from the one core helper.' })
+  explanation!: string;
+
+  @ApiProperty({
+    type: [ReturnCorrectionCandidateDto],
+    description: 'The delivery line(s) to bring to zero; empty unless `creditable`.',
+  })
+  candidates!: ReturnCorrectionCandidateDto[];
+}
+
 export class ReturnCorrectionProposalBodyDto {
   @ApiProperty() returnId!: string;
   @ApiProperty() internalOrderId!: string;
@@ -117,6 +138,9 @@ export class ReturnCorrectionProposalBodyDto {
 
   @ApiProperty({ type: [ReturnCorrectionProposalLineDto] })
   lines!: ReturnCorrectionProposalLineDto[];
+
+  @ApiProperty({ type: ReturnCorrectionDeliveryDto })
+  delivery!: ReturnCorrectionDeliveryDto;
 }
 
 export class ReturnCorrectionProposalResponseDto {

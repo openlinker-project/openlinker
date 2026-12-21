@@ -54,6 +54,7 @@ import { ORDER_CHANGE_SERVICE_TOKEN, type IOrderChangeService } from '@openlinke
 import { Logger } from '@openlinker/shared/logging';
 
 import {
+  classifyReturnCorrectionDelivery,
   classifyReturnCorrectionLines,
   summarizeComponentCredits,
 } from '../../domain/domain-services/return-correction-matching.domain-service';
@@ -267,6 +268,7 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       invoiceDocumentNumber: invoice.documentNumber,
       currency: snapshot.currency,
       lines,
+      delivery: classifyReturnCorrectionDelivery(snapshot.lines),
     };
 
     if (!lines.some(isCorrectable)) {

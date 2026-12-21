@@ -58,6 +58,9 @@ const proposalSchema = z.object({
       invoiceDocumentNumber: z.string().nullish(),
       currency: z.string(),
       lines: z.array(lineSchema),
+      delivery: z
+        .object({ status: z.string(), candidates: z.array(candidateSchema).nullish() })
+        .nullish(),
     })
     .nullish(),
   changeId: z.string().nullish(),
@@ -106,6 +109,10 @@ export function parseCorrectionProposal(raw: unknown): ReturnCorrectionProposalR
               candidatesPriceOrRateDiffer: line.candidatesPriceOrRateDiffer ?? false,
               componentCredit: line.componentCredit ?? null,
             })),
+            delivery: {
+              status: body.delivery?.status ?? 'unidentifiable',
+              candidates: body.delivery?.candidates ?? [],
+            },
           },
   };
 }

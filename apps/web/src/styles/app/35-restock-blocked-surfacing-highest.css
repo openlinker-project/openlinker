@@ -173,6 +173,17 @@
   font-size: 0.8125rem;
 }
 
+.returns-proposal-panel__delivery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.returns-proposal-panel__delivery p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
 .returns-proposal-panel__footer {
   display: flex;
   flex-direction: column;

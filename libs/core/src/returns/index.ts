@@ -325,6 +325,7 @@ export type { ReturnAttributionMatch } from './domain/ports/return-repository.po
 // withdrawn.
 export {
   ReturnCorrectionLineStatusValues,
+  ReturnCorrectionDeliveryStatusValues,
   ReturnCorrectionNoMatchReasonValues,
   ReturnCorrectionProposalOutcomeValues,
 } from './domain/types/return-correction-proposal.types';
@@ -332,6 +333,8 @@ export type {
   ReturnCorrectionCandidate,
   ReturnCorrectionComponentCredit,
   ReturnCorrectionLineStatus,
+  ReturnCorrectionDelivery,
+  ReturnCorrectionDeliveryStatus,
   ReturnCorrectionNoMatchReason,
   ReturnCorrectionProposal,
   ReturnCorrectionProposalLine,
@@ -339,7 +342,9 @@ export type {
   ReturnCorrectionProposalResult,
 } from './domain/types/return-correction-proposal.types';
 export {
+  classifyReturnCorrectionDelivery,
   classifyReturnCorrectionLines,
+  describeCorrectionDeliveryStatus,
   describeCorrectionNoMatchReason,
   normalizeCorrectionLineName,
 } from './domain/domain-services/return-correction-matching.domain-service';

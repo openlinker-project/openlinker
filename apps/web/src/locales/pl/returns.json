@@ -471,6 +471,13 @@
     "candidate": "{name} - {quantity} × {unitPrice} ({taxRate})",
     "candidatesDiffer": "Te pozycje różnią się ceną lub stawką VAT, więc wybór zmienia kwotę korekty.",
     "cleanBanner": "Każda zwrócona pozycja pasuje dokładnie do jednej pozycji faktury.",
+    "delivery": {
+      "already-credited": "Dostawa została już skorygowana wcześniejszą korektą.",
+      "creditable": "Zwróć też dostawę ({amount})",
+      "creditableHint": "Kwota z faktury. Zaznacz, gdy kupującemu należy się zwrot kosztu dostawy.",
+      "no-delivery": "Faktura nie ma osobnej opłaty za dostawę.",
+      "unidentifiable": "Faktura jest sprzed oznaczania linii dostawy. Dostawę skoryguj ręcznie, jeśli trzeba."
+    },
     "handoff": "Przejrzyj i wystaw korektę",
     "handoffConnectionStale": "Połączenie, które wystawiło tę fakturę, jest wyłączone albo nie jest już skonfigurowane do fakturowania - nie można stąd teraz wystawić korekty.",
     "handoffDialogTitle": "Wystaw korektę",

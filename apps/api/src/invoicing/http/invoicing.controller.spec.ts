@@ -1019,6 +1019,7 @@ describe('InvoicingController', () => {
                 unitPriceGross: 100,
                 taxRate: '',
                 orderLineId: 'li_1',
+                lineKind: 'product',
               },
             ],
           }),

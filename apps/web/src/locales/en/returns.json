@@ -465,6 +465,13 @@
     "candidate": "{name} - {quantity} × {unitPrice} ({taxRate})",
     "candidatesDiffer": "These candidates differ in price or tax rate, so the choice changes the amount credited.",
     "cleanBanner": "Every returned line matched exactly one invoice line.",
+    "delivery": {
+      "already-credited": "An earlier correction already credited the delivery.",
+      "creditable": "Credit the delivery too ({amount})",
+      "creditableHint": "The amount on the invoice. Tick it when the buyer is owed the delivery cost back.",
+      "no-delivery": "The invoice has no separate delivery charge.",
+      "unidentifiable": "The invoice predates marked delivery lines. Correct the delivery by hand if needed."
+    },
     "handoff": "Review and issue correction",
     "handoffConnectionStale": "The connection that issued this invoice is disabled or no longer set up for invoicing - a correction cannot be issued from here right now.",
     "handoffDialogTitle": "Issue correction",

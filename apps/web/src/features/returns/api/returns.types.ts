@@ -461,6 +461,12 @@ export interface ReturnCorrectionProposal {
   invoiceDocumentNumber: string | null;
   currency: string;
   lines: ReturnCorrectionProposalLine[];
+  /**
+   * The invoice's delivery charge (#3290). `creditable` lists the line(s) an
+   * operator may choose to credit; any other status says why there is none.
+   * An absent field (older API) reads as `unidentifiable`.
+   */
+  delivery: { status: string; candidates: ReturnCorrectionCandidate[] };
 }
 
 export interface ReturnCorrectionProposalResult {

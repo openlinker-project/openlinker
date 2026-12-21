@@ -500,6 +500,15 @@ export interface InvoiceLine {
    */
   orderLineId?: string;
   /**
+   * What this line charges for: a product (or set) the buyer bought, or the
+   * delivery (#3290). Set by the order mapper so a later correction can find the
+   * delivery without reading the line's name: the delivery label is operator
+   * configurable and a mixed-rate basket prints it on several lines. Absent on
+   * lines built before the field existed; a snapshot with no line carrying it
+   * cannot say which line is delivery.
+   */
+  lineKind?: InvoiceLineKind;
+  /**
    * Set only on a line that is a COMPONENT of a set (`{lineId}~c:{variantId}`
    * order line id): the number of set units the whole component line covers.
    * It lets a return credit a returned set across its component lines
@@ -589,6 +598,10 @@ export interface IssuedSnapshotBuyer {
  * `documentType`/clearance reference/number/issue date are read from the
  * `InvoiceRecord` itself when assembling an {@link OriginalDocumentSnapshot}.
  */
+/** See {@link InvoiceLine.lineKind}. */
+export const InvoiceLineKindValues = ['product', 'delivery'] as const;
+export type InvoiceLineKind = (typeof InvoiceLineKindValues)[number];
+
 export interface IssuedLineSnapshot {
   /** Buyer as issued — structural (jsonb round-trip), see {@link IssuedSnapshotBuyer}. */
   buyer: IssuedSnapshotBuyer;

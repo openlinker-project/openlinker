@@ -131,6 +131,8 @@ export function CorrectionProposalPanel({
   const bundleReturnCopy = useMessages('bundle-returns');
   const record = useRecordCorrectionProposalMutation(returnId);
   const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [creditDelivery, setCreditDelivery] = useState(false);
+  const deliveryCopy: Readonly<Record<string, string>> = copy.delivery;
 
   // Called unconditionally (React hook rules — the early `orphan` /
   // `proposal === null` returns below must not skip a hook call). Both
@@ -196,6 +198,16 @@ export function CorrectionProposalPanel({
       ? [{ originalLineNumber: line.selectedOriginalLineNumber, suggestedQuantity: line.newQuantity }]
       : [],
   );
+  const deliveryCreditable = proposal.delivery.status === 'creditable';
+  const deliveryAmount = proposal.delivery.candidates.reduce(
+    (sum, candidate) => sum + candidate.quantity * candidate.unitPriceGross,
+    0,
+  );
+  if (deliveryCreditable && creditDelivery) {
+    for (const candidate of proposal.delivery.candidates) {
+      suggestedLines.push({ originalLineNumber: candidate.originalLineNumber, suggestedQuantity: 0 });
+    }
+  }
   const isRecorded = changeId !== null;
   // The picker this AC was written against is retired (#3091) — nothing in
   // this build can resolve an unresolved line (`status: 'ambiguous'`, or its
@@ -354,6 +366,26 @@ export function CorrectionProposalPanel({
           </li>
         ))}
       </ul>
+
+      <div className="returns-proposal-panel__delivery" data-testid="correction-delivery">
+        {deliveryCreditable ? (
+          <label>
+            <input
+              type="checkbox"
+              checked={creditDelivery}
+              onChange={(e) => setCreditDelivery(e.target.checked)}
+            />{' '}
+            {interpolate(deliveryCopy.creditable, {
+              amount: formatAmount(deliveryAmount, proposal.currency),
+            })}
+          </label>
+        ) : (
+          <p className="text-muted">
+            {deliveryCopy[proposal.delivery.status] ?? deliveryCopy.unidentifiable}
+          </p>
+        )}
+        {deliveryCreditable ? <p className="text-muted">{deliveryCopy.creditableHint}</p> : null}
+      </div>
 
       <footer className="returns-proposal-panel__footer text-muted">
         <p>{copy.noAutoIssue}</p>

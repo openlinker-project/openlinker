@@ -23,6 +23,7 @@ import {
   RefundRecordContendedException,
 } from '@openlinker/core/orders';
 import {
+  describeCorrectionDeliveryStatus,
   RETURN_REFUND_LOCK_TTL_MS,
   ReturnLineNotFoundError,
   ReturnNotFoundError,
@@ -798,8 +799,22 @@ describe('ReturnWritesController', () => {
             candidatesPriceOrRateDiffer: false,
           },
         ],
+        delivery: {
+          status: 'creditable' as const,
+          candidates: [{ originalLineNumber: 3, name: 'Dostawa', quantity: 1, unitPriceGross: 12.3, taxRate: '23' }],
+        },
       },
     };
+
+    it('should carry the delivery charge with its explanation from the core helper (#3290)', async () => {
+      proposals.previewProposal.mockResolvedValue({ ...proposalResult, changeId: null, opened: false });
+      const result = await controller.previewCorrectionProposal(RETURN_ID);
+      expect(result.proposal?.delivery).toEqual({
+        status: 'creditable',
+        explanation: describeCorrectionDeliveryStatus('creditable'),
+        candidates: [{ originalLineNumber: 3, name: 'Dostawa', quantity: 1, unitPriceGross: 12.3, taxRate: '23' }],
+      });
+    });
 
     it('should preview without recording', async () => {
       proposals.previewProposal.mockResolvedValue({
