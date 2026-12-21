@@ -76,7 +76,7 @@ export class ListShipmentsQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'true -> only parcels still waiting to be handed to the courier (#831): outbound, carrier-issued, generated or dispatched, not replaced, and in no courier handover yet. false applies no filter.',
+      'true -> only parcels still waiting to be handed to the courier (#831): outbound, carrier-issued, generated or dispatched, not replaced, and in no courier handover yet. Narrows any status or direction filter sent with it (a status outside generated/dispatched, or direction=return, gives none). false applies no filter.',
   })
   @IsOptional()
   @Transform(({ value }): unknown =>

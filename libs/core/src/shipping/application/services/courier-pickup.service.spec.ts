@@ -13,6 +13,7 @@ import { Shipment } from '../../domain/entities/shipment.entity';
 import {
   InvalidPickupBatchException,
   PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
   PickupSchedulingNotSupportedException,
 } from '../../domain/exceptions/courier-pickup.exceptions';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
@@ -233,6 +234,7 @@ describe('CourierPickupService', () => {
 
   it('should ask for the same day when a day-only booking is sent again', async () => {
     adapter.acceptsDayOnlyPickup = jest.fn().mockReturnValue(true);
+    adapter.bookingIsIdempotent = jest.fn().mockReturnValue(true);
     adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('allegro', 'api.http-503', 'down'));
     const failed = await service.book({
       connectionId: CONN, shipmentIds: ['s1', 's2'], readyDate: '2026-12-16', window: null, actorUserId: null,
@@ -273,14 +275,85 @@ describe('CourierPickupService', () => {
     await expect(book()).rejects.toBeInstanceOf(PickupSchedulingNotSupportedException);
   });
 
-  it('should send a failed booking again under the same reference', async () => {
+  it('should send a failed booking again under the same reference where the carrier dedupes it', async () => {
+    adapter.bookingIsIdempotent = jest.fn().mockReturnValue(true);
     adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('allegro', 'api.http-503', 'down'));
     const failed = await book();
+    expect((await service.describeCapabilities(CONN)).canRetryBooking).toBe(true);
 
     const retried = await service.retry(failed.id);
 
     expect(retried.status).toBe('confirmed');
     expect(adapter.bookPickup).toHaveBeenLastCalledWith(expect.objectContaining({ reference: failed.id }));
+  });
+
+  it('should refuse to resend a failed booking where the carrier does not dedupe it, so no second courier comes', async () => {
+    adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('dpd', 'api.http-503', 'down'));
+    const failed = await book();
+    expect((await service.describeCapabilities(CONN)).canRetryBooking).toBe(false);
+
+    await expect(service.retry(failed.id)).rejects.toBeInstanceOf(PickupRetryNotSafeException);
+
+    expect(adapter.bookPickup).toHaveBeenCalledTimes(1);
+    expect((await pickups.findById(failed.id))?.status).toBe('failed');
+  });
+
+  describe('a draft cut off around the carrier call', () => {
+    function seedDraft(updatedAgoMs: number): string {
+      const at = new Date(Date.now() - updatedAgoMs);
+      pickups.rows.set(
+        'pk-draft',
+        new CourierPickup(
+          'pk-draft', CONN, 'dpd', 'draft', ['s1', 's2'], WINDOW,
+          null, null, null, null, null, null, at, at, null,
+        ),
+      );
+      return 'pk-draft';
+    }
+
+    it('should resend a stuck draft where the carrier dedupes the reference', async () => {
+      adapter.bookingIsIdempotent = jest.fn().mockReturnValue(true);
+
+      const retried = await service.retry(seedDraft(10 * 60 * 1000));
+
+      expect(retried.status).toBe('confirmed');
+      expect(adapter.bookPickup).toHaveBeenCalledWith(expect.objectContaining({ reference: 'pk-draft' }));
+    });
+
+    it('should refuse to resend a stuck draft where the carrier does not dedupe it', async () => {
+      await expect(service.retry(seedDraft(10 * 60 * 1000))).rejects.toBeInstanceOf(PickupRetryNotSafeException);
+      expect(adapter.bookPickup).not.toHaveBeenCalled();
+    });
+
+    it('should leave a draft still in flight alone', async () => {
+      adapter.bookingIsIdempotent = jest.fn().mockReturnValue(true);
+
+      expect((await service.retry(seedDraft(10 * 1000))).status).toBe('draft');
+      expect(adapter.bookPickup).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should pass only the contact fields the carrier takes', async () => {
+    build({ ...adapter, pickupContactFields: jest.fn().mockReturnValue({ phone: true, note: false }) });
+    expect(await service.describeCapabilities(CONN)).toMatchObject({ acceptsPhone: true, acceptsNote: false });
+
+    await service.book({
+      connectionId: CONN, shipmentIds: ['s1'], readyDate: null, window: WINDOW, actorUserId: null,
+      contactPhone: ' 600 100 200 ', note: 'ring twice',
+    });
+
+    expect(adapter.bookPickup).toHaveBeenCalledWith(
+      expect.objectContaining({ contact: { phone: '600 100 200', note: null } }),
+    );
+  });
+
+  it('should send no contact to a carrier that takes neither field', async () => {
+    await service.book({
+      connectionId: CONN, shipmentIds: ['s1'], readyDate: null, window: WINDOW, actorUserId: null,
+      contactPhone: '600100200', note: 'ring twice',
+    });
+
+    expect((adapter.bookPickup.mock.calls as unknown[][])[0][0]).not.toHaveProperty('contact');
   });
 
   it('should abandon a failed booking locally and refuse cancelling where the carrier cannot', async () => {
@@ -332,11 +405,18 @@ describe('CourierPickupService', () => {
     expect(adapter.cancelPickup).not.toHaveBeenCalled();
   });
 
-  it('should leave a booking the carrier has not confirmed as it is when it is reported missed', async () => {
+  it('should record a booking the carrier never answered as missed, so it frees its parcels', async () => {
     adapter.bookPickup.mockResolvedValue({ ...confirmed, status: 'requested' });
     const pickup = await book();
 
-    expect((await service.markMissed(pickup.id)).status).toBe('requested');
+    expect((await service.markMissed(pickup.id)).status).toBe('missed');
+  });
+
+  it('should leave a failed booking as it is when it is reported missed', async () => {
+    adapter.bookPickup.mockRejectedValueOnce(new ShippingProviderRejectionException('dpd', 'api.http-503', 'down'));
+    const pickup = await book();
+
+    expect((await service.markMissed(pickup.id)).status).toBe('failed');
   });
 
   it('should schedule the next rung while still pending and stop past the last one', async () => {

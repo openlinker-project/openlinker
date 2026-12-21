@@ -31,6 +31,11 @@ export interface PickupCapabilities {
   acceptsPhone: boolean;
   /** Whether a note for the courier reaches the carrier. */
   acceptsNote: boolean;
+  /**
+   * Whether a booking with no carrier answer can be sent again: the carrier
+   * dedupes on the OpenLinker reference. False: the operator checks the carrier first.
+   */
+  canRetryBooking: boolean;
 }
 
 export interface PickupBatchInput {
@@ -58,14 +63,18 @@ export interface ICourierPickupService {
   book(input: BookCourierPickupInput): Promise<CourierPickup>;
   /** Re-ask the carrier about a `requested` pickup; any other status is returned as is. */
   refreshStatus(pickupId: string): Promise<CourierPickup>;
-  /** Send a `failed` booking again under the same reference. */
+  /**
+   * Send a `failed` (or stuck `draft`) booking again under the same reference.
+   * Throws `PickupRetryNotSafeException` when the adapter does not declare
+   * `bookingIsIdempotent`: the first call may have booked a courier already.
+   */
   retry(pickupId: string): Promise<CourierPickup>;
   /**
    * Call the visit off. A `failed` one (the carrier never answered) is only
    * abandoned locally, which frees its parcels.
    */
   cancel(pickupId: string): Promise<CourierPickup>;
-  /** The courier never came: frees the parcels of a confirmed booking for a new one. */
+  /** The courier never came: frees the parcels of a confirmed (or never answered) booking for a new one. */
   markMissed(pickupId: string): Promise<CourierPickup>;
   listPickups(connectionId: string, since: Date): Promise<CourierPickup[]>;
   /** One rung of the worker's status ladder: re-read, then schedule the next rung while still `requested`. */

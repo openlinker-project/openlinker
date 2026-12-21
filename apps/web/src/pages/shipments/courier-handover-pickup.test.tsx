@@ -385,7 +385,10 @@ describe('CourierHandoverPage courier pickup', () => {
 
   it('should offer to resend or abandon a booking cut off before the carrier answered', async () => {
     const stale = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    renderPage({}, { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'draft', updatedAt: stale })]) });
+    renderPage(
+      { canRetryBooking: true },
+      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'draft', updatedAt: stale })]) }
+    );
 
     const line = await pickupLine();
     expect(await within(line).findByRole('button', { name: 'Send again' })).toBeInTheDocument();
@@ -394,7 +397,7 @@ describe('CourierHandoverPage courier pickup', () => {
   it('should send a failed booking again or abandon it', async () => {
     const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'requested' }));
     renderPage(
-      {},
+      { canRetryBooking: true },
       { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]), pickupAction }
     );
 
@@ -409,6 +412,20 @@ describe('CourierHandoverPage courier pickup', () => {
     await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'cancel'));
   });
 
+  it('should send the operator to the carrier, never resend, when the carrier does not dedupe a booking', async () => {
+    renderPage(
+      { canRetryBooking: false },
+      { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]) }
+    );
+
+    const line = await pickupLine();
+    expect(
+      await within(line).findByText(/may already have this booking\. Check its panel/)
+    ).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: 'Drop the booking' })).toBeInTheDocument();
+  });
+
   it('should say the carrier cannot be booked from OpenLinker instead of hiding the line', async () => {
     renderPage({ canBook: false });
 
@@ -421,7 +438,7 @@ describe('CourierHandoverPage courier pickup', () => {
 
   it('should lock the pickup actions for a role that can only view shipments', async () => {
     renderPage(
-      {},
+      { canRetryBooking: true },
       { listPickups: vi.fn().mockResolvedValue([pickup({ status: 'failed' })]) },
       { readOnly: true }
     );
@@ -486,6 +503,28 @@ describe('CourierHandoverPage courier pickup', () => {
     ).toBeInTheDocument();
     fireEvent.click(within(line).getByRole('button', { name: 'The courier did not come' }));
     expect(pickupAction).not.toHaveBeenCalled();
+    const confirm = await screen.findByRole('dialog', { name: 'The courier did not come?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Yes, it did not come' }));
+
+    await waitFor(() => expect(pickupAction).toHaveBeenCalledWith('pk-1', 'missed'));
+  });
+
+  it('should let a booking the carrier never answered be marked missed once its time is over', async () => {
+    const pickupAction = vi.fn().mockResolvedValue(pickup({ status: 'missed' }));
+    renderPage(
+      {},
+      {
+        listPickups: vi
+          .fn()
+          .mockResolvedValue([
+            pickup({ status: 'requested', window: { date: '2020-01-02', from: '10:00', to: '14:00' } }),
+          ]),
+        pickupAction,
+      }
+    );
+
+    const line = await pickupLine();
+    fireEvent.click(await within(line).findByRole('button', { name: 'The courier did not come' }));
     const confirm = await screen.findByRole('dialog', { name: 'The courier did not come?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Yes, it did not come' }));
 

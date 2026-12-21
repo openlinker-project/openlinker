@@ -106,8 +106,12 @@ export class CourierHandoverController {
     const until = query.until ? new Date(query.until) : undefined;
     const since = query.since ? new Date(query.since) : new Date((until?.getTime() ?? Date.now()) - DAY_MS);
     if (until && (until <= since || until.getTime() - since.getTime() > COURIER_HANDOVER_MAX_RANGE_DAYS * DAY_MS)) {
-      // Uncoded: only a hand-built URL gets here, the screen picks its own windows.
-      throw new BadRequestException(`until must be after since and at most ${COURIER_HANDOVER_MAX_RANGE_DAYS} days later`);
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'COURIER_HANDOVER_RANGE_INVALID',
+        `until must be after since and at most ${COURIER_HANDOVER_MAX_RANGE_DAYS} days later`,
+        { maxDays: COURIER_HANDOVER_MAX_RANGE_DAYS },
+      );
     }
     const listed = await this.handovers.listHandovers(query.connectionId, since, until);
     const summaries = await this.orderSummaries(listed.flatMap(({ parcels }) => parcels.map((p) => p.orderId)));

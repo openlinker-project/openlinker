@@ -31,6 +31,20 @@ export interface PickupScheduler {
   pickupAddress?(): PickupAddress | null;
   /** Which of a phone and a note this carrier passes to its courier (#831). Absent: neither. */
   pickupContactFields?(): PickupContactFields;
+  /**
+   * True when `bookPickup` sent twice under one `reference` books one visit:
+   * the carrier dedupes on an id the adapter derives from it (Allegro's
+   * command id, Furgonetka's command UUID). Absent: false, and a booking that
+   * got no answer is never sent again blind (#831).
+   */
+  bookingIsIdempotent?(): boolean;
+}
+
+/** Whether a resend under the same reference is safe, probed rather than trusted (ADR-046). */
+export function isBookingIdempotent(adapter: ShippingProviderManagerPort): boolean {
+  return isPickupScheduler(adapter) && typeof adapter.bookingIsIdempotent === 'function'
+    ? adapter.bookingIsIdempotent() === true
+    : false;
 }
 
 /** The contact fields an adapter takes, probed rather than trusted (ADR-046). */

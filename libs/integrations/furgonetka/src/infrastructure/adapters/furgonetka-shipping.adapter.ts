@@ -310,6 +310,11 @@ export class FurgonetkaShippingAdapter
     };
   }
 
+  /** The command UUID below is derived from the reference, so a resend replays the same command (#831). */
+  bookingIsIdempotent(): boolean {
+    return true;
+  }
+
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
     const uuid = deriveFurgonetkaCommandUuid(`furgonetka-pickup:${input.reference}`);
     const path = `${PICKUP_COMMANDS_PATH}/${uuid}`;

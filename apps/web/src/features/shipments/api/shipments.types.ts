@@ -607,6 +607,8 @@ export interface CourierPickupCapabilities {
   acceptsPhone?: boolean;
   /** Whether a note for the courier reaches the carrier. */
   acceptsNote?: boolean;
+  /** True when a booking with no carrier answer can be sent again; otherwise check the carrier first. Absent: false. */
+  canRetryBooking?: boolean;
 }
 
 /** One pickup slot: `YYYY-MM-DD` and `HH:mm` times. */

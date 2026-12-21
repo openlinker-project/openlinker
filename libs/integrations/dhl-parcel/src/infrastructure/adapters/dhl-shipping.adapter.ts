@@ -398,8 +398,9 @@ export class DhlShippingAdapter
    * shortcut: DHL has no idempotency key and no lookup by `additionalInfo`, so a
    * booking whose answer was lost cannot be found again. The call is not
    * marked idempotent (a transport failure surfaces as
-   * `DhlAmbiguousWriteException`, which core records as `failed`), and a manual
-   * retry may book a second courier. Upgrade when DHL offers a booking read.
+   * `DhlAmbiguousWriteException`, which core records as `failed`). Without
+   * `bookingIsIdempotent` core never resends it; the operator checks DHL's
+   * panel. Upgrade when DHL offers a booking read.
    */
   /** The courier comes to the connection's sender address (#831). */
   pickupAddress(): PickupAddress | null {

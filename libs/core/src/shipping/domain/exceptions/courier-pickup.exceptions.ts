@@ -25,6 +25,25 @@ export class PickupCancellationNotSupportedException extends Error {
   }
 }
 
+/**
+ * A booking with no carrier answer may exist at the carrier, and this carrier
+ * does not dedupe a resend, so sending it again could book a second courier.
+ * The operator checks the carrier's panel instead (API 409).
+ */
+export class PickupRetryNotSafeException extends Error {
+  constructor(
+    public readonly pickupId: string,
+    public readonly connectionId: string,
+  ) {
+    super(
+      `Courier pickup ${pickupId} cannot be sent again: the carrier may already have it and does not ` +
+        'recognise a resend; check its panel first',
+    );
+    this.name = 'PickupRetryNotSafeException';
+    Error.captureStackTrace(this, this.constructor);
+  }
+}
+
 /** One of the parcels is already on a live pickup (API 409). */
 export class ShipmentAlreadyInPickupException extends Error {
   constructor(public readonly shipmentIds: readonly string[]) {

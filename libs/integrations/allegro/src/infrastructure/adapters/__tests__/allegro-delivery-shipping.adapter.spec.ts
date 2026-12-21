@@ -12,6 +12,7 @@ import {
   ShippingProviderRejectionException,
   isDispatchProtocolReader,
   isPickupCanceller,
+  isBookingIdempotent,
   isPickupScheduler,
   isPickupWindowProposer,
   type BookPickupInput,
@@ -597,6 +598,8 @@ describe('AllegroDeliveryShippingAdapter', () => {
       expect(isPickupScheduler(adapter)).toBe(true);
       expect(isPickupWindowProposer(adapter)).toBe(true);
       expect(isPickupCanceller(adapter)).toBe(false);
+      // The command id comes from the reference, so core may resend a booking with no answer.
+      expect(isBookingIdempotent(adapter)).toBe(true);
     });
 
     describe('listPickupWindows', () => {

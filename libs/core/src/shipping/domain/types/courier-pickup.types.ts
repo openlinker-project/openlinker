@@ -70,8 +70,10 @@ export interface BookPickupInput extends ListPickupWindowsInput {
   /** Null on a carrier that picks the time itself (InPost). */
   window: PickupWindow | null;
   /**
-   * The OpenLinker pickup id, stable across retries. Adapters pass it as the
-   * carrier's command or client id where one exists, so a retry never books twice.
+   * The OpenLinker pickup id, stable across retries. An adapter whose carrier
+   * dedupes on an id derived from it declares `bookingIsIdempotent`; only then
+   * does OpenLinker send a booking with no answer again. Elsewhere the
+   * reference is a label at the carrier (a comment, a note), not a guard.
    */
   reference: string;
   /**
@@ -119,6 +121,13 @@ export interface PickupBookingSnapshot {
   /** The carrier's code for the parcels it left out, when it gave one. */
   rejectionCode?: string | null;
 }
+
+/**
+ * The most parcels OpenLinker sends in one booking. A platform-neutral bound on
+ * the request, not a carrier rule: a carrier with a lower cap refuses in its
+ * adapter. 100 is also Allegro's documented cap, the highest any carrier here takes.
+ */
+export const MAX_PICKUP_PARCELS = 100;
 
 /** Delays (seconds) between status reads of a `requested` pickup; length = max attempts. */
 export const COURIER_PICKUP_POLL_DELAYS_SECONDS = [60, 300, 900, 1800, 3600] as const;

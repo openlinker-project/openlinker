@@ -9,6 +9,7 @@
  */
 import {
   isPickupCanceller,
+  isBookingIdempotent,
   isPickupScheduler,
   isPickupWindowProposer,
   ShippingProviderRejectionException,
@@ -173,6 +174,28 @@ describe('DpdShippingAdapter courier pickup', () => {
         pickupCallSimplifiedDetails: { packagesParams: { parcelMaxWeight: number; parcelsWeight: number } };
       };
       expect(sent.pickupCallSimplifiedDetails.packagesParams).toMatchObject({ parcelMaxWeight: 1, parcelsWeight: 34 });
+    });
+
+    it('should give the courier the phone the operator typed, and the sender phone without one', async () => {
+      pickupClient.packagesPickupCall.mockResolvedValue({
+        orderNumber: '20261215125',
+        checkSum: '-1',
+        statusInfo: { status: 'OK' },
+      });
+      type Sent = { pickupCallSimplifiedDetails: { pickupCustomer: { customerPhone: string }; pickupSender: { senderPhone: string } } };
+
+      await adapter.bookPickup(bookInput({ contact: { phone: ' 600 100 200 ', note: null } }));
+      await adapter.bookPickup(bookInput({ contact: { phone: '  ', note: null } }));
+
+      const [typed, blank] = pickupClient.packagesPickupCall.mock.calls.map((c) => c[0] as Sent);
+      expect(typed.pickupCallSimplifiedDetails.pickupCustomer.customerPhone).toBe('600 100 200');
+      // The sender stays the account's own number; only the courier's contact changes.
+      expect(typed.pickupCallSimplifiedDetails.pickupSender.senderPhone).toBe('+48500600700');
+      expect(blank.pickupCallSimplifiedDetails.pickupCustomer.customerPhone).toBe('+48500600700');
+    });
+
+    it('should not claim a resend is safe: DPD has no client reference to dedupe on', () => {
+      expect(isBookingIdempotent(adapter)).toBe(false);
     });
 
     it('should INSERT the window, sender and parcel summary and return a confirmed booking', async () => {

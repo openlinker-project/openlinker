@@ -113,7 +113,8 @@ export function buildPickupInsertParams(
   }
   const weightKg = Math.round(input.parcels.totalWeightGrams) / 1000;
   // shortcut: DPD has no client reference or free-text field on a pickup order, so input.reference
-  // is not sent and a retried INSERT after a lost answer can book a second courier; revisit if DPD adds one.
+  // is not sent and the adapter is not `bookingIsIdempotent`: core never resends a booking whose
+  // answer was lost, the operator checks DPD's panel. Revisit if DPD adds a reference.
   return {
     operationType: 'INSERT',
     // shortcut: always DOMESTIC (sender in PL, own-contract courier); revisit for INTERNATIONAL/EXPRESS pickups.

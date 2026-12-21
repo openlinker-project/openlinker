@@ -215,12 +215,6 @@ export class InpostShippingAdapter
     return { contentType: contentType || 'application/pdf', body };
   }
 
-  /**
-   * Order a courier for these shipments (#831): `POST .../dispatch_orders`.
-   * Not marked idempotent - ShipX has no idempotency key, so an ambiguous 5xx
-   * surfaces as `InpostAmbiguousWriteException` instead of a silent re-POST.
-   * Acceptance is asynchronous; a `new`/`sent` answer is read again by `getPickupStatus`.
-   */
   /** InPost's dispatch order carries a contact phone and a comment for the courier. */
   pickupContactFields(): PickupContactFields {
     return { phone: true, note: true };
@@ -240,6 +234,13 @@ export class InpostShippingAdapter
     };
   }
 
+  /**
+   * Order a courier for these shipments (#831): `POST .../dispatch_orders`.
+   * Not marked idempotent (no `bookingIsIdempotent`) - ShipX has no idempotency
+   * key, so an ambiguous 5xx surfaces as `InpostAmbiguousWriteException` and
+   * core never re-POSTs it; the operator checks ShipX first.
+   * Acceptance is asynchronous; a `new`/`sent` answer is read again by `getPickupStatus`.
+   */
   async bookPickup(input: BookPickupInput): Promise<PickupBookingSnapshot> {
     const order = await this.http.request<ShipXDispatchOrder>({
       method: 'POST',

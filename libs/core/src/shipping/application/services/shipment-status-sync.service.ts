@@ -368,28 +368,6 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
   }
 
   /**
-   * Tell the order's channels the parcel was handed over when the carrier
-   * reports the pickup of a shipment still at `generated` (#4465).
-   *
-   * Runs after the patch is persisted, so `notifyDispatched` re-reads a row that
-   * already carries a tracking number backfilled on this same tick. That service
-   * owns the `generated -> dispatched` move and its at-most-once gate, so a
-   * repeat call on a later tick is a no-op once it has advanced the row.
-   *
-   * Never throws: the sync has already persisted carrier reality, and a channel
-   * that could not be told must not fail that work.
-   *
-   * Skips a shipment created before the carrier's
-   * {@link CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY} cutoff: those predate the
-   * pickup notice, and the operator's "Mark dispatched" still tells them.
-   *
-   * shortcut: a notice that leaves the row `generated` (a channel rejected it) is
-   * retried once per poll or webhook with no bound or backoff. Upgrade to a
-   * failure counter like the delivered relay's if a channel rejects for good.
-   *
-   * @returns whether the notice ran
-   */
-  /**
    * #831: when the carrier reports it has the parcel, record the handover for
    * the operator, so a parcel dropped in a locker or scanned by the courier
    * leaves the "Courier pickup" desk without a click. Reads the shipment as it
@@ -412,6 +390,28 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     }
   }
 
+  /**
+   * Tell the order's channels the parcel was handed over when the carrier
+   * reports the pickup of a shipment still at `generated` (#4465).
+   *
+   * Runs after the patch is persisted, so `notifyDispatched` re-reads a row that
+   * already carries a tracking number backfilled on this same tick. That service
+   * owns the `generated -> dispatched` move and its at-most-once gate, so a
+   * repeat call on a later tick is a no-op once it has advanced the row.
+   *
+   * Never throws: the sync has already persisted carrier reality, and a channel
+   * that could not be told must not fail that work.
+   *
+   * Skips a shipment created before the carrier's
+   * {@link CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY} cutoff: those predate the
+   * pickup notice, and the operator's "Mark dispatched" still tells them.
+   *
+   * shortcut: a notice that leaves the row `generated` (a channel rejected it) is
+   * retried once per poll or webhook with no bound or backoff. Upgrade to a
+   * failure counter like the delivered relay's if a channel rejects for good.
+   *
+   * @returns whether the notice ran
+   */
   private async notifyCarrierHandover(
     shipment: Shipment,
     snapshot: TrackingSnapshot,

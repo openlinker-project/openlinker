@@ -402,6 +402,11 @@ export class AllegroDeliveryShippingAdapter
       .sort((a, b) => windowKey(a.date, a.from, a.to).localeCompare(windowKey(b.date, b.from, b.to)));
   }
 
+  /** The command id below is derived from the reference, so Allegro reads a resend back (#831). */
+  bookingIsIdempotent(): boolean {
+    return true;
+  }
+
   /**
    * Book a courier visit. The command id is derived from the OpenLinker pickup
    * id, so a retry reads the same command back instead of booking twice.

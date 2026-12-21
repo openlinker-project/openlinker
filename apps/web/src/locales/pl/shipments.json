@@ -178,7 +178,7 @@
       "confirm": {
         "abandon": {
           "confirm": "Zrezygnuj ze zlecenia",
-          "description": "Nie wiemy, czy {carrier} dostał zlecenie, więc kurier może i tak przyjechać. Paczki wrócą na listę bez odbioru.",
+          "description": "Nie wiemy, czy {carrier} dostał zlecenie, więc kurier może i tak przyjechać. Najpierw sprawdź panel przewoźnika {carrier}. Paczki wrócą na listę bez odbioru.",
           "title": "Porzucić zlecenie?"
         },
         "cancel": {
@@ -200,6 +200,7 @@
         "senderAddressMismatch": "{carrier} wysyła kuriera tylko pod jeden adres. Paczki oznaczone na liście ({n}) mają na etykiecie inny adres nadania niż adres odbioru. Zamów kuriera bez nich albo wygeneruj dla nich etykiety od nowa."
       },
       "failed": "Brak odpowiedzi przewoźnika",
+      "failedCheckCarrier": "{carrier} może mieć już to zlecenie. Sprawdź jego panel, zanim z niego zrezygnujesz albo zamówisz ponownie.",
       "failedShort": "Przewoźnik nie odpowiedział.",
       "failedText": "Nie wiemy, czy przewoźnik dostał zlecenie. Wyślij je ponownie albo zrezygnuj z niego.",
       "loadErrorBadge": "Brak danych",

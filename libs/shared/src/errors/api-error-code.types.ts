@@ -353,6 +353,13 @@ export const ApiErrorCodeValues = [
   'PICKUP_SCHEDULING_UNSUPPORTED',
   /** A parcel already has a live courier pickup (#831). params: `shipmentIds`. */
   'SHIPMENT_ALREADY_IN_PICKUP',
+  /**
+   * A booking with no carrier answer cannot be sent again: the carrier may have it
+   * and does not dedupe a resend (#831). params: `pickupId`, `connectionId`.
+   */
+  'PICKUP_RETRY_UNSAFE',
+  /** The handover list's `until` is not after `since`, or too far from it (#831). params: `maxDays`. */
+  'COURIER_HANDOVER_RANGE_INVALID',
   /** The carrier rejected OpenLinker's stored credentials. params: `provider`, `connectionId` where known. */
   'SHIPPING_PROVIDER_AUTH_FAILED',
   /**

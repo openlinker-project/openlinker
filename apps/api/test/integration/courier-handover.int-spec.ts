@@ -122,6 +122,23 @@ describe('Courier handover claim (#831)', () => {
     );
 
     expect(page.items.map((s) => s.id).sort()).toEqual(['ol_shipment_sent', 'ol_shipment_wait']);
+
+    // It narrows the caller's own filters, never replaces them.
+    const narrowed = await shipments.findMany(
+      { connectionId: CONNECTION_ID, awaitingHandover: true, status: 'generated' },
+      { limit: 50, offset: 0 },
+    );
+    expect(narrowed.items.map((s) => s.id)).toEqual(['ol_shipment_wait']);
+    const none = await shipments.findMany(
+      { connectionId: CONNECTION_ID, awaitingHandover: true, status: 'delivered' },
+      { limit: 50, offset: 0 },
+    );
+    expect(none.items).toEqual([]);
+    const returns = await shipments.findMany(
+      { connectionId: CONNECTION_ID, awaitingHandover: true, direction: 'return' },
+      { limit: 50, offset: 0 },
+    );
+    expect(returns.items).toEqual([]);
   });
 
   it('should keep a handover without a protocol and store the protocol fetched later', async () => {

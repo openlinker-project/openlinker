@@ -22,6 +22,7 @@ import {
 } from 'class-validator';
 import {
   CourierPickupStatusValues,
+  MAX_PICKUP_PARCELS,
   type CourierPickup,
   type CourierPickupStatus,
   type PickupAddress,
@@ -30,7 +31,6 @@ import {
   type PickupWindowsAnswer,
 } from '@openlinker/core/shipping';
 
-const MAX_PICKUP_PARCELS = 100;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
@@ -147,6 +147,12 @@ export class PickupCapabilitiesResponseDto implements PickupCapabilities {
   acceptsPhone!: boolean;
   @ApiProperty({ description: 'Whether a note for the courier reaches the carrier.' })
   acceptsNote!: boolean;
+  @ApiProperty({
+    description:
+      'Whether a booking with no carrier answer can be sent again. False: the carrier does not dedupe a resend, ' +
+      'so the operator checks its panel before dropping the booking.',
+  })
+  canRetryBooking!: boolean;
 }
 
 export class CourierPickupResponseDto {

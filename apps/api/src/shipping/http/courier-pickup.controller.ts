@@ -14,6 +14,7 @@ import {
   CourierPickupNotFoundException,
   InvalidPickupBatchException,
   PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
   PickupSchedulingNotSupportedException,
   ShipmentAlreadyInPickupException,
   ShippingProviderRejectionException,
@@ -118,6 +119,7 @@ export class CourierPickupController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send a booking that got no carrier answer again, under the same reference' })
   @ApiResponse({ status: 200, type: CourierPickupResponseDto })
+  @ApiResponse({ status: 409, description: 'The carrier does not dedupe a resend; check its panel first' })
   async retry(@Param('id') id: string): Promise<CourierPickupResponseDto> {
     return CourierPickupResponseDto.fromDomain(await this.run(() => this.pickups.retry(id)));
   }
@@ -135,7 +137,9 @@ export class CourierPickupController {
   @Post(':id/missed')
   @Roles('admin', 'operator')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Record that the courier never came, so the parcels can be booked again' })
+  @ApiOperation({
+    summary: 'Record that the courier never came (or the carrier never answered), so the parcels can be booked again',
+  })
   @ApiResponse({ status: 200, type: CourierPickupResponseDto })
   async missed(@Param('id') id: string): Promise<CourierPickupResponseDto> {
     return CourierPickupResponseDto.fromDomain(await this.run(() => this.pickups.markMissed(id)));
@@ -163,6 +167,12 @@ export class CourierPickupController {
     if (error instanceof ShipmentAlreadyInPickupException) {
       return codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_ALREADY_IN_PICKUP', error.message, {
         shipmentIds: error.shipmentIds.join(','),
+      });
+    }
+    if (error instanceof PickupRetryNotSafeException) {
+      return codedHttpError(HttpStatus.CONFLICT, 'PICKUP_RETRY_UNSAFE', error.message, {
+        pickupId: error.pickupId,
+        connectionId: error.connectionId,
       });
     }
     if (error instanceof PickupSchedulingNotSupportedException) {

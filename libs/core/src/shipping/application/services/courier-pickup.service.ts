@@ -2,8 +2,12 @@
  * Courier Pickup Service (#831)
  *
  * The intent is persisted (`draft`) before the carrier is called, and the
- * pickup id is the reference the adapter sends, so a retry after a lost
- * response cannot book a second courier.
+ * pickup id is the reference the adapter sends. A booking that got no answer
+ * (`failed`, or a `draft` cut off around the call) may exist at the carrier,
+ * so it is sent again only where the adapter declares `bookingIsIdempotent`
+ * (the carrier dedupes on an id derived from the reference). Elsewhere a
+ * resend could book a second courier: `retry` refuses, and the operator
+ * checks the carrier's panel before abandoning the booking.
  *
  * Outcome of a carrier call, by the rejection code's shape:
  * - transient (5xx, timeout) -> `failed`: in doubt, never shown as a refusal;
@@ -34,6 +38,7 @@ import {
   CourierPickupNotFoundException,
   InvalidPickupBatchException,
   PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
   PickupSchedulingNotSupportedException,
 } from '../../domain/exceptions/courier-pickup.exceptions';
 import {
@@ -44,6 +49,7 @@ import { dropOffShippingMethodsOf } from '../../domain/ports/capabilities/drop-o
 import { expectsDispatchProtocol } from '../../domain/ports/capabilities/dispatch-protocol-reader.capability';
 import { cancelsConfirmedPickup, isPickupCanceller } from '../../domain/ports/capabilities/pickup-canceller.capability';
 import {
+  isBookingIdempotent,
   isPickupScheduler,
   pickupAddressOf,
   pickupContactFieldsOf,
@@ -59,6 +65,7 @@ import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-pr
 import { deriveRetryabilityClass } from '../../domain/provider-code-retryability';
 import {
   COURIER_PICKUP_POLL_DELAYS_SECONDS,
+  MAX_PICKUP_PARCELS,
   type CourierPickupStatus,
   type BookPickupInput,
   type PickupBookingSnapshot,
@@ -70,8 +77,6 @@ import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { COURIER_PICKUP_REPOSITORY_TOKEN, SHIPMENT_REPOSITORY_TOKEN } from '../../shipping.tokens';
 
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
-/** Allegro's documented cap for one pickup proposal. */
-const MAX_PICKUP_PARCELS = 100;
 /**
  * A booking still `draft` this long after its last write was cut off around the
  * carrier call (a restart): whether the carrier got it is unknown, as for `failed`.
@@ -119,6 +124,7 @@ export class CourierPickupService implements ICourierPickupService {
       pickupAddress: pickupAddressOf(adapter),
       acceptsPhone: pickupContactFieldsOf(adapter).phone,
       acceptsNote: pickupContactFieldsOf(adapter).note,
+      canRetryBooking: isBookingIdempotent(adapter),
     };
   }
 
@@ -180,6 +186,10 @@ export class CourierPickupService implements ICourierPickupService {
     if (!isPickupScheduler(adapter)) {
       throw new PickupSchedulingNotSupportedException(pickup.connectionId);
     }
+    // The first call may have reached the carrier; only a carrier that dedupes the reference is asked twice.
+    if (!isBookingIdempotent(adapter)) {
+      throw new PickupRetryNotSafeException(pickup.id, pickup.connectionId);
+    }
     return this.callCarrier(adapter, pickup, batch, pickup.window, pickup.readyDate, [pickup.status]);
   }
 
@@ -219,13 +229,14 @@ export class CourierPickupService implements ICourierPickupService {
 
   /**
    * The courier never came. OpenLinker records it and frees the parcels for a
-   * new booking; the carrier is not told (no carrier has an operation for it),
-   * and a booking already answered with a visit is the only one that can be missed.
+   * new booking; the carrier is not told (no carrier has an operation for it).
+   * A `requested` booking the carrier never answered can be missed too, so it
+   * does not hold its parcels past its time on a carrier that cannot cancel.
    */
   async markMissed(pickupId: string): Promise<CourierPickup> {
     const pickup = await this.require(pickupId);
-    if (pickup.status !== 'confirmed') return pickup;
-    await this.pickups.transition(pickupId, ['confirmed'], { status: 'missed' });
+    if (pickup.status !== 'confirmed' && pickup.status !== 'requested') return pickup;
+    await this.pickups.transition(pickupId, ['confirmed', 'requested'], { status: 'missed' });
     return this.require(pickupId);
   }
 

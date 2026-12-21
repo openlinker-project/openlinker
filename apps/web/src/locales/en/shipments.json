@@ -172,7 +172,7 @@
       "confirm": {
         "abandon": {
           "confirm": "Abandon the booking",
-          "description": "We do not know whether {carrier} got the booking, so the courier may come anyway. The parcels go back to the list without a pickup.",
+          "description": "We do not know whether {carrier} got the booking, so the courier may come anyway. Check {carrier}'s panel first. The parcels go back to the list without a pickup.",
           "title": "Abandon the booking?"
         },
         "cancel": {
@@ -194,6 +194,7 @@
         "senderAddressMismatch": "{carrier} sends a courier to one address only. The marked parcels ({n}) carry another sender address on the label than the pickup address. Book the courier without them, or make their labels again."
       },
       "failed": "No answer from the carrier",
+      "failedCheckCarrier": "{carrier} may already have this booking. Check its panel before you drop it or book again.",
       "failedShort": "The carrier did not answer.",
       "failedText": "We do not know if the carrier got the booking. Send it again or abandon it.",
       "loadErrorBadge": "No data",

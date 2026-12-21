@@ -430,25 +430,45 @@ export function CourierPickupLine(props: PickupLineProps): ReactElement {
   } else if (pickup.status === 'failed' || isStuckDraft(pickup, now.getTime())) {
     parts = {
       title: t.ticket.titleFailed,
-      sub: <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />,
+      sub: caps.canRetryBooking ? (
+        <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedText} inline />
+      ) : (
+        // A resend could book a second courier on a carrier that does not dedupe it.
+        <>
+          <CarrierMessage message={pickup.errorMessage} short={t.failedShort} empty={t.failedShort} inline />{' '}
+          <span className="courier-stage__warn">{interpolate(t.failedCheckCarrier, { carrier: props.carrierLabel })}</span>
+        </>
+      ),
       badge: badgeOf('warning', t.failed),
       step: t.failed,
       details: facts,
-      actions: act('retry', t.action.retry, 'primary'),
+      actions: caps.canRetryBooking ? act('retry', t.action.retry, 'primary') : null,
       cancel: ask('abandon', t.action.abandon, true),
       attention: true,
     };
   } else {
     // `requested`, and `draft` for the moment before the carrier was called.
+    // A carrier that never answers must not hold the parcels past their time.
+    const unanswered = pickup.status === 'requested' && props.coveredCount > 0 && pickupTimeIsOver(pickup, now);
     parts = {
       title: t.ticket.titleRequested,
       sub: <span>{interpolate(t.requestedWhen, { when: when(pickup.window) ?? t.noWindowWhen })}</span>,
       badge: badgeOf('info', t.requested, true),
       step: t.requested,
       details: facts,
-      actions: pickup.status === 'requested' ? act('refresh', t.action.refresh) : null,
+      actions:
+        pickup.status === 'requested' ? (
+          unanswered ? (
+            <>
+              {act('refresh', t.action.refresh)}
+              {ask('missed', t.action.missed, false)}
+            </>
+          ) : (
+            act('refresh', t.action.refresh)
+          )
+        ) : null,
       cancel: null,
-      attention: false,
+      attention: unanswered,
     };
   }
   const live = pickup !== null && pickup.status !== 'refused' && pickup.status !== 'missed';

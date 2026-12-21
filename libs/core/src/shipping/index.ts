@@ -241,6 +241,7 @@ export {
   CourierPickupNotFoundException,
   InvalidPickupBatchException,
   PickupCancellationNotSupportedException,
+  PickupRetryNotSafeException,
   PickupSchedulingNotSupportedException,
   ShipmentAlreadyInPickupException,
 } from './domain/exceptions/courier-pickup.exceptions';
@@ -249,6 +250,7 @@ export {
   COURIER_PICKUP_POLL_DELAYS_SECONDS,
   COURIER_PICKUP_STATUS,
   CourierPickupStatusValues,
+  MAX_PICKUP_PARCELS,
   type BookPickupInput,
   type CourierPickupStatus,
   type ListPickupWindowsInput,
@@ -262,6 +264,7 @@ export {
   type PickupWindowsAnswer,
 } from './domain/types/courier-pickup.types';
 export {
+  isBookingIdempotent,
   isPickupScheduler,
   pickupAddressOf,
   pickupContactFieldsOf,

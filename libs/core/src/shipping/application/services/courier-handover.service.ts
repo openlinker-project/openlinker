@@ -7,8 +7,9 @@
  *    first handover, so two clicks never put one parcel on two protocols.
  * 2. **Protocol.** Rendered by the carrier over the claimed parcels and
  *    stored. A carrier that issues none (Allegro answers 204 for InPost or
- *    Orlen) keeps the handover without paper. Any other refusal undoes the
- *    claim, so nothing changed and the operator can retry.
+ *    Orlen) keeps the handover without paper. A refusal or a "not yet" never
+ *    undoes the handover (the courier has the parcels): it is recorded as the
+ *    handover's `protocolIssue` and the protocol can be fetched again later.
  * 3. **Notice.** Only now are the channels that chose `on-handover` (#4465)
  *    told, through the existing `shipping.shipment.notifyDispatched` job with
  *    `moment: 'on-handover'`. Its own dedupe key: `shipment:notifyDispatched:{id}`

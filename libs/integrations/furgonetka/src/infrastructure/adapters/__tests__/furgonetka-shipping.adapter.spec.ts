@@ -7,6 +7,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
+  isBookingIdempotent,
   LabelNotReadyException,
   ShippingProviderRejectionException,
   type GenerateLabelCommand,
@@ -459,6 +460,11 @@ describe('FurgonetkaShippingAdapter', () => {
         packages: [{ id: '101' }, { id: '102' }],
         ready_date: '2026-12-16',
       });
+    });
+
+    it('should declare its booking idempotent: the command UUID comes from the reference', () => {
+      const { http } = fakeHttp({});
+      expect(isBookingIdempotent(new FurgonetkaShippingAdapter(http, config, noWait))).toBe(true);
     });
 
     it('should book the window with its hash and confirm it', async () => {

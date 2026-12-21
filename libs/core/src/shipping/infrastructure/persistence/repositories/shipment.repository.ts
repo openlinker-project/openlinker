@@ -508,8 +508,18 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       where.waybillRelayFailureCount = MoreThanOrEqual(filters.waybillRelayFailureCountAtLeast);
     }
     if (filters.awaitingHandover === true) {
+      // Narrows the caller's own status and direction filters, never replaces them:
+      // `status=delivered&awaitingHandover=true` is empty, not the waiting parcels.
+      const waiting = [SHIPMENT_STATUS.Generated, SHIPMENT_STATUS.Dispatched];
+      const asked: readonly string[] | null =
+        filters.statuses !== undefined && filters.statuses.length > 0
+          ? filters.statuses
+          : filters.status !== undefined
+            ? [filters.status]
+            : null;
+      const outboundAsked = filters.direction === undefined || filters.direction === 'outbound';
       where.direction = 'outbound';
-      where.status = In([SHIPMENT_STATUS.Generated, SHIPMENT_STATUS.Dispatched]);
+      where.status = In(outboundAsked ? waiting.filter((s) => asked === null || asked.includes(s)) : []);
       where.providerShipmentId = Not(IsNull());
       where.supersededAt = IsNull();
       where.id = Raw(
