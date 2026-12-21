@@ -92,6 +92,7 @@ import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port'
 import type { ReturnDisposition } from '../../domain/types/return-line.types';
 import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
 import { IReturnsService } from './returns.service.interface';
+import { ReturnCustodyTransitionError } from '../../domain/exceptions/return-custody-transition.error';
 import {
   RETURN_CUSTODY_LOCK_TTL_MS,
   returnCustodyLockKey,
@@ -111,6 +112,7 @@ import type {
   RestockAttestationDetail,
   RestockBlockedDetail,
   ReturnRestockTarget,
+  SetAsideLineInput,
 } from './return-custody.service.interface';
 import {
   AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN,
@@ -166,14 +168,53 @@ export class ReturnCustodyService implements IReturnCustodyService {
           actorUserId: input.actorUserId ?? null,
           occurredAt: at,
           attestedByEventId: null,
+          condition: input.condition ?? null,
         },
         outcome,
         disposition: null,
+        ...(input.condition ? { linePatch: { condition: input.condition } } : {}),
         result: null,
       };
     });
 
     await this.emitReturnTrigger('return.received', event.returnId, at);
+    return { line: await this.requireLine(lineId), event };
+  }
+
+  async setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult> {
+    const at = new Date();
+    const { event } = await this.repository.runLineWrite(lineId, ({ line }) => {
+      if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+        throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'non-positive-quantity');
+      }
+      const undisposed = line.quantityReceived - line.quantityRestocked - line.quantityScrapped;
+      if (input.quantity > undisposed) {
+        throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'over-set-aside');
+      }
+      return {
+        event: {
+          returnId: line.returnId,
+          returnLineId: line.id,
+          kind: 'set_aside' as const,
+          quantity: input.quantity,
+          disposition: null,
+          restockState: 'not_applicable' as const,
+          restockBlockedReason: null,
+          restockBlockedDetail: null,
+          restockedBy: null,
+          masterConnectionId: null,
+          note: input.note ?? `set aside: ${input.reason}`,
+          actorUserId: input.actorUserId ?? null,
+          occurredAt: at,
+          attestedByEventId: null,
+        },
+        // Nothing moves: parked units stay received and undisposed.
+        outcome: null,
+        disposition: null,
+        linePatch: { setAsideReason: input.reason, quantitySetAside: input.quantity },
+        result: null,
+      };
+    });
     return { line: await this.requireLine(lineId), event };
   }
 

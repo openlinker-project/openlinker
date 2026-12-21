@@ -154,6 +154,18 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'text', nullable: true })
   sourceReasonLabel!: string | null;
 
+  /** #4624 E3: the latest condition grade recorded on a receipt. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  condition!: string | null;
+
+  /** #4624 E3: why units were parked without a disposition (repair / hold / send_back). */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  setAsideReason!: string | null;
+
+  /** #4624 E3: how many received units are parked. Never more than the undisposed units. */
+  @Column({ type: 'integer', default: 0 })
+  quantitySetAside!: number;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

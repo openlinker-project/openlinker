@@ -393,6 +393,9 @@ describe('ReturnsController', () => {
           'sku',
           'sourceReasonCode',
           'sourceReasonLabel',
+          'condition',
+          'setAsideReason',
+          'quantitySetAside',
         ].sort()
       );
       // Null is a real state ("could not be matched to a line"), never a blank.

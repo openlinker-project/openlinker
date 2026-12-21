@@ -234,7 +234,34 @@ describe('ReturnCustodyService', () => {
     );
   });
 
+  describe('setAsideLine (#4624 E3)', () => {
+    it('should park received units with a set_aside act and move no counter', async () => {
+      lineState = makeLine({ quantityReceived: 2, custodyState: 'received' });
+
+      await service.setAsideLine(LINE_ID, { quantity: 1, reason: 'repair' });
+
+      expect(lastWrite?.event).toMatchObject({ kind: 'set_aside', quantity: 1, disposition: null });
+      expect(lastWrite?.outcome).toBeNull();
+      expect(lastWrite?.linePatch).toEqual({ setAsideReason: 'repair', quantitySetAside: 1 });
+    });
+
+    it('should refuse to park more than the received, undisposed units', async () => {
+      lineState = makeLine({ quantityReceived: 2, quantityRestocked: 1, custodyState: 'received' });
+
+      await expect(service.setAsideLine(LINE_ID, { quantity: 2, reason: 'hold' })).rejects.toMatchObject({
+        reason: 'over-set-aside',
+      });
+    });
+  });
+
   describe('receiveLine', () => {
+    it('should record the condition on the act and the line (#4624 E3)', async () => {
+      await service.receiveLine(LINE_ID, { quantity: 1, condition: 'opened' });
+
+      expect(lastWrite?.event.condition).toBe('opened');
+      expect(lastWrite?.linePatch).toEqual({ condition: 'opened' });
+    });
+
     it('should record a receipt act and move the counters', async () => {
       await service.receiveLine(LINE_ID, { quantity: 3 });
 

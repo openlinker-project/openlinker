@@ -17,7 +17,7 @@ import type {
   ReturnRestockState,
   RestockedBy,
 } from '../types/return-line-event.types';
-import type { ReturnDisposition } from '../types/return-line.types';
+import type { ReturnDisposition, ReturnItemCondition } from '../types/return-line.types';
 
 export class ReturnLineEvent {
   constructor(
@@ -51,6 +51,8 @@ export class ReturnLineEvent {
     /** Shared by the per-component acts of one dispose call. */
     public readonly componentGroup: string | null = null,
     /** Gross share of the set price of a partially returned component; null otherwise. */
-    public readonly componentShareGross: number | null = null
+    public readonly componentShareGross: number | null = null,
+    /** #4624 E3: the condition grade a receipt recorded; null on every other act. */
+    public readonly condition: ReturnItemCondition | null = null
   ) {}
 }

@@ -74,6 +74,8 @@ import type {
 } from '../../../domain/types/return-stage.types';
 import {
   REFUND_ATTEMPTABLE_MONEY_STATES,
+  isReturnItemCondition,
+  isReturnSetAsideReason,
   type ReturnCustodyState,
   type ReturnDisposition,
   type ReturnMoneyState,
@@ -1427,7 +1429,10 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.createdAt,
       entity.updatedAt,
       entity.sourceReasonCode ?? null,
-      entity.sourceReasonLabel ?? null
+      entity.sourceReasonLabel ?? null,
+      isReturnItemCondition(entity.condition) ? entity.condition : null,
+      isReturnSetAsideReason(entity.setAsideReason) ? entity.setAsideReason : null,
+      Number(entity.quantitySetAside ?? 0)
     );
   }
 
@@ -1490,6 +1495,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
 
       if (decision.outcome !== null) {
         await this.applyCustodyOutcome(manager, lineId, decision.outcome, decision.disposition);
+      }
+      if (decision.linePatch !== undefined && Object.keys(decision.linePatch).length > 0) {
+        await manager.getRepository(ReturnLineOrmEntity).update({ id: lineId }, decision.linePatch);
       }
 
       return { event: saved, result: decision.result };
@@ -1907,6 +1915,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
       input.componentShareGross === undefined || input.componentShareGross === null
         ? null
         : input.componentShareGross.toFixed(2);
+    entity.condition = input.condition ?? null;
 
     const saved = await repo.save(entity);
     return this.toLineEventDomain(saved);
@@ -1938,6 +1947,18 @@ export class ReturnRepository implements ReturnRepositoryPort {
         ...(disposition !== null ? { disposition } : {}),
       }
     );
+    // #4624 E3: parked units can never outnumber the undisposed ones; a
+    // disposal of parked units shrinks the parked count with it.
+    const undisposed = outcome.quantityReceived - outcome.quantityRestocked - outcome.quantityScrapped;
+    await manager
+      .createQueryBuilder()
+      .update(ReturnLineOrmEntity)
+      .set({
+        quantitySetAside: () => `LEAST("quantitySetAside", ${Math.max(0, undisposed)})`,
+        setAsideReason: () => `CASE WHEN LEAST("quantitySetAside", ${Math.max(0, undisposed)}) = 0 THEN NULL ELSE "setAsideReason" END`,
+      })
+      .where('id = :lineId', { lineId })
+      .execute();
   }
 
   private toLineEventDomain(entity: ReturnLineEventOrmEntity): ReturnLineEvent {
@@ -1961,7 +1982,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.createdAt,
       entity.componentVariantId,
       entity.componentGroup,
-      entity.componentShareGross === null ? null : Number(entity.componentShareGross)
+      entity.componentShareGross === null ? null : Number(entity.componentShareGross),
+      isReturnItemCondition(entity.condition) ? entity.condition : null
     );
   }
 

@@ -8,7 +8,11 @@
  */
 import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnLineEvent } from '../../domain/entities/return-line-event.entity';
-import type { ReturnDisposition } from '../../domain/types/return-line.types';
+import type {
+  ReturnDisposition,
+  ReturnItemCondition,
+  ReturnSetAsideReason,
+} from '../../domain/types/return-line.types';
 import type {
   ReturnRestockBlockReason,
   ReturnRestockState,
@@ -16,6 +20,19 @@ import type {
 
 export interface ReceiveLineInput {
   quantity: number;
+  note?: string | null;
+  actorUserId?: string | null;
+  /** #4624 E3: the condition the operator saw when the units came out of the parcel. */
+  condition?: ReturnItemCondition | null;
+}
+
+/**
+ * #4624 E3: park received units without disposing of them - to repair, to
+ * decide later, or (surplus) to send back to the buyer. Stock does not move.
+ */
+export interface SetAsideLineInput {
+  quantity: number;
+  reason: ReturnSetAsideReason;
   note?: string | null;
   actorUserId?: string | null;
 }
@@ -244,6 +261,16 @@ export interface IReturnCustodyService {
    *   `illegal-transition` — branch on `error.reason`, never on the message.
    */
   receiveLine(lineId: string, input: ReceiveLineInput): Promise<ReceiveLineResult>;
+
+  /**
+   * Park received units without disposing of them (#4624 E3): repair, decide
+   * later, or send back. Appends a `set_aside` act; stock and the custody
+   * counters do not move, so the return keeps showing work left.
+   *
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity` /
+   *   `over-set-aside` (more than the received, undisposed units).
+   */
+  setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult>;
 
   /**
    * Record what became of `quantity` received units (spec § 5.3).

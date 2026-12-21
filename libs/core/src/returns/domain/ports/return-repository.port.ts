@@ -758,5 +758,15 @@ export interface ReturnLineWriteDecision<T> {
   outcome: ReturnCustodyOutcome | null;
   /** Written onto `return_lines.disposition` when the outcome applies. */
   disposition: ReturnLine['disposition'];
+  /**
+   * #4624 E3: line display state moved with the act - the condition a receipt
+   * recorded, or units parked without a disposition. Applied in the same
+   * transaction; absent keys are left alone.
+   */
+  linePatch?: {
+    condition?: ReturnLine['condition'];
+    setAsideReason?: ReturnLine['setAsideReason'];
+    quantitySetAside?: number;
+  };
   result: T;
 }

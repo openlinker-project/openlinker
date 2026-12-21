@@ -30,6 +30,10 @@ import {
 import {
   ReturnCustodyStateValues,
   ReturnDispositionValues,
+  ReturnItemConditionValues,
+  ReturnSetAsideReasonValues,
+  type ReturnItemCondition,
+  type ReturnSetAsideReason,
   ReturnMoneyStateValues,
   ReturnRestockBlockReasonValues,
   ReturnRestockStateValues,
@@ -51,6 +55,35 @@ export class ReceiveReturnLineDto {
   @IsInt()
   @Min(1)
   quantity!: number;
+
+  @ApiPropertyOptional({ description: 'Operator note.', maxLength: NOTE_MAX_LENGTH })
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_MAX_LENGTH)
+  note?: string;
+
+  @ApiPropertyOptional({
+    description: '#4624: the condition the operator saw when the units came out of the parcel.',
+    enum: ReturnItemConditionValues,
+  })
+  @IsOptional()
+  @IsIn(ReturnItemConditionValues)
+  condition?: ReturnItemCondition;
+}
+
+/** #4624 E3: park received units without disposing of them. */
+export class SetAsideReturnLineDto {
+  @ApiProperty({ description: 'How many received, undisposed units to park.', minimum: 1, example: 1 })
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+
+  @ApiProperty({
+    description: '`repair` comes back after repair, `hold` waits for a decision, `send_back` goes back to the buyer.',
+    enum: ReturnSetAsideReasonValues,
+  })
+  @IsIn(ReturnSetAsideReasonValues)
+  reason!: ReturnSetAsideReason;
 
   @ApiPropertyOptional({ description: 'Operator note.', maxLength: NOTE_MAX_LENGTH })
   @IsOptional()
@@ -149,6 +182,15 @@ export class ReturnLineCountersDto {
 
   @ApiProperty({ nullable: true, description: 'ISO-8601.' })
   disposedAt!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ReturnItemConditionValues, description: '#4624: latest condition recorded.' })
+  condition!: ReturnItemCondition | null;
+
+  @ApiProperty({ nullable: true, enum: ReturnSetAsideReasonValues, description: '#4624: why units are parked.' })
+  setAsideReason!: ReturnSetAsideReason | null;
+
+  @ApiProperty({ description: '#4624: how many received units are parked.' })
+  quantitySetAside!: number;
 }
 
 /**

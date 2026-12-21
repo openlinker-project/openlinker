@@ -122,6 +122,33 @@ export const ReturnDispositionValues = ['restock', 'scrap'] as const;
 export type ReturnDisposition = (typeof ReturnDispositionValues)[number];
 
 /**
+ * The condition grade an operator records when a unit comes out of the parcel
+ * (#4624 E3): with its tag, opened but unused, showing use, damaged.
+ */
+export const ReturnItemConditionValues = ['new', 'opened', 'used', 'damaged'] as const;
+
+export type ReturnItemCondition = (typeof ReturnItemConditionValues)[number];
+
+export function isReturnItemCondition(value: unknown): value is ReturnItemCondition {
+  return typeof value === 'string' && (ReturnItemConditionValues as readonly string[]).includes(value);
+}
+
+/**
+ * Why received units were taken off the to-dispose pile WITHOUT a disposition
+ * (#4624 E3): `repair` comes back after repair, `hold` waits for a decision,
+ * `send_back` is surplus going back to the buyer. Deliberately not a
+ * `ReturnDisposition`: nothing happens to stock, so the units stay undisposed
+ * in the counters and the return keeps showing work left to do.
+ */
+export const ReturnSetAsideReasonValues = ['repair', 'hold', 'send_back'] as const;
+
+export type ReturnSetAsideReason = (typeof ReturnSetAsideReasonValues)[number];
+
+export function isReturnSetAsideReason(value: unknown): value is ReturnSetAsideReason {
+  return typeof value === 'string' && (ReturnSetAsideReasonValues as readonly string[]).includes(value);
+}
+
+/**
  * Create-input for one return line.
  *
  * Every attribution field is nullable because attribution routinely fails, and

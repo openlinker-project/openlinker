@@ -20,7 +20,9 @@
 import type {
   ReturnCustodyState,
   ReturnDisposition,
+  ReturnItemCondition,
   ReturnMoneyState,
+  ReturnSetAsideReason,
 } from '../types/return-line.types';
 import type { RefundReason } from '@openlinker/core/orders/types';
 
@@ -63,6 +65,11 @@ export class ReturnLine {
     /** The source's own reason code, verbatim (#4624). `reason` stays the reporting axis. */
     public readonly sourceReasonCode: string | null = null,
     /** The source's own label for that reason, when it sends one. */
-    public readonly sourceReasonLabel: string | null = null
+    public readonly sourceReasonLabel: string | null = null,
+    /** #4624 E3: the latest condition grade recorded on a receipt. */
+    public readonly condition: ReturnItemCondition | null = null,
+    /** #4624 E3: why units were parked without a disposition, and how many. */
+    public readonly setAsideReason: ReturnSetAsideReason | null = null,
+    public readonly quantitySetAside: number = 0
   ) {}
 }

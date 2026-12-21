@@ -132,6 +132,15 @@ export class ReturnLineResponseDto {
 
   @ApiProperty({ nullable: true, description: "The source's own label for that reason, when it sends one." })
   sourceReasonLabel!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624: the latest condition recorded on a receipt (new / opened / used / damaged).' })
+  condition!: string | null;
+
+  @ApiProperty({ nullable: true, description: '#4624: why units are parked without a disposition (repair / hold / send_back).' })
+  setAsideReason!: string | null;
+
+  @ApiProperty({ description: '#4624: how many received units are parked.' })
+  quantitySetAside!: number;
 }
 
 /**

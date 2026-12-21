@@ -587,6 +587,9 @@ export class ReturnsController {
       note: line.note,
       sourceReasonCode: line.sourceReasonCode,
       sourceReasonLabel: line.sourceReasonLabel,
+      condition: line.condition ?? null,
+      setAsideReason: line.setAsideReason ?? null,
+      quantitySetAside: line.quantitySetAside ?? 0,
     };
   }
 

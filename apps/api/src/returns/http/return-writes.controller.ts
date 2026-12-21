@@ -111,6 +111,7 @@ import {
   AttestReturnLineStockResponseDto,
   DisposeReturnLineDto,
   DisposeReturnLineResponseDto,
+  SetAsideReturnLineDto,
   MarkReturnLineNotReturnedDto,
   MarkReturnLineNotReturnedResponseDto,
   ReceiveReturnLineDto,
@@ -306,6 +307,36 @@ export class ReturnWritesController {
 
     const result: ReceiveLineResult = await this.custody.receiveLine(lineId, {
       quantity: dto.quantity,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+      condition: dto.condition ?? null,
+    });
+
+    return { line: this.toCountersDto(result.line), eventId: result.event.id };
+  }
+
+  @Post(':returnId/lines/:lineId/set-aside')
+  @Roles('admin', 'operator')
+  @ApiOperation({
+    summary: 'Park received units without disposing of them (#4624)',
+    description:
+      'For units going to repair, waiting for a decision, or (surplus) going back to the buyer. ' +
+      'Stock does not move and the counters stay as they are, so the return keeps showing work left.',
+  })
+  @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
+  @ApiResponse({ status: 404, description: 'Return line not found' })
+  @ApiResponse({ status: 409, description: '`over-set-aside`: more than the received, undisposed units.' })
+  async setAsideLine(
+    @Param('returnId') returnId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetAsideReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReceiveReturnLineResponseDto> {
+    await this.assertLineBelongsToReturn(returnId, lineId);
+
+    const result = await this.custody.setAsideLine(lineId, {
+      quantity: dto.quantity,
+      reason: dto.reason,
       note: dto.note ?? null,
       actorUserId: user.id,
     });
@@ -975,6 +1006,9 @@ export class ReturnWritesController {
       disposition: line.disposition,
       receivedAt: line.receivedAt ? line.receivedAt.toISOString() : null,
       disposedAt: line.disposedAt ? line.disposedAt.toISOString() : null,
+      condition: line.condition ?? null,
+      setAsideReason: line.setAsideReason ?? null,
+      quantitySetAside: line.quantitySetAside ?? 0,
     };
   }
 

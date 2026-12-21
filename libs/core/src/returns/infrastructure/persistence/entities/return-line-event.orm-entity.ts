@@ -154,6 +154,10 @@ export class ReturnLineEventOrmEntity {
   @Column({ type: 'numeric', precision: 14, scale: 2, nullable: true })
   componentShareGross!: string | null;
 
+  /** #4624 E3: the condition grade recorded on a receipt act. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  condition!: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }
