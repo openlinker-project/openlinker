@@ -132,7 +132,9 @@ describe('Bundle expansion, from definition to decrement (#3607)', () => {
       app.get<IInventoryService>(INVENTORY_SERVICE_TOKEN),
       integrations,
       app.get<SyncLockPort>(SYNC_LOCK_TOKEN),
-      reservations
+      reservations,
+      // No master here composes a bundle natively.
+      { isNativeBundleInMaster: jest.fn(() => Promise.resolve(false)) } as unknown as Deps[6]
     );
   });
 
