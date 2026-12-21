@@ -822,6 +822,16 @@ export function createMockApiClient(
         blocked: 0,
         ready: 0,
       }),
+      // #4552 - the Start page pipeline; every step empty by default.
+      pipelineSummary: vi.fn().mockResolvedValue({
+        new: 0,
+        toPack: 0,
+        packed: 0,
+        shipped: 0,
+        delivered: 0,
+        failed: 0,
+        dueToday: 0,
+      }),
       getById: vi.fn().mockResolvedValue(null),
       listLineCosts: vi.fn().mockResolvedValue({ currency: null, lines: [] }),
       listDocumentEmails: vi.fn().mockResolvedValue([]),
@@ -1305,6 +1315,7 @@ export function createMockApiClient(
       listRuns: vi.fn().mockResolvedValue({ runs: [], total: 0 }),
       getRun: vi.fn().mockResolvedValue(null),
       startRun: vi.fn().mockResolvedValue({ jobId: 'job-1' }),
+      getQueueSummary: vi.fn().mockResolvedValue({ waiting: 0, byConnection: [] }),
       ...overrides.salesDocumentBatch,
     } as ApiClient['salesDocumentBatch'],
     salesDocumentRules: {

@@ -10,14 +10,7 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import {
-  ArchiveIcon,
-  ErrorPopoverTooltip,
-  PopoverCard,
-  PopoverOnHover,
-  StatusBadge,
-  WarningPopoverTooltip,
-} from '@openlinker/ui';
+import { ErrorPopoverTooltip, StatusBadge, WarningPopoverTooltip } from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';
@@ -37,6 +30,7 @@ import { deriveAtpStatus } from '../../features/inventory';
 import { deriveProductStaleness } from '../../features/products/lib/product-staleness';
 import { interpolate, useFormat, useMessages, usePlural, type Formatters } from '../../shared/i18n';
 import { ListingsCoveragePills } from './listings-coverage-pills';
+import { ProductStockNumber } from './product-stock-number';
 import type { ProductPeekView } from './product-peek';
 
 // When currency is missing, the raw amount is shown muted with a hover-reveal
@@ -179,77 +173,29 @@ export function useProductCells() {
               <span className="av-unknown" title={copy.stock.notKnownTitle}>
                 {copy.stock.notKnown}
               </span>
-            ) : (
-              <span>
-                <span
-                  className="products-stock-value mono tabular"
-                  data-testid={
-                    product.bundle ? `bundle-list-available-${product.sku ?? product.id}` : undefined
-                  }
-                  style={
-                    product.bundle && product.availableToPromise <= 0
-                      ? { color: 'var(--status-error-strong)' }
-                      : undefined
-                  }
-                >
-                  {product.bundle
-                    ? product.availableToPromise <= 0
-                      ? copy.stock.bundleNone
-                      : plural(product.availableToPromise, copy.stock.bundleSets)
-                    : product.availableToPromise}
-                </span>
-                {product.bundle ? null : (
-                  <>
-                    {' '}
-                    <span className="text-muted" style={{ fontSize: '0.75rem' }}>
-                      {copy.stock.toSell}
-                    </span>
-                    {/* #4526 - the master's own count beside it, explained on hover, instead of
-                        a second "master N" line under the badge. */}
-                    {product.totalAvailable !== undefined &&
-                    product.totalAvailable !== product.availableToPromise ? (
-                      <>
-                        {' '}
-                        <PopoverOnHover
-                          width={300}
-                          ariaLabel={interpolate(copy.stock.masterAria, { n: format.number(product.totalAvailable) })}
-                          trigger={(props) => (
-                            <button
-                              type="button"
-                              className="products-stock-master tabular"
-                              aria-label={interpolate(copy.stock.masterAria, {
-                                n: format.number(product.totalAvailable ?? 0),
-                              })}
-                              {...props}
-                            >
-                              ({format.number(product.totalAvailable ?? 0)})
-                            </button>
-                          )}
-                        >
-                          <PopoverCard
-                            tone="info"
-                            icon={<ArchiveIcon />}
-                            title={copy.stock.masterTitle}
-                            summary={interpolate(copy.stock.masterHint, {
-                              n: format.number(product.totalAvailable ?? 0),
-                            })}
-                          />
-                        </PopoverOnHover>
-                      </>
-                    ) : null}
-                  </>
-                )}
+            ) : product.bundle ? (
+              <span
+                className="products-stock-value mono tabular"
+                data-testid={`bundle-list-available-${product.sku ?? product.id}`}
+                style={product.availableToPromise <= 0 ? { color: 'var(--status-error-strong)' } : undefined}
+              >
+                {product.availableToPromise <= 0
+                  ? copy.stock.bundleNone
+                  : plural(product.availableToPromise, copy.stock.bundleSets)}
               </span>
+            ) : (
+              // #4526 - the master's own count is folded into the number's one hover card.
+              <ProductStockNumber quantity={product.availableToPromise} master={product.totalAvailable} />
             )}
-            {atpStatus === 'unknown' ? (
+            {!product.bundle ? null : atpStatus === 'unknown' ? (
               <StatusBadge tone="neutral" withDot compact>
                 {copy.stock.notKnown}
               </StatusBadge>
-            ) : product.bundle && atpStatus !== 'out-of-stock' && atpStatus !== 'oversold' ? null : (
+            ) : atpStatus === 'out-of-stock' || atpStatus === 'oversold' ? (
               <StatusBadge tone={STOCK_STATUS_BADGE_TONE[atpStatus]} withDot compact>
                 {STOCK_STATUS_LABEL[atpStatus]}
               </StatusBadge>
-            )}
+            ) : null}
             {product.availableToPromise === null && product.bundle ? (
               <span
                 className="text-muted products-cell-sub"
@@ -289,22 +235,13 @@ export function useProductCells() {
       if (product.totalAvailable === undefined) {
         return <span className="text-muted">-</span>;
       }
-      const status = deriveStockStatus(product.totalAvailable);
       return (
         <span className="products-cell-stack">
-          <span className="products-stock-value mono tabular">{product.totalAvailable}</span>
-          <StatusBadge tone={STOCK_STATUS_BADGE_TONE[status]} withDot compact>
-            {STOCK_STATUS_LABEL[status]}
-          </StatusBadge>
-          {(product.totalReserved ?? 0) > 0 ? (
-            <span className="text-muted products-cell-sub tabular">
-              {interpolate(copy.stock.reserved, { n: format.number(product.totalReserved ?? 0) })}
-            </span>
-          ) : null}
+          <ProductStockNumber quantity={product.totalAvailable} reserved={product.totalReserved} />
         </span>
       );
     },
-    [bundleCopy, copy, format, plural]
+    [bundleCopy, copy, plural]
   );
 
   /** The product's stock state as one badge (the peek header). */
@@ -352,7 +289,7 @@ export function useProductCells() {
   const renderStalenessBadge = useCallback((product: Product): ReactNode => {
     const staleness = deriveProductStaleness(product);
     if (!staleness) return null;
-    // #4526 - a triangle beside the name; the words open on hover instead of crowding the row.
+    // #4526 - a triangle on the thumbnail's corner; the words open on hover instead of crowding the row.
     const Tip = staleness.isFullyStale ? ErrorPopoverTooltip : WarningPopoverTooltip;
     return (
       <Tip label={staleness.label} title={staleness.label} width={280}>

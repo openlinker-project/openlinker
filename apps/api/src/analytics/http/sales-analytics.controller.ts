@@ -70,6 +70,7 @@ import {
 import { SalesAnalyticsQueryDto } from './dto/sales-analytics-query.dto';
 import {
   DisplayCurrencyConversionDto,
+  HourlyTrendPointDto,
   SalesAnalyticsResponseDto,
 } from './dto/sales-analytics-response.dto';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -101,6 +102,15 @@ interface CurrencyBucketRow {
  * load.
  */
 const MAX_SALES_ANALYTICS_RANGE_DAYS = 400;
+
+/** Hourly points stay readable (8 x 24 = 192) and cover "today vs the same weekday last week". */
+const MAX_HOURLY_RANGE_DAYS = 8;
+
+/**
+ * Slack on the hourly cap: a local-day range of 8 days is 8 d + 1 h in UTC when
+ * it spans a clock change, and the week after each change must still be served.
+ */
+const HOURLY_RANGE_SLACK_DAYS = 2 / 24;
 
 @ApiBearerAuth()
 @ApiTags('analytics')
@@ -146,19 +156,23 @@ export class SalesAnalyticsController {
     if (rangeDays > MAX_SALES_ANALYTICS_RANGE_DAYS) {
       throw analyticsRangeTooWide(rangeDays, MAX_SALES_ANALYTICS_RANGE_DAYS);
     }
+    const hourly = !isCsv && query.granularity === 'hour';
+    if (hourly && rangeDays > MAX_HOURLY_RANGE_DAYS + HOURLY_RANGE_SLACK_DAYS) {
+      throw analyticsRangeTooWide(rangeDays, MAX_HOURLY_RANGE_DAYS);
+    }
 
     // Read fresh on every request — see the class doc comment.
     const { includeBackfilledTaxRatesInNetSales, netGrossBasis } =
       await this.displaySettings.getSettings();
 
-    const analytics = await this.orderRecordService.getSalesAndChannelAnalytics(
-      {
-        from,
-        to,
-        sourceConnectionId: query.sourceConnectionId,
-      },
-      includeBackfilledTaxRatesInNetSales
-    );
+    const filters = { from, to, sourceConnectionId: query.sourceConnectionId };
+    const [analytics, hourlyTrend] = await Promise.all([
+      this.orderRecordService.getSalesAndChannelAnalytics(
+        filters,
+        includeBackfilledTaxRatesInNetSales
+      ),
+      hourly ? this.orderRecordService.getHourlySalesTrend(filters) : Promise.resolve(null),
+    ]);
 
     if (isCsv) {
       // Same service call as the JSON below, so the rows cannot diverge.
@@ -183,6 +197,10 @@ export class SalesAnalyticsController {
     }
 
     const dto = SalesAnalyticsResponseDto.fromDomain(analytics);
+    // #4552: set only on request, so a pre-#4552 caller's response is unchanged.
+    if (hourlyTrend !== null) {
+      dto.headline.hourlyTrend = hourlyTrend.map((point) => HourlyTrendPointDto.fromDomain(point));
+    }
 
     // #2459: only touched when displayCurrency is present — an absent value
     // never reaches this branch, which is the byte-identical regression

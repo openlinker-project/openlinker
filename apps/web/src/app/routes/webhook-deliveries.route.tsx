@@ -2,10 +2,10 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const webhooksListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'diagnostics', page: 'webhooks' },
+  crumb: { group: 'administration', page: 'webhooks' },
 };
 const webhookDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'diagnostics', page: 'webhook' },
+  crumb: { group: 'administration', page: 'webhook' },
 };
 
 export const webhookDeliveriesRoute: RouteObject = {

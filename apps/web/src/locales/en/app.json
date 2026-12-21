@@ -26,6 +26,14 @@
     "workspaceDescription": "Loading session and environment context before rendering operator routes.",
     "workspaceTitle": "Preparing workspace"
   },
+  "navLabels": {
+    "automationRuns": "Run history",
+    "availableIntegrations": "Available integrations",
+    "dispatchRisk": "At risk",
+    "duplicatePositions": "Duplicate stock",
+    "failedOrders": "Failed",
+    "jobs": "Background jobs"
+  },
   "pages": {
     "adapters": "Adapters",
     "advancedSetup": "Advanced setup",
@@ -96,6 +104,7 @@
     "settings": "Settings",
     "shipments": "Shipments",
     "sourcingRules": "Sourcing rules",
+    "start": "Start",
     "stockMovements": "Stock movements",
     "syncPacing": "Sync pacing",
     "users": "Users",
@@ -114,23 +123,36 @@
   },
   "sections": {
     "administration": "Administration",
-    "ai": "AI",
+    "analytics": "Analytics",
+    "automations": "Automations",
+    "catalog": "Catalog",
+    "connections": "Connections",
     "development": "Development",
     "diagnostics": "Diagnostics",
-    "operations": "Operations",
+    "orders": "Orders",
     "platform": "Platform",
     "products": "Products",
-    "settings": "Settings"
+    "sales": "Sales",
+    "settings": "Settings",
+    "start": "Start",
+    "warehouse": "Warehouse & shipping"
   },
   "shell": {
     "breadcrumb": "Breadcrumb",
     "closeMenu": "Close menu",
+    "collapseNav": "Collapse: {label}",
+    "expandNav": "Expand: {label}",
     "loggedOut": "You have been logged out.",
     "mobileNavigation": "Primary navigation (mobile)",
+    "navAttention": "{count} to check",
     "navPrimary": "Primary",
     "navPrimaryMobile": "Primary (mobile)",
     "openMenu": "Open menu",
     "organization": "Default organization",
+    "pin": "Pin: {label}",
+    "pinHint": "Hover an entry and click the star to keep it here.",
+    "pinned": "Pinned",
+    "unpin": "Unpin: {label}",
     "viewOnGithub": "View on GitHub"
   },
   "userMenu": {

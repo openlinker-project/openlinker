@@ -58,9 +58,14 @@ import type {
   SalesDocumentMarketDiscovery,
 } from '@openlinker/core/sales-documents';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import { getPiiConfig, hashAddress, normalizeAddress } from '@openlinker/shared/config';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -77,7 +82,10 @@ import {
 import { deriveOrderAnalyticsScalars, deriveOrderLineItems } from '../../domain/order-analytics-projection';
 import type { LineCostCandidate } from '../../domain/order-line-cost-snapshot';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
-import { buildSalesAndChannelAnalytics } from '../../domain/order-sales-aggregation';
+import {
+  buildHourlyTrend,
+  buildSalesAndChannelAnalytics,
+} from '../../domain/order-sales-aggregation';
 import { buildTopProducts } from '../../domain/top-products-aggregation';
 import { buildVariantSales } from '../../domain/variant-sales-aggregation';
 import type { ApplyOrderEditInput } from '../../domain/types/order-edits.types';
@@ -1072,6 +1080,25 @@ export class OrderRecordService implements IOrderRecordService {
       unitsByConnection,
       earliestOrderDateByConnection,
     });
+  }
+
+  async getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]> {
+    const currentReportingCurrency = await this.reportingCurrencySettings.resolve();
+    const rows = await this.repository.getHourlyOrderAggregates(filters, currentReportingCurrency);
+    return buildHourlyTrend(filters.from, filters.to, rows);
+  }
+
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now: Date = new Date()
+  ): Promise<OrderPipelineSummary> {
+    const from =
+      filters.from ??
+      (filters.to
+        ? new Date(filters.to.getTime() - MILLISECONDS_PER_DAY)
+        : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    const to = filters.to ?? new Date(from.getTime() + MILLISECONDS_PER_DAY);
+    return this.repository.countPipeline({ from, to });
   }
 
   /**

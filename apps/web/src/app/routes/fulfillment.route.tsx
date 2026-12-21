@@ -49,11 +49,11 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const fulfillmentScreenCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'fulfilment' },
+  crumb: { group: 'warehouse', page: 'fulfilment' },
 };
 
 const fulfillmentWorkDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'fulfilmentTask' },
+  crumb: { group: 'warehouse', page: 'fulfilmentTask' },
 };
 
 export const fulfillmentRoute: RouteObject = {

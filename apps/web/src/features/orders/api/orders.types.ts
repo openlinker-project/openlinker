@@ -189,7 +189,7 @@ export type SalesDocumentUnresolvedReasonValue =
 // fails `pnpm check:invariants` on any drift in either direction, VALUE AND ORDER.
 //
 // `'routed-to-no-destination'` is a working router making a DECISION and
-// `'no-destination-configured'` (#3959) a shop with nothing to copy its orders
+// `'no-destination-configured'` (#3959) a source with nothing to copy its orders
 // to; both are rendered neutrally. The rest are outstanding work and are counted
 // - see `DESTINATION_ROUTING_ATTENTION_REASONS` in `../lib/destination-routing`.
 export const DestinationRoutingBlockReasonValues = [
@@ -1344,6 +1344,32 @@ export interface OrderSlaSummary {
   atRisk: number;
   overdue: number;
   none: number;
+}
+
+/**
+ * Window for `GET /orders/pipeline-summary` (#4552). ISO instants; pass the
+ * operator's local day. Both omitted means the server's current UTC day.
+ */
+export interface OrderPipelineSummaryFilters {
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Start page order pipeline from `GET /orders/pipeline-summary` (#4552).
+ * Mirrors `OrderPipelineSummaryResponseDto` (BE). The six steps count orders
+ * placed in the window and are mutually exclusive but not a partition;
+ * `dueToday` counts unshipped orders whose ship-by deadline falls in the
+ * window, whatever their placement date.
+ */
+export interface OrderPipelineSummary {
+  new: number;
+  toPack: number;
+  packed: number;
+  shipped: number;
+  delivered: number;
+  failed: number;
+  dueToday: number;
 }
 
 /**

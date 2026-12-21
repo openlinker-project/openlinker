@@ -66,7 +66,7 @@ import { captureDemoEvent } from '../../features/demo';
 import { parseOrderSnapshot } from '../../features/orders/api/order-snapshot.schema';
 import { deriveOrderHealth, slaBadge, fulfillmentBadge } from '../../features/orders/lib/order-health';
 import { paymentBadge } from '../../features/orders/lib/order-row';
-import { OrderIdentityCell } from '../../features/orders';
+import { OrderAmount, OrderItemsMenuCell, OrderPlacedTime } from '../../features/orders';
 import { useOrderTagsQuery } from '../../features/orders/hooks/use-order-tags-query';
 import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { TaxRateConflictBadge } from '../../features/orders/components/tax-rate-conflict-badge';
@@ -222,7 +222,7 @@ function renderStatusBadges(
   } = {},
 ): ReactElement {
   const h = deriveOrderHealth(order);
-  // A payment wait is not repeated here: the money column already says "Unpaid" (#4562).
+  // A payment wait is not repeated here: the amount already carries it (#4562).
   const showWaiting =
     options.waiting === true &&
     order.fulfillmentBlockReason !== 'routing-awaiting-payment' &&
@@ -530,22 +530,21 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderOrderIdentity = useCallback(
     (order: OrderRecord): ReactElement => {
       const parsed = parsedFor(order);
-      const firstItem = parsed.items[0];
       const tags = (order.tagIds ?? [])
         .map((id) => tagById.get(id))
         .filter((t): t is OrderTag => t !== undefined);
       return (
-        <OrderIdentityCell
+        <OrderItemsMenuCell
           orderId={order.internalOrderId}
           orderNumber={parsed.orderNumber}
-          firstItemName={firstItem?.name}
-          firstItemImageUrl={firstItem?.imageUrl}
-          itemCount={parsed.items.length}
+          items={parsed.items}
+          currency={parsed.totals?.currency}
+          buyer={customerName(parsed)}
+          city={parsed.shippingAddress?.city}
           onNavigate={() => captureDemoEvent('demo_order_opened', {})}
           tags={tags}
           hasGift={parsed.items.some((item) => item.gift != null)}
           hasBundle={order.hasBundle === true}
-          thumbnailSize="md"
           // #4531 - a fault rides on the thumbnail's corner, not as another label.
           thumbnailBadge={
             <OrderDestinationRoutingBadge
@@ -800,15 +799,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderMoneyBadges = useCallback(
     (order: OrderRecord): ReactElement => {
       const parsed = parsedFor(order);
-      const pay = paymentBadge(parsed.paymentStatus, orders);
       return (
         <>
-          {pay ? (
-            <StatusBadge tone={pay.tone} withDot compact>
-              {pay.label}
-            </StatusBadge>
-          ) : null}
-          {/* The routed sales document (#2552, ADR-065), shared verbatim with
+          {/* The total carries the payment state (OrderAmount); the routed sales document (#2552, ADR-065), shared verbatim with
               the mobile card so the two cannot drift. */}
           <SalesDocumentCell
             internalOrderId={order.internalOrderId}
@@ -1064,21 +1057,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           const parsed = parsedFor(order);
           return (
             <span className="orders-cell-stack orders-cell-stack--end">
-              {parsed.totals ? (
-                <span className="mono tabular orders-money-total">
-                  {format.money(parsed.totals.total, parsed.totals.currency)}
-                </span>
-              ) : (
-                <span className="text-muted">—</span>
-              )}
+              <OrderAmount parsed={parsed} />
               <CappedBadges align="end" onMore={() => { openPeek(order.internalOrderId); }}>
                 {renderMoneyBadges(order)}
               </CappedBadges>
-              {parsed.placedAt ? (
-                <span className="text-muted orders-cell-sub mono tabular">
-                  <TimeDisplay iso={parsed.placedAt} format="datetime" />
-                </span>
-              ) : null}
+              <OrderPlacedTime placedAt={parsed.placedAt} createdAt={order.createdAt} />
             </span>
           );
         },
@@ -1272,20 +1255,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             const carrier = carrierFor(order);
             return carrier ? <span className="orders-cell-stack">{renderShipmentPopover(order, carrier)}</span> : null;
           },
-          moneyTotal: (order) => {
-            const parsed = parsedFor(order);
-            return (
-              <span className="orders-cell-stack orders-cell-stack--end">
-                {parsed.totals ? (
-                  <span className="mono tabular orders-money-total">
-                    {format.money(parsed.totals.total, parsed.totals.currency)}
-                  </span>
-                ) : (
-                  <span className="text-muted">—</span>
-                )}
-              </span>
-            );
-          },
+          moneyTotal: (order) => (
+            <span className="orders-cell-stack orders-cell-stack--end">
+              <OrderAmount parsed={parsedFor(order)} />
+            </span>
+          ),
           moneyPayment: (order) => {
             const pay = paymentBadge(parsedFor(order).paymentStatus, orders);
             return pay ? (
@@ -1321,9 +1295,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             const placedAt = parsedFor(order).placedAt;
             return placedAt ? (
               <span className="orders-cell-stack orders-cell-stack--end">
-                <span className="text-muted orders-cell-sub mono tabular">
-                  <TimeDisplay iso={placedAt} format="datetime" />
-                </span>
+                <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
               </span>
             ) : null;
           },
@@ -1446,37 +1418,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       : query.data
         ? { value: offset + query.data.items.length, atLeast: true }
         : null;
-
-  function refreshAll(): void {
-    void query.refetch();
-    void summaryQuery.refetch();
-    void slaSummaryQuery.refetch();
-  }
-
-  // `R` keyboard shortcut — operator-cockpit "refresh everything visible".
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        refreshAll();
-      }
-    }
-    document.addEventListener('keydown', onKeydown);
-    return () => { document.removeEventListener('keydown', onKeydown); };
-    // Empty deps: the listener fires `refreshAll`, which closes over the two
-    // React-Query refetch handles (stable per query instance) — no rebind
-    // needed; the handler reads fresh state at fire-time via the closure.
-  }, []);
 
   const dispatchDefaultHint = interpolate(bulkCopy.dispatchDefaultHint, {
     cap: BULK_DISPATCH_MAX_ITEMS,
@@ -1793,19 +1734,14 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                 />
               </span>
             )}
-            <Button tone="ghost" className="button--sm" onClick={refreshAll}>
-              {copy.refresh}
-              <span className="button__shortcut">R</span>
-            </Button>
+            <SyncNowAction
+              connections={connectionsQuery.data ?? []}
+              kind="orders"
+              copy={copy.syncNow}
+              testId="orders-sync-now"
+              className="button--sm"
+            />
           </div>
-          {/* `page-header__actions` stacks its children: sync sits under the button row. */}
-          <SyncNowAction
-            connections={connectionsQuery.data ?? []}
-            kind="orders"
-            copy={copy.syncNow}
-            testId="orders-sync-now"
-            className="button--sm"
-          />
         </>
       }
     >
@@ -2172,7 +2108,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                         channel={sourceChipChannel(order.sourceConnectionId, source)}
                       />
                     ) : null}
-                    {placedAt ? <TimeDisplay iso={placedAt} format="relative" /> : null}
+                    <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
                   </span>
                 );
               },
@@ -2184,7 +2120,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               // is not a summary.
               summary: (order) => {
                 const parsed = parsedFor(order);
-                const pay = paymentBadge(parsed.paymentStatus, orders);
                 const cust = customerName(parsed);
                 // Snapshot-only (#1776): method name → method id → pickup name.
                 const carrier =
@@ -2223,22 +2158,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                     <dl className="orders-card-facts">
                       <div>
                         <dt>{copy.cardFacts.total}</dt>
-                        <dd className="mono tabular">
-                          {parsed.totals
-                            ? format.money(parsed.totals.total, parsed.totals.currency)
-                            : '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{copy.cardFacts.payment}</dt>
+                        {/* The total carries the payment state, as on the desktop row. */}
                         <dd>
-                          {pay ? (
-                            <StatusBadge tone={pay.tone} withDot compact>
-                              {pay.label}
-                            </StatusBadge>
-                          ) : (
-                            '—'
-                          )}
+                          <OrderAmount parsed={parsed} />
                         </dd>
                       </div>
                       <div>

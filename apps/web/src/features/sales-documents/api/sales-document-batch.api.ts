@@ -2,8 +2,8 @@
  * Sales-document batch API client (#3584)
  *
  * Thin module over `/sales-documents/batches/:connectionId` (#3583): overview,
- * queue, run history, one run, and "Run now". Schedules are written through the
- * connection config, not here.
+ * queue, run history, one run, and "Run now" - plus the cross-connection queue
+ * total (#4552). Schedules are written through the connection config, not here.
  *
  * @module apps/web/src/features/sales-documents/api
  */
@@ -12,6 +12,7 @@ import type {
   BatchQueuePage,
   BatchRunDetail,
   BatchRunList,
+  SalesDocumentQueueSummary,
   StartBatchRunResponse,
 } from './sales-document-batch.types';
 
@@ -21,6 +22,8 @@ export interface SalesDocumentBatchApi {
   listRuns: (connectionId: string, limit?: number) => Promise<BatchRunList>;
   getRun: (connectionId: string, runId: string) => Promise<BatchRunDetail>;
   startRun: (connectionId: string) => Promise<StartBatchRunResponse>;
+  /** Waiting documents across every connection (#4552). */
+  getQueueSummary: () => Promise<SalesDocumentQueueSummary>;
 }
 
 interface ApiRequest {
@@ -51,6 +54,9 @@ export function createSalesDocumentBatchApi(request: ApiRequest): SalesDocumentB
     },
     startRun(connectionId): Promise<StartBatchRunResponse> {
       return request<StartBatchRunResponse>(`${base(connectionId)}/runs`, { method: 'POST' });
+    },
+    getQueueSummary(): Promise<SalesDocumentQueueSummary> {
+      return request<SalesDocumentQueueSummary>('/sales-documents/queue-summary');
     },
   };
 }

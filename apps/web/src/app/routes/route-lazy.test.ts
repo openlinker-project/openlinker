@@ -95,7 +95,6 @@ const lazyRoutes = collectLazyRoutes([
  * Routes that are intentionally eager (no page module to defer):
  *   - login (first-paint optimization — see `login.route.tsx`)
  *   - prompt-templates-legacy-redirects (inline `<Navigate>` element)
- *   - `/analytics` legacy alias (inline `<Navigate>` to `/`, #2740)
  *
  * #3307 (review fix): `/invoices` (the list) was briefly an inline
  * `<Navigate>` to `/sales-documents`; it is lazy again (`InvoicesListPage`
@@ -179,12 +178,15 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4559 adds the bundles list (`products/bundles`), from 103 to 104.
  *
+ * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
+ * the lazy analytics route, from 104 to 105.
+ *
  * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
- * "Mail" settings dialog, from 104 to 105. Buyer emails then move into
+ * "Mail" settings dialog, from 105 to 106. Buyer emails then move into
  * Automations: the two `settings/buyer-emails` routes become redirects and the
- * email editor (`automations/emails/:template`) is added, from 105 to 104.
+ * email editor (`automations/emails/:template`) is added, from 106 to 105.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 104;
+const EXPECTED_LAZY_ROUTE_COUNT = 105;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

@@ -226,11 +226,11 @@ Each route should have:
 Page-bearing route modules use React Router's `lazy` field so each page becomes its own bundle chunk (#606):
 
 ```ts
-export const analyticsIndexRoute: RouteObject = {
+export const startIndexRoute: RouteObject = {
   index: true,
   lazy: async () => {
-    const { AnalyticsPage } = await import('../../pages/analytics/analytics-page');
-    return { Component: AnalyticsPage };
+    const { StartPage } = await import('../../pages/start/start-page');
+    return { Component: StartPage };
   },
 };
 ```
@@ -275,7 +275,7 @@ The shell resolves the active crumb by calling `useMatches()` and walking the ma
 
 **Rules**:
 
-- Leaf routes (including index children like `analyticsIndexRoute`) own their crumb metadata. Parent shells with no semantic title carry no handle — `useMatches()`'s deepest-first walk picks the right one.
+- Leaf routes (including index children like `startIndexRoute`) own their crumb metadata. Parent shells with no semantic title carry no handle — `useMatches()`'s deepest-first walk picks the right one.
 - Guest routes (`loginRoute`, `forgotPasswordRoute`, `resetPasswordRoute`) render outside `AppShell` and have no `handle.crumb`. They are excluded from the route-handle contract test.
 - Marketplace-specific breadcrumbs (e.g. `Connect Allegro`, `Connect PrestaShop`) ship with the plugin route module — never with the host shell.
 - A parameterized contract test at `apps/web/src/app/routes/route-handle.test.ts` asserts every authenticated leaf route declares a crumb. Same enforcement shape as `route-lazy.test.ts`.
@@ -946,9 +946,15 @@ for a simple/single-variant product, and the discard-guard dialog wrapper.
   wiring exists but no shop-specific toggle is added here.
 ### Mapping configuration pairing (#1784)
 
-The order Mapping Configuration page (`connection-mappings-page.tsx`) configures a **source -> destination connection pair**, not a single connection. The pair is **config-stamped**, mirroring the backend `MappingOptionsController.resolvePartnerConnectionId`: a marketplace connection carries a single `config.masterCatalogConnectionId` pointing at its master shop. `useMappingPairing(connectionId)` resolves this into one of `ready | pick-source | no-source | unsupported | loading | error` and the page renders the pairing route strip (`MappingPairingBar`) plus the resolved-label copy from it. Because a marketplace has exactly one master, opening from a source is always unambiguous; the only genuine choice is opening from a shop with several paired marketplaces, which surfaces a source picker and **navigates** to the chosen marketplace's own mappings page (URL state, keeping mapping data keyed to the marketplace connection).
+The order Mapping Configuration page (`connection-mappings-page.tsx`) configures a **source -> destination connection pair**, not a single connection. The pair is **config-stamped**, mirroring the backend `MappingOptionsController.resolvePartnerConnectionId`: a marketplace connection carries a single `config.masterCatalogConnectionId` pointing at its master shop. `useMappingPairing(connectionId)` resolves this into one of `ready | no-catalogue | pick-source | no-source | unsupported | loading | error` and the page renders the pairing route strip (`MappingPairingBar`) plus the resolved-label copy from it. Because a marketplace has at most one master, opening from a source is always unambiguous; the only genuine choice is opening from a shop with several paired marketplaces, which surfaces a source picker and **navigates** to the chosen marketplace's own mappings page (URL state, keeping mapping data keyed to the marketplace connection).
+
+A source in "No catalog" mode (`config.catalogueMode: 'none'`, #4280) with no master resolves to `no-catalogue` (#4575). The page opens the tabs keyed by the order source (Fulfilment, Delivery on documents, Gifts on documents). The tabs that map onto a catalogue (`CATALOGUE_TABS`) show disabled, with a note that links to the connection's catalog setting. A deep link to a catalogue tab falls back to Fulfilment.
+
+An `error` carries a `reason`. `read-failed` is a failed connection read, shown through `describeApiError`. `not-linked` and `catalog-missing` are refusals of the pairing rule, shown with the page's own copy.
 
 Which platform pairs may be mapped is a **front-end-only allowlist** (`features/mappings/supported-source-platforms.ts`, `SUPPORTED_SOURCE_PLATFORMS = ['allegro', 'erli']`). This is deliberate: the mapping API stays open on capability so an operator can add mappings for an unlisted pair via the API in an emergency (as done for presta -> erli). Do not promote it to a server-side guard without an explicit decision.
+
+A carrier account (`ShippingProviderManager` enabled) is never paired with a marketplace, so it resolves to `no-source`. For it the page shows no pairing strip and no "no marketplace is paired" copy: only `CarrierMappingsNotice`, which points to the sales channels where its delivery methods are assigned (#4580).
 
 ### UI Library Policy
 
