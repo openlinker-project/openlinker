@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T22:18:22.738Z",
+  "generatedAt": "2026-12-21T22:54:35.444Z",
   "cells": [
     {
       "rows": [
@@ -286,6 +286,20 @@
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
       "at": "2026-12-21T22:18:06.572Z",
       "shot": "shots/evidence/K1-close-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Wniosek o zwrot prowizji",
+      "text": "Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: Wniosek o zwrot prowizji złożony.; claims on record: [{\"id\":\"85936b28-f2c3-47b1-8bd0-d0efb50fff05\",\"lineIndex\":0,\"externalLineId\":null,\"resolvedOrderLineId\":\"157d0750-fd5c-11f1-8434-f7033d6db35b\",\"offerId\":\"7782641298\",\"sku\":null,\"name\":\"Kubek ceramiczny Nosacz mechanik - Ten typ tak ma\",\"reason\":\"other\",\"quantityAdvised\":2,\"quantityReceived\":2,\"quantityRestocked\":2,\"quantityScrapped\":0,\"custodyState\":\"disposed\",\"moneyState\":\"triggered\",\"disposition\":\"restock\",\"receivedAt\":\"2026-12-21T17:05:50.908Z\",\"disposedAt\":\"2026-12-21T17:05:50.993Z\",\"note\":\"dwa mi nie poitrzebne, drugi zwrot\",\"sourceReasonCode\":\"DONT_LIKE_IT\",\"sourceReasonLabel\":null,\"condition\":null,\"setAsideReason\":null,\"quantitySetAside\":0,\"commissionClaimId\":\"820a38c4-c98e-4e69-848b-6d4c8a11d3cf\",\"commissionClaimStatus\":null,\"commissionClaimedAt\":\"2026-12-21T22:54:09.789Z\"}]",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: the commission claim is filed from the return page",
+      "at": "2026-12-21T22:54:10.603Z",
+      "shot": "shots/evidence/E2-commission-allegro.png"
     }
   ],
   "parity": [
