@@ -88,6 +88,7 @@ import {
 } from '../../features/orders/lib/buyer-note-timeline-events';
 import { OrderBuyerNote } from '../../features/orders/components/order-buyer-note';
 import { resolvePlatformLabel } from '../../features/mappings';
+import { BuyerContactCard } from '../../features/buyer-messages';
 import { usePlatforms } from '../../shared/plugins';
 import { OrderShipmentPanel } from '../../features/orders/components/order-shipment-panel';
 import { BenchChangeParcelDialog } from '../../features/bench';
@@ -1179,6 +1180,16 @@ export function OrderDetailPage(): ReactElement {
         channelPlatform={sourcePlatformType}
         placedAt={snapshot.placedAt ?? null}
         hasFulfilmentWork={(fulfilmentTasksQuery.data?.total ?? 0) > 0}
+      />
+
+      {/* #3609 - what this order's channel lets the operator do with the buyer:
+          a conversation, a message type from the channel's list, a note, or
+          only what the channel left on the order. */}
+      <BuyerContactCard
+        internalOrderId={order.internalOrderId}
+        channelLabel={
+          sourcePlatformType === null ? '' : resolvePlatformLabel(platforms, sourcePlatformType)
+        }
       />
 
       {/* #3940 - why a gift that should be here is not: the gift rules' own

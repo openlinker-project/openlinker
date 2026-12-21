@@ -24,6 +24,19 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  * @implements {OrderSourcePort}
  */
+import type { BuyerMessageSender, BuyerThreadReader } from '@openlinker/core/orders';
+import type {
+  BuyerReplyCommand,
+  BuyerReplyLimits,
+  BuyerReplyResult,
+  BuyerThreadContents,
+  BuyerThreadFeedInput,
+  BuyerThreadFeedOutput,
+  BuyerThreadRef,
+} from '@openlinker/core/buyer-messages';
+import {
+  PrestashopBuyerMessaging,
+} from './prestashop-buyer-messaging';
 import type {
   OrderSourcePort,
   PlatformPaymentMethodClassifier,
@@ -123,7 +136,9 @@ export class PrestashopOrderSourceAdapter
     OrderFeedDateBootstrap,
     OrderWindowReader,
     PlatformPaymentMethodClassifier,
-    ReturnSourceReader
+    ReturnSourceReader,
+    BuyerThreadReader,
+    BuyerMessageSender
 {
   private readonly logger = new Logger(PrestashopOrderSourceAdapter.name);
 
@@ -160,6 +175,31 @@ export class PrestashopOrderSourceAdapter
     private readonly moduleClient: IPrestashopOpenLinkerModuleClient | null = null
   ) {
     this.orderStates = new PrestashopOrderStateCatalog(httpClient, connection.id);
+    this.buyerMessaging = new PrestashopBuyerMessaging(connection.id, httpClient, moduleClient);
+  }
+
+  private readonly buyerMessaging: PrestashopBuyerMessaging;
+
+  // ---- Buyer messages (#3608): delegated to PrestashopBuyerMessaging ----
+
+  listBuyerThreads(input: BuyerThreadFeedInput): Promise<BuyerThreadFeedOutput> {
+    return this.buyerMessaging.listBuyerThreads(input);
+  }
+
+  getBuyerThread(ref: BuyerThreadRef): Promise<BuyerThreadContents> {
+    return this.buyerMessaging.getBuyerThread(ref);
+  }
+
+  markBuyerThreadRead(ref: BuyerThreadRef): Promise<void> {
+    return this.buyerMessaging.markBuyerThreadRead(ref);
+  }
+
+  buyerReplyLimits(): BuyerReplyLimits {
+    return this.buyerMessaging.buyerReplyLimits();
+  }
+
+  replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
+    return this.buyerMessaging.replyToBuyer(command);
   }
 
   /**

@@ -144,6 +144,16 @@
       "require": "./dist/returns/orm-entities.js",
       "default": "./dist/returns/orm-entities.js"
     },
+    "./buyer-messages": {
+      "types": "./dist/buyer-messages/index.d.ts",
+      "require": "./dist/buyer-messages/index.js",
+      "default": "./dist/buyer-messages/index.js"
+    },
+    "./buyer-messages/orm-entities": {
+      "types": "./dist/buyer-messages/orm-entities.d.ts",
+      "require": "./dist/buyer-messages/orm-entities.js",
+      "default": "./dist/buyer-messages/orm-entities.js"
+    },
     "./products": {
       "types": "./dist/products/index.d.ts",
       "require": "./dist/products/index.js",

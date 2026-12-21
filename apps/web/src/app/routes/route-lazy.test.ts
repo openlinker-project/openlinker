@@ -183,8 +183,10 @@ const lazyRoutes = collectLazyRoutes([
  *
  * #4624 adds the returns receive screen (`returns/receive`) and its bench twin
  * (`/bench/returns`), from 105 to 107.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), one more, to 108 with #4624.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 107;
+const EXPECTED_LAZY_ROUTE_COUNT = 108;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

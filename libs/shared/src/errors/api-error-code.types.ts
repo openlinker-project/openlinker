@@ -171,6 +171,22 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
+  /**
+   * The sales channel refused a buyer message or note (#3608). params: `reason`
+   * (a `BuyerMessageRefusalReason`); the channel's own words, never translated,
+   * travel in `providerMessage`, only for `reason: channel-refused`.
+   */
+  'BUYER_MESSAGE_REFUSED',
+  /** A reply file's type is one no channel takes. params: `mimeType`. */
+  'BUYER_MESSAGE_FILE_TYPE_NOT_ALLOWED',
+  /** No order has this id (buyer-messages routes). params: `internalOrderId`. */
+  'BUYER_MESSAGE_ORDER_NOT_FOUND',
+  /** The order's sales channel cannot be reached (connection off, order not mapped). params: `internalOrderId`. */
+  'BUYER_MESSAGE_ORDER_UNREACHABLE',
+  /** The connection has no access to buyer messages (missing scope, #3608). params: `connectionId`. */
+  'BUYER_MESSAGES_ACCESS_MISSING',
+  /** No buyer-message thread has this id. params: `threadId`. */
+  'BUYER_MESSAGE_THREAD_NOT_FOUND',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
   /** The pipeline summary's `to` is not after its `from`. */

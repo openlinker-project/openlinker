@@ -164,7 +164,7 @@ implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
 destination still falls back to `Connection.config.currency` (or an
 operator-set value) for the price-change currency-mismatch guard.
 
-### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 18
+### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 23
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -189,6 +189,11 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderFeedBootstrap` | Report where the source's order feed stands now, so a connection with no order cursor starts from "now" instead of importing history (#4228). Guard-only (advertised-without-dispatch, never a manifest entry). Returns `null` only when the source has no orders (core then treats "only new orders" as every order and reads from the start). Throws on a failed read; core retries the poll and never falls back to history. Every shipped order source implements it: Allegro (`/order/event-stats`), Amazon, Erli, PrestaShop, WooCommerce, Shopify, Shoper and Subiekt. An adapter without it fails a connection's first poll when a start intent is stored (`OrderSyncStartUnavailableError`); core never falls back to history. | `headCursor` | `isOrderFeedBootstrap` |
 | `OrderFeedDateBootstrap` | Report the feed cursor at the start of a date, so a connection the operator created "from {date}" imports only orders since then (#4228). Guard-only, like `OrderFeedBootstrap`; the manifest instead declares `orderSyncStartModes` so create-time validation needs no adapter instance. Must throw rather than return a cursor that silently means all or now. PrestaShop (refuses on a shop that cannot filter by `date_upd`), Amazon, WooCommerce, Shopify, Shoper and Subiekt implement it; Allegro and Erli do not (an event journal and an unread inbox have no date position). | `cursorForDate` | `isOrderFeedDateBootstrap` |
 | `OrderWindowReader` | Read one page of a date window (`from`/`to`, `oldest-first` or `newest-first`) with its own opaque cursor and without touching the live feed cursor. Backs "import history newest-first" and the manual date-range import (`marketplace.orders.import`). Guard-only; the manifest declares `orderWindowImport: true`. Must throw rather than return an unfiltered page; items carry the same `eventKey` as the feed. Allegro, Amazon, PrestaShop, Shopify and Shoper implement it; WooCommerce, Erli and Subiekt do not. | `listOrdersInWindow` | `isOrderWindowReader` |
+| `BuyerThreadReader` | List the buyer conversations and claims since a watermark, open one thread, mark it read (#3608, ADR-090). Guard-only. Allegro and PrestaShop. | `listBuyerThreads` · `getBuyerThread` · `markBuyerThreadRead` | `isBuyerThreadReader` |
+| `BuyerMessageSender` | Answer a buyer in a thread, within the limits the channel declares (text length, files). Allegro (with files) and PrestaShop (through the OpenLinker module 1.12.0). | `buyerReplyLimits` · `replyToBuyer` | `isBuyerMessageSender` |
+| `OrderMessageTypeSender` | Send one of the message types the channel offers for an order, for a channel that passes no buyer messages (Amazon SP-API Messaging). | `listOrderMessageTypes` · `sendOrderMessageType` | `isOrderMessageTypeSender` |
+| `OrderCustomerNoteWriter` | Read and write the note the buyer sees on the order (WooCommerce customer notes, appended; Shoper public note, replaced). | `getOrderCustomerNotes` · `writeOrderCustomerNote` | `isOrderCustomerNoteWriter` |
+| `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.

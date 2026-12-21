@@ -87,7 +87,7 @@ describe('buildNavGroups', () => {
       );
       expect(shape).toEqual([
         ['Start', 'Analytics > Analytics, Gift cost'],
-        ['Orders > Orders, Failed, At risk', 'Returns', 'Customers', 'Sales documents'],
+        ['Orders > Orders, Failed, At risk, Messages', 'Returns', 'Customers', 'Sales documents'],
         ['Products > Products, Cost prices, Bundles', 'Listings', 'Promotions'],
         ['Fulfilment', 'Pack bench', 'Shipments', 'Stock movements'],
         [

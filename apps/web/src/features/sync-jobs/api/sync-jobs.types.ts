@@ -85,6 +85,7 @@ export const JOB_TYPE_VALUES = [
   'marketplace.order.fxStamp', // Internal job — the bounded per-order reporting-currency stamp retry (#2125).
   'marketplace.order.fxStampSweep', // Internal job — the hourly reporting-currency stamp reconcile (#2125).
   'marketplace.returns.poll', // Returns discovery fan-out over the source feed (#2330).
+  'marketplace.buyerMessages.poll', // Buyer messages sweep per connection (#3608).
   'marketplace.return.sync', // Internal job — the per-return hydrate child of the returns poll (#2330).
   'marketplace.returns.statusSync', // Internal job — re-reads OL's own non-terminal returns (#2330).
   'returns.orphan.reconcile', // Internal job — re-attributes orphan returns; no marketplace call (#2332).

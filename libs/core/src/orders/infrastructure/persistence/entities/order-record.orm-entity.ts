@@ -68,6 +68,10 @@ export interface SyncAttemptJson {
 @Index('IDX_order_records_destinationRoutingBlockReason', ['destinationRoutingBlockReason'], {
   where: '"destinationRoutingBlockReason" IS NOT NULL',
 })
+// #3608: the unread-buyer-messages filter and summary count; partial, so tiny.
+@Index('IDX_order_records_unreadBuyerMessages', ['internalOrderId'], {
+  where: '"unreadBuyerMessages" > 0',
+})
 // #3558: `listOrderIdsHeldForVariant` runs on every stock-change propagation,
 // so its held-order predicate needs an index. Partial on `IS NOT NULL` for the
 // same reason as the index above: it cannot go stale as the reason union grows,
@@ -482,6 +486,14 @@ export class OrderRecordOrmEntity {
   /** Who marked it read; moves with `buyerNoteReadAt` in one statement. */
   @Column({ type: 'varchar', nullable: true })
   buyerNoteReadByUserId!: string | null;
+
+  /**
+   * Unread buyer-message threads on this order (#3608). Denormalised; sole
+   * writer `setUnreadBuyerMessages`, called by the buyer-messages service.
+   * Never part of the ingestion upsert or `toOrm`.
+   */
+  @Column({ type: 'integer', default: 0 })
+  unreadBuyerMessages!: number;
 
   /**
    * When a real note text replaced a different stored one (N-22). Set only by

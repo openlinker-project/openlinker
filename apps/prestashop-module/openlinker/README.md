@@ -87,6 +87,10 @@ After installation, the OpenLinker module is accessible in two ways:
 - **Delivery Run Budget (seconds)**: how long one delivery run may spend sending, before it stops and leaves the rest for the next run (default: 120, range 30-280). See Run Budget below.
 - **Recover Stuck Events After (minutes)**: how long an event may sit half-sent before another run takes it over (default: 5). The lowest value the form accepts is derived from the run budget above and rises with it. See Run Budget below.
 
+### Buyer replies (1.12.0)
+
+OpenLinker answers a buyer's customer thread through the module (`controller=buyermessage`), so the reply is written by a shop employee and the shop sends its own `reply_msg` email, as when you reply in the back office. The author is the employee set in the `OPENLINKER_REPLY_EMPLOYEE_ID` configuration value, or the first active SuperAdmin when it is not set. The webservice key also needs GET on `customer_threads` and `customer_messages` for OpenLinker to read the threads.
+
 ## Event Deduplication
 
 PrestaShop's hooks (especially `actionProductSave`) can fire **multiple times** during a single operation (e.g., 6 times when saving a product). This is expected PrestaShop behavior.

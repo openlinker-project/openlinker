@@ -148,6 +148,24 @@ export {
 } from './domain/ports/capabilities/commission-refund-claimer.capability';
 export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
+// Buyer messaging (#3608, epic #3521) - advertised-without-dispatch; narrow the
+// dispatched OrderSource adapter with these guards.
+export type {
+  BuyerMessageSender,
+  BuyerMessagesElsewhere,
+  BuyerReturnCommentReader,
+  BuyerThreadReader,
+  OrderCustomerNoteWriter,
+  OrderMessageTypeSender,
+} from './domain/ports/capabilities/buyer-messaging.capability';
+export {
+  isBuyerMessageSender,
+  isBuyerReturnCommentReader,
+  isBuyerThreadReader,
+  isOrderCustomerNoteWriter,
+  isOrderMessageTypeSender,
+  readBuyerMessagesPanelName,
+} from './domain/ports/capabilities/buyer-messaging.capability';
 
 // The refund WRITE (#2371, ADR-056) — implemented by NOBODY today, deliberately.
 // UNDECLARED rather than advertised-without-dispatch: there is no adapter to

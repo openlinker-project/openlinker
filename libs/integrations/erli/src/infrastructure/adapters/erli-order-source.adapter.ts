@@ -92,9 +92,11 @@ import type {
   OrderWritebackResult,
   ReturnSourceReader,
   SourceOptionsReader,
+  BuyerReturnCommentReader,
 } from '@openlinker/core/orders';
 import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
 import { erliReturnKeysOf, mapErliReturn, parseErliReturnKey } from './erli-return.mapper';
+import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type {
   OfferManagerPort,
@@ -165,7 +167,8 @@ export class ErliOrderSourceAdapter
     SourceOptionsReader,
     OrderFeedBootstrap,
     ReturnSourceReader,
-    EmbeddedReturnsReader
+    EmbeddedReturnsReader,
+    BuyerReturnCommentReader
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -359,6 +362,23 @@ export class ErliOrderSourceAdapter
       throw new ErliApiException(`Erli order ${key.orderId} has no return at ${key.index}`, 404);
     }
     return mapped;
+  }
+
+  /**
+   * What the buyer wrote when filing a return (#3608). Erli passes no buyer
+   * messages; a return's comment and reason code are the only buyer words
+   * after the order besides the checkout comment. Read-only.
+   */
+  async getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    const order = assertErliOrder(response.data);
+    return (order.returns ?? [])
+      .filter((r) => (r.comment?.trim() ?? '') !== '' || typeof r.reason === 'string')
+      .map((r) => ({
+        text: r.comment?.trim() ?? '',
+        reason: r.reason ?? null,
+        createdAt: r.created ?? null,
+      }));
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {

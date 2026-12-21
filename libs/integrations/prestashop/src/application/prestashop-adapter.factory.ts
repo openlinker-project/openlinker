@@ -224,7 +224,8 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
     // (outbound signing here, inbound verification in the webhook
     // controller). Storefront base URL falls back to the webservice URL
     // when unset, matching the mappers. The order source reads merchandise
-    // returns through it (#4624), the order processor writes orders.
+    // returns (#4624) and answers buyers (#3608) through it; the order
+    // processor writes orders. Without the secret both are off.
     const openlinkerModuleClient = this.webhookSecretProvider
       ? new PrestashopOpenLinkerModuleClient(
           connection.id,

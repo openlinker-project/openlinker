@@ -157,6 +157,7 @@ import { createProductsApi, type ProductsApi } from '../../features/products/api
 import { createAutomationsApi, type AutomationsApi } from '../../features/automation';
 import { createBuyerDataApi, type BuyerDataApi } from '../../features/buyer-data/api/buyer-data.api';
 import { createBuyerEmailsApi, type BuyerEmailsApi } from '../../features/buyer-emails/api/buyer-emails.api';
+import { createBuyerMessagesApi, type BuyerMessagesApi } from '../../features/buyer-messages/api/buyer-messages.api';
 import { createReturnsApi, type ReturnsApi } from '../../features/returns';
 import { createShipmentsApi, type ShipmentsApi } from '../../features/shipments/api/shipments.api';
 import {
@@ -297,6 +298,7 @@ export interface CoreApiClient {
   automations: AutomationsApi;
   buyerData: BuyerDataApi;
   buyerEmails: BuyerEmailsApi;
+  buyerMessages: BuyerMessagesApi;
   mcpTokens: McpTokensApi;
   savedViews: SavedViewsApi;
   operationalSettings: OperationalSettingsApi;
@@ -592,6 +594,7 @@ export function createApiClient({
     automations: createAutomationsApi(request),
     buyerData: createBuyerDataApi(request),
     buyerEmails: createBuyerEmailsApi(request),
+    buyerMessages: createBuyerMessagesApi(request),
     fulfillmentAuthority: createFulfillmentAuthorityApi(request),
     fulfillment: createFulfillmentApi(request),
     bench: createBenchApi(request, requestBlob),

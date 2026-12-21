@@ -341,6 +341,7 @@ export function toOrderRecordFilters(
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,
+    hasUnreadBuyerMessages: query.hasUnreadBuyerMessages,
     hidden: query.hidden,
     search: query.search,
     tagId: query.tag,
@@ -2431,6 +2432,7 @@ export class OrdersController {
       // read the list widens who may read the start of the buyer's note: decide
       // a list audience as if it were the note's audience.
       hasBuyerNote: order.hasBuyerNote,
+      unreadBuyerMessages: order.unreadBuyerMessages,
       isGiftOrder: order.isGiftOrder,
       hasBundle: (order.lineExpansion?.definitions.length ?? 0) > 0,
       buyerNoteState: classifyBuyerNoteForList(order.hasBuyerNote, order.buyerNoteState),
