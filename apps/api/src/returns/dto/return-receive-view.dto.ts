@@ -59,6 +59,17 @@ export class ReturnReceiveLineDto {
   serialNumbers!: string[];
 
   @ApiProperty({
+    nullable: true,
+    description: 'The connection a restock of this line lands in; null on the queue, or when none resolves.',
+  })
+  restockTo!: string | null;
+
+  @ApiProperty({
+    description: 'The restock target is the channel the return came from, and it can restock a return itself.',
+  })
+  sourceRestocksOnReturn!: boolean;
+
+  @ApiProperty({
     type: [ReturnReceiveComponentDto],
     description: 'The components when the line is a bundle, checked one by one; empty otherwise.',
   })

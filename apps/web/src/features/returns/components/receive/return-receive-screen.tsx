@@ -259,7 +259,6 @@ export function ReturnReceiveScreen(): ReactElement {
         <ReceiveSummary
           view={view.data}
           decisions={decisions.decisions}
-          restockTarget={null}
           pending={false}
           onBack={() => setPhase('inspect')}
           onClose={close}

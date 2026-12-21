@@ -59,6 +59,8 @@ function line(l: StubLine): Record<string, unknown> {
     setAsideReason: null,
     custodyState: 'in_transit',
     serialNumbers: [],
+    restockTo: null,
+    sourceRestocksOnReturn: false,
     components: (l.components ?? []).map((c) => ({
       variantId: c.variantId,
       name: c.name,

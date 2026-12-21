@@ -41,6 +41,8 @@ const lineSchema = z.object({
   setAsideReason: z.string().nullable(),
   custodyState: z.string(),
   serialNumbers: z.array(z.string()),
+  restockTo: z.string().nullable(),
+  sourceRestocksOnReturn: z.boolean(),
   components: z.array(componentSchema),
 });
 

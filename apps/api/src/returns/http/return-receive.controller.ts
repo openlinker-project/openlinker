@@ -19,7 +19,9 @@ import {
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import {
+  RETURN_CUSTODY_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
+  type IReturnCustodyService,
   ReturnNotFoundError,
   type IReturnsService,
   type ReturnLine,
@@ -40,7 +42,8 @@ export class ReturnReceiveController {
     @Inject(RETURNS_SERVICE_TOKEN) private readonly returns: IReturnsService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN) private readonly orderRecords: IOrderRecordService,
     @Inject(PRODUCTS_SERVICE_TOKEN) private readonly products: IProductsService,
-    @Inject(CONNECTION_SERVICE_TOKEN) private readonly connections: IConnectionService
+    @Inject(CONNECTION_SERVICE_TOKEN) private readonly connections: IConnectionService,
+    @Inject(RETURN_CUSTODY_SERVICE_TOKEN) private readonly custody: IReturnCustodyService
   ) {}
 
   @Get('receive-queue')
@@ -76,7 +79,23 @@ export class ReturnReceiveController {
     const record = await this.returns.getReturn(returnId);
     if (record === null) throw new ReturnNotFoundError(returnId);
     const [view] = await this.buildViews([record]);
-    return view;
+    // Where a restock lands, per line: one resolve each, so only on the parcel being opened.
+    const targets = await Promise.all(
+      view.lines.map((line) => this.custody.getRestockTarget(line.id))
+    );
+    return {
+      ...view,
+      lines: view.lines.map((line, i) => {
+        const target = targets[i];
+        return target?.status === 'resolved'
+          ? {
+              ...line,
+              restockTo: target.connectionName,
+              sourceRestocksOnReturn: target.sourceRestocksOnReturn,
+            }
+          : line;
+      }),
+    };
   }
 
   /** Batched: one read each of orders, connections, variants and products for all the parcels. */
@@ -164,6 +183,8 @@ export class ReturnReceiveController {
           setAsideReason: line.setAsideReason,
           custodyState: line.custodyState,
           serialNumbers: serialNumbersFor(record, line.lineIndex),
+          restockTo: null,
+          sourceRestocksOnReturn: false,
           components: componentsFor(record, line).map((c) => {
             const cv = variants.get(c.variantId);
             const cp = products.get(cv?.productId ?? c.productId);

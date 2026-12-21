@@ -17,11 +17,15 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../../src/fixtures/test';
 import { recordCell } from '../../src/support/rma-matrix';
+import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
+import { shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
 
 const run = promisify(execFile);
 const RMA = process.env.E2E_RMA === '1';
 const PS_CONTAINER = process.env.E2E_PS_CONTAINER ?? 'olrma-prestashop';
+const SHOPIFY_TSHIRT_M = 'gid://shopify/ProductVariant/68451785834777';
+const SHOPIFY_STOCKED_LOCATION = 'gid://shopify/Location/118877028633';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHOTO = resolve(HERE, '../../../../docs/plans/mockups/returns-rma-v2/products/photo-shirt-full.jpg');
 /** The receive screen waits this long for an undo before it writes. */
@@ -163,6 +167,46 @@ test.describe('RMA E3 receiving (#4624)', () => {
       status: 'ok',
       note: `PrestaShop return ${ps.id}: damaged unit scrapped; PrestaShop stock unchanged at ${after}`,
       channelResponse: { psStockBefore: before, psStockAfter: after, line },
+    });
+  });
+  test('E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    const config = shopifyAdminConfigFromEnv();
+    test.skip(config === null, 'SHOPIFY_* not set');
+    const shopify = new ShopifyAdmin(config!);
+    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const connectionId = await ol.connectionId('shopify');
+    const { returnId } = await shopifyReturnInOl(ol, shopify, jobs, connectionId, SHOPIFY_TSHIRT_M, '82.99');
+    const { externalReturnId } = await ol.get<{ externalReturnId: string }>(`/returns/${returnId}`);
+    const before = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+
+    await openParcel(page, env.webUrl, externalReturnId);
+    await opt(page, 'Nowy, z metką').click();
+    await page.locator('.rv-unit__foot').getByRole('button').last().click();
+    const close = page.locator('.rv-sum__foot').getByRole('button', { name: 'Zamknij paczkę' });
+    await expect(page.locator('.rv-sum')).toContainText('Sprawdź stan przed przyjęciem');
+    await expect(close).toBeDisabled();
+    await page.getByLabel('Stan sprawdzony: tych sztuk nie ma jeszcze na stanie').check();
+    await close.click();
+    await page.waitForTimeout(UNDO_MS + 2_000);
+
+    const line = await waitForLine(ol, returnId, (l) => l.quantityRestocked === 1);
+    expect(line).toMatchObject({ condition: 'new', custodyState: 'disposed' });
+    const after = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
+    expect(after).toBe((before ?? 0) + 1);
+
+    await page.goto(`${env.webUrl}/returns/${returnId}`);
+    await recordCell(page, testInfo, {
+      feature: 'E3-double-stock',
+      platform: 'shopify',
+      status: 'ok',
+      note:
+        `Shopify return ${externalReturnId}: the bench summary asked to confirm Shopify had not restocked it already; ` +
+        `restocked through OpenLinker, Shopify available ${before} -> ${after}`,
+      channelResponse: { shopifyAvailableBefore: before, shopifyAvailableAfter: after, line },
     });
   });
 });

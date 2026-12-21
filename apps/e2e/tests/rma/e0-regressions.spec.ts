@@ -16,6 +16,7 @@ import { expect, test } from '../../src/fixtures/test';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
+import { findOrderByNumber, shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
 
 const run = promisify(execFile);
 const RMA = process.env.E2E_RMA === '1';
@@ -333,31 +334,6 @@ function requireShopify(): ShopifyAdmin {
 }
 
 /** A fresh paid order and a buyer return request on Shopify, both ingested by OpenLinker. */
-async function shopifyReturnInOl(
-  ol: RmaOl,
-  shopify: ShopifyAdmin,
-  jobs: { trigger(input: { connectionId: string; jobType: string }): Promise<string> },
-  connectionId: string,
-  variantId: string,
-  amount: string,
-): Promise<{ returnId: string }> {
-  const order = await shopify.createFulfilledOrder([{ variantId, quantity: 1 }], amount);
-  const orderNumber = order.name.replace(/^#/, '');
-  await ol.waitFor(`order ${order.name} in OpenLinker`, async () => {
-    await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
-    return findOrderByNumber(ol, connectionId, orderNumber);
-  });
-
-  const shopifyReturnId = (await shopify.requestReturn(order.id)).split('/').pop() ?? '';
-  const ingested = await ol.waitFor(`return ${shopifyReturnId} in OpenLinker`, async () => {
-    await jobs.trigger({ connectionId, jobType: 'marketplace.returns.poll' });
-    const page = await ol.get<ReturnListPage>(`/returns?sourceConnectionId=${connectionId}&limit=100`);
-    const match = page.items.find((item) => item.externalReturnId === shopifyReturnId);
-    return match !== undefined && match.internalOrderId !== null ? match : undefined;
-  });
-  return { returnId: ingested.id };
-}
-
 /** The OpenLinker order id once the WooCommerce order poll picked it up. */
 async function wooOrderInOl(
   ol: RmaOl,
@@ -370,21 +346,6 @@ async function wooOrderInOl(
     return findOrderByNumber(ol, connectionId, wooOrderId);
   });
   return found.internalOrderId;
-}
-
-/** The order whose own number is exactly this one: search matches by fragment, so filter after it. */
-async function findOrderByNumber(
-  ol: RmaOl,
-  connectionId: string,
-  orderNumber: string,
-): Promise<{ internalOrderId: string } | undefined> {
-  const page = await ol.get<{
-    items: Array<{ internalOrderId: string; orderSnapshot: { orderNumber?: string; externalOrderId?: string } }>;
-  }>(`/orders?search=${encodeURIComponent(orderNumber)}&sourceConnectionId=${connectionId}&limit=20`);
-  return page.items.find(
-    (item) =>
-      item.orderSnapshot.orderNumber === orderNumber || item.orderSnapshot.externalOrderId === orderNumber,
-  );
 }
 
 interface CorrectionPreview {

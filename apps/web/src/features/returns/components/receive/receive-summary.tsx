@@ -7,8 +7,8 @@
  *
  * @module apps/web/src/features/returns/components/receive
  */
-import type { ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
+import { useState, type ReactElement } from 'react';
+import { Alert, Button } from '@openlinker/ui';
 import { interpolate, renderRich, useMessages } from '../../../../shared/i18n';
 import type { ResolvedCopy } from '../../../../shared/i18n/copy.types';
 import type { Messages } from '../../../../shared/i18n/messages';
@@ -33,21 +33,20 @@ const SHELF_ORDER: readonly (ReceiveShelf | 'missing')[] = [
 export function ReceiveSummary({
   view,
   decisions,
-  restockTarget,
   pending,
   onBack,
   onClose,
 }: {
   view: ReturnReceiveView;
   decisions: ReceiveUnitDecision[];
-  /** The connection restocked units land in, when one is known. */
-  restockTarget: string | null;
   pending: boolean;
   onBack: () => void;
   onClose: () => void;
 }): ReactElement {
   const copy = useMessages('return-receive');
+  const returnsCopy = useMessages('returns').custody.dispose;
   const s = copy.summary;
+  const [doubleChecked, setDoubleChecked] = useState(false);
   const unitByKey = new Map(checkUnits(view).map((u) => [u.key, u]));
   const groups = groupReceivedUnits(decisions);
   const shelves = SHELF_ORDER.map((shelf) => {
@@ -90,6 +89,14 @@ export function ReceiveSummary({
   const aside = groups
     .filter((g) => g.shelf === 'repair' || g.shelf === 'hold' || g.shelf === 'back')
     .reduce((n, g) => n + g.quantity, 0);
+  const stockLines = view.lines.filter((l) =>
+    groups.some((g) => g.shelf === 'stock' && unitByKey.get(g.lineId)?.lineId === l.id)
+  );
+  const restockTarget = [
+    ...new Set(stockLines.map((l) => l.restockTo).filter((t): t is string => t !== null)),
+  ].join(', ');
+  // The shop the return came from may have restocked it already in its own panel.
+  const doubleStock = stockLines.find((l) => l.sourceRestocksOnReturn);
   const stockNames = [
     ...new Set(
       groups.filter((g) => g.shelf === 'stock').map((g) => unitByKey.get(g.lineId)?.name ?? '')
@@ -157,11 +164,32 @@ export function ReceiveSummary({
           </ol>
         </div>
       </div>
+      {doubleStock ? (
+        <Alert tone="warning" title={returnsCopy.doubleStockTitle}>
+          <p>
+            {interpolate(returnsCopy.doubleStockBody, {
+              connection: doubleStock.restockTo ?? returnsCopy.doubleStockUnknownConnection,
+            })}
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={doubleChecked}
+              onChange={(e) => setDoubleChecked(e.target.checked)}
+            />{' '}
+            {returnsCopy.doubleStockConfirm}
+          </label>
+        </Alert>
+      ) : null}
       <footer className="rv-sum__foot">
         <Button tone="ghost" onClick={onBack} disabled={pending}>
           {s.back}
         </Button>
-        <Button tone="primary" onClick={onClose} disabled={pending}>
+        <Button
+          tone="primary"
+          onClick={onClose}
+          disabled={pending || (doubleStock !== undefined && !doubleChecked)}
+        >
           {s.close}
         </Button>
       </footer>
