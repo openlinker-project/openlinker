@@ -576,10 +576,12 @@ describe('ReturnsService', () => {
       const orderLines = [{ id: 'item-1', quantity: 1, price: 42, sku: 'SKU-1', name: 'Sylveco krem', productId: 'ol_product_1' }];
 
       it('should resolve the line to its order line and take the order line name when none was typed', async () => {
-        repository.create.mockImplementation(async (input: { lines: Array<{ lineIndex: number }> }) => ({
-          id: 'ol_return_new',
-          lines: input.lines.map((l) => ({ id: `line-${l.lineIndex}`, lineIndex: l.lineIndex })),
-        }));
+        repository.create.mockImplementation((input: { lines: Array<{ lineIndex: number }> }) =>
+          Promise.resolve({
+            id: 'ol_return_new',
+            lines: input.lines.map((l) => ({ id: `line-${l.lineIndex}`, lineIndex: l.lineIndex })),
+          })
+        );
 
         await service.recordReturn({
           ...recordInput,

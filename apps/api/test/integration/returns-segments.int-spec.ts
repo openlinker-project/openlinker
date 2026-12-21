@@ -26,7 +26,7 @@ import {
 import { createTestConnection } from './helpers/test-connection.helper';
 import {
   getTestHarness,
-  IntegrationTestHarness,
+  type IntegrationTestHarness,
   resetTestHarness,
   teardownTestHarness,
 } from './setup';
@@ -38,8 +38,10 @@ describe('Return Segments Integration', () => {
   const returns = (): IReturnsService =>
     harness.getApp().get<IReturnsService>(RETURNS_SERVICE_TOKEN, { strict: false });
 
-  const query = async <T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> =>
-    (await harness.getDataSource().query(sql, params)) as T[];
+  const query = async <T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> => {
+    const rows: T[] = await harness.getDataSource().query(sql, params);
+    return rows;
+  };
 
   beforeAll(async () => {
     harness = await getTestHarness();
