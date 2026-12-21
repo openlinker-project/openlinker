@@ -1,3 +1,10 @@
+import type { Connection } from '@openlinker/core/identifier-mapping';
+import { isRefundExecutor } from '@openlinker/core/orders';
+
+import {
+  AllegroOrderSourceAdapter,
+  AllegroRefundingOrderSourceAdapter,
+} from '../allegro-order-source.adapter';
 import { AllegroApiException } from '../../../domain/exceptions/allegro-api.exception';
 import type { IAllegroHttpClient } from '../../http/allegro-http-client.interface';
 import { executeAllegroRefund, planRefund } from '../allegro-refund-executor';
@@ -105,5 +112,17 @@ describe('Allegro refund executor', () => {
     });
     expect(result.outcome).toBe('denied');
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('Allegro refund opt-in', () => {
+  it('should be a refund executor only on a connection that opted in', () => {
+    const http = client(jest.fn());
+    const connection = { id: 'c1', config: { environment: 'sandbox' } } as unknown as Connection;
+
+    expect(isRefundExecutor(new AllegroOrderSourceAdapter('c1', http, connection))).toBe(false);
+    expect(isRefundExecutor(new AllegroRefundingOrderSourceAdapter('c1', http, connection))).toBe(
+      true
+    );
   });
 });

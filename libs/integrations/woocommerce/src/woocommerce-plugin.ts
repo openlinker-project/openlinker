@@ -31,7 +31,10 @@ import { WooCommerceConfigException } from './domain/exceptions/woocommerce-conf
 import type { WooCommerceCredentials } from './domain/types/woocommerce-credentials.types';
 import type { WooCommerceConnectionConfig } from './domain/types/woocommerce-config.types';
 import { WooCommerceInventoryMasterAdapter } from './infrastructure/adapters/inventory-master/woocommerce-inventory-master.adapter';
-import { WooCommerceOrderSourceAdapter } from './infrastructure/adapters/woocommerce-order-source.adapter';
+import {
+  WooCommerceOrderSourceAdapter,
+  WooCommerceRefundingOrderSourceAdapter,
+} from './infrastructure/adapters/woocommerce-order-source.adapter';
 import { WooCommerceProductPublisherAdapter } from './infrastructure/adapters/product-publisher/woocommerce-product-publisher.adapter';
 import { WooCommerceOfferManagerAdapter } from './infrastructure/adapters/offer-manager/woocommerce-offer-manager.adapter';
 import { WooCommerceAuthFailureClassifierAdapter } from './infrastructure/adapters/woocommerce-auth-failure-classifier.adapter';
@@ -53,6 +56,8 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
   adapterKey: 'woocommerce.restapi.v3',
   // The shop can restock a return handled in its own admin (#4624).
   restocksOnSourceReturn: true,
+  // Read by any role: the returns UI words its refund button by it (#4624 E2).
+  publicConfigKeys: ['refundsEnabled'],
   platformType: 'woocommerce',
   supportedCapabilities: [
     'ProductMaster',
@@ -250,7 +255,11 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
                   deps.mappingConfigService,
                 );
               },
-              OrderSource: () => new WooCommerceOrderSourceAdapter(httpClient, connection),
+              // #4624 E2: refunds go to WooCommerce only on a connection that opted in.
+              OrderSource: () =>
+                (connection.config as { refundsEnabled?: unknown } | null)?.refundsEnabled === true
+                  ? new WooCommerceRefundingOrderSourceAdapter(httpClient, connection)
+                  : new WooCommerceOrderSourceAdapter(httpClient, connection),
               // ProductPublisher + CategoryProvisioner are the same instance —
               // CategoryProvisioner is a sub-capability of ShopProductManagerPort,
               // narrowed at the call site via isCategoryProvisioner.

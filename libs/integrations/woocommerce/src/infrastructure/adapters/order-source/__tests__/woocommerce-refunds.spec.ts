@@ -1,3 +1,10 @@
+import type { Connection } from '@openlinker/core/identifier-mapping';
+import { isRefundExecutor } from '@openlinker/core/orders';
+
+import {
+  WooCommerceOrderSourceAdapter,
+  WooCommerceRefundingOrderSourceAdapter,
+} from '../../woocommerce-order-source.adapter';
 import { WooCommerceHttpResponseException } from '../../../http/woocommerce-http-response.exception';
 import type { IWooCommerceHttpClient } from '../../../http/woocommerce-http-client.interface';
 import {
@@ -16,9 +23,20 @@ const command = {
   idempotencyKey: 'refund:ol_return_1:l1',
 };
 
+function wooGet(path: string, gateway: string): unknown {
+  if (path.endsWith('/refunds')) return [];
+  if (path.startsWith('payment_gateways/')) {
+    return { method_supports: gateway === 'stripe' ? ['products', 'refunds'] : ['products'] };
+  }
+  return {
+    payment_method: gateway,
+    payment_method_title: gateway === 'bacs' ? 'Przelew' : 'Karta',
+  };
+}
+
 function client(overrides: Partial<Record<'get' | 'post', jest.Mock>>): IWooCommerceHttpClient {
   return {
-    get: jest.fn(() => Promise.resolve([])),
+    get: jest.fn((path: string) => Promise.resolve(wooGet(path, 'stripe'))),
     post: jest.fn(),
     put: jest.fn(),
     ...overrides,
@@ -130,5 +148,38 @@ describe('WooCommerce refunds', () => {
         occurredAt: new Date('2026-12-20T08:00:00Z'),
       },
     ]);
+  });
+});
+
+describe('WooCommerce refund on a gateway that cannot refund', () => {
+  it('should record the refund without asking the gateway and tell the merchant to pay', async () => {
+    const post = jest.fn(() =>
+      Promise.resolve({ id: 93, refunded_payment: false, date_created_gmt: '2026-12-21T10:00:00' })
+    );
+    const get = jest.fn((path: string) => Promise.resolve(wooGet(path, 'bacs')));
+
+    const result = await executeWooCommerceRefund(client({ get, post }), command);
+
+    expect(post).toHaveBeenCalledWith(
+      'orders/24/refunds',
+      expect.objectContaining({ api_refund: false })
+    );
+    expect(result).toMatchObject({ outcome: 'refunded', providerRefundId: '93' });
+    expect(result.providerMessage).toContain('"Przelew" cannot send money back');
+  });
+});
+
+describe('WooCommerce refund opt-in', () => {
+  it('should be a refund executor only on a connection that opted in', () => {
+    const http = client({});
+    const connection = {
+      id: 'c1',
+      config: { siteUrl: 'https://shop.test' },
+    } as unknown as Connection;
+
+    expect(isRefundExecutor(new WooCommerceOrderSourceAdapter(http, connection))).toBe(false);
+    expect(isRefundExecutor(new WooCommerceRefundingOrderSourceAdapter(http, connection))).toBe(
+      true
+    );
   });
 });

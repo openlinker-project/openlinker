@@ -72,6 +72,8 @@ export interface CreateAllegroPluginDeps {
  * reference, so there's no drift between static and runtime views.
  */
 export const allegroAdapterManifest: AdapterMetadata = {
+  // Read by any role: the returns UI words its refund button by it (#4624 E2).
+  publicConfigKeys: ['refundsEnabled'],
   adapterKey: 'allegro.publicapi.v1',
   platformType: 'allegro',
   // `CategoryBrowser` + `CategoryPathReader` + `EanCategoryMatcher` are

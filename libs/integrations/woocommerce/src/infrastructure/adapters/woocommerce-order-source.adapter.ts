@@ -87,24 +87,18 @@ export class WooCommerceOrderSourceAdapter
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
     PlatformPaymentMethodClassifier,
-    RefundSourceReader,
-    RefundExecutor
+    RefundSourceReader
 {
   private readonly logger = new Logger(WooCommerceOrderSourceAdapter.name);
 
   constructor(
-    private readonly httpClient: IWooCommerceHttpClient,
+    protected readonly httpClient: IWooCommerceHttpClient,
     private readonly connection: Connection,
   ) {}
 
   /** #4624 E2: the refunds WooCommerce holds for one order. */
   listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     return listWooCommerceRefunds(this.httpClient, input.externalOrderId);
-  }
-
-  /** #4624 E2: ask WooCommerce (and its payment gateway) to refund. */
-  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
-    return executeWooCommerceRefund(this.httpClient, command);
   }
 
   /**
@@ -723,4 +717,19 @@ export function readShippingTaxRate(order: WooCommerceOrder): string | undefined
 
 function roundCurrency(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/**
+ * The order source on a connection with `refundsEnabled: true` (#4624 E2): also
+ * a `RefundExecutor`, so a refund confirmed in OpenLinker is sent to WooCommerce
+ * instead of only recorded. A separate class rather than a flag, because core
+ * detects the capability by the method's presence.
+ */
+export class WooCommerceRefundingOrderSourceAdapter
+  extends WooCommerceOrderSourceAdapter
+  implements RefundExecutor
+{
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeWooCommerceRefund(this.httpClient, command);
+  }
 }

@@ -7,8 +7,10 @@
  * WooCommerce takes no idempotency key, so the refund carries OpenLinker's key
  * in its reason, and a retry first looks for a refund already holding it - one
  * logical refund never becomes two. `api_refund: true` asks the payment gateway
- * to move the money; a gateway that cannot refunds nothing and WooCommerce
- * creates nothing, which is reported as a denial with WooCommerce's own words.
+ * to move the money when it can; for one that cannot (bank transfer, cash on
+ * delivery) the refund is recorded in the shop and the merchant pays it out,
+ * which the result says in words. A refusal is reported as a denial with
+ * WooCommerce's own words.
  *
  * @module libs/integrations/woocommerce/src/infrastructure/adapters/order-source
  */
@@ -87,13 +89,14 @@ export async function executeWooCommerceRefund(
   const reason = [command.note, marker]
     .filter((p): p is string => !!p && p.trim() !== '')
     .join(' ');
+  const gateway = await gatewayRefunds(http, command.externalOrderId);
   try {
     const created = await http.post<WooRefundWire>(path, {
       amount: command.amount,
       reason,
-      api_refund: true,
+      api_refund: gateway.refunds,
     });
-    return toResult(created);
+    return gateway.refunds ? toResult(created) : recordedOnly(created, gateway.title);
   } catch (error) {
     // A 4xx is WooCommerce saying no (a gateway that cannot refund, an amount over
     // what is left): nothing was created. Anything else stays in doubt and throws.
@@ -111,6 +114,42 @@ export async function executeWooCommerceRefund(
     }
     throw error;
   }
+}
+
+/**
+ * Whether the order's payment gateway can send money back itself. A gateway
+ * that cannot makes WooCommerce refuse an `api_refund`. An unreadable gateway
+ * is treated as one that cannot.
+ */
+async function gatewayRefunds(
+  http: IWooCommerceHttpClient,
+  externalOrderId: string
+): Promise<{ refunds: boolean; title: string }> {
+  const order = await http.get<{ payment_method?: string; payment_method_title?: string }>(
+    `orders/${encodeURIComponent(externalOrderId)}`
+  );
+  const id = order.payment_method ?? '';
+  const title = order.payment_method_title || id || 'unknown';
+  if (id === '') return { refunds: false, title };
+  try {
+    const gw = await http.get<{ method_supports?: string[] }>(
+      `payment_gateways/${encodeURIComponent(id)}`
+    );
+    return { refunds: (gw.method_supports ?? []).includes('refunds'), title };
+  } catch {
+    return { refunds: false, title };
+  }
+}
+
+/** The shop's books say refunded; the money is the merchant's to send. */
+function recordedOnly(refund: WooRefundWire, gateway: string): RefundExecutionResult {
+  const refundedAt = gmt(refund.date_created_gmt);
+  return {
+    outcome: refundedAt === null ? 'accepted' : 'refunded',
+    providerRefundId: String(refund.id),
+    refundedAt,
+    providerMessage: `WooCommerce recorded the refund. The payment method "${gateway}" cannot send money back, so pay the buyer yourself.`,
+  };
 }
 
 function toResult(refund: WooRefundWire): RefundExecutionResult {

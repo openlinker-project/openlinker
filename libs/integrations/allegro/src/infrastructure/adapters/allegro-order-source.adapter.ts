@@ -172,7 +172,6 @@ export class AllegroOrderSourceAdapter
     OrderFulfillmentReadback,
     ReturnSourceReader,
     RefundSourceReader,
-    RefundExecutor,
     ReturnDecliner,
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
@@ -191,7 +190,7 @@ export class AllegroOrderSourceAdapter
 
   constructor(
     private readonly connectionId: string,
-    private readonly httpClient: IAllegroHttpClient,
+    protected readonly httpClient: IAllegroHttpClient,
     connection: Connection
   ) {
     const env = connection.config?.environment;
@@ -1093,14 +1092,6 @@ export class AllegroOrderSourceAdapter
    * is returned - a pending or failed refund moved no money. `totalValue` is the
    * whole refund (lines plus delivery), which is what the record needs.
    */
-  /**
-   * #4624 E2: refund the buyer from OpenLinker - `POST /payments/refunds` by
-   * returned line and delivery. See `allegro-refund-executor.ts`.
-   */
-  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
-    return executeAllegroRefund(this.httpClient, command);
-  }
-
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     const wires: AllegroPaymentRefundWire[] = [];
     for (let page = 0; page < ALLEGRO_REFUND_MAX_PAGES; page += 1) {
@@ -1717,4 +1708,19 @@ function mapAllegroEventType(type: string): OrderFeedEventType {
  */
 function roundCurrency(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/**
+ * The order source on a connection with `refundsEnabled: true` (#4624 E2): also
+ * a `RefundExecutor`, so a refund confirmed in OpenLinker is sent to Allegro
+ * (`POST /payments/refunds`) instead of only recorded. A separate class rather
+ * than a flag, because core detects the capability by the method's presence.
+ */
+export class AllegroRefundingOrderSourceAdapter
+  extends AllegroOrderSourceAdapter
+  implements RefundExecutor
+{
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeAllegroRefund(this.httpClient, command);
+  }
 }
