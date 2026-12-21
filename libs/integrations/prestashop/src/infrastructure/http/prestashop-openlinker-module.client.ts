@@ -22,7 +22,6 @@
  * @see apps/prestashop-module/openlinker/classes/HmacRequestVerifier.php (PHP receiver)
  * @see apps/prestashop-module/openlinker/controllers/front/cartshipping.php (cartshipping endpoint)
  */
-import type { PrestashopBuyerReplyPort } from '../adapters/prestashop-buyer-messaging';
 import { createHmac } from 'crypto';
 
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
@@ -31,6 +30,7 @@ import type { WebhookSecretProviderPort } from '@openlinker/core/integrations';
 
 import type {
   IPrestashopOpenLinkerModuleClient,
+  PrestashopBuyerReplyPort,
   WriteCartShippingInput,
   ImportOrderInput,
   ImportOrderResult,
@@ -275,7 +275,12 @@ export class PrestashopOpenLinkerModuleClient
     message: string;
   }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }> {
     const body = JSON.stringify({ id_customer_thread: input.idCustomerThread, message: input.message });
-    const response = await this.signedPost(BUYERMESSAGE_PATH, body, input.idCustomerThread);
+    const response = await this.signedPost(
+      BUYERMESSAGE_PATH,
+      body,
+      input.idCustomerThread,
+      'idCustomerThread'
+    );
     const { envelope, snippet } = await this.readEnvelope(response);
     const failure = this.failureReason(response, envelope);
     if (failure !== null || envelope === null) {
@@ -287,7 +292,8 @@ export class PrestashopOpenLinkerModuleClient
         this.connectionId,
         input.idCustomerThread,
         response.status,
-        failure ?? 'non-json-module-response'
+        failure ?? 'non-json-module-response',
+        'idCustomerThread'
       );
     }
     return {
@@ -405,7 +411,12 @@ export class PrestashopOpenLinkerModuleClient
    *
    * @throws PrestashopOlModuleException on a network-level failure (status 0).
    */
-  private async signedPost(path: string, body: string, idCartForError: number): Promise<Response> {
+  private async signedPost(
+    path: string,
+    body: string,
+    idForError: number,
+    subject: 'idCart' | 'idCustomerThread' = 'idCart'
+  ): Promise<Response> {
     const timestamp = String(Date.now());
     const secret = await this.secretProvider.getSecret(PROVIDER, this.connectionId);
     const signatureHeader = 'sha256=' + createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');
@@ -425,9 +436,10 @@ export class PrestashopOpenLinkerModuleClient
       // Network-level failure (DNS, connection refused, TLS, abort).
       throw new PrestashopOlModuleException(
         this.connectionId,
-        idCartForError,
+        idForError,
         0,
-        `network: ${err instanceof Error ? err.message : 'unknown'}`
+        `network: ${err instanceof Error ? err.message : 'unknown'}`,
+        subject
       );
     }
   }

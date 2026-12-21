@@ -132,6 +132,38 @@ export class BuyerMessageThreadRepository implements BuyerMessageThreadRepositor
     return this.orm.count({ where: { internalOrderId, unread: true } });
   }
 
+  async findOrphanOrderIds(connectionId: string, since: Date, limit: number): Promise<string[]> {
+    const rows = await this.orm
+      .createQueryBuilder('t')
+      .select('t."externalOrderId"', 'externalOrderId')
+      .addSelect('MAX(t."lastMessageAt")', 'last')
+      .where('t."connectionId" = :connectionId', { connectionId })
+      .andWhere('t."internalOrderId" IS NULL')
+      .andWhere('t."externalOrderId" IS NOT NULL')
+      .andWhere('COALESCE(t."lastMessageAt", t."createdAt") >= :since', { since })
+      .groupBy('t."externalOrderId"')
+      .orderBy('last', 'DESC', 'NULLS LAST')
+      .limit(limit)
+      .getRawMany<{ externalOrderId: string }>();
+    return rows.map((r) => r.externalOrderId);
+  }
+
+  async linkOrder(
+    connectionId: string,
+    externalOrderId: string,
+    internalOrderId: string
+  ): Promise<number> {
+    const result = await this.orm
+      .createQueryBuilder()
+      .update(BuyerMessageThreadOrmEntity)
+      .set({ internalOrderId })
+      .where('"connectionId" = :connectionId', { connectionId })
+      .andWhere('"externalOrderId" = :externalOrderId', { externalOrderId })
+      .andWhere('"internalOrderId" IS NULL')
+      .execute();
+    return result.affected ?? 0;
+  }
+
   private applyFilter(
     qb: SelectQueryBuilder<BuyerMessageThreadOrmEntity>,
     f: BuyerInboxFilter

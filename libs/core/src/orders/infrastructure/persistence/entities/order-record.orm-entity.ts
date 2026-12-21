@@ -68,6 +68,10 @@ export interface SyncAttemptJson {
 @Index('IDX_order_records_destinationRoutingBlockReason', ['destinationRoutingBlockReason'], {
   where: '"destinationRoutingBlockReason" IS NOT NULL',
 })
+// #3608: the unread-buyer-messages filter and summary count; partial, so tiny.
+@Index('IDX_order_records_unreadBuyerMessages', ['internalOrderId'], {
+  where: '"unreadBuyerMessages" > 0',
+})
 // #3558: `listOrderIdsHeldForVariant` runs on every stock-change propagation,
 // so its held-order predicate needs an index. Partial on `IS NOT NULL` for the
 // same reason as the index above: it cannot go stale as the reason union grows,

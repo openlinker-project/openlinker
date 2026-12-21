@@ -114,7 +114,8 @@ describe('AllegroBuyerMessaging', () => {
       .replyToBuyer({ externalThreadId: 't1', kind: 'conversation', text: 'Tak', files: [] })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(BuyerMessageRefusedError);
-    expect((err as BuyerMessageRefusedError).channelReason).toBe('Przekroczono limit wiadomości.');
+    expect((err as BuyerMessageRefusedError).reason).toBe('channel-refused');
+    expect((err as BuyerMessageRefusedError).providerMessage).toBe('Przekroczono limit wiadomości.');
   });
 
   it('should declare and upload each file before posting a reply that references them', async () => {

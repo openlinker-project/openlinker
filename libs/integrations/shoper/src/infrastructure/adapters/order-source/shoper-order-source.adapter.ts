@@ -572,7 +572,7 @@ export class ShoperOrderSourceAdapter
       await this.client.put(`/orders/${this.orderIdOf(input.externalOrderId)}`, { notes_pub: input.text });
     } catch (error) {
       if (error instanceof ShoperApiError && error.statusCode >= 400 && error.statusCode < 500) {
-        throw new BuyerMessageRefusedError(error.message);
+        throw new BuyerMessageRefusedError('channel-refused', error.message);
       }
       throw error;
     }
@@ -580,7 +580,7 @@ export class ShoperOrderSourceAdapter
 
   private orderIdOf(externalOrderId: string): string {
     if (!ORDER_ID.test(externalOrderId)) {
-      throw new BuyerMessageRefusedError(`"${externalOrderId}" is not a Shoper order id`);
+      throw new BuyerMessageRefusedError('order-not-on-channel');
     }
     return externalOrderId;
   }

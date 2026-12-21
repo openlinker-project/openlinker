@@ -162,7 +162,7 @@ export class AllegroBuyerMessaging {
   async replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
     const limits = this.buyerReplyLimits(command.kind);
     if (command.text.length > limits.maxTextLength) {
-      throw new BuyerMessageRefusedError(`Text longer than ${limits.maxTextLength} characters.`);
+      throw new BuyerMessageRefusedError('text-too-long');
     }
     return this.guard(
       async () => {
@@ -356,7 +356,7 @@ export class AllegroBuyerMessaging {
         error.statusCode < 500
       ) {
         const e = error.allegroErrors?.[0];
-        throw new BuyerMessageRefusedError(e?.userMessage || e?.message || error.message);
+        throw new BuyerMessageRefusedError('channel-refused', e?.userMessage || e?.message || error.message);
       }
       throw error;
     }

@@ -20,6 +20,12 @@ export const BUYER_MESSAGES_LAST_CHECKED_KEY = 'buyerMessages.lastCheckedAt';
 export const BUYER_MESSAGES_ACCESS_MISSING_KEY = 'buyerMessages.accessMissingAt';
 /** The `since` watermark of the next sweep, written only when a sweep completes. */
 export const BUYER_MESSAGES_WATERMARK_KEY = 'buyerMessages.watermark';
+/**
+ * The sweep in flight (`BuyerSweepState` as JSON), so a poll resumes where the
+ * last one stopped instead of re-reading the first pages. Empty when no sweep
+ * is open.
+ */
+export const BUYER_MESSAGES_SWEEP_KEY = 'buyerMessages.sweep';
 export const BUYER_MESSAGES_POLL_JOB_TYPE = 'marketplace.buyerMessages.poll';
 
 /** A plain conversation, or a claim (Allegro `/sale/issues`, `POST_PURCHASE_ISSUE`). */
@@ -282,4 +288,40 @@ export interface BuyerPollResult {
   skipped: 'no-reader' | 'access-missing' | null;
   threadsSeen: number;
   ordersTouched: number;
+  /** Threads stored before their order was imported that this poll linked to it. */
+  threadsLinked?: number;
+  /** The sweep reached the end of the channel's changes; false means the next poll resumes it. */
+  sweepCompleted?: boolean;
 }
+
+/** A sweep that spans several polls: the adapter cursor and the `since` it was started with. */
+export interface BuyerSweepState {
+  cursor: string;
+  since: string | null;
+  /** When the sweep started (ISO); the watermark moves to this, minus an overlap, when it completes. */
+  startedAt: string;
+}
+
+/**
+ * Why a channel refused a buyer message (#3608 review). Codes only: the
+ * frontend picks the sentence. `channel-refused` is the one reason that comes
+ * with the channel's own words (`providerMessage`); every other reason is
+ * something OpenLinker knows and says in its own copy.
+ */
+export const BuyerMessageRefusalReasonValues = [
+  'channel-refused',
+  'text-too-long',
+  'files-not-supported',
+  'file-required',
+  'thread-not-found',
+  'module-not-configured',
+  'module-outdated',
+  'no-employee',
+  'message-not-valid',
+  'message-type-not-offered',
+  'order-not-on-channel',
+] as const;
+export type BuyerMessageRefusalReason = (typeof BuyerMessageRefusalReasonValues)[number];
+
+/** A buyer-contact action a channel may not offer, for `BuyerMessageActionNotOfferedError`. */
+export type BuyerMessageAction = 'BuyerMessageSender' | 'OrderMessageTypeSender' | 'OrderCustomerNoteWriter';

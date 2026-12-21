@@ -79,17 +79,13 @@ export class AmazonBuyerMessaging {
   async sendOrderMessageType(command: OrderMessageTypeCommand): Promise<void> {
     const rule = TYPE_RULES[command.typeId];
     if (!rule) {
-      throw new BuyerMessageRefusedError(
-        `Amazon does not offer "${command.typeId}" for this order.`
-      );
+      throw new BuyerMessageRefusedError('message-type-not-offered');
     }
     if (rule.files && rule.files.minCount > command.files.length) {
-      throw new BuyerMessageRefusedError('This message needs a file. Send it in Seller Central.');
+      throw new BuyerMessageRefusedError('file-required');
     }
     if (command.files.length > 0) {
-      throw new BuyerMessageRefusedError(
-        'Files cannot be sent to Amazon from OpenLinker. Send this message in Seller Central.'
-      );
+      throw new BuyerMessageRefusedError('files-not-supported');
     }
     const marketplaceId = await this.marketplaceOf(command.externalOrderId);
     const body: Record<string, string> = {};
@@ -106,7 +102,7 @@ export class AmazonBuyerMessaging {
       );
     } catch (error) {
       if (error instanceof AmazonApiError && error.statusCode >= 400 && error.statusCode < 500) {
-        throw new BuyerMessageRefusedError(error.detail ?? error.message);
+        throw new BuyerMessageRefusedError('channel-refused', error.detail ?? error.message);
       }
       throw error;
     }

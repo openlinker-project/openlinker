@@ -24,6 +24,8 @@ import {
 @Index('UQ_buyer_message_threads_external', ['connectionId', 'externalThreadId'], { unique: true })
 @Index('IDX_buyer_message_threads_order', ['internalOrderId'])
 @Index('IDX_buyer_message_threads_last_message', ['lastMessageAt'])
+@Index('IDX_buyer_message_threads_external_order', ['connectionId', 'externalOrderId'])
+@Index('IDX_buyer_message_threads_unread', ['lastMessageAt'], { where: '"unread"' })
 export class BuyerMessageThreadOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

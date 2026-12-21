@@ -161,14 +161,12 @@ describe('PrestashopBuyerMessaging', () => {
         .fn()
         .mockRejectedValue(new PrestashopOlModuleException('c1', 7, 404, 'http-404')),
     };
-    await expect(
-      new PrestashopBuyerMessaging('c1', client(), replies).replyToBuyer({
-        externalThreadId: '7',
-        kind: 'conversation',
-        text: 'x',
-        files: [],
-      })
-    ).rejects.toBeInstanceOf(BuyerMessageRefusedError);
+    const err: unknown = await new PrestashopBuyerMessaging('c1', client(), replies)
+      .replyToBuyer({ externalThreadId: '7', kind: 'conversation', text: 'x', files: [] })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BuyerMessageRefusedError);
+    // A coded reason the operator's copy is chosen by, never OpenLinker's own English.
+    expect(err).toMatchObject({ reason: 'module-outdated', providerMessage: null });
   });
 });
 

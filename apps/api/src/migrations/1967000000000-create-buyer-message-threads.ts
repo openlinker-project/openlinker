@@ -59,12 +59,27 @@ export class CreateBuyerMessageThreads1967000000000 implements MigrationInterfac
     await queryRunner.query(
       `CREATE INDEX "IDX_buyer_message_threads_last_message" ON "buyer_message_threads" ("lastMessageAt")`
     );
+    // Orphan threads (stored before their order was imported) are linked by
+    // channel order id, on every poll and when the order card is opened.
+    await queryRunner.query(
+      `CREATE INDEX "IDX_buyer_message_threads_external_order" ON "buyer_message_threads" ("connectionId", "externalOrderId")`
+    );
+    // The inbox `unread` filter and count; partial, so it stays as small as the unread set.
+    await queryRunner.query(
+      `CREATE INDEX "IDX_buyer_message_threads_unread" ON "buyer_message_threads" ("lastMessageAt") WHERE "unread"`
+    );
     await queryRunner.query(
       `ALTER TABLE "order_records" ADD COLUMN "unreadBuyerMessages" integer NOT NULL DEFAULT 0`
+    );
+    // `?hasUnreadBuyerMessages=true` and the summary count filter the largest
+    // table on this column; few orders have an unread message, so the index is tiny.
+    await queryRunner.query(
+      `CREATE INDEX "IDX_order_records_unreadBuyerMessages" ON "order_records" ("internalOrderId") WHERE "unreadBuyerMessages" > 0`
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_order_records_unreadBuyerMessages"`);
     await queryRunner.query(`ALTER TABLE "order_records" DROP COLUMN "unreadBuyerMessages"`);
     await queryRunner.query(`DROP TABLE "buyer_message_threads"`);
   }

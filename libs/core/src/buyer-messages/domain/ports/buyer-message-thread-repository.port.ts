@@ -24,4 +24,12 @@ export interface BuyerMessageThreadRepositoryPort {
   /** The seller just replied: the thread is read and no longer awaiting an answer. */
   recordSellerReply(id: string, at: Date): Promise<void>;
   countUnreadForOrder(internalOrderId: string): Promise<number>;
+  /**
+   * The channel order ids of a connection's threads stored before their order
+   * was imported (`internalOrderId` NULL), with a message since `since`, most
+   * recent first.
+   */
+  findOrphanOrderIds(connectionId: string, since: Date, limit: number): Promise<string[]>;
+  /** Link every orphan thread of this channel order to the order; returns how many were linked. */
+  linkOrder(connectionId: string, externalOrderId: string, internalOrderId: string): Promise<number>;
 }

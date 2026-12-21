@@ -1,11 +1,15 @@
 /**
  * Buyer Messaging Capabilities (#3608)
  *
- * Four sub-capabilities of `OrderSourcePort`, one per thing a channel can let
- * OpenLinker do with what a buyer writes. A channel implements only those its
- * API allows (D25 in #3521): Allegro and PrestaShop read and reply, Amazon only
- * sends the message types it offers for an order, WooCommerce and Shoper only
- * take a note the buyer can see on the order. The frontend renders from which
+ * Six declarations on `OrderSourcePort`, matching ADR-090 and
+ * docs/capabilities.md: five sub-capabilities, one per thing a channel can let
+ * OpenLinker do with what a buyer writes (read threads, reply, send a message
+ * type, write a customer note, read return comments), plus the panel-name
+ * declaration (`BuyerMessagesElsewhere`) for a channel whose messages
+ * OpenLinker cannot read. A channel implements only those its API allows (D25
+ * in #3521): Allegro and PrestaShop read and reply, Amazon only sends the
+ * message types it offers for an order, WooCommerce and Shoper only take a
+ * note the buyer can see on the order, Erli reports return comments. The frontend renders from which
  * guards pass plus the limits each capability DECLARES, so nothing in the UI
  * branches on a platform name.
  *
@@ -13,8 +17,9 @@
  * narrowing the dispatched `OrderSource` adapter with the guards below, never
  * through `getCapabilityAdapter(connectionId, '<name>')`.
  *
- * A reply the channel refuses throws `BuyerMessageRefusedError` carrying the
- * channel's own reason verbatim; it is never reported as sent.
+ * A reply the channel refuses throws `BuyerMessageRefusedError` with a reason
+ * code, plus the channel's own words for `channel-refused`; it is never
+ * reported as sent.
  *
  * @module libs/core/src/orders/domain/ports/capabilities
  */

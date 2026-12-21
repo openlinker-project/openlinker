@@ -40,16 +40,11 @@ import { Logger } from '@openlinker/shared/logging';
 import { PrestashopApiException } from '../../domain/exceptions/prestashop-api.exception';
 import { PrestashopAuthenticationException } from '../../domain/exceptions/prestashop-authentication.exception';
 import { PrestashopOlModuleException } from '../../domain/exceptions/prestashop-ol-module.exception';
+import type { PrestashopBuyerReplyPort } from '../http/prestashop-openlinker-module.client.interface';
 import type { IPrestashopWebserviceClient } from '../http/prestashop-webservice.client.interface';
 import { readAllPrestashopResourcePages } from '../http/prestashop-paged-read';
 
-/** What the OpenLinker module endpoint answers for a reply. */
-export interface PrestashopBuyerReplyPort {
-  postBuyerMessage(input: {
-    idCustomerThread: number;
-    message: string;
-  }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }>;
-}
+export type { PrestashopBuyerReplyPort };
 
 interface CustomerThreadRow {
   id: string | number;
@@ -134,9 +129,7 @@ export class PrestashopBuyerMessaging {
     );
     const row = rows[0];
     if (!row)
-      throw new BuyerMessageRefusedError(
-        `Customer thread ${ref.externalThreadId} no longer exists`
-      );
+      throw new BuyerMessageRefusedError('thread-not-found');
     const [messages, orderDates, zone] = await Promise.all([
       this.readMessages([String(row.id)]),
       this.readOrderDates([row]),
@@ -160,12 +153,10 @@ export class PrestashopBuyerMessaging {
 
   async replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
     if (!this.replies) {
-      throw new BuyerMessageRefusedError(
-        'The OpenLinker module is not set up for this shop, so a reply cannot be sent from OpenLinker.'
-      );
+      throw new BuyerMessageRefusedError('module-not-configured');
     }
     if (command.files.length > 0) {
-      throw new BuyerMessageRefusedError('PrestaShop replies from OpenLinker carry no files.');
+      throw new BuyerMessageRefusedError('files-not-supported');
     }
     try {
       const result = await this.replies.postBuyerMessage({
@@ -187,15 +178,15 @@ export class PrestashopBuyerMessaging {
       if (error instanceof BuyerMessageRefusedError) throw error;
       const reason = error instanceof PrestashopOlModuleException ? error.reason ?? '' : '';
       if (reason === 'thread-not-found') {
-        throw new BuyerMessageRefusedError('The thread no longer exists in the shop.');
+        throw new BuyerMessageRefusedError('thread-not-found');
       }
       if (reason === 'http-404') {
-        throw new BuyerMessageRefusedError(
-          'The OpenLinker module in the shop is older than 1.12.0. Update it to reply from OpenLinker.'
-        );
+        // The endpoint ships with module 1.12.0; an older module answers 404.
+        throw new BuyerMessageRefusedError('module-outdated');
       }
-      if (['message-not-valid', 'invalid-fields', 'no-employee'].includes(reason)) {
-        throw new BuyerMessageRefusedError(reason);
+      if (reason === 'no-employee') throw new BuyerMessageRefusedError('no-employee');
+      if (reason === 'message-not-valid' || reason === 'invalid-fields') {
+        throw new BuyerMessageRefusedError('message-not-valid');
       }
       throw error;
     }
