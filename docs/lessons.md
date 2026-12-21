@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Check a new adapter call against the HTTP client's own path contract, not against a mock
+
+**Context**: #4624 E2. The WooCommerce refund reader and executor called `orders/{id}/refunds`.
+
+**Problem**: `WooCommerceHttpClient` prefixes only the site URL, so its callers pass the full REST path (`/wp-json/wc/v3/...`). The new code built a host-less URL (`https://wc-tlsorders/...`) and every refund ended in doubt with a network error. The unit tests mocked the client and asserted the same wrong path, so they passed; only the live e2e run found it.
+
+**Rule**: before writing the first call to an adapter's HTTP client, copy the path shape from an existing call in the same package. A unit test that mocks the client proves nothing about the path, so a new endpoint needs one live or contract-level call before it is trusted.
+
+**Applies to**: `libs/integrations/*/src/infrastructure/adapters/**` (new endpoints on an existing client).
+
+**Source**: #4624
+
 ## Store the provider's task reference before giving up on an async document
 
 **Context**: #4624 live run (2026-12-21). inFakt creates a correction through an `async/*` task and OpenLinker polls its status for a bounded time.
