@@ -1401,6 +1401,43 @@ describe('InfaktInvoicingAdapter', () => {
       }
     });
 
+    it('should keep waiting, and hand over the task reference, while inFakt answers 140 (#4624)', async () => {
+      // Live run 2026-12-21: the status read answered 140, not 100, while the
+      // correction was still being created; a loop waiting only on 100 gave up
+      // with no task reference.
+      jest.useFakeTimers();
+      try {
+        seedAsyncCorrection({ processing_code: 100, processing_description: 'Zlecenie przyjęte' });
+        http.seed(
+          'GET',
+          'async/corrective_invoices/status/task-ref-1.json',
+          asyncTaskFixture({ processing_code: 140, invoice_uuid: undefined }),
+        );
+
+        const pending = adapter.issueCorrection(baseCmd);
+        const settled = expect(pending).rejects.toMatchObject({
+          failureMode: 'in-doubt',
+          providerTaskRef: 'corrective_invoices:task-ref-1',
+        });
+        await jest.advanceTimersByTimeAsync(32000);
+        await settled;
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should read a task still at 140 as processing, not refused (#4624)', async () => {
+      http.seed(
+        'GET',
+        'async/corrective_invoices/status/task-c.json',
+        asyncTaskFixture({ processing_code: 140, invoice_uuid: undefined }),
+      );
+
+      await expect(adapter.resolvePendingDocument('corrective_invoices:task-c')).resolves.toEqual({
+        state: 'processing',
+      });
+    });
+
     it('should report a task inFakt finished later as created and kick the KSeF submission (#4624)', async () => {
       seedAsyncCorrection();
       http.seed('GET', 'async/corrective_invoices/status/task-ref-1.json', asyncTaskFixture());

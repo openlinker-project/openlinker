@@ -482,6 +482,17 @@ const CORRECTION_ASYNC_POLL_TIMEOUT_MS = 30000;
  * Anything else (an unknown or 5xx-shaped code) stays 502 → `'in-doubt'`: a
  * document MAY exist, so core must not auto-re-attempt.
  */
+/**
+ * A task still in progress (#4624). Live run 2026-12-21: inFakt answered
+ * `processing_code: 140` while the correction was still being created, and a
+ * loop waiting only on `100` gave up without the task reference, so the
+ * correction inFakt then finished could be issued a second time. Every 1xx code
+ * means "not finished yet", the same way an informational HTTP status does.
+ */
+function isTaskInProgress(processingCode: number): boolean {
+  return processingCode >= 100 && processingCode < 200;
+}
+
 function terminalFailureStatus(processingCode: number): number {
   return processingCode >= 400 && processingCode < 500 ? processingCode : 502;
 }
@@ -1494,7 +1505,7 @@ export class InfaktInvoicingAdapter
     const task = await this.http.get<InfaktAsyncTaskAccepted>(
       `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`,
     );
-    if (task.processing_code === 100) {
+    if (isTaskInProgress(task.processing_code)) {
       return { state: 'processing' };
     }
     if (!task.invoice_uuid || task.invoice_kind !== 'corrective_invoice') {
@@ -1526,7 +1537,7 @@ export class InfaktInvoicingAdapter
     const taskRef = initial.invoice_task_reference_number;
     const deadline = Date.now() + CORRECTION_ASYNC_POLL_TIMEOUT_MS;
     let last = initial;
-    while (last.processing_code === 100) {
+    while (isTaskInProgress(last.processing_code)) {
       if (Date.now() >= deadline) {
         throw new InfaktApiError(
           `Infakt async correction task ${taskRef} did not resolve within ${CORRECTION_ASYNC_POLL_TIMEOUT_MS}ms`,
