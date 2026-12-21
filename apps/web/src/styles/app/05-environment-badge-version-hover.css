@@ -105,26 +105,65 @@
 
 /* The scrolling menu and its two scroll arrows. The arrows exist only on the
    side where there is more menu, so an overflowing sidebar says so at a glance
-   instead of relying on a thin scrollbar. They overlay the menu edges; the
-   sticky group label steps down below the top arrow while it shows. */
+   instead of relying on a thin scrollbar. Nothing in the menu moves when they
+   appear (#4605): the buttons only fade, their icon drifts a few pixels in from
+   its own edge, and the menu edge under them fades out through a mask. */
+@property --nav-fade-top {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --nav-fade-bottom {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 .shell-nav-scroll {
   --nav-arrow-h: 28px;
   --nav-arrow-up-h: 18px;
-  /* Fade under the top arrow; also the stuck label's top padding while the
-     arrow shows, so the fade covers only the label's background. */
-  --nav-fade-h: 12px;
-  /* Arrows enter a touch slower than they leave, and the label moves with the
-     top arrow on the same curve, so the two arrive as one header. */
-  --nav-arrow-in: 240ms;
-  --nav-arrow-out: 160ms;
+  /* How far the menu fades out under an arrow; taller than the arrow, so the
+     row behind it reads as behind it. */
+  --nav-fade-h: 40px;
+  --nav-fade-top: 0px;
+  --nav-fade-bottom: 0px;
+  /* The shared motion scale; things leave faster than they arrive. */
+  --nav-ease: var(--ease-out);
+  --nav-in: var(--duration-normal);
+  --nav-out: var(--duration-fast);
+  --nav-press: var(--duration-fast);
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* Hidden arrows wait just outside this box; clip keeps them out of sight
-     without making it a scroll container. */
+  /* Hidden arrows wait inside this box; clip keeps anything stray out of
+     sight without making it a scroll container. */
   overflow: clip;
+  transition:
+    --nav-fade-top var(--nav-out) var(--nav-ease),
+    --nav-fade-bottom var(--nav-out) var(--nav-ease);
+}
+
+.shell-nav-scroll[data-scroll-up] {
+  --nav-fade-top: var(--nav-fade-h);
+  transition:
+    --nav-fade-top var(--nav-in) var(--nav-ease),
+    --nav-fade-bottom var(--nav-out) var(--nav-ease);
+}
+
+.shell-nav-scroll[data-scroll-down] {
+  --nav-fade-bottom: var(--nav-fade-h);
+  transition:
+    --nav-fade-top var(--nav-out) var(--nav-ease),
+    --nav-fade-bottom var(--nav-in) var(--nav-ease);
+}
+
+.shell-nav-scroll[data-scroll-up][data-scroll-down] {
+  transition:
+    --nav-fade-top var(--nav-in) var(--nav-ease),
+    --nav-fade-bottom var(--nav-in) var(--nav-ease);
 }
 
 .shell-nav {
@@ -133,47 +172,17 @@
   overflow-y: auto;
   padding: 0 12px 16px;
   scrollbar-width: thin;
-  /* Keyboard focus scrolls a link clear of the sticky group label. */
-  scroll-padding-top: 30px;
-}
-
-.shell-nav-scroll[data-scroll-up] {
-  --nav-top-inset: var(--nav-arrow-up-h);
-}
-
-.shell-nav-scroll[data-scroll-up] .shell-nav__label {
-  padding-top: var(--nav-fade-h);
-  transition:
-    top var(--nav-arrow-in) var(--ease-out),
-    padding-top var(--nav-arrow-in) var(--ease-out);
-}
-
-/* A soft fade under the top arrow, so a group label being pushed out by the
-   next group (or a link between two groups) dissolves instead of being cut
-   mid-letter by the arrow's edge. It sits above the labels, so while the arrow
-   shows the stuck label grows a matching top padding: the fade then lies over
-   the label's empty background and never dims its text. */
-.shell-nav-scroll::before {
-  content: '';
-  position: absolute;
-  top: var(--nav-arrow-up-h);
-  left: 0;
-  right: 0;
-  z-index: 2;
-  height: var(--nav-fade-h);
-  background: linear-gradient(var(--bg-shell), transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--nav-arrow-out) var(--ease-standard);
-}
-
-.shell-nav-scroll[data-scroll-up]::before {
-  opacity: 1;
-  transition: opacity var(--nav-arrow-in) var(--ease-out);
-}
-
-.shell-nav-scroll[data-scroll-up] .shell-nav {
-  scroll-padding-top: calc(24px + var(--nav-fade-h) + var(--nav-arrow-up-h));
+  /* Keyboard focus scrolls a link clear of the edge fade, at either end. */
+  scroll-padding-block: var(--nav-fade-h);
+  /* Only transparency changes, so the edge fade never moves a row or takes a
+     click. Without @property support the fade simply snaps. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--nav-fade-top),
+    #000 calc(100% - var(--nav-fade-bottom)),
+    transparent 100%
+  );
 }
 
 .shell-nav-scroll .shell-nav-scroll__arrow {
@@ -190,6 +199,7 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  background: none;
   box-shadow: none;
   color: var(--text-muted);
   cursor: pointer;
@@ -197,25 +207,19 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    translate var(--nav-arrow-out) var(--ease-standard),
-    opacity var(--nav-arrow-out) var(--ease-standard),
+    opacity var(--nav-out) var(--nav-ease),
     color var(--duration-fast) var(--ease-out),
-    visibility 0s linear var(--nav-arrow-out);
+    visibility 0s linear var(--nav-out);
 }
 
 .shell-nav-scroll .shell-nav-scroll__arrow--up {
   top: 0;
-  /* Solid, not a fade: the sticky group label sits right under it, so the two
-     read as one header and the label's own shade does the fading. */
   height: var(--nav-arrow-up-h);
-  background: var(--bg-shell);
-  translate: 0 -100%;
 }
 
 .shell-nav-scroll .shell-nav-scroll__arrow--down {
   bottom: 0;
-  background: linear-gradient(color-mix(in oklab, var(--bg-shell) 0%, transparent), var(--bg-shell) 38%);
-  translate: 0 100%;
+  align-items: flex-end;
 }
 
 .shell-nav-scroll__arrow--up .shell-nav-scroll__chevron {
@@ -227,27 +231,43 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  translate: 0 0;
   transition:
-    translate var(--nav-arrow-in) var(--ease-out),
-    opacity var(--nav-arrow-in) var(--ease-out),
+    opacity var(--nav-in) var(--nav-ease),
     color var(--duration-fast) var(--ease-out),
     visibility 0s;
 }
 
-/* The hit area. The bottom arrow's top part is a fade over still-readable
-   rows, so only its solid lower strip takes clicks; a half-visible link above
-   it stays clickable. */
+/* The hit area, and the only part that moves: it waits 4px out towards its
+   own edge at 0.9 scale and settles as the arrow fades in. The bottom arrow's
+   upper part lies over still-readable rows, so only its lower strip takes
+   clicks; a half-visible link above it stays clickable. */
 .shell-nav-scroll__hit {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
+  transition: transform var(--nav-out) var(--nav-ease);
 }
 
-.shell-nav-scroll .shell-nav-scroll__arrow--down {
-  align-items: flex-end;
+.shell-nav-scroll__arrow--up .shell-nav-scroll__hit {
+  transform: translateY(-4px) scale(0.9);
+}
+
+.shell-nav-scroll__arrow--down .shell-nav-scroll__hit {
+  transform: translateY(4px) scale(0.9);
+}
+
+.shell-nav-scroll[data-scroll-up] .shell-nav-scroll__arrow--up .shell-nav-scroll__hit,
+.shell-nav-scroll[data-scroll-down] .shell-nav-scroll__arrow--down .shell-nav-scroll__hit {
+  transform: none;
+  transition: transform var(--nav-in) var(--nav-ease);
+}
+
+/* A press dips the icon, so the click feels heard before the menu moves. */
+.shell-nav-scroll .shell-nav-scroll__arrow:active .shell-nav-scroll__hit {
+  transform: scale(0.86);
+  transition: transform var(--nav-press) var(--nav-ease);
 }
 
 .shell-nav-scroll[data-scroll-down] .shell-nav-scroll__arrow--down {
@@ -260,7 +280,7 @@
 }
 
 .shell-nav-scroll__chevron {
-  transition: translate var(--duration-fast) var(--ease-out);
+  transition: translate var(--duration-fast) var(--nav-ease);
 }
 
 .shell-nav-scroll .shell-nav-scroll__arrow:is(:hover, :active, :focus-visible) {
@@ -269,24 +289,27 @@
   color: var(--accent-primary);
 }
 
-/* A small nudge in the direction the menu will move. */
-.shell-nav-scroll__arrow--down:hover .shell-nav-scroll__chevron {
-  translate: 0 2px;
-}
+/* A small nudge in the direction the menu will move, for a real pointer only:
+   a tap would leave the icon stuck nudged. */
+@media (hover: hover) and (pointer: fine) {
+  .shell-nav-scroll__arrow--down:hover .shell-nav-scroll__chevron {
+    translate: 0 2px;
+  }
 
-.shell-nav-scroll__arrow--up:hover .shell-nav-scroll__chevron {
-  translate: 0 -2px;
+  .shell-nav-scroll__arrow--up:hover .shell-nav-scroll__chevron {
+    translate: 0 -2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* No slide: the arrows only fade, and the label steps without moving. */
-  .shell-nav-scroll .shell-nav-scroll__arrow.shell-nav-scroll__arrow {
-    translate: 0 0;
+  /* The arrows and the edge fade still change, but nothing moves. */
+  .shell-nav-scroll .shell-nav-scroll__hit,
+  .shell-nav-scroll .shell-nav-scroll__arrow:active .shell-nav-scroll__hit {
+    transform: none;
+    transition: none;
   }
 
-  .shell-nav-scroll__chevron,
-  .shell-nav-scroll .shell-nav__label,
-  .shell-nav-scroll[data-scroll-up] .shell-nav__label {
+  .shell-nav-scroll__chevron {
     transition: none;
   }
 
@@ -302,49 +325,16 @@
 }
 
 .shell-nav__label {
-  /* Sticky to the top of the scrolling menu until its own group scrolls away
-     (sticky is bounded by the parent .shell-nav__group). It carries the
-     sidebar background so links pass underneath it, not through it. */
-  position: sticky;
-  top: var(--nav-top-inset, 0px);
-  /* Steps down under the top arrow on the arrow's own curve. Animating `top`
-     costs layout, but only for this short moment when the arrow toggles. */
-  transition:
-    top var(--nav-arrow-out) var(--ease-standard),
-    padding-top var(--nav-arrow-out) var(--ease-standard);
-  z-index: 1;
+  /* An ordinary row that scrolls with its group (#4605): it never sticks, so it
+     never changes size or position while the menu scrolls. */
   margin: 0;
   padding: 4px 8px 6px;
-  background: var(--bg-shell);
   font-size: 10px;
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--text-muted);
-  container-type: scroll-state;
-}
-
-/* A soft shade under the label, only while it is actually stuck, so the links
-   fade into it rather than being cut by a hard edge. Browsers without
-   scroll-state queries simply show no shade. */
-.shell-nav__label-text::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 14px;
-  background: linear-gradient(var(--bg-shell), transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-@container scroll-state(stuck: top) {
-  .shell-nav__label-text::after {
-    opacity: 1;
-  }
 }
 
 .shell-nav__list {
