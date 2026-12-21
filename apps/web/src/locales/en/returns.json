@@ -375,6 +375,7 @@
     "panel": {
       "action": "Confirm refund",
       "cancel": "Cancel",
+      "executedByChannel": "Sent to the channel by OpenLinker.",
       "executedOther": "Recorded by OpenLinker.",
       "executedOutOfBand": "You recorded this. OpenLinker did not move the money.",
       "none": "No refund has been recorded against this return yet.",
@@ -383,7 +384,9 @@
       "recordedTitle": "Refunds recorded against this return",
       "refundLine": "{reason} - {executedBy}",
       "sectionTitle": "Money",
-      "success": "Refund recorded."
+      "success": "Refund recorded.",
+      "successSent": "Refund sent to the channel.",
+      "successWithMessage": "Refund recorded. The channel answered: {message}"
     },
     "refundCeiling": {
       "acknowledge": "Record it anyway",

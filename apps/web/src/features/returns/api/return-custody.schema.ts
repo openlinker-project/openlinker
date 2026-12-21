@@ -225,6 +225,7 @@ const confirmRefundSchema = z.object({
   moneyMoved: z.boolean(),
   refundRecordWritten: z.boolean(),
   refundRecordId: z.string().nullish(),
+  providerMessage: z.string().nullish(),
 });
 
 export function parseConfirmReturnRefundResult(raw: unknown): ConfirmReturnRefundResult {
@@ -238,6 +239,7 @@ export function parseConfirmReturnRefundResult(raw: unknown): ConfirmReturnRefun
     moneyMoved: parsed.data.moneyMoved,
     refundRecordWritten: parsed.data.refundRecordWritten,
     refundRecordId: orNull(parsed.data.refundRecordId),
+    providerMessage: orNull(parsed.data.providerMessage),
   };
 }
 

@@ -617,6 +617,8 @@ export interface ConfirmReturnRefundResult {
    */
   refundRecordWritten: boolean;
   refundRecordId: string | null;
+  /** The channel's own words about the refund, verbatim (#4624 E2). */
+  providerMessage: string | null;
 }
 
 export interface AttestReturnLineStockInput {

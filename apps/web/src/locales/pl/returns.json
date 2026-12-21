@@ -381,6 +381,7 @@
     "panel": {
       "action": "Potwierdź zwrot środków",
       "cancel": "Anuluj",
+      "executedByChannel": "Wysłane do kanału przez OpenLinker.",
       "executedOther": "Zapisane przez OpenLinker.",
       "executedOutOfBand": "Zapisane przez Ciebie. OpenLinker nie przesłał pieniędzy.",
       "none": "Dla tego zwrotu nie zapisano jeszcze zwrotu pieniędzy.",
@@ -389,7 +390,9 @@
       "recordedTitle": "Zwroty pieniędzy zapisane dla tego zwrotu",
       "refundLine": "{reason} - {executedBy}",
       "sectionTitle": "Pieniądze",
-      "success": "Zwrot pieniędzy zapisany."
+      "success": "Zwrot pieniędzy zapisany.",
+      "successSent": "Zwrot pieniędzy wysłany do kanału.",
+      "successWithMessage": "Zwrot pieniędzy zapisany. Kanał odpowiedział: {message}"
     },
     "refundCeiling": {
       "acknowledge": "Zapisz mimo to",

@@ -77,7 +77,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
                   executedBy:
                     refund.executedBy === 'operator_out_of_band'
                       ? moneyCopy.executedOutOfBand
-                      : moneyCopy.executedOther,
+                      : refund.executedBy === 'refund_executor'
+                        ? moneyCopy.executedByChannel
+                        : moneyCopy.executedOther,
                 })}
               </span>
             ),
@@ -123,9 +125,19 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
                       setAcknowledged(false);
                       // Two different facts, reported as two.
                       showToast(
-                        result.refundRecordWritten
-                          ? { tone: 'success', description: moneyCopy.success }
-                          : { tone: 'warning', description: moneyCopy.recordNotWritten }
+                        !result.refundRecordWritten
+                          ? { tone: 'warning', description: moneyCopy.recordNotWritten }
+                          : result.providerMessage !== null
+                            ? {
+                                tone: 'warning',
+                                description: interpolate(moneyCopy.successWithMessage, {
+                                  message: result.providerMessage,
+                                }),
+                              }
+                            : {
+                                tone: 'success',
+                                description: result.moneyMoved ? moneyCopy.successSent : moneyCopy.success,
+                              }
                       );
                     },
                     onError: (mutationError) => {
