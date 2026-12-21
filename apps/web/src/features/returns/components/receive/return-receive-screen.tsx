@@ -73,7 +73,7 @@ export function ReturnReceiveScreen(): ReactElement {
     enabled: returnId !== null,
   });
 
-  const [phase, setPhase] = useState<'inspect' | 'summary'>('inspect');
+  const [step, setStep] = useState<'inspect' | 'summary'>('inspect');
   const [decisions, setDecisions] = useState<{
     decisions: ReceiveUnitDecision[];
     notes: Record<string, string>;
@@ -159,7 +159,7 @@ export function ReturnReceiveScreen(): ReactElement {
     flush();
     setClosed(null);
     setScanError(null);
-    setPhase('inspect');
+    setStep('inspect');
     setDecisions(null);
     setPhotoCounts({});
     setParams(id === null ? {} : { return: id });
@@ -222,7 +222,7 @@ export function ReturnReceiveScreen(): ReactElement {
         pending.current = null;
         setClosed(null);
         setParams({ return: p.view.returnId });
-        setPhase('summary');
+        setStep('summary');
       },
     });
     setParams({});
@@ -268,12 +268,12 @@ export function ReturnReceiveScreen(): ReactElement {
             message: describeApiError(view.error, 'returns'),
           })}
         />
-      ) : phase === 'summary' && decisions ? (
+      ) : step === 'summary' && decisions ? (
         <ReceiveSummary
           view={view.data}
           decisions={decisions.decisions}
           pending={false}
-          onBack={() => setPhase('inspect')}
+          onBack={() => setStep('inspect')}
           onClose={close}
         />
       ) : (
@@ -286,7 +286,7 @@ export function ReturnReceiveScreen(): ReactElement {
           onAddLine={(input) => addLine.mutate(input)}
           onFinish={(d, notes) => {
             setDecisions({ decisions: d, notes });
-            setPhase('summary');
+            setStep('summary');
           }}
         />
       )}
