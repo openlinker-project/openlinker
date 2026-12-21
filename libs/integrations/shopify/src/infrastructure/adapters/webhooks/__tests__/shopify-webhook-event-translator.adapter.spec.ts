@@ -30,6 +30,16 @@ describe('ShopifyWebhookEventTranslatorAdapter', () => {
     expect(translator.translate(event('orders/updated', 'order'))).toMatchObject({ domain: 'order', eventType: 'updated' });
   });
 
+  it('should turn a return topic into a return event the per-return sync re-reads (#4624)', () => {
+    expect(translator.translate(event('returns/request', 'return'))).toEqual({
+      domain: 'return',
+      externalId: '77',
+      eventType: 'returns/request',
+      occurredAt: '2026-11-10T10:00:00.000Z',
+      payload: { id: '77' },
+    });
+  });
+
   it('should turn products/update into a product and an inventory event for the same product', () => {
     expect(translator.translate(event('products/update', 'product'))).toEqual([
       expect.objectContaining({ domain: 'product', externalId: '77' }),

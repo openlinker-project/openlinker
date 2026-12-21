@@ -33,10 +33,14 @@ export const SHOPIFY_WEBHOOK_PRODUCT_RESOURCE = 'product';
 /** The neutral object type of a stock-level delivery (keyed by inventory item and location, not product). */
 export const SHOPIFY_WEBHOOK_INVENTORY_RESOURCE = 'inventory';
 
+/** The neutral object type of a return delivery (#4624). */
+export const SHOPIFY_WEBHOOK_RETURN_RESOURCE = 'return';
+
 export type ShopifyWebhookResource =
   | typeof SHOPIFY_WEBHOOK_ORDER_RESOURCE
   | typeof SHOPIFY_WEBHOOK_PRODUCT_RESOURCE
-  | typeof SHOPIFY_WEBHOOK_INVENTORY_RESOURCE;
+  | typeof SHOPIFY_WEBHOOK_INVENTORY_RESOURCE
+  | typeof SHOPIFY_WEBHOOK_RETURN_RESOURCE;
 
 export const SHOPIFY_ORDER_WEBHOOK_TOPICS = ['orders/create', 'orders/updated', 'orders/cancelled'] as const;
 
@@ -49,10 +53,25 @@ export const SHOPIFY_PRODUCT_WEBHOOK_TOPICS = ['products/create', 'products/upda
  */
 export const SHOPIFY_INVENTORY_WEBHOOK_TOPICS = ['inventory_levels/update'] as const;
 
+/**
+ * A return requested, approved, declined, cancelled or closed (#4624). The
+ * webhook is only a trigger: the per-return sync re-reads the return, so the
+ * payload is never trusted. Subscribed with `OrderSource`, the capability the
+ * return reader hangs off.
+ */
+export const SHOPIFY_RETURN_WEBHOOK_TOPICS = [
+  'returns/request',
+  'returns/approve',
+  'returns/decline',
+  'returns/cancel',
+  'returns/close',
+] as const;
+
 export type ShopifyWebhookTopic =
   | (typeof SHOPIFY_ORDER_WEBHOOK_TOPICS)[number]
   | (typeof SHOPIFY_PRODUCT_WEBHOOK_TOPICS)[number]
-  | (typeof SHOPIFY_INVENTORY_WEBHOOK_TOPICS)[number];
+  | (typeof SHOPIFY_INVENTORY_WEBHOOK_TOPICS)[number]
+  | (typeof SHOPIFY_RETURN_WEBHOOK_TOPICS)[number];
 
 export const SHOPIFY_ORDER_CREATE_TOPIC = 'orders/create';
 
@@ -72,6 +91,11 @@ export const SHOPIFY_WEBHOOK_TOPIC_ENUM: Readonly<Record<ShopifyWebhookTopic, st
   'products/update': 'PRODUCTS_UPDATE',
   'products/delete': 'PRODUCTS_DELETE',
   'inventory_levels/update': 'INVENTORY_LEVELS_UPDATE',
+  'returns/request': 'RETURNS_REQUEST',
+  'returns/approve': 'RETURNS_APPROVE',
+  'returns/decline': 'RETURNS_DECLINE',
+  'returns/cancel': 'RETURNS_CANCEL',
+  'returns/close': 'RETURNS_CLOSE',
 };
 
 /** The resource a topic concerns, or null for a topic OpenLinker does not handle. */
@@ -85,6 +109,9 @@ export function shopifyWebhookResourceOf(topic: string): ShopifyWebhookResource 
   }
   if ((SHOPIFY_INVENTORY_WEBHOOK_TOPICS as readonly string[]).includes(normalised)) {
     return SHOPIFY_WEBHOOK_INVENTORY_RESOURCE;
+  }
+  if ((SHOPIFY_RETURN_WEBHOOK_TOPICS as readonly string[]).includes(normalised)) {
+    return SHOPIFY_WEBHOOK_RETURN_RESOURCE;
   }
   return null;
 }
