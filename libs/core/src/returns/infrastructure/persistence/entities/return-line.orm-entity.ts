@@ -166,6 +166,14 @@ export class ReturnLineOrmEntity {
   @Column({ type: 'integer', default: 0 })
   quantitySetAside!: number;
 
+  /**
+   * #4624 E3: units the operator found in the parcel beyond what the source
+   * announced (`advise_extra`). Kept apart so a source re-sync, which rewrites
+   * the announced count, adds them back instead of dropping them.
+   */
+  @Column({ type: 'integer', default: 0 })
+  quantityAdvisedExtra!: number;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 

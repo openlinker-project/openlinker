@@ -155,6 +155,12 @@ export function isReturnSetAsideReason(value: unknown): value is ReturnSetAsideR
  * a line OL cannot attribute is still a real parcel arriving at a real
  * building. The counters the DB CHECK constrains are the ones that are not.
  */
+/**
+ * #4624 E3: lines an operator adds to a return take an index from here up, far
+ * above any source line, because a source re-sync upserts lines by index.
+ */
+export const OPERATOR_LINE_INDEX_BASE = 10_000;
+
 export interface CreateReturnLineInput {
   /** Positional index within the source's own line list; also the display sort. */
   lineIndex: number;

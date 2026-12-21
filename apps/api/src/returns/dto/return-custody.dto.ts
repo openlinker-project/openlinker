@@ -92,6 +92,52 @@ export class SetAsideReturnLineDto {
   note?: string;
 }
 
+/** #4624 E3: more units of a line came in the parcel than were announced. */
+export class AdviseExtraReturnLineDto {
+  @ApiProperty({ description: 'How many units beyond the announced count arrived.', minimum: 1, example: 1 })
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+
+  @ApiPropertyOptional({ description: 'Operator note.', maxLength: NOTE_MAX_LENGTH })
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_MAX_LENGTH)
+  note?: string;
+}
+
+/** #4624 E3: a product in the parcel that was not in the return. */
+export class AddReturnLineDto {
+  @ApiProperty({ description: 'Units of the product in the parcel.', minimum: 1, example: 1 })
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+
+  @ApiPropertyOptional({ maxLength: 128 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  sku?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  name?: string;
+
+  @ApiPropertyOptional({ description: 'The order line the product came from, when known.', maxLength: 128 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  orderLineId?: string;
+
+  @ApiPropertyOptional({ description: 'Operator note.', maxLength: NOTE_MAX_LENGTH })
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_MAX_LENGTH)
+  note?: string;
+}
+
 export class DisposeReturnLineDto {
   @ApiProperty({
     description: 'How many received units are being disposed of. Whole units, at least one.',

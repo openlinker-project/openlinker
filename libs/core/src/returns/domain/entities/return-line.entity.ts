@@ -70,6 +70,8 @@ export class ReturnLine {
     public readonly condition: ReturnItemCondition | null = null,
     /** #4624 E3: why units were parked without a disposition, and how many. */
     public readonly setAsideReason: ReturnSetAsideReason | null = null,
-    public readonly quantitySetAside: number = 0
+    public readonly quantitySetAside: number = 0,
+    /** #4624 E3: units found in the parcel beyond the source's announcement. */
+    public readonly quantityAdvisedExtra: number = 0
   ) {}
 }

@@ -60,6 +60,11 @@ export const ReturnLineEventKindValues = [
   'not_returned',
   // #4624 E3: received units parked without a disposition (repair, hold, send back).
   'set_aside',
+  // #4624 E3: more units arrived than the source announced; the line's
+  // announced count grows by this act, never silently.
+  'advise_extra',
+  // #4624 E3: an operator added a product to the return at the bench.
+  'line_added',
 ] as const;
 
 export type ReturnLineEventKind = (typeof ReturnLineEventKindValues)[number];

@@ -99,7 +99,8 @@ import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
-import type { RestockBlockedResponseDto, ReturnLineCountersDto } from '../dto/return-custody.dto';
+import type { RestockBlockedResponseDto } from '../dto/return-custody.dto';
+import { ReturnLineCountersDto } from '../dto/return-custody.dto';
 import {
   BundleRefundHintResponseDto,
   BundleReturnPreviewQueryDto,
@@ -112,6 +113,8 @@ import {
   DisposeReturnLineDto,
   DisposeReturnLineResponseDto,
   SetAsideReturnLineDto,
+  AdviseExtraReturnLineDto,
+  AddReturnLineDto,
   MarkReturnLineNotReturnedDto,
   MarkReturnLineNotReturnedResponseDto,
   ReceiveReturnLineDto,
@@ -313,6 +316,58 @@ export class ReturnWritesController {
     });
 
     return { line: this.toCountersDto(result.line), eventId: result.event.id };
+  }
+
+  @Post(':returnId/lines/:lineId/advise-extra')
+  @Roles('admin', 'operator')
+  @ApiOperation({
+    summary: 'Record more units of a line in the parcel than were announced (#4624)',
+    description:
+      'Grows the line announced count with an `advise_extra` act, so the extra units can be received ' +
+      'and then restocked, set aside to send back, or held for a decision. Moves no stock by itself.',
+  })
+  @ApiResponse({ status: 201, type: ReceiveReturnLineResponseDto })
+  @ApiResponse({ status: 404, description: 'Return line not found' })
+  @ApiResponse({ status: 409, description: '`illegal-transition`: the line is written off as never coming.' })
+  async adviseExtra(
+    @Param('returnId') returnId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: AdviseExtraReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReceiveReturnLineResponseDto> {
+    await this.assertLineBelongsToReturn(returnId, lineId);
+    const result = await this.custody.adviseExtra(lineId, {
+      quantity: dto.quantity,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+    });
+    return { line: this.toCountersDto(result.line), eventId: result.event.id };
+  }
+
+  @Post(':returnId/lines')
+  @Roles('admin', 'operator')
+  @ApiOperation({
+    summary: 'Add a product that came in the parcel to the return (#4624)',
+    description:
+      'Appends an operator line announced at `quantity`, recorded with a `line_added` act. ' +
+      'A later re-sync from the channel never overwrites it.',
+  })
+  @ApiResponse({ status: 201, type: ReturnLineCountersDto })
+  @ApiResponse({ status: 404, description: 'Return not found' })
+  async addLine(
+    @Param('returnId') returnId: string,
+    @Body() dto: AddReturnLineDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<ReturnLineCountersDto> {
+    const line = await this.custody.addLine(returnId, {
+      quantity: dto.quantity,
+      sku: dto.sku ?? null,
+      name: dto.name ?? null,
+      orderLineId: dto.orderLineId ?? null,
+      note: dto.note ?? null,
+      actorUserId: user.id,
+    });
+    return this.toCountersDto(line);
   }
 
   @Post(':returnId/lines/:lineId/set-aside')

@@ -109,4 +109,36 @@ describe('Return photos integration (#4624)', () => {
     expect(await lookup(record.id)).toEqual([`${record.id}:id`]);
     expect(await lookup('INPOST1234')).toEqual([]);
   });
+
+  it('should grow a line with extra units and keep an operator line through a source re-sync', async () => {
+    const observation = {
+      externalReturnId: 'RET-EXTRA-1',
+      externalOrderId: 'ORD-3',
+      rawStatus: 'DELIVERED',
+      createdAt: '2026-12-21T10:00:00.000Z',
+      lines: [{ quantity: 2, sku: 'MUG', name: 'Kubek' }],
+    };
+    const { record } = await returns().upsertFromObservation(connectionId, observation);
+    const lineId = record.lines[0]?.id ?? '';
+
+    await custody().adviseExtra(lineId, { quantity: 1 });
+    await custody().receiveLine(lineId, { quantity: 3, condition: 'new' });
+    await custody().setAsideLine(lineId, { quantity: 1, reason: 'send_back' });
+    const added = await custody().addLine(record.id, { quantity: 1, sku: 'SOAP', name: 'Mydło' });
+
+    // The channel re-sends the return as it knows it: two mugs, nothing else.
+    await returns().upsertFromObservation(connectionId, observation);
+    const after = await returns().getReturn(record.id);
+
+    const mug = after?.lines.find((l) => l.id === lineId);
+    // The extra mug the operator found survives: 2 announced + 1 found.
+    expect(mug).toMatchObject({
+      quantityAdvised: 3,
+      quantityReceived: 3,
+      condition: 'new',
+      setAsideReason: 'send_back',
+      quantitySetAside: 1,
+    });
+    expect(after?.lines.find((l) => l.id === added.id)).toMatchObject({ sku: 'SOAP', quantityAdvised: 1 });
+  });
 });

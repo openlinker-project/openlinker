@@ -22,9 +22,13 @@ export class AddReturnConditionAndSetAside1968462800000 implements MigrationInte
     await queryRunner.query(`ALTER TABLE "return_lines" ADD "condition" character varying(16)`);
     await queryRunner.query(`ALTER TABLE "return_lines" ADD "setAsideReason" character varying(16)`);
     await queryRunner.query(`ALTER TABLE "return_lines" ADD "quantitySetAside" integer NOT NULL DEFAULT 0`);
+    // Units found in the parcel beyond the announcement, kept apart so a source
+    // re-sync adds them back to the announced count instead of dropping them.
+    await queryRunner.query(`ALTER TABLE "return_lines" ADD "quantityAdvisedExtra" integer NOT NULL DEFAULT 0`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`ALTER TABLE "return_lines" DROP COLUMN "quantityAdvisedExtra"`);
     await queryRunner.query(`ALTER TABLE "return_lines" DROP COLUMN "quantitySetAside"`);
     await queryRunner.query(`ALTER TABLE "return_lines" DROP COLUMN "setAsideReason"`);
     await queryRunner.query(`ALTER TABLE "return_lines" DROP COLUMN "condition"`);

@@ -93,6 +93,7 @@ import type { ReturnDisposition } from '../../domain/types/return-line.types';
 import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
 import { IReturnsService } from './returns.service.interface';
 import { ReturnCustodyTransitionError } from '../../domain/exceptions/return-custody-transition.error';
+import { ReturnNotFoundError } from '../../domain/exceptions/return-not-found.error';
 import {
   RETURN_CUSTODY_LOCK_TTL_MS,
   returnCustodyLockKey,
@@ -111,6 +112,8 @@ import type {
   ReceiveLineResult,
   RestockAttestationDetail,
   RestockBlockedDetail,
+  AddReturnLineInput,
+  AdviseExtraInput,
   ReturnParcelLookupMatch,
   ReturnRestockTarget,
   SetAsideLineInput,
@@ -227,6 +230,68 @@ export class ReturnCustodyService implements IReturnCustodyService {
       }
     }
     return this.repository.findIdsAwaitingVariants([...variantIds], PARCEL_LOOKUP_LIMIT);
+  }
+
+  async adviseExtra(lineId: string, input: AdviseExtraInput): Promise<ReceiveLineResult> {
+    const at = new Date();
+    const { event } = await this.repository.runLineWrite(lineId, ({ line }) => {
+      if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+        throw new ReturnCustodyTransitionError(line.custodyState, line.custodyState, 'non-positive-quantity');
+      }
+      if (line.custodyState === 'not_returned') {
+        throw new ReturnCustodyTransitionError(line.custodyState, 'received', 'illegal-transition');
+      }
+      return {
+        event: {
+          returnId: line.returnId,
+          returnLineId: line.id,
+          kind: 'advise_extra' as const,
+          quantity: input.quantity,
+          disposition: null,
+          restockState: 'not_applicable' as const,
+          restockBlockedReason: null,
+          restockBlockedDetail: null,
+          restockedBy: null,
+          masterConnectionId: null,
+          note: input.note ?? null,
+          actorUserId: input.actorUserId ?? null,
+          occurredAt: at,
+          attestedByEventId: null,
+        },
+        outcome: null,
+        disposition: null,
+        linePatch: {
+          quantityAdvised: line.quantityAdvised + input.quantity,
+          quantityAdvisedExtra: line.quantityAdvisedExtra + input.quantity,
+        },
+        result: null,
+      };
+    });
+    return { line: await this.requireLine(lineId), event };
+  }
+
+  async addLine(returnId: string, input: AddReturnLineInput): Promise<ReturnLine> {
+    if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+      throw new ReturnCustodyTransitionError('advised', 'advised', 'non-positive-quantity');
+    }
+    const record = await this.returns.getReturn(returnId);
+    if (record === null) {
+      throw new ReturnNotFoundError(returnId);
+    }
+    return this.repository.appendOperatorLine(
+      returnId,
+      {
+        externalLineId: null,
+        resolvedOrderLineId: input.orderLineId ?? null,
+        offerId: null,
+        sku: input.sku ?? null,
+        name: input.name ?? null,
+        reason: 'other',
+        quantityAdvised: input.quantity,
+        note: input.note ?? null,
+      },
+      input.actorUserId ?? null
+    );
   }
 
   async setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult> {

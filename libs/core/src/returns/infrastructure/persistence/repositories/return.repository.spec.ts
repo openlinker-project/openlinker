@@ -414,8 +414,18 @@ describe('ReturnRepository.upsertFromSource', () => {
     }
   );
 
+  // #4624 E3: the line upsert READS `quantityReceived` as the floor of the
+  // announced count (a re-sync must not break CHK_return_lines_quantity_ordering),
+  // so for that one column the guard is "never written", not "never named".
+  it('should read quantityReceived only as a floor, never write it', async () => {
+    await repository.upsertFromSource(buildUpsertInput());
+
+    const sql = lineSql();
+    expect(sql).not.toContain('"quantityReceived" =');
+    expect(sql.slice(0, sql.indexOf('VALUES'))).not.toContain('"quantityReceived"');
+  });
+
   it.each([
-    'quantityReceived',
     'quantityRestocked',
     'quantityScrapped',
     'custodyState',

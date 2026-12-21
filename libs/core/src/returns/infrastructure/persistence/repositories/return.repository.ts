@@ -73,6 +73,8 @@ import type {
   ReturnStageCounters,
 } from '../../../domain/types/return-stage.types';
 import {
+  OPERATOR_LINE_INDEX_BASE,
+  type CreateReturnLineInput,
   REFUND_ATTEMPTABLE_MONEY_STATES,
   isReturnItemCondition,
   isReturnSetAsideReason,
@@ -534,7 +536,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "sku" = EXCLUDED."sku",
          "name" = EXCLUDED."name",
          "reason" = EXCLUDED."reason",
-         "quantityAdvised" = EXCLUDED."quantityAdvised",
+         -- #4624 E3: the source's count plus the extra units the operator
+         -- found in the parcel, and never below what was physically received -
+         -- a re-sync that lowered it would break CHK_return_lines_quantity_ordering
+         -- and stop this return syncing for good.
+         "quantityAdvised" = GREATEST(
+           EXCLUDED."quantityAdvised" + "return_lines"."quantityAdvisedExtra",
+           "return_lines"."quantityReceived"
+         ),
          "note" = EXCLUDED."note",
          "sourceReasonCode" = EXCLUDED."sourceReasonCode",
          "sourceReasonLabel" = EXCLUDED."sourceReasonLabel",
@@ -562,7 +571,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
   ): void {
     const reported = new Set(input.lines.map((line) => line.lineIndex));
     const vanished = persisted
-      .filter((line) => !reported.has(line.lineIndex))
+      // An operator-added line (#4624 E3) was never the source's to report.
+      .filter((line) => line.lineIndex < OPERATOR_LINE_INDEX_BASE && !reported.has(line.lineIndex))
       .map((line) => line.lineIndex);
 
     if (vanished.length > 0) {
@@ -653,6 +663,58 @@ export class ReturnRepository implements ReturnRepositoryPort {
       returnId: row.id,
       matchedBy: row.matchedBy as 'id' | 'return-id' | 'reference' | 'waybill' | 'sku',
     }));
+  }
+
+  async appendOperatorLine(
+    returnId: string,
+    line: Omit<CreateReturnLineInput, 'lineIndex'>,
+    actorUserId: string | null
+  ): Promise<ReturnLine> {
+    return this.dataSource.transaction(async (manager) => {
+      // The header lock serialises appends, so two cannot take one index.
+      await manager
+        .getRepository(ReturnOrmEntity)
+        .createQueryBuilder('r')
+        .setLock('pessimistic_write')
+        .where('r.id = :returnId', { returnId })
+        .getOne();
+      const top: { max: number | null } | undefined = await manager
+        .getRepository(ReturnLineOrmEntity)
+        .createQueryBuilder('l')
+        .select('MAX(l."lineIndex")', 'max')
+        .where('l."returnId" = :returnId', { returnId })
+        .getRawOne();
+      const lineIndex = Math.max(OPERATOR_LINE_INDEX_BASE, Number(top?.max ?? -1) + 1);
+      const entity = new ReturnLineOrmEntity();
+      entity.returnId = returnId;
+      entity.lineIndex = lineIndex;
+      entity.externalLineId = line.externalLineId;
+      entity.resolvedOrderLineId = line.resolvedOrderLineId;
+      entity.offerId = line.offerId;
+      entity.sku = line.sku;
+      entity.name = line.name;
+      entity.reason = line.reason;
+      entity.quantityAdvised = line.quantityAdvised;
+      entity.note = line.note;
+      const saved = await manager.save(ReturnLineOrmEntity, entity);
+      await this.appendEvent(manager, {
+        returnId,
+        returnLineId: saved.id,
+        kind: 'line_added',
+        quantity: line.quantityAdvised,
+        disposition: null,
+        restockState: 'not_applicable',
+        restockBlockedReason: null,
+        restockBlockedDetail: null,
+        restockedBy: null,
+        masterConnectionId: null,
+        note: line.note,
+        actorUserId,
+        occurredAt: new Date(),
+        attestedByEventId: null,
+      });
+      return this.toLineDomain(saved);
+    });
   }
 
   async findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]> {
@@ -1481,7 +1543,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
       entity.sourceReasonLabel ?? null,
       isReturnItemCondition(entity.condition) ? entity.condition : null,
       isReturnSetAsideReason(entity.setAsideReason) ? entity.setAsideReason : null,
-      Number(entity.quantitySetAside ?? 0)
+      Number(entity.quantitySetAside ?? 0),
+      Number(entity.quantityAdvisedExtra ?? 0)
     );
   }
 

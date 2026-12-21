@@ -30,6 +30,24 @@ export interface ReceiveLineInput {
  * #4624 E3: park received units without disposing of them - to repair, to
  * decide later, or (surplus) to send back to the buyer. Stock does not move.
  */
+/** #4624 E3: more units of a line arrived than the source announced. */
+export interface AdviseExtraInput {
+  quantity: number;
+  note?: string | null;
+  actorUserId?: string | null;
+}
+
+/** #4624 E3: a product in the parcel that was not in the return. */
+export interface AddReturnLineInput {
+  quantity: number;
+  sku?: string | null;
+  name?: string | null;
+  /** The order line it came from, when the operator picked one. */
+  orderLineId?: string | null;
+  note?: string | null;
+  actorUserId?: string | null;
+}
+
 export interface ReturnParcelLookupMatch {
   returnId: string;
   matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' | 'ean';
@@ -384,6 +402,25 @@ export interface IReturnCustodyService {
    * return once. An empty answer means nothing matched, never an error.
    */
   lookupParcel(code: string): Promise<ReturnParcelLookupMatch[]>;
+
+  /**
+   * #4624 E3: more units of a line came in the parcel than were announced.
+   * Grows the line's announced count with an `advise_extra` act; the units are
+   * then received, and restocked or set aside, like any other.
+   *
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity`, or
+   *   `illegal-transition` on a line written off as never coming.
+   */
+  adviseExtra(lineId: string, input: AdviseExtraInput): Promise<ReceiveLineResult>;
+
+  /**
+   * #4624 E3: add a product that came in the parcel to the return as an
+   * operator line, announced at `quantity`.
+   *
+   * @throws {ReturnNotFoundError}
+   * @throws {ReturnCustodyTransitionError} `non-positive-quantity`.
+   */
+  addLine(returnId: string, input: AddReturnLineInput): Promise<ReturnLine>;
 
   /**
    * Every unresolved restock block on a return — the derivation behind the

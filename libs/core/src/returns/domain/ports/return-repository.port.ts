@@ -30,7 +30,7 @@ import type {
   CreateReturnLineEventInput,
   SettleReturnLineEventInput,
 } from '../types/return-line-event.types';
-import type { ReturnMoneyState } from '../types/return-line.types';
+import type { CreateReturnLineInput, ReturnMoneyState } from '../types/return-line.types';
 import type { CreateReturnRecordInput } from '../types/return.types';
 import type { UpsertReturnRecordInput, UpsertReturnResult } from '../types/return-upsert.types';
 import type { ReturnSourceSweepFilter, ReturnSweepCandidate } from '../types/return-sweep.types';
@@ -103,6 +103,18 @@ export interface ReturnRepositoryPort {
    * arrive (received below advised, line not written off), newest first.
    */
   findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]>;
+
+  /**
+   * #4624 E3: append an operator line to an existing return - a product that
+   * came in the parcel but was not in the return. Takes an index far above any
+   * source line (`OPERATOR_LINE_INDEX_BASE`), so a later source re-sync, which
+   * upserts by index, can never overwrite it. Records a `line_added` act.
+   */
+  appendOperatorLine(
+    returnId: string,
+    line: Omit<CreateReturnLineInput, 'lineIndex'>,
+    actorUserId: string | null
+  ): Promise<ReturnLine>;
 
   /**
    * The idempotent update-or-create ingestion writes through (#2328).
@@ -784,6 +796,9 @@ export interface ReturnLineWriteDecision<T> {
     condition?: ReturnLine['condition'];
     setAsideReason?: ReturnLine['setAsideReason'];
     quantitySetAside?: number;
+    /** #4624 E3: an `advise_extra` act grows the announced count and the extra kept apart. */
+    quantityAdvised?: number;
+    quantityAdvisedExtra?: number;
   };
   result: T;
 }
