@@ -76,4 +76,23 @@ describe('ReturnMoneyPanel refund ceiling (B-4)', () => {
     await waitFor(() => expect(confirmRefund).toHaveBeenCalledTimes(2));
     expect(confirmRefund.mock.calls[1][1]).toMatchObject({ acknowledgeAboveCeiling: true });
   });
+
+  it('should say the channel refused, in its words, instead of reporting a failed record', async () => {
+    const confirmRefund = vi.fn().mockResolvedValue({
+      moneyState: 'denied',
+      claimedLineIds: ['a'],
+      moneyMoved: false,
+      refundRecordWritten: false,
+      refundRecordId: null,
+      providerMessage: 'Amount too high',
+    });
+    renderPanel(confirmRefund);
+
+    await submit();
+
+    expect(
+      (await screen.findAllByText(/The channel refused the refund: Amount too high/)).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(RETURN_MONEY_COPY.recordNotWritten)).not.toBeInTheDocument();
+  });
 });

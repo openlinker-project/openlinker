@@ -122,7 +122,7 @@ export function PlanView(): ReactElement {
         <h2 id="mk-done" className="mk-plan__h">Po wdrożeniu, stan na {EVIDENCE.generatedAt.slice(8, 10)}.{EVIDENCE.generatedAt.slice(5, 7)}</h2>
         <p className="mk-muted">Każdy wiersz to test Playwright na prawdziwym stosie z kodem z gałęzi 4624-rma-returns-e2e. Zrzut i id testu przy każdym.</p>
         <ul className="mk-plan__sum">
-          {['E0', 'E1', 'E3'].map((ph) => <li key={ph}><span className="mk-st" data-s="ok">{ph}</span><b>{CELLS.filter((c) => c.phase === ph).length}</b></li>)}
+          {[...new Set(CELLS.map((c) => c.phase))].sort().map((ph) => <li key={ph}><span className="mk-st" data-s="ok">{ph}</span><b>{CELLS.filter((c) => c.phase === ph).length}</b></li>)}
           <li><span className="mk-st" data-s="ok">Pixel-perfect</span><b>{EVIDENCE.variants.filter((v) => v.ratio <= 0.01).length} z {EVIDENCE.variants.length}</b></li>
         </ul>
         <div className="mk-shots">

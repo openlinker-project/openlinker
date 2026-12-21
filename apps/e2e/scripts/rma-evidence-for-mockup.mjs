@@ -24,7 +24,7 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
-  'E2-refund-from-ol': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).'],
+  'E2-refund-from-ol|woocommerce': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).'],
   'E0-1|shopify': ['E0', 'Odmowa z OL', 'Odmowa doszła do Shopify i zdjęła zwrot z „Do przyjęcia”, z datą odmowy.'],
   'E0-2|shoper': ['E0', 'Korekta in-doubt', 'Korekta w inFakt dociągnięta od dostawcy, druga propozycja liczy od korekty, bez duplikatu.'],
   'E0-3|woocommerce': ['E0', 'Pełny zwrot w WooCommerce', 'Zamówienie zostaje zrealizowane, nie anulowane, bez drugiego przywrócenia stanu.'],

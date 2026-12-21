@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T21:33:05.861Z",
+  "generatedAt": "2026-12-21T22:07:12.399Z",
   "cells": [
     {
       "rows": [
@@ -243,6 +243,20 @@
       "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
       "at": "2026-12-21T21:21:15.014Z",
       "shot": "shots/evidence/E3-bench-prestashop.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zwrot pieniędzy z OL",
+      "text": "Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 33 (bank transfer), refund 79.99 confirmed in OpenLinker: one refund in the shop, a second confirm answers 409",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
+      "at": "2026-12-21T22:06:42.565Z",
+      "shot": "shots/evidence/E2-refund-from-ol-woocommerce.png"
     }
   ],
   "parity": [

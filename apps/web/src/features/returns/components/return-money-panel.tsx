@@ -68,7 +68,10 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
         <KeyValueList
           items={detail.refunds.map((refund) => ({
             id: refund.id,
-            label: interpolate(returnsCopy.timeline.refundAmount, { amount: refund.amount, currency: refund.currency }),
+            label: interpolate(returnsCopy.timeline.refundAmount, {
+              amount: refund.amount,
+              currency: refund.currency,
+            }),
             value: (
               <span>
                 {/* The honesty device, rendered. */}
@@ -91,7 +94,10 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
       {isOrphan ? <Alert tone="warning">{moneyCopy.orphanBlocked}</Alert> : null}
 
       {writeAccess.visible && !isOrphan ? (
-        <ReadOnlyLock active={writeAccess.demoReadOnly} message={returnsCopy.custody.receive.readOnly}>
+        <ReadOnlyLock
+          active={writeAccess.demoReadOnly}
+          message={returnsCopy.custody.receive.readOnly}
+        >
           {open ? (
             <RefundConfirmationForm
               currency={detail.orderCurrency}
@@ -125,19 +131,32 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
                       setAcknowledged(false);
                       // Two different facts, reported as two.
                       showToast(
-                        !result.refundRecordWritten
-                          ? { tone: 'warning', description: moneyCopy.recordNotWritten }
-                          : result.providerMessage !== null
-                            ? {
-                                tone: 'warning',
-                                description: interpolate(moneyCopy.successWithMessage, {
-                                  message: result.providerMessage,
-                                }),
-                              }
-                            : {
-                                tone: 'success',
-                                description: result.moneyMoved ? moneyCopy.successSent : moneyCopy.success,
-                              }
+                        // A refusal and an unknown outcome write no record by design;
+                        // they are not the "record failed" case below (#4624 E2).
+                        result.moneyState === 'denied'
+                          ? {
+                              tone: 'error',
+                              description: interpolate(moneyCopy.refusedByChannel, {
+                                message: result.providerMessage ?? moneyCopy.noReason,
+                              }),
+                            }
+                          : result.moneyState === 'in_doubt'
+                            ? { tone: 'warning', description: moneyCopy.inDoubt }
+                            : !result.refundRecordWritten
+                              ? { tone: 'warning', description: moneyCopy.recordNotWritten }
+                              : result.providerMessage
+                                ? {
+                                    tone: 'warning',
+                                    description: interpolate(moneyCopy.successWithMessage, {
+                                      message: result.providerMessage,
+                                    }),
+                                  }
+                                : {
+                                    tone: 'success',
+                                    description: result.moneyMoved
+                                      ? moneyCopy.successSent
+                                      : moneyCopy.success,
+                                  }
                       );
                     },
                     onError: (mutationError) => {
