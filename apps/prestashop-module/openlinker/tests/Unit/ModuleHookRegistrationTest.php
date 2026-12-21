@@ -76,4 +76,19 @@ class ModuleHookRegistrationTest extends TestCase
         // internal id through the existing identifier mapping.
         self::assertStringContainsString("'externalId' => (string)\$productId", $body);
     }
+
+    public function testReturnHooksAreRegisteredAndReportReturnEvents(): void
+    {
+        foreach ($this->hookLists() as $list) {
+            self::assertContains('actionObjectOrderReturnAddAfter', $list);
+            self::assertContains('actionObjectOrderReturnUpdateAfter', $list);
+        }
+
+        $start = strpos(self::$source, 'private function enqueueReturnEvent(');
+        self::assertNotFalse($start);
+        $body = substr(self::$source, $start, 2500);
+        self::assertStringContainsString("'objectType' => 'return'", $body);
+        self::assertStringContainsString("'externalId' => (string) \$returnId", $body);
+        self::assertStringContainsString("Configuration::get('ENABLE_ORDER_EVENTS')", $body);
+    }
 }

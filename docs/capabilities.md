@@ -189,7 +189,7 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderFeedDateBootstrap` | Report the feed cursor at the start of a date, so a connection the operator created "from {date}" imports only orders since then (#4228). Guard-only, like `OrderFeedBootstrap`; the manifest instead declares `orderSyncStartModes` so create-time validation needs no adapter instance. Must throw rather than return a cursor that silently means all or now. PrestaShop (refuses on a shop that cannot filter by `date_upd`), Amazon, WooCommerce, Shopify, Shoper and Subiekt implement it; Allegro and Erli do not (an event journal and an unread inbox have no date position). | `cursorForDate` | `isOrderFeedDateBootstrap` |
 | `OrderWindowReader` | Read one page of a date window (`from`/`to`, `oldest-first` or `newest-first`) with its own opaque cursor and without touching the live feed cursor. Backs "import history newest-first" and the manual date-range import (`marketplace.orders.import`). Guard-only; the manifest declares `orderWindowImport: true`. Must throw rather than return an unfiltered page; items carry the same `eventKey` as the feed. Allegro, Amazon, PrestaShop, Shopify and Shoper implement it; WooCommerce, Erli and Subiekt do not. | `listOrdersInWindow` | `isOrderWindowReader` |
 
-**Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli and Shopify.
+**Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
 `ReturnDecliner` - Allegro and Shopify. `ReturnAuthorizer` - Shopify. `RefundSourceReader`,
 `OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.

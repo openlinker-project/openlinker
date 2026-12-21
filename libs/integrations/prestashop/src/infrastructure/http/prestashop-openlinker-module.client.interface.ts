@@ -113,6 +113,32 @@ export interface ImportOrderResult {
 /**
  * Client contract for HMAC-signed writes to the OpenLinker PS module.
  */
+/** One merchandise-return line as the module's `returns` endpoint reports it (#4624). */
+export interface PrestashopModuleReturnLine {
+  readonly idOrderDetail: number;
+  readonly productId: number;
+  readonly productAttributeId: number;
+  readonly reference: string;
+  readonly name: string;
+  readonly quantity: number;
+  readonly unitPriceTaxIncl: number;
+}
+
+/** One merchandise return (`ps_order_return`) with its lines (#4624). */
+export interface PrestashopModuleReturn {
+  readonly id: number;
+  readonly idOrder: number;
+  /** `ps_order_return.state`: 1 waiting for confirmation ... 5 completed. */
+  readonly state: number;
+  readonly question: string;
+  readonly dateAdd: string;
+  readonly dateUpd: string;
+  readonly lines: readonly PrestashopModuleReturnLine[];
+}
+
+/** One return by id, or the returns after an id, ascending. */
+export type PrestashopModuleReturnsQuery = { readonly id: number } | { readonly sinceId: number; readonly limit: number };
+
 export interface IPrestashopOpenLinkerModuleClient {
   /**
    * Write a per-cart shipping cost into the OL module's sidecar table via
@@ -152,4 +178,11 @@ export interface IPrestashopOpenLinkerModuleClient {
    * advertising - a downgrade - flips it back on its next response.
    */
   supportsLinePrices(): boolean;
+
+  /**
+   * Read merchandise returns with their lines (#4624, module 1.12.0). Throws
+   * `PrestashopOlModuleException` when the module refuses, is older than
+   * 1.12.0 (no such controller), or answers something that is not the envelope.
+   */
+  readReturns(query: PrestashopModuleReturnsQuery): Promise<PrestashopModuleReturn[]>;
 }

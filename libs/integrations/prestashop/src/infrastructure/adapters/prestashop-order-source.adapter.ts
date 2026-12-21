@@ -41,7 +41,14 @@ import type {
   OrderWindowInput,
   OrderWindowPage,
   PaymentMethod,
+  ReturnSourceReader,
 } from '@openlinker/core/orders';
+import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
+import type { IPrestashopOpenLinkerModuleClient } from '../http/prestashop-openlinker-module.client.interface';
+import {
+  mapPrestashopReturn,
+  PRESTASHOP_TERMINAL_RETURN_STATUSES,
+} from '../mappers/prestashop-return.mapper';
 import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
@@ -115,7 +122,8 @@ export class PrestashopOrderSourceAdapter
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
     OrderWindowReader,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    ReturnSourceReader
 {
   private readonly logger = new Logger(PrestashopOrderSourceAdapter.name);
 
@@ -144,7 +152,12 @@ export class PrestashopOrderSourceAdapter
      * keeps working; the factory supplies its own process-singleton instance
      * so the answer actually survives across the adapters it builds.
      */
-    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache()
+    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache(),
+    /**
+     * Reads merchandise returns through the OpenLinker module (#4624). Absent
+     * when the host cannot sign module requests; returns then read as none.
+     */
+    private readonly moduleClient: IPrestashopOpenLinkerModuleClient | null = null
   ) {
     this.orderStates = new PrestashopOrderStateCatalog(httpClient, connection.id);
   }
@@ -736,6 +749,46 @@ export class PrestashopOrderSourceAdapter
       return 'cancelled';
     }
     return createdAt === occurredAt ? 'created' : 'updated';
+  }
+
+  /** Return states after which PrestaShop does nothing more (#4624). */
+  readonly terminalRawStatuses: readonly string[] = PRESTASHOP_TERMINAL_RETURN_STATUSES;
+
+  /**
+   * Merchandise returns in id order (#4624). The cursor is the last return id
+   * read. A shop whose module predates 1.12.0 has no `returns` endpoint, so the
+   * read fails and the poll retries; updating the module fixes it.
+   */
+  async listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
+    if (this.moduleClient === null) {
+      return { items: [], nextCursor: input.fromCursor };
+    }
+    const sinceId = Number(input.fromCursor ?? '0');
+    const returns = await this.moduleClient.readReturns({
+      sinceId: Number.isFinite(sinceId) ? sinceId : 0,
+      limit: input.limit,
+    });
+    const last = returns[returns.length - 1];
+    return {
+      items: returns.map((ret) => ({
+        externalReturnId: String(ret.id),
+        externalOrderId: ret.idOrder > 0 ? String(ret.idOrder) : null,
+        occurredAt: mapPrestashopReturn(ret).createdAt,
+        eventKey: String(ret.id),
+      })),
+      nextCursor: last === undefined ? input.fromCursor : String(last.id),
+    };
+  }
+
+  async getReturn(input: { externalReturnId: string }): Promise<IncomingReturn> {
+    if (this.moduleClient === null) {
+      throw new Error(`PrestaShop connection ${this.connection.id} cannot read returns: module client unavailable`);
+    }
+    const [ret] = await this.moduleClient.readReturns({ id: Number(input.externalReturnId) });
+    if (ret === undefined) {
+      throw Object.assign(new Error(`PrestaShop return ${input.externalReturnId} not found`), { statusCode: 404 });
+    }
+    return mapPrestashopReturn(ret);
   }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {

@@ -74,6 +74,8 @@ export const prestashopAdapterManifest: AdapterMetadata = {
     'OrderProcessorManager',
     'ProductPublisher',
     'CategoryProvisioner',
+    // Advertised-without-dispatch (#4624): merchandise returns via module 1.12.0.
+    'ReturnSourceReader',
   ],
   // The shop filters orders by date, so a start date is honourable (OrderFeedDateBootstrap, #4228).
   orderSyncStartModes: ['now', 'from', 'all'],

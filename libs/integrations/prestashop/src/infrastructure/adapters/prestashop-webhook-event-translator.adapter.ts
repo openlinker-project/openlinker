@@ -50,6 +50,15 @@ export class PrestashopWebhookEventTranslatorAdapter implements WebhookEventTran
           occurredAt: event.occurredAt,
           payload: event.payload,
         };
+      case 'return':
+        // Module 1.12.0 (#4624): a merchandise return was created or changed.
+        return {
+          domain: 'return',
+          externalId: event.externalId,
+          eventType: event.eventType,
+          occurredAt: event.occurredAt,
+          payload: event.payload,
+        };
       case 'product':
         return {
           domain: 'product',

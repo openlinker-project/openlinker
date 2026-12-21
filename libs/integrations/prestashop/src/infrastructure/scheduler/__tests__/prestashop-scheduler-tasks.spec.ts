@@ -47,6 +47,8 @@ describe('buildPrestashopSchedulerTasks', () => {
       expect(tasks.map((t) => t.taskId)).toEqual([
         'prestashop-orders-poll',
         'prestashop-fulfillment-status-sync',
+        'prestashop-returns-poll',
+        'prestashop-returns-status-sync',
       ]);
     });
 
@@ -54,14 +56,34 @@ describe('buildPrestashopSchedulerTasks', () => {
       const tasks = buildPrestashopSchedulerTasks(
         makeConfig({ OL_PRESTASHOP_POLL_SCHEDULER_ENABLED: 'false' })
       );
-      expect(tasks.map((t) => t.taskId)).toEqual(['prestashop-fulfillment-status-sync']);
+      expect(tasks.map((t) => t.taskId)).toEqual([
+        'prestashop-fulfillment-status-sync',
+        'prestashop-returns-poll',
+        'prestashop-returns-status-sync',
+      ]);
     });
 
     it('should keep orders-poll when only the fulfillment task is disabled', () => {
       const tasks = buildPrestashopSchedulerTasks(
         makeConfig({ OL_PRESTASHOP_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false' })
       );
-      expect(tasks.map((t) => t.taskId)).toEqual(['prestashop-orders-poll']);
+      expect(tasks.map((t) => t.taskId)).toEqual([
+        'prestashop-orders-poll',
+        'prestashop-returns-poll',
+        'prestashop-returns-status-sync',
+      ]);
+    });
+  });
+
+  describe('returns tasks (#4624)', () => {
+    it('should register the returns poll and status sync behind their own switches, off by default', () => {
+      const tasks = buildPrestashopSchedulerTasks(makeConfig()).filter((t) =>
+        t.taskId.startsWith('prestashop-returns')
+      );
+      expect(tasks.map((t) => [t.jobType, t.enabledEnvVar, t.enabledDefault])).toEqual([
+        ['marketplace.returns.poll', 'OL_PRESTASHOP_RETURNS_POLL_SCHEDULER_ENABLED', false],
+        ['marketplace.returns.statusSync', 'OL_PRESTASHOP_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED', false],
+      ]);
     });
   });
 
