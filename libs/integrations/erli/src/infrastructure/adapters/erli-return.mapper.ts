@@ -80,6 +80,9 @@ function toLine(
 }
 
 function withoutBankAccount(ret: ErliOrderReturn): Omit<ErliOrderReturn, 'bankAccount'> {
-  const { bankAccount: _dropped, ...rest } = ret;
-  return rest;
+  return {
+    ...(ret.reason === undefined ? {} : { reason: ret.reason }),
+    ...(ret.created === undefined ? {} : { created: ret.created }),
+    ...(ret.items === undefined ? {} : { items: ret.items }),
+  };
 }
