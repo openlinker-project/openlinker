@@ -48,7 +48,7 @@ export const RMA_STATES: readonly RmaState[] = [
     id: 'receive-over',
     label: 'Przyjęcie: więcej niż zgłoszono',
     phase: 'E3',
-    open: async (page) => {
+    open: async (page): Promise<void> => {
       await openReceive(page, RECEIVE_STUB_IDS.mug);
       await page.getByRole('button', { name: 'Więcej' }).click();
     },

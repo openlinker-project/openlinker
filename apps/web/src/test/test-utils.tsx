@@ -1433,7 +1433,7 @@ export function createMockApiClient(
       view: vi.fn(),
       lookup: vi.fn().mockResolvedValue([]),
       receive: vi.fn().mockResolvedValue(undefined),
-      dispose: vi.fn().mockResolvedValue(undefined),
+      dispose: vi.fn().mockResolvedValue(null),
       setAside: vi.fn().mockResolvedValue(undefined),
       adviseExtra: vi.fn().mockResolvedValue(undefined),
       addLine: vi.fn().mockResolvedValue('line-new'),

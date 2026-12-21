@@ -19,7 +19,12 @@ import { useApiClient } from '../../../../app/api/api-client-provider';
 import { interpolate, useMessages } from '../../../../shared/i18n';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
-import type { ReturnReceiveApi, ReturnReceiveView } from '../../api/return-receive.api';
+import type {
+  ReturnReceiveApi,
+  ReturnReceiveView,
+  ReturnRestockRefusal,
+} from '../../api/return-receive.api';
+import { useNavigate } from 'react-router-dom';
 import {
   planReceiveWrites,
   type ReceiveUnitDecision,
@@ -53,6 +58,8 @@ export function ReturnReceiveScreen(): ReactElement {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const reasons = useMessages('returns').restockBlocked.reasons as Record<string, string>;
   const returnId = params.get('return');
 
   const queue = useQuery({ queryKey: keys.queue, queryFn: () => api.queue() });
@@ -77,7 +84,33 @@ export function ReturnReceiveScreen(): ReactElement {
       clearTimeout(p.timer);
       if (pending.current === p) pending.current = null;
       try {
-        await runWrites(api, p.view.returnId, planReceiveWrites(p.decisions), p.notes);
+        const refusals = await runWrites(
+          api,
+          p.view.returnId,
+          planReceiveWrites(p.decisions),
+          p.notes
+        );
+        if (refusals.length > 0) {
+          // A refused restock is not an error of the close: the units are recorded,
+          // the stock did not move, and the operator settles it on the return page.
+          showToast({
+            tone: 'warning',
+            description: interpolate(copy.closed.blocked, {
+              id: p.view.displayNumber,
+              count: refusals.reduce((n, r) => n + r.quantity, 0),
+              cause:
+                refusals[0]?.detail ??
+                reasons[refusals[0]?.reason ?? ''] ??
+                refusals[0]?.reason ??
+                '',
+            }),
+            action: {
+              label: copy.closed.openReturn,
+              onClick: () => navigate(`/returns/${p.view.returnId}`),
+            },
+            testId: 'receive-restock-blocked',
+          });
+        }
       } catch (error) {
         showToast({
           tone: 'error',
@@ -90,7 +123,16 @@ export function ReturnReceiveScreen(): ReactElement {
         void queryClient.invalidateQueries({ queryKey: ['returns'] });
       }
     },
-    [api, copy.closed.error, queryClient, showToast]
+    [
+      api,
+      copy.closed.blocked,
+      copy.closed.error,
+      copy.closed.openReturn,
+      navigate,
+      queryClient,
+      reasons,
+      showToast,
+    ]
   );
 
   const flush = useCallback((): void => {
@@ -246,8 +288,9 @@ async function runWrites(
   returnId: string,
   writes: ReceiveWrite[],
   notes: Record<string, string>
-): Promise<void> {
+): Promise<ReturnRestockRefusal[]> {
   const noted = new Set<string>();
+  const refusals: ReturnRestockRefusal[] = [];
   for (const w of writes) {
     switch (w.kind) {
       case 'advise-extra':
@@ -263,12 +306,19 @@ async function runWrites(
         });
         break;
       }
-      case 'dispose':
-        await api.dispose(returnId, w.lineId, { quantity: w.quantity, disposition: w.disposition });
+      case 'dispose': {
+        const refused = await api.dispose(returnId, w.lineId, {
+          quantity: w.quantity,
+          disposition: w.disposition,
+          ...(w.returnedVariantIds ? { returnedVariantIds: w.returnedVariantIds } : {}),
+        });
+        if (refused) refusals.push(refused);
         break;
+      }
       case 'set-aside':
         await api.setAside(returnId, w.lineId, { quantity: w.quantity, reason: w.reason });
         break;
     }
   }
+  return refusals;
 }

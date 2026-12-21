@@ -16,7 +16,9 @@
     "factStock": "+{count} szt. na stanie",
     "next": "Następna z listy:",
     "title": "Paczka #{id} zamknięta",
-    "undo": "Cofnij"
+    "undo": "Cofnij",
+    "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
+    "openReturn": "Otwórz zwrot"
   },
   "conditions": {
     "damaged": "Uszkodzony",

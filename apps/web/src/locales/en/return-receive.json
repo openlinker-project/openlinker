@@ -16,7 +16,9 @@
     "factStock": "+{count} pcs in stock",
     "next": "Next on the list:",
     "title": "Parcel #{id} closed",
-    "undo": "Undo"
+    "undo": "Undo",
+    "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
+    "openReturn": "Open return"
   },
   "conditions": {
     "damaged": "Damaged",

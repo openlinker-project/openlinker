@@ -58,6 +58,18 @@ const viewSchema = z.object({
 });
 
 const matchSchema = z.object({ returnId: z.string(), matchedBy: z.string() });
+const disposeSchema = z.object({
+  restockBlocked: z
+    .object({ quantity: z.number(), reason: z.string(), detail: z.string().nullish() })
+    .nullish(),
+});
+
+/** A restock the inventory master did not take: the units are disposed, the stock did not move. */
+export interface ReturnRestockRefusal {
+  quantity: number;
+  reason: string;
+  detail: string | null;
+}
 const photoSchema = z.object({ id: z.string() });
 
 export type ReturnReceiveLine = z.infer<typeof lineSchema>;
@@ -77,7 +89,7 @@ export interface ReturnReceiveApi {
     returnId: string,
     lineId: string,
     input: { quantity: number; disposition: 'restock' | 'scrap'; returnedVariantIds?: string[] }
-  ) => Promise<void>;
+  ) => Promise<ReturnRestockRefusal | null>;
   setAside: (
     returnId: string,
     lineId: string,
@@ -116,8 +128,12 @@ export function createReturnReceiveApi(request: ApiRequest): ReturnReceiveApi {
     async receive(returnId, lineId, input): Promise<void> {
       await request<unknown>(linePath(returnId, lineId, 'receive'), post(input));
     },
-    async dispose(returnId, lineId, input): Promise<void> {
-      await request<unknown>(linePath(returnId, lineId, 'dispose'), post(input));
+    async dispose(returnId, lineId, input): Promise<ReturnRestockRefusal | null> {
+      const raw = await request<unknown>(linePath(returnId, lineId, 'dispose'), post(input));
+      const blocked = disposeSchema.parse(raw ?? {}).restockBlocked;
+      return blocked
+        ? { quantity: blocked.quantity, reason: blocked.reason, detail: blocked.detail ?? null }
+        : null;
     },
     async setAside(returnId, lineId, input): Promise<void> {
       await request<unknown>(linePath(returnId, lineId, 'set-aside'), post(input));
