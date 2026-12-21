@@ -416,6 +416,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
           ...(input.returnedVariantIds === undefined
             ? {}
             : { returnedVariantIds: input.returnedVariantIds }),
+          ...(input.retryBlocked === true ? { retryBlocked: true } : {}),
         }),
       });
       return parseDisposeReturnLineResult(raw);
