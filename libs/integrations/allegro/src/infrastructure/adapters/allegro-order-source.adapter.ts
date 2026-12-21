@@ -28,6 +28,9 @@ import type {
   MappingOption,
   ReturnSourceReader,
   RefundSourceReader,
+  RefundExecutor,
+  ExecuteRefundCommand,
+  RefundExecutionResult,
   SourceRefundObservation,
   ReturnDecliner,
   OrderBillingDocumentUploader,
@@ -65,6 +68,7 @@ import { unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { getAllegroSalesCenterOrderUrl } from '../http/allegro-hosts';
 import { Logger } from '@openlinker/shared/logging';
+import { executeAllegroRefund } from './allegro-refund-executor';
 import type { IAllegroHttpClient } from '../http/allegro-http-client.interface';
 import type {
   AllegroCheckoutForm,
@@ -168,6 +172,7 @@ export class AllegroOrderSourceAdapter
     OrderFulfillmentReadback,
     ReturnSourceReader,
     RefundSourceReader,
+    RefundExecutor,
     ReturnDecliner,
     OrderBillingDocumentUploader,
     OrderBillingDocumentLinker,
@@ -1088,6 +1093,14 @@ export class AllegroOrderSourceAdapter
    * is returned - a pending or failed refund moved no money. `totalValue` is the
    * whole refund (lines plus delivery), which is what the record needs.
    */
+  /**
+   * #4624 E2: refund the buyer from OpenLinker - `POST /payments/refunds` by
+   * returned line and delivery. See `allegro-refund-executor.ts`.
+   */
+  executeRefund(command: ExecuteRefundCommand): Promise<RefundExecutionResult> {
+    return executeAllegroRefund(this.httpClient, command);
+  }
+
   async listRefunds(input: { externalOrderId: string }): Promise<SourceRefundObservation[]> {
     const wires: AllegroPaymentRefundWire[] = [];
     for (let page = 0; page < ALLEGRO_REFUND_MAX_PAGES; page += 1) {

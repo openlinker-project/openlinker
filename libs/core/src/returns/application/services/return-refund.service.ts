@@ -321,6 +321,13 @@ export class ReturnRefundService implements IReturnRefundService {
       reason: input.reason,
       note: input.note ?? null,
       idempotencyKey: `refund:${record.id}:${[...claimedLineIds].sort().join(',')}`,
+      lines: record.lines
+        .filter((line) => claimedLineIds.includes(line.id))
+        .map((line) => ({
+          sourceOrderLineId: line.resolvedOrderLineId,
+          // What came back when it was received, else what the buyer announced.
+          quantity: line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised,
+        })),
     };
 
     try {

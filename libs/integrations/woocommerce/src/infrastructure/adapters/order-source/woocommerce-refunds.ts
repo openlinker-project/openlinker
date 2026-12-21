@@ -44,10 +44,15 @@ export async function listWooCommerceRefunds(
   http: IWooCommerceHttpClient,
   externalOrderId: string
 ): Promise<SourceRefundObservation[]> {
-  const order = await http.get<{ currency?: string }>(`orders/${encodeURIComponent(externalOrderId)}`);
-  const refunds = await http.get<WooRefundWire[]>(`orders/${encodeURIComponent(externalOrderId)}/refunds`, {
-    per_page: 100,
-  });
+  const order = await http.get<{ currency?: string }>(
+    `orders/${encodeURIComponent(externalOrderId)}`
+  );
+  const refunds = await http.get<WooRefundWire[]>(
+    `orders/${encodeURIComponent(externalOrderId)}/refunds`,
+    {
+      per_page: 100,
+    }
+  );
   return refunds
     .filter((r) => r.amount !== undefined && Number(r.amount) > 0)
     .map((r) => ({
@@ -67,7 +72,8 @@ export async function executeWooCommerceRefund(
       outcome: 'denied',
       providerRefundId: null,
       refundedAt: null,
-      providerMessage: 'The return names no WooCommerce order, so there is nothing to refund against.',
+      providerMessage:
+        'The return names no WooCommerce order, so there is nothing to refund against.',
     };
   }
   const path = `orders/${encodeURIComponent(command.externalOrderId)}/refunds`;
@@ -78,7 +84,9 @@ export async function executeWooCommerceRefund(
   );
   if (existing) return toResult(existing);
 
-  const reason = [command.note, marker].filter((p): p is string => !!p && p.trim() !== '').join(' ');
+  const reason = [command.note, marker]
+    .filter((p): p is string => !!p && p.trim() !== '')
+    .join(' ');
   try {
     const created = await http.post<WooRefundWire>(path, {
       amount: command.amount,
@@ -89,8 +97,17 @@ export async function executeWooCommerceRefund(
   } catch (error) {
     // A 4xx is WooCommerce saying no (a gateway that cannot refund, an amount over
     // what is left): nothing was created. Anything else stays in doubt and throws.
-    if (error instanceof WooCommerceHttpResponseException && error.statusCode >= 400 && error.statusCode < 500) {
-      return { outcome: 'denied', providerRefundId: null, refundedAt: null, providerMessage: error.message };
+    if (
+      error instanceof WooCommerceHttpResponseException &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+    ) {
+      return {
+        outcome: 'denied',
+        providerRefundId: null,
+        refundedAt: null,
+        providerMessage: error.message,
+      };
     }
     throw error;
   }
@@ -100,11 +117,17 @@ function toResult(refund: WooRefundWire): RefundExecutionResult {
   const refundedAt = gmt(refund.date_created_gmt);
   // `refunded_payment` is WooCommerce saying the gateway moved the money.
   return refund.refunded_payment === true && refundedAt !== null
-    ? { outcome: 'refunded', providerRefundId: String(refund.id), refundedAt, providerMessage: null }
+    ? {
+        outcome: 'refunded',
+        providerRefundId: String(refund.id),
+        refundedAt,
+        providerMessage: null,
+      }
     : {
         outcome: 'accepted',
         providerRefundId: String(refund.id),
         refundedAt: null,
-        providerMessage: 'WooCommerce recorded the refund; the payment gateway has not confirmed it moved the money.',
+        providerMessage:
+          'WooCommerce recorded the refund; the payment gateway has not confirmed it moved the money.',
       };
 }
