@@ -125,6 +125,7 @@ export { OrderTotalsPanel } from './components/order-totals-panel';
 export { RefundConfirmationForm } from './components/refund-confirmation-form';
 export type { RefundConfirmationSubmission } from './components/refund-confirmation-form';
 export { useRefundSendTarget, type RefundSendTarget } from './lib/refund-send-target';
+export { useOrderDocumentEmailsQuery } from './hooks/use-order-document-emails-query';
 export { REFUND_REASON_VALUES, describeRefundReason, isRefundReason } from './lib/refund-reason';
 export type { RefundReason } from './lib/refund-reason';
 

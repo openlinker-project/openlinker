@@ -457,6 +457,118 @@
     "unreadableMessage": "The response did not match what this version of OpenLinker expects, so nothing is shown here. This is not evidence there is nothing.",
     "unreadableTitle": "Could not be read"
   },
+  "page2": {
+    "awaiting": {
+      "body": "Receive the parcel when it arrives.",
+      "receive": "Receive the parcel",
+      "title": "Waiting for the parcel"
+    },
+    "back": "Returns and complaints",
+    "buyerUnknown": "Unknown buyer",
+    "cancelled": {
+      "back": "Back to the list",
+      "body": "{date}. No money was refunded, stock is unchanged.",
+      "title": "{channel} cancelled the return"
+    },
+    "channelRefunded": {
+      "left": "Left: receive the parcel when it arrives and issue the invoice correction.",
+      "review": "Review the invoice correction",
+      "title": "{channel} refunded the money"
+    },
+    "channelUnknown": "the channel",
+    "declined": {
+      "body": "{date}.",
+      "title": "Return refused"
+    },
+    "details": {
+      "description": "Lines, money, correction and history of this return.",
+      "title": "Details and history"
+    },
+    "done": {
+      "commission": "Commission refund claim filed {date}.",
+      "correction": "Correction {number} sent by e-mail {date}.",
+      "correctionIssued": "Correction {number} issued {date}.",
+      "refunded": "Refunded {amount}, {date}.",
+      "title": "Return closed"
+    },
+    "lineState": {
+      "inTransit": "The parcel has not arrived yet",
+      "mixed": "{restocked} in stock, {scrapped} written off",
+      "notReturned": "Not returned",
+      "received": "Waiting for a stock decision",
+      "restocked": "Back in stock",
+      "scrapped": "Written off"
+    },
+    "order": {
+      "items": "Products",
+      "title": "Order",
+      "value": "Value",
+      "waybill": "Return shipment"
+    },
+    "reason": {
+      "quote": "“{text}”",
+      "title": "Reason"
+    },
+    "request": {
+      "accept": "Approve",
+      "body": "The parcel has not been sent yet.",
+      "reject": "Reject",
+      "reported": "Reported {date}",
+      "title": "Approve or reject the request"
+    },
+    "settle": {
+      "commission": "{channel} commission refund claim",
+      "company": "Invoice to a company: {name}, tax ID {nip}. A company has no right to return without a reason.",
+      "correctionFailed": "Money refunded, but the correction could not be issued: {message}",
+      "correctionIssued": "Invoice correction issued.",
+      "correctionSent": "Invoice correction issued and sent by e-mail.",
+      "done": "Refund recorded.",
+      "modeLabel": "How to settle",
+      "money": "Refund",
+      "noPrice": "No price",
+      "other": "Other resolution",
+      "refundChannel": "Refund on {channel}",
+      "refundRecord": "Record the refund",
+      "refuse": "Refuse",
+      "sending": "Refunding…",
+      "shipping": "Delivery cost",
+      "swap": "Exchange",
+      "title": "Settle the return",
+      "total": "To refund",
+      "voucher": "Voucher",
+      "voucherOff": "Voucher: not available on {channel}"
+    },
+    "steps": {
+      "acceptance": "Approval",
+      "afterAcceptance": "After approval",
+      "afterParcel": "After the parcel is received",
+      "cancelled": "Cancelled by {channel}",
+      "commission": "Commission refund",
+      "commissionDone": "Claim {date}",
+      "commissionNext": "Together with the refund",
+      "correction": "Invoice correction",
+      "correctionDone": "{date}",
+      "correctionNext": "After the refund",
+      "correctionSent": "{date}, sent by e-mail",
+      "declined": "Refund refused",
+      "details": "Details and history",
+      "money": "Refund",
+      "moneyDone": "{date}, {amount}",
+      "now": "Now",
+      "opened": "Reported",
+      "openedChannel": "{date}, from {channel}",
+      "openedOperator": "{date}, created in OpenLinker",
+      "parcel": "Parcel received",
+      "parcelPending": "Waiting for delivery",
+      "parcelWaiting": "Parcel",
+      "title": "Progress"
+    },
+    "subFrom": "from {channel}",
+    "subNoOrder": "no order",
+    "subOrder": "order",
+    "title": "Return #{number}",
+    "titleRequest": "Return request #{number}"
+  },
   "proposal": {
     "ambiguousBanner": "OpenLinker could not tell which invoice line some of these returned items came from. Pick one for each before confirming - it decides which line the credit note corrects.",
     "breakdownAutomatic": "Credited automatically",

@@ -56,6 +56,11 @@ export function formatLongDate(iso: string, locale?: SupportedLocale): string {
  * and spells it out otherwise. For cards where the year is noise for a recent event; the
  * year comes back the moment the date could be mistaken for another one.
  */
+/** Day and month only, e.g. `16.12` in Polish: for dates inside an open case. */
+export function formatDayMonth(iso: string, locale?: SupportedLocale): string {
+  return formatWith(iso, { day: '2-digit', month: '2-digit' }, locale);
+}
+
 export function formatDateTimeThisYear(
   iso: string,
   locale?: SupportedLocale,

@@ -70,6 +70,13 @@ interface ReturnDeclineActionProps {
   placement?: 'section' | 'header';
   /** Where a `header` placement renders its reason and outcome. */
   notesTarget?: HTMLElement | null;
+  /**
+   * Controlled open state (#4624): the return page opens this dialog from its
+   * own "Odmów" button. When `hideTrigger` is set, no button is rendered.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }
 
 /**
@@ -118,8 +125,16 @@ export function ReturnDeclineAction({
   writeAccess,
   placement = 'section',
   notesTarget = null,
+  open,
+  onOpenChange,
+  hideTrigger = false,
 }: ReturnDeclineActionProps): ReactElement | null {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpenState, setIsOpenState] = useState(false);
+  const isOpen = open ?? isOpenState;
+  const setIsOpen = (next: boolean): void => {
+    onOpenChange?.(next);
+    if (open === undefined) setIsOpenState(next);
+  };
   const [reasonCode, setReasonCode] = useState('');
   const [comment, setComment] = useState('');
   const [reasonCodeError, setReasonCodeError] = useState<string | undefined>(undefined);
@@ -203,6 +218,7 @@ export function ReturnDeclineAction({
           )
         : null}
 
+      {hideTrigger ? null : (
       <ReadOnlyLock active={writeAccess.demoReadOnly} message={copy.readOnly}>
         <Button
           tone={placement === 'header' ? 'secondary' : 'danger'}
@@ -214,6 +230,7 @@ export function ReturnDeclineAction({
           {copy.action}
         </Button>
       </ReadOnlyLock>
+      )}
 
       {placement !== 'header' && outcomeCopy !== null && result !== null ? (
         <Alert

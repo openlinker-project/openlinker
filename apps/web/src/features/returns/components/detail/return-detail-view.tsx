@@ -1,0 +1,496 @@
+/**
+ * The return page (#4624, mockup rma-v2 "Zwrot"): one card says what to do
+ * now, the aside says how far the return got.
+ *
+ * The card is chosen by {@link deriveReturnNowCard}; every figure on it comes
+ * from the server (prices from the order, delivery from the invoice proposal),
+ * never computed from a guess. The older operator panels (line table, manual
+ * refund, correction review, history) stay reachable behind "Szczegóły i
+ * historia" so nothing the page could do before is lost.
+ *
+ * @module apps/web/src/features/returns/components/detail
+ */
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button, SegmentedControl, Switch } from '@openlinker/ui';
+import { useToast } from '../../../../shared/ui/toast-provider';
+import { formatAmount } from '../../../../shared/format/format-amount';
+import { formatDayMonth } from '../../../../shared/format/format-date';
+import { interpolate, useLocale, useMessages } from '../../../../shared/i18n';
+import { describeApiError } from '../../../../shared/api/describe-api-error';
+import type { ReturnReceiveView } from '../../api/return-receive.api';
+import type { ReturnCorrectionProposalResult, ReturnDetail, ReturnLine } from '../../api/returns.types';
+import { useSettleReturn } from '../../hooks/use-settle-return';
+import { deriveReturnNowCard } from '../../lib/return-now-card';
+import { Thumb } from '../receive/receive-shared';
+
+export interface ReturnDetailOrderFacts {
+  number: string | null;
+  total: number | null;
+  currency: string | null;
+  itemCount: number | null;
+  /** Shipping the buyer paid, gross. */
+  shipping: number | null;
+  company: { name: string; taxId: string } | null;
+}
+
+export interface ReturnDetailCorrectionFacts {
+  /** Document number and date of the correction issued for this order, if any. */
+  number: string | null;
+  issuedAt: string | null;
+  emailedAt: string | null;
+}
+
+interface Props {
+  detail: ReturnDetail;
+  view: ReturnReceiveView | null;
+  proposal: ReturnCorrectionProposalResult | null;
+  order: ReturnDetailOrderFacts | null;
+  correction: ReturnDetailCorrectionFacts | null;
+  /** The channel will send the money itself (connection opted in). */
+  refundsThroughChannel: boolean;
+  canWrite: boolean;
+  onOpenDetails: () => void;
+  onDecline: () => void;
+  onApprove: () => void;
+  onOtherResolution: () => void;
+}
+
+type Step = { label: string; meta: string; state: 'done' | 'now' | 'next' };
+
+export function ReturnDetailView(props: Props): ReactElement {
+  const { detail, view, order } = props;
+  const copy = useMessages('returns').page2;
+  const card = deriveReturnNowCard(detail);
+  const channel = view?.channelName ?? copy.channelUnknown;
+  const number = view?.displayNumber ?? detail.externalReturnId ?? detail.id;
+  const title = interpolate(card === 'request' ? copy.titleRequest : copy.title, { number });
+
+  return (
+    <div className="rv">
+      <header className="rv-head">
+        <div className="rv-head__text">
+          <Link className="rv-back" to="/returns">
+            {copy.back}
+          </Link>
+          <h1>{title}</h1>
+          <p>
+            {view?.buyerName ?? copy.buyerUnknown},{' '}
+            {detail.internalOrderId !== null ? (
+              <>
+                {copy.subOrder}{' '}
+                <Link className="rv-link" to={`/orders/${detail.internalOrderId}`}>
+                  #{order?.number ?? detail.externalOrderId ?? ''}
+                </Link>
+              </>
+            ) : (
+              copy.subNoOrder
+            )}{' '}
+            {interpolate(copy.subFrom, { channel })}
+          </p>
+        </div>
+      </header>
+      <div className="rv-page">
+        <div className="rv-page__main">
+          <NowCard {...props} card={card} channel={channel} />
+          {view?.reasonLabel || view?.buyerComment ? (
+            <section className="rv-card rv-sec">
+              <h2>{copy.reason.title}</h2>
+              {view.reasonLabel ? (
+                <p className="rv-reason">
+                  <span className="rv-kind">{view.reasonLabel}</span>
+                  {view.openedAt ? <span className="rv-muted">{formatDayMonth(view.openedAt)}</span> : null}
+                </p>
+              ) : null}
+              {view.buyerComment ? <blockquote className="rv-quote">{interpolate(copy.reason.quote, { text: view.buyerComment })}</blockquote> : null}
+            </section>
+          ) : null}
+        </div>
+        <aside className="rv-page__aside">
+          <section className="rv-card rv-side">
+            <h2>{copy.steps.title}</h2>
+            <Steps items={buildSteps(props, card, channel, copy)} />
+            <button type="button" className="rv-link rv-link--quiet" onClick={props.onOpenDetails}>
+              {copy.steps.details}
+            </button>
+          </section>
+          {order !== null && detail.internalOrderId !== null ? (
+            <section className="rv-card rv-side">
+              <h2>
+                {copy.order.title}{' '}
+                <Link className="rv-link" to={`/orders/${detail.internalOrderId}`}>
+                  #{order.number ?? detail.externalOrderId ?? ''}
+                </Link>
+              </h2>
+              <dl className="rv-facts">
+                {order.total !== null && order.currency !== null ? (
+                  <div>
+                    <dt>{copy.order.value}</dt>
+                    <dd>{formatAmount(order.total, order.currency)}</dd>
+                  </div>
+                ) : null}
+                {order.itemCount !== null ? (
+                  <div>
+                    <dt>{copy.order.items}</dt>
+                    <dd>{order.itemCount}</dd>
+                  </div>
+                ) : null}
+                {view?.waybill ? (
+                  <div>
+                    <dt>{copy.order.waybill}</dt>
+                    <dd>
+                      <span className="rv-mono">{view.waybill}</span>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; channel: string }): ReactElement {
+  const { detail, card, channel } = props;
+  const copy = useMessages('returns').page2;
+  const navigate = useNavigate();
+  const opened = detail.openedAt ?? detail.createdAt;
+
+  if (card === 'settle') return <SettleCard {...props} />;
+  if (card === 'closed') return <ClosedCard {...props} />;
+  if (card === 'cancelled' || card === 'declined') {
+    const at = (card === 'cancelled' ? detail.sourceCancelledAt : detail.declinedAt) ?? opened;
+    return (
+      <section className="rv-card rv-now rv-now--done">
+        <h2>{card === 'cancelled' ? interpolate(copy.cancelled.title, { channel }) : copy.declined.title}</h2>
+        <p>{interpolate(card === 'cancelled' ? copy.cancelled.body : copy.declined.body, { date: formatDayMonth(at) })}</p>
+        <LineList {...props} />
+        <div className="rv-actions rv-over-acts">
+          <Button tone="secondary" onClick={() => navigate('/returns')}>
+            {copy.cancelled.back}
+          </Button>
+        </div>
+      </section>
+    );
+  }
+  const head = (titleText: string, side: ReactNode): ReactElement => (
+    <header className="rv-now__head">
+      <h2>{titleText}</h2>
+      {side}
+    </header>
+  );
+  if (card === 'request') {
+    return (
+      <section className="rv-card rv-now">
+        {head(copy.request.title, <span className="rv-muted rv-small0">{interpolate(copy.request.reported, { date: formatDayMonth(opened) })}</span>)}
+        <p className="rv-after-line rv-after-line--plain">{copy.request.body}</p>
+        <LineList {...props} />
+        {props.canWrite ? (
+          <footer className="rv-now__foot rv-now__foot--end">
+            <Button tone="ghost" onClick={props.onDecline}>
+              {copy.request.reject}
+            </Button>
+            <Button tone="primary" onClick={props.onApprove}>
+              {copy.request.accept}
+            </Button>
+          </footer>
+        ) : null}
+      </section>
+    );
+  }
+  if (card === 'channel-refunded') {
+    const refund = detail.refunds[0];
+    return (
+      <section className="rv-card rv-now">
+        {head(
+          interpolate(copy.channelRefunded.title, { channel }),
+          refund ? <span className="rv-muted rv-small0">{formatDayMonth(refund.recordedAt)}</span> : null,
+        )}
+        <LineList {...props} />
+        <p className="rv-hint">{copy.channelRefunded.left}</p>
+        <footer className="rv-now__foot rv-now__foot--end">
+          <Button tone="primary" onClick={props.onOpenDetails}>
+            {copy.channelRefunded.review}
+          </Button>
+        </footer>
+      </section>
+    );
+  }
+  return (
+    <section className="rv-card rv-now">
+      {head(copy.awaiting.title, null)}
+      <p className="rv-after-line rv-after-line--plain">{copy.awaiting.body}</p>
+      <LineList {...props} />
+      {props.canWrite ? (
+        <footer className="rv-now__foot rv-now__foot--end">
+          <Button tone="primary" onClick={() => navigate(`/returns/receive?return=${encodeURIComponent(detail.id)}`)}>
+            {copy.awaiting.receive}
+          </Button>
+        </footer>
+      ) : null}
+    </section>
+  );
+}
+
+function SettleCard(props: Props & { channel: string }): ReactElement {
+  const { detail, view, order, proposal, channel } = props;
+  const copy = useMessages('returns').page2;
+  const { locale } = useLocale();
+  const { showToast } = useToast();
+  const settle = useSettleReturn(detail.id);
+  const [shipping, setShipping] = useState(true);
+  const [commission, setCommission] = useState(detail.commissionClaimSupported === true);
+  const currency = detail.orderCurrency ?? order?.currency ?? null;
+
+  const delivery = proposal?.proposal?.delivery;
+  const shippingAmount =
+    delivery?.status === 'creditable'
+      ? delivery.candidates.reduce((n, c) => n + c.quantity * c.unitPriceGross, 0)
+      : order?.shipping ?? 0;
+  const priced = detail.lines.map((line) => {
+    const unit = view?.lines.find((l) => l.id === line.id)?.unitPriceGross ?? null;
+    return { line, amount: unit === null ? null : unit * line.quantityReceived };
+  });
+  const goods = priced.every((p) => p.amount !== null) ? priced.reduce((n, p) => n + (p.amount ?? 0), 0) : null;
+  const total = goods === null ? null : goods + (shipping ? shippingAmount : 0);
+  const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
+
+  const submit = (): void => {
+    if (total === null || currency === null) return;
+    settle.mutate(
+      {
+        amount: total.toFixed(2),
+        currency,
+        claimCommission: commission && detail.commissionClaimSupported === true,
+        correction,
+        creditDelivery: shipping,
+        locale: locale === 'en' ? 'en' : 'pl',
+      },
+      {
+        onSuccess: (result) => {
+          const c = result.correction;
+          showToast(
+            c.status === 'failed'
+              ? { tone: 'warning', description: interpolate(copy.settle.correctionFailed, { message: describeApiError(c.error, 'returns') }) }
+              : c.status === 'issued'
+                ? { tone: 'success', description: c.emailed ? copy.settle.correctionSent : copy.settle.correctionIssued }
+                : { tone: 'success', description: copy.settle.done },
+          );
+        },
+        onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+      },
+    );
+  };
+
+  return (
+    <section className="rv-card rv-now" aria-labelledby="rv-now-title">
+      <header className="rv-now__head">
+        <h2 id="rv-now-title">{copy.settle.title}</h2>
+      </header>
+      {order?.company ? (
+        <p className="rv-flag">{interpolate(copy.settle.company, { name: order.company.name, nip: order.company.taxId })}</p>
+      ) : null}
+      <div className="rv-settle">
+        <SegmentedControl
+          aria-label={copy.settle.modeLabel}
+          value="money"
+          onChange={() => undefined}
+          options={[
+            { value: 'money', label: copy.settle.money },
+            { value: 'swap', label: copy.settle.swap, disabled: true },
+            { value: 'voucher', label: copy.settle.voucher, disabled: true },
+          ]}
+        />
+        <span className="rv-muted rv-small0">{interpolate(copy.settle.voucherOff, { channel })}</span>
+      </div>
+      <ul className="rv-lines">
+        {priced.map(({ line, amount }) => (
+          <li key={line.id}>
+            <Thumb src={view?.lines.find((l) => l.id === line.id)?.imageUrl} size={44} />
+            <span className="rv-lines__text">
+              <b>{line.name ?? line.sku ?? ''}</b>
+              <small>{lineState(line, copy)}</small>
+            </span>
+            <span className="rv-lines__amt">
+              {amount === null || currency === null ? copy.settle.noPrice : formatAmount(amount, currency)}
+            </span>
+          </li>
+        ))}
+        {shippingAmount > 0 && currency !== null ? (
+          <li className="rv-lines__ship">
+            <Switch checked={shipping} onCheckedChange={setShipping} label={copy.settle.shipping} />
+            <span className="rv-lines__amt">{formatAmount(shipping ? shippingAmount : 0, currency)}</span>
+          </li>
+        ) : null}
+        {detail.commissionClaimSupported ? (
+          <li className="rv-lines__ship">
+            <Switch
+              checked={commission}
+              onCheckedChange={setCommission}
+              label={interpolate(copy.settle.commission, { channel })}
+            />
+          </li>
+        ) : null}
+      </ul>
+      <footer className="rv-now__foot">
+        <span className="rv-total">
+          {copy.settle.total} <b>{total === null || currency === null ? copy.settle.noPrice : formatAmount(total, currency)}</b>
+        </span>
+        {props.canWrite ? (
+          <div className="rv-actions">
+            <Button tone="ghost" onClick={props.onOtherResolution}>
+              {copy.settle.other}
+            </Button>
+            {detail.declineAvailability.supported ? (
+              <Button tone="ghost" onClick={props.onDecline}>
+                {copy.settle.refuse}
+              </Button>
+            ) : null}
+            <Button tone="primary" disabled={total === null || currency === null || settle.isPending} onClick={submit}>
+              {settle.isPending
+                ? copy.settle.sending
+                : props.refundsThroughChannel
+                  ? interpolate(copy.settle.refundChannel, { channel })
+                  : copy.settle.refundRecord}
+            </Button>
+          </div>
+        ) : null}
+      </footer>
+    </section>
+  );
+}
+
+function ClosedCard({ detail, correction }: Props): ReactElement {
+  const copy = useMessages('returns').page2;
+  const refund = detail.refunds[0];
+  const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
+  const parts = [
+    refund ? interpolate(copy.done.refunded, { amount: formatAmount(Number(refund.amount), refund.currency), date: formatDayMonth(refund.recordedAt) }) : null,
+    correction?.number && correction.issuedAt
+      ? interpolate(correction.emailedAt ? copy.done.correction : copy.done.correctionIssued, {
+          number: correction.number,
+          date: formatDayMonth(correction.emailedAt ?? correction.issuedAt),
+        })
+      : null,
+    claimedAt ? interpolate(copy.done.commission, { date: formatDayMonth(claimedAt) }) : null,
+  ].filter((p): p is string => p !== null);
+  return (
+    <section className="rv-card rv-now rv-now--done">
+      <h2>{copy.done.title}</h2>
+      <p>{parts.join(' ')}</p>
+    </section>
+  );
+}
+
+function LineList({ detail, view }: Props): ReactElement {
+  const copy = useMessages('returns').page2;
+  return (
+    <ul className="rv-lines">
+      {detail.lines.map((line) => {
+        const v = view?.lines.find((l) => l.id === line.id);
+        const currency = detail.orderCurrency;
+        const unit = v?.unitPriceGross ?? null;
+        return (
+          <li key={line.id}>
+            <Thumb src={v?.imageUrl} size={44} />
+            <span className="rv-lines__text">
+              <b>
+                {line.name ?? line.sku ?? ''} × {line.quantityAdvised}
+              </b>
+              <small>{lineState(line, copy)}</small>
+            </span>
+            <span className="rv-lines__amt">
+              {unit === null || currency === null ? '' : formatAmount(unit * line.quantityAdvised, currency)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function lineState(line: ReturnLine, copy: ReturnType<typeof useMessages<'returns'>>['page2']): string {
+  if (line.custodyState === 'not_returned') return copy.lineState.notReturned;
+  if (line.quantityReceived === 0) return copy.lineState.inTransit;
+  if (line.quantityRestocked > 0 && line.quantityScrapped > 0) {
+    return interpolate(copy.lineState.mixed, { restocked: line.quantityRestocked, scrapped: line.quantityScrapped });
+  }
+  if (line.quantityRestocked > 0) return copy.lineState.restocked;
+  if (line.quantityScrapped > 0) return copy.lineState.scrapped;
+  return copy.lineState.received;
+}
+
+function buildSteps(
+  props: Props,
+  card: ReturnType<typeof deriveReturnNowCard>,
+  channel: string,
+  copy: ReturnType<typeof useMessages<'returns'>>['page2'],
+): Step[] {
+  const { detail, correction } = props;
+  const s = copy.steps;
+  const opened = detail.openedAt ?? detail.createdAt;
+  const steps: Step[] = [
+    {
+      label: s.opened,
+      meta: interpolate(detail.origin === 'operator_authored' ? s.openedOperator : s.openedChannel, {
+        date: formatDayMonth(opened),
+        channel,
+      }),
+      state: 'done',
+    },
+  ];
+  if (card === 'cancelled') {
+    return [...steps, { label: interpolate(s.cancelled, { channel }), meta: formatDayMonth(detail.sourceCancelledAt ?? opened), state: 'done' }];
+  }
+  if (card === 'declined') {
+    return [...steps, { label: s.declined, meta: formatDayMonth(detail.declinedAt ?? opened), state: 'done' }];
+  }
+  if (card === 'request') {
+    return [
+      ...steps,
+      { label: s.acceptance, meta: s.now, state: 'now' },
+      { label: s.parcelWaiting, meta: s.afterAcceptance, state: 'next' },
+      { label: s.money, meta: s.afterParcel, state: 'next' },
+    ];
+  }
+  const receivedAt = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+  const refund = detail.refunds[0];
+  const parcel: Step =
+    receivedAt !== null
+      ? { label: s.parcel, meta: formatDayMonth(receivedAt), state: 'done' }
+      : { label: s.parcelWaiting, meta: s.parcelPending, state: card === 'awaiting-parcel' ? 'now' : 'next' };
+  const money: Step = refund
+    ? { label: s.money, meta: interpolate(s.moneyDone, { date: formatDayMonth(refund.recordedAt), amount: formatAmount(Number(refund.amount), refund.currency) }), state: 'done' }
+    : { label: s.money, meta: card === 'settle' ? s.now : s.afterParcel, state: card === 'settle' ? 'now' : 'next' };
+  const ordered = card === 'channel-refunded' ? [money, parcel] : [parcel, money];
+  const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
+  const commission: Step[] = detail.commissionClaimSupported
+    ? [{ label: s.commission, meta: claimedAt ? interpolate(s.commissionDone, { date: formatDayMonth(claimedAt) }) : s.commissionNext, state: claimedAt ? 'done' : 'next' }]
+    : [];
+  const corrected = correction?.issuedAt ?? null;
+  const correctionStep: Step = corrected
+    ? {
+        label: s.correction,
+        meta: interpolate(correction?.emailedAt ? s.correctionSent : s.correctionDone, { date: formatDayMonth(correction?.emailedAt ?? corrected) }),
+        state: 'done',
+      }
+    : { label: s.correction, meta: card === 'channel-refunded' ? s.now : s.correctionNext, state: card === 'channel-refunded' ? 'now' : 'next' };
+  return [...steps, ...ordered, ...commission, correctionStep];
+}
+
+function Steps({ items }: { items: Step[] }): ReactElement {
+  const copy = useMessages('returns').page2;
+  return (
+    <ol className="rv-steps" aria-label={copy.steps.title}>
+      {items.map((step) => (
+        <li key={step.label} data-state={step.state} aria-current={step.state === 'now' ? 'step' : undefined}>
+          <span className="rv-steps__mark" aria-hidden="true" />
+          <b>{step.label}</b>
+          <small>{step.meta}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}

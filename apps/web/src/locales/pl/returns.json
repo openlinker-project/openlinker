@@ -463,6 +463,118 @@
     "unreadableMessage": "Odpowiedź nie odpowiadała temu, czego oczekuje ta wersja OpenLinker, więc nic tu nie jest wyświetlane. Nie oznacza to, że nic nie ma.",
     "unreadableTitle": "Nie udało się odczytać"
   },
+  "page2": {
+    "awaiting": {
+      "body": "Przyjmij paczkę, gdy dotrze.",
+      "receive": "Przyjmij paczkę",
+      "title": "Czeka na paczkę"
+    },
+    "back": "Zwroty i reklamacje",
+    "buyerUnknown": "Kupujący nieznany",
+    "cancelled": {
+      "back": "Wróć do listy",
+      "body": "{date}. Pieniądze nie były zwracane, stan bez zmian.",
+      "title": "{channel} anulowało zwrot"
+    },
+    "channelRefunded": {
+      "left": "Zostaje: przyjąć paczkę, gdy dotrze, i wystawić korektę faktury.",
+      "review": "Przejrzyj korektę faktury",
+      "title": "{channel} zwróciło pieniądze"
+    },
+    "channelUnknown": "kanału",
+    "declined": {
+      "body": "{date}.",
+      "title": "Odmówiono zwrotu"
+    },
+    "details": {
+      "description": "Pozycje, pieniądze, korekta i historia tego zwrotu.",
+      "title": "Szczegóły i historia"
+    },
+    "done": {
+      "commission": "Wniosek o zwrot prowizji złożony {date}.",
+      "correction": "Korekta {number} wysłana e-mailem {date}.",
+      "correctionIssued": "Korekta {number} wystawiona {date}.",
+      "refunded": "Zwrócono {amount}, {date}.",
+      "title": "Zwrot zamknięty"
+    },
+    "lineState": {
+      "inTransit": "Paczka jeszcze nie dotarła",
+      "mixed": "{restocked} na stanie, {scrapped} odpisane",
+      "notReturned": "Nie wrócił",
+      "received": "Czeka na decyzję o towarze",
+      "restocked": "Na stanie",
+      "scrapped": "Odpisany"
+    },
+    "order": {
+      "items": "Produkty",
+      "title": "Zamówienie",
+      "value": "Wartość",
+      "waybill": "Przesyłka zwrotna"
+    },
+    "reason": {
+      "quote": "„{text}”",
+      "title": "Powód"
+    },
+    "request": {
+      "accept": "Akceptuj",
+      "body": "Paczka nie jest jeszcze wysłana.",
+      "reject": "Odrzuć",
+      "reported": "Zgłoszone {date}",
+      "title": "Zaakceptuj albo odrzuć zgłoszenie"
+    },
+    "settle": {
+      "commission": "Wniosek o zwrot prowizji {channel}",
+      "company": "Faktura na firmę: {name}, NIP {nip}. Firmie nie przysługuje zwrot bez podania przyczyny.",
+      "correctionFailed": "Pieniądze zwrócone, ale korekty nie udało się wystawić: {message}",
+      "correctionIssued": "Korekta faktury wystawiona.",
+      "correctionSent": "Korekta faktury wystawiona i wysłana e-mailem.",
+      "done": "Zwrot pieniędzy zapisany.",
+      "modeLabel": "Sposób rozliczenia",
+      "money": "Zwrot pieniędzy",
+      "noPrice": "Brak ceny",
+      "other": "Inne rozwiązanie",
+      "refundChannel": "Zwróć w {channel}",
+      "refundRecord": "Zapisz zwrot pieniędzy",
+      "refuse": "Odmów",
+      "sending": "Zwracanie…",
+      "shipping": "Koszt dostawy",
+      "swap": "Wymiana",
+      "title": "Rozlicz zwrot",
+      "total": "Do zwrotu",
+      "voucher": "Bon",
+      "voucherOff": "Bon: niedostępny w {channel}"
+    },
+    "steps": {
+      "acceptance": "Akceptacja",
+      "afterAcceptance": "Po akceptacji",
+      "afterParcel": "Po przyjęciu paczki",
+      "cancelled": "Anulowany przez {channel}",
+      "commission": "Zwrot prowizji",
+      "commissionDone": "Wniosek {date}",
+      "commissionNext": "Razem ze zwrotem pieniędzy",
+      "correction": "Korekta faktury",
+      "correctionDone": "{date}",
+      "correctionNext": "Po zwrocie pieniędzy",
+      "correctionSent": "{date}, wysłana e-mailem",
+      "declined": "Odmowa zwrotu",
+      "details": "Szczegóły i historia",
+      "money": "Zwrot pieniędzy",
+      "moneyDone": "{date}, {amount}",
+      "now": "Teraz",
+      "opened": "Zgłoszony",
+      "openedChannel": "{date}, pobrany z {channel}",
+      "openedOperator": "{date}, utworzony w OpenLinker",
+      "parcel": "Paczka przyjęta",
+      "parcelPending": "Czeka na doręczenie",
+      "parcelWaiting": "Paczka",
+      "title": "Przebieg"
+    },
+    "subFrom": "z {channel}",
+    "subNoOrder": "bez zamówienia",
+    "subOrder": "zamówienie",
+    "title": "Zwrot #{number}",
+    "titleRequest": "Zgłoszenie zwrotu #{number}"
+  },
   "proposal": {
     "ambiguousBanner": "OpenLinker nie mógł ustalić, z której pozycji faktury pochodzą niektóre zwrócone produkty. Wybierz pozycję dla każdego z nich przed potwierdzeniem - decyduje to, którą pozycję poprawi faktura korygująca.",
     "breakdownAutomatic": "Skorygowane automatycznie",

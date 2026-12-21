@@ -30,8 +30,8 @@
  * @module apps/web/src/pages/returns
  */
 import { useState, type ReactElement } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, shortenId, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, shortenId, SidePanel, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { KeyValueItem } from '@openlinker/ui';
 import { ApiError } from '../../shared/api/api-error';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -43,7 +43,8 @@ import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/conne
 // #3285, SUGGESTION).
 import { useDemoMode } from '../../features/system';
 import { GiftsGuide } from '../../features/gifts';
-import { parseOrderSnapshot, useOrderQuery } from '../../features/orders';
+import { parseOrderSnapshot, useOrderDocumentEmailsQuery, useOrderQuery, useRefundSendTarget } from '../../features/orders';
+import { useOrderInvoiceQuery } from '../../features/invoicing';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import {
   ReturnCustodyPanel,
@@ -51,6 +52,11 @@ import {
   ReturnGiftsPanel,
   CorrectionProposalPanel,
   useReturnProposalQuery,
+  useReturnReceiveViewQuery,
+  ReturnDetailView,
+  AuthorizeReturnDialog,
+  type ReturnDetailCorrectionFacts,
+  type ReturnDetailOrderFacts,
   ReturnDeclineAction,
   ReturnApproveAction,
   ReturnRailsNote,
@@ -216,6 +222,20 @@ export function ReturnDetailPage(): ReactElement {
       ? null
       : ((connectionsQuery.data ?? []).find((c) => c.id === detail.sourceConnectionId) ?? null);
 
+  // #4624: the return page proper (mockup rma-v2). Hooks before any early return.
+  const receiveView = useReturnReceiveViewQuery(returnId);
+  const orderInvoice = useOrderInvoiceQuery(detail?.internalOrderId ?? '');
+  const documentEmails = useOrderDocumentEmailsQuery(detail?.internalOrderId ?? '');
+  const refundTarget = useRefundSendTarget(detail?.sourceConnectionId);
+  const location = useLocation();
+  // A link to a panel anchor (`#correction`) or `?details=1` opens the details,
+  // where the older panels live (#4624).
+  const [detailsOpen, setDetailsOpen] = useState(
+    location.hash !== '' || new URLSearchParams(location.search).get('details') === '1',
+  );
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+
   if (query.isLoading) {
     return (
       <PageLayout
@@ -289,29 +309,35 @@ export function ReturnDetailPage(): ReactElement {
     );
   }
 
+  const snapshot = orderQuery.data ? parseOrderSnapshot(orderQuery.data.orderSnapshot) : null;
+  const orderFacts: ReturnDetailOrderFacts | null =
+    snapshot === null
+      ? null
+      : {
+          number: orderNumber,
+          total: snapshot.totals?.total ?? null,
+          currency: snapshot.totals?.currency ?? null,
+          itemCount: snapshot.items.reduce((n, item) => n + (item.quantity ?? 0), 0),
+          shipping: snapshot.totals?.shippingGross ?? snapshot.totals?.shipping ?? null,
+          company:
+            orderQuery.data?.buyerTaxId && snapshot.billingAddress?.company
+              ? { name: snapshot.billingAddress.company, taxId: orderQuery.data.buyerTaxId }
+              : null,
+        };
+  const invoice = orderInvoice.data ?? null;
+  const correctionFacts: ReturnDetailCorrectionFacts | null =
+    invoice !== null && invoice.documentType === 'corrected' && invoice.status === 'issued'
+      ? {
+          number: invoice.providerInvoiceNumber ?? null,
+          issuedAt: invoice.issuedAt ?? null,
+          emailedAt:
+            (documentEmails.data ?? []).find((e) => e.documentId === invoice.id && e.outcome === 'sent')
+              ?.createdAt ?? null,
+        }
+      : null;
+
   return (
-    <PageLayout
-      eyebrow={pageCopy.eyebrow}
-      title={detail.externalReturnId ?? pageCopy.titleFallback}
-      backTo={{ to: '/returns', label: pageCopy.backToList }}
-      actions={
-        <div className="button-group">
-          <GiftsGuide variant="returns" />
-          <ReturnDeclineAction detail={detail} writeAccess={writeAccess} placement="header" notesTarget={declineNotes} />
-          <ReturnApproveAction detail={detail} writeAccess={writeAccess} channelName={connection?.name ?? null} />
-          {detail.declinedAt !== null ? (
-            <StatusBadge tone="warning" compact>
-              {rowCopy.declined}
-            </StatusBadge>
-          ) : null}
-        </div>
-      }
-    >
-      {/* ONE `detail.bucket === 'orphan'` check for both the banner and its
-          dialog, folded into a single block — the two were adjacent, separate
-          conditions that could drift from each other for no reason (tech-lead
-          review on #3285, SUGGESTION). The dialog renders nothing while
-          `open` is false, so folding it in costs nothing. */}
+    <>
       {detail.bucket === 'orphan' ? (
         <>
           <ReturnOrphanBanner
@@ -346,7 +372,50 @@ export function ReturnDetailPage(): ReactElement {
           />
         </>
       ) : null}
-
+      <ReturnDetailView
+        detail={detail}
+        view={receiveView.data ?? null}
+        proposal={proposalQuery.data ?? null}
+        order={orderFacts}
+        correction={correctionFacts}
+        refundsThroughChannel={refundTarget !== null}
+        canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
+        onOpenDetails={() => setDetailsOpen(true)}
+        onDecline={() => setDeclineOpen(true)}
+        onApprove={() => setApproveOpen(true)}
+        onOtherResolution={() => setDetailsOpen(true)}
+      />
+      <ReturnDeclineAction
+        detail={detail}
+        writeAccess={writeAccess}
+        placement="header"
+        hideTrigger
+        open={declineOpen}
+        onOpenChange={setDeclineOpen}
+      />
+      <AuthorizeReturnDialog
+        returnId={detail.id}
+        open={approveOpen}
+        onOpenChange={setApproveOpen}
+        channelName={detail.origin === 'source_ingested' ? (connection?.name ?? null) : null}
+      />
+      <SidePanel
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        title={returnsCopy.page2.details.title}
+        description={returnsCopy.page2.details.description}
+        width={720}
+      >
+        <div className="button-group">
+          <GiftsGuide variant="returns" />
+          <ReturnDeclineAction detail={detail} writeAccess={writeAccess} placement="header" notesTarget={declineNotes} />
+          <ReturnApproveAction detail={detail} writeAccess={writeAccess} channelName={connection?.name ?? null} />
+          {detail.declinedAt !== null ? (
+            <StatusBadge tone="warning" compact>
+              {rowCopy.declined}
+            </StatusBadge>
+          ) : null}
+        </div>
       <dl className="returns-detail__strip">
         {buildHeaderItems(detail, connection?.name ?? null, returnsCopy, orderNumber)
           .filter((item) => item.id !== 'openLinkerId' && item.id !== 'updated')
@@ -440,6 +509,7 @@ export function ReturnDetailPage(): ReactElement {
 
       </div>
       </div>
-    </PageLayout>
+      </SidePanel>
+    </>
   );
 }

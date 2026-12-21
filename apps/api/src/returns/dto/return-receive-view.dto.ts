@@ -40,6 +40,12 @@ export class ReturnReceiveLineDto {
   @ApiProperty({ nullable: true, description: 'Units of this product on the order, when the line resolves to one.' })
   quantityOrdered!: number | null;
 
+  @ApiProperty({
+    nullable: true,
+    description: 'Gross unit price the buyer paid, or null when the order states only net prices.',
+  })
+  unitPriceGross!: number | null;
+
   @ApiProperty() quantityAdvised!: number;
   @ApiProperty() quantityReceived!: number;
   @ApiProperty() quantityRestocked!: number;

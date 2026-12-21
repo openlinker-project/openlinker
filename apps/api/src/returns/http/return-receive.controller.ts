@@ -174,6 +174,7 @@ export class ReturnReceiveController {
               ? `/products/${product.id}/images/0`
               : null,
           quantityOrdered: item?.quantity ?? null,
+          unitPriceGross: grossUnitPrice(item, order?.taxTreatment ?? null),
           quantityAdvised: line.quantityAdvised,
           quantityReceived: line.quantityReceived,
           quantityRestocked: line.quantityRestocked,
@@ -249,4 +250,15 @@ function serialNumbersFor(record: ReturnRecord, lineIndex: number): string[] {
   return Array.isArray(entry?.serialNumbers)
     ? entry.serialNumbers.filter((s): s is string => typeof s === 'string')
     : [];
+}
+
+/**
+ * What the buyer paid per unit, gross, for display: the source's own gross
+ * figure, else `price` when the order is gross-priced. A net-priced order with
+ * no reported gross shows no price rather than a net one dressed as gross.
+ */
+function grossUnitPrice(item: OrderItem | undefined, taxTreatment: string | null): number | null {
+  if (item === undefined) return null;
+  if (item.unitPriceGross !== undefined) return item.unitPriceGross;
+  return taxTreatment === 'exclusive' ? null : item.price;
 }

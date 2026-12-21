@@ -32,6 +32,12 @@ export { ReturnMoneyPanel } from './components/return-money-panel';
 export { ReturnGiftsPanel } from './components/return-gifts-panel';
 export { CorrectionProposalPanel } from './components/correction-proposal-panel';
 export { useReturnProposalQuery } from './hooks/use-return-proposal-query';
+export { useReturnReceiveViewQuery } from './hooks/use-return-receive-view-query';
+export {
+  ReturnDetailView,
+  type ReturnDetailCorrectionFacts,
+  type ReturnDetailOrderFacts,
+} from './components/detail/return-detail-view';
 export { ReturnIdentityCell, returnIdentitySummary } from './components/return-identity-cell';
 export { ReturnOrderCell, ReturnOrphanBadge, returnOrderSummary } from './components/return-order-cell';
 export { ReturnOpenedCell } from './components/return-opened-cell';

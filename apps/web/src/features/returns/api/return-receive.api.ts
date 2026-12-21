@@ -32,6 +32,7 @@ const lineSchema = z.object({
   ean: z.string().nullable(),
   imageUrl: z.string().nullable(),
   quantityOrdered: z.number().nullable(),
+  unitPriceGross: z.number().nullish().transform((v) => v ?? null),
   quantityAdvised: z.number(),
   quantityReceived: z.number(),
   quantityRestocked: z.number(),

@@ -121,6 +121,8 @@ interface SetupOptions {
   listReturnEventsForReturn?: Mock;
   authorizeFn?: Mock;
   authenticated?: boolean;
+  /** Open "Szczegóły i historia" (default), where the older panels live (#4624). */
+  details?: boolean;
 }
 
 interface SetupResult extends RenderResult {
@@ -165,7 +167,7 @@ function setup(options: SetupOptions = {}): SetupResult {
     </Routes>,
     {
       apiClient,
-      route: `/returns/${RETURN_ID}`,
+      route: `/returns/${RETURN_ID}${options.details === false ? '' : '?details=1'}`,
       ...(options.authenticated === false
         ? {}
         : { sessionAdapter: createAuthenticatedSessionAdapter() }),
@@ -238,6 +240,7 @@ describe('ReturnDetailPage', () => {
     it('should open the match dialog from the orphan banner (#3078/#3085)', async () => {
       setup({
         detail: makeDetail({ bucket: 'orphan', internalOrderId: null }),
+        details: false,
       });
 
       await userEvent.click(
@@ -421,7 +424,7 @@ describe('ReturnDetailPage', () => {
       expect(
         screen.getByText('Allegro Main gets the acceptance and e-mails the buyer the return instructions.')
       ).toBeInTheDocument();
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept' }));
+      await user.click(within(screen.getAllByRole('dialog').at(-1) as HTMLElement).getByRole('button', { name: 'Accept' }));
       await waitFor(() => {
         expect(authorizeFn).toHaveBeenCalledWith(RETURN_ID);
       });
@@ -442,7 +445,7 @@ describe('ReturnDetailPage', () => {
       });
 
       await user.click(await screen.findByRole('button', { name: 'Accept' }));
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept' }));
+      await user.click(within(screen.getAllByRole('dialog').at(-1) as HTMLElement).getByRole('button', { name: 'Accept' }));
       expect(await screen.findByText('Return is not in a requested state')).toBeInTheDocument();
     });
 
