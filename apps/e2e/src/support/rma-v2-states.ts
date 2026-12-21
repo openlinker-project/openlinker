@@ -12,7 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
-export type RmaPhase = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
+export type RmaPhase = 'E2' | 'E3' | 'E4' | 'E5' | 'E7';
 
 export interface RmaState {
   readonly id: string;
@@ -22,11 +22,18 @@ export interface RmaState {
   readonly open?: (page: Page) => Promise<void>;
 }
 
+/*
+ * The list and the existing detail page are re-laid out in E7, not E1: every
+ * list row's "next step", deadline and "what happens after" reads data E2
+ * (refund deadlines), E4 (complaint decisions, disputes) and E6 (corrections)
+ * bring, so a pixel pass before them would be redone. E1 shipped what those
+ * screens need to show (source reason, approval, cancelled stage).
+ */
 export const RMA_STATES: readonly RmaState[] = [
-  { id: 'list', label: 'Lista', phase: 'E1' },
-  { id: 'list-loading', label: 'Lista: wczytywanie', phase: 'E1' },
-  { id: 'list-empty', label: 'Lista: pusta', phase: 'E1' },
-  { id: 'list-error', label: 'Lista: błąd', phase: 'E1' },
+  { id: 'list', label: 'Lista', phase: 'E7' },
+  { id: 'list-loading', label: 'Lista: wczytywanie', phase: 'E7' },
+  { id: 'list-empty', label: 'Lista: pusta', phase: 'E7' },
+  { id: 'list-error', label: 'Lista: błąd', phase: 'E7' },
   { id: 'list-selected', label: 'Lista: zaznaczone', phase: 'E7' },
   { id: 'create', label: 'Nowy zwrot', phase: 'E5' },
   { id: 'rules', label: 'Reguły', phase: 'E7' },
@@ -62,9 +69,9 @@ export const RMA_STATES: readonly RmaState[] = [
   { id: 'claim-allegro', label: 'Reklamacja Allegro: czy towar wraca', phase: 'E4' },
   { id: 'claim-allegro-decide', label: 'Reklamacja Allegro: decyzja', phase: 'E4' },
   { id: 'detail-channel-done', label: 'Kanał zwrócił pieniądze sam', phase: 'E2' },
-  { id: 'detail-request', label: 'Shopify: zgłoszenie do akceptacji', phase: 'E1' },
-  { id: 'detail-cancelled', label: 'Erli: zwrot anulowany przez kanał', phase: 'E1' },
-  { id: 'detail-ps', label: 'PrestaShop: zwrot dodany w OL', phase: 'E1' },
+  { id: 'detail-request', label: 'Shopify: zgłoszenie do akceptacji', phase: 'E7' },
+  { id: 'detail-cancelled', label: 'Erli: zwrot anulowany przez kanał', phase: 'E7' },
+  { id: 'detail-ps', label: 'PrestaShop: zwrot dodany w OL', phase: 'E7' },
 ];
 
 /** The region compared in both renderers: the page body inside the real app shell. */
