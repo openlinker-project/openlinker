@@ -35,7 +35,9 @@ describe('empikPlugin', () => {
       'empik:missing-ean',
       'empik:new-card',
       'empik:card-no-image',
+      'empik:card-image-not-public',
       'empik:card-no-description',
+      'empik:card-value-not-in-list',
       'empik:card-missing-parameters',
     ]);
     expect(empikPlugin.platform?.supportsListingEdit).toBeUndefined();
