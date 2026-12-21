@@ -97,6 +97,7 @@ function makeDetail(overrides: Partial<ReturnDetail> = {}): ReturnDetail {
     authorizedAt: null,
     declinedAt: null,
     closedAt: null,
+    sourceCancelledAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     lines: [makeLine()],

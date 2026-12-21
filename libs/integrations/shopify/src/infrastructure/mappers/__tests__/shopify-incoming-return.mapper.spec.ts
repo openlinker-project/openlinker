@@ -67,6 +67,12 @@ describe('mapShopifyReturnToIncoming', () => {
     expect(mapShopifyReturnToIncoming(shopifyReturn({ status })).isTerminalAtSource).toBe(true);
   });
 
+  it('should report only a CANCELED return as cancelled at the source (#4624)', () => {
+    expect(mapShopifyReturnToIncoming(shopifyReturn({ status: 'CANCELED' })).isCancelledAtSource).toBe(true);
+    expect(mapShopifyReturnToIncoming(shopifyReturn({ status: 'DECLINED' })).isCancelledAtSource).toBe(false);
+    expect(mapShopifyReturnToIncoming(shopifyReturn({ status: 'OPEN' })).isCancelledAtSource).toBe(false);
+  });
+
   it('should keep an unverified line with its quantity and no identity, so the return is not reported smaller', () => {
     const incoming = mapShopifyReturnToIncoming(
       shopifyReturn({

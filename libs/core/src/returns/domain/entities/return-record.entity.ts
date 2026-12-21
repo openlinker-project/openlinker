@@ -129,7 +129,12 @@ export class ReturnRecord {
      *
      * Appended last — positional constructor.
      */
-    public readonly omsAttention: readonly AuthorityAttentionEntry[] = []
+    public readonly omsAttention: readonly AuthorityAttentionEntry[] = [],
+    /**
+     * When OpenLinker first saw the channel report this return cancelled
+     * (#4624). OpenLinker's observation instant, never the channel's.
+     */
+    public readonly sourceCancelledSeenAt: Date | null = null
   ) {}
 
   /**

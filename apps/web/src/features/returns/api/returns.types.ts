@@ -94,6 +94,8 @@ export interface ReturnListItem {
   authorizedAt: string | null;
   declinedAt: string | null;
   closedAt: string | null;
+  /** #4624: when OpenLinker first saw the channel report the return cancelled. */
+  sourceCancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
   /** The rollup `deriveReturnStage` reads. See {@link ReturnCounters}. */

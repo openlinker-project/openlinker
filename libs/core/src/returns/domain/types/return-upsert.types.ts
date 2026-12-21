@@ -88,6 +88,12 @@ export interface UpsertReturnRecordInput {
    * so a later write that omits it must not erase it.
    */
   openedAt: Date | null;
+  /**
+   * #4624: the channel reports the return cancelled. The first observation
+   * stamps `sourceCancelledSeenAt` (OpenLinker's clock); it is never cleared.
+   * Optional so every other writer of this input is unchanged.
+   */
+  cancelledAtSource?: boolean;
   lines: UpsertReturnLineInput[];
 }
 

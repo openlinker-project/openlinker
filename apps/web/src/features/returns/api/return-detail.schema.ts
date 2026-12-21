@@ -152,6 +152,7 @@ const returnDetailSchema = z.object({
   authorizedAt: z.string().nullish(),
   declinedAt: z.string().nullish(),
   closedAt: z.string().nullish(),
+  sourceCancelledAt: z.string().nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lines: z.array(z.unknown()).nullish(),
@@ -323,6 +324,7 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
     authorizedAt: orNull(parsed.data.authorizedAt),
     declinedAt: orNull(parsed.data.declinedAt),
     closedAt: orNull(parsed.data.closedAt),
+    sourceCancelledAt: orNull(parsed.data.sourceCancelledAt),
     createdAt: parsed.data.createdAt,
     updatedAt: parsed.data.updatedAt,
     // The server orders by `lineIndex`; this preserves that order rather than

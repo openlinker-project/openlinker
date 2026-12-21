@@ -41,6 +41,7 @@ function item(overrides: Partial<ReturnListItem> = {}): ReturnListItem {
     authorizedAt: null,
     declinedAt: null,
     closedAt: null,
+    sourceCancelledAt: null,
     createdAt: '2026-08-01T11:00:00.000Z',
     updatedAt: '2026-08-01T11:00:00.000Z',
     counters: {

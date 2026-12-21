@@ -53,6 +53,9 @@ export function undisposedQuantity(counters: ReturnCounters): number {
 export function deriveReturnStage(item: ReturnListItem): ReturnStage {
   if (item.declinedAt !== null) return 'declined';
 
+  // #4624: the channel cancelled it, and nothing arrived.
+  if (item.sourceCancelledAt !== null && item.counters.quantityReceived === 0) return 'cancelled';
+
   const counters = item.counters;
   if (counters.lineCount > 0 && counters.notReturnedLineCount === counters.lineCount) {
     return 'not_returned';
@@ -85,6 +88,9 @@ export const RETURN_STAGE_LABELS = {
   get declined(): string {
     return getMessages('returns').returnRow.stage.declined;
   },
+  get cancelled(): string {
+    return getMessages('returns').returnRow.stage.cancelled;
+  },
   get not_returned(): string {
     return getMessages('returns').returnRow.stage.not_returned;
   },
@@ -112,6 +118,8 @@ export const RETURN_STAGE_LABELS = {
  */
 export const RETURN_STAGE_TONES = {
   declined: 'warning',
+  // The channel ended it; nothing is wrong on OpenLinker's side.
+  cancelled: 'neutral',
   not_returned: 'neutral',
   partially_received: 'neutral',
   received_awaiting_disposition: 'neutral',

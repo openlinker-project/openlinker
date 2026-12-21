@@ -89,6 +89,57 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     });
   });
 
+  test('E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    const config = shopifyAdminConfigFromEnv();
+    test.skip(config === null, 'SHOPIFY_* not set');
+    const shopify = new ShopifyAdmin(config!);
+    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const connectionId = await ol.connectionId('shopify');
+
+    const order = await shopify.createFulfilledOrder([{ variantId: SHOPIFY_MUG, quantity: 1 }], '43.49');
+    const orderNumber = order.name.replace(/^#/, '');
+    await ol.waitFor(`order ${order.name} in OpenLinker`, async () => {
+      await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
+      return findOrderByNumber(ol, connectionId, orderNumber);
+    });
+    const shopifyReturnGid = await shopify.requestReturn(order.id);
+    const shopifyReturnId = shopifyReturnGid.split('/').pop() ?? '';
+    const returnId = await waitForReturn(ol, jobs, connectionId, shopifyReturnId, 'marketplace.returns.poll');
+
+    await shopify.approveReturn(shopifyReturnGid);
+    await shopify.cancelReturn(shopifyReturnGid);
+    expect(await shopify.returnStatus(shopifyReturnGid)).toBe('CANCELED');
+
+    const cancelled = await ol.waitFor(`return ${returnId} read back as cancelled`, async () => {
+      await jobs.trigger({ connectionId, jobType: 'marketplace.returns.statusSync' });
+      const detail = await ol.get<ReturnDetail & { sourceCancelledAt: string | null }>(`/returns/${returnId}`);
+      return detail.sourceCancelledAt !== null ? detail : undefined;
+    });
+    expect(cancelled.rawStatus).toBe('CANCELED');
+    const inStage = await ol.get<ReturnListPage>(
+      `/returns?stage=cancelled&sourceConnectionId=${connectionId}&limit=100`,
+    );
+    expect(inStage.items.map((item) => item.id)).toContain(returnId);
+    const worklist = await ol.get<ReturnListPage>(
+      `/returns?segment=needs_receiving&sourceConnectionId=${connectionId}&limit=100`,
+    );
+    expect(worklist.items.map((item) => item.id)).not.toContain(returnId);
+
+    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+    await expect(page.locator('main')).toBeVisible();
+    await recordCell(page, testInfo, {
+      feature: 'E1-cancelled',
+      platform: 'shopify',
+      status: 'ok',
+      note: `Shopify return ${shopifyReturnId} cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive`,
+      channelResponse: { shopifyStatus: 'CANCELED', sourceCancelledAt: cancelled.sourceCancelledAt },
+    });
+  });
+
   test('E1-ingest Erli: a return inside an Erli order is found by the order fetch', async ({
     page,
     env,

@@ -131,6 +131,14 @@ export interface IncomingReturn {
    */
   isTerminalAtSource?: boolean;
 
+  /**
+   * #4624: the channel reports the return cancelled (Shopify `CANCELED`): the
+   * buyer withdrew it or the channel closed it unshipped. Unlike
+   * `isTerminalAtSource` core does act on it - it is what the `cancelled`
+   * stage reads. Absent means the channel did not say so.
+   */
+  isCancelledAtSource?: boolean;
+
   buyerEmail?: string;
 
   /**

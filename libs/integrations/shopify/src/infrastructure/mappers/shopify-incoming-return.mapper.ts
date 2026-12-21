@@ -87,6 +87,7 @@ export function mapShopifyReturnToIncoming(node: ShopifyReturnNode): IncomingRet
     rawStatus: node.status,
     createdAt: node.createdAt ?? new Date(0).toISOString(),
     isTerminalAtSource: SHOPIFY_RETURN_TERMINAL_STATUSES.includes(node.status),
+    isCancelledAtSource: node.status === 'CANCELED',
     lines: node.returnLineItems.nodes.map(mapLine),
     raw: node,
   };

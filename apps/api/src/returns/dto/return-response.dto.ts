@@ -260,6 +260,13 @@ export class ReturnListItemResponseDto {
   @ApiProperty({ nullable: true, description: 'ISO 8601.' })
   closedAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    description:
+      "ISO 8601 (#4624). When OpenLinker first saw the channel report the return cancelled; OpenLinker's own observation instant, because no channel reports one.",
+  })
+  sourceCancelledAt!: string | null;
+
   @ApiProperty({ description: 'ISO 8601.' })
   createdAt!: string;
 

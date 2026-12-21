@@ -511,6 +511,7 @@ export class ReturnsController {
       authorizedAt: this.toIso(record.authorizedAt),
       declinedAt: this.toIso(record.declinedAt),
       closedAt: this.toIso(record.closedAt),
+      sourceCancelledAt: this.toIso(record.sourceCancelledSeenAt ?? null),
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
       counters: this.toCountersDto(record),

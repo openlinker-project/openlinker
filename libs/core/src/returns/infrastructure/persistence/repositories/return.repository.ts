@@ -245,6 +245,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
   private static readonly RETURN_STAGE_PREDICATES: Record<ReturnStage, string> = {
     // 1. The SOURCE said it refused the return; that outranks every custody fact.
     declined: `r."declinedAt" IS NOT NULL`,
+    // 1b. The channel cancelled it and nothing arrived (#4624).
+    cancelled: `r."sourceCancelledSeenAt" IS NOT NULL AND ${ReturnRepository.SQL_RECEIVED} = 0`,
     // 2. Every line written off as never arriving. Needs the line COUNTS — no
     //    combination of quantity sums can express "every line".
     not_returned: `COALESCE(sc."lineCount", 0) > 0 AND COALESCE(sc."notReturnedLineCount", 0) = COALESCE(sc."lineCount", 0)`,
@@ -269,7 +271,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
    */
   // A decline the source reported (`declinedAt`) or accepted without an instant
   // of its own (`declineAcceptedAt`, Shopify): either way no parcel is expected.
-  private static readonly SQL_NOT_DECLINED = `(r."declinedAt" IS NULL AND r."declineAcceptedAt" IS NULL)`;
+  // A return the channel cancelled is not expected to arrive either (#4624).
+  private static readonly SQL_NOT_DECLINED = `(r."declinedAt" IS NULL AND r."declineAcceptedAt" IS NULL AND r."sourceCancelledSeenAt" IS NULL)`;
 
   private static readonly SEGMENT_PREDICATES: Record<ReturnSegment, string> = {
     // Custody has not finished arriving: nothing/partly here, or units still expected.
@@ -417,8 +420,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
     const rows = (await manager.query(
       `INSERT INTO "returns" (
          "id", "sourceConnectionId", "externalReturnId", "internalOrderId",
-         "externalOrderId", "origin", "rawStatus", "rawPayload", "openedAt"
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+         "externalOrderId", "origin", "rawStatus", "rawPayload", "openedAt",
+         "sourceCancelledSeenAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, CASE WHEN $10::boolean THEN now() END)
        ON CONFLICT ("sourceConnectionId", "externalReturnId")
          WHERE "externalReturnId" IS NOT NULL
        DO UPDATE SET
@@ -437,6 +441,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
          "rawPayload" = EXCLUDED."rawPayload",
          -- Opening happened once. A write that omits it must not erase it.
          "openedAt" = COALESCE(EXCLUDED."openedAt", "returns"."openedAt"),
+         -- The first sighting of a cancellation sticks (#4624): a later read
+         -- never moves it and never clears it.
+         "sourceCancelledSeenAt" = COALESCE("returns"."sourceCancelledSeenAt", EXCLUDED."sourceCancelledSeenAt"),
          -- "sourceConnectionId" / "externalReturnId" / "origin" / "createdAt"
          -- are deliberately absent: insert-only, see the method docblock.
          "updatedAt" = now()
@@ -451,6 +458,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
         input.rawStatus,
         input.rawPayload === null ? null : JSON.stringify(input.rawPayload),
         input.openedAt,
+        input.cancelledAtSource === true,
       ]
     )) as unknown;
 
@@ -1385,7 +1393,8 @@ export class ReturnRepository implements ReturnRepositoryPort {
       // Coerced at the mapping boundary, so an entry written by a newer release
       // and then rolled back is ABSENT from the domain record rather than
       // present-and-unrenderable (spec §4.4 S2-5).
-      readAuthorityAttentionEntries(header.omsAttention)
+      readAuthorityAttentionEntries(header.omsAttention),
+      header.sourceCancelledSeenAt ?? null
     );
   }
 

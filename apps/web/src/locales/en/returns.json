@@ -602,6 +602,7 @@
     "counterLine": "{received} of {expected} received",
     "stage": {
       "awaiting_parcel": "Awaiting parcel",
+      "cancelled": "Cancelled at the channel",
       "declined": "Declined",
       "disposed": "Disposed",
       "not_returned": "Not returned",

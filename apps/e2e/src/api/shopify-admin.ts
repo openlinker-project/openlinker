@@ -155,6 +155,29 @@ export class ShopifyAdmin {
     return requested.returnRequest.return.id;
   }
 
+  /** Approves a requested return in Shopify (the merchant clicking Approve). */
+  async approveReturn(returnId: string): Promise<void> {
+    const approved = await this.graphql<{
+      returnApproveRequest: { userErrors: Array<{ message: string }> };
+    }>(
+      `mutation($input: ReturnApproveRequestInput!) { returnApproveRequest(input: $input) { userErrors { message } } }`,
+      { input: { id: returnId } },
+    );
+    if (approved.returnApproveRequest.userErrors.length > 0) {
+      throw new Error(`returnApproveRequest refused: ${JSON.stringify(approved.returnApproveRequest.userErrors)}`);
+    }
+  }
+
+  /** Cancels an open return in Shopify (`returnCancel`). */
+  async cancelReturn(returnId: string): Promise<void> {
+    const cancelled = await this.graphql<{
+      returnCancel: { userErrors: Array<{ message: string }> };
+    }>(`mutation($id: ID!) { returnCancel(id: $id) { userErrors { message } } }`, { id: returnId });
+    if (cancelled.returnCancel.userErrors.length > 0) {
+      throw new Error(`returnCancel refused: ${JSON.stringify(cancelled.returnCancel.userErrors)}`);
+    }
+  }
+
   async returnStatus(returnId: string): Promise<string> {
     const read = await this.graphql<{ return: { status: string } }>(
       `query($id: ID!) { return(id: $id) { status } }`,

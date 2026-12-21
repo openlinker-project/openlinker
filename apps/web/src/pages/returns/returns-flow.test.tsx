@@ -93,6 +93,7 @@ function listItem(overrides: Partial<ReturnListItem> = {}): ReturnListItem {
     authorizedAt: null,
     declinedAt: null,
     closedAt: null,
+    sourceCancelledAt: null,
     createdAt: '2026-08-01T00:00:00.000Z',
     updatedAt: '2026-08-01T00:00:00.000Z',
     counters: {
@@ -275,6 +276,7 @@ describe('returns flows (#3078/#3086)', () => {
       authorizedAt: null,
       declinedAt: null,
       closedAt: null,
+      sourceCancelledAt: null,
       createdAt: orphanItem.createdAt,
       updatedAt: orphanItem.updatedAt,
       lines: [],

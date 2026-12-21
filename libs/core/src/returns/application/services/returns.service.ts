@@ -137,6 +137,7 @@ export class ReturnsService implements IReturnsService {
       rawStatus: observation.rawStatus,
       rawPayload: this.buildRawPayload(observation),
       openedAt: this.parseOpenedAt(externalReturnId, observation.createdAt),
+      cancelledAtSource: observation.isCancelledAtSource === true,
       lines: observation.lines.map((line, index) => this.toLineInput(line, index)),
     });
 

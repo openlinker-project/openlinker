@@ -141,6 +141,14 @@ export class ReturnOrmEntity {
   declineAcceptedAt!: Date | null;
 
   /**
+   * When OpenLinker first saw the channel report this return cancelled (#4624,
+   * Shopify `CANCELED`). OpenLinker's own observation instant: no channel
+   * reports one. Written by `upsertFromSource` only, and never cleared.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  sourceCancelledSeenAt!: Date | null;
+
+  /**
    * When an OPERATOR matched this orphan to an order, and who (#2372).
    *
    * Both are NULL for a return attributed at ingestion and for one the #2332

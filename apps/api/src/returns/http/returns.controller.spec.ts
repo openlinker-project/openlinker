@@ -244,6 +244,7 @@ describe('ReturnsController', () => {
           'origin',
           'rawStatus',
           'restockBlocked',
+          'sourceCancelledAt',
           'sourceConnectionId',
           'updatedAt',
         ].sort()
@@ -331,6 +332,7 @@ describe('ReturnsController', () => {
         'restockBlocked',
         'restockBlocks',
         'restockTargets',
+        'sourceCancelledAt',
         'sourceConnectionId',
         'updatedAt',
       ]);

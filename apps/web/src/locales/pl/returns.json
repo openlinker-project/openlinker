@@ -608,6 +608,7 @@
     "counterLine": "Przyjęto {received} z {expected}",
     "stage": {
       "awaiting_parcel": "Czeka na paczkę",
+      "cancelled": "Anulowany w kanale",
       "declined": "Odrzucony",
       "disposed": "Rozdysponowany",
       "not_returned": "Niezwrócony",

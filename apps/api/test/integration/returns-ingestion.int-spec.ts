@@ -154,6 +154,21 @@ describe('Returns Ingestion Integration', () => {
       expect(new Date(row.openedAt).toISOString()).toBe('2026-08-01T10:00:00.000Z');
     });
 
+    it('should stamp the first sighting of a channel cancellation and never move or clear it (#4624)', async () => {
+      await service().upsertFromObservation(connectionA, observation());
+      const before = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
+      expect(before[0]?.seen).toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation({ isCancelledAtSource: true }));
+      const [first] = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
+      expect(first?.seen).not.toBeNull();
+
+      await service().upsertFromObservation(connectionA, observation({ isCancelledAtSource: true }));
+      await service().upsertFromObservation(connectionA, observation());
+      const [last] = await query<{ seen: Date | null }>(`SELECT "sourceCancelledSeenAt" AS seen FROM "returns"`);
+      expect(new Date(last?.seen ?? 0).toISOString()).toBe(new Date(first?.seen ?? 0).toISOString());
+    });
+
     it('should keep two rows when two connections report the same external id', async () => {
       await service().upsertFromObservation(connectionA, observation());
       await service().upsertFromObservation(connectionB, observation());
