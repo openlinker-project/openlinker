@@ -623,6 +623,55 @@ export class ReturnRepository implements ReturnRepositoryPort {
     return rows.map((row) => row.id);
   }
 
+  async findIdsByScanCode(
+    code: string,
+    limit: number
+  ): Promise<Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>> {
+    const trimmed = code.trim();
+    if (trimmed.length === 0) return [];
+    // A waybill is matched as a whole JSON string value, never as a fragment,
+    // and only when long enough not to hit every short number in a payload.
+    const quoted = JSON.stringify(trimmed);
+    const rows: Array<{ id: string; matchedBy: string }> = await this.dataSource.query(
+      `SELECT r.id, CASE
+          WHEN r.id = $1 THEN 'id'
+          WHEN r."externalReturnId" = $1 THEN 'return-id'
+          WHEN r."rawPayload"->>'referenceNumber' = $1 THEN 'reference'
+          WHEN length($1) >= 6 AND strpos(r."rawPayload"::text, $2) > 0 THEN 'waybill'
+          ELSE 'sku' END AS "matchedBy"
+        FROM "returns" r
+        WHERE r.id = $1
+           OR r."externalReturnId" = $1
+           OR r."rawPayload"->>'referenceNumber' = $1
+           OR (length($1) >= 6 AND strpos(r."rawPayload"::text, $2) > 0)
+           OR EXISTS (SELECT 1 FROM "return_lines" l WHERE l."returnId" = r.id AND l.sku = $1)
+        ORDER BY r."createdAt" DESC
+        LIMIT $3`,
+      [trimmed, quoted, limit]
+    );
+    return rows.map((row) => ({
+      returnId: row.id,
+      matchedBy: row.matchedBy as 'id' | 'return-id' | 'reference' | 'waybill' | 'sku',
+    }));
+  }
+
+  async findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]> {
+    if (variantIds.length === 0) return [];
+    const rows: Array<{ id: string }> = await this.dataSource.query(
+      `SELECT r.id FROM "returns" r
+        WHERE EXISTS (
+          SELECT 1 FROM "return_lines" l
+           WHERE l."returnId" = r.id
+             AND l."resolvedVariantId" = ANY($1)
+             AND l."quantityReceived" < l."quantityAdvised"
+             AND l."custodyState" <> 'not_returned')
+        ORDER BY r."createdAt" DESC
+        LIMIT $2`,
+      [[...variantIds], limit]
+    );
+    return rows.map((row) => row.id);
+  }
+
   async findByExternalId(
     sourceConnectionId: string,
     externalReturnId: string

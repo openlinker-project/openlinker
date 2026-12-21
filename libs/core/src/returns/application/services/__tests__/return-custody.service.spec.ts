@@ -235,6 +235,35 @@ describe('ReturnCustodyService', () => {
     );
   });
 
+  describe('lookupParcel (#4624 E3)', () => {
+    it('should add the returns still expecting a variant a scanned barcode names', async () => {
+      const findIdsByScanCode = jest.fn(() => Promise.resolve([{ returnId: 'ol_return_a', matchedBy: 'sku' as const }]));
+      const findIdsAwaitingVariants = jest.fn(() => Promise.resolve(['ol_return_a', 'ol_return_b']));
+      Object.assign(repository, { findIdsByScanCode, findIdsAwaitingVariants });
+      Object.assign(products, {
+        getVariantsByBarcodes: jest.fn((_c: string, _v: string[], field: string) =>
+          Promise.resolve(field === 'ean' ? [{ id: 'ol_variant_9' }] : [])
+        ),
+      });
+
+      const matches = await service.lookupParcel(' 5901234000011 ');
+
+      expect(findIdsAwaitingVariants).toHaveBeenCalledWith(['ol_variant_9'], 20);
+      expect(matches).toEqual([
+        { returnId: 'ol_return_a', matchedBy: 'sku' },
+        { returnId: 'ol_return_b', matchedBy: 'ean' },
+      ]);
+    });
+
+    it('should not treat a code that is not a barcode as one', async () => {
+      const findIdsAwaitingVariants = jest.fn();
+      Object.assign(repository, { findIdsByScanCode: jest.fn(() => Promise.resolve([])), findIdsAwaitingVariants });
+
+      await expect(service.lookupParcel('A-4471-Z1')).resolves.toEqual([]);
+      expect(findIdsAwaitingVariants).not.toHaveBeenCalled();
+    });
+  });
+
   describe('setAsideLine (#4624 E3)', () => {
     it('should park received units with a set_aside act and move no counter', async () => {
       lineState = makeLine({ quantityReceived: 2, custodyState: 'received' });

@@ -48,6 +48,7 @@ import {
   type ReturnRestockTarget,
 } from '@openlinker/core/returns';
 import { ListReturnsQueryDto } from '../dto/list-returns-query.dto';
+import { ReturnLookupMatchDto, ReturnLookupQueryDto } from '../dto/return-photo.dto';
 import type {
   ReturnLineResponseDto,
   ReturnCountersDto,
@@ -180,6 +181,20 @@ export class ReturnsController {
       stageCounts,
       segmentCounts,
     };
+  }
+
+  @Roles('admin', 'operator')
+  @Get('lookup')
+  @ApiOperation({
+    summary: 'Find the returns a scanned parcel label names (#4624)',
+    description:
+      'Matches the OpenLinker return id, the source return id or reference number, a waybill in the ' +
+      'stored source payload, a line SKU, or a barcode whose catalogue variant is still expected back. ' +
+      'Declared before `:returnId` so the literal path is not swallowed.',
+  })
+  @ApiResponse({ status: 200, type: [ReturnLookupMatchDto] })
+  async lookup(@Query() query: ReturnLookupQueryDto): Promise<ReturnLookupMatchDto[]> {
+    return this.custody.lookupParcel(query.code);
   }
 
   @AnyRole()

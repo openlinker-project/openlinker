@@ -111,6 +111,7 @@ import type {
   ReceiveLineResult,
   RestockAttestationDetail,
   RestockBlockedDetail,
+  ReturnParcelLookupMatch,
   ReturnRestockTarget,
   SetAsideLineInput,
 } from './return-custody.service.interface';
@@ -118,6 +119,11 @@ import {
   AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN,
   IAutomationTriggerEmissionService,
 } from '@openlinker/core/automation';
+
+/** Most parcels a scan can name; a label that matches more is not a label. */
+const PARCEL_LOOKUP_LIMIT = 20;
+/** EAN-8, UPC-A, EAN-13 or GTIN-14. */
+const BARCODE = /^\d{8}$|^\d{12,14}$/;
 
 @Injectable()
 export class ReturnCustodyService implements IReturnCustodyService {
@@ -179,6 +185,48 @@ export class ReturnCustodyService implements IReturnCustodyService {
 
     await this.emitReturnTrigger('return.received', event.returnId, at);
     return { line: await this.requireLine(lineId), event };
+  }
+
+  async lookupParcel(code: string): Promise<ReturnParcelLookupMatch[]> {
+    const trimmed = code.trim();
+    if (trimmed.length === 0) return [];
+    const matches: ReturnParcelLookupMatch[] = await this.repository.findIdsByScanCode(trimmed, PARCEL_LOOKUP_LIMIT);
+    if (BARCODE.test(trimmed)) {
+      for (const returnId of await this.returnIdsByBarcode(trimmed)) {
+        if (!matches.some((m) => m.returnId === returnId)) {
+          matches.push({ returnId, matchedBy: 'ean' });
+        }
+      }
+    }
+    return matches.slice(0, PARCEL_LOOKUP_LIMIT);
+  }
+
+  /**
+   * A barcode names a catalogue variant, not a return: resolve it in every
+   * product master (variants are scoped per master), then keep the returns
+   * still expecting that variant. A master that cannot answer is skipped.
+   */
+  private async returnIdsByBarcode(barcode: string): Promise<string[]> {
+    let masters: Array<{ connectionId: string }>;
+    try {
+      masters = await this.integrations.listCapabilityAdapters<object>({ capability: 'ProductMaster', lazy: true });
+    } catch (error) {
+      this.logger.warn(`Barcode lookup could not list product masters: ${(error as Error).message}`);
+      return [];
+    }
+    const variantIds = new Set<string>();
+    for (const { connectionId } of masters) {
+      for (const field of ['ean', 'gtin'] as const) {
+        try {
+          for (const variant of await this.products.getVariantsByBarcodes(connectionId, [barcode], field)) {
+            variantIds.add(variant.id);
+          }
+        } catch (error) {
+          this.logger.warn(`Barcode lookup failed in ${connectionId}: ${(error as Error).message}`);
+        }
+      }
+    }
+    return this.repository.findIdsAwaitingVariants([...variantIds], PARCEL_LOOKUP_LIMIT);
   }
 
   async setAsideLine(lineId: string, input: SetAsideLineInput): Promise<ReceiveLineResult> {

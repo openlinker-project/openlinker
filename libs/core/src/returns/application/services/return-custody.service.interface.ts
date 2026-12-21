@@ -30,6 +30,11 @@ export interface ReceiveLineInput {
  * #4624 E3: park received units without disposing of them - to repair, to
  * decide later, or (surplus) to send back to the buyer. Stock does not move.
  */
+export interface ReturnParcelLookupMatch {
+  returnId: string;
+  matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' | 'ean';
+}
+
 export interface SetAsideLineInput {
   quantity: number;
   reason: ReturnSetAsideReason;
@@ -371,6 +376,14 @@ export interface IReturnCustodyService {
    * Never throws: every failure is one of the three non-resolved arms.
    */
   getRestockTarget(lineId: string): Promise<ReturnRestockTarget>;
+
+  /**
+   * #4624 E3: the returns a scanned label names - by return id, the source's
+   * return id or reference number, a waybill, a line SKU, or (for a barcode)
+   * a catalogue EAN whose variant is still expected back. Newest first, each
+   * return once. An empty answer means nothing matched, never an error.
+   */
+  lookupParcel(code: string): Promise<ReturnParcelLookupMatch[]>;
 
   /**
    * Every unresolved restock block on a return — the derivation behind the

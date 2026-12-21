@@ -88,6 +88,23 @@ export interface ReturnRepositoryPort {
   findIdsByExternalReturnId(externalReturnId: string, limit: number): Promise<string[]>;
 
   /**
+   * #4624 E3: the returns a scanned label code names, newest first: the
+   * OpenLinker id, the source's return id, the source's reference number, a
+   * waybill anywhere in the stored source payload (6+ characters, matched as a
+   * whole JSON string), or a line SKU. Each id once, with what matched first.
+   */
+  findIdsByScanCode(
+    code: string,
+    limit: number
+  ): Promise<Array<{ returnId: string; matchedBy: 'id' | 'return-id' | 'reference' | 'waybill' | 'sku' }>>;
+
+  /**
+   * #4624 E3: returns with a line of one of these variants still expected to
+   * arrive (received below advised, line not written off), newest first.
+   */
+  findIdsAwaitingVariants(variantIds: readonly string[], limit: number): Promise<string[]>;
+
+  /**
    * The idempotent update-or-create ingestion writes through (#2328).
    *
    * Header and lines in ONE transaction, one statement per table — a re-sync of

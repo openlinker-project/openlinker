@@ -6,9 +6,11 @@
  * @module apps/api/test/integration
  */
 import {
+  RETURN_CUSTODY_SERVICE_TOKEN,
   RETURN_PHOTO_MAX_PER_LINE,
   RETURN_PHOTO_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
+  type IReturnCustodyService,
   type IReturnPhotoService,
   type IReturnsService,
 } from '@openlinker/core/returns';
@@ -24,6 +26,9 @@ describe('Return photos integration (#4624)', () => {
     harness.getApp().get<IReturnPhotoService>(RETURN_PHOTO_SERVICE_TOKEN, { strict: false });
   const returns = (): IReturnsService =>
     harness.getApp().get<IReturnsService>(RETURNS_SERVICE_TOKEN, { strict: false });
+
+  const custody = (): IReturnCustodyService =>
+    harness.getApp().get<IReturnCustodyService>(RETURN_CUSTODY_SERVICE_TOKEN, { strict: false });
 
   beforeAll(async () => {
     harness = await getTestHarness();
@@ -79,5 +84,29 @@ describe('Return photos integration (#4624)', () => {
     expect(outcomes.filter((o) => o === 'ok')).toHaveLength(RETURN_PHOTO_MAX_PER_LINE);
     expect(outcomes.filter((o) => o === 'too-many')).toHaveLength(3);
     expect(await photos().listPhotos(returnId)).toHaveLength(RETURN_PHOTO_MAX_PER_LINE);
+  });
+
+  it('should find a parcel by return id, reference number, waybill and SKU, never by a fragment', async () => {
+    const { record } = await returns().upsertFromObservation(connectionId, {
+      externalReturnId: 'RET-SCAN-1',
+      externalOrderId: 'ORD-2',
+      referenceNumber: 'REF-77',
+      rawStatus: 'IN_TRANSIT',
+      createdAt: '2026-12-21T10:00:00.000Z',
+      raw: { parcels: [{ waybill: 'INPOST123456789' }] },
+      lines: [{ quantity: 1, sku: 'SKU-SCAN', name: 'Kubek' }],
+    });
+
+    const lookup = (code: string): Promise<string[]> =>
+      custody()
+        .lookupParcel(code)
+        .then((matches) => matches.map((m) => `${m.returnId}:${m.matchedBy}`));
+
+    expect(await lookup('RET-SCAN-1')).toEqual([`${record.id}:return-id`]);
+    expect(await lookup('REF-77')).toEqual([`${record.id}:reference`]);
+    expect(await lookup('INPOST123456789')).toEqual([`${record.id}:waybill`]);
+    expect(await lookup('SKU-SCAN')).toEqual([`${record.id}:sku`]);
+    expect(await lookup(record.id)).toEqual([`${record.id}:id`]);
+    expect(await lookup('INPOST1234')).toEqual([]);
   });
 });
