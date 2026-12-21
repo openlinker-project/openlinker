@@ -127,6 +127,7 @@ export const AutomationStepReasonCodeValues = [
   'shipment-marketplace-ships',
   'shipment-other-carrier',
   'shipment-no-weight',
+  'shipment-no-dimensions',
   'shipment-no-address',
   'shipment-failed',
   'shipment-label-bought',

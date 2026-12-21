@@ -12,6 +12,9 @@
  *   bundle as its components, ADR-083; `resolveAutoDispatchParcel`) with the
  *   routing rule's parcel profile; an
  *   item with no weight REFUSES rather than guessing what the carrier charges;
+ * - a carrier that declares it needs an explicit box, with no box on the rule,
+ *   REFUSES before the carrier is called (#3651's `no-dimensions` preflight),
+ *   so the step says what to fix instead of passing on the carrier's words;
  * - `IShipmentDispatchService.dispatch` resolves the carrier from routing and
  *   reuses an active shipment, so the step never buys a second label.
  *
@@ -25,13 +28,20 @@
 import { Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 
+import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IFulfillmentRoutingService } from '@openlinker/core/mappings';
 import type { IOrderRecordService, orderFromReadySnapshot } from '@openlinker/core/orders';
 import type { IProductsService } from '@openlinker/core/products';
 import type {
+  DeliveryIntent,
   IShipmentDispatchService,
+  ShipmentDispatchInput,
+  ShippingProviderManagerPort,
+  findMissingParcelRequirement,
+  isParcelRequirementsReader,
   mergeAutoDispatchParcelOptions,
   resolveAutoDispatchParcel,
+  resolveCarrierMethod,
   resolveOrderDispatchTarget,
 } from '@openlinker/core/shipping';
 
@@ -114,6 +124,13 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
       if (recipient === null) {
         return failed(step, 'shipment-no-address', 'The order has no address a parcel can go to, so no label was bought.');
       }
+      if (await this.missesRequiredDimensions(action.carrierId, deliveryIntent, parcel)) {
+        return failed(
+          step,
+          'shipment-no-dimensions',
+          'The carrier needs the parcel size and the shipping rule gives none, so no label was bought. Set a box on the shipping rule.',
+        );
+      }
 
       const result = await shipping.dispatch({
         sourceConnectionId: record.sourceConnectionId,
@@ -143,6 +160,23 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
         report: { attributedTo: ATTRIBUTION_OPENLINKER, message },
       };
     }
+  }
+
+  /** #3651's label-on-accept preflight; when it cannot be asked, the carrier decides as before. */
+  private async missesRequiredDimensions(
+    carrierId: string,
+    deliveryIntent: DeliveryIntent,
+    parcel: NonNullable<ShipmentDispatchInput['parcel']>,
+  ): Promise<boolean> {
+    const integrations = this.delegates.resolve<IIntegrationsService>({ barrel: '@openlinker/core/integrations', tokenName: 'INTEGRATIONS_SERVICE_TOKEN' });
+    const isReader = this.delegates.resolveExport<typeof isParcelRequirementsReader>('@openlinker/core/shipping', 'isParcelRequirementsReader');
+    const methodFor = this.delegates.resolveExport<typeof resolveCarrierMethod>('@openlinker/core/shipping', 'resolveCarrierMethod');
+    const missing = this.delegates.resolveExport<typeof findMissingParcelRequirement>('@openlinker/core/shipping', 'findMissingParcelRequirement');
+    if (!integrations || !isReader || !methodFor || !missing) return false;
+    const adapter = await integrations.getCapabilityAdapter<ShippingProviderManagerPort>(carrierId, 'ShippingProviderManager');
+    if (!isReader(adapter)) return false;
+    const method = methodFor(deliveryIntent, adapter.getSupportedMethods());
+    return method !== null && missing(parcel, adapter.getParcelRequirements(method)) !== null;
   }
 }
 

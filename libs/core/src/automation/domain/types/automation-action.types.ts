@@ -90,6 +90,10 @@ export type AutomationEmailRecipient =
   | { readonly kind: 'buyer' }
   | { readonly kind: 'address'; readonly address: string };
 
+/** How a `send-email` body is written (#4472). Absent means plain text. */
+export const AutomationEmailBodyFormatValues = ['text', 'html'] as const;
+export type AutomationEmailBodyFormat = (typeof AutomationEmailBodyFormatValues)[number];
+
 /**
  * One step in a rule's ordered `actions` array. Discriminated on `action`;
  * each member carries exactly the parameters spec §5.3b declares for it.
@@ -99,10 +103,6 @@ export type AutomationEmailRecipient =
  * choose it is a second answer that can disagree with the first), and the relay
  * sends what OL knows rather than an operator-picked status vocabulary.
  */
-/** How a `send-email` body is written (#4472). Absent means plain text. */
-export const AutomationEmailBodyFormatValues = ['text', 'html'] as const;
-export type AutomationEmailBodyFormat = (typeof AutomationEmailBodyFormatValues)[number];
-
 export type AutomationAction =
   | { readonly action: 'issue-sales-document' }
   | {

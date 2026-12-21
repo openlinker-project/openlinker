@@ -541,6 +541,7 @@
     "shipment-label-bought": "Etykieta nadawcza została kupiona.",
     "shipment-marketplace-ships": "To zamówienie wysyła sam marketplace, więc etykieta nie jest potrzebna.",
     "shipment-no-address": "Zamówienie nie ma adresu, na który da się wysłać paczkę.",
+    "shipment-no-dimensions": "Przewoźnik potrzebuje wymiarów paczki, a reguła wysyłki ich nie podaje, więc etykiety nie kupiono. Ustaw karton w regule wysyłki.",
     "shipment-no-weight": "Któryś produkt w zamówieniu nie ma wagi, więc etykiety nie kupiono. Uzupełnij wagę produktu.",
     "shipment-not-for-return": "Etykieta dotyczy zamówień, a to zdarzenie dotyczyło zwrotu.",
     "shipment-order-missing": "Nie znaleziono zamówienia.",

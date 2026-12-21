@@ -163,7 +163,9 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
 
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, recipient.address, 'mailer-unavailable');
-    const mailboxId = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    const mailbox = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailbox === null) return this.fail(ctx, null, recipient.address, 'send-failed');
+    const { mailboxId } = mailbox;
     if (mailboxId === null) return this.fail(ctx, null, recipient.address, 'no-mailbox');
 
     const composed = composeReceiptEmail({
@@ -249,7 +251,9 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     const mailer = this.resolveMailer();
     if (mailer === null) return this.fail(ctx, null, address, 'mailer-unavailable');
     const order = await this.orderRecords.getOrderRecord(ctx.internalOrderId);
-    const mailboxId = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    const mailbox = await this.defaultMailbox(order?.sourceConnectionId ?? null);
+    if (mailbox === null) return this.fail(ctx, null, address, 'send-failed');
+    const { mailboxId } = mailbox;
     if (mailboxId === null) return this.fail(ctx, null, address, 'no-mailbox');
 
     const attachment = await this.attachments.resolveAttachment(record.id);
@@ -304,11 +308,18 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     return scrubEmailAddresses(error instanceof Error ? error.message : String(error));
   }
 
-  /** #4472: a document email leaves from the order connection's default mailbox. */
-  private async defaultMailbox(connectionId: string | null): Promise<string | null> {
-    if (connectionId === null) return null;
+  /**
+   * #4472: a document email leaves from the order connection's default mailbox.
+   * `null` means the connection could not be read: that is a failure to retry,
+   * not "no mailbox", which would point the operator at a setting that is fine.
+   */
+  private async defaultMailbox(
+    connectionId: string | null
+  ): Promise<{ mailboxId: string | null } | null> {
+    if (connectionId === null) return { mailboxId: null };
     try {
-      return readBuyerEmailsDefaultMailbox((await this.connections.get(connectionId)).config);
+      const config = (await this.connections.get(connectionId)).config;
+      return { mailboxId: readBuyerEmailsDefaultMailbox(config) };
     } catch (error) {
       this.logger.warn(
         `Could not read connection ${connectionId} for the mailbox: ${this.describeError(error)}`

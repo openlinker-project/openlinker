@@ -531,6 +531,7 @@
     "shipment-label-bought": "The shipping label was bought.",
     "shipment-marketplace-ships": "The marketplace ships this order itself, so no label is needed.",
     "shipment-no-address": "The order has no address a parcel can go to.",
+    "shipment-no-dimensions": "The carrier needs the parcel size and the shipping rule gives none, so no label was bought. Set a box on the shipping rule.",
     "shipment-no-weight": "An item in the order has no weight, so no label was bought. Add the weight on the product.",
     "shipment-not-for-return": "Labels are bought for orders, and this event was about a return.",
     "shipment-order-missing": "The order could not be found.",

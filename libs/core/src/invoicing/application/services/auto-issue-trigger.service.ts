@@ -529,7 +529,6 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     bundleDocument?: BundleDocumentPresentation,
     options?: AutoIssueOptions,
   ): Promise<SalesDocumentBlockOutcome> {
-    const issueOptions = options;
     // D8: only ACTIVE connections receive issuance jobs. The scheduler's
     // `status: 'active'` filter already excludes disabled/error/needs_reauth
     // connections. #2156: a candidate needs EITHER capability, not just
@@ -640,7 +639,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           taxRateEra,
           buyerTaxId,
           bundleDocument,
-          issueOptions,
+          options,
         );
     }
   }

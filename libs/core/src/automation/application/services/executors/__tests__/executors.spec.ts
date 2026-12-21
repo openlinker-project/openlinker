@@ -110,6 +110,27 @@ describe('HoldExecutorService (#4472)', () => {
     expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: 'hold-other-reason' });
     expect(holds.release).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['the resume reports a failure', { resume: jest.fn().mockResolvedValue({ status: 'failed' }) }],
+    ['no resume service exists', null],
+  ])('should fail with hold-resume-failed when %s', async (_label, resume) => {
+    const holds = holdOn();
+    const result = await new HoldExecutorService(
+      stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds, ...(resume ? { ORDER_PROVISIONING_RESUME_SERVICE_TOKEN: resume } : {}) }),
+    ).execute(input({ action: 'release-hold', holdReason: null, note: '' } as AutomationAction));
+    expect(result).toMatchObject({ status: 'failed', reasonCode: 'hold-resume-failed' });
+    expect(holds.release).toHaveBeenCalled();
+  });
+
+  it("should leave a person's hold alone", async () => {
+    const error = Object.assign(new Error('not permitted'), { name: 'HoldReleaseNotPermittedError' });
+    const holds = holdOn({ release: jest.fn().mockRejectedValue(error) });
+    const result = await new HoldExecutorService(stubResolver({ ORDER_HOLD_SERVICE_TOKEN: holds })).execute(
+      input({ action: 'release-hold', holdReason: null, note: '' } as AutomationAction),
+    );
+    expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: 'hold-placed-by-person' });
+  });
 });
 
 describe('IssueSalesDocumentExecutorService (#4472)', () => {
@@ -144,19 +165,25 @@ describe('IssueSalesDocumentExecutorService (#4472)', () => {
 
 describe('DispatchShipmentExecutorService (#4472)', () => {
   const ACTION = { action: 'dispatch-shipment', carrierId: 'carrier-1', serviceId: null, packagePresetId: null, cashOnDelivery: false } as AutomationAction;
-  const build = (resolution: Record<string, unknown>, parcel: unknown = { weightGrams: 500 }) => {
+  const build = (
+    resolution: Record<string, unknown>,
+    parcel: unknown = { weightGrams: 500 },
+    extra: { services?: Record<string, unknown>; exports?: Record<string, unknown> } = {},
+  ) => {
     const shipping = { dispatch: jest.fn().mockResolvedValue({ kind: 'dispatched', shipment: {} }) };
     const services: Record<string, unknown> = {
       ORDER_RECORD_SERVICE_TOKEN: { getOrderRecord: jest.fn().mockResolvedValue({ sourceConnectionId: 'c1', sourceDeliveryMethodId: 'd1', physicalItems: [{ variantId: 'v1', quantity: 1 }] }) },
       FULFILLMENT_ROUTING_SERVICE_TOKEN: { resolve: jest.fn().mockResolvedValue({ processorKind: 'ol_managed_carrier', processorConnectionId: 'carrier-1', parcelProfile: null, ...resolution }) },
       PRODUCTS_SERVICE_TOKEN: { getVariantsByIds: jest.fn().mockResolvedValue([{ id: 'v1', weightGrams: 500 }]) },
       SHIPMENT_DISPATCH_SERVICE_TOKEN: shipping,
+      ...extra.services,
     };
     const exports: Record<string, unknown> = {
       orderFromReadySnapshot: () => ({ totals: { total: 10, currency: 'PLN' } }),
       resolveOrderDispatchTarget: () => ({ deliveryIntent: 'courier', recipient: { name: 'A' }, paczkomatId: undefined }),
       resolveAutoDispatchParcel: () => parcel,
       mergeAutoDispatchParcelOptions: () => ({}),
+      ...extra.exports,
     };
     const resolver = {
       resolve: (ref: { tokenName: string }) => services[ref.tokenName] ?? null,
@@ -181,6 +208,20 @@ describe('DispatchShipmentExecutorService (#4472)', () => {
   it('should refuse rather than guess when an item has no weight', async () => {
     const { executor, shipping } = build({}, null);
     expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-no-weight' });
+    expect(shipping.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('should refuse before the carrier when it needs a box the rule does not give (#3651)', async () => {
+    const carrier = { getSupportedMethods: () => ['courier'], getParcelRequirements: () => ({ dimensions: true }) };
+    const { executor, shipping } = build({}, { weightGrams: 500 }, {
+      services: { INTEGRATIONS_SERVICE_TOKEN: { getCapabilityAdapter: jest.fn().mockResolvedValue(carrier) } },
+      exports: {
+        isParcelRequirementsReader: () => true,
+        resolveCarrierMethod: () => 'courier',
+        findMissingParcelRequirement: () => 'dimensions',
+      },
+    });
+    expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-no-dimensions' });
     expect(shipping.dispatch).not.toHaveBeenCalled();
   });
 });
@@ -373,6 +414,38 @@ describe('SendEmailExecutorService', () => {
 
     expect(result).toMatchObject({ status: 'nothing-to-do', reasonCode: code });
     expect(mailer.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('should fail, not report "no mailbox", when the order connection cannot be read (#4472)', async () => {
+    const mailer = { sendEmail: jest.fn() };
+    const orders = {
+      getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: 'buyer@example.com', sourceConnectionId: 'conn-shop' }),
+    };
+    const connections = { get: jest.fn().mockRejectedValue(new Error('connection timeout')) };
+    const executor = new SendEmailExecutorService(
+      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders, CONNECTION_PORT_TOKEN: connections }),
+    );
+
+    const result = await executor.execute(input(BUYER_SEND));
+
+    expect(result).toMatchObject({ status: 'failed', reasonCode: 'email-failed' });
+    expect(mailer.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('should not need the connection when the rule picked the mailbox (#4472)', async () => {
+    const mailer = { sendEmail: jest.fn().mockResolvedValue(undefined) };
+    const orders = {
+      getOrderRecord: jest.fn().mockResolvedValue({ buyerEmail: 'buyer@example.com', sourceConnectionId: 'conn-shop' }),
+    };
+    const connections = { get: jest.fn().mockRejectedValue(new Error('connection timeout')) };
+    const executor = new SendEmailExecutorService(
+      stubResolver({ MAILER_TOKEN: mailer, ORDER_RECORD_SERVICE_TOKEN: orders, CONNECTION_PORT_TOKEN: connections }),
+    );
+
+    const result = await executor.execute(input({ ...BUYER_SEND, senders: { 'conn-shop': 'mb-invoices' } }));
+
+    expect(result.status).toBe('done');
+    expect(connections.get).not.toHaveBeenCalled();
   });
 
   it('should FAIL rather than silently skip when no buyer email is stored', async () => {

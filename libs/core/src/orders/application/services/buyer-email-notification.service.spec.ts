@@ -99,6 +99,27 @@ describe('BuyerEmailNotificationService', () => {
     expect(mailer.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('should send nothing and record no-mailbox when neither the rule nor the connection names one', async () => {
+    connections.get.mockResolvedValue(connection({}, ['OfferManager']));
+
+    const result = await service.send(input);
+
+    expect(result).toMatchObject({ status: 'suppressed', reason: 'no-mailbox' });
+    expect(repository.recordSuppression).toHaveBeenCalledWith(
+      expect.objectContaining({ suppressionReason: 'no-mailbox' })
+    );
+    expect(mailer.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('should fail, not record no-mailbox, when the connection cannot be read', async () => {
+    connections.get.mockRejectedValue(new Error('connection timeout'));
+
+    const result = await service.send(input);
+
+    expect(result.status).toBe('failed');
+    expect(repository.recordSuppression).not.toHaveBeenCalled();
+  });
+
   it('should claim the slot, send without a per-template reply-to and settle it as sent', async () => {
     connections.get.mockResolvedValue(connection(optedIn, ['OfferManager']));
 

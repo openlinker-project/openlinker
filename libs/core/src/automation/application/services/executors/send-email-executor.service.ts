@@ -154,6 +154,18 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
     let mailboxId: string | undefined;
     if (recipient.kind === 'buyer') {
       const mailbox = await this.resolveBuyerMailbox(input, record?.sourceConnectionId ?? null);
+      if (mailbox.kind === 'read-failed') {
+        // A failed read is not "no mailbox": that would point the operator at a
+        // setting that is fine, and a failed step can be retried.
+        const message = `The order's connection could not be read, so nothing was sent: ${mailbox.message}`;
+        return {
+          ...step,
+          status: 'failed',
+          reasonCode: 'email-failed',
+          detail: message,
+          report: { attributedTo: ATTRIBUTION_OPENLINKER, message },
+        };
+      }
       if (mailbox.kind !== 'mailbox') {
         return {
           ...step,
@@ -200,25 +212,25 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
   private async resolveBuyerMailbox(
     input: AutomationActionExecutionInput,
     connectionId: string | null
-  ): Promise<BuyerEmailMailboxResolution> {
+  ): Promise<BuyerEmailMailboxResolution | { kind: 'read-failed'; message: string }> {
     if (input.action.action !== 'send-email' || connectionId === null) return { kind: 'missing' };
+    const senders = input.action.senders;
+    // The rule's own pick needs no connection read.
+    const picked = resolveBuyerEmailMailbox({ senders, connectionId, connectionConfig: null });
+    if (picked.kind !== 'missing') return picked;
     const connections = this.delegates.resolve<ConnectionPort>({
       barrel: '@openlinker/core/identifier-mapping',
       tokenName: 'CONNECTION_PORT_TOKEN',
     });
-    let config = null;
+    if (!connections) return picked;
     try {
-      config = connections ? (await connections.get(connectionId)).config : null;
+      const { config } = await connections.get(connectionId);
+      return resolveBuyerEmailMailbox({ senders, connectionId, connectionConfig: config });
     } catch (error) {
-      this.logger.warn(
-        `Could not read connection ${connectionId} for the email sender: ${String(error)}`
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Could not read connection ${connectionId} for the email sender: ${message}`);
+      return { kind: 'read-failed', message };
     }
-    return resolveBuyerEmailMailbox({
-      senders: input.action.senders,
-      connectionId,
-      connectionConfig: config,
-    });
   }
 
   /**

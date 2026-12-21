@@ -524,6 +524,60 @@ describe('AutoIssueTriggerService', () => {
     });
   });
 
+  // #4472: an automation step is the instruction to issue now, so `explicit`
+  // skips the trigger model - and nothing else.
+  describe('explicit issue from an automation step (#4472)', () => {
+    const explicit = (order: Order): Promise<unknown> =>
+      service.onOrderTransition(order, 'src-1', undefined, null, null, undefined, { explicit: true });
+
+    it.each([
+      ['manual', makeOrder({ paymentStatus: 'paid' })],
+      ['auto-on-paid', makeOrder({ paymentStatus: 'awaiting' })],
+      ['batched', makeOrder({ paymentStatus: 'paid' })],
+      ['auto-on-shipped', makeOrder({ status: 'processing' })],
+    ])('%s: issues when explicit and waits when not', async (model, order) => {
+      connectionPort.list.mockResolvedValue([makeConnection(model)]);
+
+      await service.onOrderTransition(order, 'src-1');
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+
+      await explicit(order);
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].jobType).toBe('invoicing.issue');
+    });
+
+    it('still refuses when routing cannot decide', async () => {
+      connectionPort.list.mockResolvedValue([
+        makeConnection('manual', { id: 'conn-a' }),
+        makeConnection('manual', { id: 'conn-b' }),
+      ]);
+      salesDocumentRules.resolveRouting.mockResolvedValue({
+        kind: 'unresolved',
+        reason: 'ambiguous-connection-no-primary',
+      });
+
+      const outcome = await explicit(makeOrder({ paymentStatus: 'paid' }));
+
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ kind: 'blocked', block: { reason: 'unresolved-routing' } });
+    });
+
+    // The one-document-per-order guard is the write path's (#2047,
+    // `InvoiceService.issueInvoice` -> `OrderAlreadyInvoicedException`), not
+    // the gate's. What the gate owes it is the SAME idempotency key the
+    // trigger-model path uses, so an explicit issue dedups against an auto one.
+    it('enqueues under the same idempotency key the trigger-model path uses', async () => {
+      connectionPort.list.mockResolvedValue([makeConnection('manual')]);
+
+      await explicit(makeOrder({ paymentStatus: 'paid' }));
+
+      expect(syncJobs.schedule.mock.calls[0]?.[0]).toMatchObject({
+        jobType: 'invoicing.issue',
+        idempotencyKey: 'invoice:conn-inv-1:order-1',
+      });
+    });
+  });
+
   // #3582: each kind reads its own trigger model, with the legacy key as the
   // fallback. Both map entries are set on single-kind connections, so a gate
   // that read the wrong kind's entry would fail these, not pass by accident.

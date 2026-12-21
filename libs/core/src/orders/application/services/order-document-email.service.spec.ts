@@ -103,6 +103,15 @@ describe('OrderDocumentEmailService', () => {
       expect(mailer?.sendEmail).not.toHaveBeenCalled();
     });
 
+    it('should fail with send-failed, not no-mailbox, when the connection cannot be read (#4472)', async () => {
+      connections.get.mockRejectedValue(new Error('connection timeout'));
+
+      const result = await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
+
+      expect(result).toEqual(expect.objectContaining({ status: 'refused', reason: 'send-failed' }));
+      expect(mailer?.sendEmail).not.toHaveBeenCalled();
+    });
+
     it('should send through the order connection default mailbox (#4472)', async () => {
       await service.sendInvoiceEmail({ invoiceId: 'inv-1', actorUserId: 'u1' });
 

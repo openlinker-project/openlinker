@@ -6,11 +6,31 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateBy,
+  isUUID,
+} from 'class-validator';
 import {
   BuyerEmailTemplateValues,
+  NO_MAILBOX,
   type BuyerEmailTemplate,
 } from '@openlinker/core/identifier-mapping';
+
+/** Every value is a mailbox id or `'none'`, so a junk value is a 400, not a 500 at send time. */
+function isSenderMap(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every((pick) => pick === NO_MAILBOX || (typeof pick === 'string' && isUUID(pick)))
+  );
+}
 
 export class SendBuyerEmailTestDto {
   @ApiProperty({
@@ -62,6 +82,13 @@ export class SendBuyerEmailTestDto {
   })
   @IsOptional()
   @IsObject()
+  @ValidateBy({
+    name: 'isSenderMap',
+    validator: {
+      validate: isSenderMap,
+      defaultMessage: () => "senders values must each be a mailbox id or 'none'",
+    },
+  })
   senders?: Record<string, string>;
 }
 
