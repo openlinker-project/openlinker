@@ -157,18 +157,9 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     // a mirror destination) and later routed (OMS switched on, a re-route),
     // or the other way round. Each path keys its own rows, so each must see
     // what the OTHER already took out, or the same sale is lowered twice.
-    const crossPath = new Map<string, InventorySaleDecrement>();
-    const unrouted = isUnroutedSaleWorkId(input.workId);
-    for (const row of await this.decrements.findByOrderId(input.orderId)) {
-      if (
-        row.ownerConnectionId !== null &&
-        row.idempotencyKey.startsWith('sale:') &&
-        isUnroutedSaleWorkId(row.workId) !== unrouted &&
-        LOWERED_STATUSES.includes(row.status)
-      ) {
-        crossPath.set(`${row.ownerConnectionId}|${row.orderLineId}`, row);
-      }
-    }
+    // Read once here so a skip needs no lock; the fresh-write path reads it
+    // again under the position lock (see `decrementLine`).
+    const crossPath = await this.readCrossPath(input);
     const outcomes: SaleDecrementLineOutcome[] = [];
     const holdCloseFailedLineIds: string[] = [];
 
@@ -263,18 +254,7 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
 
     const loweredElsewhere = crossPath.get(`${owner}|${line.orderLineId}`);
     if (loweredElsewhere !== undefined) {
-      await this.decrements.recordUnclaimed(ref, {
-        status: 'skipped',
-        reason: 'order-in-owner',
-        detail: isUnroutedSaleWorkId(loweredElsewhere.workId)
-          ? 'already lowered for this order before it was routed'
-          : 'already lowered for this order by its routed fulfilment work',
-      });
-      const row = await this.decrements.findByKey(ref.idempotencyKey);
-      if (!(await this.consumeHoldIfSettled(input.orderId, line.orderLineId, row))) {
-        holdCloseFailedLineIds.push(line.orderLineId);
-      }
-      return this.reportRow(line, row, false);
+      return this.skipLoweredElsewhere(input, line, ref, loweredElsewhere, holdCloseFailedLineIds);
     }
 
     const ownerIsSource = owner === input.orderSourceConnectionId;
@@ -350,6 +330,14 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
           holdCloseFailedLineIds.push(line.orderLineId);
         }
         return await this.reportExisting(line, existing, adapters, resolution.position);
+      }
+
+      // The other path takes this same position lock before it claims, so
+      // re-reading here closes the window in which an unrouted and a routed run
+      // of one order both missed each other in the unlocked read above.
+      const lateCrossPath = (await this.readCrossPath(input)).get(`${owner}|${line.orderLineId}`);
+      if (lateCrossPath !== undefined) {
+        return await this.skipLoweredElsewhere(input, line, ref, lateCrossPath, holdCloseFailedLineIds);
       }
 
       const adapter = await this.resolveAdapter(owner, adapters);
@@ -563,6 +551,50 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
       }
     }
     return this.reportRow(line, await this.decrements.findByKey(existing.idempotencyKey), false);
+  }
+
+  /**
+   * The rows the OTHER path (unrouted vs routed) wrote for this order that took,
+   * or may have taken, units out of a master - keyed `{owner}|{orderLineId}`.
+   */
+  private async readCrossPath(
+    input: DecrementForWorkInput
+  ): Promise<Map<string, InventorySaleDecrement>> {
+    const crossPath = new Map<string, InventorySaleDecrement>();
+    const unrouted = isUnroutedSaleWorkId(input.workId);
+    for (const row of await this.decrements.findByOrderId(input.orderId)) {
+      if (
+        row.ownerConnectionId !== null &&
+        row.idempotencyKey.startsWith('sale:') &&
+        isUnroutedSaleWorkId(row.workId) !== unrouted &&
+        LOWERED_STATUSES.includes(row.status)
+      ) {
+        crossPath.set(`${row.ownerConnectionId}|${row.orderLineId}`, row);
+      }
+    }
+    return crossPath;
+  }
+
+  /** Record the line as skipped because the other path already lowered it. */
+  private async skipLoweredElsewhere(
+    input: DecrementForWorkInput,
+    line: SaleDecrementLineInput,
+    ref: SaleDecrementLineRef,
+    loweredElsewhere: InventorySaleDecrement,
+    holdCloseFailedLineIds: string[]
+  ): Promise<SaleDecrementLineOutcome> {
+    await this.decrements.recordUnclaimed(ref, {
+      status: 'skipped',
+      reason: 'order-in-owner',
+      detail: isUnroutedSaleWorkId(loweredElsewhere.workId)
+        ? 'already lowered for this order before it was routed'
+        : 'already lowered for this order by its routed fulfilment work',
+    });
+    const row = await this.decrements.findByKey(ref.idempotencyKey);
+    if (!(await this.consumeHoldIfSettled(input.orderId, line.orderLineId, row))) {
+      holdCloseFailedLineIds.push(line.orderLineId);
+    }
+    return this.reportRow(line, row, false);
   }
 
   private reportRow(

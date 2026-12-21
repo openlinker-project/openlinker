@@ -519,6 +519,28 @@ describe('InventorySaleDecrementService', () => {
       expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
     });
 
+    it('should re-check under the position lock for a lowering the other path made meanwhile', async () => {
+      // The unrouted run claims its row while this routed run waits for the lock.
+      syncLock.acquire.mockImplementationOnce(async () => {
+        await repository.claim({
+          idempotencyKey: 'sale:conn-shop:mirror:conn-shop:line-1~c:ol_variant_1',
+          orderId: 'ol_order_1',
+          workId: 'mirror:conn-shop',
+          orderLineId: componentLine.orderLineId,
+          productId: componentLine.productId,
+          productVariantId: componentLine.productVariantId,
+          ownerConnectionId: 'conn-shop',
+          quantity: 1,
+        });
+        return 'lock-token';
+      });
+
+      const result = await service.decrementForWork(input({ workId: 'w-routed', lines: [componentLine] }));
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
     it('should still lower a line split across two routed works', async () => {
       await service.decrementForWork(input({ workId: 'w-a', lines: [componentLine] }));
       await service.decrementForWork(input({ workId: 'w-b', lines: [componentLine] }));
