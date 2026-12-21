@@ -2303,6 +2303,16 @@ describe('InfaktInvoicingAdapter', () => {
       expect(result).toEqual({ delivered: true, recipient: null });
     });
 
+    it('should send a correction through corrective_invoices, where inFakt keeps it (#4624 E6)', async () => {
+      http.seed('POST', 'corrective_invoices/kor-uuid-1/deliver_via_email.json', {});
+
+      await adapter.sendByEmail({ externalInvoiceId: 'kor-uuid-1', documentType: 'corrected' });
+
+      expect(
+        http.calls.some((c) => c.method === 'POST' && c.path === 'corrective_invoices/kor-uuid-1/deliver_via_email.json'),
+      ).toBe(true);
+    });
+
     it('should omit locale/send_copy when not provided (inFakt defaults apply)', async () => {
       http.seed('POST', 'invoices/inv-uuid-1/deliver_via_email.json', {});
 

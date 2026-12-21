@@ -216,6 +216,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
         externalInvoiceId: record.providerInvoiceId,
         locale: input.locale,
         sendCopy: input.sendCopy,
+        documentType: record.documentType,
       });
       if (!result.delivered) return this.fail(ctx, 'provider', address, 'send-failed');
       const recipient = result.recipient ?? address;

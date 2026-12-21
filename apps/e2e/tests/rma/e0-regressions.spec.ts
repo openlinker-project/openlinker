@@ -12,8 +12,15 @@
 import { expect, test } from '../../src/fixtures/test';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
-import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
+import { rmaOl, type ReturnListPage } from '../../src/support/rma-ol';
 import { findOrderByNumber, shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
+import {
+  correctionsOf,
+  createShoperOrder,
+  scrappedShoperReturn,
+  toCorrectionLines,
+  type CorrectionPreview,
+} from '../../src/support/rma-shoper-flow';
 import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
 
 const RMA = process.env.E2E_RMA === '1';
@@ -42,12 +49,26 @@ test.describe('RMA E0 regressions (#4624)', () => {
   test.skip(!RMA, 'needs the olrma sandbox stack (E2E_RMA=1)');
   test.describe.configure({ mode: 'serial', timeout: 900_000 });
 
-  test('E0-1 Shopify: a declined return leaves the receiving worklist', async ({ page, env, jobs }, testInfo) => {
+  test('E0-1 Shopify: a declined return leaves the receiving worklist', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
     const shopify = requireShopify();
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('shopify');
 
-    const { returnId } = await shopifyReturnInOl(ol, shopify, jobs, connectionId, SHOPIFY_MUG, '43.49');
+    const { returnId } = await shopifyReturnInOl(
+      ol,
+      shopify,
+      jobs,
+      connectionId,
+      SHOPIFY_MUG,
+      '43.49'
+    );
     const declined = await ol.post<{ declinedAt?: string | null }>(`/returns/${returnId}/decline`, {
       reasonCode: 'FINAL_SALE',
       comment: 'RMA e2e #4624',
@@ -55,7 +76,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
     expect(declined.status, JSON.stringify(declined.body)).toBeLessThan(300);
 
     const worklist = await ol.get<ReturnListPage>(
-      `/returns?segment=needs_receiving&sourceConnectionId=${connectionId}&limit=100`,
+      `/returns?segment=needs_receiving&sourceConnectionId=${connectionId}&limit=100`
     );
     expect(worklist.items.map((item) => item.id)).not.toContain(returnId);
 
@@ -75,7 +96,10 @@ test.describe('RMA E0 regressions (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const shoperId = await ol.connectionId('shoper');
     const infaktId = await ol.connectionId('infakt');
 
@@ -92,12 +116,18 @@ test.describe('RMA E0 regressions (#4624)', () => {
     expect(invoice.body.status, JSON.stringify(invoice.body)).toBe('issued');
 
     const firstReturn = await scrappedShoperReturn(ol, order.internalOrderId, shoperId);
-    const firstProposal = await ol.get<CorrectionPreview>(`/returns/${firstReturn}/correction-proposal`);
+    const firstProposal = await ol.get<CorrectionPreview>(
+      `/returns/${firstReturn}/correction-proposal`
+    );
     expect(firstProposal.proposal.invoiceRecordId).toBe(invoice.body.id);
     const correctionKey = `rma-e2e-e0-2-corr-${shoperOrder}`;
     const corrected = await ol.post<{ id?: string; status?: string; code?: string }>(
       `/invoices/${invoice.body.id}/correct`,
-      { lines: toCorrectionLines(firstProposal), reason: 'Zwrot towaru', idempotencyKey: correctionKey },
+      {
+        lines: toCorrectionLines(firstProposal),
+        reason: 'Zwrot towaru',
+        idempotencyKey: correctionKey,
+      }
     );
     // A slow inFakt answers 504 in-doubt; the recovery sweep then reads the task instead of re-sending.
     if (corrected.status === 504) {
@@ -122,7 +152,9 @@ test.describe('RMA E0 regressions (#4624)', () => {
     const correction = corrections.find((record) => record.status === 'issued');
 
     const secondReturn = await scrappedShoperReturn(ol, order.internalOrderId, shoperId);
-    const secondProposal = await ol.get<CorrectionPreview>(`/returns/${secondReturn}/correction-proposal`);
+    const secondProposal = await ol.get<CorrectionPreview>(
+      `/returns/${secondReturn}/correction-proposal`
+    );
     expect(secondProposal.proposal.invoiceRecordId).toBe(correction?.id);
     expect(secondProposal.proposal.lines[0]?.newQuantity).toBe(0);
 
@@ -136,19 +168,29 @@ test.describe('RMA E0 regressions (#4624)', () => {
         `Shoper order ${shoperOrder} x2, inFakt invoice ${invoice.body.id}; return 1 -> one correction ` +
         `(${corrected.status === 504 ? 'in doubt, resolved from the task' : 'issued at once'}), ` +
         'the same key again creates none; return 2 proposes 1 -> 0 against the correction',
-      channelResponse: { correction: correction?.id, secondProposal: secondProposal.proposal.lines[0] },
+      channelResponse: {
+        correction: correction?.id,
+        secondProposal: secondProposal.proposal.lines[0],
+      },
     });
   });
 
-  test('E0-3 WooCommerce: a refund after completion is not a cancellation', async ({ page, env, jobs }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+  test('E0-3 WooCommerce: a refund after completion is not a cancellation', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('woocommerce');
 
     const orderId = (
       await wp(
         "$p=wc_get_product_id_by_sku('WC-JEANS-S');$o=wc_create_order();$o->add_product(wc_get_product($p),1);" +
           "$o->set_billing_email('rma-e2e@example.com');$o->set_billing_first_name('Anna');$o->set_billing_last_name('Testowa');" +
-          "$o->calculate_totals();$o->update_status('completed');echo $o->get_id();",
+          "$o->calculate_totals();$o->update_status('completed');echo $o->get_id();"
       )
     ).trim();
     const internalOrderId = await wooOrderInOl(ol, jobs, connectionId, orderId);
@@ -156,16 +198,18 @@ test.describe('RMA E0 regressions (#4624)', () => {
     const refund = await wp(
       `$o=wc_get_order(${orderId});$items=[];foreach($o->get_items() as $id=>$it){$items[$id]=['qty'=>$it->get_quantity(),'refund_total'=>$it->get_total()];}` +
         `$r=wc_create_refund(['order_id'=>${orderId},'amount'=>$o->get_total(),'reason'=>'rma-e2e','line_items'=>$items,'refund_payment'=>false,'restock_items'=>true]);` +
-        `echo is_wp_error($r)?'ERR '.$r->get_error_message():'refund='.$r->get_id().' status='.wc_get_order(${orderId})->get_status();`,
+        `echo is_wp_error($r)?'ERR '.$r->get_error_message():'refund='.$r->get_id().' status='.wc_get_order(${orderId})->get_status();`
     );
     expect(refund).toContain('status=refunded');
 
     const after = await ol.waitFor('OpenLinker re-read the refunded order', async () => {
       await jobs.trigger({ connectionId, jobType: 'marketplace.orders.poll' });
       const order = await ol.get<{ orderSnapshot: { status: string }; cancelledAt: string | null }>(
-        `/orders/${internalOrderId}`,
+        `/orders/${internalOrderId}`
       );
-      return order.orderSnapshot.status === 'refunded' || order.cancelledAt !== null ? order : undefined;
+      return order.orderSnapshot.status === 'refunded' || order.cancelledAt !== null
+        ? order
+        : undefined;
     });
     expect(after.cancelledAt).toBeNull();
     expect(after.orderSnapshot.status).toBe('refunded');
@@ -185,12 +229,16 @@ test.describe('RMA E0 regressions (#4624)', () => {
     page,
     env,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('shoper');
-    const internalOrderId = process.env.E2E_RMA_SHOPER_ORDER ?? 'ol_order_bb21981575e24c9c9812fb2c91362c72';
+    const internalOrderId =
+      process.env.E2E_RMA_SHOPER_ORDER ?? 'ol_order_bb21981575e24c9c9812fb2c91362c72';
     const sku = process.env.E2E_RMA_SHOPER_SKU ?? 'SHO-SYLVECO';
     const record = (
-      acknowledgeOverReturn?: boolean,
+      acknowledgeOverReturn?: boolean
     ): Promise<{ status: number; body: { returnId?: string; reason?: string } }> =>
       ol.post<{ returnId?: string; reason?: string }>('/returns/record', {
         internalOrderId,
@@ -226,10 +274,14 @@ test.describe('RMA E0 regressions (#4624)', () => {
   });
 
   test('E0-7 inFakt: a 4xx names the fields inFakt refused', async ({ page, env }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('infakt');
     // PrestaShop order #7: its product carries a 0% rate, which inFakt refuses without an exemption reason.
-    const orderId = process.env.E2E_RMA_INFAKT_REJECTED_ORDER ?? 'ol_order_525dba40bb5148388417de92893ba8fb';
+    const orderId =
+      process.env.E2E_RMA_INFAKT_REJECTED_ORDER ?? 'ol_order_525dba40bb5148388417de92893ba8fb';
 
     const issued = await ol.post<{ message?: string; failureCode?: string }>('/invoices', {
       connectionId,
@@ -257,21 +309,38 @@ test.describe('RMA E0 regressions (#4624)', () => {
     jobs,
   }, testInfo) => {
     const shopify = requireShopify();
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('shopify');
-    const connection = await ol.get<{ config: Record<string, unknown> }>(`/connections/${connectionId}`);
+    const connection = await ol.get<{ config: Record<string, unknown> }>(
+      `/connections/${connectionId}`
+    );
 
-    const { returnId } = await shopifyReturnInOl(ol, shopify, jobs, connectionId, SHOPIFY_TSHIRT_M, '82.99');
+    const { returnId } = await shopifyReturnInOl(
+      ol,
+      shopify,
+      jobs,
+      connectionId,
+      SHOPIFY_TSHIRT_M,
+      '82.99'
+    );
     let detail = await ol.get<ReturnDetail>(`/returns/${returnId}`);
     const line = detail.lines[0];
     expect(line).toBeDefined();
-    const received = await ol.post(`/returns/${returnId}/lines/${line.id}/receive`, { quantity: 1 });
+    const received = await ol.post(`/returns/${returnId}/lines/${line.id}/receive`, {
+      quantity: 1,
+    });
     expect(received.status, JSON.stringify(received.body)).toBeLessThan(300);
 
     detail = await ol.get<ReturnDetail>(`/returns/${returnId}`);
     expect(detail.restockTargets[line.id]?.sourceRestocksOnReturn).toBe(true);
     await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
-    await page.getByRole('button', { name: /^Zapisz, co się stało z / }).first().click();
+    await page
+      .getByRole('button', { name: /^Zapisz, co się stało z / })
+      .first()
+      .click();
     await expect(page.getByText('Sprawdź stan przed przyjęciem')).toBeVisible();
     await recordCell(page, testInfo, {
       feature: 'E0-6',
@@ -287,7 +356,7 @@ test.describe('RMA E0 regressions (#4624)', () => {
     try {
       const blocked = await ol.post<{ restockBlocked: { detail: string | null } | null }>(
         `/returns/${returnId}/lines/${line.id}/dispose`,
-        { quantity: 1, disposition: 'restock' },
+        { quantity: 1, disposition: 'restock' }
       );
       expect(blocked.body.restockBlocked).not.toBeNull();
 
@@ -309,7 +378,9 @@ test.describe('RMA E0 regressions (#4624)', () => {
     const before = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
     await page.reload();
     await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
-    await expect(page.locator('.returns-restock-blocked__cause')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('.returns-restock-blocked__cause')).toHaveCount(0, {
+      timeout: 30_000,
+    });
     const after = await shopify.available(SHOPIFY_TSHIRT_M, SHOPIFY_STOCKED_LOCATION);
     expect(after).toBe((before ?? 0) + 1);
     await recordCell(page, testInfo, {
@@ -330,92 +401,3 @@ function requireShopify(): ShopifyAdmin {
 }
 
 /** A fresh paid order and a buyer return request on Shopify, both ingested by OpenLinker. */
-interface CorrectionPreview {
-  proposal: {
-    invoiceRecordId: string;
-    lines: Array<{ selectedOriginalLineNumber: number | null; newQuantity: number | null }>;
-  };
-}
-
-function toCorrectionLines(preview: CorrectionPreview): Array<{ originalLineNumber: number; newQuantity: number }> {
-  return preview.proposal.lines.flatMap((line) =>
-    line.selectedOriginalLineNumber === null || line.newQuantity === null
-      ? []
-      : [{ originalLineNumber: line.selectedOriginalLineNumber, newQuantity: line.newQuantity }],
-  );
-}
-
-async function correctionsOf(ol: RmaOl, internalOrderId: string): Promise<Array<{ id: string; status: string }>> {
-  const page = await ol.get<{ items: Array<{ id: string; status: string; documentType: string; orderId: string }> }>(
-    `/invoices?limit=100`,
-  );
-  return page.items.filter((record) => record.orderId === internalOrderId && record.documentType === 'corrected');
-}
-
-/** An operator return of one unit, received and written off, so it proposes a correction. */
-async function scrappedShoperReturn(ol: RmaOl, internalOrderId: string, sourceConnectionId: string): Promise<string> {
-  const recorded = await ol.post<{ returnId: string }>('/returns/record', {
-    internalOrderId,
-    sourceConnectionId,
-    lines: [{ sku: process.env.E2E_RMA_SHOPER_SKU ?? 'SHO-SYLVECO', reason: 'other', quantityAdvised: 1 }],
-  });
-  expect(recorded.status, JSON.stringify(recorded.body)).toBeLessThan(300);
-  const detail = await ol.get<ReturnDetail>(`/returns/${recorded.body.returnId}`);
-  const lineId = detail.lines[0]?.id ?? '';
-  await ol.post(`/returns/${recorded.body.returnId}/lines/${lineId}/receive`, { quantity: 1 });
-  await ol.post(`/returns/${recorded.body.returnId}/lines/${lineId}/dispose`, { quantity: 1, disposition: 'scrap' });
-  return recorded.body.returnId;
-}
-
-/** A Shoper order through the shop's REST API, for the product the matrix uses. Returns its number. */
-async function createShoperOrder(quantity: number): Promise<string> {
-  const base = process.env.E2E_SHOPER_URL;
-  const token = process.env.E2E_SHOPER_TOKEN;
-  if (!base || !token) {
-    throw new Error('E2E_SHOPER_URL / E2E_SHOPER_TOKEN are not set');
-  }
-  const address = {
-    firstname: 'Jan',
-    lastname: 'Testowy',
-    street1: 'ul. Długa 1',
-    city: 'Kraków',
-    postcode: '31-147',
-    country_code: 'PL',
-    phone: '500600700',
-  };
-  const response = await fetch(`${base}/webapi/rest/orders`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      user_id: 6,
-      email: 'jan.testowy@example.com',
-      status_id: 2,
-      currency_id: 1,
-      shipping_id: 1,
-      payment_id: 1,
-      lang_id: 1,
-      shipping_tax_id: 1,
-      shipping_cost: 0,
-      notes: 'RMA e2e #4624',
-      billing_address: address,
-      delivery_address: address,
-      products: [
-        {
-          stock_id: Number(process.env.E2E_RMA_SHOPER_STOCK_ID ?? 219),
-          quantity,
-          price: 42,
-          name: 'Sylveco krem pod oczy łagodzący',
-          code: process.env.E2E_RMA_SHOPER_SKU ?? 'SHO-SYLVECO',
-          tax_value: 23,
-          unit: 'szt.',
-        },
-      ],
-    }),
-  });
-  const body = (await response.json()) as unknown;
-  if (!response.ok || typeof body !== 'number') {
-    throw new Error(`Shoper order create failed: HTTP ${response.status} ${JSON.stringify(body)}`);
-  }
-  return String(body);
-}
-

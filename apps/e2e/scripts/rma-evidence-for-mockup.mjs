@@ -24,6 +24,7 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
+  'E6-documents|shoper': ['E6', 'Korekta z dostawą i e-mail', 'Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.'],
   'E2-commission|allegro': ['E2', 'Wniosek o zwrot prowizji', 'Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.'],
   'K1-close|shopify': ['E2', 'Zamknięcie zwrotu w Shopify', 'Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).'],
   'E2-refund-from-ol|allegro': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze wysłany do Allegro za zwrócone sztuki. Allegro przyjmuje go i rozlicza później.'],
@@ -66,6 +67,7 @@ const ROWS = {
   'E2-refund-from-ol|allegro': ['Zwrot pieniędzy z OL'],
   'K1-close|shopify': ['Zamknięcie zwrotu w kanale', 'Zwrot pieniędzy z OL'],
   'E2-commission|allegro': ['Zwrot pieniędzy z OL'],
+  'E6-documents|shoper': ['Faktura i korekta'],
 };
 
 function lastBy(file, key) {

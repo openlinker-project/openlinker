@@ -1303,8 +1303,11 @@ export class InfaktInvoicingAdapter
       ...(locale ? { locale } : {}),
       ...(cmd.sendCopy !== undefined ? { send_copy: cmd.sendCopy } : {}),
     };
+    // A correction lives under `corrective_invoices/`; the `invoices/` path
+    // answers 404 for it (verified on the sandbox, 2026-12-22: 202 there).
+    const resource = isCorrectionRecord(cmd.documentType ?? '') ? 'corrective_invoices' : 'invoices';
     await this.http.postForEffect(
-      `invoices/${encodeURIComponent(cmd.externalInvoiceId)}/deliver_via_email.json`,
+      `${resource}/${encodeURIComponent(cmd.externalInvoiceId)}/deliver_via_email.json`,
       payload,
     );
     this.logger.log(`Infakt invoice ${cmd.externalInvoiceId} emailed to buyer`);
