@@ -8,11 +8,14 @@
  * @module apps/e2e/tests/rma
  */
 import { expect, test } from '../../src/fixtures/test';
+import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
 import { recordCell } from '../../src/support/rma-matrix';
 import { rmaOl } from '../../src/support/rma-ol';
+import { shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
 import { wooOrderInOl, wp } from '../../src/support/rma-woo-flow';
 
 const RMA = process.env.E2E_RMA === '1';
+const SHOPIFY_MUG = 'gid://shopify/ProductVariant/68451786129689';
 
 test.describe('RMA E2 money (#4624)', () => {
   test.skip(!RMA, 'needs the olrma sandbox stack (E2E_RMA=1)');
@@ -23,10 +26,17 @@ test.describe('RMA E2 money (#4624)', () => {
     env,
     jobs,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('woocommerce');
-    const connection = await ol.get<{ config: Record<string, unknown> }>(`/connections/${connectionId}`);
-    await ol.patch(`/connections/${connectionId}`, { config: { ...connection.config, refundsEnabled: true } });
+    const connection = await ol.get<{ config: Record<string, unknown> }>(
+      `/connections/${connectionId}`
+    );
+    await ol.patch(`/connections/${connectionId}`, {
+      config: { ...connection.config, refundsEnabled: true },
+    });
 
     try {
       const [orderId, total] = (
@@ -34,7 +44,7 @@ test.describe('RMA E2 money (#4624)', () => {
           "$p=wc_get_product_id_by_sku('WC-JEANS-S');$o=wc_create_order();$o->add_product(wc_get_product($p),1);" +
             "$o->set_billing_email('rma-e2e@example.com');$o->set_billing_first_name('Anna');$o->set_billing_last_name('Testowa');" +
             "$o->set_payment_method('bacs');$o->set_payment_method_title('Przelew bankowy');" +
-            "$o->calculate_totals();$o->update_status('completed');echo $o->get_id().' '.$o->get_total();",
+            "$o->calculate_totals();$o->update_status('completed');echo $o->get_id().' '.$o->get_total();"
         )
       )
         .trim()
@@ -51,16 +61,22 @@ test.describe('RMA E2 money (#4624)', () => {
 
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
       await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
-      await expect(page.getByText('OpenLinker zapisuje ten zwrot w WooCommerce.', { exact: false })).toBeVisible();
+      await expect(
+        page.getByText('OpenLinker zapisuje ten zwrot w WooCommerce.', { exact: false })
+      ).toBeVisible();
       await page.getByLabel(/Zwrócona kwota/).fill(total);
       await page.getByRole('button', { name: 'Potwierdź zwrot pieniędzy' }).click();
-      await expect(page.getByText(/Kanał odpowiedział: .*Przelew bankowy/).first()).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText('Wysłane do kanału przez OpenLinker.', { exact: false })).toBeVisible();
+      await expect(page.getByText(/Kanał odpowiedział: .*Przelew bankowy/).first()).toBeVisible({
+        timeout: 60_000,
+      });
+      await expect(
+        page.getByText('Wysłane do kanału przez OpenLinker.', { exact: false })
+      ).toBeVisible();
 
       const inShop = (
         await wp(
           `$o=wc_get_order(${orderId});$r=$o->get_refunds();` +
-            "echo count($r).'|'.($r?$r[0]->get_amount():'').'|'.($r?$r[0]->get_reason():'');",
+            "echo count($r).'|'.($r?$r[0]->get_amount():'').'|'.($r?$r[0]->get_reason():'');"
         )
       ).trim();
       const [count, amount, reason] = inShop.split('|');
@@ -69,7 +85,11 @@ test.describe('RMA E2 money (#4624)', () => {
       expect(reason).toContain('[OL refund:');
 
       // Confirming again must not refund twice: the attempt is already claimed.
-      const again = await ol.post(`/returns/${returnId}/refund`, { amount: total, currency: 'PLN', reason: 'withdrawal' });
+      const again = await ol.post(`/returns/${returnId}/refund`, {
+        amount: total,
+        currency: 'PLN',
+        reason: 'withdrawal',
+      });
       expect(again.status).toBe(409);
       const after = (await wp(`echo count(wc_get_order(${orderId})->get_refunds());`)).trim();
       expect(after).toBe('1');
@@ -90,49 +110,70 @@ test.describe('RMA E2 money (#4624)', () => {
     page,
     env,
   }, testInfo) => {
-    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
     const connectionId = await ol.connectionId('allegro');
-    const connection = await ol.get<{ config: Record<string, unknown> }>(`/connections/${connectionId}`);
+    const connection = await ol.get<{ config: Record<string, unknown> }>(
+      `/connections/${connectionId}`
+    );
 
     // A buyer return from the 21.12 sandbox session whose line is tied to its order line.
-    const list = await ol.get<{ items: Array<{ id: string; internalOrderId: string | null; declinedAt: string | null }> }>(
-      `/returns?limit=50&sourceConnectionId=${connectionId}`,
-    );
+    const list = await ol.get<{
+      items: Array<{ id: string; internalOrderId: string | null; declinedAt: string | null }>;
+    }>(`/returns?limit=50&sourceConnectionId=${connectionId}`);
     let target: { returnId: string; amount: string } | undefined;
     for (const item of list.items) {
       if (item.internalOrderId === null || item.declinedAt !== null) continue;
       const detail = await ol.get<{
         refunds: unknown[];
-        lines: Array<{ resolvedOrderLineId: string | null; quantityAdvised: number; moneyState: string }>;
+        lines: Array<{
+          resolvedOrderLineId: string | null;
+          quantityAdvised: number;
+          moneyState: string;
+        }>;
       }>(`/returns/${item.id}`);
       const line = detail.lines.find((l) => l.resolvedOrderLineId !== null);
-      if (detail.refunds.length > 0 || line === undefined || line.moneyState === 'in_doubt') continue;
-      const order = await ol.get<{ orderSnapshot: { items: Array<{ id: string; price: number }> } }>(
-        `/orders/${item.internalOrderId}`,
-      );
+      if (detail.refunds.length > 0 || line === undefined || line.moneyState === 'in_doubt')
+        continue;
+      const order = await ol.get<{
+        orderSnapshot: { items: Array<{ id: string; price: number }> };
+      }>(`/orders/${item.internalOrderId}`);
       const price = order.orderSnapshot.items.find((i) => i.id === line.resolvedOrderLineId)?.price;
       if (price === undefined) continue;
       target = { returnId: item.id, amount: (price * line.quantityAdvised).toFixed(2) };
       break;
     }
-    test.skip(target === undefined, 'no Allegro return with a resolved line and no refund left on this stack');
+    test.skip(
+      target === undefined,
+      'no Allegro return with a resolved line and no refund left on this stack'
+    );
     const { returnId, amount } = target!;
 
-    await ol.patch(`/connections/${connectionId}`, { config: { ...connection.config, refundsEnabled: true } });
+    await ol.patch(`/connections/${connectionId}`, {
+      config: { ...connection.config, refundsEnabled: true },
+    });
     try {
       await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
       await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
-      await expect(page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })).toBeVisible();
+      await expect(
+        page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })
+      ).toBeVisible();
       await page.getByLabel(/Zwrócona kwota/).fill(amount);
       await page.getByRole('button', { name: 'Potwierdź zwrot pieniędzy' }).click();
       const outcome = page
-        .getByText(/Kanał odpowiedział: Allegro refund status|Zwrot pieniędzy wysłany do kanału|Kanał odmówił/)
+        .getByText(
+          /Kanał odpowiedział: Allegro refund status|Zwrot pieniędzy wysłany do kanału|Kanał odmówił/
+        )
         .first();
       await expect(outcome).toBeVisible({ timeout: 90_000 });
       const said = (await outcome.textContent()) ?? '';
       expect(said, 'Allegro must accept the refund, not refuse it').not.toContain('Kanał odmówił');
 
-      const after = await ol.get<{ refunds: Array<{ amount: string; executedBy: string }> }>(`/returns/${returnId}`);
+      const after = await ol.get<{ refunds: Array<{ amount: string; executedBy: string }> }>(
+        `/returns/${returnId}`
+      );
       expect(after.refunds).toEqual([expect.objectContaining({ executedBy: 'refund_executor' })]);
 
       await recordCell(page, testInfo, {
@@ -141,6 +182,74 @@ test.describe('RMA E2 money (#4624)', () => {
         status: 'ok',
         note: `return ${returnId}: ${amount} PLN sent to Allegro by line; answer: ${said}`,
         channelResponse: said,
+      });
+    } finally {
+      await ol.patch(`/connections/${connectionId}`, { config: connection.config });
+    }
+  });
+
+  test('K1 Shopify: a refund sent from OpenLinker closes the Shopify return', async ({
+    page,
+    env,
+    jobs,
+  }, testInfo) => {
+    const config = shopifyAdminConfigFromEnv();
+    test.skip(config === null, 'SHOPIFY_* not set');
+    const shopify = new ShopifyAdmin(config!);
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
+    const connectionId = await ol.connectionId('shopify');
+    const connection = await ol.get<{ config: Record<string, unknown> }>(
+      `/connections/${connectionId}`
+    );
+
+    const { returnId } = await shopifyReturnInOl(
+      ol,
+      shopify,
+      jobs,
+      connectionId,
+      SHOPIFY_MUG,
+      '43.49'
+    );
+    const detail = await ol.get<{ externalReturnId: string }>(`/returns/${returnId}`);
+    const shopifyReturnGid = `gid://shopify/Return/${detail.externalReturnId}`;
+    const approved = await ol.post(`/returns/${returnId}/authorize`, {});
+    expect(approved.status, JSON.stringify(approved.body)).toBeLessThan(300);
+    expect(await shopify.returnStatus(shopifyReturnGid)).toBe('OPEN');
+
+    await ol.patch(`/connections/${connectionId}`, {
+      config: { ...connection.config, refundsThroughShopify: true },
+    });
+    try {
+      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+      await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
+      await expect(
+        page.getByText('OpenLinker wysyła ten zwrot do Shopify', { exact: false })
+      ).toBeVisible();
+      await page.getByLabel(/Zwrócona kwota/).fill('43.49');
+      await page.getByRole('button', { name: 'Potwierdź zwrot pieniędzy' }).click();
+      await expect(page.getByText('Zwrot pieniędzy wysłany do kanału.').first()).toBeVisible({
+        timeout: 90_000,
+      });
+
+      const status = await ol.waitFor(
+        'Shopify return closed',
+        async () => {
+          const now = await shopify.returnStatus(shopifyReturnGid);
+          return now === 'CLOSED' ? now : undefined;
+        },
+        60_000
+      );
+      expect(status).toBe('CLOSED');
+
+      await recordCell(page, testInfo, {
+        feature: 'K1-close',
+        platform: 'shopify',
+        status: 'ok',
+        note: `Shopify return ${detail.externalReturnId}: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED`,
+        channelResponse: { shopifyStatus: status },
       });
     } finally {
       await ol.patch(`/connections/${connectionId}`, { config: connection.config });
