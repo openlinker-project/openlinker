@@ -230,7 +230,7 @@ export class WooCommerceOrderSourceAdapter
       const createdAt = normGmt(o.date_created_gmt, o.date_created);
       return {
         externalOrderId: String(o.id),
-        eventType: mapWooCommerceEventType(o.status, occurredAt === createdAt),
+        eventType: mapWooCommerceEventType(o.status, occurredAt === createdAt, wasCompleted(o)),
         occurredAt,
         // occurredAt is part of the key so two modifications WITHOUT a status
         // change (e.g. an address edit) still produce distinct events instead
@@ -376,12 +376,23 @@ export class WooCommerceOrderSourceAdapter
 
 // ─── module-level helpers (not exported) ────────────────────────────────────
 
-function mapWooCommerceEventType(status: string, isNew: boolean): OrderFeedEventType {
+function wasCompleted(order: Pick<WooCommerceOrder, 'date_completed_gmt' | 'date_completed'>): boolean {
+  const at = order.date_completed_gmt ?? order.date_completed;
+  return typeof at === 'string' && at.trim().length > 0;
+}
+
+function mapWooCommerceEventType(status: string, isNew: boolean, completed: boolean): OrderFeedEventType {
   const s = status.toLowerCase();
   // WC `failed` is a recoverable *payment* failure (the order itself is not
   // cancelled), so it maps to `updated` rather than `cancelled` - otherwise a
   // transient payment hiccup would cancel the destination order. Only the
   // genuinely-terminal `cancelled`/`refunded` statuses map to `cancelled`.
+  //
+  // Except a refund of an order that was already completed: that is a return,
+  // and the store restocks it itself. As a cancellation OpenLinker set
+  // cancelledAt and enqueued a marketplace stock restore on top of the store's
+  // own (live run 2026-12-21, #4624).
+  if (s === 'refunded' && completed) return 'updated';
   if (s === 'cancelled' || s === 'refunded') return 'cancelled';
   if (s === 'processing') return 'paid';
   if (isNew) return 'created';
