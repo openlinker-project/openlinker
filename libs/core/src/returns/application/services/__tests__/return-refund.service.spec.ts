@@ -194,7 +194,6 @@ describe('ReturnRefundService', () => {
         sourceConnectionId: 'conn-1',
       });
     });
-
   });
 
   describe('triggerRefund - order refund ceiling (#3289)', () => {
@@ -352,12 +351,9 @@ describe('ReturnRefundService', () => {
       const result = await service.triggerRefund(RETURN_ID, INPUT);
 
       expect(result.moneyState).toBe('refunded');
-      expect(repository.settleRefundState).toHaveBeenCalledWith(
-        RETURN_ID,
-        [LINE_ID],
-        'refunded',
-        ['in_doubt']
-      );
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'refunded', [
+        'in_doubt',
+      ]);
       expect(result.refundRecordIntent).toMatchObject({
         executedBy: 'refund_executor',
         recordedAt: PROVIDER_INSTANT,
@@ -437,12 +433,10 @@ describe('ReturnRefundService', () => {
 
       // The observation may resolve a line an attempt left `triggered` as well
       // as one left `in_doubt` — and must never re-open a settled `refunded`.
-      expect(repository.settleRefundState).toHaveBeenCalledWith(
-        RETURN_ID,
-        [LINE_ID],
-        'refunded',
-        ['triggered', 'in_doubt']
-      );
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'refunded', [
+        'triggered',
+        'in_doubt',
+      ]);
     });
 
     it('should refuse a contended observation rather than racing a live trigger', async () => {
@@ -473,12 +467,82 @@ describe('ReturnRefundService', () => {
     it('should clear the block on a terminal `denied` so another attempt is permitted', async () => {
       await service.recordRefundObservation(RETURN_ID, { observedState: 'denied' });
 
+      expect(repository.settleRefundState).toHaveBeenCalledWith(RETURN_ID, [LINE_ID], 'denied', [
+        'triggered',
+        'in_doubt',
+      ]);
+    });
+  });
+
+  describe('settleChannelRefunds - the channel refunded on its own (#4624 E2)', () => {
+    function lineOf(resolvedOrderLineId: string | null): ReturnLine {
+      const base = buildLine();
+      return Object.assign(Object.create(ReturnLine.prototype), base, {
+        resolvedOrderLineId,
+      }) as ReturnLine;
+    }
+    function returnWith(lines: ReturnLine[], declinedAt: Date | null = null): ReturnRecord {
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        lines,
+        declinedAt,
+      }) as ReturnRecord;
+    }
+
+    it('should move the return lines the refund names by order line to refunded, from any state but refunded', async () => {
+      const record = returnWith([lineOf('li-1')]);
+      repository.listReturns = jest.fn().mockResolvedValue([record]);
+      repository.findById = jest.fn().mockResolvedValue(record);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        {
+          externalRefundId: 'rf-1',
+          occurredAt: PROVIDER_INSTANT,
+          lines: [{ sourceOrderLineId: 'li-1' }],
+        },
+      ]);
+
+      expect(moved).toBe(1);
       expect(repository.settleRefundState).toHaveBeenCalledWith(
         RETURN_ID,
         [LINE_ID],
-        'denied',
-        ['triggered', 'in_doubt']
+        'refunded',
+        expect.arrayContaining(['not_refundable', 'pending', 'denied', 'triggered', 'in_doubt'])
       );
+      expect(repository.settleRefundState.mock.calls[0][3]).not.toContain('refunded');
+      expect(lock.release).toHaveBeenCalled();
+    });
+
+    it('should settle nothing without the channel instant or the order lines, never by amount', async () => {
+      repository.listReturns = jest.fn();
+
+      expect(
+        await service.settleChannelRefunds(ORDER_ID, [
+          { externalRefundId: 'rf-1', occurredAt: null, lines: [{ sourceOrderLineId: 'li-1' }] },
+          { externalRefundId: 'rf-2', occurredAt: PROVIDER_INSTANT },
+        ])
+      ).toBe(0);
+      expect(repository.listReturns).not.toHaveBeenCalled();
+    });
+
+    it('should leave a declined return and lines of other order lines alone', async () => {
+      repository.listReturns = jest
+        .fn()
+        .mockResolvedValue([
+          returnWith([lineOf('li-1')], new Date()),
+          returnWith([lineOf('li-9')]),
+        ]);
+      repository.findById = jest.fn().mockResolvedValue(returnWith([lineOf('li-9')]));
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        {
+          externalRefundId: 'rf-1',
+          occurredAt: PROVIDER_INSTANT,
+          lines: [{ sourceOrderLineId: 'li-1' }],
+        },
+      ]);
+
+      expect(moved).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
     });
   });
 });

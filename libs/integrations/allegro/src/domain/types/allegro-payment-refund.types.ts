@@ -14,6 +14,8 @@ export interface AllegroPaymentRefundWire {
   order?: { id?: string };
   createdAt?: string;
   totalValue?: { amount?: string; currency?: string };
+  /** The checkout-form line items the refund covers (#4624 E2). */
+  lineItems?: Array<{ id?: string }>;
 }
 
 export interface AllegroPaymentRefundsResponse {

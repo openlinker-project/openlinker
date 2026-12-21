@@ -92,12 +92,14 @@ import {
 import { ReturnRefundContendedError } from '../../domain/exceptions/return-refund-contended.error';
 import { ReturnRefundObservationInvalidError } from '../../domain/exceptions/return-refund-observation-invalid.error';
 import { ReturnRepositoryPort } from '../../domain/ports/return-repository.port';
+import { REFUND_ATTEMPTABLE_MONEY_STATES } from '../../domain/types/return-line.types';
 import { RETURN_REPOSITORY_TOKEN, RETURNS_SERVICE_TOKEN } from '../../returns.tokens';
 import {
   RETURN_REFUND_LOCK_TTL_MS,
   returnRefundLockKey,
 } from './return-refund-lock';
 import type {
+  ChannelRefundSettlement,
   IReturnRefundService,
   RecordRefundObservationInput,
   TriggerRefundInput,
@@ -293,6 +295,52 @@ export class ReturnRefundService implements IReturnRefundService {
     } finally {
       await this.lock.release(returnRefundLockKey(returnId), token);
     }
+  }
+
+  async settleChannelRefunds(
+    internalOrderId: string,
+    refunds: readonly ChannelRefundSettlement[]
+  ): Promise<number> {
+    const lineIdsOfOrder = new Set(
+      refunds
+        .filter((refund) => refund.occurredAt instanceof Date)
+        .flatMap((refund) => (refund.lines ?? []).map((line) => line.sourceOrderLineId))
+    );
+    if (lineIdsOfOrder.size === 0) {
+      return 0;
+    }
+    const returns = await this.repository.listReturns({ internalOrderId }, 50, 0);
+    let moved = 0;
+    for (const summary of returns) {
+      if (summary.declinedAt !== null) continue;
+      const token = await this.lock.acquire(returnRefundLockKey(summary.id), RETURN_REFUND_LOCK_TTL_MS);
+      if (token === null) {
+        this.logger.warn(`Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`);
+        continue;
+      }
+      try {
+        const record = await this.requireReturn(summary.id);
+        const lineIds = record.lines
+          .filter((line) => line.resolvedOrderLineId !== null && lineIdsOfOrder.has(line.resolvedOrderLineId))
+          .map((line) => line.id);
+        if (lineIds.length === 0) continue;
+        // From every state but `refunded`: an attempt standing (triggered, in
+        // doubt) is answered by the channel's own settlement, and an attemptable
+        // line must stop being offered for a refund the buyer already has.
+        const settled = await this.repository.settleRefundState(summary.id, lineIds, 'refunded', [
+          ...REFUND_ATTEMPTABLE_MONEY_STATES,
+          'triggered',
+          'in_doubt',
+        ]);
+        if (settled > 0) {
+          this.logger.log(`Return ${summary.id}: ${settled} line(s) refunded by the channel`);
+        }
+        moved += settled;
+      } finally {
+        await this.lock.release(returnRefundLockKey(summary.id), token);
+      }
+    }
+    return moved;
   }
 
   /**

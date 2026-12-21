@@ -24,7 +24,9 @@ import {
 } from '@openlinker/core/orders';
 import {
   RETURN_INGESTION_SERVICE_TOKEN,
+  RETURN_REFUND_SERVICE_TOKEN,
   type IReturnIngestionService,
+  type IReturnRefundService,
 } from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
 import { parseMaxDeferredTotalSeconds } from '../deferral-budget';
@@ -42,7 +44,9 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
     private readonly refundObservation: IOrderRefundObservationService,
     private readonly configService: ConfigService,
     @Inject(RETURN_INGESTION_SERVICE_TOKEN)
-    private readonly returnIngestion: IReturnIngestionService
+    private readonly returnIngestion: IReturnIngestionService,
+    @Inject(RETURN_REFUND_SERVICE_TOKEN)
+    private readonly returnRefunds: IReturnRefundService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -94,7 +98,12 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
    */
   private async observeSourceRefunds(connectionId: string, externalOrderId: string): Promise<void> {
     try {
-      await this.refundObservation.observeSourceRefunds(connectionId, externalOrderId);
+      const observed = await this.refundObservation.observeSourceRefunds(connectionId, externalOrderId);
+      // #4624 E2: a refund the channel made on its own settles the return lines
+      // it names, so OpenLinker never offers to refund them a second time.
+      if (observed.internalOrderId !== undefined && (observed.refunds ?? []).length > 0) {
+        await this.returnRefunds.settleChannelRefunds(observed.internalOrderId, observed.refunds ?? []);
+      }
     } catch (error) {
       this.logger.warn(
         `Source refund observation failed for order ${externalOrderId} on connection ${connectionId}: ${

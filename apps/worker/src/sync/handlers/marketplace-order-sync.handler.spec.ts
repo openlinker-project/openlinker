@@ -20,6 +20,7 @@ describe('MarketplaceOrderSyncHandler', () => {
   let syncOrderFromSource: jest.Mock;
   let observeSourceRefunds: jest.Mock;
   let discoverReturnsForOrder: jest.Mock;
+  let settleChannelRefunds: jest.Mock;
   let handler: MarketplaceOrderSyncHandler;
 
   const job = {
@@ -33,11 +34,13 @@ describe('MarketplaceOrderSyncHandler', () => {
     syncOrderFromSource = jest.fn().mockResolvedValue([]);
     observeSourceRefunds = jest.fn().mockResolvedValue({});
     discoverReturnsForOrder = jest.fn().mockResolvedValue(0);
+    settleChannelRefunds = jest.fn().mockResolvedValue(0);
     handler = new MarketplaceOrderSyncHandler(
       { syncOrderFromSource } as unknown as IOrderIngestionService,
       { observeSourceRefunds } as unknown as IOrderRefundObservationService,
       { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService,
-      { discoverReturnsForOrder } as never
+      { discoverReturnsForOrder } as never,
+      { settleChannelRefunds } as never
     );
   });
 
@@ -67,5 +70,30 @@ describe('MarketplaceOrderSyncHandler', () => {
 
     await expect(handler.execute(job)).rejects.toThrow(SyncJobExecutionError);
     expect(observeSourceRefunds).not.toHaveBeenCalled();
+  });
+
+  it('should settle the returns a channel refund names, and only when one was observed (#4624 E2)', async () => {
+    const refund = {
+      externalRefundId: 'rf-1',
+      amount: '10.00',
+      currency: 'PLN',
+      occurredAt: new Date(),
+      lines: [{ sourceOrderLineId: 'li-1' }],
+    };
+    observeSourceRefunds.mockResolvedValueOnce({
+      observed: 1,
+      recorded: 1,
+      alreadyRecorded: 0,
+      rejected: 0,
+      internalOrderId: 'ol_order_1',
+      refunds: [refund],
+    });
+
+    await handler.execute(job);
+    expect(settleChannelRefunds).toHaveBeenCalledWith('ol_order_1', [refund]);
+
+    settleChannelRefunds.mockClear();
+    await handler.execute(job);
+    expect(settleChannelRefunds).not.toHaveBeenCalled();
   });
 });

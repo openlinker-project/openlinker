@@ -40,11 +40,16 @@ export function toSourceRefundObservations(
       continue;
     }
     const occurredAt = wire.createdAt ? new Date(wire.createdAt) : null;
+    const lines = (wire.lineItems ?? [])
+      .map((item) => item.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .map((sourceOrderLineId) => ({ sourceOrderLineId }));
     observations.push({
       externalRefundId: wire.id,
       amount,
       currency,
       occurredAt: occurredAt && !Number.isNaN(occurredAt.getTime()) ? occurredAt : null,
+      ...(lines.length > 0 ? { lines } : {}),
     });
   }
   return observations;

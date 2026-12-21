@@ -122,6 +122,15 @@ export interface RecordRefundObservationInput {
   actorUserId?: string | null;
 }
 
+/** A refund the channel made on its own, as the order source reported it (#4624 E2). */
+export interface ChannelRefundSettlement {
+  externalRefundId: string;
+  /** The channel's own instant; a refund without one settles nothing. */
+  occurredAt: Date | null;
+  /** The source's order-line ids the refund covers. Without them nothing is settled. */
+  lines?: ReadonlyArray<{ sourceOrderLineId: string }>;
+}
+
 export interface IReturnRefundService {
   /**
    * Trigger a refund for a return.
@@ -155,4 +164,16 @@ export interface IReturnRefundService {
     returnId: string,
     input: RecordRefundObservationInput
   ): Promise<ReturnRecord>;
+
+  /**
+   * The channel refunded on its own (#4624 E2: Allegro after the deadline, a
+   * refund in the shop admin). Every return line of the order that a refund
+   * names by order line moves to `refunded`, whatever attempt stood on it, so
+   * OpenLinker never offers to refund it again. Matched by order line only,
+   * never by amount, and only with the channel's own instant. Best effort per
+   * return: a contended return is skipped and caught by the next order sync.
+   *
+   * @returns how many return lines moved.
+   */
+  settleChannelRefunds(internalOrderId: string, refunds: readonly ChannelRefundSettlement[]): Promise<number>;
 }

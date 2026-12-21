@@ -92,4 +92,12 @@ describe('toSourceRefundObservations', () => {
     expect(a.occurredAt).toBeNull();
     expect(b.occurredAt).toBeNull();
   });
+
+  it('should carry the order lines the refund covers, so a return is settled by line (#4624 E2)', () => {
+    const [observation] = toSourceRefundObservations(
+      [{ ...ok, id: 'rf', order: { id: 'o1' }, lineItems: [{ id: 'li-1' }, { id: '' }, {}] }],
+      'o1'
+    );
+    expect(observation?.lines).toEqual([{ sourceOrderLineId: 'li-1' }]);
+  });
 });
