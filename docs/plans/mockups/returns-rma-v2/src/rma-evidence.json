@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T22:07:12.399Z",
+  "generatedAt": "2026-12-21T22:18:22.738Z",
   "cells": [
     {
       "rows": [
@@ -257,6 +257,35 @@
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 WooCommerce: a refund confirmed in OpenLinker is created in the shop",
       "at": "2026-12-21T22:06:42.565Z",
       "shot": "shots/evidence/E2-refund-from-ol-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zwrot pieniędzy z OL",
+      "text": "Zwrot potwierdzony w OpenLinkerze wysłany do Allegro za zwrócone sztuki. Allegro przyjmuje go i rozlicza później.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "return ol_return_edac82d09b6e4f5ebfa2d178f3783f6e: 79.80 PLN sent to Allegro by line; answer: Zwrot pieniędzy zapisany. Kanał odpowiedział: Allegro refund status: IN_PROGRESS",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: a refund confirmed in OpenLinker is sent to Allegro by returned line",
+      "at": "2026-12-21T22:17:06.176Z",
+      "shot": "shots/evidence/E2-refund-from-ol-allegro.png"
+    },
+    {
+      "rows": [
+        "Zamknięcie zwrotu w kanale",
+        "Zwrot pieniędzy z OL"
+      ],
+      "phase": "E2",
+      "title": "Zamknięcie zwrotu w Shopify",
+      "text": "Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42362470681: approved (OPEN), 43.49 refunded from OpenLinker, return CLOSED",
+      "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > K1 Shopify: a refund sent from OpenLinker closes the Shopify return",
+      "at": "2026-12-21T22:18:06.572Z",
+      "shot": "shots/evidence/K1-close-shopify.png"
     }
   ],
   "parity": [
