@@ -15,6 +15,7 @@ import type { CryptoService } from '@openlinker/shared';
 import { IntegrationCredentialRepository } from './integration-credential.repository';
 import type { IntegrationCredentialOrmEntity } from '../entities/integration-credential.orm-entity';
 import { CredentialNotFoundException } from '../../../domain/exceptions/credential-not-found.exception';
+import { CredentialUnreadableException } from '../../../domain/exceptions/credential-unreadable.exception';
 
 describe('IntegrationCredentialRepository', () => {
   let ormRepo: jest.Mocked<Pick<Repository<IntegrationCredentialOrmEntity>, 'findOne' | 'save' | 'delete'>>;
@@ -92,6 +93,20 @@ describe('IntegrationCredentialRepository', () => {
     it('throws CredentialNotFoundException when missing', async () => {
       ormRepo.findOne.mockResolvedValue(null);
       await expect(subject.getByRef('nope')).rejects.toBeInstanceOf(CredentialNotFoundException);
+    });
+
+    it('throws CredentialUnreadableException when the row cannot be decrypted', async () => {
+      ormRepo.findOne.mockResolvedValue(ormRow());
+      crypto.decrypt.mockImplementation(() => {
+        throw new Error('Unsupported state or unable to authenticate data');
+      });
+      await expect(subject.getByRef('webhook-secret:c1')).rejects.toBeInstanceOf(CredentialUnreadableException);
+    });
+
+    it('lets a database failure through untouched', async () => {
+      const dbError = new Error('connection terminated');
+      ormRepo.findOne.mockRejectedValue(dbError);
+      await expect(subject.getByRef('webhook-secret:c1')).rejects.toBe(dbError);
     });
   });
 

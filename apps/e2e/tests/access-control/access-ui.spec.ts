@@ -33,12 +33,14 @@ test.describe('access-control: UI reflection', () => {
     await sweepProvisionedAccounts(api);
   });
 
-  test('admin sees the Administration and AI nav groups', async ({ page }) => {
+  test('admin sees the admin areas under Administration > Settings', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
     await expect(nav.getByText('Administration', { exact: true })).toBeVisible();
-    await expect(nav.getByText('AI', { exact: true })).toBeVisible();
+    // Since #4551 the admin areas sit in the Settings submenu.
+    await nav.getByRole('button', { name: 'Expand: Settings' }).click();
     await expect(nav.getByRole('link', { name: 'Users', exact: true })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Prompt templates', exact: true })).toBeVisible();
   });
 
   test('viewer nav reflects the mode and /users renders a 403 error state', async ({
@@ -79,14 +81,15 @@ test.describe('access-control: UI reflection', () => {
       await expect(nav).toBeVisible();
 
       if (config.demoMode) {
-        // Demo: admin groups are visible but disabled + locked (discoverability).
-        await expect(nav.getByText('Administration', { exact: true })).toBeVisible();
+        // Demo: admin areas are visible but disabled + locked (discoverability).
+        await nav.getByRole('button', { name: 'Expand: Settings' }).click();
         const lockedUsers = nav.locator('.shell-nav__link--disabled', { hasText: 'Users' });
         await expect(lockedUsers).toBeVisible();
         await expect(lockedUsers).toHaveAttribute('title', ADMIN_NAV_LOCK_TITLE);
       } else {
-        // Normal: admin groups are filtered out entirely for a non-admin.
-        await expect(nav.getByText('Administration', { exact: true })).toHaveCount(0);
+        // Normal: admin areas are filtered out entirely for a non-admin, so
+        // Settings is a plain link with no submenu to open.
+        await expect(nav.getByRole('button', { name: 'Expand: Settings' })).toHaveCount(0);
         await expect(nav.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
       }
 

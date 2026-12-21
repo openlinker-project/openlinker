@@ -52,9 +52,9 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ActiveFilterChips, BulkActionBar, Button, DataTable, EmptyState, ErrorState, KeyValueList, ProductThumbnail, StatusBadge, TimeDisplay, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
+import { ActiveFilterChips, BulkActionBar, Button, DataTable, EmptyState, ErrorState, KeyValueList, ListToolbar, ProductThumbnail, StatusBadge, TimeDisplay, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import type { ActiveFilterChip, DataTableColumn } from '@openlinker/ui';
-import { FilterDropdown, FilterGroup } from '../../../shared/ui/filter-dropdown';
+import { ListFilters, RadioFilterSection } from '../../../shared/ui/list-filters-panel';
 import { DataTableSkeleton } from '../../../shared/ui/data-table-skeleton';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess, type WriteAccess } from '../../../shared/auth/use-permission';
@@ -805,47 +805,52 @@ export function PriceChangesQueueTable(): ReactElement {
 
       <AutoAppliedNote destinationConnections={destinationConnections} />
 
-      {/* One joined group with pills (#4046), the list filter system the
-          orders, products, shipments and listings pages share. */}
+      {/* The shared list toolbar (#4565): every filter in the Filters panel,
+          applied filters as pills under it. */}
       <div className="list-filters">
-        <div className="list-toolbar">
-          <FilterGroup aria-label={copy.filters.filterGroupAria}>
-            <FilterDropdown
-              label={copy.filters.connectionLabel}
-              anyLabel={copy.filters.anyConnection}
-              value={connectionFilter === 'all' ? null : connectionFilter}
-              options={destinationConnections.map((connection) => ({
-                value: connection.id,
-                label: connection.name,
-                count: chipCountsKnown && !chipCountsUnavailable ? (connectionCounts.get(connection.id) ?? 0) : undefined,
-              }))}
-              onChange={(next) => {
-                setConnectionFilter(next ?? 'all');
-              }}
-            />
-            <FilterDropdown<'up' | 'down'>
-              label={copy.filters.directionLabel}
-              anyLabel={copy.filters.anyDirection}
-              value={directionFilter === 'all' ? null : directionFilter}
-              options={[
-                { value: 'up', label: copy.filters.increases },
-                { value: 'down', label: copy.filters.decreases },
-              ]}
-              onChange={(next) => {
-                setDirectionFilter(next ?? 'all');
-              }}
-            />
-            <FilterDropdown<'big'>
-              label={copy.filters.sizeLabel}
-              anyLabel={copy.filters.anySize}
-              value={magnitudeOnly ? 'big' : null}
-              options={[{ value: 'big', label: copy.filters.bigChanges }]}
-              onChange={(next) => {
-                if ((next === 'big') !== magnitudeOnly) toggleMagnitudeOnly();
-              }}
-            />
-          </FilterGroup>
-        </div>
+        <ListToolbar
+          filters={
+            <ListFilters activeCount={queueChips.length} onClearAll={clearQueueFilters}>
+              <RadioFilterSection
+                title={copy.filters.connectionLabel}
+                anyLabel={copy.filters.anyConnection}
+                value={connectionFilter === 'all' ? null : connectionFilter}
+                options={destinationConnections.map((connection) => ({
+                  value: connection.id,
+                  label: connection.name,
+                  count: chipCountsKnown && !chipCountsUnavailable ? (connectionCounts.get(connection.id) ?? 0) : undefined,
+                }))}
+                onChange={(next) => {
+                  setConnectionFilter(next ?? 'all');
+                }}
+                defaultOpen
+              />
+              <RadioFilterSection<'up' | 'down'>
+                title={copy.filters.directionLabel}
+                anyLabel={copy.filters.anyDirection}
+                value={directionFilter === 'all' ? null : directionFilter}
+                options={[
+                  { value: 'up', label: copy.filters.increases },
+                  { value: 'down', label: copy.filters.decreases },
+                ]}
+                onChange={(next) => {
+                  setDirectionFilter(next ?? 'all');
+                }}
+                defaultOpen
+              />
+              <RadioFilterSection<'big'>
+                title={copy.filters.sizeLabel}
+                anyLabel={copy.filters.anySize}
+                value={magnitudeOnly ? 'big' : null}
+                options={[{ value: 'big', label: copy.filters.bigChanges }]}
+                onChange={(next) => {
+                  if ((next === 'big') !== magnitudeOnly) toggleMagnitudeOnly();
+                }}
+                defaultOpen
+              />
+            </ListFilters>
+          }
+        />
         <ActiveFilterChips chips={queueChips} onClearAll={clearQueueFilters} clearAllLabel={copy.toolbar.clearAll} />
       </div>
 

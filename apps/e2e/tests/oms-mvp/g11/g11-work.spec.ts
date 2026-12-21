@@ -110,14 +110,14 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     await expect(fresh.getByTestId('cost-coverage-banner')).toBeVisible();
   });
 
-  test('WORK-3 the products list links to the work list', async ({ openAs, ctx, http }) => {
+  test('WORK-3 the work list is reached from the products list header and from Insights', async ({ openAs, ctx, http }) => {
     await ensureSoldWithoutCost(ctx, http);
     const page = await openAs('admin');
     await page.goto('/products');
-    await page.getByTestId('products-filter-no-cost').click();
-    await expect(page).toHaveURL(/\/products\/cost-prices\?tab=all/);
-    await page.goto('/products');
     await page.getByTestId('products-open-cost-prices').click();
+    await expect(page).toHaveURL(/\/products\/cost-prices/);
+    await page.goto('/insights');
+    await page.getByTestId('insights-gap-cost-price-open').click();
     await expect(page).toHaveURL(/\/products\/cost-prices/);
   });
 

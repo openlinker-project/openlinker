@@ -181,6 +181,10 @@ export const ApiErrorCodeValues = [
   'BUYER_MESSAGE_THREAD_NOT_FOUND',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
+  /** The pipeline summary's `to` is not after its `from`. */
+  'ORDER_PIPELINE_RANGE_INVALID',
+  /** The pipeline summary's window is wider than it allows. params: `maxDays`. */
+  'ORDER_PIPELINE_RANGE_TOO_WIDE',
   /** The order has no sync status for this destination. params: `orderId`, `connectionId`. */
   'ORDER_DESTINATION_NOT_FOUND',
   /** Only a failed destination sync can be retried. params: `orderId`, `connectionId`, `status`. */
@@ -930,6 +934,8 @@ export const ApiErrorCodeValues = [
   'OAUTH_ACCOUNT_MISMATCH',
   /** The authorization state is invalid or expired. */
   'OAUTH_STATE_INVALID',
+  /** A re-authentication sent no app credentials and the connection has none stored (#4568). */
+  'REAUTH_APP_CREDENTIALS_MISSING',
   /** No gift run with this id exists on the order. params: `runId`, `orderId`. */
   'GIFT_RUN_NOT_FOUND',
   /** The order carries no such gift line. params: `returnId`, `giftLineId`. */

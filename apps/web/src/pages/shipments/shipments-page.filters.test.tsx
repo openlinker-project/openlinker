@@ -12,6 +12,7 @@ import {
   renderWithProviders,
 } from '../../test/test-utils';
 import { ShipmentsPage } from './shipments-page';
+import { findViewItem, openViewsMenu, pickView } from '../../test/views-menu';
 import type {
   PaginatedShipments,
   Shipment,
@@ -107,23 +108,23 @@ describe('ShipmentsPage filter system (#4044)', () => {
 
   it('should show a status view per status with the summary counts', async () => {
     setup();
-    const tabs = await screen.findByRole('group', { name: 'Views' });
+    const tabs = await openViewsMenu();
     await waitFor(() => {
-      expect(within(tabs).getByRole('button', { name: /All shipments/ })).toHaveTextContent('42');
+      expect(within(tabs).getByRole('button', { name: /^All shipments/ })).toHaveTextContent('42');
     });
-    expect(within(tabs).getByRole('button', { name: /In transit/ })).toHaveTextContent('7');
-    expect(within(tabs).getByRole('button', { name: /Failed/ })).toHaveTextContent('4');
+    expect(within(tabs).getByRole('button', { name: /^In transit/ })).toHaveTextContent('7');
+    expect(within(tabs).getByRole('button', { name: /^Failed/ })).toHaveTextContent('4');
   });
 
   it('should never render a 0 count while the summary is still loading', async () => {
     setup({ summary: new Promise<never>(() => {}) });
-    const tabs = await screen.findByRole('group', { name: 'Views' });
-    expect(within(tabs).getByRole('button', { name: /All shipments/ })).not.toHaveTextContent('0');
+    const tabs = await openViewsMenu();
+    expect(within(tabs).getByRole('button', { name: /^All shipments/ })).not.toHaveTextContent('0');
   });
 
   it('should filter by status and write the view to the address when a view is picked', async () => {
     const { list } = setup();
-    fireEvent.click(await screen.findByRole('button', { name: /Delivered/ }));
+    await pickView(/^Delivered/);
     await waitFor(() => {
       expect(lastListFilters(list)).toMatchObject({ status: 'delivered' });
     });
@@ -134,8 +135,7 @@ describe('ShipmentsPage filter system (#4044)', () => {
     await waitFor(() => {
       expect(list).toHaveBeenCalled();
     });
-    const tabs = await screen.findByRole('group', { name: 'Views' });
-    expect(within(tabs).getByRole('button', { name: /All shipments/ })).toHaveAttribute('aria-current', 'true');
+    expect(await findViewItem(/^All shipments/)).toHaveAttribute('aria-current', 'true');
   });
 
   it('should hide a column the view leaves out', async () => {
@@ -143,7 +143,7 @@ describe('ShipmentsPage filter system (#4044)', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByRole('columnheader', { name: 'Customer' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Columns & sort/ }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Customer/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Hide field Customer/ }));
     await waitFor(() => {
       expect(within(table).queryByRole('columnheader', { name: 'Customer' })).toBeNull();
     });
@@ -167,7 +167,7 @@ describe('ShipmentsPage filter system (#4044)', () => {
 
   it('should move the views strip to the matching view when "to fix" is clicked from another view', async () => {
     const { list } = setup();
-    fireEvent.click(await screen.findByRole('button', { name: /Delivered/ }));
+    await pickView(/^Delivered/);
     await waitFor(() => {
       expect(lastListFilters(list)).toMatchObject({ status: 'delivered' });
     });
@@ -180,11 +180,11 @@ describe('ShipmentsPage filter system (#4044)', () => {
     await waitFor(() => {
       expect(lastListFilters(list)).toMatchObject({ status: 'failed' });
     });
-    const tabs = await screen.findByRole('group', { name: 'Views' });
+    const tabs = await openViewsMenu();
     await waitFor(() => {
-      expect(within(tabs).getByRole('button', { name: /Failed/ })).toHaveAttribute('aria-current', 'true');
+      expect(within(tabs).getByRole('button', { name: /^Failed/ })).toHaveAttribute('aria-current', 'true');
     });
-    expect(within(tabs).getByRole('button', { name: /Delivered/ })).not.toHaveAttribute('aria-current', 'true');
+    expect(within(tabs).getByRole('button', { name: /^Delivered/ })).not.toHaveAttribute('aria-current', 'true');
   });
 
   it('should list a cross-page cause group under "to fix" and show its failures', async () => {
@@ -214,13 +214,12 @@ describe('ShipmentsPage filter system (#4044)', () => {
     });
   });
 
-  it('should show option counts in the Processor dropdown and filter by it', async () => {
+  it('should show option counts in the Processor section of the Filters panel and filter by it', async () => {
     const { list } = setup();
-    const filters = await screen.findByRole('group', { name: 'Filters' });
-    fireEvent.click(within(filters).getByRole('button', { name: /Processor/ }));
-    const carrier = await screen.findByRole('button', { name: /Carrier/ });
+    fireEvent.click(await screen.findByTestId('shipments-filter-toggle'));
+    const carrier = await screen.findByRole('radio', { name: /Carrier/ });
     await waitFor(() => {
-      expect(carrier).toHaveTextContent('33');
+      expect(carrier.closest('label')).toHaveTextContent('33');
     });
     fireEvent.click(carrier);
     await waitFor(() => {
@@ -230,12 +229,12 @@ describe('ShipmentsPage filter system (#4044)', () => {
 
   it('should keep Method visible and explain why it is locked while a processor is set', async () => {
     setup({ route: '/shipments?processor=omp' });
-    const filters = await screen.findByRole('group', { name: 'Filters' });
-    fireEvent.click(within(filters).getByRole('button', { name: /^Method/ }));
+    fireEvent.click(await screen.findByTestId('shipments-filter-toggle'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByText('Method'));
     expect(
       await screen.findByText('A processor already picks the method. Clear Processor to choose one.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Kurier/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /^Kurier/ })).toBeDisabled();
   });
 
   it('should show applied pills and keep the status tab when Clear all is used', async () => {

@@ -1,0 +1,116 @@
+{
+  "connections": {
+    "effectOrders": "New orders from {name} are not coming in",
+    "effectSync": "Sync with {name} has stopped",
+    "errorTitle": "{name}: connection error",
+    "jobs": "Background jobs",
+    "jobsCheck": "Check {n}",
+    "jobsKind": "sync",
+    "jobsTitle": {
+      "one": "{n} background job did not pass",
+      "other": "{n} background jobs did not pass"
+    },
+    "needsSignIn": "Needs signing in",
+    "problemLabel": "Not working: {title}",
+    "reasonReauth": "The platform rejects the sign-in details",
+    "reauth": "Sign in again",
+    "reauthTitle": "{name}: needs signing in",
+    "title": "Connections and sync",
+    "why": {
+      "effect": "Effect",
+      "lastError": "Last error",
+      "lastOrder": "Last order",
+      "latest": "Latest",
+      "reason": "Reason"
+    }
+  },
+  "description": {
+    "asOf": "as of {time}",
+    "clear": "{date}. Nothing is waiting.",
+    "date": "{date}.",
+    "setup": {
+      "one": "{date}. {n} step left before the first order comes in on its own.",
+      "other": "{date}. {n} steps left before the first order comes in on its own."
+    },
+    "tasks": {
+      "one": "{n} thing to do",
+      "other": "{n} things to do"
+    },
+    "urgent": {
+      "one": "{n} urgent",
+      "other": "{n} urgent"
+    },
+    "withTasks": "{date}. {tasks}.",
+    "withUrgent": "{date}. {tasks}, {urgent}."
+  },
+  "help": {
+    "all": "All help",
+    "title": "Help"
+  },
+  "orders": {
+    "customers": "Customers",
+    "customersFact": {
+      "one": "Customers: {n} new this week",
+      "other": "Customers: {n} new this week"
+    },
+    "dueToday": {
+      "one": "Dispatch risk: {n} due today",
+      "other": "Dispatch risk: {n} due today"
+    },
+    "failed": {
+      "one": "{n} did not reach the shop",
+      "other": "{n} did not reach the shop"
+    },
+    "pack": "Pack {n}",
+    "returns": "Returns",
+    "returnsFact": "Returns: {n} to receive",
+    "salesDocuments": "Sales documents",
+    "salesDocumentsFact": "Sales documents: {n} to issue",
+    "stages": {
+      "delivered": "Delivered",
+      "new": "New",
+      "packed": "Packed",
+      "shipped": "Shipped",
+      "toPack": "To pack"
+    },
+    "title": "Today's orders",
+    "totalUntil": {
+      "one": "{n} order by {time}",
+      "other": "{n} orders by {time}"
+    }
+  },
+  "setup": {
+    "lede": "Four steps, after which the first order comes in on its own.",
+    "stepTitle": "{n}. {title}",
+    "steps": {
+      "carrier": {
+        "cta": "Add a carrier",
+        "detail": "To print labels from the order list.",
+        "title": "Add a carrier"
+      },
+      "marketplace": {
+        "cta": "Choose a marketplace",
+        "detail": "Allegro, Erli: orders come in from here. You set up mappings in the wizard.",
+        "title": "Connect a marketplace"
+      },
+      "salesDocuments": {
+        "cta": "Set up",
+        "detail": "Invoice or receipt, and in which system.",
+        "title": "Set up sales documents"
+      },
+      "shop": {
+        "cta": "Connect a shop",
+        "detail": "Products and stock come from here.",
+        "title": "Connect a shop"
+      }
+    },
+    "title": "Not sure where to start?"
+  },
+  "tile": {
+    "denied": "Your role cannot see this.",
+    "error": "Could not load this.",
+    "loading": "Loading",
+    "retry": "Try again"
+  },
+  "title": "Start"
+}

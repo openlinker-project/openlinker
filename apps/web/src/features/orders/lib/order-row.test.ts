@@ -26,7 +26,7 @@ describe('paymentBadge', () => {
   it('maps each payment status to a distinct label + tone', () => {
     expect(paymentBadge('paid')).toEqual({ label: 'Paid', tone: 'success' });
     expect(paymentBadge('cod')).toEqual({ label: 'COD', tone: 'review' });
-    expect(paymentBadge('awaiting')).toEqual({ label: 'Awaiting', tone: 'warning' });
+    expect(paymentBadge('awaiting')).toEqual({ label: 'Unpaid', tone: 'warning' });
     expect(paymentBadge('refunded')).toEqual({ label: 'Refunded', tone: 'neutral' });
   });
 });

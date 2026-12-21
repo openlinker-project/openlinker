@@ -88,40 +88,29 @@ Optional right utility rail
 
 ### Left Navigation
 
-The left navigation is persistent and grouped **by frequency of use**, with two admin-only groups and a disabled **Planned** footer for IA-anticipated modules that are not yet shipped. This structure was finalized during the FE-002 refactor; the shipped composition lives in `apps/web/src/app/nav-registry.ts`, which is the source of truth.
+The left navigation is persistent and grouped **by the operator's work** ("variant F", #4551). The shipped composition lives in `apps/web/src/app/nav-registry.ts`, which is the source of truth; a page's breadcrumb group must match the group it sits in (`routes/nav-crumb-groups.test.ts`).
 
-**Operations** (daily surfaces):
-- Analytics (landing page, at `/`)
-- Insights
-- Orders
-- Products
-- Customers
-- Listings
-- Shipments
-- Invoices
+**Top block** (no heading): Start; Analytics ▸ (Sales, Gift cost); Automations ▸ (Rules, Run history).
 
-**Diagnostics** (debugging surfaces):
-- Jobs & Logs
-- Webhooks
-- Cursors
+**Pinned**: shortcuts the operator stars on hover, kept in `localStorage` (`ol.nav.pins.v1`, default Pack bench and Failed orders). A pin the session cannot open is not shown.
 
-**Platform** (configuration):
-- Connections
-- Adapters
-- Settings
+**Sales**: Orders ▸ (Failed, At risk); Returns; Customers; Sales documents.
 
-**AI** (admin only):
-- Prompt templates
-- Provider settings
+**Catalog**: Products ▸ (Cost prices); Listings; Promotions.
 
-**Administration** (admin only):
-- Users
+**Warehouse & shipping**: Fulfilment; Pack bench; Shipments; Stock movements.
 
-**Planned** — retired as of #2364. `Automations` was its last remaining item (Shipments and
-Invoices had already gone live), and promoting it emptied the group, so the group was removed
-rather than left rendering a heading with nothing under it. The `PlannedNavGroup` type and the
-shell's `kind: 'planned'` branch survive — a plugin may still contribute one — so neither is dead
-code. A future IA-anticipated module re-adds the group here.
+**Administration**: Connections ▸ (Available integrations, System health); Diagnostics ▸ (Background jobs, Webhooks, Sync progress, Duplicate stock); Settings ▸ (Users, MCP tokens, AI pages - admin areas, locked in demo mode for a non-admin).
+
+What's new is not in the menu: it lives under the bell in the top bar.
+
+Submenus:
+- At most two levels. Group headings are fixed, never collapsible; submenus expand in place.
+- A submenu with its own page is a split row: the name links to that page and opens the submenu, the chevron (`aria-expanded`, `aria-controls`) only toggles. Its landing page is not repeated inside.
+- The submenu holding the open page opens on navigation. Open state is kept in `localStorage` (`ol.nav.open.v1`).
+- A closed submenu shows the sum of its children's attention counts (failed jobs, failed webhooks, failed orders, dispatch risk) as a warning pill. Totals (orders, customers, listings, connections) never roll up.
+- A submenu whose children are all gated away is dropped; one left with a single child becomes a plain row.
+- Icons (24-grid line icons, `app/nav-icons.tsx`) on top-level rows only.
 
 Rules:
 - No "Live" pills on any live nav item.

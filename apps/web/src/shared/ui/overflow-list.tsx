@@ -45,15 +45,17 @@ function SearchableBody({
   items,
   className,
   layout = 'wrap',
+  alwaysSearchable = false,
 }: {
   items: readonly OverflowItem[];
   className?: string;
   layout?: OverflowLayout;
+  alwaysSearchable?: boolean;
 }): ReactElement {
   const copy = useMessages('ui').overflowList;
   const [query, setQuery] = useState('');
   const filtered = useFiltered(items, query);
-  const searchable = items.length > CLIENT_SEARCH_THRESHOLD;
+  const searchable = alwaysSearchable || items.length > CLIENT_SEARCH_THRESHOLD;
   return (
     <div className="overflow-list__body">
       {searchable ? (
@@ -143,6 +145,8 @@ export interface CollapsibleListProps {
   itemsClassName?: string;
   /** 'stack' lays rows out full width, one per line (incident-style lists). */
   layout?: OverflowLayout;
+  /** Show the search box at any length, for a section the reader opens to look something up. */
+  alwaysSearchable?: boolean;
 }
 
 export function CollapsibleList({
@@ -152,10 +156,16 @@ export function CollapsibleList({
   className,
   itemsClassName,
   layout = 'stack',
+  alwaysSearchable,
 }: CollapsibleListProps): ReactElement {
   return (
     <Accordion title={title} count={items.length} defaultOpen={defaultOpen} className={className}>
-      <SearchableBody items={items} className={itemsClassName} layout={layout} />
+      <SearchableBody
+        items={items}
+        className={itemsClassName}
+        layout={layout}
+        alwaysSearchable={alwaysSearchable}
+      />
     </Accordion>
   );
 }

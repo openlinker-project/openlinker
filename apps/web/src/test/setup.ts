@@ -11,6 +11,10 @@ beforeEach(() => {
   setActiveLocale('en');
   try {
     window.localStorage.removeItem(LOCALE_STORAGE_KEY);
+    // A personal column layout (#4557) written by one test must not re-shape the next test's table.
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith('ol.saved-views.layout.'))
+      .forEach((key) => window.localStorage.removeItem(key));
   } catch {
     // Storage unavailable: nothing was stored either.
   }

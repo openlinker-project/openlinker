@@ -23,6 +23,30 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Keep the old server override working when an image stops carrying what it ran
+
+**Context**: #4587 slimmed the `openlinker-migrate` image to compiled output only (no bash, ts-node or source tree).
+
+**Problem**: the staging and production compose files live on the servers, not in this repo, and the deploy workflow does not sync them. They override the `migrate` service with `pnpm --filter @openlinker/api migration:run`, which needed exactly what the slim image dropped. `migrate` exited 1, `api` and `worker` stayed Created, and staging was down on main. No CI job built the `migrate` target, so nothing caught it before staging did.
+
+**Rule**: before changing what a deployed image contains, assume a server compose file may override its `command:` or `entrypoint:` with the old one. Either keep that old command working in the new image, or change the server first and then the image. Build every image target the deploy workflows ship in CI (`docker-migrate-smoke` does this for `migrate`).
+
+**Applies to**: `Dockerfile` stages shipped by `.github/workflows/staging.yml` and `cd.yml`, server-side compose files.
+
+**Source**: PR #4600, follow-up #4602
+
+## Run a migration path from the image that ships, and count what it applied
+
+**Context**: plugin-owned migrations (Allegro, OMS) are found through globs built in `apps/api/src/plugin-migrations.ts` from `__dirname` (#4585).
+
+**Problem**: `__dirname` is `apps/api/src` under ts-node but `apps/api/dist/apps/api/src` in compiled output, so the compiled globs pointed at folders that do not exist in the production image. A glob that matches nothing is not an error for TypeORM: `migration:run` exited 0 and skipped three migrations. The workaround was a separate 3.5 GB migration image built from the dev `base` stage and shipped to every server.
+
+**Rule**: when a path is derived from `__dirname`, resolve it separately for ts-node and compiled output. Prove a migration path by running it in the image that ships against an empty database and comparing the `migrations` table and `pg_dump -s` with the ts-node path; an exit code of 0 proves nothing.
+
+**Applies to**: `apps/api/src/plugin-migrations.ts`, `apps/api/src/database/data-source.ts`, the `migrate` stage in `Dockerfile`, any glob or path anchored on `__dirname`.
+
+**Source**: #4585
+
 ## Read a label by the NEWEST shipment's status, never by "does a labelled shipment exist"
 
 **Context**: the pack bench decides what to tell a packer about a parcel's label (#4334). The first read took any shipment of the work that had a label reference and showed it as ready.

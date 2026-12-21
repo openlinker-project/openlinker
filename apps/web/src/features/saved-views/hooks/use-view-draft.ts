@@ -10,9 +10,8 @@
  * @module apps/web/src/features/saved-views/hooks
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setPartsIn } from '../lib/column-parts';
 import { normalizeView } from '../lib/normalize-view';
-import { defaultColumnIds, reconcileView } from '../lib/reconcile-view';
+import { reconcileView } from '../lib/reconcile-view';
 import type { ViewChangeKind, ViewDefinition, ViewSort } from '../lib/saved-view.types';
 import type { ListRegistry } from '../lib/view-registry.types';
 import { diffViews, isDirty } from '../lib/view-diff';
@@ -23,12 +22,10 @@ export interface ViewDraft {
   current: ViewDefinition;
   changes: ViewChangeKind[];
   dirty: boolean;
+  /** Only the Orders legacy column hand-over writes this; the Columns panel edits the personal layout instead. */
   setColumns: (ids: string[]) => void;
-  setPartsFor: (columnId: string, ids: string[]) => void;
   /** Throws the draft's columns and fields away for those of `definition`. */
   rebase: (definition: ViewDefinition) => void;
-  /** Columns and fields back to the page defaults. Sort lives in the URL and is reset by the caller. */
-  restoreColumnDefaults: () => void;
 }
 
 const draftStorageKey = (pageKey: string): string => `ol.saved-views.${pageKey}.draft.v1`;
@@ -94,16 +91,6 @@ export function useViewDraft<Row>(
   const changes = useMemo(() => diffViews(current, saved, resolveNonViewParams(registry)), [current, saved, registry]);
   const dirty = useMemo(() => isDirty(current, saved, resolveNonViewParams(registry)), [current, saved, registry]);
 
-  const setPartsFor = useCallback(
-    (columnId: string, ids: string[]) => {
-      const column = registry.columns.find((candidate) => candidate.id === columnId);
-      if (!column) return;
-      touched.current = true;
-      setPartsState((previous) => setPartsIn(column, { parts: previous }, ids).parts);
-    },
-    [registry.columns],
-  );
-
   const setColumns = useCallback((ids: string[]) => {
     touched.current = true;
     setColumnsState(ids);
@@ -115,12 +102,5 @@ export function useViewDraft<Row>(
     setPartsState(definition.parts);
   }, []);
 
-  const restoreColumnDefaults = useCallback(() => {
-    touched.current = false;
-    if (persist) writeStoredDraft(registry.pageKey, null);
-    setColumnsState(defaultColumnIds(registry));
-    setPartsState({});
-  }, [registry, persist]);
-
-  return { current, changes, dirty, setColumns, setPartsFor, rebase, restoreColumnDefaults };
+  return { current, changes, dirty, setColumns, rebase };
 }

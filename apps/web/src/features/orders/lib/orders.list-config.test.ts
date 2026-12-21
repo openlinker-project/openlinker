@@ -37,8 +37,8 @@ describe('orders list config', () => {
     it('should read sort and dir as the list URLs already spell them', () => {
       expect(ORDER_SORT_CODEC.parse(new URLSearchParams('sort=total&dir=asc'))).toEqual({ key: 'total', dir: 'asc' });
       expect(ORDER_SORT_CODEC.parse(new URLSearchParams('sort=payment'))).toEqual({ key: 'payment', dir: 'asc' });
-      expect(ORDER_SORT_CODEC.parse(new URLSearchParams('dir=asc'))).toEqual({ key: 'createdAt', dir: 'asc' });
-      expect(ORDER_SORT_CODEC.parse(new URLSearchParams('sort=nonsense'))).toEqual({ key: 'createdAt', dir: 'desc' });
+      expect(ORDER_SORT_CODEC.parse(new URLSearchParams('dir=asc'))).toEqual({ key: 'placedAt', dir: 'asc' });
+      expect(ORDER_SORT_CODEC.parse(new URLSearchParams('sort=nonsense'))).toEqual({ key: 'placedAt', dir: 'desc' });
       expect(ORDER_SORT_CODEC.parse(new URLSearchParams('health=synced'))).toBeNull();
     });
 
@@ -118,6 +118,14 @@ describe('orders list config', () => {
         ...(column.sortKey ? [column.sortKey] : []),
       ]);
       for (const key of keys) expect(options.has(key)).toBe(true);
+    });
+
+    it('should offer no view for a successful sync, and the shortcuts that replaced the attention row', () => {
+      const queries = registry().systemViews.map((view) => view.query);
+      expect(queries).not.toContain('health=synced');
+      for (const query of ['slaState=overdue', 'phase=blocked', 'packBench=true', 'hasBuyerNote=true', 'openReturn=true']) {
+        expect(queries).toContain(query);
+      }
     });
   });
 });

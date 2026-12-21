@@ -83,7 +83,10 @@ import {
   type FulfillmentBlock,
   type FulfillmentBlockReason,
 } from '@openlinker/core/fulfillment';
-import type { DestinationRoutingBlock } from '../../../domain/types/destination-routing-block.types';
+import type {
+  DestinationRoutingBlock,
+  DestinationRoutingBlockReason,
+} from '../../../domain/types/destination-routing-block.types';
 import {
   DestinationRoutingAttentionReasonValues,
   isDestinationRoutingBlockReason,
@@ -164,8 +167,13 @@ import {
 } from './sales-document-order-scope.sql';
 import type {
   DailyOrderAggregateRow,
+  HourlyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../../domain/types/order-pipeline.types';
 import type {
   CoverageDetectionPagination,
   PaginatedCurrencyMismatchOrders,
@@ -1704,6 +1712,38 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     }));
   }
 
+  async getHourlyOrderAggregates(
+    filters: SalesAnalyticsFilters,
+    currentReportingCurrency: string
+  ): Promise<HourlyOrderAggregateRow[]> {
+    // The `order_count` / `revenue` pair of `getDailyOrderAggregates`, verbatim,
+    // so the hourly line sums to the daily headline for the same range.
+    const stampedAndNotCancelled =
+      'rec."cancelledAt" IS NULL AND rec."reportingCurrency" = :currentReportingCurrency';
+    const grossRevenueOrderAmount = this.buildGrossRevenueOrderAmountSql();
+    // UTC hour, explicit for the same session-TimeZone reason as the daily `utcDay`.
+    const utcHour = `date_trunc('hour', rec."placedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .select(utcHour, 'hour')
+      .addSelect(`COUNT(*) FILTER (WHERE ${stampedAndNotCancelled})`, 'order_count')
+      .addSelect(
+        `COALESCE(SUM((${grossRevenueOrderAmount}) * (rec."reportingTotalAmount" / NULLIF(rec."totalAmount", 0))) FILTER (WHERE ${stampedAndNotCancelled}), 0)`,
+        'revenue'
+      )
+      .groupBy(utcHour)
+      .setParameter('currentReportingCurrency', currentReportingCurrency);
+    this.applySalesAnalyticsScope(qb, filters);
+
+    const rows = await qb.getRawMany<{ hour: Date; order_count: string; revenue: string }>();
+    return rows.map((row) => ({
+      hour: row.hour,
+      orderCount: Number(row.order_count),
+      revenue: Number(row.revenue),
+    }));
+  }
+
   /**
    * Data Coverage 'currency' category drill-down (#2464). Paged list of
    * orders whose reporting-currency stamp does not (yet) match the current
@@ -2482,16 +2522,24 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   private static readonly IS_HANDLED_IN_OPENLINKER =
     `EXISTS (SELECT 1 FROM "fulfillment_works" fw WHERE fw."orderId" = rec."internalOrderId" ` +
     `AND fw."status" IN (${OrderRecordRepository.sqlInList(PackingFlowFulfillmentWorkStatusValues)}))`;
+  private static readonly NO_DESTINATION_CONFIGURED: DestinationRoutingBlockReason =
+    'no-destination-configured';
+  private static readonly HAS_NO_DESTINATION_CONFIGURED = `rec."destinationRoutingBlockReason" IS NOT DISTINCT FROM ${OrderRecordRepository.sqlInList([OrderRecordRepository.NO_DESTINATION_CONFIGURED])}`;
   /**
-   * The `synced` side of the health partition (#3482).
+   * The `synced` side of the health partition (#3482, #4578).
    *
-   * A destination row synced, OR an order OpenLinker handles itself that has
-   * SHIPPED. Before #3482 a handled order had no `syncStatus` and stayed the
-   * residual `awaiting_dispatch` for ever, even after delivery; while it is still
-   * on the bench it IS awaiting dispatch, so only shipping moves it. The handled
-   * condition is required so an order with nothing configured that a marketplace
-   * shipped keeps its old bucket. Twin of the FE `deriveOrderHealth` — change both,
+   * A destination row synced, OR an order that has SHIPPED and has no copy to
+   * wait for: OpenLinker handles it itself (#3482), or there is no other
+   * connection to copy it to (`no-destination-configured`, #3959). Such an order
+   * has no `syncStatus` row. It is `awaiting_dispatch` until it ships, and only
+   * shipping moves it to `synced`. One of the two conditions is required: an
+   * order whose destination is only switched off, or that a router sent nowhere,
+   * stays `awaiting_dispatch`. Twin of the FE `deriveOrderHealth` - change both,
    * and both are pinned to `ORDER_HEALTH_FIXTURES` (`order-health.fixtures.ts`).
+   *
+   * The reason test uses `IS NOT DISTINCT FROM` because the column is NULL on
+   * most rows: `NULL = '...'` is NULL, and a NULL here drops the order out of
+   * BOTH `synced` and `NOT (...)`, the same hole the `COALESCE` below closes.
    *
    * `fulfillmentState` is NULLABLE and stays `NULL` until the first shipment
    * mutation, which is exactly the state of an order sitting on the bench. Read
@@ -2502,7 +2550,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * case fall into the residual bucket where the FE row already shows it.
    */
   private static readonly IS_SYNCED_HEALTH =
-    `(${OrderRecordRepository.HAS_SYNCED} OR (${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `(${OrderRecordRepository.HAS_SYNCED} OR ((${OrderRecordRepository.IS_HANDLED_IN_OPENLINKER} ` +
+    `OR ${OrderRecordRepository.HAS_NO_DESTINATION_CONFIGURED}) ` +
     `AND COALESCE(rec."fulfillmentState", 'not-shipped') IN ('dispatched', 'delivered')))`;
   /**
    * #3482 — a live pack-bench work whose box is not shut: To pack or Packing.
@@ -3051,6 +3100,85 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       atRisk: Number(raw?.at_risk ?? 0),
       overdue: Number(raw?.overdue ?? 0),
       none: Number(raw?.none ?? 0),
+    };
+  }
+
+  async countPipeline(filters: OrderPipelineSummaryFilters): Promise<OrderPipelineSummary> {
+    const notShipped = OrderRecordRepository.NOT_SHIPPED;
+    const inPipeline = OrderRecordRepository.NOT_MAPPING_OR_DELETED;
+    const notFailed = `NOT (${OrderRecordRepository.IS_MAPPING})`;
+    const onBench = OrderRecordRepository.IS_ON_PACK_BENCH;
+    const notPacked = 'rec."packedAt" IS NULL';
+
+    const stepsQb = this.repository
+      .createQueryBuilder('rec')
+      .select(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND NOT (${onBench}))`,
+        'new'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND ${notPacked} AND ${onBench})`,
+        'to_pack'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${inPipeline} AND ${notShipped} AND rec."packedAt" IS NOT NULL)`,
+        'packed'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'dispatched')`,
+        'shipped'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${notFailed} AND rec."fulfillmentState" = 'delivered')`,
+        'delivered'
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.IS_MAPPING})`, 'failed')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      // Placement time, falling back to `createdAt` when the source sent none.
+      // Split into two bare-column arms so each can use its own index (a
+      // COALESCE over both columns forces a full scan). `createdAt` is a tz-less
+      // `timestamp` written in UTC, so the bound is converted to UTC instead of
+      // the column, which keeps it independent of the session TimeZone.
+      .andWhere(
+        `((rec."placedAt" >= :pipelineFrom AND rec."placedAt" < :pipelineTo)
+          OR (rec."placedAt" IS NULL
+            AND rec."createdAt" >= (CAST(:pipelineFrom AS timestamptz) AT TIME ZONE 'UTC')
+            AND rec."createdAt" < (CAST(:pipelineTo AS timestamptz) AT TIME ZONE 'UTC')))`,
+        { pipelineFrom: filters.from, pipelineTo: filters.to }
+      );
+
+    // Scoped by deadline, not placement, and kept apart so the deadline bound
+    // can use its own index instead of riding on the placement scan.
+    const dueQb = this.repository
+      .createQueryBuilder('rec')
+      .select('COUNT(*)', 'due_today')
+      .where(OrderRecordRepository.hiddenScopePredicate(false))
+      .andWhere('rec."cancelledAt" IS NULL')
+      .andWhere(notShipped)
+      .andWhere('rec."dispatchByAt" >= :dueFrom', { dueFrom: filters.from })
+      .andWhere('rec."dispatchByAt" < :dueTo', { dueTo: filters.to });
+
+    const [steps, due] = await Promise.all([
+      stepsQb.getRawOne<{
+        new: string;
+        to_pack: string;
+        packed: string;
+        shipped: string;
+        delivered: string;
+        failed: string;
+      }>(),
+      dueQb.getRawOne<{ due_today: string }>(),
+    ]);
+
+    return {
+      new: Number(steps?.new ?? 0),
+      toPack: Number(steps?.to_pack ?? 0),
+      packed: Number(steps?.packed ?? 0),
+      shipped: Number(steps?.shipped ?? 0),
+      delivered: Number(steps?.delivered ?? 0),
+      failed: Number(steps?.failed ?? 0),
+      dueToday: Number(due?.due_today ?? 0),
     };
   }
 

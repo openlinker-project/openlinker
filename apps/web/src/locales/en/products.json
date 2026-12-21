@@ -1,11 +1,4 @@
 {
-  "costCoverageBanner": {
-    "bodyNetSales": "They made {amount} of net sales, which is left out of margin.",
-    "title": {
-      "one": "{n} variant you sold in the last {days} days has no cost price",
-      "other": "{n} variants you sold in the last {days} days have no cost price"
-    }
-  },
   "costPricesPage": {
     "amountError": "Enter 0 or more, with up to 2 decimals.",
     "bulk": {
@@ -251,17 +244,22 @@
     },
     "overview": {
       "bundlesTitle": "Bundles",
-      "costRangeSub": "net cost {min} to {max}",
-      "costSub": "net cost {amount}",
+      "collapseDescription": "Collapse description",
+      "costPopoverHint": "Counts from the next order. Earlier orders stay without a margin.",
+      "costPopoverLabel": "Net purchase price",
+      "costPopoverSave": "Save",
       "defaultVariant": "Default",
       "detailsHeading": "Stock details",
       "editContent": "Edit content",
       "eyebrow": "Product",
+      "lastSync": "Last sync",
       "listedOnCol": "Listed on",
+      "marginLabel": "Margin",
       "missingOn": "missing: {list}",
       "moreSummary": "stock correction, cost, history",
       "moreTitle": "More about stock and variants",
       "noSource": "No source",
+      "noVatRate": "No VAT rate",
       "offersAccordionTitle": "Offers by connection",
       "photoCount": {
         "one": "{n} photo",
@@ -270,10 +268,14 @@
       "photos": "Photos",
       "productId": "Product ID",
       "reservedCol": "Reserved",
+      "setCost": "+ Set purchase price",
+      "setCostTitle": "Add the purchase price to see the margin here",
+      "showFullDescription": "Show full description",
+      "sourceConnection": "Connection",
+      "sourceExternalId": "ID at source",
       "stockCol": "Stock",
-      "updated": "Updated",
       "variantCol": "Variant",
-      "vat": "VAT rate"
+      "vatSub": "VAT {rate}%"
     },
     "packingTab": {
       "offBody": "Turn on packing in OpenLinker OMS (Connections) to use them.",
@@ -326,32 +328,6 @@
     "viewerDescriptionClose": "Press Escape to close.",
     "viewerTitle": "{name} photo viewer"
   },
-  "productRowDetail": {
-    "columns": {
-      "listedOn": "Listed on",
-      "stock": "Stock",
-      "variant": "Variant"
-    },
-    "createOffer": "+ Create offer",
-    "deletedAtSource": "Deleted at source",
-    "ean": "EAN {ean}",
-    "identifiersHeading": "Identifiers",
-    "liveMarketplaceStatus": "Marketplace offers",
-    "loading": {
-      "message": "Fetching variant stock...",
-      "title": "Loading variants"
-    },
-    "noVariants": "No variants found for this product.",
-    "reservedShort": "/ res {n}",
-    "showAllVariants": "Show all {n} variants",
-    "showFewerVariants": "Show first {n} variants",
-    "stockError": "Unable to load stock",
-    "variantsError": {
-      "notFound": "Product not found",
-      "title": "Unable to load variants"
-    },
-    "variantsHeading": "Variants & stock"
-  },
   "productSourceSection": {
     "alsoMappedOn": "Also mapped on",
     "empty": "No source mapping",
@@ -398,7 +374,6 @@
       "unselectAll": "Unselect all visible products"
     },
     "costPrices": "Cost prices",
-    "description": "Catalogue cockpit - search, stock health, and per-channel listings coverage. Select up to {max} products to bulk-create offers.",
     "empty": {
       "filtered": "No products match the current filters.",
       "manageConnections": "Manage connections",
@@ -412,10 +387,6 @@
     "eyebrow": "Operations",
     "filters": {
       "clear": "Clear filters",
-      "results": {
-        "one": "{total} result",
-        "other": "{total} results"
-      },
       "searchLabel": "Search products by name or SKU",
       "searchPlaceholder": "Search by name or SKU…",
       "sourceLabel": "Filter by source connection",
@@ -433,37 +404,6 @@
       "anyListing": "Any listing state",
       "anyStock": "Any stock",
       "anyTax": "Any",
-      "attention": {
-        "cost": {
-          "label": "Cost price",
-          "setCostPrices": "Set cost prices",
-          "short": "no cost price"
-        },
-        "gaps": {
-          "any": {
-            "desc": "At least one variant is not listed on a marketplace you sell on.",
-            "title": "On any marketplace"
-          },
-          "label": "Listing gaps",
-          "on": {
-            "desc": "Has a variant with no offer on {platform}.",
-            "title": "Unlisted on {name}"
-          },
-          "short": "listing gaps"
-        },
-        "tax": {
-          "label": "Tax rate",
-          "missing": {
-            "desc": "The shop has no VAT rate for it. Invoices for these products wait.",
-            "title": "Missing"
-          },
-          "notChecked": {
-            "desc": "Rates arrive with the ordinary product sync. Run one to find out.",
-            "title": "Never checked"
-          },
-          "short": "no tax rate"
-        }
-      },
       "clearAll": "Clear all",
       "closeFilters": "Close filters",
       "filterGroupAria": "Filters",
@@ -477,7 +417,6 @@
         "taxRate": "Tax rate"
       },
       "hideDeleted": "Hide products deleted at source",
-      "needsLook": "Needs a look",
       "panelHint": "Every filter for the products list. Changes apply at once.",
       "pills": {
         "anyMarketplace": "any marketplace",
@@ -505,7 +444,7 @@
         "price": "Highest price",
         "sku": "SKU",
         "stock": "Lowest stock",
-        "updatedAt": "Recently updated"
+        "updatedAt": "Last sync"
       },
       "sortMenuAria": "Sort products",
       "statusTabsAria": "Products by stock",
@@ -513,28 +452,48 @@
         "missing": "Missing",
         "notChecked": "Never checked"
       },
-      "unlistedAnyMarketplace": "Unlisted on any marketplace",
-      "unlistedAnywhere": "Unlisted anywhere"
+      "unlistedAnyMarketplace": "Unlisted on any marketplace"
     },
     "loading": "Loading products…",
     "peek": {
+      "available": "Available",
+      "bundleComposition": "Bundle contents",
+      "createdAt": "Created",
       "description": "Stock, listings and variants for this product. Up and down arrows move between products.",
       "details": "Details",
       "detailsAria": "Open details for {name}",
+      "ean": "EAN {ean}",
       "editContent": "Edit content",
+      "externalId": "ID at source",
+      "grossPrice": "gross price",
+      "heldInOrders": "{n} held in orders",
+      "identifiers": "Identifiers",
+      "inBundleQuantity": "{n} pcs per bundle",
+      "inBundles": "In bundles",
       "kicker": "Product",
-      "listings": "Listings",
       "loadError": "Unable to load this product",
       "loadingMessage": "Fetching stock and listings…",
       "loadingTitle": "Loading product",
+      "margin": "Margin",
+      "masterStock": "In the main shop",
       "notFound": "This product is no longer in the catalogue.",
       "notFoundTitle": "Product not found",
+      "offers": "Offers",
+      "offersEmpty": "This product has no offers yet.",
+      "offersLoading": "Loading offers.",
       "openProduct": "Open product",
+      "productId": "Product ID",
       "retry": "Retry",
-      "stateAria": "Product state",
-      "stock": "Stock",
+      "setCost": "Set the purchase price",
+      "showAllVariants": "Show all ({n})",
+      "showFewerVariants": "Show fewer",
+      "stockUnknown": "OpenLinker does not know the stock",
+      "syncedAt": "Last sync",
+      "taxMissing": "The shop did not report a rate",
       "taxRate": "Tax rate",
-      "taxSet": "Set"
+      "unit": "pcs",
+      "variantDeleted": "Deleted at source",
+      "variants": "Variants"
     },
     "price": {
       "currencyUnknown": "Currency unknown"
@@ -554,9 +513,9 @@
       }
     },
     "savedViews": {
-      "money": "Price, updated, created",
-      "moneyUpdated": "Last update",
-      "productFields": "Name, SKU",
+      "money": "Price, last sync, created",
+      "moneyUpdated": "Last sync",
+      "productFields": "Name, with the SKU under it until you give the SKU its own place",
       "sourceFields": "Connection, status",
       "views": {
         "noTaxRate": "No tax rate"
@@ -568,7 +527,7 @@
       "price": "Price",
       "sku": "SKU",
       "stock": "Stock",
-      "updatedAt": "Updated"
+      "updatedAt": "Last sync"
     },
     "stock": {
       "bundleNone": "none",
@@ -576,14 +535,18 @@
         "one": "{n} set",
         "other": "{n} sets"
       },
-      "masterAria": "{n} in stock in the master system",
-      "masterHint": "{n} in stock in the master system. \"To sell\" is what is left after reservations and the safety buffer.",
+      "legendLow": "yellow: at the threshold or below",
+      "legendOk": "neutral: in stock",
+      "legendZero": "red: none left",
+      "masterNote": "On hand is what is left after reservations and the safety buffer.",
       "masterTitle": "In the master system",
       "notKnown": "Not known",
       "notKnownTitle": "OpenLinker doesn't know. Not zero.",
-      "reserved": "reserved {n}",
-      "toSell": "to sell",
-      "toSellWithStatus": "{n} to sell · {status}"
+      "numberAria": "{n} pcs, {status}",
+      "onHand": "On hand",
+      "reservedLabel": "Reserved",
+      "threshold": "Low-stock threshold",
+      "units": "{n} pcs"
     },
     "syncNow": {
       "action": "Sync now",

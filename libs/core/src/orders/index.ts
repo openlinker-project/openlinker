@@ -373,7 +373,13 @@ export {
   ChannelSalesAnalytics,
   SalesAndChannelAnalytics,
   DailyTrendPoint,
+  HourlyTrendPoint,
 } from './domain/types/order-sales-analytics.types';
+// Start page order pipeline (#4552).
+export type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from './domain/types/order-pipeline.types';
 
 // Data Coverage detection (epic #2452, mini-epic #2463) — shared vocabulary
 // consumed by the currency-mismatch detector (#2464) and its sibling
@@ -528,6 +534,7 @@ export type {
   SalesDocumentBatchRunItemView,
   RequeueUntargetedBatchedResult,
   SalesDocumentBatchOverview,
+  SalesDocumentQueueSummary,
   SalesDocumentBatchKindOverview,
   RequestSalesDocumentBatchRunResult,
 } from './application/interfaces/sales-document-batch.service.interface';

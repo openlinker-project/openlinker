@@ -56,10 +56,14 @@ export class OrderHealthSummaryResponseDto {
   @ApiProperty({ description: 'ready AND at least one destination failed' })
   needsAttention!: number;
 
-  @ApiProperty({ description: 'ready, no failed, at least one destination synced' })
+  @ApiProperty({
+    description:
+      'ready, no failed, and at least one destination synced, or shipped with no copy to wait for ' +
+      '(handled in OpenLinker, or no other connection to copy it to)',
+  })
   synced!: number;
 
-  @ApiProperty({ description: 'ready, no failed, no synced (empty / pending / syncing)' })
+  @ApiProperty({ description: 'ready, no failed, not synced (the residual bucket)' })
   awaitingDispatch!: number;
 
   @ApiProperty({

@@ -2,15 +2,16 @@
  * Listings Coverage Pills
  *
  * Per-connection listings coverage for the products cockpit (#1720). Renders
- * one pill per ACTIVE publish-destination connection - strictly
- * connection-driven: coverage rows for connections the operator no longer has
- * are ignored, and a connection with no coverage row renders as a
- * 0/{variantCount} "none" pill. The `connections` prop is capability-agnostic
+ * one pill per ACTIVE publish-destination connection the product has at least
+ * one offer on - strictly connection-driven: coverage rows for connections the
+ * operator no longer has are ignored, and a connection with nothing listed
+ * renders no pill (#4558). At most two pills show inline, the rest fold behind
+ * "+N more". The `connections` prop is capability-agnostic
  * here (marketplace OfferCreator or shop ProductPublisher, #1838 follow-up
  * fix); the caller decides which connections qualify. Visual states:
  * - full:    listed >= variantCount and variantCount > 0 (success)
  * - partial: 0 < listed < variantCount (warning)
- * - none:    listed = 0 or variantCount = 0 (muted)
+ * - none:    variantCount = 0 (muted)
  *
  * @module apps/web/src/pages/products
  */
@@ -56,7 +57,9 @@ export function ListingsCoveragePills({
     listedByConnection.set(row.connectionId, row.listedVariants);
   }
 
-  const items: OverflowItem[] = connections.map((connection) => {
+  // Only the channels the product is on: where it is missing is the Listings filter's job.
+  const listedConnections = connections.filter((c) => (listedByConnection.get(c.id) ?? 0) > 0);
+  const items: OverflowItem[] = listedConnections.map((connection) => {
     const listed = listedByConnection.get(connection.id) ?? 0;
     const state = coverageState(listed, variantCount);
     // Label by platform display name when it is the only connection of
@@ -85,6 +88,7 @@ export function ListingsCoveragePills({
     };
   });
 
+  if (items.length === 0) return null;
   if (layout === 'accordion' && items.length > 3) {
     return (
       <CollapsibleList
@@ -94,5 +98,5 @@ export function ListingsCoveragePills({
       />
     );
   }
-  return <OverflowChips className="coverage-pills" items={items} />;
+  return <OverflowChips className="coverage-pills" items={items} limit={2} />;
 }

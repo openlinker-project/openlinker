@@ -77,6 +77,7 @@ export type OrderFilterGroup =
   | 'source'
   | 'shipment'
   | 'exceptions'
+  | 'gifts'
   | 'tags';
 
 const UNCOUNTED_GROUPS: ReadonlySet<OrderFilterGroup> = new Set(['search', 'health', 'phase']);
@@ -420,7 +421,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
   },
   withGift: {
     param: 'withGift',
-    group: 'exceptions',
+    group: 'gifts',
     analyticsName: 'with_gift',
     isActive: (s) => s.withGift,
     chip: (s) => {
@@ -440,7 +441,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
   },
   giftNotAdded: {
     param: 'giftNotAdded',
-    group: 'exceptions',
+    group: 'gifts',
     analyticsName: 'gift_not_added',
     isActive: (s) => s.giftNotAdded,
     chip: (s) => {
@@ -450,7 +451,7 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
   },
   giftShopRejected: {
     param: 'giftShopRejected',
-    group: 'exceptions',
+    group: 'gifts',
     analyticsName: 'gift_shop_rejected',
     isActive: (s) => s.giftShopRejected,
     chip: (s) => {
@@ -496,19 +497,6 @@ export const NARROWING_ORDER_FILTER_KEYS = Object.keys(
 export const ORDER_FILTER_PARAMS: readonly string[] = NARROWING_ORDER_FILTER_KEYS.map(
   (key) => ORDER_FILTER_DESCRIPTORS[key].param,
 );
-
-/**
- * Filters with a pinned control in the orders toolbar (#4026): search, the
- * Source / Ship-by dropdowns and Stage. The "Filters (n)" badge counts the rest.
- * Kept here, in a `.ts` module, because the UI-vocabulary scan reads generic
- * angle brackets in a `.tsx` as JSX text.
- */
-export const ORDER_TOOLBAR_PINNED_FILTER_KEYS: ReadonlySet<NarrowingOrderFilterKey> = new Set<NarrowingOrderFilterKey>([
-  'search',
-  'sourceConnectionId',
-  'slaState',
-  'phase',
-]);
 
 /** Is this key counted in "Filters (n)" and shown as a removable chip? */
 export function isCountedFilter(key: NarrowingOrderFilterKey): boolean {

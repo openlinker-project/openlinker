@@ -29,7 +29,8 @@ interface MappingPairingBarProps {
   pairing: MappingPairing;
   /**
    * Called with the chosen source connection id in the ambiguous (pick-source)
-   * case. Optional - the read-only states (`ready` / `unsupported` / `no-source`)
+   * case. Optional - the read-only states (`ready` / `unsupported` / `no-source` /
+   * `no-catalogue`)
    * never invoke it, so those call sites can omit it (#1784 follow-up S18).
    */
   onPickSource?: (connectionId: string) => void;
@@ -127,6 +128,18 @@ export function MappingPairingBar({ pairing, onPickSource }: MappingPairingBarPr
           {to(chip(pairing.master))}
         </div>
         <p className="mapping-pair__meta">{copy.noSourceMeta}</p>
+      </div>
+    );
+  }
+
+  if (pairing.status === 'no-catalogue') {
+    const source = pairing.source;
+    return (
+      <div className="mapping-pair" role="group" aria-label={copy.groupLabel}>
+        <div className="mapping-pair__row">
+          {chip(source)}
+          {to(empty(copy.noCatalogue))}
+        </div>
       </div>
     );
   }

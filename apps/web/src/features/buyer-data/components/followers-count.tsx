@@ -18,7 +18,6 @@ import { usePlatforms } from '../../../shared/plugins';
 import { Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   type Connection,
 } from '../../connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
@@ -149,7 +148,6 @@ export function FollowersCount({
                   platformType: connection.platformType,
                   label: resolvePlatformLabel(platforms, connection.platformType),
                   shortLabel: resolvePlatformShortLabel(platforms, connection.platformType),
-                  environment: readConnectionEnvironment(connection.config),
                 }}
               />
             </li>

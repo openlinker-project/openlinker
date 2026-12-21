@@ -4,13 +4,17 @@
  * Static data + builder helper for the FE chrome's sidebar nav. Previously
  * lived inside `app-shell.tsx` as an inline `buildNavGroups()` function;
  * extracted in #610 so plugins can contribute admin-only items via
- * `NavContribution.requiresRole` and so future extension points (a third
- * role, a different group ordering) can grow without touching the shell.
+ * `NavContribution.requiresRole` and so future extension points can grow
+ * without touching the shell.
+ *
+ * Since #4551 the menu is "variant F": a headless top block, four groups named
+ * after the operator's work (Sales, Catalog, Warehouse & shipping,
+ * Administration) and at most one level of submenus. Adding a page is one
+ * entry here; its breadcrumb group must match the group it sits in
+ * (`crumbSectionOf`, checked by `routes/nav-crumb-groups.test.ts`).
  *
  * Plugin nav contributions are still merged via
- * `mergePluginNavContributions` from `plugins/merge-nav-contributions.ts`;
- * the only change is that this module now owns the base groups and the
- * role-gate filter that runs before merging.
+ * `mergePluginNavContributions` from `plugins/merge-nav-contributions.ts`.
  *
  * @module app
  * @see nav-registry.types.ts — the type and guard exports
@@ -22,173 +26,267 @@ import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { getMessages, type Messages, type ResolvedCopy } from '../shared/i18n';
 import type { Permission, Session } from '../shared/auth/session.types';
 import type { OmsRoutingState } from '../features/fulfillment-authority';
-import type {
-  BaseNavGroup,
-  BaseNavItem,
-  LiveNavItem,
-  NavGroup,
-  NavItemGates,
+import {
+  isNavParent,
+  type AppSectionKey,
+  type BaseNavGroup,
+  type BaseNavItem,
+  type BaseNavParent,
+  type LiveNavEntry,
+  type LiveNavItem,
+  type NavCountKey,
+  type NavGroup,
+  type NavItemGates,
 } from './nav-registry.types';
+
+// The primary reads of these pages (`GET /analytics/*`, `GET /orders`,
+// `GET /customers`, `GET /invoices`, `GET /connections`, the stock history, the
+// cost worklist, `GET /promotions`) are `@Roles('admin', 'operator', 'viewer')`.
+// A `packer` (empty `ROLE_PERMISSIONS` grant, #2413) would 403 on the first
+// request the page makes, so the entry is hidden from it (#3221). There is no
+// permission to gate on for a packer, hence a role list.
+const READERS = ['admin', 'operator', 'viewer'] as const;
 
 /**
  * Canonical sidebar composition. The shell consumes whatever this builder
  * resolves at render time after filtering by session role and folding plugin
  * contributions in.
+ *
+ * Not here on purpose: `/whats-new` (it lives under the bell in the top bar,
+ * #4148).
  */
 export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
   {
     kind: 'live',
-    section: 'operations',
+    section: 'start',
+    headless: true,
     items: [
-      // Role-gated (#3221): the primary read (`GET /analytics/sales` et al.)
-      // is `@Roles('admin', 'operator', 'viewer')` on every analytics
-      // controller — a `packer` (empty `ROLE_PERMISSIONS` grant, #2413) 403s
-      // on the first request the page makes.
-      { to: '/', page: 'analytics', end: true, requiresRole: ['admin', 'operator', 'viewer'] },
-      // Role-gated (#3221): its first read, `GET /connections`, is
-      // `@Roles('admin', 'operator', 'viewer')` — same 403 for `packer`.
-      { to: '/insights', page: 'insights', requiresRole: ['admin', 'operator', 'viewer'] },
-      // Role-gated (#3221): `GET /orders` is
-      // `@Roles('admin', 'operator', 'viewer')` — same 403 for `packer`.
+      // The Start page (#4553) is built from reader-gated reads (pipeline,
+      // sales, sync jobs, trust), so it carries the same readers gate.
+      { to: '/', page: 'start', icon: 'home', end: true, requiresRole: READERS },
       {
-        to: '/orders',
-        page: 'orders',
-        countKey: 'orders',
-        requiresRole: ['admin', 'operator', 'viewer'],
+        kind: 'parent',
+        section: 'analytics',
+        icon: 'analytics',
+        children: [
+          { to: '/analytics', page: 'analytics', index: true, requiresRole: READERS },
+          { to: '/analytics/gifts', page: 'giftCost', requiresRole: READERS },
+        ],
       },
-      // Buyer messages (#3609); every read is `@Roles('admin', 'operator', 'viewer')`.
+    ],
+  },
+  {
+    kind: 'live',
+    section: 'sales',
+    items: [
       {
-        to: '/orders/messages',
-        page: 'buyerMessages',
-        requiresRole: ['admin', 'operator', 'viewer'],
-      },
-      { to: '/products', page: 'products' },
-      // Read-only history (#3568); the read is `@Roles('admin', 'operator', 'viewer')`,
-      // so a `packer` would 403 on the first request.
-      {
-        to: '/inventory/movements',
-        page: 'stockMovements',
-        requiresRole: ['admin', 'operator', 'viewer'],
-      },
-      // Role-gated (#3221): `GET /customers` is
-      // `@Roles('admin', 'operator', 'viewer')` — same 403 for `packer`.
-      {
-        to: '/customers',
-        page: 'customers',
-        countKey: 'customers',
-        requiresRole: ['admin', 'operator', 'viewer'],
-      },
-      { to: '/listings', page: 'listings', countKey: 'listings' },
-      { to: '/shipments', page: 'shipments' },
-      // ONE entry, since the staffing board and the worklist merged into one
-      // screen. No `countKey`: the #2406 read exposes no counts endpoint the
-      // nav could read, and a badge is worse absent than wrong (the `/returns`
-      // precedent below). Permission-gated (#3340, wording corrected at #3368):
-      // gated on `fulfillment:read` (#3736), held by admin + operator +
-      // viewer: the board and the task detail are readable by a viewer (incl.
-      // the public demo), while every write stays behind `orders:write`.
-      // `packer` does not hold it (#3221), so a packer 403s here as before.
-      //
-      // `requiresOms` (#3505): with routing switched off no fulfilment task is
-      // ever created, so the screen is empty by construction.
-      {
-        to: '/fulfillment',
-        page: 'fulfilment',
-        requiresPermission: 'fulfillment:read',
-        requiresOms: true,
-      },
-      // The bench itself (#2413) had no way in but a typed URL. A packer never
-      // needs this entry: since #3096 every app address redirects a bench-only
-      // session to `/bench` (`AuthenticatedAppLayout`), and `/bench` renders
-      // outside that layout on purpose, so they get no sidebar at all - but an
-      // admin or operator checking the floor had to know the path by heart.
-      //
-      // Gated on `bench:write` (#3439/#3424), held by exactly admin + operator
-      // + packer — the same set as the bench's own routes,
-      // `@Roles('admin', 'operator', 'packer')` on `BenchWorkController` et
-      // al. `scripts/check-bench-write-roles.mjs` keeps that grant identical
-      // to those `@Roles` lists, so this entry and the routes it points at
-      // can't drift apart. A `viewer` shown this entry would 403 on the first
-      // request the page makes. `requiresOms` (#3505): the bench packs
-      // fulfilment tasks, which only routing creates.
-      {
-        to: '/bench',
-        page: 'packBench',
-        requiresPermission: 'bench:read',
-        requiresOms: true,
+        kind: 'parent',
+        section: 'orders',
+        icon: 'orders',
+        children: [
+          { to: '/orders', page: 'orders', index: true, countKey: 'orders', requiresRole: READERS },
+          {
+            to: '/orders/failed',
+            page: 'failedOrders',
+            navLabel: 'failedOrders',
+            countKey: 'failedOrders',
+            requiresRole: READERS,
+          },
+          {
+            to: '/orders/dispatch-risk',
+            page: 'dispatchRisk',
+            navLabel: 'dispatchRisk',
+            countKey: 'dispatchRisk',
+            requiresRole: READERS,
+          },
+          // Buyer messages (#3609); every read is `@Roles('admin', 'operator', 'viewer')`.
+          { to: '/orders/messages', page: 'buyerMessages', requiresRole: READERS },
+        ],
       },
       // No `countKey`: the #2334 returns contract exposes no counts endpoint
       // the nav could read, and a badge is worse absent than wrong.
-      { to: '/returns', page: 'returns' },
-      // Role-gated: `GET /promotions` is `@Roles('admin', 'operator', 'viewer')`, so a
-      // `packer` would 403 on the first request the page makes.
-      { to: '/promotions', page: 'promotions', requiresRole: ['admin', 'operator', 'viewer'] },
-      // No `countKey`: `GET /automations/summary` reports rule counts per
-      // trigger, not an attention count — a badge showing how many rules exist
-      // would read as how many need looking at.
-      // Permission-gated (#2358 review I5): `AutomationsController` is
-      // `@Roles('admin', 'operator')` on every route, so a `viewer` shown this
-      // entry gets a 403 on the first request the page makes. `automations:read`
-      // is held by exactly admin + operator in `ROLE_PERMISSIONS`.
-      { to: '/automations', page: 'automations', requiresPermission: 'automations:read' },
-      // Role-gated (#3221): its primary read, `GET /invoices`
-      // (`InvoicingController`), is `@Roles('admin', 'operator', 'viewer')` —
-      // same 403 for `packer`. Every other read on the page carries the same
-      // guard, so this is not a partial fix. Renamed from "Invoices" to
-      // "Sales documents" (invoicing/fiscalization routing); the gate
-      // carries over unchanged.
+      { to: '/returns', page: 'returns', icon: 'returns' },
       {
-        to: '/sales-documents',
-        page: 'salesDocuments',
-        requiresRole: ['admin', 'operator', 'viewer'],
+        to: '/customers',
+        page: 'customers',
+        icon: 'customers',
+        countKey: 'customers',
+        requiresRole: READERS,
       },
+      { to: '/sales-documents', page: 'salesDocuments', icon: 'docs', requiresRole: READERS },
     ],
   },
   {
     kind: 'live',
-    section: 'diagnostics',
+    section: 'catalog',
     items: [
-      { to: '/jobs-logs', page: 'jobsLogs', countKey: 'jobsFailed' },
-      { to: '/webhook-deliveries', page: 'webhooks', countKey: 'webhooksFailed' },
-      { to: '/cursors', page: 'cursors' },
       {
-        to: '/duplicate-positions',
-        page: 'duplicatePositions',
-        requiresRole: ['admin'],
+        kind: 'parent',
+        section: 'products',
+        icon: 'products',
+        children: [
+          { to: '/products', page: 'products', index: true },
+          { to: '/products/cost-prices', page: 'costPrices', requiresRole: READERS },
+          { to: '/products/bundles', page: 'bundles' },
+        ],
       },
+      { to: '/listings', page: 'listings', icon: 'offers', countKey: 'listings' },
+      { to: '/promotions', page: 'promotions', icon: 'promo', requiresRole: READERS },
     ],
   },
   {
     kind: 'live',
-    section: 'platform',
+    section: 'warehouse',
     items: [
-      { to: '/connections', page: 'connections', countKey: 'connections' },
-      { to: '/adapters', page: 'adapters' },
-      { to: '/settings', page: 'settings' },
-      { to: '/whats-new', page: 'whatsNew' },
-    ],
-  },
-  {
-    kind: 'live',
-    section: 'ai',
-    requiresRole: 'admin',
-    items: [
-      { to: '/ai/prompt-templates', page: 'promptTemplates' },
-      { to: '/ai/provider-settings', page: 'providerSettings' },
+      // ONE entry, since the staffing board and the worklist merged into one
+      // screen. No `countKey`: the #2406 read exposes no counts endpoint.
+      // `fulfillment:read` (#3736) is held by admin + operator + viewer; every
+      // write stays behind `orders:write`. `requiresOms` (#3505): with routing
+      // off no fulfilment task is ever created, so the screen is empty.
+      {
+        to: '/fulfillment',
+        page: 'fulfilment',
+        icon: 'fulfil',
+        requiresPermission: 'fulfillment:read',
+        requiresOms: true,
+      },
+      // An admin or operator checking the floor needs a way in; a packer never
+      // sees this sidebar (every app address redirects it to `/bench`, #3096).
+      // `bench:read` mirrors the bench routes' own `@Roles` lists
+      // (`scripts/check-bench-write-roles.mjs`). The bench packs fulfilment
+      // tasks, which only routing creates (#3505).
+      {
+        to: '/bench',
+        page: 'packBench',
+        icon: 'pack',
+        requiresPermission: 'bench:read',
+        requiresOms: true,
+      },
+      { to: '/shipments', page: 'shipments', icon: 'ship' },
+      // Read-only history (#3568).
+      {
+        to: '/inventory/movements',
+        page: 'stockMovements',
+        icon: 'movements',
+        requiresRole: READERS,
+      },
     ],
   },
   {
     kind: 'live',
     section: 'administration',
-    requiresRole: 'admin',
-    items: [{ to: '/users', page: 'users' }],
+    items: [
+      // No `countKey`: `GET /automations/summary` reports rule counts per
+      // trigger, not an attention count. Permission-gated (#2358 review I5):
+      // `AutomationsController` is `@Roles('admin', 'operator')`, and
+      // `automations:read` is held by exactly admin + operator.
+      {
+        kind: 'parent',
+        section: 'automations',
+        icon: 'automation',
+        children: [
+          {
+            to: '/automations',
+            page: 'automations',
+            index: true,
+            requiresPermission: 'automations:read',
+          },
+          {
+            to: '/automations/activity',
+            page: 'runLog',
+            navLabel: 'automationRuns',
+            requiresPermission: 'automations:read',
+          },
+        ],
+      },
+      // System health shows OpenLinker's own services, so it sits with the
+      // connections that feed them.
+      {
+        kind: 'parent',
+        section: 'connections',
+        icon: 'connections',
+        children: [
+          { to: '/connections', page: 'connections', index: true, countKey: 'connections' },
+          { to: '/adapters', page: 'adapters', navLabel: 'availableIntegrations' },
+          { to: '/insights', page: 'insights', requiresRole: READERS },
+        ],
+      },
+      {
+        kind: 'parent',
+        section: 'diagnostics',
+        icon: 'system',
+        children: [
+          { to: '/jobs-logs', page: 'jobsLogs', navLabel: 'jobs', countKey: 'jobsFailed' },
+          { to: '/webhook-deliveries', page: 'webhooks', countKey: 'webhooksFailed' },
+          { to: '/cursors', page: 'cursors' },
+          // `@Roles('admin')`, and hidden rather than locked in demo mode.
+          {
+            to: '/duplicate-positions',
+            page: 'duplicatePositions',
+            navLabel: 'duplicatePositions',
+            requiresRole: ['admin'],
+          },
+        ],
+      },
+      {
+        kind: 'parent',
+        section: 'settings',
+        icon: 'settings',
+        children: [
+          { to: '/settings', page: 'settings', index: true },
+          { to: '/users', page: 'users', adminArea: true },
+          { to: '/settings/mcp-tokens', page: 'mcpTokens', adminArea: true },
+          { to: '/ai/prompt-templates', page: 'promptTemplates', adminArea: true },
+          { to: '/ai/provider-settings', page: 'providerSettings', adminArea: true },
+        ],
+      },
+      { to: '/help', page: 'help', icon: 'help' },
+    ],
   },
-  // The `Planned` group is gone: `Automations` was its only item and #2364
-  // made it real. `PlannedNavGroup` and the shell's `kind: 'planned'` branch
-  // stay — a plugin may still contribute one, and
-  // `merge-nav-contributions.test.ts` exercises that path against its own
-  // fixture — so neither is dead code.
 ];
+
+/**
+ * Counts that mean "look at this". A closed submenu rolls these up from its
+ * children; totals (orders, customers, listings, connections) never roll up,
+ * because a sum of totals reads as a sum of problems.
+ */
+export const ATTENTION_COUNT_KEYS: readonly NavCountKey[] = [
+  'jobsFailed',
+  'webhooksFailed',
+  'failedOrders',
+  'dispatchRisk',
+];
+
+export function isAttentionCount(key: NavCountKey | undefined): boolean {
+  return key !== undefined && ATTENTION_COUNT_KEYS.includes(key);
+}
+
+/** One base leaf with where it sits: its group, and its submenu if any. */
+export interface BaseNavLeafRef {
+  item: BaseNavItem;
+  group: BaseNavGroup;
+  parent?: BaseNavParent;
+}
+
+/** Every base leaf, depth-first in menu order. */
+export function baseNavLeaves(groups: readonly BaseNavGroup[] = BASE_NAV_GROUPS): BaseNavLeafRef[] {
+  return groups.flatMap((group) =>
+    group.items.flatMap((entry) =>
+      isNavParent(entry)
+        ? entry.children.map((item) => ({ item, group, parent: entry }))
+        : [{ item: entry, group }]
+    )
+  );
+}
+
+/**
+ * The breadcrumb group a page under this entry must declare: the group's
+ * heading, or for the headless top block (which shows no heading) the submenu
+ * the page lives in, else the block's own section.
+ */
+export function crumbSectionOf({ group, parent }: Omit<BaseNavLeafRef, 'item'>): AppSectionKey {
+  return group.headless ? parent?.section ?? group.section : group.section;
+}
 
 export interface NavItemVisibilityInput {
   permissions?: readonly Permission[];
@@ -289,9 +387,18 @@ export interface BuildNavGroupsInput {
 /** The `app` namespace, as `useMessages('app')` returns it. */
 export type AppCopy = ResolvedCopy<Messages['app']>;
 
-function toLiveNavItem(item: BaseNavItem, copy: AppCopy): LiveNavItem {
-  const { page, ...rest } = item;
-  return { ...rest, label: copy.pages[page] };
+function toLiveNavItem(item: BaseNavItem, copy: AppCopy, inSubmenu: boolean): LiveNavItem {
+  const title = copy.pages[item.page];
+  const label = inSubmenu && item.navLabel !== undefined ? copy.navLabels[item.navLabel] : title;
+  return {
+    to: item.to,
+    label,
+    title,
+    end: item.end,
+    countKey: item.countKey,
+    icon: item.icon,
+    index: item.index,
+  };
 }
 
 /**
@@ -308,6 +415,28 @@ export function isOmsNavItemVisible(item: NavItemGates, omsRouting: OmsRoutingSt
   return omsRouting === 'on' || omsRouting === 'unreadable';
 }
 
+export interface NavLeafAccessInput extends NavItemVisibilityInput {
+  isAdmin: boolean;
+  demoMode: boolean;
+  omsRouting: OmsRoutingState;
+}
+
+/**
+ * What a session gets for one entry, shared by the sidebar and ⌘K so the two
+ * cannot disagree: usable, shown locked (an admin area in demo mode, #1379), or
+ * not shown. ⌘K lists only `open` entries, so it can never route around a lock.
+ */
+export function navLeafAccess(
+  item: BaseNavItem,
+  { isAdmin, demoMode, permissions, role, omsRouting }: NavLeafAccessInput
+): 'open' | 'locked' | 'hidden' {
+  if (!isNavItemVisible(item, { permissions, role }) || !isOmsNavItemVisible(item, omsRouting)) {
+    return 'hidden';
+  }
+  if (item.adminArea === true && !isAdmin) return demoMode ? 'locked' : 'hidden';
+  return 'open';
+}
+
 /**
  * Whether this session passes the permission and role gates of any
  * `requiresOms` item — i.e. whether the routing-state read is worth issuing at
@@ -319,29 +448,26 @@ export function sessionNeedsOmsRouting(
   permissions: readonly Permission[] = [],
   role?: string
 ): boolean {
-  return BASE_NAV_GROUPS.some(
-    (group) =>
-      group.kind === 'live' &&
-      group.items.some(
-        (item) => item.requiresOms === true && isNavItemVisible(item, { permissions, role })
-      )
+  return baseNavLeaves().some(
+    ({ item }) => item.requiresOms === true && isNavItemVisible(item, { permissions, role })
   );
 }
 
 /**
  * Build the sidebar nav composition for the current session.
  *
- * Role-gated groups (`requiresRole: 'admin'`) are handled per context:
- * - **Admins** keep full live access in every mode, including demo — a demo
- *   admin still administers AI templates / users (#1379).
- * - **Non-admins in demo mode**: shown as a `restricted` group — visible,
- *   greyed-out, and locked with a tooltip — so the demo advertises that the
- *   feature exists but is off in the read-only demo.
- * - **Non-admins in normal mode**: filtered out entirely (unchanged; no
- *   client-side permission enforcement at render).
+ * Each entry goes through {@link navLeafAccess}: per-item permission
+ * (#2358 review I5), role (#3076/#3108) and routing (#3505) gates, then the
+ * admin-area rule (#1379) - admins keep live access in every mode, a non-admin
+ * sees an admin area locked in demo mode and not at all otherwise.
+ *
+ * A submenu whose children are all gated away is dropped; one left with a
+ * single usable child becomes a plain row under the submenu's name and icon,
+ * since a submenu of one only adds a click. A group left empty is dropped, as
+ * an empty heading advertises a section the session cannot reach.
  *
  * Plugin contributions are then folded in via `mergePluginNavContributions`,
- * which applies the same `requiresRole` gate against the session role.
+ * which applies its own `requiresRole` gate against the session role.
  */
 export function buildNavGroups({
   isAdmin,
@@ -351,38 +477,37 @@ export function buildNavGroups({
   omsRouting = 'unknown',
   copy = getMessages('app'),
 }: BuildNavGroupsInput): NavGroup[] {
+  const access = { isAdmin, demoMode, permissions, role, omsRouting };
+  const leaf = (item: BaseNavItem, inSubmenu: boolean): LiveNavItem | null => {
+    const state = navLeafAccess(item, access);
+    if (state === 'hidden') return null;
+    const live = toLiveNavItem(item, copy, inSubmenu);
+    return state === 'locked' ? { ...live, locked: navDemoRestrictedMessage() } : live;
+  };
+
   const baseGroups: NavGroup[] = [];
   for (const group of BASE_NAV_GROUPS) {
-    const label = copy.sections[group.section];
-    if (group.requiresRole === 'admin' && !isAdmin) {
-      // Non-admin: locked-but-visible in demo, hidden otherwise.
-      if (demoMode) {
-        baseGroups.push({
-          kind: 'restricted',
-          label,
-          items: group.items.map((item) => ({ label: copy.pages[item.page] })),
-          reason: navDemoRestrictedMessage(),
-        });
+    const items: LiveNavEntry[] = group.items.flatMap((entry): LiveNavEntry[] => {
+      if (!isNavParent(entry)) {
+        const item = leaf(entry, false);
+        return item ? [item] : [];
       }
-      continue;
-    }
-    // Per-ITEM gates: permission (#2358 review I5), role (#3076/#3108) and
-    // routing (#3505). A group whose every item is gated away is dropped
-    // entirely — an empty group heading advertises a section the session
-    // cannot reach.
-    const items = group.items
-      .filter(
-        (item) =>
-          isNavItemVisible(item, { permissions, role }) && isOmsNavItemVisible(item, omsRouting)
-      )
-      .map((item) => toLiveNavItem(item, copy));
+      const label = copy.sections[entry.section];
+      const children = entry.children.flatMap((child) => leaf(child, true) ?? []);
+      if (children.length === 0) return [];
+      if (children.length === 1 && children[0].locked === undefined) {
+        const [only] = children;
+        return [{ ...only, label, icon: entry.icon, index: undefined }];
+      }
+      return [{ kind: 'parent', id: entry.section, label, icon: entry.icon, children }];
+    });
     if (items.length === 0) continue;
     baseGroups.push({
       kind: 'live',
       id: group.section,
-      label,
+      label: copy.sections[group.section],
       items,
-      ...(group.requiresRole !== undefined ? { requiresRole: group.requiresRole } : {}),
+      ...(group.headless ? { headless: true } : {}),
     });
   }
 

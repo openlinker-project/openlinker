@@ -1,7 +1,8 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { Button, DataTable, EmptyState, ErrorState, Input, PageLayout, Select, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { Button, DataTable, EmptyState, ErrorState, ListToolbar, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, ListSearch, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useWebhookDeliveriesQuery } from '../../features/webhook-deliveries/hooks/use-webhook-deliveries-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
@@ -139,43 +140,43 @@ export function WebhookDeliveriesPage(): ReactElement {
       title={copy.title}
       description={copy.description}
     >
-      <ViewsBar {...view.viewsBar} />
-
-      <div className="toolbar">
-        <Select
-          aria-label={copy.filters.status}
-          value={status ?? ''}
-          onChange={(e) => { setFilter('status', e.target.value); }}
-        >
-          <option value="">{copy.filters.allStatuses}</option>
-          {WEBHOOK_DELIVERY_STATUS_VALUES.map((s) => (
-            <option key={s} value={s}>
-              {webhookDeliveryStatusLabel(s)}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          aria-label={copy.filters.provider}
-          placeholder={copy.filters.providerPlaceholder}
-          value={provider ?? ''}
-          onChange={(e) => { setFilter('provider', e.target.value); }}
-        />
-
-        <Select
-          aria-label={copy.filters.connection}
-          value={connectionId ?? ''}
-          onChange={(e) => { setFilter('connectionId', e.target.value); }}
-        >
-          <option value="">{copy.filters.allConnections}</option>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <ColumnsPanel {...view.columnsPanel} />
-      </div>
+      <ListToolbar
+        search={
+          <ListSearch
+            label={copy.filters.provider}
+            placeholder={copy.filters.providerPlaceholder}
+            value={provider ?? ''}
+            onChange={(value) => { setFilter('provider', value); }}
+          />
+        }
+        filters={
+          <ListFilters
+            activeCount={(status ? 1 : 0) + (connectionId ? 1 : 0)}
+            onClearAll={() => {
+              setFilter('status', '');
+              setFilter('connectionId', '');
+            }}
+          >
+            <RadioFilterSection<WebhookDeliveryStatus>
+              title={copy.filters.statusSection}
+              anyLabel={copy.filters.allStatuses}
+              value={status ?? null}
+              options={WEBHOOK_DELIVERY_STATUS_VALUES.map((s) => ({ value: s, label: webhookDeliveryStatusLabel(s) }))}
+              onChange={(value) => { setFilter('status', value ?? ''); }}
+              defaultOpen
+            />
+            <RadioFilterSection
+              title={copy.filters.connectionSection}
+              anyLabel={copy.filters.allConnections}
+              value={connectionId ?? null}
+              options={connections.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => { setFilter('connectionId', value ?? ''); }}
+            />
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">

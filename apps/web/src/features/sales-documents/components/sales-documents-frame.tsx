@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { PageLayout } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
-import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
+import { PageGuide } from '../../../shared/ui/guide-drawer';
 import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
 import { CheckGlyph, WarningGlyph } from './sales-document-glyphs';
 import { SalesDocumentsSubNav, type SalesDocumentsSubNavId } from './sales-documents-sub-nav';
@@ -51,10 +51,8 @@ export interface SalesDocumentsFrameProps {
   title: ReactNode;
   titleClassName?: string;
   lead: string;
-  /** Header controls beside the guide button. */
+  /** Header controls. */
   controls?: ReactNode;
-  /** The guide button in the header; only the countries page draws it. */
-  withHelp?: boolean;
   subNav?: SalesDocumentsSubNavId;
   toast: SalesDocumentsToast['toast'];
   /** Extra class on the page, e.g. the countries page's `sd-kraje`. */
@@ -68,7 +66,6 @@ export function SalesDocumentsFrame({
   titleClassName,
   lead,
   controls,
-  withHelp,
   subNav,
   toast,
   className,
@@ -88,14 +85,7 @@ export function SalesDocumentsFrame({
         eyebrow={common.settings}
         title={titleClassName ? <span className={titleClassName}>{title}</span> : title}
         description={lead}
-        actions={
-          controls || withHelp ? (
-            <span className="page-header__actions--row">
-              {controls}
-              {withHelp ? <GuideButton label={common.help} /> : null}
-            </span>
-          ) : undefined
-        }
+        actions={controls ? <span className="page-header__actions--row">{controls}</span> : undefined}
       >
         <div className="sd-root">
           <div className="sd-view">

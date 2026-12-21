@@ -10,6 +10,7 @@ import { createNoopSessionAdapter } from '../../shared/auth/noop-session-adapter
 import type { SessionAdapter } from '../../shared/auth/session-adapter';
 import { mockMobileViewport } from '../../test/viewport';
 import { ReturnsListPage } from './returns-list-page';
+import { findViewItem, pickView } from '../../test/views-menu';
 import { getMessages } from '../../shared/i18n';
 import type { ReturnListItem, ReturnListResult } from '../../features/returns';
 import type { Connection } from '../../features/connections/api/connections.types';
@@ -151,11 +152,16 @@ function setup(options: SetupOptions = {}): SetupResult {
   return { ...result, listFn, availabilityFn };
 }
 
+/** The bucket and source filters live in the Filters panel (#4565). */
+async function openFilters(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
+}
+
 describe('ReturnsListPage', () => {
   afterEach(cleanup);
 
   describe('the two totals', () => {
-    it('should render the bucket-less counts on the chips, not the bucket-applied total', async () => {
+    it('should render the bucket-less counts in the filter, not the bucket-applied total', async () => {
       // The whole point of the split: with `bucket=orphan` active the server's
       // `total` is 3, but the chips must keep describing the full scope — a chip
       // fed from `total` would show the Matched bucket as empty when it is not.
@@ -168,11 +174,10 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      expect(await screen.findByRole('button', { name: /All \(47\)/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Orphan \(3\)/ })).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: /Matched to an order \(44\)/ }),
-      ).toBeInTheDocument();
+      await openFilters();
+      expect(await screen.findByRole('radio', { name: /All\s*47/ })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: /Orphan\s*3/ })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /Matched to an order\s*44/ })).toBeInTheDocument();
     });
 
     it('should paginate against the bucket-applied total, not the bucket-less counts', async () => {
@@ -191,16 +196,17 @@ describe('ReturnsListPage', () => {
       expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     });
 
-    it('should render the chips without numbers when the counts are unreadable', async () => {
+    it('should render the bucket choices without numbers when the counts are unreadable', async () => {
       // Better a chip with no number than a fabricated one: the alternative is
       // an invented partition rendered as authoritative.
       setup({
         list: { ...listResult({ items: [makeReturn()], total: 1 }), counts: null },
       });
 
-      expect(await screen.findByRole('button', { name: 'All' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Orphan' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Matched to an order' })).toBeInTheDocument();
+      await openFilters();
+      expect(await screen.findByRole('radio', { name: 'All' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Orphan' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Matched to an order' })).toBeInTheDocument();
     });
 
     it('should enable Next while the bucket-applied total exceeds the page', async () => {
@@ -490,7 +496,8 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      await user.click(await screen.findByRole('button', { name: /Orphan \(3\)/ }));
+      await user.click(await screen.findByRole('button', { name: 'Filters' }));
+      await user.click(await screen.findByRole('radio', { name: /Orphan\s*3/ }));
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -510,7 +517,8 @@ describe('ReturnsListPage', () => {
         }),
       });
 
-      await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+      await openFilters();
+      await user.click(await screen.findByRole('button', { name: 'Clear all' }));
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -534,9 +542,9 @@ describe('ReturnsListPage', () => {
     it('should offer the source connections as a filter', async () => {
       setup({ connections: [makeConnection({ id: 'conn_1', name: 'Allegro Main' })] });
 
-      const select = await screen.findByLabelText('Filter by source connection');
-      expect(select).toBeInTheDocument();
-      expect(await screen.findByRole('option', { name: 'Allegro Main' })).toBeInTheDocument();
+      await openFilters();
+      await userEvent.click(within(await screen.findByRole('dialog')).getByText('Source'));
+      expect(await screen.findByRole('radio', { name: 'Allegro Main' })).toBeInTheDocument();
     });
   });
 
@@ -608,7 +616,7 @@ describe('ReturnsListPage', () => {
     it('should open on the All returns view with the server counters on the tabs', async () => {
       const { listFn } = setup({ list: withSegments() });
 
-      const all = await screen.findByRole('button', { name: 'All returns, 47' });
+      const all = await findViewItem('All returns, 47');
       expect(all).toHaveAttribute('aria-current', 'true');
       expect(screen.getByRole('button', { name: 'Needs receiving, 5' })).toBeInTheDocument();
       await waitFor(() => {
@@ -623,7 +631,7 @@ describe('ReturnsListPage', () => {
       const user = userEvent.setup();
       const { listFn } = setup({ list: withSegments() });
 
-      await user.click(await screen.findByRole('button', { name: 'Needs receiving, 5' }));
+      await pickView('Needs receiving, 5', user);
 
       await waitFor(() => {
         expect(listFn).toHaveBeenLastCalledWith(
@@ -631,7 +639,7 @@ describe('ReturnsListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(screen.getByRole('button', { name: 'Needs receiving, 5' })).toHaveAttribute(
+      expect(await findViewItem('Needs receiving, 5', user)).toHaveAttribute(
         'aria-current',
         'true',
       );
@@ -643,7 +651,7 @@ describe('ReturnsListPage', () => {
 
       expect(await screen.findByRole('columnheader', { name: 'Source status' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Columns & sort/ }));
-      await user.click(await screen.findByRole('checkbox', { name: /Source status/ }));
+      await user.click(await screen.findByRole('button', { name: /^Hide field Source status/ }));
       await user.click(screen.getAllByRole('button', { name: 'Done' })[0]);
 
       await waitFor(() => {
@@ -661,7 +669,7 @@ describe('ReturnsListPage', () => {
           { limit: 20, offset: 0 },
         );
       });
-      expect(await screen.findByRole('button', { name: 'Orphans, 3' })).toHaveAttribute(
+      expect(await findViewItem('Orphans, 3')).toHaveAttribute(
         'aria-current',
         'true',
       );

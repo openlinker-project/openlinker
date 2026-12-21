@@ -30,14 +30,15 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Chip, DataTable, EmptyState, ErrorState, KeyValueList, PageLayout, Select } from '@openlinker/ui';
+import { Button, DataTable, EmptyState, ErrorState, KeyValueList, ListToolbar, PageLayout } from '@openlinker/ui';
+import { ListFilters, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/connections';
 import { useDemoMode } from '../../features/system';
-import { interpolate, useFormat, useMessages } from '../../shared/i18n';
+import { interpolate, useMessages } from '../../shared/i18n';
 import {
   RETURNS_PAGE_SIZE,
   OrphanReturnsWorklist,
@@ -85,7 +86,6 @@ export function ReturnsListPage(): ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const messages = useMessages('returns');
   const copy = messages.list;
-  const format = useFormat();
   // #3085 — the worklist's + record dialog's entry point. No new route: both
   // live on this page, reachable from the existing Returns nav item.
   const [isRecordDialogOpen, setIsRecordDialogOpen] = useState(false);
@@ -178,7 +178,6 @@ export function ReturnsListPage(): ReactElement {
   const { toColumns } = view;
   const columns = useMemo<DataTableColumn<ReturnListItem>[]>(() => toColumns(), [toColumns]);
 
-  const bucketChoice: BucketChoice = filters.bucket ?? 'all';
   const counts = query.data?.counts;
   const total = query.data?.total ?? 0;
   const items = query.data?.items ?? [];
@@ -273,62 +272,36 @@ export function ReturnsListPage(): ReactElement {
           right now", the strip below answers "show me a filtered page". */}
       <OrphanReturnsWorklist />
 
-      <ViewsBar {...view.viewsBar} />
-
-      <div className="toolbar">
-        <div className="toolbar__group" role="group" aria-label={copy.filter.bucketGroupLabel}>
-          <Chip active={bucketChoice === 'all'} onClick={() => { selectBucket('all'); }}>
-            {counts
-              ? interpolate(copy.filter.withCount, {
-                  label: copy.filter.all,
-                  count: format.number(counts.total),
-                })
-              : copy.filter.all}
-          </Chip>
-          <Chip
-            tone="error"
-            active={bucketChoice === 'orphan'}
-            onClick={() => { selectBucket('orphan'); }}
+      <ListToolbar
+        filters={
+          <ListFilters
+            activeCount={(filters.bucket ? 1 : 0) + (filters.sourceConnectionId ? 1 : 0)}
+            onClearAll={clearFilters}
           >
-            {counts
-              ? interpolate(copy.filter.withCount, {
-                  label: copy.filter.orphan,
-                  count: format.number(counts.orphan),
-                })
-              : copy.filter.orphan}
-          </Chip>
-          <Chip
-            active={bucketChoice === 'attributed'}
-            onClick={() => { selectBucket('attributed'); }}
-          >
-            {counts
-              ? interpolate(copy.filter.withCount, {
-                  label: copy.filter.attributed,
-                  count: format.number(counts.attributed),
-                })
-              : copy.filter.attributed}
-          </Chip>
-        </div>
-
-        <Select
-          aria-label={copy.filter.sourceLabel}
-          value={filters.sourceConnectionId ?? ''}
-          onChange={(event) => { selectSource(event.target.value); }}
-        >
-          <option value="">{copy.filter.allSources}</option>
-          {connections.map((connection) => (
-            <option key={connection.id} value={connection.id}>
-              {connection.name}
-            </option>
-          ))}
-        </Select>
-
-        <ColumnsPanel {...view.columnsPanel} />
-
-        {isFiltered ? (
-          <Button onClick={clearFilters}>{copy.filter.clear}</Button>
-        ) : null}
-      </div>
+            <RadioFilterSection<ReturnBucket>
+              title={copy.filter.bucketSection}
+              anyLabel={copy.filter.all}
+              anyCount={counts?.total}
+              value={filters.bucket ?? null}
+              options={[
+                { value: 'orphan', label: copy.filter.orphan, count: counts?.orphan },
+                { value: 'attributed', label: copy.filter.attributed, count: counts?.attributed },
+              ]}
+              onChange={(value) => { selectBucket(value ?? 'all'); }}
+              defaultOpen
+            />
+            <RadioFilterSection
+              title={copy.filter.sourceSection}
+              anyLabel={copy.filter.allSources}
+              value={filters.sourceConnectionId ?? null}
+              options={connections.map((connection) => ({ value: connection.id, label: connection.name }))}
+              onChange={(value) => { selectSource(value ?? ''); }}
+            />
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">

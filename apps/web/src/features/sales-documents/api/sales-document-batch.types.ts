@@ -61,6 +61,14 @@ export interface BatchOverview {
   runningRun: BatchRun | null;
 }
 
+/** `GET /sales-documents/queue-summary` (#4552). Mirrors `SalesDocumentQueueSummaryDto`. */
+export interface SalesDocumentQueueSummary {
+  /** Documents waiting for a batch run, across every connection. */
+  waiting: number;
+  /** Connections with at least one waiting document, largest queue first. */
+  byConnection: Array<{ connectionId: string; waiting: number }>;
+}
+
 export interface BatchQueueEntry {
   orderId: string;
   sourceConnectionId: string;

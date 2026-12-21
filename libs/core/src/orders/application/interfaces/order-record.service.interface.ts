@@ -39,9 +39,14 @@ import type {
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import type { DeliveryCountryFact } from '../../domain/types/delivery-country-facts.types';
 import type {
+  HourlyTrendPoint,
   SalesAnalyticsFilters,
   SalesAndChannelAnalytics,
 } from '../../domain/types/order-sales-analytics.types';
+import type {
+  OrderPipelineSummary,
+  OrderPipelineSummaryFilters,
+} from '../../domain/types/order-pipeline.types';
 import type {
   TopProductFilters,
   TopProductsResult,
@@ -558,6 +563,27 @@ export interface IOrderRecordService {
     filters: SalesAnalyticsFilters,
     includeBackfilledPreRollout?: boolean
   ): Promise<SalesAndChannelAnalytics>;
+
+  /**
+   * Zero-filled hourly revenue + order count over `[from, to)` (#4552), not
+   * broken down per connection but filtered by `sourceConnectionId` when given -
+   * the `granularity=hour` companion of the headline `trend`. Same population
+   * and current-era reporting currency as {@link getSalesAndChannelAnalytics}.
+   * Buckets are whole UTC hours, so in a half-hour offset zone (+05:30) the
+   * first bucket starts before local midnight. The caller bounds the range.
+   */
+  getHourlySalesTrend(filters: SalesAnalyticsFilters): Promise<HourlyTrendPoint[]>;
+
+  /**
+   * The Start page's order pipeline (#4552). A bound left out defaults to the
+   * current UTC day (`from` = today 00:00 UTC, `to` = `from` + 24 h; one bound
+   * given, the other is 24 h away). A caller that knows the operator's time
+   * zone passes the local day.
+   */
+  getOrderPipelineSummary(
+    filters: Partial<OrderPipelineSummaryFilters>,
+    now?: Date
+  ): Promise<OrderPipelineSummary>;
 
   /**
    * Products ranked by revenue or units for a date range, each carrying its

@@ -176,6 +176,7 @@ describe('OrdersController', () => {
       countByHealth: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
       countBySla: jest.fn(),
+      countPipeline: jest.fn(),
       countByLifecyclePhase: jest.fn(),
       updateFulfillmentState: jest.fn(),
       updateItemResolutionFailure: jest.fn(),
@@ -202,6 +203,7 @@ describe('OrdersController', () => {
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getDailyOrderAggregates: jest.fn(),
+      getHourlyOrderAggregates: jest.fn(),
       getMedianOrderValue: jest.fn(),
       patchSnapshotTaxRates: jest.fn(),
       getNetMedianOrderValue: jest.fn(),
@@ -246,6 +248,7 @@ describe('OrdersController', () => {
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
+      getOrderPipelineSummary: jest.fn(),
     } as unknown as jest.Mocked<IOrderRecordService>;
 
     const mockRetryService: jest.Mocked<IOrderDestinationRetryService> = {
@@ -1415,6 +1418,78 @@ describe('OrdersController', () => {
       expect(result).not.toHaveProperty('openReturn');
       expect(result.attention).toEqual({ lateToShip: 0, stuck: 0 });
       expect(result.hasBuyerNote).toBe(0);
+    });
+  });
+
+  describe('pipelineSummary (#4552)', () => {
+    const summary = {
+      new: 3,
+      toPack: 2,
+      packed: 1,
+      shipped: 4,
+      delivered: 5,
+      failed: 1,
+      dueToday: 2,
+    };
+
+    it('should pass the parsed window to the service and return its counts', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      const result = await controller.pipelineSummary({
+        from: '2026-08-12T22:00:00.000Z',
+        to: '2026-08-13T22:00:00.000Z',
+      });
+
+      expect(result).toEqual(summary);
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalledWith({
+        from: new Date('2026-08-12T22:00:00.000Z'),
+        to: new Date('2026-08-13T22:00:00.000Z'),
+      });
+    });
+
+    it('should leave both bounds to the service default when absent', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      await controller.pipelineSummary({});
+
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalledWith({
+        from: undefined,
+        to: undefined,
+      });
+    });
+
+    it('should refuse a window whose end is not after its start', async () => {
+      await expect(
+        controller.pipelineSummary({
+          from: '2026-08-13T00:00:00.000Z',
+          to: '2026-08-13T00:00:00.000Z',
+        })
+      ).rejects.toMatchObject({ status: 400, response: { code: 'ORDER_PIPELINE_RANGE_INVALID' } });
+      expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a window wider than 7 days with ORDER_PIPELINE_RANGE_TOO_WIDE', async () => {
+      await expect(
+        controller.pipelineSummary({
+          from: '2026-08-01T00:00:00.000Z',
+          to: '2026-08-08T00:00:01.000Z',
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'ORDER_PIPELINE_RANGE_TOO_WIDE', params: { maxDays: 7 } },
+      });
+      expect(orderRecordService.getOrderPipelineSummary).not.toHaveBeenCalled();
+    });
+
+    it('should accept a window of exactly 7 days', async () => {
+      orderRecordService.getOrderPipelineSummary.mockResolvedValue(summary);
+
+      await controller.pipelineSummary({
+        from: '2026-08-01T00:00:00.000Z',
+        to: '2026-08-08T00:00:00.000Z',
+      });
+
+      expect(orderRecordService.getOrderPipelineSummary).toHaveBeenCalled();
     });
   });
 
