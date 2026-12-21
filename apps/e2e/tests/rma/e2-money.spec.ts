@@ -255,4 +255,70 @@ test.describe('RMA E2 money (#4624)', () => {
       await ol.patch(`/connections/${connectionId}`, { config: connection.config });
     }
   });
+
+  test('E2 Allegro: the commission claim is filed from the return page', async ({
+    page,
+    env,
+  }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, {
+      user: env.adminUser,
+      pass: env.adminPass,
+    });
+    const connectionId = await ol.connectionId('allegro');
+    const list = await ol.get<{
+      items: Array<{ id: string; internalOrderId: string | null; declinedAt: string | null }>;
+    }>(`/returns?limit=50&sourceConnectionId=${connectionId}`);
+    let returnId: string | undefined;
+    for (const item of list.items) {
+      if (item.internalOrderId === null || item.declinedAt !== null) continue;
+      const detail = await ol.get<{
+        commissionClaimSupported: boolean;
+        lines: Array<{ resolvedOrderLineId: string | null; commissionClaimedAt: string | null }>;
+      }>(`/returns/${item.id}`);
+      if (
+        detail.commissionClaimSupported &&
+        detail.lines.some((l) => l.resolvedOrderLineId !== null)
+      ) {
+        returnId = item.id;
+        break;
+      }
+    }
+    test.skip(returnId === undefined, 'no Allegro return tied to an order line on this stack');
+
+    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+    const panel = page.getByTestId('return-commission-claim');
+    await expect(panel).toBeVisible();
+    const action = panel.getByRole('button', { name: 'Złóż wniosek o zwrot prowizji' });
+    let said: string;
+    if (await action.isVisible()) {
+      await action.click();
+      const toast = page
+        .getByText(
+          /Wniosek o zwrot prowizji złożony\.|Kanał odrzucił wniosek o zwrot prowizji|Nie wiadomo, czy wniosek/
+        )
+        .first();
+      await expect(toast).toBeVisible({ timeout: 60_000 });
+      said = (await toast.textContent()) ?? '';
+    } else {
+      said = 'claimed before';
+    }
+    expect(said, 'Allegro must answer, not leave the claim unknown').not.toContain('Nie wiadomo');
+
+    const after = await ol.get<{
+      lines: Array<{
+        commissionClaimId: string | null;
+        commissionClaimStatus: string | null;
+        commissionClaimedAt: string | null;
+      }>;
+    }>(`/returns/${returnId}`);
+    const claimed = after.lines.filter((l) => l.commissionClaimedAt !== null);
+    expect(claimed.length).toBeGreaterThan(0);
+    await recordCell(page, testInfo, {
+      feature: 'E2-commission',
+      platform: 'allegro',
+      status: 'ok',
+      note: `return ${returnId}: ${said}; claim ids: ${claimed.map((l) => l.commissionClaimId).join(', ')}`,
+      channelResponse: { said, claimed },
+    });
+  });
 });

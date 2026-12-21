@@ -24,6 +24,7 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
+  'E2-commission|allegro': ['E2', 'Wniosek o zwrot prowizji', 'Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.'],
   'K1-close|shopify': ['E2', 'Zamknięcie zwrotu w Shopify', 'Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).'],
   'E2-refund-from-ol|allegro': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze wysłany do Allegro za zwrócone sztuki. Allegro przyjmuje go i rozlicza później.'],
   'E2-refund-from-ol|woocommerce': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).'],
@@ -64,6 +65,7 @@ const ROWS = {
   'E2-refund-from-ol|woocommerce': ['Zwrot pieniędzy z OL'],
   'E2-refund-from-ol|allegro': ['Zwrot pieniędzy z OL'],
   'K1-close|shopify': ['Zamknięcie zwrotu w kanale', 'Zwrot pieniędzy z OL'],
+  'E2-commission|allegro': ['Zwrot pieniędzy z OL'],
 };
 
 function lastBy(file, key) {
