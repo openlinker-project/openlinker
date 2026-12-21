@@ -183,7 +183,7 @@ export class ReturnsController {
     };
   }
 
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @Get('lookup')
   @ApiOperation({
     summary: 'Find the returns a scanned parcel label names (#4624)',

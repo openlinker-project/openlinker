@@ -43,7 +43,7 @@ export class ReturnPhotosController {
   ) {}
 
   @Post(':returnId/lines/:lineId/photos')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   // A little above the service limit, so the service - not multer - names the refusal.
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: RETURN_PHOTO_MAX_BYTES + 1024 } }))
   @ApiOperation({ summary: 'Add a photo to a return line (#4624)' })
@@ -74,7 +74,7 @@ export class ReturnPhotosController {
   }
 
   @Get(':returnId/photos')
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'operator', 'viewer', 'packer')
   @ApiOperation({ summary: 'List the photos of a return, without their bytes (#4624)' })
   @ApiResponse({ status: 200, type: [ReturnPhotoResponseDto] })
   async listPhotos(@Param('returnId') returnId: string): Promise<ReturnPhotoResponseDto[]> {
@@ -82,7 +82,7 @@ export class ReturnPhotosController {
   }
 
   @Get(':returnId/photos/:photoId')
-  @Roles('admin', 'operator', 'viewer')
+  @Roles('admin', 'operator', 'viewer', 'packer')
   @ApiOperation({ summary: 'Read one photo of a return (#4624)' })
   @ApiResponse({ status: 200, description: 'The image bytes.' })
   @ApiResponse({ status: 404, description: 'No such photo on this return.' })

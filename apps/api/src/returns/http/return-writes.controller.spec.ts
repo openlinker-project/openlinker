@@ -96,8 +96,6 @@ describe('ReturnWritesController', () => {
       'record',
       'authorize',
       'matchOrder',
-      'receiveLine',
-      'disposeLine',
       'markStockHandled',
       'confirmRefund',
       'recordCorrectionProposal',
@@ -113,6 +111,18 @@ describe('ReturnWritesController', () => {
       // value is introduced — this is the existing model the decline route uses.
       expect(roles).toEqual(['admin', 'operator']);
     });
+
+    it.each(['receiveLine', 'adviseExtra', 'addLine', 'setAsideLine', 'disposeLine'] as const)(
+      'should let the bench receive a parcel through %s, and a viewer still not (#4624 E3)',
+      (route) => {
+        const roles = Reflect.getMetadata(
+          ROLES_KEY,
+          (ReturnWritesController.prototype as unknown as Record<string, object>)[route]
+        );
+
+        expect(roles).toEqual(['admin', 'operator', 'packer']);
+      }
+    );
 
     it('should exclude a packer from the correction-proposal preview', () => {
       // A read, but a FISCAL one, and reachable: the DTO carries an invoice id,

@@ -323,6 +323,23 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // bench can show the label a packer is about to stick on the box. It discloses
   // exactly what the route above does and writes nothing.
   'BenchDocumentsController.previewLabel',
+  // #4624 E3. Receiving a returned parcel at the bench, the warehouse half of a
+  // return and nothing else. A packer finds the parcel by what is on its label,
+  // counts what came, records the condition and photos, and decides each unit's
+  // fate: back to stock, scrap, or parked (repair, hold, send back). They can say
+  // more units came than announced and add a product that was not in the return.
+  // No money route, no decision on the buyer's request (authorize, decline,
+  // refund, correction stay operator-only), and no write-off as "not coming".
+  // The return aggregate carries no buyer PII (listReturns above).
+  'ReturnsController.lookup',
+  'ReturnWritesController.receiveLine',
+  'ReturnWritesController.adviseExtra',
+  'ReturnWritesController.addLine',
+  'ReturnWritesController.setAsideLine',
+  'ReturnWritesController.disposeLine',
+  'ReturnPhotosController.addPhoto',
+  'ReturnPhotosController.listPhotos',
+  'ReturnPhotosController.getPhoto',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

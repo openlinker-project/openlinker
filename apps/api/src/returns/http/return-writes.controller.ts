@@ -283,7 +283,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/receive')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Record that more units of a return line arrived',
     description:
@@ -319,7 +319,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/advise-extra')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Record more units of a line in the parcel than were announced (#4624)',
     description:
@@ -345,7 +345,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Add a product that came in the parcel to the return (#4624)',
     description:
@@ -371,7 +371,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/set-aside')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Park received units without disposing of them (#4624)',
     description:
@@ -439,7 +439,7 @@ export class ReturnWritesController {
   }
 
   @Post(':returnId/lines/:lineId/dispose')
-  @Roles('admin', 'operator')
+  @Roles('admin', 'operator', 'packer')
   @ApiOperation({
     summary: 'Record what became of received units',
     description:
