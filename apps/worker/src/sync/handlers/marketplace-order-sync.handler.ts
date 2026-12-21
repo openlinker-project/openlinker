@@ -22,6 +22,10 @@ import {
   ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
   type IOrderRefundObservationService,
 } from '@openlinker/core/orders';
+import {
+  RETURN_INGESTION_SERVICE_TOKEN,
+  type IReturnIngestionService,
+} from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
 import { parseMaxDeferredTotalSeconds } from '../deferral-budget';
 
@@ -36,7 +40,9 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
     private readonly orderIngestion: IOrderIngestionService,
     @Inject(ORDER_REFUND_OBSERVATION_SERVICE_TOKEN)
     private readonly refundObservation: IOrderRefundObservationService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Inject(RETURN_INGESTION_SERVICE_TOKEN)
+    private readonly returnIngestion: IReturnIngestionService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -64,6 +70,7 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
       );
 
       await this.observeSourceRefunds(job.connectionId, payload.externalOrderId);
+      await this.discoverEmbeddedReturns(job.connectionId, payload.externalOrderId);
 
       return { outcome: 'ok' };
     } catch (error) {
@@ -91,6 +98,23 @@ export class MarketplaceOrderSyncHandler implements SyncJobHandler {
     } catch (error) {
       this.logger.warn(
         `Source refund observation failed for order ${externalOrderId} on connection ${connectionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  /**
+   * #4624: a source with no returns feed (Erli) reports returns only inside the
+   * order, so the order sync is where they are found. Best-effort for the same
+   * reason as the refund observation: the order is already synced.
+   */
+  private async discoverEmbeddedReturns(connectionId: string, externalOrderId: string): Promise<void> {
+    try {
+      await this.returnIngestion.discoverReturnsForOrder(connectionId, externalOrderId);
+    } catch (error) {
+      this.logger.warn(
+        `Return discovery failed for order ${externalOrderId} on connection ${connectionId}: ${
           error instanceof Error ? error.message : String(error)
         }`
       );

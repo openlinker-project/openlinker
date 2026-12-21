@@ -275,4 +275,31 @@ describe('ReturnIngestionService', () => {
       );
     });
   });
+
+  describe('discoverReturnsForOrder (#4624)', () => {
+    const CONNECTION = 'conn-erli';
+    it('should enqueue one per-return sync per key the order reports, deduped by the key', async () => {
+      Object.assign(reader, {
+        listReturnIdsForOrder: jest.fn().mockResolvedValue(['erli:260917x10001:0', 'erli:260917x10001:1']),
+      });
+
+      await expect(service.discoverReturnsForOrder(CONNECTION, '260917x10001')).resolves.toBe(2);
+
+      expect(jobQueue.enqueueBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          type: 'marketplace.return.sync',
+          payload: expect.objectContaining({ externalReturnId: 'erli:260917x10001:0' }),
+          options: { dedupeKey: `marketplace:${CONNECTION}:return:erli:260917x10001:0` },
+        }),
+        expect.objectContaining({
+          payload: expect.objectContaining({ externalReturnId: 'erli:260917x10001:1' }),
+        }),
+      ]);
+    });
+
+    it('should do nothing for a source with a returns feed of its own', async () => {
+      await expect(service.discoverReturnsForOrder(CONNECTION, 'ord-1')).resolves.toBe(0);
+      expect(jobQueue.enqueueBulk).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -130,6 +130,8 @@ export type { OrderReferenceResolver } from './domain/ports/capabilities/order-r
 export { isOrderReferenceResolver } from './domain/ports/capabilities/order-reference-resolver.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
+export type { EmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
+export { isEmbeddedReturnsReader } from './domain/ports/capabilities/embedded-returns-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
 // method on the read-only `ReturnSourceReader`. See the capability's docblock.
 export type { ReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';

@@ -19,6 +19,7 @@ import { MarketplaceOrderSyncHandler } from './marketplace-order-sync.handler';
 describe('MarketplaceOrderSyncHandler', () => {
   let syncOrderFromSource: jest.Mock;
   let observeSourceRefunds: jest.Mock;
+  let discoverReturnsForOrder: jest.Mock;
   let handler: MarketplaceOrderSyncHandler;
 
   const job = {
@@ -31,11 +32,20 @@ describe('MarketplaceOrderSyncHandler', () => {
   beforeEach(() => {
     syncOrderFromSource = jest.fn().mockResolvedValue([]);
     observeSourceRefunds = jest.fn().mockResolvedValue({});
+    discoverReturnsForOrder = jest.fn().mockResolvedValue(0);
     handler = new MarketplaceOrderSyncHandler(
       { syncOrderFromSource } as unknown as IOrderIngestionService,
       { observeSourceRefunds } as unknown as IOrderRefundObservationService,
-      { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService
+      { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService,
+      { discoverReturnsForOrder } as never
     );
+  });
+
+  it('should discover returns reported inside the order, and never fail the sync over it (#4624)', async () => {
+    discoverReturnsForOrder.mockRejectedValueOnce(new Error('Erli down'));
+
+    await expect(handler.execute(job)).resolves.toEqual({ outcome: 'ok' });
+    expect(discoverReturnsForOrder).toHaveBeenCalledWith('conn-1', 'ext-1');
   });
 
   it('should observe refunds after a successful ingestion', async () => {

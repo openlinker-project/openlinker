@@ -45,7 +45,7 @@ import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/co
 import type { OrderSourcePort, ReturnSourceReader } from '@openlinker/core/orders';
 import { ReturnSourceNotReadableError } from '../../domain/exceptions/return-source-not-readable.error';
 
-import { isReturnSourceReader } from '@openlinker/core/orders';
+import { isEmbeddedReturnsReader, isReturnSourceReader } from '@openlinker/core/orders';
 import {
   ISyncCursorsService,
   SYNC_CURSORS_SERVICE_TOKEN,
@@ -243,6 +243,34 @@ export class ReturnIngestionService implements IReturnIngestionService {
    * `Error`. Returns `null` on either a failed resolve or a failed narrow, so
    * every caller has one shape to handle.
    */
+  async discoverReturnsForOrder(connectionId: string, externalOrderId: string): Promise<number> {
+    const reader = await this.resolveReader(connectionId);
+    if (reader === null || !isEmbeddedReturnsReader(reader)) {
+      return 0;
+    }
+    const ids = await reader.listReturnIdsForOrder({ externalOrderId });
+    if (ids.length === 0) {
+      return 0;
+    }
+    await this.jobQueue.enqueueBulk(
+      ids.map((externalReturnId) => ({
+        type: 'marketplace.return.sync' as const,
+        connectionId,
+        payload: {
+          schemaVersion: 1 as const,
+          externalReturnId,
+          eventKey: externalReturnId,
+          occurredAt: new Date().toISOString(),
+        },
+        options: { dedupeKey: `marketplace:${connectionId}:return:${externalReturnId}` },
+      }))
+    );
+    this.logger.log(
+      `Order ${externalOrderId} reports ${ids.length} return(s); per-return sync enqueued (connection: ${connectionId})`
+    );
+    return ids.length;
+  }
+
   private async resolveReader(
     connectionId: string
   ): Promise<(OrderSourcePort & ReturnSourceReader) | null> {
