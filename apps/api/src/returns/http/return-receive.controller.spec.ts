@@ -26,7 +26,10 @@ function line(over: Record<string, unknown> = {}): Record<string, unknown> {
 describe('ReturnReceiveController', () => {
   const build = (record: unknown, order: unknown = null): ReturnReceiveController =>
     new ReturnReceiveController(
-      { getReturn: jest.fn(() => Promise.resolve(record)) } as never,
+      {
+        getReturn: jest.fn(() => Promise.resolve(record)),
+        listReturns: jest.fn(() => Promise.resolve(record === null ? [] : [record])),
+      } as never,
       { getOrderRecord: jest.fn(() => Promise.resolve(order)) } as never,
       {
         getVariantsByIds: jest.fn(() =>
@@ -88,5 +91,21 @@ describe('ReturnReceiveController', () => {
 
   it('should answer 404 for a return that does not exist', async () => {
     await expect(build(null).getReceiveView('nope')).rejects.toBeInstanceOf(ReturnNotFoundError);
+  });
+
+  it('should list the parcels still expected, with the waybill the channel reported', async () => {
+    const record = {
+      id: 'ol_return_3',
+      externalReturnId: 'R-3',
+      internalOrderId: null,
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      rawPayload: { raw: { parcels: [{ waybill: ' AD000123 ' }] } },
+      lines: [line({ resolvedOrderLineId: null })],
+    };
+
+    const queue = await build(record).getReceiveQueue();
+
+    expect(queue).toEqual([expect.objectContaining({ returnId: 'ol_return_3', waybill: 'AD000123' })]);
   });
 });

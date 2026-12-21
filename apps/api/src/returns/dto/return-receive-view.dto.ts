@@ -75,6 +75,9 @@ export class ReturnReceiveViewDto {
   @ApiProperty({ nullable: true })
   openedAt!: string | null;
 
+  @ApiProperty({ nullable: true, description: "The parcel's waybill, when the channel reported one." })
+  waybill!: string | null;
+
   @ApiProperty({ type: [ReturnReceiveLineDto] })
   lines!: ReturnReceiveLineDto[];
 }

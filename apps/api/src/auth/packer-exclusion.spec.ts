@@ -344,6 +344,8 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // which is the name on the parcel the packer is holding, and the buyer's own
   // comment about why it came back. No address, no price, no refund.
   'ReturnReceiveController.getReceiveView',
+  // The bench's queue of those same parcels, each disclosing what the view does.
+  'ReturnReceiveController.getReceiveQueue',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

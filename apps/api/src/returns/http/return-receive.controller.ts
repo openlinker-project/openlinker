@@ -42,6 +42,25 @@ export class ReturnReceiveController {
     @Inject(CONNECTION_SERVICE_TOKEN) private readonly connections: IConnectionService
   ) {}
 
+  @Get('receive-queue')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Parcels waiting to be received at the bench (#4624)',
+    description:
+      'Returns with units still expected, newest first, each as the receive view describes it. ' +
+      'Declared before `:returnId` routes so the literal path is not swallowed.',
+  })
+  @ApiResponse({ status: 200, type: [ReturnReceiveViewDto] })
+  async getReceiveQueue(): Promise<ReturnReceiveViewDto[]> {
+    const headers = await this.returns.listReturns({ segment: 'needs_receiving' }, QUEUE_LIMIT, 0);
+    // shortcut: one detail read per parcel (the list read carries no lines), fine for a bench queue
+    // of QUEUE_LIMIT; a batched lines read is the upgrade if the queue grows.
+    const records = (await Promise.all(headers.map((h) => this.returns.getReturn(h.id)))).filter(
+      (r): r is ReturnRecord => r !== null
+    );
+    return this.buildViews(records);
+  }
+
   @Get(':returnId/receive-view')
   @Roles('admin', 'operator', 'packer')
   @ApiOperation({
@@ -55,68 +74,124 @@ export class ReturnReceiveController {
   async getReceiveView(@Param('returnId') returnId: string): Promise<ReturnReceiveViewDto> {
     const record = await this.returns.getReturn(returnId);
     if (record === null) throw new ReturnNotFoundError(returnId);
+    const [view] = await this.buildViews([record]);
+    return view;
+  }
 
-    const [order, channel] = await Promise.all([
-      record.internalOrderId === null ? null : this.orderRecords.getOrderRecord(record.internalOrderId),
+  /** Batched: one read each of orders, connections, variants and products for all the parcels. */
+  private async buildViews(records: ReturnRecord[]): Promise<ReturnReceiveViewDto[]> {
+    const orderIds = [
+      ...new Set(records.map((r) => r.internalOrderId).filter((id): id is string => id !== null)),
+    ];
+    const connectionIds = [...new Set(records.map((r) => r.sourceConnectionId))];
+    const [orders, channels] = await Promise.all([
+      Promise.all(orderIds.map((id) => this.orderRecords.getOrderRecord(id))),
       // A deleted or unreadable connection names no channel; the parcel still opens.
-      this.connections.get(record.sourceConnectionId).catch(() => null),
+      Promise.all(connectionIds.map((id) => this.connections.get(id).catch(() => null))),
     ]);
-    const orderItems = order?.orderItems ?? [];
-    const itemFor = (line: ReturnLine): OrderItem | undefined =>
-      line.resolvedOrderLineId === null ? undefined : orderItems.find((i) => i.id === line.resolvedOrderLineId);
+    const orderById = new Map(orderIds.map((id, i) => [id, orders[i] ?? null]));
+    const channelById = new Map(connectionIds.map((id, i) => [id, channels[i] ?? null]));
+
+    const itemFor = (record: ReturnRecord, line: ReturnLine): OrderItem | undefined => {
+      const items =
+        record.internalOrderId === null
+          ? []
+          : orderById.get(record.internalOrderId)?.orderItems ?? [];
+      return line.resolvedOrderLineId === null
+        ? undefined
+        : items.find((i) => i.id === line.resolvedOrderLineId);
+    };
+    const pairs = records.flatMap((record) =>
+      record.lines.map((line) => ({ record, line, item: itemFor(record, line) }))
+    );
 
     const variantIds = [
       ...new Set(
-        record.lines
-          .map((line) => line.resolvedVariantId ?? itemFor(line)?.variantId ?? null)
+        pairs
+          .map(({ line, item }) => line.resolvedVariantId ?? item?.variantId ?? null)
           .filter((id): id is string => id !== null)
       ),
     ];
-    const variants = new Map((await this.products.getVariantsByIds(variantIds)).map((v) => [v.id, v]));
+    const variants = new Map(
+      (await this.products.getVariantsByIds(variantIds)).map((v) => [v.id, v])
+    );
     const productIds = [
       ...new Set([
         ...[...variants.values()].map((v) => v.productId),
-        ...record.lines.map((line) => itemFor(line)?.productId).filter((id): id is string => !!id),
+        ...pairs.map(({ item }) => item?.productId).filter((id): id is string => !!id),
       ]),
     ];
-    const products = new Map((await this.products.getProductsByIds(productIds)).map((p) => [p.id, p]));
+    const products = new Map(
+      (await this.products.getProductsByIds(productIds)).map((p) => [p.id, p])
+    );
 
-    const lines = record.lines.map((line): ReturnReceiveLineDto => {
-      const item = itemFor(line);
-      const variant = variants.get(line.resolvedVariantId ?? item?.variantId ?? '');
-      const productId = variant?.productId ?? item?.productId ?? null;
-      const product = productId === null ? undefined : products.get(productId);
+    return records.map((record): ReturnReceiveViewDto => {
+      const order =
+        record.internalOrderId === null ? null : orderById.get(record.internalOrderId) ?? null;
+      const channel = channelById.get(record.sourceConnectionId) ?? null;
+      const lines = record.lines.map((line): ReturnReceiveLineDto => {
+        const item = itemFor(record, line);
+        const variant = variants.get(line.resolvedVariantId ?? item?.variantId ?? '');
+        const productId = variant?.productId ?? item?.productId ?? null;
+        const product = productId === null ? undefined : products.get(productId);
+        return {
+          id: line.id,
+          name: line.name ?? product?.name ?? null,
+          sku: line.sku ?? variant?.sku ?? null,
+          ean: variant?.ean ?? null,
+          imageUrl:
+            product && (product.images?.length ?? 0) > 0
+              ? `/products/${product.id}/images/0`
+              : null,
+          quantityOrdered: item?.quantity ?? null,
+          quantityAdvised: line.quantityAdvised,
+          quantityReceived: line.quantityReceived,
+          quantityRestocked: line.quantityRestocked,
+          quantityScrapped: line.quantityScrapped,
+          quantitySetAside: line.quantitySetAside,
+          condition: line.condition,
+          setAsideReason: line.setAsideReason,
+          custodyState: line.custodyState,
+          serialNumbers: serialNumbersFor(record, line.lineIndex),
+        };
+      });
       return {
-        id: line.id,
-        name: line.name ?? product?.name ?? null,
-        sku: line.sku ?? variant?.sku ?? null,
-        ean: variant?.ean ?? null,
-        imageUrl: product && (product.images?.length ?? 0) > 0 ? `/products/${product.id}/images/0` : null,
-        quantityOrdered: item?.quantity ?? null,
-        quantityAdvised: line.quantityAdvised,
-        quantityReceived: line.quantityReceived,
-        quantityRestocked: line.quantityRestocked,
-        quantityScrapped: line.quantityScrapped,
-        quantitySetAside: line.quantitySetAside,
-        condition: line.condition,
-        setAsideReason: line.setAsideReason,
-        custodyState: line.custodyState,
-        serialNumbers: serialNumbersFor(record, line.lineIndex),
+        returnId: record.id,
+        displayNumber: record.externalReturnId ?? record.id,
+        channelName: channel?.name ?? null,
+        platformType: channel?.platformType ?? null,
+        buyerName: order === null ? null : readOrderLabel(order.orderSnapshot).buyerName,
+        buyerComment:
+          record.lines.find((l) => l.note !== null && l.note.trim() !== '')?.note ?? null,
+        reasonLabel: record.lines.find((l) => l.sourceReasonLabel)?.sourceReasonLabel ?? null,
+        openedAt: record.openedAt?.toISOString() ?? null,
+        waybill: waybillFor(record),
+        lines,
       };
     });
-
-    return {
-      returnId: record.id,
-      displayNumber: record.externalReturnId ?? record.id,
-      channelName: channel?.name ?? null,
-      platformType: channel?.platformType ?? null,
-      buyerName: order === null ? null : readOrderLabel(order.orderSnapshot).buyerName,
-      buyerComment: record.lines.find((l) => l.note !== null && l.note.trim() !== '')?.note ?? null,
-      reasonLabel: record.lines.find((l) => l.sourceReasonLabel)?.sourceReasonLabel ?? null,
-      openedAt: record.openedAt?.toISOString() ?? null,
-      lines,
-    };
   }
+}
+
+/** Most parcels the queue lists; a bench works the newest. */
+const QUEUE_LIMIT = 50;
+
+/**
+ * The parcel's waybill when the source reported one in its payload (Allegro
+ * `parcels[].waybill`). A key no source uses is simply absent.
+ */
+function waybillFor(record: ReturnRecord): string | null {
+  const raw = record.rawPayload?.raw;
+  const parcels =
+    typeof raw === 'object' && raw !== null ? (raw as { parcels?: unknown }).parcels : undefined;
+  if (!Array.isArray(parcels)) return null;
+  for (const parcel of parcels) {
+    const waybill =
+      typeof parcel === 'object' && parcel !== null
+        ? (parcel as { waybill?: unknown }).waybill
+        : undefined;
+    if (typeof waybill === 'string' && waybill.trim() !== '') return waybill.trim();
+  }
+  return null;
 }
 
 /** Serial numbers the source reported, kept in the return's raw payload per line index. */

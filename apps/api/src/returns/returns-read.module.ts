@@ -29,6 +29,8 @@ import { ReturnsController } from './http/returns.controller';
   // #4624 E3: the receive view also reads the catalogue (barcode, picture) and
   // the connection name, so the bench needs no access to either register.
   imports: [ReturnsModule, OrdersModule, ProductsModule, ApiIntegrationsModule],
-  controllers: [ReturnsController, ReturnReceiveController],
+  // ReturnReceiveController FIRST: its literal `receive-queue` must register
+  // before ReturnsController's `:returnId`, or that route swallows it.
+  controllers: [ReturnReceiveController, ReturnsController],
 })
 export class ReturnsReadApiModule {}
