@@ -164,3 +164,4 @@ export { useReturnEventsQuery } from './hooks/use-return-events-query';
 export { ReturnActivityTimeline } from './components/return-activity-timeline';
 export { mapReturnEventsToTimeline } from './lib/return-timeline-events';
 export type { ReturnTimelineEntry } from './api/returns.types';
+export { ReturnReceiveScreen } from './components/receive/return-receive-screen';

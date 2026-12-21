@@ -59,6 +59,7 @@ import promotions from './promotions.json';
 import promptTemplates from './prompt-templates.json';
 import releaseCenter from './release-center.json';
 import returnGifts from './return-gifts.json';
+import returnReceive from './return-receive.json';
 import returns from './returns.json';
 import salesDocuments from './sales-documents.json';
 import savedViews from './saved-views.json';
@@ -120,6 +121,7 @@ export const en = {
   'prompt-templates': promptTemplates,
   'release-center': releaseCenter,
   'return-gifts': returnGifts,
+  'return-receive': returnReceive,
   returns,
   'sales-documents': salesDocuments,
   'saved-views': savedViews,

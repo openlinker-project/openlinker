@@ -1428,6 +1428,18 @@ export function createMockApiClient(
       decideReturnGift: vi.fn(),
       ...overrides.returnGifts,
     } as ApiClient['returnGifts'],
+    returnReceive: {
+      queue: vi.fn().mockResolvedValue([]),
+      view: vi.fn(),
+      lookup: vi.fn().mockResolvedValue([]),
+      receive: vi.fn().mockResolvedValue(undefined),
+      dispose: vi.fn().mockResolvedValue(undefined),
+      setAside: vi.fn().mockResolvedValue(undefined),
+      adviseExtra: vi.fn().mockResolvedValue(undefined),
+      addLine: vi.fn().mockResolvedValue('line-new'),
+      addPhoto: vi.fn().mockResolvedValue('photo-1'),
+      ...overrides.returnReceive,
+    } as ApiClient['returnReceive'],
     returns: {
       // A plain (non-bundle) line: the preview answers, and nothing blocks the restock.
       getBundleReturnPreview: vi.fn().mockResolvedValue({
