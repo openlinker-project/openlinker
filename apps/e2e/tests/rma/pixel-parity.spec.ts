@@ -13,12 +13,14 @@
  *
  * @module tests/rma
  */
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test, expect } from '../../src/fixtures/test';
 import { RMA_COMPARE_REGION, RMA_MOCKUP_NOW, RMA_STATES } from '../../src/support/rma-v2-states';
 import { RmaV2MockupPage, RMA_MOCKUP_ROOT } from '../../src/pages/rma-v2-mockup.page';
 import { serveDirectory, type StaticServer } from '../../src/support/static-server';
 import { diffPng, distinctColours } from '../../src/support/pixel-diff';
+import { RMA_RUN_DIR } from '../../src/support/rma-matrix';
 
 const BUDGET = 0.01;
 
@@ -65,9 +67,15 @@ for (const state of RMA_STATES) {
         expect(distinctColours(live), 'the live region is blank').toBeGreaterThan(8);
         const { ratio, image } = diffPng(live, reference);
         const name = `${state.id}--${viewport.name}--${theme}`;
-        // Written as files too, so a failing run can be inspected without the HTML report.
+        // Kept beside the e2e matrix, so the plan tab can show each pair and its number.
+        const parityDir = resolve(RMA_RUN_DIR, 'parity');
+        mkdirSync(parityDir, { recursive: true });
+        appendFileSync(
+          resolve(RMA_RUN_DIR, 'parity.jsonl'),
+          `${JSON.stringify({ state: state.id, viewport: viewport.name, theme, ratio, at: new Date().toISOString() })}\n`,
+        );
         for (const [kind, body] of [['live', live], ['mockup', reference], ['diff', image]] as const) {
-          const path = testInfo.outputPath(`${name}-${kind}.png`);
+          const path = resolve(parityDir, `${name}-${kind}.png`);
           writeFileSync(path, body);
           await testInfo.attach(kind === 'diff' ? `${name} - diff ${(ratio * 100).toFixed(2)}%` : `${name} - ${kind}`, {
             path,

@@ -3,6 +3,14 @@
 // this mockup. Cells marked "czeka" get a screenshot and a test id once the phase ships.
 import { useState, type ReactElement } from 'react';
 
+import EVIDENCE from './rma-evidence.json';
+
+interface EvidenceCell { rows: string[]; phase: string; title: string; text: string; platform: string; status: string; detail: string; test: string; at: string; shot: string | null }
+const CELLS = EVIDENCE.cells as EvidenceCell[];
+const PLATFORM_KEY: Record<string, string> = { Allegro: 'allegro', Shopify: 'shopify', PrestaShop: 'prestashop', WooCommerce: 'woocommerce', Shoper: 'shoper', Erli: 'erli', Amazon: 'amazon' };
+const afterFor = (row: string, platform: string): EvidenceCell | undefined => CELLS.find((c) => c.rows.includes(row) && c.platform === PLATFORM_KEY[platform]);
+const pct = (r: number): string => `${(r * 100).toFixed(2).replace('.', ',')}%`;
+
 type St = 'ok' | 'part' | 'no' | 'bug' | 'na' | 'blocked' | 'none';
 const ST_LABEL: Record<St, string> = { ok: 'Działa', part: 'Częściowo', no: 'Brak', bug: 'Błąd', na: 'Nie dotyczy', blocked: 'Zablokowane', none: 'Nie testowane' };
 
@@ -78,8 +86,10 @@ const SHOTS = [
 
 const PIXEL = [
   ['list', 'Lista', '/returns'],
+  ['receive-scan', 'Przyjęcie: skan', '/returns/receive'],
   ['receive-item', 'Przyjęcie: zwrot', '/returns/receive'],
   ['receive-qty', 'Przyjęcie: 2 sztuki', '/returns/receive'],
+  ['receive-over', 'Przyjęcie: więcej niż zgłoszono', '/returns/receive'],
   ['receive-done', 'Paczka sprawdzona', '/returns/receive'],
   ['detail-refund', 'Zwrot: rozlicz', '/returns/:id'],
   ['detail-exchange-other', 'Wymiana na inny produkt', '/returns/:id'],
@@ -108,6 +118,23 @@ export function PlanView(): ReactElement {
         </ul>
       </section>
 
+      <section className="mk-card mk-enter" aria-labelledby="mk-done">
+        <h2 id="mk-done" className="mk-plan__h">Po wdrożeniu, stan na {EVIDENCE.generatedAt.slice(8, 10)}.{EVIDENCE.generatedAt.slice(5, 7)}</h2>
+        <p className="mk-muted">Każdy wiersz to test Playwright na prawdziwym stosie z kodem z gałęzi 4624-rma-returns-e2e. Zrzut i id testu przy każdym.</p>
+        <ul className="mk-plan__sum">
+          {['E0', 'E1', 'E3'].map((ph) => <li key={ph}><span className="mk-st" data-s="ok">{ph}</span><b>{CELLS.filter((c) => c.phase === ph).length}</b></li>)}
+          <li><span className="mk-st" data-s="ok">Pixel-perfect</span><b>{EVIDENCE.variants.filter((v) => v.ratio <= 0.01).length} z {EVIDENCE.variants.length}</b></li>
+        </ul>
+        <div className="mk-shots">
+          {CELLS.map((c) => (
+            <figure key={`${c.title}|${c.platform}`}>
+              {c.shot ? <a href={c.shot} target="_blank" rel="noreferrer"><img src={c.shot} alt={c.text} /></a> : null}
+              <figcaption><b>{c.phase} · {c.title}, {c.platform}</b><br />{c.text}<br /><span className="mk-muted">{c.test.split(' > ').slice(-1)[0]}</span></figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       <section className="mk-card mk-enter" aria-labelledby="mk-ph">
         <h2 id="mk-ph" className="mk-plan__h">Etapy wdrożenia</h2>
         <p className="mk-muted">Szacunek w dniach pracy jednej osoby, bez testów e2e. Każdy etap kończy się dowodem w macierzy niżej.</p>
@@ -124,7 +151,7 @@ export function PlanView(): ReactElement {
 
       <section className="mk-card mk-enter" aria-labelledby="mk-mx">
         <h2 id="mk-mx" className="mk-plan__h">Macierz dowodów e2e</h2>
-        <p className="mk-muted">Kolor to stan z testów 21.12. Kliknij komórkę: zobaczysz wynik dziś i miejsce na dowód po wdrożeniu (zrzut i id testu).</p>
+        <p className="mk-muted">Kolor to stan z testów 21.12, a „Działa” tam, gdzie po wdrożeniu jest już dowód. Kliknij komórkę: wynik dziś i dowód po wdrożeniu.</p>
         <div className="mk-mx-wrap">
           <table className="mk-mx">
             <thead><tr><th scope="col">Funkcja</th><th scope="col">Etap</th>{PLATFORMS.map((p) => <th key={p} scope="col">{p}</th>)}</tr></thead>
@@ -138,7 +165,7 @@ export function PlanView(): ReactElement {
                     return (
                       <td key={id}>
                         <button type="button" className="mk-mx__cell" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} title={note || ST_LABEL[s]}>
-                          <Chip s={s} />
+                          <Chip s={afterFor(r.f, PLATFORMS[i]) ? 'ok' : s} />
                         </button>
                       </td>
                     );
@@ -155,7 +182,14 @@ export function PlanView(): ReactElement {
               <p><b>{f}</b>, {plat}</p>
               <dl>
                 <div><dt>Dziś</dt><dd><Chip s={s} /> {note || 'Brak szczegółów.'}</dd></div>
-                <div><dt>Po wdrożeniu ({r.phase})</dt><dd>Czeka: zrzut z aplikacji, id testu e2e, odpowiedź API kanału.</dd></div>
+                {(() => {
+                  const after = afterFor(f, plat);
+                  return after ? (
+                    <div><dt>Po wdrożeniu ({after.phase})</dt><dd><Chip s="ok" /> {after.text} {after.shot ? <a href={after.shot} target="_blank" rel="noreferrer">Zrzut</a> : null}</dd></div>
+                  ) : (
+                    <div><dt>Po wdrożeniu ({r.phase})</dt><dd>Czeka: zrzut z aplikacji, id testu e2e, odpowiedź API kanału.</dd></div>
+                  );
+                })()}
               </dl>
             </div>
           );
@@ -194,10 +228,17 @@ export function PlanView(): ReactElement {
         <div className="mk-px">
           {PIXEL.map(([st, label, route]) => (
             <figure key={st} className="mk-px__item">
-              <figcaption><b>{label}</b><span className="mk-muted">{route}</span></figcaption>
+              <figcaption><b>{label}</b><span className="mk-muted">{route}{(() => { const vs = EVIDENCE.variants.filter((v) => v.state === st); return vs.length > 0 ? `, różnica do ${pct(Math.max(...vs.map((v) => v.ratio)))} w ${vs.length} wariantach` : ''; })()}</span></figcaption>
               <div className="mk-px__pair">
-                <a href={`?state=${st}#po-zmianie`} title="Otwórz stan makiety"><img src={`shots/mock-${st}.png`} alt={`Makieta: ${label}`} /></a>
-                <div className="mk-px__slot">Zrzut z aplikacji po wdrożeniu</div>
+                <a href={`?state=${st}#po-zmianie`} title="Otwórz stan makiety"><img src={(EVIDENCE.parity.find((x) => x.state === st)?.files as { mockup?: string } | undefined)?.mockup ?? `shots/mock-${st}.png`} alt={`Makieta: ${label}`} /></a>
+                {(() => {
+                  const p = EVIDENCE.parity.find((x) => x.state === st);
+                  return p && 'live' in p.files ? (
+                    <a href={(p.files as { diff?: string }).diff ?? '#'} target="_blank" rel="noreferrer" title={`Różnica ${pct(p.ratio)}, kliknij: obraz różnic`}>
+                      <img src={(p.files as { live: string }).live} alt={`Aplikacja: ${label}, różnica ${pct(p.ratio)}`} />
+                    </a>
+                  ) : <div className="mk-px__slot">Zrzut z aplikacji po wdrożeniu</div>;
+                })()}
               </div>
             </figure>
           ))}

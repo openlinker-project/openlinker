@@ -1,0 +1,388 @@
+{
+  "generatedAt": "2026-12-21T21:33:05.861Z",
+  "cells": [
+    {
+      "rows": [
+        "Odmowa z OL"
+      ],
+      "phase": "E0",
+      "title": "Odmowa z OL",
+      "text": "Odmowa doszła do Shopify i zdjęła zwrot z „Do przyjęcia”, z datą odmowy.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "return ol_return_3699d0f21d694b90804a1fd3b56989cb declined in Shopify through OpenLinker; absent from needs_receiving",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-1 Shopify: a declined return leaves the receiving worklist",
+      "at": "2026-12-21T21:25:42.901Z",
+      "shot": "shots/evidence/E0-1-shopify.png"
+    },
+    {
+      "rows": [
+        "Faktura i korekta"
+      ],
+      "phase": "E0",
+      "title": "Korekta in-doubt",
+      "text": "Korekta w inFakt dociągnięta od dostawcy, druga propozycja liczy od korekty, bez duplikatu.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 13 x2, inFakt invoice cd082673-0c34-4b21-9c5d-06f951ebac4c; return 1 -> one correction (issued at once), the same key again creates none; return 2 proposes 1 -> 0 against the correction",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-2 inFakt: a return correction is never issued twice, and the next one builds on it",
+      "at": "2026-12-21T21:26:03.724Z",
+      "shot": "shots/evidence/E0-2-shoper.png"
+    },
+    {
+      "rows": [
+        "Zwrot zrobiony w panelu kanału"
+      ],
+      "phase": "E0",
+      "title": "Pełny zwrot w WooCommerce",
+      "text": "Zamówienie zostaje zrealizowane, nie anulowane, bez drugiego przywrócenia stanu.",
+      "platform": "woocommerce",
+      "status": "ok",
+      "detail": "WC order 26 completed then fully refunded with restock; OpenLinker cancelledAt stays null",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-3 WooCommerce: a refund after completion is not a cancellation",
+      "at": "2026-12-21T21:26:18.176Z",
+      "shot": "shots/evidence/E0-3-woocommerce.png"
+    },
+    {
+      "rows": [
+        "Więcej sztuk niż zgłoszono / sprzedano"
+      ],
+      "phase": "E0",
+      "title": "Zwrot ręczny i limit sztuk",
+      "text": "Linia połączona z pozycją zamówienia; zwrot ponad sprzedane odrzucony.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "recorded line resolved to order line 28 with name \"Sylveco krem pod oczy łagodzący\"; a further unit refused 409 over-returned",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-4/5 Shoper: a recorded return is matched to its order line and capped at the units sold",
+      "at": "2026-12-21T21:26:19.950Z",
+      "shot": "shots/evidence/E0-4-5-shoper.png"
+    },
+    {
+      "rows": [],
+      "phase": "E0",
+      "title": "Powód 422 z inFakt",
+      "text": "OL zapisuje i pokazuje pola, które odrzucił inFakt.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "inFakt 422 on a PrestaShop order: OpenLinker stores and shows the refused field names",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-7 inFakt: a 4xx names the fields inFakt refused",
+      "at": "2026-12-21T21:26:22.533Z",
+      "shot": "shots/evidence/E0-7-prestashop.png"
+    },
+    {
+      "rows": [
+        "Podwójny stan"
+      ],
+      "phase": "E0",
+      "title": "Podwójny stan (strona zwrotu)",
+      "text": "Przyjęcie na stan w Shopify prosi o potwierdzenie stanu.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "restock of a Shopify return into Shopify asks to confirm the units are not on stock yet",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:18.996Z",
+      "shot": "shots/evidence/E0-6-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E0",
+      "title": "Blokada przyjęcia na stan",
+      "text": "Powód blokady to odpowiedź Shopify; jest „Spróbuj ponownie”.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "blocked restock shows the master refusal as the cause and offers \"Spróbuj ponownie\"",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:21.063Z",
+      "shot": "shots/evidence/E0-8a-shopify.png"
+    },
+    {
+      "rows": [
+        "Na stan w systemie głównym"
+      ],
+      "phase": "E0",
+      "title": "Ponowna próba",
+      "text": "Po poprawie lokalizacji „Spróbuj ponownie” przyjęło sztukę na stan.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "after fixing the location, \"Spróbuj ponownie\" restocked: Shopify available 4 -> 5",
+      "test": "rma/e0-regressions.spec.ts > RMA E0 regressions (#4624) > E0-6/8 Shopify: double-stock warning, a blocked restock names its cause and can be retried",
+      "at": "2026-12-21T21:27:23.959Z",
+      "shot": "shots/evidence/E0-8b-shopify.png"
+    },
+    {
+      "rows": [
+        "Akceptacja zgłoszenia"
+      ],
+      "phase": "E1",
+      "title": "Akceptacja zgłoszenia",
+      "text": "Zgłoszenie zaakceptowane z OL, w Shopify zwrot jest otwarty.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42361061657 (order #1181) REQUESTED -> approved from OpenLinker -> OPEN",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-approve Shopify: a requested return is approved at Shopify from OpenLinker",
+      "at": "2026-12-21T21:28:21.277Z",
+      "shot": "shots/evidence/E1-approve-shopify.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału"
+      ],
+      "phase": "E1",
+      "title": "Zwrot z Erli",
+      "text": "Zwrot z zamówienia Erli w OL: powód i 1 szt., bez numeru konta kupującego.",
+      "platform": "erli",
+      "status": "ok",
+      "detail": "Erli order 260917x10001: returns[0] -> erli:260917x10001:0, reason resign, 1 unit; bank account not stored",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest Erli: a return inside an Erli order is found by the order fetch",
+      "at": "2026-12-21T21:29:36.132Z",
+      "shot": "shots/evidence/E1-ingest-erli.png"
+    },
+    {
+      "rows": [
+        "Zwrot przychodzi z kanału"
+      ],
+      "phase": "E1",
+      "title": "Zwrot z PrestaShop",
+      "text": "Zwrot przez moduł 1.12.0 z pytaniem kupującego; zmiana stanu odczytana.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 17 on order 8: line and buyer question read through module 1.12.0; state 1 -> 2 followed by the status re-read; 2 return events in the module outbox",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-ingest PrestaShop: a merchandise return arrives with its line and follows its state",
+      "at": "2026-12-21T21:31:09.026Z",
+      "shot": "shots/evidence/E1-ingest-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E1",
+      "title": "Zwrot anulowany w kanale",
+      "text": "Stan „Anulowany w kanale”, zwrot znika z „Do przyjęcia”.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42361094425 cancelled at Shopify -> stage cancelled in OpenLinker, out of to-receive",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-cancelled Shopify: a return cancelled at Shopify reads as cancelled and leaves the worklist",
+      "at": "2026-12-21T21:29:32.696Z",
+      "shot": "shots/evidence/E1-cancelled-shopify.png"
+    },
+    {
+      "rows": [
+        "Powód i komentarz kupującego"
+      ],
+      "phase": "E1",
+      "title": "Powód i komentarz z Allegro",
+      "text": "Kod powodu na linii, komentarz kupującego jako notatka.",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "Allegro return 5585fdd7-943e-4bc9-987e-1bb4fd4bb30a: reason code kept on the line, comment as the line note, status FINISHED",
+      "test": "rma/e1-ingestion.spec.ts > RMA E1 ingestion (#4624) > E1-reason Allegro: a re-read keeps the buyer reason and comment apart",
+      "at": "2026-12-21T21:29:34.300Z",
+      "shot": "shots/evidence/E1-reason-allegro.png"
+    },
+    {
+      "rows": [
+        "Przyjęcie paczki",
+        "Na stan w systemie głównym",
+        "Więcej sztuk niż zgłoszono / sprzedano"
+      ],
+      "phase": "E3",
+      "title": "Nadwyżka, stan, zdjęcie, na stan",
+      "text": "Zgłoszono 2, w paczce 3. 2 szt. na stan, 1 do odesłania; zdjęcie zapisane.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 13: 2 announced, 3 in the parcel; 2 new to stock (PrestaShop stock 32 -> 34), 1 set aside to send back, condition and 1 photo recorded",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D3, D4, D5, E1 PrestaShop: more units than announced, condition and photo, back to stock",
+      "at": "2026-12-21T21:19:08.616Z",
+      "shot": "shots/evidence/D3-E1-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Mniej sztuk, blokada, ręcznie",
+      "text": "Zgłoszono 2, w paczce 1. Sklep nie przyjął na stan, przy zamknięciu ostrzeżenie, potem „obsłużone ręcznie”.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 14: 2 announced, 1 in the parcel, 1 still expected; the restock was refused (ambiguous-product), the bench said so on close, and the operator marked it handled by hand",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > D1, D2, E4 PrestaShop: fewer units than announced; a restock the shop cannot place is settled by hand",
+      "at": "2026-12-21T21:19:31.067Z",
+      "shot": "shots/evidence/D1-D2-E4-prestashop.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Utylizacja",
+      "text": "Uszkodzona sztuka zutylizowana, stan w sklepie bez zmian.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "PrestaShop return 15: damaged unit scrapped; PrestaShop stock unchanged at 34",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E2 PrestaShop: a damaged unit is scrapped and the shop stock does not move",
+      "at": "2026-12-21T21:19:48.690Z",
+      "shot": "shots/evidence/E2-prestashop.png"
+    },
+    {
+      "rows": [
+        "Podwójny stan",
+        "Przyjęcie paczki"
+      ],
+      "phase": "E3",
+      "title": "Podwójny stan (przyjęcie)",
+      "text": "Podsumowanie paczki prosi o potwierdzenie, potem sztuka na stan w Shopify.",
+      "platform": "shopify",
+      "status": "ok",
+      "detail": "Shopify return 42360897817: the bench summary asked to confirm Shopify had not restocked it already; restocked through OpenLinker, Shopify available 4 -> 5",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 Shopify: the summary warns that Shopify may have restocked already, then restocks there",
+      "at": "2026-12-21T21:20:55.150Z",
+      "shot": "shots/evidence/E3-double-stock-shopify.png"
+    },
+    {
+      "rows": [],
+      "phase": "E3",
+      "title": "Pakowacz na stanowisku",
+      "text": "Nowe konto pakowacza przyjęło paczkę na /bench/returns; strona zwrotu dla niego zamknięta.",
+      "platform": "prestashop",
+      "status": "ok",
+      "detail": "a packer received PrestaShop return 16 at /bench/returns: stock 34 -> 35; the return page stays closed to the role",
+      "test": "rma/e3-receiving.spec.ts > RMA E3 receiving (#4624) > E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page",
+      "at": "2026-12-21T21:21:15.014Z",
+      "shot": "shots/evidence/E3-bench-prestashop.png"
+    }
+  ],
+  "parity": [
+    {
+      "state": "receive-scan",
+      "ratio": 0.002022327458151063,
+      "at": "2026-12-21T21:22:34.252Z",
+      "files": {
+        "live": "shots/parity/receive-scan--desktop--light-live.png",
+        "mockup": "shots/parity/receive-scan--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-scan--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-item",
+      "ratio": 0.002382278562053843,
+      "at": "2026-12-21T21:22:44.127Z",
+      "files": {
+        "live": "shots/parity/receive-item--desktop--light-live.png",
+        "mockup": "shots/parity/receive-item--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-item--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-qty",
+      "ratio": 0.0026221698302964845,
+      "at": "2026-12-21T21:22:54.512Z",
+      "files": {
+        "live": "shots/parity/receive-qty--desktop--light-live.png",
+        "mockup": "shots/parity/receive-qty--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-qty--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over",
+      "ratio": 0.0021042653193890292,
+      "at": "2026-12-21T21:23:05.351Z",
+      "files": {
+        "live": "shots/parity/receive-over--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over--desktop--light-diff.png"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "state": "receive-scan",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002022327458151063
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0019115809544904096
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-scan",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-item",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002382278562053843
+    },
+    {
+      "state": "receive-item",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0030922884855469125
+    },
+    {
+      "state": "receive-item",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0011530062155434401
+    },
+    {
+      "state": "receive-item",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0011820222660008247
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0026221698302964845
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.002945217252439008
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0011001634781071885
+    },
+    {
+      "state": "receive-qty",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0011325645443968247
+    },
+    {
+      "state": "receive-over",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0021042653193890292
+    },
+    {
+      "state": "receive-over",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0023635076762640143
+    },
+    {
+      "state": "receive-over",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000916451969083548
+    },
+    {
+      "state": "receive-over",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009434425223898909
+    }
+  ]
+}

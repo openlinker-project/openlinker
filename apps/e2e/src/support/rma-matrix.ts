@@ -39,6 +39,14 @@ export async function recordCell(page: Page | null, testInfo: TestInfo, cell: Rm
   await mkdir(resolve(RMA_RUN_DIR, 'shots'), { recursive: true });
   let shot: string | null = null;
   if (page !== null) {
+    // Evidence of a loading screen proves nothing: wait for the page to settle first.
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await page
+      .getByText(/Przygotowywanie obszaru roboczego|Ładowanie aplikacji|Preparing workspace|Loading application shell/)
+      .first()
+      .waitFor({ state: 'hidden', timeout: 30_000 })
+      .catch(() => undefined);
+    await page.locator('[aria-busy="true"]').first().waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
     shot = resolve(RMA_RUN_DIR, 'shots', `${cell.feature}-${cell.platform}.png`);
     await page.screenshot({ path: shot, fullPage: true, animations: 'disabled' });
     await testInfo.attach(`${cell.feature} ${cell.platform}`, { path: shot, contentType: 'image/png' });
