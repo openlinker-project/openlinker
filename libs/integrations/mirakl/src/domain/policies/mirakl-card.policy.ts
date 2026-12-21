@@ -31,6 +31,7 @@ import type {
 import type { MiraklCardRow } from '../types/mirakl-card.types';
 import type { MiraklCardAttributeCodes } from '../types/mirakl-operator-profile.types';
 import { miraklCsvCell } from './mirakl-offer-file.policy';
+import { isMiraklPublicMediaUrl } from './mirakl-public-url.policy';
 
 /** Separator Mirakl reads between the values of a multi-value attribute. */
 const MULTI_VALUE_SEPARATOR = '|';
@@ -103,6 +104,17 @@ export function buildMiraklCardRow(input: MiraklCardInput): MiraklCardBuild {
   set(codes.title, input.title);
   set(codes.description, input.description);
   const images = input.imageUrls.map((url) => url.trim()).filter((url) => url !== '');
+  const unreachable = images.filter((url) => !isMiraklPublicMediaUrl(url));
+  if (unreachable.length > 0) {
+    errors.push({
+      field: 'overrides.imageUrls',
+      code: 'MIRAKL_CARD_IMAGE_NOT_PUBLIC',
+      message:
+        `${input.brand} downloads card images itself and cannot reach ${unreachable[0]}` +
+        (unreachable.length > 1 ? ` (and ${unreachable.length - 1} more)` : '') +
+        '. Use public http(s) image addresses.',
+    });
+  }
   set(codes.mainImage, images[0]);
   images.slice(1, 1 + codes.extraImageCount).forEach((url, index) => {
     set(`${codes.extraImagePrefix}${index + 1}`, url);
@@ -202,7 +214,8 @@ function vatDictionaryId(attribute: CategoryParameter, taxRate: string): string 
 
 /**
  * A set (several products) is its own card with the set attribute on; a
- * multipack (one product, N units) states N. What a set contains is left to
+ * multipack (one product, N units) states N, or is marked a set where the
+ * category has no pack-quantity attribute. What a set contains is left to
  * the operator: Empik's `ADRU` is a list of item types ("kubek", "2 poduszki"),
  * not product names, so nothing in the command maps onto it. Neither has a structural link to
  * the component cards on Mirakl, so the components' stock and orders stay
@@ -220,11 +233,26 @@ function applyProductSet(
   const { codes } = input;
   if (components.length === 1) {
     const quantity = components[0].quantity;
-    if (quantity > 1 && byCode.has(codes.packQuantity)) {
-      row[codes.packQuantity] = String(quantity);
+    if (quantity <= 1) {
+      return;
     }
+    if (byCode.has(codes.packQuantity)) {
+      row[codes.packQuantity] = String(quantity);
+      return;
+    }
+    // A category without the pack-quantity attribute still has to tell the
+    // buyer the card is more than one unit: there it is marked a set.
+    markAsSet(byCode, codes, row);
     return;
   }
+  markAsSet(byCode, codes, row);
+}
+
+function markAsSet(
+  byCode: ReadonlyMap<string, CategoryParameter>,
+  codes: MiraklCardAttributeCodes,
+  row: Record<string, string>
+): void {
   const bundle = byCode.get(codes.bundle);
   const yes = bundle?.dictionary?.find(
     (entry) =>

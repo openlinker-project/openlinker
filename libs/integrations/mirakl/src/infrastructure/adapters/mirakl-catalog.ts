@@ -16,7 +16,10 @@
  *   no picker can show. Such an attribute is offered as free text, and its
  *   name is matched against the whole list when OpenLinker creates a card
  *   (P41, #4278), and a name the list does not hold refuses the card before
- *   it is sent; a searchable picker is a follow-up. The attributes OpenLinker fills itself
+ *   it is sent. Such an attribute is marked `valueSearch`, and the wizard
+ *   searches its list through {@link MiraklCatalog.searchParameterValues}
+ *   (#4616); a long list is kept in a bounded module cache, so it is
+ *   downloaded once, not per keystroke. The attributes OpenLinker fills itself
  *   when it creates a card (category, title, images, VAT, ...) are left out of
  *   what the wizard is shown (`readCardAttributes` keeps them all).
  * - **Card match** (`EanCategoryMatcher` for the wizard, `CategoryBarcodeMatcher`
@@ -32,11 +35,14 @@
 import type {
   BatchCategoryByEanInput,
   CategoryParameter,
+  CategoryParameterDictionaryEntry,
+  CategoryParameterValueSearchInput,
   EanMatchResult,
   OfferCategory,
 } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 import { mapMiraklAttribute } from '../../domain/policies/mirakl-category-parameter.policy';
+import { searchMiraklValueList } from '../../domain/policies/mirakl-value-search.policy';
 import type {
   MiraklCatalogCard,
   MiraklHierarchy,
@@ -46,6 +52,11 @@ import type {
 import { isMiraklCardAttributeFilledByOpenLinker } from '../../domain/policies/mirakl-card.policy';
 import type { MiraklCardAttributeCodes } from '../../domain/types/mirakl-operator-profile.types';
 import type { IMiraklHttpClient } from '../http/mirakl-http-client.interface';
+import {
+  BoundedTtlCache,
+  VALUE_LIST_CACHE_MAX_ENTRIES,
+  VALUE_LIST_CACHE_TTL_MS,
+} from './mirakl-value-list.cache';
 
 const HIERARCHIES_PATH = '/api/hierarchies';
 const ATTRIBUTES_PATH = '/api/products/attributes';
@@ -65,6 +76,34 @@ const VALUE_LIST_CONCURRENCY = 4;
 const FULL_VALUE_LIST_MAX_BYTES = 64 * 1024 * 1024;
 /** Per-attempt timeout for that read. */
 const FULL_VALUE_LIST_TIMEOUT_MS = 120_000;
+/** Most entries a value search returns. */
+export const MAX_VALUE_SEARCH_RESULTS = 50;
+
+/**
+ * Long value lists, by `connectionId:listCode` (#4616). Module level because an
+ * adapter is built per call; bounded by count and age.
+ */
+const longValueLists = new BoundedTtlCache<MiraklValueList>(
+  VALUE_LIST_CACHE_MAX_ENTRIES,
+  VALUE_LIST_CACHE_TTL_MS
+);
+/** PM11 attributes per `connectionId:categoryId`, for the value search only. */
+const searchAttributes = new BoundedTtlCache<readonly MiraklProductAttribute[]>(
+  200,
+  60 * 60 * 1000
+);
+
+/** Drops the module caches. For tests. */
+export function clearMiraklValueListCaches(): void {
+  longValueLists.clear();
+  searchAttributes.clear();
+}
+
+interface ValueListRead {
+  readonly list?: MiraklValueList;
+  /** The list is longer than {@link MAX_DICTIONARY_VALUES} and was not sent. */
+  readonly long: boolean;
+}
 
 export class MiraklCatalog {
   private readonly logger = new Logger(MiraklCatalog.name);
@@ -121,24 +160,74 @@ export class MiraklCatalog {
       { queryParams: { hierarchy: input.categoryId } }
     );
     const attributes = data?.attributes ?? [];
-    const lists = await this.readValueLists(attributes, fullListsFor);
+    const { lists, longCodes } = await this.readValueLists(attributes, fullListsFor);
     // PM11 lists an attribute once per hierarchy level that declares it (seen
     // on staging: the title three times). One parameter per code, required if
-    // any level requires it.
+    // any level requires it, or if the profile knows the operator requires it
+    // at that level although PM11 says optional.
     const byCode = new Map<string, CategoryParameter>();
     for (const attribute of attributes) {
-      const parameter = mapMiraklAttribute(
+      const mapped = mapMiraklAttribute(
         attribute,
-        attribute.values_list ? lists.get(attribute.values_list) : undefined
+        attribute.values_list ? lists.get(attribute.values_list) : undefined,
+        { valueSearch: Boolean(attribute.values_list && longCodes.has(attribute.values_list)) }
       );
-      if (!parameter) continue;
+      if (!mapped) continue;
+      const parameter = this.isRequiredByOperator(attribute)
+        ? { ...mapped, required: true }
+        : mapped;
       const seen = byCode.get(parameter.id);
       byCode.set(
         parameter.id,
-        seen ? { ...seen, required: seen.required || parameter.required } : parameter
+        seen
+          ? {
+              ...seen,
+              required: seen.required || parameter.required,
+              ...(parameter.valueSearch && { valueSearch: true }),
+            }
+          : parameter
       );
     }
     return [...byCode.values()];
+  }
+
+  /**
+   * Entries of one attribute's value list that match `query` (#4616). Reads
+   * the category's attributes to find the list, then the whole list, both
+   * cached. A failed read throws: an empty answer would tell the operator the
+   * value does not exist.
+   */
+  async searchParameterValues(
+    input: CategoryParameterValueSearchInput
+  ): Promise<CategoryParameterDictionaryEntry[]> {
+    const attributesKey = `${this.connectionId}:${input.categoryId}`;
+    let attributes = searchAttributes.get(attributesKey);
+    if (!attributes) {
+      const { data } = await this.httpClient.get<{
+        attributes?: readonly MiraklProductAttribute[];
+      }>(ATTRIBUTES_PATH, { queryParams: { hierarchy: input.categoryId } });
+      attributes = data?.attributes ?? [];
+      searchAttributes.set(attributesKey, attributes);
+    }
+    const listCode = attributes.find(
+      (attribute) =>
+        attribute.code === input.parameterId &&
+        attribute.values_list &&
+        LIST_TYPES.has((attribute.type ?? '').toUpperCase())
+    )?.values_list;
+    if (!listCode) {
+      return [];
+    }
+    const { list } = await this.readValueList(listCode, false);
+    return searchMiraklValueList(list?.values ?? [], input.query, input.limit);
+  }
+
+  private isRequiredByOperator(attribute: MiraklProductAttribute): boolean {
+    const byHierarchy = this.cardAttributes?.requiredByHierarchy;
+    if (!byHierarchy || !attribute.code) {
+      return false;
+    }
+    return (byHierarchy[attribute.hierarchy_code ?? ''] ?? []).includes(attribute.code);
   }
 
   async resolveCategoriesForBatchByEan(
@@ -215,7 +304,7 @@ export class MiraklCatalog {
   private async readValueLists(
     attributes: readonly MiraklProductAttribute[],
     fullListsFor: ReadonlySet<string> = new Set()
-  ): Promise<Map<string, MiraklValueList>> {
+  ): Promise<{ lists: Map<string, MiraklValueList>; longCodes: Set<string> }> {
     const uncapped = new Set(
       attributes
         .filter((attribute) => attribute.code && fullListsFor.has(attribute.code))
@@ -231,17 +320,19 @@ export class MiraklCatalog {
         .map((attribute) => attribute.values_list as string)
     );
     const lists = new Map<string, MiraklValueList>();
+    const longCodes = new Set<string>();
     const pending = [...codes];
     const worker = async (): Promise<void> => {
       for (let code = pending.shift(); code !== undefined; code = pending.shift()) {
-        const list = await this.readValueList(code, !uncapped.has(code));
-        if (list) lists.set(code, list);
+        const read = await this.readValueList(code, !uncapped.has(code));
+        if (read.list) lists.set(code, read.list);
+        if (read.long) longCodes.add(code);
       }
     };
     await Promise.all(
       Array.from({ length: Math.min(VALUE_LIST_CONCURRENCY, pending.length) }, worker)
     );
-    return lists;
+    return { lists, longCodes };
   }
 
   /**
@@ -252,7 +343,12 @@ export class MiraklCatalog {
    * "offer it as free text", it is a card that must not go out carrying a raw
    * label where Mirakl expects a code; the caller is left to fail the create.
    */
-  private async readValueList(code: string, capped = true): Promise<MiraklValueList | undefined> {
+  private async readValueList(code: string, capped = true): Promise<ValueListRead> {
+    const cacheKey = `${this.connectionId}:${code}`;
+    const cached = longValueLists.get(cacheKey);
+    if (cached) {
+      return capped ? { long: true } : { list: cached, long: true };
+    }
     try {
       const { data } = await this.httpClient.get<{ values_lists?: readonly MiraklValueList[] }>(
         VALUE_LISTS_PATH,
@@ -265,14 +361,18 @@ export class MiraklCatalog {
             }
       );
       const list = (data?.values_lists ?? []).find((candidate) => candidate.code === code);
-      if (capped && list && (list.values?.length ?? 0) > MAX_DICTIONARY_VALUES) {
-        this.logger.debug(
-          `Value list ${code} on connection ${this.connectionId} has ` +
-            `${list.values?.length} entries; offered as free text`
-        );
-        return undefined;
+      if (list && (list.values?.length ?? 0) > MAX_DICTIONARY_VALUES) {
+        longValueLists.set(cacheKey, list);
+        if (capped) {
+          this.logger.debug(
+            `Value list ${code} on connection ${this.connectionId} has ` +
+              `${list.values?.length} entries; offered as a value search`
+          );
+          return { long: true };
+        }
+        return { list, long: true };
       }
-      return list;
+      return { list, long: false };
     } catch (error) {
       if (!capped) {
         throw error;
@@ -283,7 +383,7 @@ export class MiraklCatalog {
         `Value list ${code} on connection ${this.connectionId} could not be read: ` +
           `${error instanceof Error ? error.name : 'error'}`
       );
-      return undefined;
+      return { long: false };
     }
   }
 }

@@ -2474,6 +2474,7 @@ function BaseScopeForm({
             isBundle={Boolean(bundle)}
             missingReason={missingParameterReason}
             adapterSuppliedIds={adapterSuppliedParameterIds}
+            connectionId={connectionId}
           />
         ) : null}
 
@@ -2630,6 +2631,8 @@ interface BaseParameterSectionProps {
   missingReason?: string;
   /** Parameter ids the destination's adapter writes itself (Erli's "Stan"). */
   adapterSuppliedIds?: readonly string[];
+  /** The destination connection, for a long-list parameter's value search (#4616). */
+  connectionId?: string;
 }
 
 /** Parameters the editor never marks missing: rule-filled or adapter-written. */
@@ -2648,6 +2651,7 @@ function BaseParameterSection({
   isBundle = false,
   missingReason,
   adapterSuppliedIds,
+  connectionId,
 }: BaseParameterSectionProps): ReactElement | null {
   const copy = useMessages('listings').bulkEditModal.parameters;
   if (!watchedCategoryId) return null;
@@ -2686,6 +2690,9 @@ function BaseParameterSection({
           missingReason === undefined
             ? undefined
             : { exemptIds: exemptParameterIds(ruleHints, adapterSuppliedIds), reason: missingReason }
+        }
+        valueSearchScope={
+          connectionId ? { connectionId, categoryId: watchedCategoryId } : undefined
         }
       />
     </div>

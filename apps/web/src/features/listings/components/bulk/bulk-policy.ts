@@ -23,6 +23,7 @@ import { getMessages, interpolate } from '../../../../shared/i18n';
 import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
 import type { EanMatchResult, OfferParameter } from '../../api/listings.types';
 import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
+import type { TypedBarcodeLookup } from '../../hooks/use-typed-barcode-lookup';
 import { EMPIK_MISSING_EAN_BLOCKER } from '../empik/empik-offer-validation';
 import { collapseToInvalidBarcode } from './bulk-blockers';
 import type {
@@ -221,6 +222,10 @@ export interface ComputeBlockersInput {
    * validator (Erli requires ≥1 image). 0 / undefined ⇒ no images.
    */
   imageCount?: number;
+  /** The image addresses the submit would carry; undefined ⇒ not known. */
+  imageUrls?: readonly string[];
+  /** Searched-list parameters whose value is not on the list (#4616). */
+  unlistedParameterNames?: readonly string[];
   /**
    * The title the submit would carry for this row (#1962) - the row's own title
    * override when the operator set one, else the master product name (mirroring
@@ -390,6 +395,10 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
   if (input.platformValidate) {
     const platformBlockers = input.platformValidate({
       imageCount: input.imageCount ?? 0,
+      ...(input.imageUrls ? { imageUrls: input.imageUrls } : {}),
+      ...(input.unlistedParameterNames?.length && !input.bundle
+        ? { unlistedParameterNames: input.unlistedParameterNames }
+        : {}),
       // A set's products carry their own parameters (#3520); the offer-level
       // product-section requirement describes a single product and would
       // demand values nobody can enter for a bundle.
@@ -618,6 +627,123 @@ export interface PreflightContext {
    * offer builder lists it with its components' photos.
    */
   bundleComponentImageCountByVariant?: ReadonlyMap<string, number>;
+  /**
+   * The card lookup for barcodes typed in the row editor after Resolve, keyed
+   * by variant id. The Resolve step looked up the master barcode only, so a
+   * typed one is looked up again; `card` / `no-card` is that answer for
+   * `ean`, `pending` and `unknown` mean there is none yet.
+   */
+  typedBarcodeLookup?: ReadonlyMap<string, TypedBarcodeLookup>;
+  /**
+   * The value-search answers for parameters whose list is too long to send
+   * (#4616), keyed by {@link listedValueKey}. Absent ⇒ nothing checked.
+   */
+  listedValueLookup?: ReadonlyMap<string, ListedValueState>;
+}
+
+/** What a value search said about one typed value (#4616). */
+export type ListedValueState = 'listed' | 'unlisted' | 'pending' | 'unknown';
+
+/** A value a row sends for a searched-list parameter (#4616). */
+export interface SearchedParameterValue {
+  categoryId: string;
+  parameterId: string;
+  parameterName: string;
+  value: string;
+}
+
+export function listedValueKey(categoryId: string, parameterId: string, value: string): string {
+  return JSON.stringify([categoryId, parameterId, value.trim()]);
+}
+
+/**
+ * The values this variant would send for its submit category's searched-list
+ * parameters (#4616): the operator's value, else a rule's, as the publish
+ * merges them. Values sent as dictionary ids were picked from a list, so they
+ * are not checked.
+ */
+export function searchedParameterValuesFor(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  context: PreflightContext,
+): SearchedParameterValue[] {
+  const categoryId = submitCategoryIdOf(row, variant);
+  const schema = categoryId ? context.schemaByCategory?.get(categoryId) : undefined;
+  if (!categoryId || !schema) return [];
+  const searched = schema.filter((parameter) => parameter.valueSearch);
+  if (searched.length === 0) return [];
+  const supplied = effectiveSuppliedParameters(
+    variant.override.overrides?.parameters,
+    projectedFor(context, variant.variantId, categoryId),
+  );
+  const out: SearchedParameterValue[] = [];
+  for (const parameter of searched) {
+    const entry = supplied?.find((candidate) => candidate.id === parameter.id);
+    if (!entry || entry.valuesIds?.length) continue;
+    const value = entry.values?.find((candidate) => candidate.trim() !== '');
+    if (value) {
+      out.push({ categoryId, parameterId: parameter.id, parameterName: parameter.name, value });
+    }
+  }
+  return out;
+}
+
+/** Names of this variant's searched-list parameters whose value the list does not hold. */
+export function unlistedParameterNamesFor(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  context: PreflightContext,
+): string[] {
+  const lookup = context.listedValueLookup;
+  if (!lookup) return [];
+  return searchedParameterValuesFor(row, variant, context)
+    .filter(
+      (item) =>
+        lookup.get(listedValueKey(item.categoryId, item.parameterId, item.value)) === 'unlisted',
+    )
+    .map((item) => item.parameterName);
+}
+
+/**
+ * Whether the card lookup answered for the barcode this variant submits with,
+ * and whether it found a card. The master barcode was answered by the Resolve
+ * step; a typed one only by its own lookup, for exactly that EAN.
+ */
+export function catalogueAnswerFor(
+  variant: BulkVariantRow,
+  context: PreflightContext,
+): { consulted: boolean; matched: boolean } {
+  if (!hasBarcodeOverride(variant)) {
+    return {
+      consulted: context.catalogueConsulted === true,
+      matched: variant.overriddenCard !== null,
+    };
+  }
+  const lookup = context.typedBarcodeLookup?.get(variant.variantId);
+  const answered =
+    context.catalogueConsulted === true &&
+    lookup !== undefined &&
+    lookup.ean === effectiveVariantEan(variant) &&
+    (lookup.state === 'card' || lookup.state === 'no-card');
+  return { consulted: answered, matched: answered && lookup?.state === 'card' };
+}
+
+/**
+ * The image addresses a sibling's submit carries, or `undefined` when they are
+ * not known here: a bundle without its own images is listed with its
+ * components' photos, which the wizard only counts.
+ */
+export function imageUrlsForVariant(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  listsComponentImages: boolean,
+): readonly string[] | undefined {
+  const override = variant.override.overrides?.imageUrls;
+  if (Array.isArray(override)) {
+    return nonBlankUrls(override);
+  }
+  const own = defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? []));
+  return own.length === 0 && listsComponentImages ? undefined : own;
 }
 
 /**
@@ -1030,7 +1156,11 @@ export function recomputeVariantBlockers(
   const productCategoryId = productCategoryIdOf(row);
   const submitCategoryId = submitCategoryIdOf(row, variant);
   const coverage = siblingCardCoverage(row);
+  const catalogueAnswer = catalogueAnswerFor(variant, context);
   const bundlePreview = context.bundleByVariant?.get(variant.variantId);
+  const componentImages = bundlePreview
+    ? bundlePreview.components.filter((component) => component.imageUrl).length
+    : context.bundleComponentImageCountByVariant?.get(variant.variantId);
   const bundle: OfferRowBundleInput | undefined = bundlePreview
     ? {
         components: bundlePreview.components.map((component) => ({
@@ -1071,13 +1201,9 @@ export function recomputeVariantBlockers(
     // A bundle created in OpenLinker has no photos of its own: the offer builder
     // lists it with its components' pictures, so those count unless the operator
     // set the images explicitly (an emptied override stays a missing photo).
-    imageCount: bundleImageCount(
-      row,
-      variant,
-      bundlePreview
-        ? bundlePreview.components.filter((component) => component.imageUrl).length
-        : context.bundleComponentImageCountByVariant?.get(variant.variantId),
-    ),
+    imageCount: bundleImageCount(row, variant, componentImages),
+    imageUrls: imageUrlsForVariant(row, variant, componentImages !== undefined),
+    unlistedParameterNames: unlistedParameterNamesFor(row, variant, context),
     effectiveTitle: titleForVariant(row, variant),
     hasDescription: descriptionPresentFor(row, variant, config),
     platformValidate,
@@ -1088,11 +1214,10 @@ export function recomputeVariantBlockers(
     suppliedParameters: variant.override.overrides?.parameters,
     projectedParameters: projectedFor(context, variant.variantId, submitCategoryId),
     barcode: effectiveVariantEan(variant),
-    // The lookup ran for the barcode the variant had at Resolve. A barcode the
-    // operator typed since was never looked up, so for this row nothing was
-    // consulted: "no card for this barcode" would describe a different EAN.
-    catalogueConsulted: context.catalogueConsulted === true && !hasBarcodeOverride(variant),
-    barcodeMatchedCatalogue: variant.overriddenCard !== null,
+    // The Resolve step looked up the barcode the variant had then; a barcode
+    // the operator typed since counts only once its own lookup answered.
+    catalogueConsulted: catalogueAnswer.consulted,
+    barcodeMatchedCatalogue: catalogueAnswer.matched,
     siblingsWithoutCatalogueCard: coverage.withoutCard,
     includedSiblingCount: coverage.included,
     categorySchemaUnavailable:

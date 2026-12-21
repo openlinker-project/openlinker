@@ -93,6 +93,61 @@ describe('PrestashopAttributeResolver', () => {
     expect(client.listResources).toHaveBeenCalledTimes(4);
   });
 
+  describe('when a required value id is not in the cached map (#4622)', () => {
+    const NEW_VALUES = [...OPTION_VALUES, { id: '31', name: '8GB', id_attribute_group: '3' }];
+    const NEW_OPTIONS = [...OPTIONS, { id: '3', name: 'RAM' }];
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    function addRamAttributeToShop(): void {
+      client.listResources.mockImplementation((resource: string) => {
+        if (resource === 'product_options') return Promise.resolve([...NEW_OPTIONS]);
+        if (resource === 'product_option_values') return Promise.resolve([...NEW_VALUES]);
+        return Promise.resolve([]);
+      });
+    }
+
+    it('should refetch the dictionary and resolve the new value', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-21T10:00:00Z') });
+      await resolver.getOptionValueMap('conn-1', client, localize);
+      addRamAttributeToShop();
+      jest.setSystemTime(new Date('2026-12-21T10:05:00Z'));
+
+      const map = await resolver.getOptionValueMap('conn-1', client, localize, 1, ['20', '31']);
+
+      expect(map.get('31')).toEqual({ groupName: 'RAM', valueName: '8GB' });
+      expect(client.listResources).toHaveBeenCalledTimes(4);
+    });
+
+    it('should not refetch when every required value id is cached', async () => {
+      await resolver.getOptionValueMap('conn-1', client, localize);
+
+      await resolver.getOptionValueMap('conn-1', client, localize, 1, ['20', '30']);
+
+      expect(client.listResources).toHaveBeenCalledTimes(2);
+    });
+
+    it('should refetch at most once per minute for a value that stays unresolved', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-21T10:00:00Z') });
+      await resolver.getOptionValueMap('conn-1', client, localize);
+      jest.setSystemTime(new Date('2026-12-21T10:05:00Z'));
+
+      await resolver.getOptionValueMap('conn-1', client, localize, 1, ['40']);
+      await resolver.getOptionValueMap('conn-1', client, localize, 1, ['40']);
+      jest.setSystemTime(new Date('2026-12-21T10:05:30Z'));
+      await resolver.getOptionValueMap('conn-1', client, localize, 1, ['40']);
+
+      expect(client.listResources).toHaveBeenCalledTimes(4);
+
+      jest.setSystemTime(new Date('2026-12-21T10:06:01Z'));
+      await resolver.getOptionValueMap('conn-1', client, localize, 1, ['40']);
+
+      expect(client.listResources).toHaveBeenCalledTimes(6);
+    });
+  });
+
   it('should refetch after the cache is cleared', async () => {
     await resolver.getOptionValueMap('conn-1', client, localize);
     resolver.clearCache('conn-1');

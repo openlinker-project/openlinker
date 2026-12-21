@@ -265,6 +265,14 @@ export interface IPrestashopProductMapper {
    * when the product carries no features.
    */
   extractFeatureRefs(prestashopProduct: PrestashopProduct): PrestashopFeatureRef[];
+
+  /**
+   * Read the `product_option_value` ids a combination references, in the XML
+   * or JSON association shape. Pure parsing: the adapter passes these ids to
+   * the attribute resolver so a value added in PrestaShop after the option
+   * dictionary was cached is read again (#4622). Returns `[]` when there are none.
+   */
+  extractOptionValueIds(combination: PrestashopCombination): string[];
 }
 
 /** A product's reference to one feature group + value, by PrestaShop ids (#1096 F2). */

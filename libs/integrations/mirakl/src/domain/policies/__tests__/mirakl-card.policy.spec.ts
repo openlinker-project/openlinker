@@ -48,7 +48,7 @@ function input(overrides: Partial<MiraklCardInput> = {}): MiraklCardInput {
     ean: '5901234000031',
     title: 'Koszulka',
     description: 'Opis',
-    imageUrls: ['https://img/1.jpg'],
+    imageUrls: ['https://img.example.com/1.jpg'],
     taxRate: '23',
     parameters: [],
     ...overrides,
@@ -208,12 +208,62 @@ describe('buildMiraklCardRow', () => {
     expect(multipack['650']).toBeUndefined();
   });
 
+  it('should mark a multipack as a set where the category has no pack-quantity attribute', () => {
+    const attributes = [
+      VAT,
+      attribute('650', {
+        type: 'dictionary',
+        dictionary: [
+          { id: 'Y', value: 'Tak' },
+          { id: 'N', value: 'Nie' },
+        ],
+      }),
+    ];
+    const component = {
+      variantId: 'v',
+      productId: 'p',
+      name: 'Wkrętarka',
+      barcode: null,
+      imageUrls: [],
+    };
+
+    const row = buildMiraklCardRow(
+      input({ attributes, productSet: [{ ...component, quantity: 2 }] })
+    ).row;
+    const single = buildMiraklCardRow(
+      input({ attributes, productSet: [{ ...component, quantity: 1 }] })
+    ).row;
+
+    expect(row['650']).toBe('Y');
+    expect(row['2039']).toBeUndefined();
+    expect(single['650']).toBeUndefined();
+  });
+
+  it('should refuse a card whose image the operator cannot download', () => {
+    const { errors } = buildMiraklCardRow(
+      input({
+        imageUrls: [
+          'http://localhost:8080/img/p/1.jpg',
+          'https://img.example.com/2.jpg',
+          'http://192.168.1.20/3.jpg',
+        ],
+      })
+    );
+
+    expect(errors).toEqual([
+      expect.objectContaining({
+        code: 'MIRAKL_CARD_IMAGE_NOT_PUBLIC',
+        message: expect.stringContaining('http://localhost:8080/img/p/1.jpg (and 1 more)'),
+      }),
+    ]);
+  });
+
   it('should put extra images in the numbered columns up to the operator limit', () => {
-    const urls = Array.from({ length: 13 }, (_, i) => `https://img/${i}.jpg`);
+    const urls = Array.from({ length: 13 }, (_, i) => `https://img.example.com/${i}.jpg`);
     const row = buildMiraklCardRow(input({ imageUrls: urls })).row;
 
-    expect(row.ZDJECIE_OKLADKI_PRZOD_DUZY).toBe('https://img/0.jpg');
-    expect(row.DODATKOWE_ZDJECIA_10).toBe('https://img/10.jpg');
+    expect(row.ZDJECIE_OKLADKI_PRZOD_DUZY).toBe('https://img.example.com/0.jpg');
+    expect(row.DODATKOWE_ZDJECIA_10).toBe('https://img.example.com/10.jpg');
     expect(row.DODATKOWE_ZDJECIA_11).toBeUndefined();
   });
 });

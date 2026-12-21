@@ -5,7 +5,8 @@
  * `CategoryParameter`. Card attributes describe the product card, so every
  * parameter is `section: 'product'`. An attribute type this plugin does not
  * know is read as text rather than dropped, so a required one is still asked
- * for.
+ * for. A single-value LIST whose list is too long to send is text marked
+ * `valueSearch`, so the wizard searches the list instead (#4616).
  *
  * @module libs/integrations/mirakl/src/domain/policies
  */
@@ -21,7 +22,8 @@ const TYPE_BY_MIRAKL: Readonly<Record<string, CategoryParameterType>> = {
 
 export function mapMiraklAttribute(
   attribute: MiraklProductAttribute,
-  valueList: MiraklValueList | undefined
+  valueList: MiraklValueList | undefined,
+  options: { valueSearch?: boolean } = {}
 ): CategoryParameter | null {
   if (!attribute.code) {
     return null;
@@ -37,14 +39,20 @@ export function mapMiraklAttribute(
             value: value.label?.trim() || (value.code as string),
           }))
       : undefined;
+  // A single-value LIST too long to send is searched by the wizard (#4616).
+  // A long multi-value list stays free text: the search picks one value.
+  const valueSearch = options.valueSearch === true && type === 'dictionary' && !multi;
   return {
     id: attribute.code,
     name: attribute.label?.trim() || attribute.code,
     // A LIST whose values could not be read is offered as free text, so the
     // operator can still fill it.
     type: type === 'dictionary' && (dictionary?.length ?? 0) === 0 ? 'string' : type,
-    required: attribute.required === true,
+    required:
+      attribute.required === true ||
+      (attribute.requirement_level ?? '').toUpperCase() === 'REQUIRED',
     ...(multi && { multiValue: true }),
+    ...(valueSearch && { valueSearch: true }),
     ...(dictionary && dictionary.length > 0 && { dictionary }),
     restrictions: multi ? { multipleChoices: true } : {},
     section: 'product',

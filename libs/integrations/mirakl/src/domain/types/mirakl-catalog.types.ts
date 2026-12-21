@@ -27,6 +27,8 @@ export interface MiraklProductAttribute {
   /** `''` for an attribute every category has. */
   readonly hierarchy_code?: string;
   readonly required?: boolean;
+  /** `OPTIONAL`, `RECOMMENDED` or `REQUIRED`; newer Mirakl versions state the requirement here. */
+  readonly requirement_level?: string;
   /** `TEXT`, `LONG_TEXT`, `INTEGER`, `DECIMAL`, `LIST`, `LIST_MULTIPLE_VALUES`, `MEDIA`, `LINK`, `DATE`, ... */
   readonly type?: string;
   readonly type_parameter?: string | null;

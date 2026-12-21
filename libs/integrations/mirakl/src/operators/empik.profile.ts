@@ -23,6 +23,8 @@ export const empikOperatorProfile: MiraklOperatorProfile = {
   },
   // DO01 on staging (2026-11-23): `CUSTOMER_INVOICE` ("Faktura"), entity ORDER.
   invoiceDocumentTypeCode: 'CUSTOMER_INVOICE',
+  // OF21 on staging returns `currency_iso_code: PLN` on every offer.
+  currency: 'PLN',
   taxonomyOwners: { production: 'empik', staging: 'empik:staging' },
   // RE02 REFUND on staging (2026-11-24): 15 agreed with the customer (out of
   // stock), 16 cancelled before shipping, 17 returned without a reason,
@@ -50,5 +52,12 @@ export const empikOperatorProfile: MiraklOperatorProfile = {
     variantGroup: 'VARIANT_GROUP_MKPL',
     bundle: '650',
     packQuantity: '2039',
+    // PM11 on staging reports these OPTIONAL, but Empik refused a card in
+    // "Aparaty kompaktowe" (21-20-1-3) without them: MCM-04000 422 "Optyka:
+    // Podanie wartości jest wymagane", "Złącza połączeniowe: ..." (import
+    // 30730, 2026-12-21). Both are declared at 21-20-1 (Aparaty cyfrowe).
+    requiredByHierarchy: {
+      '21-20-1': ['2138', 'ADSC'],
+    },
   },
 };

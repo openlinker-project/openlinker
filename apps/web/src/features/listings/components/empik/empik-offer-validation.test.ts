@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { OfferRowValidationInput } from '../../../../shared/plugins';
 import {
+  EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER,
   EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
   EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
   EMPIK_CARD_NO_IMAGE_BLOCKER,
+  EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER,
   EMPIK_MISSING_EAN_BLOCKER,
   EMPIK_NEW_CARD_NOTICE,
   empikOfferValidation,
@@ -97,6 +99,24 @@ describe('empikOfferValidation', () => {
     ).toEqual([]);
   });
 
+  it('should apply the card checks to an EAN no lookup ran for, without claiming a new card', () => {
+    expect(
+      empikOfferValidation.validateRow(
+        row({
+          willLinkProductCard: false,
+          catalogueConsulted: false,
+          imageCount: 0,
+          hasDescription: false,
+          needsProductParameters: true,
+        })
+      )
+    ).toEqual([
+      EMPIK_CARD_NO_IMAGE_BLOCKER,
+      EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
+      EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
+    ]);
+  });
+
   it('should keep the new-card note advisory and the card checks blocking', () => {
     const byId = new Map(empikOfferValidation.blockers.map((blocker) => [blocker.id, blocker]));
 
@@ -104,9 +124,13 @@ describe('empikOfferValidation', () => {
       EMPIK_MISSING_EAN_BLOCKER,
       EMPIK_NEW_CARD_NOTICE,
       EMPIK_CARD_NO_IMAGE_BLOCKER,
+      EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER,
       EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
+      EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER,
       EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
     ]);
+    expect(byId.get(EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER)?.field).toBe('parameters');
+    expect(byId.get(EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER)?.field).toBe('images');
     expect(byId.get(EMPIK_NEW_CARD_NOTICE)?.advisory).toBe(true);
     expect(byId.get(EMPIK_CARD_NO_IMAGE_BLOCKER)?.advisory).toBeUndefined();
     expect(byId.get(EMPIK_MISSING_EAN_BLOCKER)?.advisory).toBeUndefined();

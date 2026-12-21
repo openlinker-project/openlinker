@@ -38,6 +38,11 @@ import { useBulkRequiredProductParams } from '../../hooks/use-bulk-required-prod
 import { useAttributeProjectionPreview } from '../../hooks/use-attribute-projection-preview';
 import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
 import { useBundleOfferPreview } from '../../hooks/use-bundle-offer-preview';
+import { useListedParameterValues } from '../../hooks/use-listed-parameter-values';
+import {
+  useTypedBarcodeLookup,
+  type TypedBarcodeLookupItem,
+} from '../../hooks/use-typed-barcode-lookup';
 import type {
   AttributeProjectionPreviewItem,
   BundleOfferPreviewItem,
@@ -77,6 +82,7 @@ import {
   effectivePricingPolicy,
   effectiveStockPolicy,
   effectiveVariantEan,
+  hasBarcodeOverride,
   hasExplicitNoBarcode,
   variantProductCardIdOf,
   productCategoryIdOf,
@@ -85,6 +91,9 @@ import {
   bundleStock,
   recomputeVariantBlockers,
   variantMissingParameterNames,
+  searchedParameterValuesFor,
+  unlistedParameterNamesFor,
+  type SearchedParameterValue,
   type PreflightContext,
 } from './bulk-policy';
 import type {
@@ -145,6 +154,8 @@ const SHOP_WIZARD_STEPS: { id: BulkWizardStep }[] = [{ id: 'config' }, { id: 're
 const EMPTY_CATEGORY_IDS: readonly string[] = [];
 const EMPTY_PROJECTION_ITEMS: AttributeProjectionPreviewItem[] = [];
 const EMPTY_BUNDLE_ITEMS: BundleOfferPreviewItem[] = [];
+const EMPTY_TYPED_BARCODE_ITEMS: TypedBarcodeLookupItem[] = [];
+const EMPTY_SEARCHED_VALUES: SearchedParameterValue[] = [];
 
 /** Stable empty set so a render without published-variant data keeps a constant ref. */
 const EMPTY_ALREADY_LISTED: ReadonlySet<string> = new Set<string>();
@@ -413,11 +424,29 @@ export function BulkWizard({
   const destinationResolvesCategoryAtSubmit =
     destinationResolvesCategoryFromManifest || catalogueLookupPerformed === false;
 
+  // Barcodes typed in the row editor after Resolve (#4615): looked up again, so
+  // a row that will create a new card gets the new-card checks.
+  const typedBarcodeItems = useMemo<TypedBarcodeLookupItem[]>(() => {
+    if (step !== 'review' || isShop || catalogueLookupPerformed !== true) {
+      return EMPTY_TYPED_BARCODE_ITEMS;
+    }
+    const items: TypedBarcodeLookupItem[] = [];
+    for (const row of rows) {
+      for (const variant of row.variants) {
+        if (!variant.included || !hasBarcodeOverride(variant)) continue;
+        const ean = effectiveVariantEan(variant);
+        if (ean) items.push({ variantId: variant.variantId, ean });
+      }
+    }
+    return items;
+  }, [rows, step, isShop, catalogueLookupPerformed]);
+  const typedBarcodeLookup = useTypedBarcodeLookup(config?.connectionId, typedBarcodeItems);
+
   // Batch-wide facts the per-row checks read (#2243). `catalogueConsulted` is
   // deliberately a strict `=== true`: `null` means the Resolve stream has not
   // reported yet, and "no card found" is only meaningful once a lookup actually
   // ran, so an unresolved batch must raise no barcode warning at all.
-  const preflightContext = useMemo<PreflightContext>(
+  const basePreflightContext = useMemo<PreflightContext>(
     () => ({
       schemaByCategory,
       failedCategoryIds,
@@ -425,8 +454,10 @@ export function BulkWizard({
       projectedByVariant,
       bundleByVariant: bundlePreview.bundles,
       bundleComponentImageCountByVariant: bundlePreview.componentImageCounts,
+      typedBarcodeLookup,
     }),
     [
+      typedBarcodeLookup,
       schemaByCategory,
       failedCategoryIds,
       catalogueLookupPerformed,
@@ -435,6 +466,38 @@ export function BulkWizard({
       bundlePreview.componentImageCounts,
     ],
   );
+
+  // Values sent for a parameter whose list is too long to send (#4616) are
+  // searched in that list, so a name the marketplace does not know blocks the
+  // row here instead of failing after submit.
+  const searchedParameterValues = useMemo<SearchedParameterValue[]>(() => {
+    if (step !== 'review' || isShop) return EMPTY_SEARCHED_VALUES;
+    const items: SearchedParameterValue[] = [];
+    for (const row of rows) {
+      for (const variant of row.variants) {
+        if (!variant.included) continue;
+        items.push(...searchedParameterValuesFor(row, variant, basePreflightContext));
+      }
+    }
+    return items.length === 0 ? EMPTY_SEARCHED_VALUES : items;
+  }, [rows, step, isShop, basePreflightContext]);
+  const listedValueLookup = useListedParameterValues(config?.connectionId, searchedParameterValues);
+  const preflightContext = useMemo<PreflightContext>(
+    () => ({ ...basePreflightContext, listedValueLookup }),
+    [basePreflightContext, listedValueLookup],
+  );
+
+  // Which searched-list values are not on the list, per variant (#4616).
+  const unlistedParameterNames = useMemo(() => {
+    const out = new Map<string, readonly string[]>();
+    for (const row of rows) {
+      for (const variant of row.variants) {
+        const names = unlistedParameterNamesFor(row, variant, preflightContext);
+        if (names.length > 0) out.set(variant.variantId, names);
+      }
+    }
+    return out;
+  }, [rows, preflightContext]);
 
   // What the platform's missing-parameter blocker counts, per variant (#4456),
   // read from the same schema and merged values the blocker was decided on.
@@ -1152,6 +1215,7 @@ export function BulkWizard({
               <BulkReviewStep
                 rows={rows}
                 missingParameterNames={missingParameterNames}
+                unlistedParameterNames={unlistedParameterNames}
                 connection={batchConnection}
                 config={config}
                 paramsResolving={paramsResolving}

@@ -103,6 +103,15 @@ export class PrestashopProductMapper implements IPrestashopProductMapper {
     };
   }
 
+  extractOptionValueIds(combination: PrestashopCombination): string[] {
+    return this.unwrapAssociationEntries(
+      combination.associations?.product_option_values,
+      'product_option_value'
+    )
+      .map((entry) => this.readAssociationId(entry))
+      .filter((id): id is string => id !== null);
+  }
+
   /**
    * The pictures dedicated to one combination, as the same URLs the product's
    * own gallery carries (same `buildImageUrl`), so a variant picture can be

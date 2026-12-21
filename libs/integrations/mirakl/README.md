@@ -154,15 +154,25 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
     (matched to the operator's list by label), the variant group
     (`VARIANT_GROUP_MKPL`), and a set (`650` = Tak) or a multipack
     (`2039` = N) from the bundle definition, where the category has the
-    attribute. These attributes are hidden in the wizard; the rest come from
+    attribute. A multipack in a category without `2039` is marked a set
+    (`650` = Tak) instead (Empik's "Wkrętarki" has no `2039`). These attributes are hidden in the wizard; the rest come from
     the offer's parameters. A set's contents (`ADRU`) is a list of item types
     (for example "kubek"), not product names, so the operator picks it in the
     wizard where the category has it.
-  - A required attribute left empty, or a value not on the operator's list,
-    refuses the create naming the attribute. The wizard shows the same before
-    submit: `empik:card-no-image`, `empik:card-no-description`,
-    `empik:card-missing-parameters`, plus the
-    advisory `empik:new-card`.
+  - A required attribute left empty, a value not on the operator's list, or
+    an image Empik cannot download (loopback, private network, a bare host
+    name, not http(s)) refuses the create naming the problem. The wizard shows
+    the same before submit: `empik:card-no-image`,
+    `empik:card-image-not-public`, `empik:card-no-description`,
+    `empik:card-missing-parameters`, plus the advisory `empik:new-card`. An
+    EAN typed in the row editor after Resolving is looked up again (P31), so
+    these checks apply to it too.
+  - Empik validates some attributes outside PM11: PM11 on staging reports
+    `Optyka` and `Złącza połączeniowe` OPTIONAL in "Aparaty kompaktowe", yet
+    Empik refuses a card without them (MCM-04000). The profile lists such
+    attributes per declaring hierarchy (`cardAttributes.requiredByHierarchy`),
+    and they are read as required. PM11's `requirement_level: REQUIRED` counts
+    as required too.
   - The create answers `validating`. While the card is queued or reviewed the
     status read answers `activating` with `awaitingMarketplaceReview`, so the
     creation poller keeps waiting (every 15 minutes, up to 48 hours) instead
@@ -183,11 +193,17 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
   - The catalogue code is the shop SKU cut to the operator's limit
     (`cardAttributes.catalogCodeMaxLength`; Empik refuses more than 26
     characters).
-  - The wizard shows a LIST with more than 1 000 values (Empik's producer,
-    size) as free text. The create reads that list whole and sends the code
-    of the value whose name matches what was typed (case-insensitive); a
-    name the list lacks refuses the card before anything is sent, naming
-    similar values. A searchable picker is a follow-up.
+  - A single-value LIST with more than 1 000 values (Empik's producer,
+    brand) is not sent to the wizard. The parameter is marked `valueSearch`,
+    and the wizard searches the list (`CategoryParameterValueSearcher`,
+    #4616): the operator types two characters and picks a value. A long list
+    is read once and kept in a bounded process cache (40 lists, 6 hours). A
+    typed name the list does not hold blocks the row on the Review step
+    (`empik:card-value-not-in-list`). The create still reads the list whole
+    and sends the code of the value whose name matches what was typed
+    (case-insensitive); a name the list lacks refuses the card before
+    anything is sent, naming similar values. A long multi-value LIST stays
+    free text.
 
 Verified end to end on staging (2026-11-26): three cards sent as import
 30573 reached the catalogue about 30 minutes later (P42 still read `SENT`,

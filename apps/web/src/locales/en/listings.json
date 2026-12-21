@@ -429,6 +429,10 @@
       }
     },
     "empik": {
+      "cardImageNotPublic": {
+        "detail": "Empik fetches card images from the internet. An image on your own computer or network (localhost, 192.168.x.x, a container name) is refused about 30 minutes after submit. Replace it with a public http(s) image address in this offer's editor.",
+        "title": "Empik cannot download this card image."
+      },
       "cardMissingParameters": {
         "detail": "Fill the required card attributes for the chosen category, for example the producer.",
         "title": "A new Empik product card needs more details."
@@ -440,6 +444,11 @@
       "cardNoImage": {
         "detail": "Add at least one image to the product or to this offer. The first image becomes the card cover.",
         "title": "A new Empik product card needs an image."
+      },
+      "cardValueNotInList": {
+        "detail": "Pick {names} from the suggestions in the editor. Empik accepts only values from its own list.",
+        "detailUnnamed": "Pick the value from the suggestions in the editor. Empik accepts only values from its own list.",
+        "title": "A value is not on Empik's list."
       },
       "missingEan": {
         "detail": "Add a valid EAN. Empik refuses an offer without one, even when a category is already set.",
@@ -1508,7 +1517,14 @@
     "rangeTo": "{name} to",
     "required": "Required",
     "selectPlaceholder": "Select…",
-    "showOptional": "Show optional fields ({count})"
+    "showOptional": "Show optional fields ({count})",
+    "valueSearch": {
+      "failed": "Could not search the list. Try again in a moment.",
+      "notOnList": "“{value}” is not on the {name} list. Pick a value from the suggestions.",
+      "placeholder": "Type to search {name}",
+      "searching": "Searching the list…",
+      "typeMore": "Type at least 2 characters to search the list."
+    }
   },
   "duplicateGuardModal": {
     "cancel": "Go back",
@@ -1572,9 +1588,11 @@
   },
   "empikOfferValidation": {
     "blockers": {
+      "cardImageNotPublic": "card image not public",
       "cardMissingParameters": "card details missing",
       "cardNoDescription": "card needs description",
       "cardNoImage": "card needs image",
+      "cardValueNotInList": "value not on Empik's list",
       "missingEan": "missing EAN",
       "newCard": "new Empik card"
     }

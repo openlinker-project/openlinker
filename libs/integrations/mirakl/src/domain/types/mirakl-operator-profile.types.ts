@@ -39,6 +39,12 @@ export interface MiraklOperatorProfile {
    */
   readonly invoiceDocumentTypeCode: string;
   /**
+   * ISO 4217 currency the operator's shops sell in. A Mirakl shop has one
+   * currency, set by the operator, so this is a fact about the marketplace
+   * and not a per-offer value.
+   */
+  readonly currency: string;
+  /**
    * The category tree a connection reads, per environment (ADR-037). Staging
    * runs its own catalogue, so it is a tree of its own.
    */
@@ -79,4 +85,11 @@ export interface MiraklCardAttributeCodes {
   readonly bundle: string;
   /** Integer: units of one product in the pack (a multipack). */
   readonly packQuantity: string;
+  /**
+   * Attributes the operator requires although PM11 reports them optional,
+   * keyed by the hierarchy code PM11 declares them at. Such an attribute is
+   * required in every category under that hierarchy. Empik validates some
+   * attributes outside PM11 and refuses a card without them (MCM-04000).
+   */
+  readonly requiredByHierarchy?: Readonly<Record<string, readonly string[]>>;
 }

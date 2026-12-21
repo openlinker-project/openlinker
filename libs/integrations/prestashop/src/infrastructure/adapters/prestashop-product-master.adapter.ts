@@ -987,8 +987,11 @@ export class PrestashopProductMasterAdapter
     // Resolve the option-value id → semantic-name map so variants carry
     // `{ Color: 'Red' }` instead of positional ids (#1050). A transient options
     // fetch must never break variant sync — on failure we fall back to the
-    // positional shape via a null resolver.
-    const resolveOptionValue = await this.buildOptionValueResolver();
+    // positional shape via a null resolver. The ids these combinations name let
+    // the resolver read the dictionary again when a value is new (#4622).
+    const resolveOptionValue = await this.buildOptionValueResolver(
+      combinations.flatMap((combination) => this.productMapper.extractOptionValueIds(combination))
+    );
 
     // PrestaShop stores a combination's `price` as a price IMPACT (a delta on the
     // product base), not an absolute price — most sellers leave it 0/unset, which
@@ -1094,8 +1097,13 @@ export class PrestashopProductMasterAdapter
    * `undefined` (mapper falls back to the positional shape) when no resolver is
    * wired or the option dictionary can't be fetched — a transient options
    * failure must not break variant sync.
+   *
+   * @param requiredValueIds - Value ids the combinations reference. An id the
+   *   cached dictionary lacks makes the resolver read it again (#4622).
    */
-  private async buildOptionValueResolver(): Promise<OptionValueResolver | undefined> {
+  private async buildOptionValueResolver(
+    requiredValueIds: string[]
+  ): Promise<OptionValueResolver | undefined> {
     if (!this.attributeResolver) {
       return undefined;
     }
@@ -1104,7 +1112,8 @@ export class PrestashopProductMasterAdapter
         this.connection.id,
         this.httpClient,
         (field, langId) => this.productMapper.localizeField(field, langId),
-        this.resolveLangId()
+        this.resolveLangId(),
+        requiredValueIds
       );
       return (optionValueId: string) => optionMap.get(optionValueId) ?? null;
     } catch (error) {

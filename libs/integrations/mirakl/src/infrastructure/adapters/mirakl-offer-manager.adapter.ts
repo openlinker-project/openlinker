@@ -39,6 +39,9 @@ import {
   type CategoryBrowser,
   type CategoryParameter,
   type CategoryParametersReader,
+  type CategoryParameterDictionaryEntry,
+  type CategoryParameterValueSearcher,
+  type CategoryParameterValueSearchInput,
   type CreateOfferCommand,
   type CreateOfferResult,
   type DescriptionFormat,
@@ -47,6 +50,7 @@ import {
   type OfferCategory,
   type OfferCreator,
   type TaxonomyIdentityProvider,
+  type OfferCurrencyDeclarer,
   type TaxonomyOwner,
   type OfferFeedInput,
   type OfferFeedItem,
@@ -102,6 +106,8 @@ export interface MiraklOfferManagerSettings {
   readonly cardAttributes: MiraklCardAttributeCodes;
   /** Lets the card pass drop the offer mapping of a card that failed. */
   readonly identifierMapping?: Pick<IdentifierMappingPort, 'deleteMapping'>;
+  /** The operator's shop currency (ISO 4217); absent means "cannot say". */
+  readonly currency?: string;
 }
 
 export class MiraklOfferManagerAdapter
@@ -115,9 +121,11 @@ export class MiraklOfferManagerAdapter
     OfferCreator,
     CategoryBrowser,
     CategoryParametersReader,
+    CategoryParameterValueSearcher,
     EanCategoryMatcher,
     CategoryBarcodeMatcher,
-    TaxonomyIdentityProvider
+    TaxonomyIdentityProvider,
+    OfferCurrencyDeclarer
 {
   private readonly connectionId: string;
   private readonly httpClient: IMiraklHttpClient;
@@ -154,12 +162,27 @@ export class MiraklOfferManagerAdapter
     return this.settings.taxonomyOwner;
   }
 
+  /**
+   * The currency this connection sells in (`OfferCurrencyDeclarer`). Without
+   * it the price-change guard reads the destination currency as unknown and
+   * holds every price change, so no PRI01 is ever sent.
+   */
+  getDestinationCurrency(): string | null {
+    return this.settings.currency ?? null;
+  }
+
   fetchCategories(parentId?: string): Promise<OfferCategory[]> {
     return this.catalog.fetchCategories(parentId);
   }
 
   fetchCategoryParameters(input: { categoryId: string }): Promise<CategoryParameter[]> {
     return this.catalog.fetchCategoryParameters(input);
+  }
+
+  searchParameterValues(
+    input: CategoryParameterValueSearchInput
+  ): Promise<CategoryParameterDictionaryEntry[]> {
+    return this.catalog.searchParameterValues(input);
   }
 
   resolveCategoriesForBatchByEan(

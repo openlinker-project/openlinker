@@ -14,13 +14,21 @@
  * before the submit fails. It is suppressed by the host (`bulk-policy.ts`)
  * when `no-ean` already fired, so a row never carries both.
  *
- * A card is created when the card lookup ran for this row's barcode and found
- * nothing (`catalogueConsulted`, never on its absence: an EAN typed in the row
- * editor was not looked up). Then:
+ * A card is created when Empik has no card for the row's barcode. The wizard
+ * knows that only when the card lookup ran for this barcode and found nothing
+ * (`catalogueConsulted`). When the lookup did not run for it (an EAN typed in
+ * the row editor after Resolve), the card is unknown and the offer create
+ * looks it up itself, so the row must already carry what a new card needs:
+ * the card checks below apply, but `empik:new-card` is not claimed.
+ *
+ * The card checks are:
  *
  * - `empik:new-card` (advisory): OpenLinker sends a new product card to Empik
  *   and lists the offer once Empik accepts it, which can take a while.
  * - `empik:card-no-image`: a card needs a main image.
+ * - `empik:card-image-not-public`: Empik downloads card images itself, so an
+ *   image on the operator's own machine or network (a local shop at
+ *   `http://localhost:8080`) is refused about half an hour after submit.
  * - `empik:card-no-description`: a card needs a description; nothing fills it
  *   when the master product has none and AI does not write one.
  * - `empik:card-missing-parameters`: the category's required card attributes
@@ -28,13 +36,18 @@
  *   values the operator or an attribute rule supplied; the attributes
  *   OpenLinker fills itself (title, description, images, VAT, ...) are not in
  *   that schema, so they are never asked for.
+ * - `empik:card-value-not-in-list`: a value typed for an attribute whose list
+ *   is too long to send (producer, brand) is not on that list (#4616). The
+ *   host searches the list for each such value; only a settled "not there"
+ *   counts.
  *
  * The backend checks the same card before it is sent and refuses it naming
  * the attribute, so these chips only bring that answer forward.
  *
  * @module features/listings/components/empik
  */
-import { getMessages } from '../../../../shared/i18n';
+import { getMessages, interpolate } from '../../../../shared/i18n';
+import { isPublicImageUrl } from '../../lib/image-url';
 import type {
   OfferBlockerCopy,
   OfferRowValidationInput,
@@ -43,12 +56,20 @@ import type {
 
 export const EMPIK_NEW_CARD_NOTICE = 'empik:new-card';
 export const EMPIK_CARD_NO_IMAGE_BLOCKER = 'empik:card-no-image';
+export const EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER = 'empik:card-image-not-public';
 export const EMPIK_CARD_MISSING_PARAMETERS_BLOCKER = 'empik:card-missing-parameters';
 export const EMPIK_CARD_NO_DESCRIPTION_BLOCKER = 'empik:card-no-description';
 export const EMPIK_MISSING_EAN_BLOCKER = 'empik:missing-ean';
+export const EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER = 'empik:card-value-not-in-list';
 
 function copyOf(
-  key: 'newCard' | 'cardNoImage' | 'cardNoDescription' | 'cardMissingParameters' | 'missingEan',
+  key:
+    | 'newCard'
+    | 'cardNoImage'
+    | 'cardImageNotPublic'
+    | 'cardNoDescription'
+    | 'cardMissingParameters'
+    | 'missingEan',
 ): OfferBlockerCopy {
   const copy = getMessages('listings').bulkBlockers.empik[key];
   return { title: copy.title, detail: copy.detail };
@@ -61,6 +82,11 @@ function willCreateCard(input: OfferRowValidationInput): boolean {
     !input.willLinkProductCard &&
     input.barcodeMatchedCatalogue !== true
   );
+}
+
+/** No lookup ran for this barcode, so the create may still need a new card. */
+function mayCreateCard(input: OfferRowValidationInput): boolean {
+  return input.catalogueConsulted !== true && !input.willLinkProductCard;
 }
 
 export const empikOfferValidation: OfferValidationContribution = {
@@ -93,12 +119,40 @@ export const empikOfferValidation: OfferValidationContribution = {
       describe: (): OfferBlockerCopy => copyOf('cardNoImage'),
     },
     {
+      id: EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER,
+      tone: 'error',
+      field: 'images',
+      get label(): string {
+        return getMessages('listings').empikOfferValidation.blockers.cardImageNotPublic;
+      },
+      describe: (): OfferBlockerCopy => copyOf('cardImageNotPublic'),
+    },
+    {
       id: EMPIK_CARD_NO_DESCRIPTION_BLOCKER,
       tone: 'error',
       get label(): string {
         return getMessages('listings').empikOfferValidation.blockers.cardNoDescription;
       },
       describe: (): OfferBlockerCopy => copyOf('cardNoDescription'),
+    },
+    {
+      id: EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER,
+      tone: 'error',
+      field: 'parameters',
+      get label(): string {
+        return getMessages('listings').empikOfferValidation.blockers.cardValueNotInList;
+      },
+      describe: (context): OfferBlockerCopy => {
+        const copy = getMessages('listings').bulkBlockers.empik.cardValueNotInList;
+        const names = context.unlistedParameterNames ?? [];
+        return {
+          title: copy.title,
+          detail:
+            names.length > 0
+              ? interpolate(copy.detail, { names: names.join(', ') })
+              : copy.detailUnnamed,
+        };
+      },
     },
     {
       id: EMPIK_CARD_MISSING_PARAMETERS_BLOCKER,
@@ -118,12 +172,15 @@ export const empikOfferValidation: OfferValidationContribution = {
       // this when its own `no-ean` chip already covers the same row.
       return input.bundle ? [] : [EMPIK_MISSING_EAN_BLOCKER];
     }
-    if (!willCreateCard(input)) {
+    const knownNewCard = willCreateCard(input);
+    if (!knownNewCard && !mayCreateCard(input)) {
       return [];
     }
-    const ids = [EMPIK_NEW_CARD_NOTICE];
+    const ids: string[] = knownNewCard ? [EMPIK_NEW_CARD_NOTICE] : [];
     if (input.imageCount === 0) {
       ids.push(EMPIK_CARD_NO_IMAGE_BLOCKER);
+    } else if (input.imageUrls?.some((url) => !isPublicImageUrl(url))) {
+      ids.push(EMPIK_CARD_IMAGE_NOT_PUBLIC_BLOCKER);
     }
     // Only a computed `false` blocks: an absent answer is not "no description".
     if (input.hasDescription === false) {
@@ -131,6 +188,9 @@ export const empikOfferValidation: OfferValidationContribution = {
     }
     if (input.needsProductParameters) {
       ids.push(EMPIK_CARD_MISSING_PARAMETERS_BLOCKER);
+    }
+    if (input.unlistedParameterNames?.length) {
+      ids.push(EMPIK_CARD_VALUE_NOT_IN_LIST_BLOCKER);
     }
     return ids;
   },

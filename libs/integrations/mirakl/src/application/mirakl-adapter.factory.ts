@@ -130,6 +130,7 @@ export class MiraklAdapterFactory implements IMiraklAdapterFactory {
         offerDefaults: offerDefaults.kind === 'valid' ? offerDefaults : {},
         cardAttributes: this.profile.cardAttributes,
         identifierMapping: master.identifierMapping,
+        currency: this.profile.currency,
       }),
       productMaster: new MiraklProductMasterAdapter(
         connection.id,

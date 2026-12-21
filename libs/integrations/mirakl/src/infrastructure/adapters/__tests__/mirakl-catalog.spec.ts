@@ -9,7 +9,16 @@
 import { MiraklApiException } from '../../../domain/exceptions/mirakl-api.exception';
 import type { IMiraklHttpClient } from '../../http/mirakl-http-client.interface';
 import type { MiraklRequestOptions } from '../../http/mirakl-http-client.types';
-import { MAX_DICTIONARY_VALUES, MiraklCatalog } from '../mirakl-catalog';
+import { empikOperatorProfile } from '../../../operators/empik.profile';
+import {
+  MAX_DICTIONARY_VALUES,
+  MiraklCatalog,
+  clearMiraklValueListCaches,
+} from '../mirakl-catalog';
+
+beforeEach(() => {
+  clearMiraklValueListCaches();
+});
 
 function catalog(get: jest.Mock): MiraklCatalog {
   return new MiraklCatalog('conn-1', { get } as unknown as IMiraklHttpClient);
@@ -93,7 +102,7 @@ describe('MiraklCatalog.fetchCategoryParameters', () => {
     expect(get.mock.calls.filter(([path]) => path === '/api/values_lists')).toHaveLength(1);
   });
 
-  it('should offer an attribute whose list is too long to send as free text', async () => {
+  it('should offer an attribute whose list is too long to send as a value search', async () => {
     const huge = Array.from({ length: MAX_DICTIONARY_VALUES + 1 }, (_, i) => ({
       code: `P${i}`,
       label: `Publisher ${i}`,
@@ -122,7 +131,7 @@ describe('MiraklCatalog.fetchCategoryParameters', () => {
     const parameters = await catalog(get).fetchCategoryParameters({ categoryId: '8-853-1' });
 
     const publisher = parameters.find((parameter) => parameter.id === '800');
-    expect(publisher).toMatchObject({ type: 'string' });
+    expect(publisher).toMatchObject({ type: 'string', valueSearch: true });
     expect(publisher).not.toHaveProperty('dictionary');
     expect(parameters.find((parameter) => parameter.id === 'VAT_VALUE')).toMatchObject({
       type: 'dictionary',
@@ -292,6 +301,52 @@ describe('MiraklCatalog.fetchCategoryParameters duplicates', () => {
   });
 });
 
+describe('MiraklCatalog.fetchCategoryParameters operator requirements', () => {
+  const codes = {
+    ...empikOperatorProfile.cardAttributes,
+    requiredByHierarchy: { '21-20-1': ['2138', 'ADSC'] },
+  };
+  // PM11 on Empik staging for "Aparaty kompaktowe" (21-20-1-3): both
+  // attributes OPTIONAL at every level, yet Empik refuses a card without them.
+  const attributes = [
+    { code: '2138', label: 'Optyka', type: 'TEXT', hierarchy_code: '21-20-1', required: false, requirement_level: 'OPTIONAL' },
+    { code: 'ADSC', label: 'Złącza połączeniowe', type: 'TEXT', hierarchy_code: '21-20-1', required: false },
+    { code: 'ADSC', label: 'Złącza połączeniowe', type: 'TEXT', hierarchy_code: '21-20-1-3', required: false },
+    { code: '2140', label: 'Parametry fizyczne', type: 'TEXT', hierarchy_code: '21-20-1', required: false },
+  ];
+
+  it('should mark as required the attributes the profile requires at the level PM11 declares them', async () => {
+    const get = jest.fn().mockResolvedValue({ status: 200, data: { attributes } });
+
+    const parameters = await new MiraklCatalog(
+      'conn-1',
+      { get } as unknown as IMiraklHttpClient,
+      codes
+    ).fetchCategoryParameters({ categoryId: '21-20-1-3' });
+
+    expect(parameters.map((parameter) => [parameter.id, parameter.required])).toEqual([
+      ['2138', true],
+      ['ADSC', true],
+      ['2140', false],
+    ]);
+  });
+
+  it('should keep PM11\'s answer for an attribute declared at another level', async () => {
+    const get = jest.fn().mockResolvedValue({
+      status: 200,
+      data: { attributes: [{ ...attributes[0], hierarchy_code: '16-32' }] },
+    });
+
+    const parameters = await new MiraklCatalog(
+      'conn-1',
+      { get } as unknown as IMiraklHttpClient,
+      codes
+    ).fetchCategoryParameters({ categoryId: '16-32-3-29' });
+
+    expect(parameters).toEqual([expect.objectContaining({ id: '2138', required: false })]);
+  });
+});
+
 describe('MiraklCatalog.matchCategoryByBarcode', () => {
   function cardsFor(products: readonly Record<string, string>[]): jest.Mock {
     return jest.fn(() => Promise.resolve({ status: 200, data: { products } }));
@@ -399,5 +454,104 @@ describe('MiraklCatalog.resolveCategoriesForBatchByEan', () => {
       expect(references.length).toBeLessThanOrEqual(100);
     }
     expect(cards.size).toBe(150);
+  });
+});
+
+describe('MiraklCatalog.searchParameterValues', () => {
+  const producers = [
+    ...Array.from({ length: MAX_DICTIONARY_VALUES }, (_, i) => ({
+      code: `P${i}`,
+      label: `Producent ${i}`,
+    })),
+    { code: 'AAADSZ', label: 'Bosch' },
+    { code: 'LODZ', label: 'Fabryka Łódź' },
+  ];
+
+  function searchHttp(): jest.Mock {
+    return jest.fn((path: string, options?: MiraklRequestOptions) => {
+      if (path === '/api/products/attributes') {
+        return Promise.resolve({
+          status: 200,
+          data: {
+            attributes: [
+              { code: '600', label: 'Producent', type: 'LIST', values_list: '2011' },
+              { code: 'T', label: 'Opis', type: 'TEXT' },
+            ],
+          },
+        });
+      }
+      const code = options?.queryParams?.code;
+      return Promise.resolve({
+        status: 200,
+        data: { values_lists: [{ code, values: code === '2011' ? producers : [] }] },
+      });
+    });
+  }
+
+  it('should return the entries whose label contains the query, ignoring case and diacritics', async () => {
+    const get = searchHttp();
+
+    const found = await catalog(get).searchParameterValues({
+      categoryId: '21-20',
+      parameterId: '600',
+      query: 'lodz',
+      limit: 10,
+    });
+
+    expect(found).toEqual([{ id: 'LODZ', value: 'Fabryka Łódź' }]);
+  });
+
+  it('should read the list once and answer later searches from the cache', async () => {
+    const get = searchHttp();
+
+    await catalog(get).fetchCategoryParameters({ categoryId: '21-20' });
+    const found = await catalog(get).searchParameterValues({
+      categoryId: '21-20',
+      parameterId: '600',
+      query: 'bosch',
+      limit: 10,
+    });
+    await catalog(get).searchParameterValues({
+      categoryId: '21-20',
+      parameterId: '600',
+      query: 'bos',
+      limit: 10,
+    });
+
+    expect(found).toEqual([{ id: 'AAADSZ', value: 'Bosch' }]);
+    expect(get.mock.calls.filter(([path]) => path === '/api/values_lists')).toHaveLength(1);
+  });
+
+  it('should answer nothing for an attribute without a value list', async () => {
+    const found = await catalog(searchHttp()).searchParameterValues({
+      categoryId: '21-20',
+      parameterId: 'T',
+      query: 'x',
+      limit: 10,
+    });
+
+    expect(found).toEqual([]);
+  });
+
+  it('should throw when the list cannot be read, never answer "no match"', async () => {
+    const get = jest.fn((path: string) =>
+      path === '/api/products/attributes'
+        ? Promise.resolve({
+            status: 200,
+            data: {
+              attributes: [{ code: '600', label: 'Producent', type: 'LIST', values_list: '2011' }],
+            },
+          })
+        : Promise.reject(new MiraklApiException('down', 503))
+    );
+
+    await expect(
+      catalog(get).searchParameterValues({
+        categoryId: '21-20',
+        parameterId: '600',
+        query: 'bosch',
+        limit: 10,
+      })
+    ).rejects.toBeInstanceOf(MiraklApiException);
   });
 });

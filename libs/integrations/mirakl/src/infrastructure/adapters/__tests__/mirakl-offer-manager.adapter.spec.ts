@@ -4,6 +4,7 @@
  * @module libs/integrations/mirakl/src/infrastructure/adapters
  */
 import {
+  isOfferCurrencyDeclarer,
   isOfferFieldUpdater,
   isOfferLister,
   isOfferQuantityBatchUpdater,
@@ -57,6 +58,7 @@ function setup(
     } as unknown as MiraklOfferWriteRepositoryPort,
     taxonomyOwner: 'empik',
     cardAttributes: empikOperatorProfile.cardAttributes,
+    currency: empikOperatorProfile.currency,
   });
   return { adapter, get, recordPending };
 }
@@ -70,6 +72,13 @@ describe('MiraklOfferManagerAdapter', () => {
     expect(isOfferLister(adapter)).toBe(true);
     expect(isOfferStatusReader(adapter)).toBe(true);
     expect(isOfferFieldUpdater(adapter)).toBe(true);
+    expect(isOfferCurrencyDeclarer(adapter)).toBe(true);
+  });
+
+  it('should declare the operator currency so price changes are not held as currency-unknown', () => {
+    const { adapter } = setup();
+
+    expect(adapter.getDestinationCurrency()).toBe('PLN');
   });
 
   it('should record a batch of quantities and report every offer as accepted', async () => {

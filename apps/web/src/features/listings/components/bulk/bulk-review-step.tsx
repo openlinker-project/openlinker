@@ -91,6 +91,8 @@ interface BulkReviewStepProps {
    * missing (#4456), so the Review popover can name them. Absent = not named.
    */
   missingParameterNames?: ReadonlyMap<string, readonly string[]>;
+  /** Per variant, searched-list parameters whose value is not on the list (#4616). */
+  unlistedParameterNames?: ReadonlyMap<string, readonly string[]>;
   connection: Connection | null;
   config: BulkWizardConfig;
   paramsResolving: boolean;
@@ -216,9 +218,11 @@ function blockerCopyContext(
   chips: Record<string, ChipDescriptor>,
   bundle?: BundleOfferPreviewOk,
   missingParameterNames?: readonly string[],
+  unlistedParameterNames?: readonly string[],
 ): BlockerCopyContext {
   return {
     ...(missingParameterNames ? { missingParameterNames } : {}),
+    ...(unlistedParameterNames ? { unlistedParameterNames } : {}),
     ...(bundle
       ? {
           bundle: {
@@ -242,6 +246,7 @@ function blockerCopyContext(
 export function BulkReviewStep({
   rows,
   missingParameterNames,
+  unlistedParameterNames,
   connection,
   config,
   paramsResolving,
@@ -734,6 +739,7 @@ export function BulkReviewStep({
             destinationName={destinationName}
             projectionSummaries={projectionSummaries}
             missingParameterNames={missingParameterNames}
+            unlistedParameterNames={unlistedParameterNames}
             open={expanded.has(row.productId)}
             onToggleExpand={() => {
               toggleExpand(row.productId);
@@ -891,6 +897,7 @@ interface ProductRowProps {
   destinationName: string;
   projectionSummaries: ReadonlyMap<string, ProjectionSummary>;
   missingParameterNames?: ReadonlyMap<string, readonly string[]>;
+  unlistedParameterNames?: ReadonlyMap<string, readonly string[]>;
   open: boolean;
   onToggleExpand: () => void;
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
@@ -916,6 +923,7 @@ function ProductRow({
   destinationName,
   projectionSummaries,
   missingParameterNames,
+  unlistedParameterNames,
   open,
   onToggleExpand,
   onSetVariantIncluded,
@@ -1172,6 +1180,7 @@ function ProductRow({
                 chips,
                 bundle,
                 missingParameterNames?.get(row.variants[0].variantId),
+                unlistedParameterNames?.get(row.variants[0].variantId),
               )}
               customFix={bundle ? bundleFix : undefined}
               onFix={(focusField) => {
@@ -1258,6 +1267,7 @@ function ProductRow({
               destinationName={destinationName}
               projection={projectionSummaries.get(variant.variantId) ?? null}
               missingParameterNames={missingParameterNames?.get(variant.variantId)}
+              unlistedParameterNames={unlistedParameterNames?.get(variant.variantId)}
               hold={holdOf(unsettled, variant.variantId)}
               onSetVariantIncluded={onSetVariantIncluded}
               onEdit={(focusField) => {
@@ -1369,6 +1379,7 @@ interface VariantRowProps {
   destinationName: string;
   projection: ProjectionSummary | null;
   missingParameterNames?: readonly string[];
+  unlistedParameterNames?: readonly string[];
   hold?: 'pending';
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
   onEdit: (focusField?: OfferBlockerField) => void;
@@ -1385,6 +1396,7 @@ function VariantRow({
   destinationName,
   projection,
   missingParameterNames,
+  unlistedParameterNames,
   hold,
   onSetVariantIncluded,
   onEdit,
@@ -1461,6 +1473,7 @@ function VariantRow({
             chips,
             undefined,
             missingParameterNames,
+            unlistedParameterNames,
           )}
         />
       </div>

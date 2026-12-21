@@ -8,6 +8,7 @@
  * Field renderer dispatches on `(type, restrictions)`:
  *   - dictionary < 50 entries, single, no customValues → native <Select>
  *   - dictionary ≥ 50 entries OR customValuesEnabled OR multipleChoices → <Combobox>
+ *   - valueSearch (list too long to send, #4616)          → <ParameterValueSearchInput>
  *   - string                                              → <Input>
  *   - integer / float, range=false                        → <Input type="number">
  *   - integer / float, range=true                         → from/to inline pair
@@ -53,6 +54,7 @@ import {
 import { dictionaryEntryFormValue } from './category-parameters-to-offer-parameters';
 import { isEanParameterName } from './auto-prefill-parameters';
 import { hasParameterValue } from '../lib/missing-product-parameters';
+import { ParameterValueSearchInput } from './parameter-value-search-input';
 
 const NATIVE_SELECT_THRESHOLD = 50;
 
@@ -94,6 +96,17 @@ interface CategoryParametersStepProps {
    * Absent = no marks.
    */
   markMissing?: { exemptIds: ReadonlySet<string>; reason: string };
+  /**
+   * Where a `valueSearch` parameter searches its list (#4616). Absent = such a
+   * parameter renders as plain text, as before.
+   */
+  valueSearchScope?: ValueSearchScope;
+}
+
+/** The connection and category a value search runs against (#4616). */
+export interface ValueSearchScope {
+  connectionId: string;
+  categoryId: string;
 }
 
 export function CategoryParametersStep({
@@ -102,6 +115,7 @@ export function CategoryParametersStep({
   prefilledIds,
   extraHints,
   markMissing,
+  valueSearchScope,
 }: CategoryParametersStepProps): ReactElement {
   const { control, setValue, getValues, formState } = useFormContext();
   const copy = useMessages('listings').categoryParametersStep;
@@ -209,6 +223,7 @@ export function CategoryParametersStep({
               prefilled={liveprefilledIds.has(param.id)}
               extraHint={liveExtraHints[param.id]}
               missingReason={missingIds.has(param.id) ? markMissing?.reason : undefined}
+              valueSearchScope={valueSearchScope}
             />
           ))}
         </fieldset>
@@ -230,6 +245,7 @@ export function CategoryParametersStep({
                 allParameters={parameters}
                 prefilled={liveprefilledIds.has(param.id)}
                 extraHint={liveExtraHints[param.id]}
+                valueSearchScope={valueSearchScope}
               />
             ))}
           </fieldset>
@@ -250,6 +266,7 @@ interface ParameterFieldProps {
   extraHint?: string;
   /** Set when this required field is still empty: why it stops the offer (#4456). */
   missingReason?: string;
+  valueSearchScope?: ValueSearchScope;
 }
 
 function ParameterField({
@@ -260,6 +277,7 @@ function ParameterField({
   prefilled,
   extraHint,
   missingReason,
+  valueSearchScope,
 }: ParameterFieldProps): ReactElement {
   const { control, formState } = useFormContext();
   const copy = useMessages('listings').categoryParametersStep;
@@ -298,7 +316,19 @@ function ParameterField({
         control={control}
         name={fieldName}
         render={({ field }): ReactElement =>
-          renderControl(parameter, parentValues, allParameters, field, copy, Boolean(error))
+          parameter.valueSearch && valueSearchScope ? (
+            <ParameterValueSearchInput
+              connectionId={valueSearchScope.connectionId}
+              categoryId={valueSearchScope.categoryId}
+              parameter={parameter}
+              value={typeof field.value === 'string' ? field.value : ''}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              invalid={Boolean(error)}
+            />
+          ) : (
+            renderControl(parameter, parentValues, allParameters, field, copy, Boolean(error))
+          )
         }
       />
     </FormField>
