@@ -388,6 +388,14 @@ export interface ReturnRepositoryPort {
   claimDeclineAccepted(id: string, at: Date): Promise<boolean>;
 
   /**
+   * Units already advised per resolved order line across every return of the
+   * order that was not declined, excluding lines written off as never
+   * returned (#4624). Keyed by `resolvedOrderLineId`; unresolved lines are not
+   * counted.
+   */
+  sumAdvisedByOrderLine(internalOrderId: string): Promise<Map<string, number>>;
+
+  /**
    * One page of the operator's returns list (#2334) — the general read behind
    * `GET /returns`.
    *

@@ -650,6 +650,26 @@ export class ReturnsService implements IReturnsService {
       }
     }
 
+    // #4624: resolve each line to the order line it returns (the #3171 rule),
+    // so the correction proposal can match it by id, and refuse a return of
+    // more units than were sold unless the operator says it is deliberate.
+    const resolvable = input.resolvableOrderLines ?? [];
+    const resolutions = input.lines.map((line) =>
+      resolvable.length === 0
+        ? null
+        : resolveReturnLineOrderLine({ sku: line.sku, offerId: null, unitPrice: null }, resolvable)
+    );
+    const orderLineOf = (index: number): (ResolvableOrderLine & { name?: string }) | null => {
+      const resolution = resolutions[index];
+      if (resolution === null || resolution === undefined || resolution.status !== 'resolved') {
+        return null;
+      }
+      return resolvable.find((candidate) => candidate.id === resolution.orderLineId) ?? null;
+    };
+    if (resolvable.length > 0 && input.acknowledgeOverReturn !== true) {
+      await this.refuseOverReturn(input, orderLineOf);
+    }
+
     const record = await this.repository.create({
       sourceConnectionId: input.sourceConnectionId,
       // NEVER synthesised. An operator-authored return has no source and must not
@@ -672,12 +692,24 @@ export class ReturnsService implements IReturnsService {
         resolvedOrderLineId: null,
         offerId: null,
         sku: line.sku,
-        name: line.name,
+        name: line.name ?? orderLineOf(index)?.name ?? null,
         reason: line.reason,
         quantityAdvised: line.quantityAdvised,
         note: line.note,
       })),
     });
+
+    // Through the SAME fill-in-when-NULL claim automatic resolution uses, so
+    // the catalogue identity lands with it (#3450).
+    for (const line of record.lines) {
+      const orderLine = orderLineOf(line.lineIndex);
+      if (orderLine !== null) {
+        await this.repository.claimOrderLineResolution(line.id, orderLine.id, {
+          productId: isUnmatchedProductId(orderLine.productId) ? undefined : orderLine.productId,
+          variantId: orderLine.variantId,
+        });
+      }
+    }
 
     this.logger.log(
       `Recorded operator-authored return ${record.id} for order ${input.internalOrderId} ` +
@@ -686,6 +718,39 @@ export class ReturnsService implements IReturnsService {
     );
 
     return record;
+  }
+
+  /**
+   * Refuse a recorded return that would bring the units returned for one order
+   * line above the units sold, counting every return of the order that was not
+   * declined (#4624). Only resolved lines can be counted; an unresolved one is
+   * not checked rather than guessed.
+   */
+  private async refuseOverReturn(
+    input: RecordReturnInput,
+    orderLineOf: (index: number) => (ResolvableOrderLine & { name?: string }) | null
+  ): Promise<void> {
+    const adding = new Map<string, number>();
+    input.lines.forEach((line, index) => {
+      const orderLine = orderLineOf(index);
+      if (orderLine !== null) {
+        adding.set(orderLine.id, (adding.get(orderLine.id) ?? 0) + line.quantityAdvised);
+      }
+    });
+    if (adding.size === 0) {
+      return;
+    }
+    const alreadyAdvised = await this.repository.sumAdvisedByOrderLine(input.internalOrderId);
+    for (const [orderLineId, quantity] of adding) {
+      const orderLine = (input.resolvableOrderLines ?? []).find((line) => line.id === orderLineId);
+      const sold = orderLine?.quantity ?? 0;
+      if ((alreadyAdvised.get(orderLineId) ?? 0) + quantity > sold) {
+        throw new ReturnRecordRefusedError(
+          'over-returned',
+          orderLine?.name ?? orderLine?.sku ?? orderLineId
+        );
+      }
+    }
   }
 
   /**

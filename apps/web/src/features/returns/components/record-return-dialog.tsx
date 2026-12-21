@@ -48,7 +48,7 @@
  *
  * @module apps/web/src/features/returns/components
  */
-import { useMemo, type FormEvent, type ReactElement } from 'react';
+import { useMemo, useState, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -118,18 +118,24 @@ export function RecordReturnDialog({
     pickedConnection !== null &&
     pickedOrder.sourceConnectionId !== pickedConnection.id;
 
+  // #4624: the server refused a return of more units than were sold; the
+  // operator may still record it, deliberately, with one more click.
+  const [overReturned, setOverReturned] = useState(false);
+
   function resetAndClose(): void {
     form.reset(RECORD_RETURN_DIALOG_DEFAULT_VALUES);
+    setOverReturned(false);
     onOpenChange(false);
   }
 
-  const onSubmit = form.handleSubmit((values) => {
+  const submitWith = (acknowledgeOverReturn: boolean) => form.handleSubmit((values) => {
     if (mutation.isPending) return;
 
     mutation.mutate(
       {
         internalOrderId: values.internalOrderId,
         sourceConnectionId: values.sourceConnectionId,
+        ...(acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
         lines: [
           {
             sku: values.sku,
@@ -158,6 +164,10 @@ export function RecordReturnDialog({
             form.setError('itemName', { message: COPY.lineRemovedByEdit });
             return;
           }
+          if (reason === 'over-returned') {
+            setOverReturned(true);
+            return;
+          }
           // `no-lines` / `invalid-quantity` should already be unreachable past
           // this form's own Zod validation, and anything else (404, 5xx,
           // network) falls through to `mutation.error` below.
@@ -165,6 +175,8 @@ export function RecordReturnDialog({
       },
     );
   });
+
+  const onSubmit = submitWith(false);
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>): void {
     void onSubmit(event);
@@ -296,6 +308,20 @@ export function RecordReturnDialog({
 
           {mutation.isError && readRecordRefusalReason(mutation.error) === null ? (
             <Alert tone="error">{COPY.genericError}</Alert>
+          ) : null}
+
+          {overReturned ? (
+            <Alert tone="warning" title={COPY.overReturnedTitle}>
+              <p>{COPY.overReturnedBody}</p>
+              <Button
+                type="button"
+                tone="secondary"
+                disabled={mutation.isPending}
+                onClick={() => void submitWith(true)()}
+              >
+                {COPY.overReturnedConfirm}
+              </Button>
+            </Alert>
           ) : null}
 
           <DialogFooter>

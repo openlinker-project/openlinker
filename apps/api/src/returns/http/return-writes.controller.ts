@@ -179,7 +179,8 @@ export class ReturnWritesController {
   @ApiResponse({
     status: 409,
     description:
-      'A line names an item an OpenLinker order edit removed (`reason: line-removed-by-edit`).',
+      'A line names an item an OpenLinker order edit removed (`reason: line-removed-by-edit`), or ' +
+      'returns more units of an order line than were sold (`reason: over-returned`).',
   })
   async record(
     @Body() dto: RecordReturnDto,
@@ -190,6 +191,8 @@ export class ReturnWritesController {
       internalOrderId: dto.internalOrderId,
       orderLines:
         order === null || order === undefined ? undefined : toRecordReturnOrderLines(order),
+      resolvableOrderLines: order === null || order === undefined ? undefined : order.orderItems,
+      acknowledgeOverReturn: dto.acknowledgeOverReturn,
       sourceConnectionId: dto.sourceConnectionId,
       lines: dto.lines.map((line) => ({
         sku: line.sku ?? null,

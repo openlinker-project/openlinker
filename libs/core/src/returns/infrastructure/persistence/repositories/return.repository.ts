@@ -1287,6 +1287,22 @@ export class ReturnRepository implements ReturnRepositoryPort {
     return this.buildSweepQuery(filter).getCount();
   }
 
+  async sumAdvisedByOrderLine(internalOrderId: string): Promise<Map<string, number>> {
+    const rows = (await this.returns.manager.query(
+      `SELECT rl."resolvedOrderLineId" AS "orderLineId", SUM(rl."quantityAdvised")::int AS "advised"
+         FROM "return_lines" rl
+         JOIN "returns" r ON r."id" = rl."returnId"
+        WHERE r."internalOrderId" = $1
+          AND r."declinedAt" IS NULL
+          AND r."declineAcceptedAt" IS NULL
+          AND rl."resolvedOrderLineId" IS NOT NULL
+          AND rl."custodyState" <> 'not_returned'
+        GROUP BY rl."resolvedOrderLineId"`,
+      [internalOrderId]
+    )) as Array<{ orderLineId: string; advised: number }>;
+    return new Map(rows.map((row) => [row.orderLineId, Number(row.advised)]));
+  }
+
   async claimDeclineAccepted(id: string, at: Date): Promise<boolean> {
     const result = await this.returns.update(
       { id, declineAcceptedAt: IsNull() },

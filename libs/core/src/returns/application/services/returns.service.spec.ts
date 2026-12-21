@@ -42,6 +42,7 @@ describe('ReturnsService', () => {
     countReturnsByBucket: jest.Mock;
     claimAttribution: jest.Mock;
     claimOrderLineResolution: jest.Mock;
+    sumAdvisedByOrderLine: jest.Mock;
     findLine: jest.Mock;
     backfillResolvedCatalogIdentity: jest.Mock;
   };
@@ -75,6 +76,7 @@ describe('ReturnsService', () => {
       countReturnsByBucket: jest.fn().mockResolvedValue({ total: 0, orphan: 0, attributed: 0 }),
       claimAttribution: jest.fn().mockResolvedValue(true),
       claimOrderLineResolution: jest.fn().mockResolvedValue(true),
+      sumAdvisedByOrderLine: jest.fn().mockResolvedValue(new Map()),
       findLine: jest.fn(),
       backfillResolvedCatalogIdentity: jest.fn().mockResolvedValue(true),
     };
@@ -552,7 +554,7 @@ describe('ReturnsService', () => {
       identifierMapping.getExternalIds.mockResolvedValue([
         { externalId: 'ORD-77', connectionId: CONNECTION, platformType: 'x', entityType: 'Order' },
       ]);
-      repository.create.mockResolvedValue({ id: 'ol_return_new' });
+      repository.create.mockResolvedValue({ id: 'ol_return_new', lines: [] });
     });
 
     it.each([
@@ -568,6 +570,57 @@ describe('ReturnsService', () => {
       expect(error).toBeInstanceOf(ReturnRecordRefusedError);
       expect((error as ReturnRecordRefusedError).reason).toBe(reason);
       expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    describe('with the order lines (#4624)', () => {
+      const orderLines = [{ id: 'item-1', quantity: 1, price: 42, sku: 'SKU-1', name: 'Sylveco krem', productId: 'ol_product_1' }];
+
+      it('should resolve the line to its order line and take the order line name when none was typed', async () => {
+        repository.create.mockImplementation(async (input: { lines: Array<{ lineIndex: number }> }) => ({
+          id: 'ol_return_new',
+          lines: input.lines.map((l) => ({ id: `line-${l.lineIndex}`, lineIndex: l.lineIndex })),
+        }));
+
+        await service.recordReturn({
+          ...recordInput,
+          lines: [{ ...line, name: null, quantityAdvised: 1 }],
+          resolvableOrderLines: orderLines,
+        });
+
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ lines: [expect.objectContaining({ name: 'Sylveco krem' })] })
+        );
+        expect(repository.claimOrderLineResolution).toHaveBeenCalledWith('line-0', 'item-1', {
+          productId: 'ol_product_1',
+          variantId: undefined,
+        });
+      });
+
+      it('should refuse a return of more units than were sold', async () => {
+        repository.sumAdvisedByOrderLine.mockResolvedValue(new Map([['item-1', 1]]));
+
+        const error = await service
+          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ReturnRecordRefusedError);
+        expect((error as ReturnRecordRefusedError).reason).toBe('over-returned');
+        expect(repository.create).not.toHaveBeenCalled();
+      });
+
+      it('should record it anyway when the operator acknowledges the over-return', async () => {
+        repository.sumAdvisedByOrderLine.mockResolvedValue(new Map([['item-1', 1]]));
+
+        await service.recordReturn({
+          ...recordInput,
+          lines: [{ ...line, quantityAdvised: 1 }],
+          resolvableOrderLines: orderLines,
+          acknowledgeOverReturn: true,
+        });
+
+        expect(repository.create).toHaveBeenCalled();
+        expect(repository.sumAdvisedByOrderLine).not.toHaveBeenCalled();
+      });
     });
 
     it('should refuse an order OpenLinker has never ingested', async () => {

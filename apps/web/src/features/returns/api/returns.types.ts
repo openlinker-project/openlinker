@@ -763,6 +763,8 @@ export interface RecordReturnInput {
    */
   sourceConnectionId: string;
   lines: RecordReturnLineInput[];
+  /** Record it even when more units of a line would come back than were sold (#4624). */
+  acknowledgeOverReturn?: boolean;
 }
 
 export interface RecordReturnResult {

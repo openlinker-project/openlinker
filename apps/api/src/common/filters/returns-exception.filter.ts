@@ -244,7 +244,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     // state conflict rather than a payload fault.
     if (
       exception instanceof ReturnRecordRefusedError &&
-      exception.reason === 'line-removed-by-edit'
+      (exception.reason === 'line-removed-by-edit' || exception.reason === 'over-returned')
     ) {
       return HttpStatus.CONFLICT;
     }

@@ -182,6 +182,21 @@ describe('RecordReturnDialog', () => {
     expect(screen.queryByText(COPY.genericError)).not.toBeInTheDocument();
   });
 
+  it('should offer to record it anyway after a 409 over-returned, sending the acknowledgement (#4624)', async () => {
+    const record = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('Cannot record', 409, { reason: 'over-returned' }))
+      .mockResolvedValueOnce({ returnId: 'ol_return_1', internalOrderId: 'ol_order_1', origin: 'operator_authored', openedAt: '2026-12-21T10:00:00Z' });
+    renderDialog({ record });
+
+    await fillValidForm();
+    await userEvent.click(screen.getByRole('button', { name: COPY.confirm }));
+    await userEvent.click(await screen.findByRole('button', { name: COPY.overReturnedConfirm }));
+
+    expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ acknowledgeOverReturn: true }));
+    expect(screen.queryByText(COPY.genericError)).not.toBeInTheDocument();
+  });
+
   it('should render an unknown-order 400 as a field error naming the typed id', async () => {
     const record = vi.fn().mockRejectedValue(
       new ApiError('Cannot record', 400, { reason: 'unknown-order' }),

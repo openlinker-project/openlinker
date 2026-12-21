@@ -139,6 +139,15 @@ export class RecordReturnDto {
   @ValidateNested({ each: true })
   @Type(() => RecordReturnLineDto)
   lines!: RecordReturnLineDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Record the return even when it would return more units of an order line than were sold ' +
+      '(otherwise 409 `over-returned`).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeOverReturn?: boolean;
 }
 
 export class RecordReturnResponseDto {

@@ -41,6 +41,13 @@ export const ReturnRecordRefusalReasonValues = [
    * channel are facts and are never refused for this.
    */
   'line-removed-by-edit',
+  /**
+   * The line would bring the units returned for one order line above the
+   * units sold (#4624: three returns of the only unit sold were all accepted).
+   * Counted across every return of the order that was not declined. An
+   * operator who means it re-sends with `acknowledgeOverReturn`.
+   */
+  'over-returned',
 ] as const;
 
 export type ReturnRecordRefusalReason = (typeof ReturnRecordRefusalReasonValues)[number];
@@ -52,6 +59,7 @@ const REASON_DETAIL: Record<ReturnRecordRefusalReason, string> = {
   'order-not-on-connection': 'OpenLinker holds no mapping for that order on the named connection',
   'line-removed-by-edit':
     'the order was edited in OpenLinker and that line was removed (quantity 0), so it cannot be returned',
+  'over-returned': 'more units of that line would be returned than were sold',
 };
 
 export class ReturnRecordRefusedError extends Error {

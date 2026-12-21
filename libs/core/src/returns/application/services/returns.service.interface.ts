@@ -105,6 +105,15 @@ export interface RecordReturnInput {
    * Absent means "not checked", never "nothing removed".
    */
   orderLines?: RecordReturnOrderLines;
+  /**
+   * The order's commercial lines (#4624). With them each returned line is
+   * resolved to its order line at creation (the #3171 rule), takes the order
+   * line's name when it carries none, and is checked against the units sold.
+   * Absent means "not checked", as before.
+   */
+  resolvableOrderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
+  /** Record the return even when it returns more units than were sold. */
+  acknowledgeOverReturn?: boolean;
   /** The operator. Nullable so a future non-interactive writer is expressible. */
   actorUserId: string | null;
 }
