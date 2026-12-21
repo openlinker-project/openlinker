@@ -372,6 +372,17 @@
     "warning": "This can't be undone - double-check the order before confirming."
   },
   "money": {
+    "commission": {
+      "action": "Claim the commission back",
+      "claimed": "{name}: commission claim filed {date}.",
+      "claimedStatus": "{name}: commission claim filed {date}, channel status: {status}.",
+      "filed": "Commission claim filed.",
+      "noOrderLine": "The return lines are not tied to order lines, so no commission claim can be filed.",
+      "nothing": "There was nothing to claim.",
+      "pending": "Filing the claim…",
+      "refused": "The channel refused the commission claim: {message}",
+      "unknown": "It is not known whether the claim reached the channel. You can file it again; the channel will not accept it twice."
+    },
     "panel": {
       "action": "Confirm refund",
       "cancel": "Cancel",

@@ -295,6 +295,10 @@ export interface ReturnLine {
   /** The source's own reason code and label (#4624). Optional so older fixtures still type-check. */
   sourceReasonCode?: string | null;
   sourceReasonLabel?: string | null;
+  /** #4624 E2: the marketplace commission claim, verbatim. Optional for older fixtures. */
+  commissionClaimId?: string | null;
+  commissionClaimStatus?: string | null;
+  commissionClaimedAt?: string | null;
 }
 
 /**
@@ -479,6 +483,8 @@ export interface ReturnDetail extends ReturnListItem {
   lines: ReturnLine[];
   declineAvailability: ReturnDeclineAvailability;
   authorizeAvailability: ReturnAuthorizeAvailability;
+  /** #4624 E2: whether the channel takes a commission claim. Optional for older fixtures. */
+  commissionClaimSupported?: boolean;
   /**
    * Where a restock would land, PER LINE (#2380, widened #3486/#3498 review).
    * Keyed by return-line id — never one shared answer for the whole return,
@@ -827,4 +833,18 @@ export interface ReturnTimelineEntry {
   refundExecutedBy: string | null;
   amount: string | null;
   currency: string | null;
+}
+
+/** One line's commission claim answer (#4624 E2). */
+export interface CommissionClaimLineResult {
+  lineId: string;
+  outcome: string;
+  claimId: string | null;
+  status: string | null;
+  message: string | null;
+}
+
+export interface CommissionClaimResult {
+  supported: boolean;
+  lines: CommissionClaimLineResult[];
 }

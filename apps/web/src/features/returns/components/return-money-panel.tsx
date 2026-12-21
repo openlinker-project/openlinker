@@ -36,6 +36,7 @@ import { RefundConfirmationForm, describeRefundReason, useRefundSendTarget } fro
 import { describeRefundError, readRefundCeilingExceeded } from '../lib/refund-error';
 import type { RefundCeilingExceededDetails } from '../lib/refund-error';
 import { BundleRefundHint } from './bundle-refund-hint';
+import { ReturnCommissionClaim } from './return-commission-claim';
 import { useConfirmReturnRefundMutation } from '../hooks/use-return-custody-mutations';
 import type { ReturnDetail } from '../api/returns.types';
 
@@ -89,6 +90,11 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
           }))}
         />
       )}
+
+      <ReturnCommissionClaim
+        detail={detail}
+        canWrite={writeAccess.visible && !writeAccess.demoReadOnly}
+      />
 
       {/* Stated up front rather than discovered by submitting into a 409. */}
       {isOrphan ? <Alert tone="warning">{moneyCopy.orphanBlocked}</Alert> : null}

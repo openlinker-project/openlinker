@@ -28,11 +28,13 @@ import {
 } from './return-custody.schema';
 import {
   parseAuthorizeReturnResult,
+  parseCommissionClaimResult,
   parseMatchReturnToOrderResult,
   parseRecordReturnResult,
 } from './return-write.schema';
 import { RETURNS_MAX_LIMIT } from './returns.types';
 import type {
+  CommissionClaimResult,
   BundleRefundHint,
   BundleReturnPreview,
   ReturnOrderLineSuggestion,
@@ -252,6 +254,13 @@ export interface ReturnsApi {
    * idempotent.
    */
   authorize: (returnId: string) => Promise<AuthorizeReturnResult>;
+
+  /**
+   * `POST /returns/:returnId/commission-claim` (#4624 E2): file the marketplace
+   * commission claim (Allegro) for the return's lines. Per line; read
+   * `commissionClaimSupported` on the detail before offering it.
+   */
+  claimCommission: (returnId: string) => Promise<CommissionClaimResult>;
 
   /**
    * `POST /returns/:returnId/match-order` — attribute an orphan return to an
@@ -517,6 +526,14 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         { method: 'POST' }
       );
       return parseCorrectionProposal(raw);
+    },
+
+    async claimCommission(returnId): Promise<CommissionClaimResult> {
+      const raw = await request<unknown>(
+        `/returns/${encodeURIComponent(returnId)}/commission-claim`,
+        { method: 'POST' }
+      );
+      return parseCommissionClaimResult(raw);
     },
 
     async authorize(returnId): Promise<AuthorizeReturnResult> {

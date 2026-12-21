@@ -81,6 +81,9 @@ const returnLineSchema = z.object({
   note: z.string().nullish(),
   sourceReasonCode: z.string().nullish(),
   sourceReasonLabel: z.string().nullish(),
+  commissionClaimId: z.string().nullish(),
+  commissionClaimStatus: z.string().nullish(),
+  commissionClaimedAt: z.string().nullish(),
 });
 
 const restockBlockSchema = z.object({
@@ -158,6 +161,7 @@ const returnDetailSchema = z.object({
   lines: z.array(z.unknown()).nullish(),
   declineAvailability: declineAvailabilitySchema.nullish(),
   authorizeAvailability: declineAvailabilitySchema.nullish(),
+  commissionClaimSupported: z.boolean().nullish(),
   // Keyed by return-line id (#3498 review) — several `InventoryMaster`
   // connections can resolve a different owner per LINE, so one shared answer
   // for the whole return could not represent that. `z.record` rather than
@@ -291,6 +295,9 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       note: orNull(line.data.note),
       sourceReasonCode: orNull(line.data.sourceReasonCode),
       sourceReasonLabel: orNull(line.data.sourceReasonLabel),
+      commissionClaimId: orNull(line.data.commissionClaimId),
+      commissionClaimStatus: orNull(line.data.commissionClaimStatus),
+      commissionClaimedAt: orNull(line.data.commissionClaimedAt),
     });
   }
 
@@ -344,6 +351,9 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
             supported: parsed.data.authorizeAvailability.supported,
             reason: orNull(parsed.data.authorizeAvailability.reason),
           },
+    // Absent or unreadable reads as "no claims", like the decline: no button
+    // for a write the channel may not take.
+    commissionClaimSupported: parsed.data.commissionClaimSupported === true,
     // An unreadable or absent array degrades to EMPTY, and that is safe ONLY
     // here: the row flag is what claims "this return has a problem", and it
     // degrades to `null` (not reported) rather than to `false`. If the detail's

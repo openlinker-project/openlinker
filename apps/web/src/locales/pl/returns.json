@@ -378,6 +378,17 @@
     "warning": "Tego nie można cofnąć - sprawdź zamówienie przed potwierdzeniem."
   },
   "money": {
+    "commission": {
+      "action": "Złóż wniosek o zwrot prowizji",
+      "claimed": "{name}: wniosek o zwrot prowizji złożony {date}.",
+      "claimedStatus": "{name}: wniosek o zwrot prowizji złożony {date}, status w kanale: {status}.",
+      "filed": "Wniosek o zwrot prowizji złożony.",
+      "noOrderLine": "Pozycje zwrotu nie są połączone z pozycjami zamówienia, więc wniosku o zwrot prowizji nie da się złożyć.",
+      "nothing": "Nie było czego zgłosić.",
+      "pending": "Składanie wniosku…",
+      "refused": "Kanał odrzucił wniosek o zwrot prowizji: {message}",
+      "unknown": "Nie wiadomo, czy wniosek dotarł do kanału. Możesz złożyć go ponownie, kanał nie przyjmie go drugi raz."
+    },
     "panel": {
       "action": "Potwierdź zwrot środków",
       "cancel": "Anuluj",

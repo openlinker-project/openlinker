@@ -27,6 +27,7 @@ import { returnsQueryKeys } from '../api/returns.query-keys';
 import type {
   AttestReturnLineStockInput,
   ConfirmReturnRefundInput,
+  CommissionClaimResult,
   ConfirmReturnRefundResult,
   AttestReturnLineStockResult,
   DisposeReturnLineInput,
@@ -140,6 +141,19 @@ export function useConfirmReturnRefundMutation(
 
   return useMutation<ConfirmReturnRefundResult, Error, ConfirmReturnRefundInput>({
     mutationFn: (input) => apiClient.returns.confirmRefund(returnId, input),
+    onSettled: invalidate,
+  });
+}
+
+/** #4624 E2: file the marketplace commission claim for a return. */
+export function useClaimCommissionMutation(
+  returnId: string,
+): UseMutationResult<CommissionClaimResult, Error, void> {
+  const apiClient = useApiClient();
+  const invalidate = useCustodyInvalidation(returnId);
+
+  return useMutation<CommissionClaimResult, Error, void>({
+    mutationFn: () => apiClient.returns.claimCommission(returnId),
     onSettled: invalidate,
   });
 }

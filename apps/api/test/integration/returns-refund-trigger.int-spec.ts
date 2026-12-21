@@ -33,7 +33,6 @@ import {
   RETURN_REFUND_SERVICE_TOKEN,
   RETURN_REPOSITORY_TOKEN,
   RETURNS_SERVICE_TOKEN,
-  type ReturnRepositoryPort,
   type IReturnRefundService,
   type IReturnsService,
   type IncomingReturn,
@@ -258,9 +257,12 @@ describe('Return Refund Trigger Integration', () => {
     it('should keep the first claim id and filing instant while a later answer fills in the status', async () => {
       const { returnId } = await seedAttributedReturn();
       const lineId = (await lineRow(returnId)).id as string;
-      const repo = harness
-        .getApp()
-        .get<ReturnRepositoryPort>(RETURN_REPOSITORY_TOKEN, { strict: false });
+      const repo = harness.getApp().get<{
+        recordCommissionClaim(
+          lineId: string,
+          claim: { claimId: string | null; status: string | null; at: Date }
+        ): Promise<void>;
+      }>(RETURN_REPOSITORY_TOKEN, { strict: false });
       const first = new Date('2026-12-21T10:00:00Z');
 
       await repo.recordCommissionClaim(lineId, { claimId: 'claim-1', status: null, at: first });
