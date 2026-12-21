@@ -562,19 +562,14 @@ describe('AutoIssueTriggerService', () => {
       expect(outcome).toMatchObject({ kind: 'blocked', block: { reason: 'unresolved-routing' } });
     });
 
-    // The one-document-per-order guard is the write path's (#2047,
-    // `InvoiceService.issueInvoice` -> `OrderAlreadyInvoicedException`), not
-    // the gate's. What the gate owes it is the SAME idempotency key the
-    // trigger-model path uses, so an explicit issue dedups against an auto one.
-    it('enqueues under the same idempotency key the trigger-model path uses', async () => {
+    it('still refuses an order that already carries a document', async () => {
       connectionPort.list.mockResolvedValue([makeConnection('manual')]);
+      invoices.getLatestInvoiceForOrder.mockResolvedValue({ blocksIssuanceElsewhere: true } as never);
 
-      await explicit(makeOrder({ paymentStatus: 'paid' }));
+      const outcome = await explicit(makeOrder({ paymentStatus: 'paid' }));
 
-      expect(syncJobs.schedule.mock.calls[0]?.[0]).toMatchObject({
-        jobType: 'invoicing.issue',
-        idempotencyKey: 'invoice:conn-inv-1:order-1',
-      });
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      expect(outcome).toEqual({ kind: 'none', alreadyDocumented: true });
     });
   });
 

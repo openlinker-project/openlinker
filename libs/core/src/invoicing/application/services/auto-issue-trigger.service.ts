@@ -488,24 +488,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     matchedRuleId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
     try {
-      // `alreadyDocumented` (#3583) tells a batch run WHY nothing happened, so
-      // it records "already has a document" instead of a silent skip.
-      const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
-      if (existing !== null && existing.blocksIssuanceElsewhere) {
-        return matchedRuleId !== undefined
-          ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
-          : { kind: 'none', alreadyDocumented: true };
-      }
-
-      const fiscalRegistrationService = this.resolveFiscalRegistrationService();
-      if (fiscalRegistrationService !== null) {
-        const registrations = await fiscalRegistrationService.getByOrderId(orderId);
-        if (registrations.some((record) => record.blocksFurtherRegistration)) {
-          return matchedRuleId !== undefined
-            ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
-            : { kind: 'none', alreadyDocumented: true };
-        }
-      }
+      const documented = await this.alreadyDocumented(orderId, matchedRuleId);
+      if (documented !== null) return documented;
     } catch (error) {
       const name = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(
@@ -518,6 +502,31 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     return matchedRuleId !== undefined
       ? { kind: 'blocked', block, matchedRuleId }
       : { kind: 'blocked', block };
+  }
+
+  /**
+   * `{ kind: 'none', alreadyDocumented: true }` when the order already carries
+   * a document that blocks another one (either kind), else null. Throws on a
+   * read failure; each caller decides what that means. `alreadyDocumented`
+   * (#3583) tells a batch run WHY nothing happened, so it records "already has
+   * a document" instead of a silent skip.
+   */
+  private async alreadyDocumented(
+    orderId: string,
+    matchedRuleId?: string,
+  ): Promise<SalesDocumentBlockOutcome | null> {
+    const documented: SalesDocumentBlockOutcome =
+      matchedRuleId !== undefined
+        ? { kind: 'none', matchedRuleId, alreadyDocumented: true }
+        : { kind: 'none', alreadyDocumented: true };
+    const existing = await this.invoices.getLatestInvoiceForOrder(orderId);
+    if (existing !== null && existing.blocksIssuanceElsewhere) return documented;
+    const fiscalRegistrationService = this.resolveFiscalRegistrationService();
+    if (fiscalRegistrationService !== null) {
+      const registrations = await fiscalRegistrationService.getByOrderId(orderId);
+      if (registrations.some((record) => record.blocksFurtherRegistration)) return documented;
+    }
+    return null;
   }
 
   async onOrderTransition(
@@ -1184,6 +1193,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           matchedRuleId,
         );
       }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
+      }
 
       // F4: compose the deterministic key ONCE and thread it into BOTH the
       // job-row idempotencyKey AND payload.idempotencyKey.
@@ -1358,6 +1375,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
           order.id,
           matchedRuleId,
         );
+      }
+      // #4472: an automation step skips the trigger model, so the "already
+      // has a document" answer a blocked candidate gets from reportBlock is
+      // asked here too. Without it the step reports "sent" for an order that
+      // was documented before (the job then dedups or the write path refuses).
+      if (issueOptions?.explicit === true) {
+        const documented = await this.alreadyDocumented(order.id, matchedRuleId);
+        if (documented !== null) return documented;
       }
 
       // ONE definition of the key, shared with every other caller that asks for
