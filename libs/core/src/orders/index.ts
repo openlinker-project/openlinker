@@ -134,6 +134,8 @@ export { isReturnSourceReader } from './domain/ports/capabilities/return-source-
 // method on the read-only `ReturnSourceReader`. See the capability's docblock.
 export type { ReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
 export { isReturnDecliner } from './domain/ports/capabilities/return-decliner.capability';
+export type { ReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
+export { isReturnAuthorizer } from './domain/ports/capabilities/return-authorizer.capability';
 
 // The refund WRITE (#2371, ADR-056) — implemented by NOBODY today, deliberately.
 // UNDECLARED rather than advertised-without-dispatch: there is no adapter to

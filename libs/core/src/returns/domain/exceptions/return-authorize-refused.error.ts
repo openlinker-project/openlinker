@@ -17,6 +17,10 @@
  * #2332), and re-declaring either here would recreate the two-rival-classes
  * defect `return-decline-unsupported.error.ts` documents at length.
  *
+ * #4624 narrows the rule: a source that lets the seller APPROVE a request
+ * (Shopify `REQUESTED`) declares `ReturnAuthorizer`, and OL asks it. Only a
+ * source with no such write still refuses with `source-ingested`.
+ *
  * Non-retryable: `origin` is insert-only, so a retry cannot change the answer.
  *
  * @module domain/exceptions
@@ -28,22 +32,30 @@ export const ReturnAuthorizeRefusalReasonValues = [
    * standing to authorize it and will not pretend otherwise.
    */
   'source-ingested',
+  /** #4624: the source can approve a request, and refused this one. */
+  'source-refused',
 ] as const;
 
 export type ReturnAuthorizeRefusalReason = (typeof ReturnAuthorizeRefusalReasonValues)[number];
 
 const REASON_DETAIL: Record<ReturnAuthorizeRefusalReason, string> = {
   'source-ingested':
-    'it was ingested from a source, which already decided it — OpenLinker authorizes ' +
-    'only returns an operator opened here',
+    'it was ingested from a source that publishes no way to approve a return from ' +
+    'OpenLinker, so the source decides it',
+  'source-refused': 'the source refused to approve it',
 };
 
 export class ReturnAuthorizeRefusedError extends Error {
   constructor(
     public readonly returnId: string,
-    public readonly reason: ReturnAuthorizeRefusalReason
+    public readonly reason: ReturnAuthorizeRefusalReason,
+    /** The source's own words, when it refused (#4624). */
+    public readonly detail: string | null = null
   ) {
-    super(`Cannot authorize return ${returnId}: ${REASON_DETAIL[reason]}`);
+    super(
+      `Cannot authorize return ${returnId}: ${REASON_DETAIL[reason]}` +
+        (detail === null ? '' : ` (${detail})`)
+    );
     this.name = 'ReturnAuthorizeRefusedError';
     Error.captureStackTrace(this, this.constructor);
   }

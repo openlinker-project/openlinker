@@ -61,6 +61,7 @@ import type {
 } from '../../domain/types/return-query.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
+import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
 import type { UpsertReturnLineInput } from '../../domain/types/return-upsert.types';
 import { RETURN_REPOSITORY_TOKEN } from '../../returns.tokens';
 import type {
@@ -90,6 +91,7 @@ import type {
  */
 const RETURN_SOURCE_READER_CAPABILITY = 'ReturnSourceReader';
 const RETURN_DECLINER_CAPABILITY = 'ReturnDecliner';
+const RETURN_AUTHORIZER_CAPABILITY = 'ReturnAuthorizer';
 
 @Injectable()
 export class ReturnsService implements IReturnsService {
@@ -519,6 +521,27 @@ export class ReturnsService implements IReturnsService {
     }
 
     return { supported: true, reason: null };
+  }
+
+  async getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability> {
+    if (record.origin === 'operator_authored') {
+      return { supported: true, reason: null };
+    }
+    if ((record.externalReturnId?.trim() ?? '') === '') {
+      return { supported: false, reason: 'no-source-return-id' };
+    }
+    try {
+      const adapter = await this.integrationsService.getAdapter(record.sourceConnectionId);
+      return adapter.metadata.supportedCapabilities.includes(RETURN_AUTHORIZER_CAPABILITY)
+        ? { supported: true, reason: null }
+        : { supported: false, reason: 'source-declares-no-authorize' };
+    } catch (error) {
+      this.logger.warn(
+        `Cannot determine authorize support for return ${record.id}; reporting it as available so ` +
+          `the attempt can surface the real reason: ${(error as Error).message}`
+      );
+      return { supported: true, reason: null };
+    }
   }
 
   /**

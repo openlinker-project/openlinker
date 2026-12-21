@@ -13,6 +13,7 @@
  * @module libs/core/src/returns/application/services
  */
 import type { RefundReason } from '@openlinker/core/orders/types';
+import type { ReturnAuthorizeAvailability } from '../../domain/types/return-authorize.types';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import type { IncomingReturn } from '../../domain/types/incoming-return.types';
 import type { ReturnDownstreamTrigger } from '../../domain/types/return-trigger.types';
@@ -401,6 +402,14 @@ export interface IReturnsService {
    * true` rather than disabling the action on a hiccup.
    */
   getDeclineAvailability(record: ReturnRecord): Promise<ReturnDeclineAvailability>;
+
+  /**
+   * Whether the authorize action may be offered for this return (#4624). An
+   * operator-authored return always may; a source-ingested one only when its
+   * source declares `ReturnAuthorizer`. An unknown reports supported, exactly
+   * as {@link getDeclineAvailability} does.
+   */
+  getAuthorizeAvailability(record: ReturnRecord): Promise<ReturnAuthorizeAvailability>;
 
   /**
    * **Attribute an ORPHAN return to an order — the operator's way out of the

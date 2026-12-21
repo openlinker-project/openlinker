@@ -26,6 +26,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   ReturnBucketValues,
   ReturnCustodyStateValues,
+  ReturnAuthorizeUnsupportedReasonValues,
   ReturnDeclineUnsupportedReasonValues,
   ReturnDispositionValues,
   ReturnMoneyStateValues,
@@ -36,6 +37,7 @@ import {
   ReturnTimelineSourceValues,
   type ReturnBucket,
   type ReturnCustodyState,
+  type ReturnAuthorizeUnsupportedReason,
   type ReturnDeclineUnsupportedReason,
   type ReturnDisposition,
   type ReturnMoneyState,
@@ -281,6 +283,17 @@ export class ReturnDeclineAvailabilityDto {
   reason!: ReturnDeclineUnsupportedReason | null;
 }
 
+export class ReturnAuthorizeAvailabilityDto {
+  @ApiProperty({
+    description:
+      'Whether the authorize (approve) action may be offered (#4624). An operator-authored return always may; a source-ingested one only when its source can approve a request. True is a declaration, as for declineAvailability.',
+  })
+  supported!: boolean;
+
+  @ApiProperty({ enum: ReturnAuthorizeUnsupportedReasonValues, nullable: true })
+  reason!: ReturnAuthorizeUnsupportedReason | null;
+}
+
 /**
  * Where a restock of ONE LINE on this deployment WOULD land, resolved before
  * anything is disposed of (spec § 5.3: *"Stock will be added in {connection
@@ -420,6 +433,9 @@ export class ReturnResponseDto extends ReturnListItemResponseDto {
 
   @ApiProperty({ type: ReturnDeclineAvailabilityDto })
   declineAvailability!: ReturnDeclineAvailabilityDto;
+
+  @ApiProperty({ type: ReturnAuthorizeAvailabilityDto })
+  authorizeAvailability!: ReturnAuthorizeAvailabilityDto;
 
   @ApiProperty({
     type: ReturnRestockTargetDto,

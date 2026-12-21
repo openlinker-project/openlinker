@@ -417,6 +417,45 @@ describe('ReturnsService', () => {
     });
   });
 
+  describe('getAuthorizeAvailability (#4624)', () => {
+    const record = (overrides: Record<string, unknown> = {}): never =>
+      ({
+        id: 'ol_return_abc',
+        sourceConnectionId: CONNECTION,
+        externalReturnId: 'RET-1',
+        origin: 'source_ingested',
+        ...overrides,
+      }) as never;
+
+    it('should always offer it on a return an operator recorded', async () => {
+      await expect(service.getAuthorizeAvailability(record({ origin: 'operator_authored' }))).resolves.toEqual({
+        supported: true,
+        reason: null,
+      });
+      expect(integrations.getAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should offer it when the source can approve a request, and refuse when it cannot', async () => {
+      integrations.getAdapter.mockResolvedValueOnce({
+        metadata: { supportedCapabilities: ['OrderSource', 'ReturnAuthorizer'] },
+      });
+      await expect(service.getAuthorizeAvailability(record())).resolves.toEqual({ supported: true, reason: null });
+
+      integrations.getAdapter.mockResolvedValueOnce({ metadata: { supportedCapabilities: ['OrderSource'] } });
+      await expect(service.getAuthorizeAvailability(record())).resolves.toEqual({
+        supported: false,
+        reason: 'source-declares-no-authorize',
+      });
+    });
+
+    it('should refuse a source return with no id to name', async () => {
+      await expect(service.getAuthorizeAvailability(record({ externalReturnId: ' ' }))).resolves.toEqual({
+        supported: false,
+        reason: 'no-source-return-id',
+      });
+    });
+  });
+
   describe('getDeclineAvailability (#2334)', () => {
     const record = (overrides: Record<string, unknown> = {}): never =>
       ({

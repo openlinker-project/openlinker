@@ -96,6 +96,14 @@ export type {
 } from './domain/types/return-decline.types';
 export { ReturnDeclineUnsupportedError } from './domain/exceptions/return-decline-unsupported.error';
 export { ReturnDeclineRejectedBySourceError } from './domain/exceptions/return-decline-rejected-by-source.error';
+export type {
+  ReturnAuthorizeCommand,
+  ReturnAuthorizeResult,
+  ReturnAuthorizeAvailability,
+  ReturnAuthorizeUnsupportedReason,
+} from './domain/types/return-authorize.types';
+export { ReturnAuthorizeUnsupportedReasonValues } from './domain/types/return-authorize.types';
+export { ReturnAuthorizeRejectedBySourceError } from './domain/exceptions/return-authorize-rejected-by-source.error';
 export { ReturnDeclineInvalidRequestError } from './domain/exceptions/return-decline-invalid-request.error';
 export { DeclineReturnOutcomeValues } from './application/services/return-decline.service.interface';
 export type {

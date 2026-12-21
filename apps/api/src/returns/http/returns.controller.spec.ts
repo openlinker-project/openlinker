@@ -87,6 +87,7 @@ describe('ReturnsController', () => {
     getReturn: jest.Mock;
     getReturnIngestionAvailability: jest.Mock;
     getDeclineAvailability: jest.Mock;
+    getAuthorizeAvailability: jest.Mock;
   };
 
   beforeEach(() => {
@@ -125,6 +126,7 @@ describe('ReturnsController', () => {
         .fn()
         .mockResolvedValue({ configured: false, connectionIds: [] }),
       getDeclineAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
+      getAuthorizeAvailability: jest.fn().mockResolvedValue({ supported: true, reason: null }),
     };
 
     custody = {
@@ -307,6 +309,7 @@ describe('ReturnsController', () => {
       const result = await controller.getReturn('ol_return_1');
 
       expect(Object.keys(result).sort()).toEqual([
+        'authorizeAvailability',
         'authorizedAt',
         'bucket',
         'closedAt',
@@ -386,6 +389,8 @@ describe('ReturnsController', () => {
           'receivedAt',
           'resolvedOrderLineId',
           'sku',
+          'sourceReasonCode',
+          'sourceReasonLabel',
         ].sort()
       );
       // Null is a real state ("could not be matched to a line"), never a blank.

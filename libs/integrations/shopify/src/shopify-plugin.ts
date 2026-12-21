@@ -84,6 +84,7 @@ export const shopifyAdapterManifest: AdapterMetadata = {
     // through `getCapabilityAdapter`.
     'ReturnSourceReader',
     'ReturnDecliner',
+    'ReturnAuthorizer',
     'ShopCategoryBrowser',
     'ShopAttributeReader',
     // Hide / show a published product (#3962), narrowed off the ProductPublisher.

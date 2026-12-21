@@ -66,6 +66,7 @@ import type {
   OrderSourcePort,
   RefundExecutionResult,
   RefundExecutor,
+  ReturnAuthorizer,
   ReturnDecliner,
   ReturnSourceReader,
   SourceFulfillmentReadback,
@@ -75,13 +76,15 @@ import type {
 import { OrderSyncStartUnavailableError, unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type {
   IncomingReturn,
+  ReturnAuthorizeCommand,
+  ReturnAuthorizeResult,
   ReturnDeclineCommand,
   ReturnDeclineResult,
   ReturnFeedInput,
   ReturnFeedItem,
   ReturnFeedOutput,
 } from '@openlinker/core/returns';
-import { ReturnDeclineRejectedBySourceError } from '@openlinker/core/returns';
+import { ReturnAuthorizeRejectedBySourceError, ReturnDeclineRejectedBySourceError } from '@openlinker/core/returns';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type {
   OrderLifecycleEvent,
@@ -134,6 +137,7 @@ import { isKnownTimeZone, isRealCalendarDay, zonedDayEdgeToInstant } from '../..
 import { ShopifyOrderTooLargeException } from '../../../domain/exceptions/shopify-order-too-large.exception';
 import {
   RETURN_BY_ID_QUERY,
+  RETURN_APPROVE_MUTATION,
   RETURN_DECLINE_MUTATION,
   RETURN_FEED_QUERY,
   RETURN_STATUS_QUERY,
@@ -165,7 +169,7 @@ const MAX_EXTRA_LINE_PAGES = 20;
 const AUTH_CLASSIFIER = new ShopifyAuthFailureClassifierAdapter();
 
 export class ShopifyOrderSourceAdapter
-  implements OrderSourcePort, ReturnSourceReader, ReturnDecliner, OrderStatusWriteback, SourceOptionsReader, OrderFulfillmentReadback,
+  implements OrderSourcePort, ReturnSourceReader, ReturnDecliner, ReturnAuthorizer, OrderStatusWriteback, SourceOptionsReader, OrderFulfillmentReadback,
     OrderFeedBootstrap, OrderFeedDateBootstrap, OrderWindowReader
 {
   /** Shopify's own `ReturnDeclineReason` values; core treats them as opaque. */
@@ -762,6 +766,40 @@ export class ShopifyOrderSourceAdapter
       );
     }
     return { declinedAt: null, rawStatus: payload?.return?.status ?? null, raw: payload };
+  }
+
+  /**
+   * `returnApproveRequest` approves a return still `REQUESTED` (#4624). A return
+   * already `OPEN` (approved) or `CLOSED` is a success: the intent is satisfied.
+   * A throttle stays platform-native and in doubt; any other userErrors answer
+   * is Shopify deterministically refusing, which core records as a refusal.
+   */
+  async authorizeReturn(command: ReturnAuthorizeCommand): Promise<ReturnAuthorizeResult> {
+    const id = toShopifyGid('Return', command.externalReturnId);
+    const data = await this.client.query<{
+      returnApproveRequest: {
+        return: { status: string } | null;
+        userErrors: ReadonlyArray<{ code: string | null; message: string }>;
+      } | null;
+    }>(RETURN_APPROVE_MUTATION, { input: { id, notifyCustomer: false } });
+    const payload = data.returnApproveRequest;
+    const errors = payload?.userErrors ?? [];
+    if (errors.length > 0) {
+      const current = await this.client.query<{ node: { status?: string } | null }>(RETURN_STATUS_QUERY, { id });
+      const status = current.node?.status;
+      if (status === 'OPEN' || status === 'CLOSED') {
+        return { rawStatus: status, raw: errors };
+      }
+      const refusal = new ShopifyUserErrorsException('returnApproveRequest', errors);
+      if (refusal.isRateLimited()) {
+        throw refusal;
+      }
+      throw new ReturnAuthorizeRejectedBySourceError(
+        command.externalReturnId,
+        errors.map((e) => e.message).join('; ').slice(0, 500),
+      );
+    }
+    return { rawStatus: payload?.return?.status ?? null, raw: payload };
   }
 
   /**
