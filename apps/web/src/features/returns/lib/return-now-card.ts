@@ -7,7 +7,7 @@
  *
  * - `cancelled` - the channel cancelled it and nothing came back.
  * - `declined` - OpenLinker or the channel refused it.
- * - `closed` - every line is refunded (or settles nothing) and custody is finished.
+ * - `closed` - money moved and the goods are decided (or nothing is left to settle).
  * - `request` - the channel asks for an approval and none was given yet.
  * - `channel-refunded` - the money already went back while goods are still due.
  * - `awaiting-parcel` - nothing has arrived yet.
@@ -29,23 +29,20 @@ export const ReturnNowCardValues = [
 export type ReturnNowCard = (typeof ReturnNowCardValues)[number];
 
 const CUSTODY_FINISHED = new Set(['disposed', 'not_returned']);
-const MONEY_SETTLED = new Set(['refunded', 'not_refundable']);
 
 export function deriveReturnNowCard(detail: ReturnDetail): ReturnNowCard {
-  const received = detail.lines.some((line) => line.quantityReceived > 0);
+  const lines = detail.lines;
+  const received = lines.some((line) => line.quantityReceived > 0);
   if (detail.sourceCancelledAt !== null && !received) return 'cancelled';
   if (detail.declinedAt !== null) return 'declined';
-  const lines = detail.lines;
-  const anyRefunded = lines.some((line) => line.moneyState === 'refunded') || detail.refunds.length > 0;
-  if (
-    lines.length > 0 &&
-    anyRefunded &&
-    lines.every((line) => CUSTODY_FINISHED.has(line.custodyState) && MONEY_SETTLED.has(line.moneyState))
-  ) {
+  // Any recorded refund means money already moved: the page never offers a
+  // second full refund on top of it (a partial top-up lives in the details).
+  const moneyMoved = detail.refunds.length > 0 || lines.some((line) => line.moneyState === 'refunded');
+  if (moneyMoved && lines.length > 0 && lines.every((line) => CUSTODY_FINISHED.has(line.custodyState))) {
     return 'closed';
   }
   if (detail.authorizeAvailability.supported && detail.authorizedAt === null && !received) return 'request';
-  if (anyRefunded && !received) return 'channel-refunded';
+  if (moneyMoved && !received) return 'channel-refunded';
   if (!received) return 'awaiting-parcel';
-  return 'settle';
+  return moneyMoved ? 'closed' : 'settle';
 }

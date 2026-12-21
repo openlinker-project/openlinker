@@ -34,6 +34,14 @@ describe('deriveReturnNowCard (#4624)', () => {
     expect(deriveReturnNowCard(detail)).toBe('closed');
   });
 
+  it('should never offer a second refund once one is recorded, even while the channel still processes it', () => {
+    const detail = makeReturnDetail({
+      lines: [makeReturnLine({ custodyState: 'disposed', moneyState: 'triggered', quantityRestocked: 5 })],
+      refunds: [{ id: 'r1', amount: '79.80', currency: 'PLN', reason: 'withdrawal', note: null, recordedAt: '2026-12-21T00:00:00.000Z', executedBy: 'refund_executor' }],
+    });
+    expect(deriveReturnNowCard(detail)).toBe('closed');
+  });
+
   it('should put a channel cancellation before everything when nothing came back', () => {
     const detail = makeReturnDetail({ lines: [notArrived], sourceCancelledAt: '2026-01-03T00:00:00.000Z' });
     expect(deriveReturnNowCard(detail)).toBe('cancelled');
