@@ -56,6 +56,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  buildObservedRefundIdempotencyKey,
+  DuplicateRefundRecordException,
   ORDER_RECORD_SERVICE_TOKEN,
   ORDER_REFUND_SERVICE_TOKEN,
   RefundAmountPrecisionException,
@@ -857,7 +859,13 @@ export class ReturnWritesController {
           // inflate `RefundSummary.totalAmount`. A second attempt claims different
           // lines (the first attempt's are no longer attemptable), so a legitimate
           // partial refund still gets its own key.
-          idempotencyKey: `return:${intent.returnId}:${[...result.claimedLineIds].sort().join('+')}`,
+          // A refund the channel made carries its own id: keyed exactly as
+          // the channel's refund list would key it, so observing it later
+          // finds this record instead of adding a second one (#4624 E2).
+          idempotencyKey:
+            intent.executedBy === 'refund_executor' && intent.providerRefundId !== null
+              ? buildObservedRefundIdempotencyKey(intent.sourceConnectionId, intent.providerRefundId)
+              : `return:${intent.returnId}:${[...result.claimedLineIds].sort().join('+')}`,
         },
         { orderLockHeld }
       );
@@ -870,6 +878,11 @@ export class ReturnWritesController {
         refundRecordError: null,
       };
     } catch (error) {
+      // The channel's refund list was read first and already recorded this
+      // refund under the same key: the record exists, which is what was asked.
+      if (error instanceof DuplicateRefundRecordException) {
+        return { ...base, moneyMoved, refundRecordWritten: true, refundRecordId: null, refundRecordError: null };
+      }
       // The money state has already settled durably. Reporting a 5xx here would
       // claim the refund failed when it did not — see the route description.
       const message = error instanceof Error ? error.message : String(error);

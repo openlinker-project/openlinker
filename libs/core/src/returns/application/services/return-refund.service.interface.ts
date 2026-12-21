@@ -69,6 +69,12 @@ export interface ReturnRefundRecordIntent {
    */
   recordedAt: Date;
   providerRefundId: string | null;
+  /**
+   * The return's source connection (#4624 E2). With `providerRefundId` it names
+   * the refund the way the channel's own refund list will, so a refund OL made
+   * and later observed on the channel is one record, not two.
+   */
+  sourceConnectionId: string;
 }
 
 export interface TriggerRefundResult {

@@ -191,6 +191,7 @@ describe('ReturnRefundService', () => {
         executedBy: 'operator_out_of_band',
         recordedAt: expect.any(Date),
         providerRefundId: null,
+        sourceConnectionId: 'conn-1',
       });
     });
 

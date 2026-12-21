@@ -17,6 +17,7 @@ import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import {
+  DuplicateRefundRecordException,
   RefundAmountPrecisionException,
   RefundCeilingExceededException,
   RefundRecordContendedException,
@@ -465,6 +466,36 @@ describe('ReturnWritesController', () => {
         expect.objectContaining({ idempotencyKey: `return:${RETURN_ID}:a+b` }),
         expect.anything()
       );
+    });
+
+    it('should key a channel-made refund the way the channel refund list does, and accept that record', async () => {
+      refunds.triggerRefund.mockResolvedValue({
+        moneyState: 'refunded',
+        claimedLineIds: ['a'],
+        providerMessage: null,
+        refundCeiling: { status: 'unknown', reason: 'order-total-unknown' } as const,
+        refundRecordIntent: {
+          returnId: RETURN_ID,
+          internalOrderId: 'ol_order_1',
+          amount: '19.99',
+          currency: 'PLN',
+          reason: 'other',
+          note: null,
+          executedBy: 'refund_executor',
+          recordedAt: new Date('2026-08-02T00:00:00.000Z'),
+          providerRefundId: 'rf-9',
+          sourceConnectionId: 'conn-1',
+        },
+      });
+      orderRefunds.recordRefund.mockRejectedValue(new DuplicateRefundRecordException('ol_order_1', 'observed:conn-1:rf-9'));
+
+      const result = await controller.confirmRefund(RETURN_ID, body, USER);
+
+      expect(orderRefunds.recordRefund).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: 'observed:conn-1:rf-9' }),
+        expect.anything()
+      );
+      expect(result).toMatchObject({ moneyMoved: true, refundRecordWritten: true, refundRecordError: null });
     });
 
     it('should answer 409 refund_ceiling_exceeded when the service refuses the excess', async () => {

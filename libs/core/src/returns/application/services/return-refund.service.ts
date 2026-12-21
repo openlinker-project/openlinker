@@ -219,6 +219,7 @@ export class ReturnRefundService implements IReturnRefundService {
               executedBy: outcome.executedBy,
               recordedAt: outcome.settledAt ?? at,
               providerRefundId: outcome.providerRefundId,
+              sourceConnectionId: record.sourceConnectionId,
             }
           : null,
         providerMessage: outcome.providerMessage,
