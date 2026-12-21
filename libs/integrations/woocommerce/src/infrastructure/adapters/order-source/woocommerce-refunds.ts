@@ -47,10 +47,10 @@ export async function listWooCommerceRefunds(
   externalOrderId: string
 ): Promise<SourceRefundObservation[]> {
   const order = await http.get<{ currency?: string }>(
-    `orders/${encodeURIComponent(externalOrderId)}`
+    `/wp-json/wc/v3/orders/${encodeURIComponent(externalOrderId)}`
   );
   const refunds = await http.get<WooRefundWire[]>(
-    `orders/${encodeURIComponent(externalOrderId)}/refunds`,
+    `/wp-json/wc/v3/orders/${encodeURIComponent(externalOrderId)}/refunds`,
     {
       per_page: 100,
     }
@@ -78,7 +78,7 @@ export async function executeWooCommerceRefund(
         'The return names no WooCommerce order, so there is nothing to refund against.',
     };
   }
-  const path = `orders/${encodeURIComponent(command.externalOrderId)}/refunds`;
+  const path = `/wp-json/wc/v3/orders/${encodeURIComponent(command.externalOrderId)}/refunds`;
   const marker = refundMarker(command.idempotencyKey);
 
   const existing = (await http.get<WooRefundWire[]>(path, { per_page: 100 })).find((r) =>
@@ -126,14 +126,14 @@ async function gatewayRefunds(
   externalOrderId: string
 ): Promise<{ refunds: boolean; title: string }> {
   const order = await http.get<{ payment_method?: string; payment_method_title?: string }>(
-    `orders/${encodeURIComponent(externalOrderId)}`
+    `/wp-json/wc/v3/orders/${encodeURIComponent(externalOrderId)}`
   );
   const id = order.payment_method ?? '';
   const title = order.payment_method_title || id || 'unknown';
   if (id === '') return { refunds: false, title };
   try {
     const gw = await http.get<{ method_supports?: string[] }>(
-      `payment_gateways/${encodeURIComponent(id)}`
+      `/wp-json/wc/v3/payment_gateways/${encodeURIComponent(id)}`
     );
     return { refunds: (gw.method_supports ?? []).includes('refunds'), title };
   } catch {

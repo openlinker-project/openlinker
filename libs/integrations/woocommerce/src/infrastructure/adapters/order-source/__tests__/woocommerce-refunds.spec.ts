@@ -25,7 +25,7 @@ const command = {
 
 function wooGet(path: string, gateway: string): unknown {
   if (path.endsWith('/refunds')) return [];
-  if (path.startsWith('payment_gateways/')) {
+  if (path.startsWith('/wp-json/wc/v3/payment_gateways/')) {
     return { method_supports: gateway === 'stripe' ? ['products', 'refunds'] : ['products'] };
   }
   return {
@@ -57,7 +57,7 @@ describe('WooCommerce refunds', () => {
 
     const result = await executeWooCommerceRefund(http, command);
 
-    expect(post).toHaveBeenCalledWith('orders/24/refunds', {
+    expect(post).toHaveBeenCalledWith('/wp-json/wc/v3/orders/24/refunds', {
       amount: '49.00',
       reason: `Zwrot kubka ${refundMarker(command.idempotencyKey)}`,
       api_refund: true,
@@ -161,7 +161,7 @@ describe('WooCommerce refund on a gateway that cannot refund', () => {
     const result = await executeWooCommerceRefund(client({ get, post }), command);
 
     expect(post).toHaveBeenCalledWith(
-      'orders/24/refunds',
+      '/wp-json/wc/v3/orders/24/refunds',
       expect.objectContaining({ api_refund: false })
     );
     expect(result).toMatchObject({ outcome: 'refunded', providerRefundId: '93' });
