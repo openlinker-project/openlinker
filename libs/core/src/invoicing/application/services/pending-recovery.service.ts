@@ -63,6 +63,7 @@ import {
 } from './invoice-sweep-support';
 import type { InvoiceRecord } from '../../domain/entities/invoice-record.entity';
 import { InvoiceRecordRepositoryPort } from '../../domain/ports/invoice-record-repository.port';
+import { resolveInDoubtRecord } from './pending-document-resolution';
 import { INVOICE_RECORD_REPOSITORY_TOKEN } from '../../invoicing.tokens';
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import { isRegulatoryRecordLocator } from '../../domain/ports/capabilities/regulatory-record-locator.capability';
@@ -122,6 +123,7 @@ export class PendingRecoveryService implements IPendingRecoveryService {
       recovered: 0,
       reissued: 0,
       markedInDoubt: 0,
+      resolvedInDoubt: 0,
       errors: 0,
       total: 0,
     };
@@ -148,6 +150,22 @@ export class PendingRecoveryService implements IPendingRecoveryService {
     // pending-submission document accruing toward its next-business-day
     // transmission deadline is surfaced even when auto-resubmission is disabled.
     await this.warnOnLingeringPendingSubmission(connectionId);
+
+    // In-doubt asynchronous attempts (#4624): ask the provider what became of
+    // the task. Per-record errors are counted like every other arm here.
+    for (const record of await this.repo.findResolvableInDoubt(connectionId, opts.limit)) {
+      try {
+        const resolved = await resolveInDoubtRecord(this.repo, adapter, record, this.logger);
+        if (resolved !== record) {
+          result.resolvedInDoubt += 1;
+        }
+      } catch (error) {
+        result.errors += 1;
+        this.logger.error(
+          `In-doubt resolution failed (connection=${connectionId}, record=${record.id}): ${sanitizeError(error)}`,
+        );
+      }
+    }
 
     // `olderThan` = now - safety margin. The repo predicate gates both the
     // `pending` (updatedAt) and `issuing` (leaseExpiresAt) arms by this instant,

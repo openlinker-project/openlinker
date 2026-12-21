@@ -1383,6 +1383,7 @@
   "returns:orphanWorklist.needsOrderAction": 28,
   "returns:orphanWorklist.retry": 14,
   "returns:proposal.handoff": 46,
+  "returns:proposal.outcomeBadges.awaiting-provider": 28,
   "returns:proposal.outcomeBadges.no-disposed-lines": 36,
   "returns:proposal.outcomeBadges.no-invoice": 18,
   "returns:proposal.outcomeBadges.no-line-snapshot": 28,

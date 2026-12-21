@@ -129,6 +129,7 @@ export const ApiErrorCodeValues = [
   'INVOICE_ISSUE_REJECTED',
   /** Issuing failed for a reason the log records. params: `correlationId`. */
   'INVOICE_ISSUE_FAILED',
+  'INVOICE_ISSUE_IN_DOUBT',
   /** The document was not fully issued. params: `invoiceId`, `missing` (`provider-invoice-id`, `document-number`). */
   'INVOICE_NOT_FULLY_ISSUED',
   /** Only a document the authority rejected can be sent again. params: `invoiceId`, `regulatoryStatus`. */

@@ -54,7 +54,11 @@ import {
   assertPercentTaxRateNotation,
   taxRatePercentToFraction,
 } from '@openlinker/core/invoicing';
-import type { IssuedDocumentLineAmounts } from '@openlinker/core/invoicing';
+import type {
+  IssuedDocumentLineAmounts,
+  PendingDocumentResolution,
+  PendingDocumentResolver,
+} from '@openlinker/core/invoicing';
 import { MissingTaxRateException, findMissingTaxRate } from '@openlinker/core/invoicing';
 import { isTaxRateEnforced, type ZeroValueLineSupport } from '@openlinker/core/sales-documents';
 import type { IInfaktHttpClient } from '../http/infakt-http-client.interface';
@@ -454,6 +458,13 @@ function isCorrectionRecord(documentType: string): boolean {
  *   backpressure.
  */
 const CORRECTION_ASYNC_POLL_INTERVAL_MS = 2000;
+
+/**
+ * Prefix of the provider task reference handed to core for an in-doubt
+ * correction (#4624). The task status path is resource-specific, so the
+ * reference names the resource it belongs to.
+ */
+const CORRECTION_TASK_REF_PREFIX = 'corrective_invoices:';
 const CORRECTION_ASYNC_POLL_TIMEOUT_MS = 30000;
 
 /**
@@ -487,7 +498,8 @@ export class InfaktInvoicingAdapter
     BankAccountsReader,
     BankAccountDefaultSetter,
     InvoiceEmailSender,
-    ZeroValueLineSupport
+    ZeroValueLineSupport,
+    PendingDocumentResolver
 {
   /**
    * Payment method sent on every issued invoice/correction (#1303) — a
@@ -1464,6 +1476,52 @@ export class InfaktInvoicingAdapter
     return this.awaitCorrectionTask(accepted);
   }
 
+  /**
+   * What became of a correction task OpenLinker stopped waiting for (#4624).
+   * Live run 2026-12-21: the task resolved 201 moments after the 30s poll gave
+   * up, so the correction existed while OpenLinker reported it rejected.
+   *
+   * `created` also kicks the KSeF submission, exactly as the synchronous
+   * success path does. An unknown or 5xx-shaped terminal code, or a hydrated
+   * document that is not a correction, stays `processing` (in doubt): a document
+   * may exist, so nothing may be created again.
+   */
+  async resolvePendingDocument(providerTaskRef: string): Promise<PendingDocumentResolution> {
+    if (!providerTaskRef.startsWith(CORRECTION_TASK_REF_PREFIX)) {
+      return { state: 'processing' };
+    }
+    const taskRef = providerTaskRef.slice(CORRECTION_TASK_REF_PREFIX.length);
+    const task = await this.http.get<InfaktAsyncTaskAccepted>(
+      `async/corrective_invoices/status/${encodeURIComponent(taskRef)}.json`,
+    );
+    if (task.processing_code === 100) {
+      return { state: 'processing' };
+    }
+    if (!task.invoice_uuid || task.invoice_kind !== 'corrective_invoice') {
+      return terminalFailureStatus(task.processing_code) < 500
+        ? { state: 'refused', reason: 'inFakt did not create the correction.' }
+        : { state: 'processing' };
+    }
+    const invoice = await this.http.get<InfaktInvoice>(
+      `corrective_invoices/${encodeURIComponent(task.invoice_uuid)}.json`,
+    );
+    if (invoice.kind !== 'correction') {
+      this.logger.warn(
+        `Infakt task ${taskRef} created a '${invoice.kind}' document (${invoice.uuid}) instead of a correction; left in doubt`,
+      );
+      return { state: 'processing' };
+    }
+    const ksefResult = await this.sendToKsef(invoice.uuid, 'corrective_invoices');
+    return {
+      state: 'created',
+      providerInvoiceId: invoice.uuid,
+      providerInvoiceNumber: invoice.number ?? null,
+      regulatoryStatus: toRegulatoryStatus(ksefResult.status),
+      clearanceReference: ksefResult.ksef_number,
+      issuedAt: null,
+    };
+  }
+
   private async awaitCorrectionTask(initial: InfaktAsyncTaskAccepted): Promise<InfaktInvoice> {
     const taskRef = initial.invoice_task_reference_number;
     const deadline = Date.now() + CORRECTION_ASYNC_POLL_TIMEOUT_MS;
@@ -1474,6 +1532,8 @@ export class InfaktInvoicingAdapter
           `Infakt async correction task ${taskRef} did not resolve within ${CORRECTION_ASYNC_POLL_TIMEOUT_MS}ms`,
           504,
           last,
+          undefined,
+          `${CORRECTION_TASK_REF_PREFIX}${taskRef}`,
         );
       }
       await this.sleep(CORRECTION_ASYNC_POLL_INTERVAL_MS);

@@ -1460,9 +1460,13 @@ export interface InvoiceOutcomePatch {
    * outcome — from the issue command for `issueInvoice`, or the post-correction
    * ("after") lines for `issueCorrection`. NOT write-once at the persistence
    * boundary (unlike `sourceDocument`): the service only ever sets it on the
-   * single terminal `issued` patch. `null` when not captured.
+   * single terminal `issued` patch. `null` when not captured. An in-doubt
+   * asynchronous correction also stores it (#4624): it describes what was
+   * requested, and the record only counts as a document once `issued`.
    */
   issuedLineSnapshot?: IssuedLineSnapshot | null;
+  /** Provider task reference of an in-doubt asynchronous attempt (#4624). */
+  providerTaskRef?: string | null;
 }
 
 /**

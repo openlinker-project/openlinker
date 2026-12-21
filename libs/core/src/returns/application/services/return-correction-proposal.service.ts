@@ -189,6 +189,20 @@ export class ReturnCorrectionProposalService implements IReturnCorrectionProposa
       return { outcome: 'no-disposed-lines', proposal: null, changeId: null, opened: false };
     }
 
+    const latestAttempt = await this.invoices.getLatestInvoiceForOrder(internalOrderId);
+    if (
+      latestAttempt !== null &&
+      latestAttempt.status === 'failed' &&
+      latestAttempt.failureMode === 'in-doubt' &&
+      latestAttempt.documentType === 'corrected'
+    ) {
+      this.logger.warn(
+        `Correction ${latestAttempt.id} for order ${internalOrderId} is in doubt; no proposal for ` +
+          `return ${record.id} until the provider answers`
+      );
+      return { outcome: 'awaiting-provider', proposal: null, changeId: null, opened: false };
+    }
+
     const invoice = await this.invoices.getLatestIssuedInvoiceForOrder(internalOrderId);
     if (invoice === null) {
       this.logger.debug(

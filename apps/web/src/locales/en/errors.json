@@ -168,6 +168,7 @@
     "INVOICE_DOCUMENT_UNAVAILABLE": "This document file is not available.",
     "INVOICE_ISSUE_CONTENDED": "Another request is issuing a document for this order. Try again in a moment.",
     "INVOICE_ISSUE_FAILED": "The document could not be issued. Try again, and contact support if it keeps happening.",
+    "INVOICE_ISSUE_IN_DOUBT": "The provider has not confirmed the document yet, so it may already exist. Do the same thing again to check with the provider: the document will not be created twice.",
     "INVOICE_ISSUE_IN_PROGRESS": "A sales document for this order is being issued now. Wait for it to finish.",
     "INVOICE_ISSUE_REJECTED": "The invoicing service refused the document.",
     "INVOICE_NOT_FOUND": "This sales document no longer exists.",

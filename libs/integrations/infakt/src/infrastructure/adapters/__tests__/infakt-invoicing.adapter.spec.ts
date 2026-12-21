@@ -1379,6 +1379,65 @@ describe('InfaktInvoicingAdapter', () => {
       }
     });
 
+    it('should hand core the task reference when it stops waiting for the correction (#4624)', async () => {
+      jest.useFakeTimers();
+      try {
+        seedAsyncCorrection({ processing_code: 100, processing_description: 'Zlecenie przyjęte' });
+        http.seed(
+          'GET',
+          'async/corrective_invoices/status/task-ref-1.json',
+          asyncTaskFixture({ processing_code: 100, invoice_uuid: undefined }),
+        );
+
+        const pending = adapter.issueCorrection(baseCmd);
+        const settled = expect(pending).rejects.toMatchObject({
+          failureMode: 'in-doubt',
+          providerTaskRef: 'corrective_invoices:task-ref-1',
+        });
+        await jest.advanceTimersByTimeAsync(32000);
+        await settled;
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should report a task inFakt finished later as created and kick the KSeF submission (#4624)', async () => {
+      seedAsyncCorrection();
+      http.seed('GET', 'async/corrective_invoices/status/task-ref-1.json', asyncTaskFixture());
+
+      const answer = await adapter.resolvePendingDocument('corrective_invoices:task-ref-1');
+
+      expect(answer).toMatchObject({ state: 'created', providerInvoiceId: 'corr-uuid-1' });
+      expect(
+        http.calls.some(
+          (c) => c.method === 'POST' && c.path === 'corrective_invoices/corr-uuid-1/send_to_ksef.json',
+        ),
+      ).toBe(true);
+      expect(http.calls.some((c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json')).toBe(
+        false,
+      );
+    });
+
+    it('should keep a task still processing in doubt and report a 4xx terminal code as refused (#4624)', async () => {
+      http.seed(
+        'GET',
+        'async/corrective_invoices/status/task-a.json',
+        asyncTaskFixture({ processing_code: 100, invoice_uuid: undefined }),
+      );
+      http.seed(
+        'GET',
+        'async/corrective_invoices/status/task-b.json',
+        asyncTaskFixture({ processing_code: 422, invoice_uuid: undefined }),
+      );
+
+      await expect(adapter.resolvePendingDocument('corrective_invoices:task-a')).resolves.toEqual({
+        state: 'processing',
+      });
+      await expect(adapter.resolvePendingDocument('corrective_invoices:task-b')).resolves.toMatchObject({
+        state: 'refused',
+      });
+    });
+
     it('should classify a 4xx terminal processing_code as failureMode: rejected (#1763)', async () => {
       // Verified live (2026-07-29): an invalid payload resolves to
       // `{processing_code: 422, processing_description: "Nie udało się

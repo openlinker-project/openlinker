@@ -455,12 +455,14 @@
     },
     "orphanAbsent": "Dla niepowiązanego zwrotu nie przygotowuje się faktury korygującej. Najpierw powiąż go z zamówieniem.",
     "outcomeBadges": {
+      "awaiting-provider": "Korekta w toku",
       "no-disposed-lines": "Jeszcze nic do korekty",
       "no-invoice": "Brak faktury",
       "no-line-snapshot": "Pozycje niezapisane",
       "nothing-correctable": "Nic do korekty"
     },
     "outcomes": {
+      "awaiting-provider": "Poprzednia korekta tego zamówienia czeka na potwierdzenie dostawcy. Ponów ją, żeby sprawdzić u dostawcy, zanim przygotujesz kolejną.",
       "no-disposed-lines": "Żadne zwrócone sztuki nie zostały jeszcze rozdysponowane.",
       "no-invoice": "Dla tego zamówienia nie wystawiono faktury, więc nie ma czego korygować.",
       "no-line-snapshot": "Faktura została wystawiona, zanim OpenLinker zaczął zapisywać jej pozycje, więc nie można ich dopasować automatycznie.",

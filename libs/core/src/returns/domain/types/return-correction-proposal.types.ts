@@ -101,6 +101,10 @@ export type ReturnCorrectionNoMatchReason =
  *   prevent.
  * - `no-disposed-lines` — nothing has been disposed yet, so there is nothing to
  *   credit.
+ * - `awaiting-provider` — an earlier correction for this order ended in doubt
+ *   (the provider may have created it after OpenLinker stopped waiting). No
+ *   proposal until it is resolved: diffing against the document before it
+ *   would credit the same units twice (#4624 live run).
  */
 export const ReturnCorrectionProposalOutcomeValues = [
   'proposed',
@@ -108,6 +112,7 @@ export const ReturnCorrectionProposalOutcomeValues = [
   'no-invoice',
   'no-line-snapshot',
   'no-disposed-lines',
+  'awaiting-provider',
 ] as const;
 
 export type ReturnCorrectionProposalOutcome =

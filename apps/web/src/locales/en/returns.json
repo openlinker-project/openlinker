@@ -449,12 +449,14 @@
     },
     "orphanAbsent": "No credit note is prepared for an unmatched return. Match it to an order first.",
     "outcomeBadges": {
+      "awaiting-provider": "Correction pending",
       "no-disposed-lines": "Nothing to credit yet",
       "no-invoice": "No invoice",
       "no-line-snapshot": "Lines not stored",
       "nothing-correctable": "Nothing to credit"
     },
     "outcomes": {
+      "awaiting-provider": "The previous correction for this order is waiting for the provider to confirm it. Repeat it to check with the provider before preparing another.",
       "no-disposed-lines": "No returned units have been disposed of yet.",
       "no-invoice": "No invoice has been issued for this order, so there is nothing to correct.",
       "no-line-snapshot": "The invoice was issued before OpenLinker recorded its lines, so they cannot be matched automatically.",

@@ -127,7 +127,7 @@ describe('ReturnCorrectionProposalService', () => {
       'findById' | 'findOutstandingRestockEventsForReturn' | 'findComponentActsForReturn'
     >
   >;
-  let invoices: jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder'>>;
+  let invoices: jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder' | 'getLatestInvoiceForOrder'>>;
   let orderChanges: jest.Mocked<IOrderChangeService>;
   let service: ReturnCorrectionProposalService;
 
@@ -142,7 +142,8 @@ describe('ReturnCorrectionProposalService', () => {
 
     invoices = {
       getLatestIssuedInvoiceForOrder: jest.fn().mockResolvedValue(buildInvoice()),
-    } as unknown as jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder'>>;
+      getLatestInvoiceForOrder: jest.fn().mockResolvedValue(null),
+    } as unknown as jest.Mocked<Pick<IInvoiceService, 'getLatestIssuedInvoiceForOrder' | 'getLatestInvoiceForOrder'>>;
 
     orderChanges = {
       openOrReuse: jest
@@ -227,6 +228,22 @@ describe('ReturnCorrectionProposalService', () => {
       const result = await service.buildProposal(input);
 
       expect(result.outcome).toBe('no-invoice');
+      expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
+    });
+
+    it('should hold the proposal while an earlier correction is in doubt, so units are never credited twice (#4624)', async () => {
+      repository.findById.mockResolvedValue(buildReturn([buildLine()]));
+      invoices.getLatestInvoiceForOrder.mockResolvedValue({
+        id: 'corr-doubt',
+        status: 'failed',
+        failureMode: 'in-doubt',
+        documentType: 'corrected',
+      } as never);
+
+      const result = await service.buildProposal(input);
+
+      expect(result.outcome).toBe('awaiting-provider');
+      expect(invoices.getLatestIssuedInvoiceForOrder).not.toHaveBeenCalled();
       expect(orderChanges.openOrReuse).not.toHaveBeenCalled();
     });
 

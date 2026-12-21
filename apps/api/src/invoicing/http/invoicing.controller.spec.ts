@@ -769,6 +769,19 @@ describe('InvoicingController', () => {
       expect(JSON.stringify(body)).not.toContain('Kowalski');
     });
 
+    it('declared in-doubt -> 504 INVOICE_ISSUE_IN_DOUBT, never "rejected by the provider" (#4624)', async () => {
+      orders.getOrderRecord.mockResolvedValue(makeOrderRecord());
+      invoiceService.getInvoice.mockResolvedValue(null);
+      invoiceService.issueInvoice.mockRejectedValue(
+        Object.assign(new Error('task did not resolve within 30000ms'), { failureMode: 'in-doubt' }),
+      );
+      const error = await controller.issueInvoice(dto).catch((e: unknown) => e);
+      const body = (error as { getResponse(): Record<string, unknown>; getStatus(): number });
+      expect(body.getStatus()).toBe(504);
+      expect(body.getResponse()).toMatchObject({ code: 'INVOICE_ISSUE_IN_DOUBT' });
+      expect(JSON.stringify(body.getResponse())).not.toContain('rejected by the provider');
+    });
+
     it('connection-setup refusal -> 422 carrying the adapter reason the panel shows (#3772)', async () => {
       orders.getOrderRecord.mockResolvedValue(makeOrderRecord());
       invoiceService.getInvoice.mockResolvedValue(null);

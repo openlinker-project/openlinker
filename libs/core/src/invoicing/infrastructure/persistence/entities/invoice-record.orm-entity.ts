@@ -253,6 +253,10 @@ export class InvoiceRecordOrmEntity {
   @Column({ type: 'uuid', nullable: true })
   previousAttemptId!: string | null;
 
+  /** Provider task reference of an in-doubt asynchronous attempt (#4624). */
+  @Column({ type: 'text', nullable: true })
+  providerTaskRef!: string | null;
+
   /**
    * Neutral issuance-time line snapshot (#1297) — `{ buyer, currency, lines }`
    * as issued, so a later correction diffs its deltas against the issued lines

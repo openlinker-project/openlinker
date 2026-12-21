@@ -139,6 +139,7 @@ function makeRecord(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
     null,
     overrides.attempt ?? 0,
     overrides.previousAttemptId === undefined ? null : overrides.previousAttemptId,
+    overrides.providerTaskRef === undefined ? null : overrides.providerTaskRef,
   );
 }
 
@@ -226,6 +227,7 @@ describe('InvoiceService', () => {
       findIssuedNonTerminal: jest.fn(),
       findPendingSubmission: jest.fn(),
       findStuckPending: jest.fn(),
+      findResolvableInDoubt: jest.fn().mockResolvedValue([]),
       findManyKeyset: jest.fn(),
     };
     // Default: the order carries no record on any OTHER connection, so the
@@ -1988,6 +1990,80 @@ describe('InvoiceService', () => {
 
         expect(result).toBe(inDoubtHit);
         expect(repo.claimForIssue).not.toHaveBeenCalled();
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+        expect(repo.updateOutcome).not.toHaveBeenCalled();
+      });
+
+      it('#4624: an in-doubt failure with a provider task ref stores the ref and the requested lines', async () => {
+        repo.findByIdempotencyKey.mockResolvedValue(null);
+        repo.create.mockResolvedValue(makeRecord({ id: 'corr-rec', status: 'pending', documentType: 'corrected' }));
+        repo.claimForIssue.mockResolvedValue(makeRecord({ id: 'corr-rec', status: 'issuing', documentType: 'corrected' }));
+        const timeout = Object.assign(new Error('task did not resolve'), {
+          failureMode: 'in-doubt' as const,
+          providerTaskRef: 'task-77',
+        });
+        correctionAdapter.issueCorrection.mockRejectedValue(timeout);
+
+        await expect(service.issueCorrection(makeCorrectionCmd())).rejects.toBe(timeout);
+
+        expect(repo.updateOutcome).toHaveBeenLastCalledWith(
+          'corr-rec',
+          expect.objectContaining({
+            status: 'failed',
+            failureMode: 'in-doubt',
+            providerTaskRef: 'task-77',
+            issuedLineSnapshot: expect.objectContaining({ currency: 'PLN' }),
+          }),
+        );
+      });
+
+      it('#4624: the same correction requested again asks the provider about the task and never sends it twice', async () => {
+        const inDoubt = makeRecord({
+          id: 'corr-f',
+          status: 'failed',
+          failureMode: 'in-doubt',
+          documentType: 'corrected',
+          providerTaskRef: 'task-77',
+        });
+        repo.findByIdempotencyKey.mockResolvedValue(inDoubt);
+        const resolvePendingDocument = jest.fn().mockResolvedValue({
+          state: 'created',
+          providerInvoiceId: 'PROV-KOR-1',
+          providerInvoiceNumber: 'KOR/1',
+          regulatoryStatus: 'submitted',
+          clearanceReference: null,
+          issuedAt: new Date('2026-12-21T10:00:00Z'),
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue({ ...correctionAdapter, resolvePendingDocument });
+        repo.updateOutcome.mockResolvedValue(
+          makeRecord({ id: 'corr-f', status: 'issued', documentType: 'corrected' }),
+        );
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(resolvePendingDocument).toHaveBeenCalledWith('task-77');
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+        expect(repo.updateOutcome).toHaveBeenCalledWith(
+          'corr-f',
+          expect.objectContaining({ status: 'issued', providerInvoiceId: 'PROV-KOR-1', failureMode: null }),
+        );
+        expect(result.status).toBe('issued');
+      });
+
+      it('#4624: a task still processing leaves the record in doubt with no provider call', async () => {
+        const inDoubt = makeRecord({
+          id: 'corr-f',
+          status: 'failed',
+          failureMode: 'in-doubt',
+          providerTaskRef: 'task-77',
+        });
+        repo.findByIdempotencyKey.mockResolvedValue(inDoubt);
+        const resolvePendingDocument = jest.fn().mockResolvedValue({ state: 'processing' });
+        integrations.getCapabilityAdapter.mockResolvedValue({ ...correctionAdapter, resolvePendingDocument });
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result).toBe(inDoubt);
         expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
         expect(repo.updateOutcome).not.toHaveBeenCalled();
       });

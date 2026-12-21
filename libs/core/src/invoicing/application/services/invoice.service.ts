@@ -69,6 +69,8 @@ import {
 } from './invoice-issue-lock';
 import { MissingNumberingSeriesException } from '../../domain/exceptions/missing-numbering-series.exception';
 import { deriveCorrectionFallbackKey } from '../../domain/idempotency/correction-fallback-key';
+import { readProviderTaskRef } from '../../domain/types/pending-document.types';
+import { isResolvableInDoubt, resolveInDoubtRecord } from './pending-document-resolution';
 import { taxRatePercentToFraction } from '../../domain/types/tax-rate-notation.types';
 import { findMissingTaxRate } from '../../domain/types/order-tax-rate-gate.types';
 import {
@@ -1172,6 +1174,20 @@ export class InvoiceService implements IInvoiceService {
       return existing;
     }
 
+    if (isResolvableInDoubt(existing)) {
+      // The same correction requested again while the provider may still be
+      // creating it (#4624): ask the provider, never send it twice.
+      const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
+        cmd.connectionId,
+        INVOICING_CAPABILITY,
+      );
+      const resolved = await resolveInDoubtRecord(this.repo, adapter, existing, this.logger);
+      if (resolved.status !== 'failed' || !resolved.isReattemptableFailure) {
+        return resolved;
+      }
+      return this.issueCorrectionWithAdapter(cmd, resolved.id);
+    }
+
     if (existing.status === 'failed' && !existing.isReattemptableFailure) {
       this.logger.warn(
         `Correction record ${existing.id} failed in-doubt (failureMode=${existing.failureMode ?? 'unknown'}); ` +
@@ -1269,29 +1285,6 @@ export class InvoiceService implements IInvoiceService {
       throw error;
     }
 
-    let issueResult: IssueInvoiceResult;
-    try {
-      issueResult = await adapter.issueCorrection(cmd);
-    } catch (error) {
-      const sanitized = this.sanitizeError(error);
-      const { failureMode, failureCode, failureReason } = classifyInvoiceFailure(error);
-      this.logger.warn(
-        `Correction issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`,
-      );
-      await this.repo.updateOutcome(recordId, {
-        status: 'failed',
-        errorMessage: sanitized,
-        failureMode,
-        failureCode,
-        failureReason,
-        // Release the lease: the attempt is over (terminal rejection or in-doubt).
-        leaseExpiresAt: null,
-      });
-      throw error;
-    }
-
-    const { record: issued, seller, sourceDocument, documentLines, documentDates } = issueResult;
-
     // #1582: the buyer captured on the correction's own snapshot is the OVERRIDE
     // buyer when one was supplied (a buyer-identity correction), else the original
     // document's buyer - so a correction-of-correction diffs against the buyer as
@@ -1307,7 +1300,9 @@ export class InvoiceService implements IInvoiceService {
     const correctedLines = cmd.originalDocument
       ? applyCorrectionDeltas(cmd.originalDocument.lines, cmd.lines)
       : null;
-    const issuedLineSnapshot: IssuedLineSnapshot | null =
+    const snapshotFor = (
+      documentDates: IssueInvoiceResult['documentDates'],
+    ): IssuedLineSnapshot | null =>
       cmd.originalDocument && correctedLines && correctionBuyer
         ? {
             buyer: correctionBuyer,
@@ -1321,6 +1316,40 @@ export class InvoiceService implements IInvoiceService {
               : {}),
           }
         : null;
+    // What was requested, stored with an in-doubt failure; the issued record
+    // stores the same lines with the dates the provider printed.
+    const requestedLineSnapshot = snapshotFor(undefined);
+
+    let issueResult: IssueInvoiceResult;
+    try {
+      issueResult = await adapter.issueCorrection(cmd);
+    } catch (error) {
+      const sanitized = this.sanitizeError(error);
+      const { failureMode, failureCode, failureReason } = classifyInvoiceFailure(error);
+      this.logger.warn(
+        `Correction issuance failed for record ${recordId} (failureMode=${failureMode}, failureCode=${failureCode}): ${sanitized}`,
+      );
+      // An asynchronous provider that stopped being waited on hands back its task
+      // reference (#4624). Stored with the requested lines, it lets the same
+      // request or the recovery sweep ask what became of the task instead of
+      // sending the correction again.
+      const providerTaskRef = failureMode === 'in-doubt' ? readProviderTaskRef(error) : null;
+      await this.repo.updateOutcome(recordId, {
+        status: 'failed',
+        errorMessage: sanitized,
+        failureMode,
+        failureCode,
+        failureReason,
+        // Release the lease: the attempt is over (terminal rejection or in-doubt).
+        leaseExpiresAt: null,
+        ...(providerTaskRef !== null ? { providerTaskRef, issuedLineSnapshot: requestedLineSnapshot } : {}),
+      });
+      throw error;
+    }
+
+    const { record: issued, seller, sourceDocument, documentLines, documentDates } = issueResult;
+    const issuedLineSnapshot = snapshotFor(documentDates);
+
     // W2/W3 (#1229 follow-up): a correction's displayed content and source
     // document were previously never persisted at all - every corrected
     // invoice's "View"/"Preview" 409'd with "no source document available"

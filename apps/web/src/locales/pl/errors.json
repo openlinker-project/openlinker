@@ -168,6 +168,7 @@
     "INVOICE_DOCUMENT_UNAVAILABLE": "Plik tego dokumentu jest niedostępny.",
     "INVOICE_ISSUE_CONTENDED": "Inne żądanie wystawia właśnie dokument dla tego zamówienia. Spróbuj ponownie za chwilę.",
     "INVOICE_ISSUE_FAILED": "Nie udało się wystawić dokumentu. Spróbuj ponownie, a jeśli problem się powtarza, skontaktuj się z pomocą techniczną.",
+    "INVOICE_ISSUE_IN_DOUBT": "Dostawca jeszcze nie potwierdził dokumentu, więc mógł już powstać. Ponów tę samą operację, żeby sprawdzić u dostawcy: dokument nie powstanie drugi raz.",
     "INVOICE_ISSUE_IN_PROGRESS": "Dokument sprzedaży dla tego zamówienia jest właśnie wystawiany. Poczekaj na zakończenie.",
     "INVOICE_ISSUE_REJECTED": "Serwis fakturowy odrzucił dokument.",
     "INVOICE_NOT_FOUND": "Ten dokument sprzedaży już nie istnieje.",
