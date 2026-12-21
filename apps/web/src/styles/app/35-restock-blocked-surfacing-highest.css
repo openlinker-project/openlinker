@@ -12,8 +12,14 @@
    -------------------------------------------------------------------------- */
 
 .returns-restock-blocked__body,
+.returns-restock-blocked__cause,
 .returns-restock-blocked__remedy {
   margin: 0 0 var(--space-2);
+}
+
+/* The master's own words can be a long unbroken id or url. */
+.returns-restock-blocked__cause {
+  overflow-wrap: anywhere;
 }
 
 .returns-restock-blocked__actions {

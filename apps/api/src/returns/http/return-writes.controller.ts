@@ -396,6 +396,7 @@ export class ReturnWritesController {
       disposition: dto.disposition,
       note: dto.note ?? null,
       actorUserId: user.id,
+      ...(dto.retryBlocked === true ? { retryBlocked: true } : {}),
       ...(bundle === undefined ? {} : { bundle }),
     });
 

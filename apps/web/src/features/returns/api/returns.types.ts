@@ -525,6 +525,8 @@ export interface DisposeReturnLineInput {
   note?: string;
   /** Bundle lines only (#3933): the component variants that came back. Absent means all. */
   returnedVariantIds?: string[];
+  /** Retry a restock the master definitely refused, after fixing the cause (#4624). */
+  retryBlocked?: boolean;
 }
 
 export interface BundleReturnComponent {

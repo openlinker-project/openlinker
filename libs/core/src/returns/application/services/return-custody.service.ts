@@ -301,7 +301,19 @@ export class ReturnCustodyService implements IReturnCustodyService {
       // lock, never before it, so a concurrent submission cannot race this read.
       const outstanding = await this.repository.findOutstandingRestockEvents(lineId);
       if (outstanding.length > 0) {
-        throw new ReturnRestockAlreadyBlockedError(lineId);
+        // #4624: after fixing what the master refused (a Shopify location without
+        // the variant), the operator may retry instead of attesting by hand. Only
+        // a definite refusal: an `in_doubt` act's units may already be booked.
+        // Never a bundle: its components settle one act each, so a retry of the
+        // whole set would book again the components that already landed.
+        const retryable =
+          input.retryBlocked === true &&
+          input.bundle === undefined &&
+          outstanding.every((event) => event.restockState === 'blocked');
+        if (!retryable) {
+          throw new ReturnRestockAlreadyBlockedError(lineId);
+        }
+        await this.repository.supersedeBlockedRestocks(lineId);
       }
 
       if (input.bundle !== undefined) {

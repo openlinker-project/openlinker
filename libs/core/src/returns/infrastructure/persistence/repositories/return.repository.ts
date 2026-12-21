@@ -1543,6 +1543,17 @@ export class ReturnRepository implements ReturnRepositoryPort {
     return rows.map((row) => this.toLineEventDomain(row));
   }
 
+  async supersedeBlockedRestocks(lineId: string): Promise<number> {
+    const result = await this.lineEvents
+      .createQueryBuilder()
+      .update()
+      .set({ restockState: 'superseded' })
+      .where('"returnLineId" = :lineId', { lineId })
+      .andWhere(`"restockState" = 'blocked'`)
+      .execute();
+    return result.affected ?? 0;
+  }
+
   async findOutstandingRestockEventsForReturn(returnId: string): Promise<ReturnLineEvent[]> {
     const rows = await this.lineEvents
       .createQueryBuilder('event')

@@ -85,6 +85,12 @@ export interface DisposeLineInput {
   bundle?: BundleReturnInput;
   note?: string | null;
   actorUserId?: string | null;
+  /**
+   * Retry a restock the master definitely refused (#4624), after the operator
+   * fixed the cause. The outstanding `blocked` acts become `superseded` and the
+   * restock runs again. Refused while any act is `in_doubt`, and for a bundle.
+   */
+  retryBlocked?: boolean;
 }
 
 /**

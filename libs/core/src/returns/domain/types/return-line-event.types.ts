@@ -93,6 +93,13 @@ export const ReturnRestockStateValues = [
   'deduplicated',
   'blocked',
   'handled_manually',
+  /**
+   * A `blocked` act an operator replaced by retrying the same restock after
+   * fixing what the master refused (#4624: a Shopify location without the
+   * variant). Only a definite refusal can be superseded; an `in_doubt` act
+   * never is, because its units may already be in the master's book.
+   */
+  'superseded',
 ] as const;
 
 export type ReturnRestockState = (typeof ReturnRestockStateValues)[number];

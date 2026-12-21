@@ -19,6 +19,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -94,6 +95,15 @@ export class DisposeReturnLineDto {
   @IsString()
   @MaxLength(NOTE_MAX_LENGTH)
   note?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Retry a restock the inventory master definitely refused, after fixing the cause. ' +
+      'Refused (409) while an earlier attempt is in doubt.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  retryBlocked?: boolean;
 }
 
 export class MarkReturnLineNotReturnedDto {

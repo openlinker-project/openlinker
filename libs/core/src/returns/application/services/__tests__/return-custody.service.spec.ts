@@ -105,6 +105,7 @@ describe('ReturnCustodyService', () => {
     runLineWrite: jest.Mock;
     settleLineRestock: jest.Mock;
     findOutstandingRestockEvents: jest.Mock;
+    supersedeBlockedRestocks: jest.Mock;
     findOutstandingRestockEventsForReturn: jest.Mock;
     findAttestationsForReturn: jest.Mock;
     listLineEvents: jest.Mock;
@@ -161,6 +162,7 @@ describe('ReturnCustodyService', () => {
         }
       ),
       findOutstandingRestockEvents: jest.fn(() => Promise.resolve([])),
+      supersedeBlockedRestocks: jest.fn(() => Promise.resolve(1)),
       findOutstandingRestockEventsForReturn: jest.fn(() => Promise.resolve([])),
       findAttestationsForReturn: jest.fn(() => Promise.resolve([])),
       listLineEvents: jest.fn(() => Promise.resolve([])),
@@ -526,6 +528,34 @@ describe('ReturnCustodyService', () => {
 
         expect(result.restockBlocked).toBeNull();
         expect(settledOutcome).toMatchObject({ quantityRestocked: 2 });
+      });
+
+      it('should retry a definitely refused restock when asked, superseding the block (#4624)', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        const result = await service.disposeLine(LINE_ID, {
+          quantity: 2,
+          disposition: 'restock',
+          retryBlocked: true,
+        });
+
+        expect(repository.supersedeBlockedRestocks).toHaveBeenCalledWith(LINE_ID);
+        expect(adjustInventory).toHaveBeenCalledTimes(1);
+        expect(result.restockBlocked).toBeNull();
+      });
+
+      it('should refuse a retry while an earlier attempt is in doubt (#4624)', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'doubt-1', restockState: 'in_doubt', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock', retryBlocked: true })
+        ).rejects.toBeInstanceOf(ReturnRestockAlreadyBlockedError);
+        expect(repository.supersedeBlockedRestocks).not.toHaveBeenCalled();
+        expect(adjustInventory).not.toHaveBeenCalled();
       });
     });
 
