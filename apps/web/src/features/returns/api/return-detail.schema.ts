@@ -156,6 +156,7 @@ const returnDetailSchema = z.object({
   updatedAt: z.string(),
   lines: z.array(z.unknown()).nullish(),
   declineAvailability: declineAvailabilitySchema.nullish(),
+  authorizeAvailability: declineAvailabilitySchema.nullish(),
   // Keyed by return-line id (#3498 review) — several `InventoryMaster`
   // connections can resolve a different owner per LINE, so one shared answer
   // for the whole return could not represent that. `z.record` rather than
@@ -332,6 +333,15 @@ export function parseReturnDetail(raw: unknown, returnId: string): ReturnDetail 
       availability === undefined || availability === null
         ? UNREADABLE_DECLINE_AVAILABILITY
         : { supported: availability.supported, reason: orNull(availability.reason) },
+    // Unreadable reads as "cannot", for the decline's reason: an enabled button
+    // for a write the channel may refuse is the worse failure.
+    authorizeAvailability:
+      parsed.data.authorizeAvailability === undefined || parsed.data.authorizeAvailability === null
+        ? UNREADABLE_DECLINE_AVAILABILITY
+        : {
+            supported: parsed.data.authorizeAvailability.supported,
+            reason: orNull(parsed.data.authorizeAvailability.reason),
+          },
     // An unreadable or absent array degrades to EMPTY, and that is safe ONLY
     // here: the row flag is what claims "this return has a problem", and it
     // degrades to `null` (not reported) rather than to `false`. If the detail's

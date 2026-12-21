@@ -19,7 +19,9 @@
     "timelineUnreadable": "Nie udało się odczytać aktywności zwrotów dla tego zamówienia."
   },
   "authorizeReturnDialog": {
+    "accept": "Akceptuj",
     "cancel": "Jeszcze nie",
+    "channelFallback": "Kanał sprzedaży",
     "confirm": "Zatwierdź",
     "confirming": "Zatwierdzanie…",
     "description": "Ten zwrot został zapisany przez Ciebie. Zatwierdzenie to ślad do audytu: potwierdza, że zwrot naprawdę był. Nie blokuje przyjęcia na stan ani zwrotu pieniędzy, które działają niezależnie.",
@@ -27,6 +29,10 @@
     "refusedAcknowledge": "Rozumiem",
     "refusedBody": "Ten zwrot przyszedł ze źródła, które już o nim zdecydowało. OpenLinker zatwierdza tylko zwroty zapisane tutaj przez operatora.",
     "refusedTitle": "Nie można zatwierdzić tego zwrotu",
+    "sourceDescription": "{channel} dostanie akceptację tego zgłoszenia i wyśle kupującemu e-mail z instrukcją zwrotu.",
+    "sourceRefusedBody": "{channel} nie przyjął akceptacji. Odpowiedź kanału:",
+    "sourceRefusedTitle": "Kanał odrzucił akceptację",
+    "sourceTitle": "Zaakceptować zgłoszenie?",
     "title": "Zatwierdzić ten zwrot?"
   },
   "custody": {

@@ -52,6 +52,7 @@ import {
   CorrectionProposalPanel,
   useReturnProposalQuery,
   ReturnDeclineAction,
+  ReturnApproveAction,
   ReturnRailsNote,
   ReturnActivityTimeline,
   ReturnOrphanBanner,
@@ -297,6 +298,7 @@ export function ReturnDetailPage(): ReactElement {
         <div className="button-group">
           <GiftsGuide variant="returns" />
           <ReturnDeclineAction detail={detail} writeAccess={writeAccess} placement="header" notesTarget={declineNotes} />
+          <ReturnApproveAction detail={detail} writeAccess={writeAccess} channelName={connection?.name ?? null} />
           {detail.declinedAt !== null ? (
             <StatusBadge tone="warning" compact>
               {rowCopy.declined}

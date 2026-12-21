@@ -237,6 +237,20 @@ describe('ReturnsExceptionFilter — the #2376 write-API refusals', () => {
     }
   });
 
+  it('should pass the source words on a refused approval as providerMessage (#4624)', () => {
+    const refused = createHost();
+    filter.catch(
+      new ReturnAuthorizeRefusedError('r', 'source-refused', 'Return is not in a requested state') as never,
+      refused.host
+    );
+    const ingested = createHost();
+    filter.catch(new ReturnAuthorizeRefusedError('r', 'source-ingested') as never, ingested.host);
+
+    expect(refused.captured.status).toHaveBeenCalledWith(409);
+    expect(refused.captured.body?.providerMessage).toBe('Return is not in a requested state');
+    expect(ingested.captured.body).not.toHaveProperty('providerMessage');
+  });
+
   it('should split ReturnMatchRefusedError by reason, not by class', () => {
     // The whole point of the split: answering 409 for both would tell an
     // operator the return was in a bad state when their typo was the problem.

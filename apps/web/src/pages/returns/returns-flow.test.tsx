@@ -280,6 +280,7 @@ describe('returns flows (#3078/#3086)', () => {
       lines: [],
       droppedLineCount: 0,
       declineAvailability: { supported: false, reason: 'no-source-return-id' },
+      authorizeAvailability: { supported: false, reason: 'source-declares-no-authorize' },
       restockBlocked: null,
       restockBlocks: [],
       restockAttestations: [],

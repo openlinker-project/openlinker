@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, type RenderResult } from '@testing-library/react';
+import { cleanup, screen, waitFor, within, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -91,6 +91,7 @@ function makeDetail(overrides: Partial<ReturnDetail> = {}): ReturnDetail {
     lines: [makeLine()],
     droppedLineCount: 0,
     declineAvailability: { supported: true, reason: null },
+    authorizeAvailability: { supported: false, reason: 'source-declares-no-authorize' },
     restockBlocked: null,
     restockBlocks: [],
     restockAttestations: [],
@@ -117,6 +118,7 @@ interface SetupOptions {
   disposeLine?: Mock;
   getCorrectionProposal?: Mock;
   listReturnEventsForReturn?: Mock;
+  authorizeFn?: Mock;
   authenticated?: boolean;
 }
 
@@ -144,6 +146,7 @@ function setup(options: SetupOptions = {}): SetupResult {
     returns: {
       get: getFn,
       decline: declineFn,
+      authorize: options.authorizeFn ?? vi.fn().mockResolvedValue({ outcome: 'authorized' }),
       receiveLine,
       disposeLine,
       getCorrectionProposal:
@@ -403,6 +406,50 @@ describe('ReturnDetailPage', () => {
       });
       // The dialog stays open so the operator keeps the code they typed.
       expect(screen.getByLabelText('Channel rejection code')).toBeInTheDocument();
+    });
+
+    it('should offer Accept on a channel request the channel can approve, naming the channel (#4624)', async () => {
+      const user = userEvent.setup();
+      const authorizeFn = vi.fn().mockResolvedValue({ outcome: 'authorized' });
+      setup({
+        authorizeFn,
+        detail: makeDetail({ authorizeAvailability: { supported: true, reason: null } }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Accept' }));
+      expect(
+        screen.getByText('Allegro Main gets the acceptance and e-mails the buyer the return instructions.')
+      ).toBeInTheDocument();
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept' }));
+      await waitFor(() => {
+        expect(authorizeFn).toHaveBeenCalledWith(RETURN_ID);
+      });
+    });
+
+    it('should show the channel answer when it refuses the acceptance (#4624)', async () => {
+      const user = userEvent.setup();
+      const authorizeFn = vi.fn().mockRejectedValue(
+        new ApiError('refused', 409, {
+          code: 'RETURN_AUTHORIZE_REFUSED',
+          reason: 'source-refused',
+          providerMessage: 'Return is not in a requested state',
+        })
+      );
+      setup({
+        authorizeFn,
+        detail: makeDetail({ authorizeAvailability: { supported: true, reason: null } }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Accept' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByText('Return is not in a requested state')).toBeInTheDocument();
+    });
+
+    it('should not offer Accept where the channel takes no approval', async () => {
+      setup();
+
+      await screen.findByRole('button', { name: 'Decline return' });
+      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     });
 
     it('should explain an unsupported source instead of offering the action', async () => {

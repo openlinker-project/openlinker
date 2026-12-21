@@ -325,6 +325,16 @@ export interface ReturnDeclineAvailability {
   reason: ReturnDeclineUnsupportedReason | string | null;
 }
 
+/**
+ * Whether OpenLinker can approve this return (#4624): always for one an
+ * operator recorded, and for a channel return only when the channel takes an
+ * approval (Shopify `returnApproveRequest`). Resolved server-side.
+ */
+export interface ReturnAuthorizeAvailability {
+  supported: boolean;
+  reason: 'no-source-return-id' | 'source-declares-no-authorize' | string | null;
+}
+
 /** The hydrated aggregate: the list header, its lines, and the decline fact. */
 /**
  * Where a restock WOULD land, mirror of core's `ReturnRestockTargetStatus`.
@@ -466,6 +476,7 @@ export interface ReturnCorrectionProposalResult {
 export interface ReturnDetail extends ReturnListItem {
   lines: ReturnLine[];
   declineAvailability: ReturnDeclineAvailability;
+  authorizeAvailability: ReturnAuthorizeAvailability;
   /**
    * Where a restock would land, PER LINE (#2380, widened #3486/#3498 review).
    * Keyed by return-line id — never one shared answer for the whole return,

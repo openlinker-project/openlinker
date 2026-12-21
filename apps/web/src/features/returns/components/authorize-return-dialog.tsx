@@ -32,7 +32,8 @@ import type { ReactElement } from 'react';
 import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useAuthorizeReturnMutation } from '../hooks/use-authorize-return-mutation';
 import { isSourceIngestedAuthorizeRefusal } from '../lib/authorize-error';
-import { useMessages } from '../../../shared/i18n';
+import { ApiError } from '../../../shared/api/api-error';
+import { interpolate, useMessages } from '../../../shared/i18n';
 
 interface AuthorizeReturnDialogProps {
   returnId: string;
@@ -40,6 +41,11 @@ interface AuthorizeReturnDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Called once the return is confirmed authorized — including an idempotent repeat. */
   onAuthorized?: () => void;
+  /**
+   * #4624: set for a return that came from a sales channel. The approval then
+   * goes to that channel, and the dialog names it.
+   */
+  channelName?: string | null;
 }
 
 export function AuthorizeReturnDialog({
@@ -47,11 +53,17 @@ export function AuthorizeReturnDialog({
   open,
   onOpenChange,
   onAuthorized,
+  channelName = null,
 }: AuthorizeReturnDialogProps): ReactElement {
   const copy = useMessages('returns').authorizeReturnDialog;
   const mutation = useAuthorizeReturnMutation(returnId);
 
   const refused = mutation.isError && isSourceIngestedAuthorizeRefusal(mutation.error);
+  const channelRefusal =
+    mutation.isError && mutation.error instanceof ApiError && mutation.error.code === 'RETURN_AUTHORIZE_REFUSED'
+      ? (mutation.error.providerMessage ?? null)
+      : null;
+  const atChannel = channelName !== null;
 
   function handleConfirm(): void {
     if (mutation.isPending) return;
@@ -89,10 +101,19 @@ export function AuthorizeReturnDialog({
           </>
         ) : (
           <>
-            <DialogTitle>{copy.title}</DialogTitle>
-            <DialogDescription>{copy.description}</DialogDescription>
+            <DialogTitle>{atChannel ? copy.sourceTitle : copy.title}</DialogTitle>
+            <DialogDescription>
+              {atChannel ? interpolate(copy.sourceDescription, { channel: channelName }) : copy.description}
+            </DialogDescription>
 
-            {mutation.isError ? <Alert tone="error">{copy.genericError}</Alert> : null}
+            {channelRefusal !== null ? (
+              <Alert tone="error" title={copy.sourceRefusedTitle}>
+                <p>{interpolate(copy.sourceRefusedBody, { channel: channelName ?? '' })}</p>
+                <p className="mono-text">{channelRefusal}</p>
+              </Alert>
+            ) : mutation.isError ? (
+              <Alert tone="error">{copy.genericError}</Alert>
+            ) : null}
 
             <DialogFooter>
               <Button
@@ -106,7 +127,7 @@ export function AuthorizeReturnDialog({
                 {copy.cancel}
               </Button>
               <Button type="button" disabled={mutation.isPending} onClick={handleConfirm}>
-                {mutation.isPending ? copy.confirming : copy.confirm}
+                {mutation.isPending ? copy.confirming : atChannel ? copy.accept : copy.confirm}
               </Button>
             </DialogFooter>
           </>

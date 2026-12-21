@@ -19,7 +19,9 @@
     "timelineUnreadable": "The return activity for this order could not be read."
   },
   "authorizeReturnDialog": {
+    "accept": "Accept",
     "cancel": "Not yet",
+    "channelFallback": "The sales channel",
     "confirm": "Approve",
     "confirming": "Approving…",
     "description": "You recorded this return yourself. Approving it is an audit stamp confirming it really happened - it does not hold up restock or refund, which already act on the return on their own.",
@@ -27,6 +29,10 @@
     "refusedAcknowledge": "Got it",
     "refusedBody": "This return came in from the source, which already decided it. OpenLinker only approves returns recorded here by an operator.",
     "refusedTitle": "Can't approve this one",
+    "sourceDescription": "{channel} gets the acceptance and e-mails the buyer the return instructions.",
+    "sourceRefusedBody": "{channel} did not take the acceptance. The channel's answer:",
+    "sourceRefusedTitle": "The channel refused the acceptance",
+    "sourceTitle": "Accept this request?",
     "title": "Give this the OK?"
   },
   "custody": {

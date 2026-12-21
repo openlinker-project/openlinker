@@ -111,6 +111,7 @@ export { AuthorizeReturnDialog } from './components/authorize-return-dialog';
 // sub-issues has it opened from the returns list, not from a row).
 export { RecordReturnDialog } from './components/record-return-dialog';
 export { ReturnDeclineAction } from './components/return-decline-action';
+export { ReturnApproveAction } from './components/return-approve-action';
 export { ReturnLineStateChip } from './components/return-line-state-chips';
 export { ReturnLinesTable } from './components/return-lines-table';
 export { ReturnOrphanBanner } from './components/return-orphan-banner';

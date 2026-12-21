@@ -146,6 +146,9 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
 
     const reason = this.resolveReason(exception);
     const trigger = exception instanceof ReturnNotAttributedError ? exception.trigger : null;
+    // #4624: the source's own words when it refused an approval, verbatim.
+    const providerMessage =
+      exception instanceof ReturnAuthorizeRefusedError ? exception.detail : null;
 
     response.status(statusCode).json(
       codedErrorBody(
@@ -164,6 +167,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
           ...(trigger === null ? {} : { trigger }),
           // The actionable reason (#2376), kept top-level for the same clients.
           ...(reason === null ? {} : { reason }),
+          ...(providerMessage === null ? {} : { providerMessage }),
         }
       )
     );

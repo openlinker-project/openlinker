@@ -585,7 +585,7 @@ describe('ShopifyOrderSourceAdapter', () => {
     it('should approve a requested return and answer one already approved as a success (#4624)', async () => {
       const approve = jest.fn().mockResolvedValue({ returnApproveRequest: { return: { status: 'OPEN' }, userErrors: [] } });
       await expect(build(approve).authorizeReturn({ externalReturnId: '77' })).resolves.toMatchObject({ rawStatus: 'OPEN' });
-      expect((approve.mock.calls[0] as unknown[])[1]).toEqual({ input: { id: 'gid://shopify/Return/77', notifyCustomer: false } });
+      expect((approve.mock.calls[0] as unknown[])[1]).toEqual({ input: { id: 'gid://shopify/Return/77', notifyCustomer: true } });
 
       const refused = { returnApproveRequest: { return: null, userErrors: [{ code: 'INVALID_STATE', message: 'not requested' }] } };
       const alreadyOpen = jest.fn().mockResolvedValueOnce(refused).mockResolvedValueOnce({ node: { status: 'OPEN' } });

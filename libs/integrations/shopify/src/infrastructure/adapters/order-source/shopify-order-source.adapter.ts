@@ -773,6 +773,8 @@ export class ShopifyOrderSourceAdapter
    * already `OPEN` (approved) or `CLOSED` is a success: the intent is satisfied.
    * A throttle stays platform-native and in doubt; any other userErrors answer
    * is Shopify deterministically refusing, which core records as a refusal.
+   * `notifyCustomer: true`: Shopify then e-mails the buyer the return
+   * instructions, which is what an approval is for.
    */
   async authorizeReturn(command: ReturnAuthorizeCommand): Promise<ReturnAuthorizeResult> {
     const id = toShopifyGid('Return', command.externalReturnId);
@@ -781,7 +783,7 @@ export class ShopifyOrderSourceAdapter
         return: { status: string } | null;
         userErrors: ReadonlyArray<{ code: string | null; message: string }>;
       } | null;
-    }>(RETURN_APPROVE_MUTATION, { input: { id, notifyCustomer: false } });
+    }>(RETURN_APPROVE_MUTATION, { input: { id, notifyCustomer: true } });
     const payload = data.returnApproveRequest;
     const errors = payload?.userErrors ?? [];
     if (errors.length > 0) {

@@ -102,6 +102,7 @@ function makeDetail(overrides: Partial<ReturnDetail> = {}): ReturnDetail {
     lines: [makeLine()],
     droppedLineCount: 0,
     declineAvailability: { supported: true, reason: null },
+    authorizeAvailability: { supported: false, reason: 'source-declares-no-authorize' },
     restockBlocked: null,
     restockBlocks: [],
     restockAttestations: [],

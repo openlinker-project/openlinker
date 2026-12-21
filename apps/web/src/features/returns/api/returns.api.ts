@@ -241,12 +241,13 @@ export interface ReturnsApi {
   recordCorrectionProposal: (returnId: string) => Promise<ReturnCorrectionProposalResult>;
 
   /**
-   * `POST /returns/:returnId/authorize` — authorize an operator-authored
-   * return (#2372/#2376).
+   * `POST /returns/:returnId/authorize` — authorize a return (#2372/#2376).
    *
-   * Restricted to `origin: 'operator_authored'` — a source-ingested return is
-   * refused 409 with `reason: 'source-ingested'`, which the caller gates
-   * against at the worklist level rather than discover here.
+   * An operator-authored return is OpenLinker's own approval. A channel return
+   * is approved AT the channel when it declares the capability (#4624, Shopify);
+   * otherwise it is refused 409 `reason: 'source-ingested'`, and a channel that
+   * refuses is 409 `reason: 'source-refused'` with its words in `providerMessage`.
+   * Read `authorizeAvailability` on the detail before offering the action.
    * `already-authorized` is a SUCCESS outcome, not a refusal — the act is
    * idempotent.
    */
