@@ -420,7 +420,7 @@ describe('ReturnRepository.upsertFromSource', () => {
   it('should read quantityReceived only as a floor, never write it', async () => {
     await repository.upsertFromSource(buildUpsertInput());
 
-    const sql = lineSql();
+    const sql = lineSql() ?? '';
     expect(sql).not.toContain('"quantityReceived" =');
     expect(sql.slice(0, sql.indexOf('VALUES'))).not.toContain('"quantityReceived"');
   });
