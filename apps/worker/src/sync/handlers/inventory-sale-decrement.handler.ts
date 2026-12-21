@@ -32,6 +32,7 @@ import {
   type IFulfillmentWorkQueryService,
 } from '@openlinker/core/fulfillment';
 import {
+  classifySaleLine,
   INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
   type IInventorySaleDecrementService,
   type SaleDecrementAttention,
@@ -123,15 +124,10 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
         productVariantId:
           line.productVariantId === item.productId ? null : line.productVariantId,
         quantity,
-        // A component of a bundle OpenLinker expanded: the shop that sold it
-        // lowered the bundle product, so the service must know which one. A
-        // multipack of the same product is not a different product and keeps
-        // the plain line's treatment.
-        ...bundleProductOf(item, commercialById),
-        // A bundle's gift slot is a gift too: it ships with the set but was not sold.
-        ...(item.gift !== undefined || item.giftSlot === true
-          ? { movementReason: 'gift' as const }
-          : {}),
+        // A bundle component (the shop that sold it lowered the bundle product,
+        // so the service must know which one) and a gift line, classified the
+        // same way the unrouted path classifies them.
+        ...classifySaleLine(item, commercialById),
       });
     }
 
@@ -221,15 +217,4 @@ export class InventorySaleDecrementHandler implements SyncJobHandler {
 
     return { schemaVersion: 1, workId, orderId };
   }
-}
-
-/** `{ bundleProductId }` for a component of a bundle of ANOTHER product, else nothing. */
-function bundleProductOf(
-  item: { parentLineId?: string; productId: string },
-  commercialById: ReadonlyMap<string, { productId: string }>
-): { bundleProductId?: string } {
-  if (item.parentLineId === undefined) return {};
-  const parent = commercialById.get(item.parentLineId);
-  if (parent === undefined || parent.productId === item.productId) return {};
-  return { bundleProductId: parent.productId };
 }

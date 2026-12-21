@@ -261,6 +261,8 @@ export {
   buildUnresolvedSaleDecrementKey,
   buildSaleReversalIdempotencyKey,
   buildUnroutedSaleWorkId,
+  classifySaleLine,
+  type SaleLineClassificationSource,
   isUnroutedSaleWorkId,
   deriveSaleDecrementAttention,
   resolveSaleDecrementOwner,

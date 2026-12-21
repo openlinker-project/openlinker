@@ -2317,6 +2317,35 @@ describe('OrderSyncService', () => {
       expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
     });
 
+    it('should lower nothing for an order first seen already cancelled', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      const request = bundleRequest();
+
+      await service.syncOrder({ ...request, order: { ...request.order, status: 'cancelled' } });
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the order record is cancelled (a re-ingestion after the reversal)', async () => {
+      registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
+      orderRecordService.getOrderRecord.mockResolvedValue({
+        isCancelled: true,
+        cancelledAt: new Date('2026-08-01T10:00:00.000Z'),
+      } as unknown as OrderRecord);
+
+      await service.syncOrder(bundleRequest());
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
+    it('should lower nothing when the cancellation cannot be read, and leave it to the next run', async () => {
+      orderRecordService.getOrderRecord.mockRejectedValueOnce(new Error('db down'));
+
+      await service.syncOrder(bundleRequest()).catch(() => undefined);
+
+      expect(saleDecrements.decrementForWork).not.toHaveBeenCalled();
+    });
+
     it('should not fail the sync when lowering the components throws', async () => {
       registerDestinations([{ connectionId: 'dest-a', adapter: makeStockLoweringAdapter() }]);
       saleDecrements.decrementForWork.mockRejectedValue(new Error('db blip'));

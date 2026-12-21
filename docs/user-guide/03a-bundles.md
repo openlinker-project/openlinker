@@ -106,7 +106,8 @@ components the packer takes from stock, marked **Taken from stock**.
 - **Order routing on or off**: the components are lowered either way, and
   switching routing on while an order is being processed does not lower them
   twice.
-- **Cancelled order**: the components are given back.
+- **Cancelled order**: components already lowered are given back. An order
+  that reaches OpenLinker already cancelled lowers nothing.
 
 Every change shows in **Stock movements**. A bundle's own stock written to
 the shop shows as **Bundle stock from components**.

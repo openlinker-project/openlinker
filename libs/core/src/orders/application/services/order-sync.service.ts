@@ -82,6 +82,7 @@ import {
   INVENTORY_SALE_DECREMENT_SERVICE_TOKEN,
   MASTER_ABSORBED_RESERVATION_SERVICE_TOKEN,
   buildUnroutedSaleWorkId,
+  classifySaleLine,
   POST_SALE_INVENTORY_REFRESH_SERVICE_TOKEN,
   type IInventorySaleDecrementService,
   type IMasterAbsorbedReservationService,
@@ -883,7 +884,8 @@ export class OrderSyncService implements IOrderSyncService {
   /**
    * One sale decrement for the bundle components `connectionId` owns, keyed
    * `{kind}:{connectionId}` so a re-ingestion replays it instead of lowering
-   * twice. Never throws: the order is already taken.
+   * twice. Lowers nothing for a cancelled order. Never throws: the order is
+   * already taken.
    */
   private async lowerBundleComponents(
     request: OrderSyncRequest,
@@ -893,6 +895,13 @@ export class OrderSyncService implements IOrderSyncService {
     const lines = bundleComponentLines(request);
     if (lines.length === 0) return;
     try {
+      // A cancelled order sold nothing. Re-read rather than trust the snapshot:
+      // an order first seen already cancelled, or a line healed by a re-ingestion
+      // after the cancellation's reversal ran, would otherwise be lowered with no
+      // reversal to follow. Same rule as the routed sale decrement handler.
+      if (request.order.status === 'cancelled') return;
+      const record = await this.orderRecordService.getOrderRecord(request.order.id);
+      if (record?.isCancelled) return;
       const result = await this.saleDecrements.decrementForWork({
         orderId: request.order.id,
         workId: buildUnroutedSaleWorkId(kind, connectionId),
@@ -1363,16 +1372,15 @@ function bundleComponentLines(request: OrderSyncRequest): SaleDecrementLineInput
   const parents = new Map(request.order.items.map((item) => [item.id, item]));
   const lines: SaleDecrementLineInput[] = [];
   for (const item of request.physicalItems ?? []) {
-    if (item.parentLineId === undefined || item.quantity <= 0 || isUnmatchedProductId(item.productId)) continue;
-    const parent = parents.get(item.parentLineId);
-    if (parent === undefined || parent.productId === item.productId) continue;
+    if (item.quantity <= 0 || isUnmatchedProductId(item.productId)) continue;
+    const classified = classifySaleLine(item, parents);
+    if (classified.bundleProductId === undefined) continue;
     lines.push({
       orderLineId: item.id,
       productId: item.productId,
       productVariantId: item.variantId ?? null,
       quantity: item.quantity,
-      bundleProductId: parent.productId,
-      ...(item.giftSlot === true ? { movementReason: 'gift' as const } : {}),
+      ...classified,
     });
   }
   return lines;
