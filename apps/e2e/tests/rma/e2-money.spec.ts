@@ -85,4 +85,65 @@ test.describe('RMA E2 money (#4624)', () => {
       await ol.patch(`/connections/${connectionId}`, { config: connection.config });
     }
   });
+
+  test('E2 Allegro: a refund confirmed in OpenLinker is sent to Allegro by returned line', async ({
+    page,
+    env,
+  }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const connectionId = await ol.connectionId('allegro');
+    const connection = await ol.get<{ config: Record<string, unknown> }>(`/connections/${connectionId}`);
+
+    // A buyer return from the 21.12 sandbox session whose line is tied to its order line.
+    const list = await ol.get<{ items: Array<{ id: string; internalOrderId: string | null; declinedAt: string | null }> }>(
+      `/returns?limit=50&sourceConnectionId=${connectionId}`,
+    );
+    let target: { returnId: string; amount: string } | undefined;
+    for (const item of list.items) {
+      if (item.internalOrderId === null || item.declinedAt !== null) continue;
+      const detail = await ol.get<{
+        refunds: unknown[];
+        lines: Array<{ resolvedOrderLineId: string | null; quantityAdvised: number; moneyState: string }>;
+      }>(`/returns/${item.id}`);
+      const line = detail.lines.find((l) => l.resolvedOrderLineId !== null);
+      if (detail.refunds.length > 0 || line === undefined || line.moneyState === 'in_doubt') continue;
+      const order = await ol.get<{ orderSnapshot: { items: Array<{ id: string; price: number }> } }>(
+        `/orders/${item.internalOrderId}`,
+      );
+      const price = order.orderSnapshot.items.find((i) => i.id === line.resolvedOrderLineId)?.price;
+      if (price === undefined) continue;
+      target = { returnId: item.id, amount: (price * line.quantityAdvised).toFixed(2) };
+      break;
+    }
+    test.skip(target === undefined, 'no Allegro return with a resolved line and no refund left on this stack');
+    const { returnId, amount } = target!;
+
+    await ol.patch(`/connections/${connectionId}`, { config: { ...connection.config, refundsEnabled: true } });
+    try {
+      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+      await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
+      await expect(page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })).toBeVisible();
+      await page.getByLabel(/Zwrócona kwota/).fill(amount);
+      await page.getByRole('button', { name: 'Potwierdź zwrot pieniędzy' }).click();
+      const outcome = page
+        .getByText(/Kanał odpowiedział: Allegro refund status|Zwrot pieniędzy wysłany do kanału|Kanał odmówił/)
+        .first();
+      await expect(outcome).toBeVisible({ timeout: 90_000 });
+      const said = (await outcome.textContent()) ?? '';
+      expect(said, 'Allegro must accept the refund, not refuse it').not.toContain('Kanał odmówił');
+
+      const after = await ol.get<{ refunds: Array<{ amount: string; executedBy: string }> }>(`/returns/${returnId}`);
+      expect(after.refunds).toEqual([expect.objectContaining({ executedBy: 'refund_executor' })]);
+
+      await recordCell(page, testInfo, {
+        feature: 'E2-refund-from-ol',
+        platform: 'allegro',
+        status: 'ok',
+        note: `return ${returnId}: ${amount} PLN sent to Allegro by line; answer: ${said}`,
+        channelResponse: said,
+      });
+    } finally {
+      await ol.patch(`/connections/${connectionId}`, { config: connection.config });
+    }
+  });
 });

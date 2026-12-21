@@ -24,6 +24,7 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
+  'E2-refund-from-ol|allegro': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze wysłany do Allegro za zwrócone sztuki. Allegro przyjmuje go i rozlicza później.'],
   'E2-refund-from-ol|woocommerce': ['E2', 'Zwrot pieniędzy z OL', 'Zwrot potwierdzony w OpenLinkerze powstał w sklepie. Przy przelewie sklep go zapisuje, a kupującemu przelewasz sam. Drugie potwierdzenie odrzucone (409).'],
   'E0-1|shopify': ['E0', 'Odmowa z OL', 'Odmowa doszła do Shopify i zdjęła zwrot z „Do przyjęcia”, z datą odmowy.'],
   'E0-2|shoper': ['E0', 'Korekta in-doubt', 'Korekta w inFakt dociągnięta od dostawcy, druga propozycja liczy od korekty, bez duplikatu.'],
@@ -60,6 +61,7 @@ const ROWS = {
   'D3-E1|prestashop': ['Przyjęcie paczki', 'Na stan w systemie głównym', 'Więcej sztuk niż zgłoszono / sprzedano'],
   'E3-double-stock|shopify': ['Podwójny stan', 'Przyjęcie paczki'],
   'E2-refund-from-ol|woocommerce': ['Zwrot pieniędzy z OL'],
+  'E2-refund-from-ol|allegro': ['Zwrot pieniędzy z OL'],
 };
 
 function lastBy(file, key) {
