@@ -340,6 +340,10 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   'ReturnPhotosController.addPhoto',
   'ReturnPhotosController.listPhotos',
   'ReturnPhotosController.getPhoto',
+  // The parcel as the bench opens it. Discloses the buyer NAME on the order,
+  // which is the name on the parcel the packer is holding, and the buyer's own
+  // comment about why it came back. No address, no price, no refund.
+  'ReturnReceiveController.getReceiveView',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -13,7 +13,10 @@
  */
 import { Module } from '@nestjs/common';
 import { OrdersModule } from '@openlinker/core/orders';
+import { ProductsModule } from '@openlinker/core/products';
 import { ReturnsModule } from '@openlinker/core/returns';
+import { IntegrationsModule as ApiIntegrationsModule } from '../integrations/integrations.module';
+import { ReturnReceiveController } from './http/return-receive.controller';
 import { ReturnsController } from './http/returns.controller';
 
 @Module({
@@ -23,7 +26,9 @@ import { ReturnsController } from './http/returns.controller';
   // currency, both owned by `orders`. Acyclic and interface-layer: `OrdersModule`
   // does not import `ReturnsModule`, and the sibling write module has imported it
   // since #2376 with the same argument in its own docblock.
-  imports: [ReturnsModule, OrdersModule],
-  controllers: [ReturnsController],
+  // #4624 E3: the receive view also reads the catalogue (barcode, picture) and
+  // the connection name, so the bench needs no access to either register.
+  imports: [ReturnsModule, OrdersModule, ProductsModule, ApiIntegrationsModule],
+  controllers: [ReturnsController, ReturnReceiveController],
 })
 export class ReturnsReadApiModule {}

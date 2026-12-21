@@ -1,0 +1,92 @@
+import { ReturnNotFoundError } from '@openlinker/core/returns';
+import { ReturnReceiveController } from './return-receive.controller';
+
+function line(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'line-1',
+    lineIndex: 0,
+    name: 'Kubek',
+    sku: 'MUG',
+    note: 'Za małe',
+    sourceReasonLabel: 'Rozmiar',
+    resolvedOrderLineId: 'item-1',
+    resolvedVariantId: null,
+    quantityAdvised: 2,
+    quantityReceived: 0,
+    quantityRestocked: 0,
+    quantityScrapped: 0,
+    quantitySetAside: 0,
+    condition: null,
+    setAsideReason: null,
+    custodyState: 'in_transit',
+    ...over,
+  };
+}
+
+describe('ReturnReceiveController', () => {
+  const build = (record: unknown, order: unknown = null): ReturnReceiveController =>
+    new ReturnReceiveController(
+      { getReturn: jest.fn(() => Promise.resolve(record)) } as never,
+      { getOrderRecord: jest.fn(() => Promise.resolve(order)) } as never,
+      {
+        getVariantsByIds: jest.fn(() =>
+          Promise.resolve([{ id: 'var-1', productId: 'prod-1', ean: '5907001230045', sku: 'MUG' }])
+        ),
+        getProductsByIds: jest.fn(() => Promise.resolve([{ id: 'prod-1', name: 'Kubek', images: ['a'] }])),
+      } as never,
+      { get: jest.fn(() => Promise.resolve({ name: 'Erli sklep', platformType: 'erli' })) } as never
+    );
+
+  it('should give the bench the buyer, the channel and each line with its barcode and ordered count', async () => {
+    const record = {
+      id: 'ol_return_1',
+      externalReturnId: 'erli:1:0',
+      internalOrderId: 'ol_order_1',
+      sourceConnectionId: 'c1',
+      openedAt: new Date('2026-12-21T10:00:00Z'),
+      rawPayload: { lines: [{ lineIndex: 0, serialNumbers: ['SN1', 7] }] },
+      lines: [line()],
+    };
+    const order = {
+      orderSnapshot: { billingAddress: { firstName: 'Kamil', lastName: 'Wrona' } },
+      orderItems: [{ id: 'item-1', productId: 'prod-1', variantId: 'var-1', quantity: 10 }],
+    };
+
+    const view = await build(record, order).getReceiveView('ol_return_1');
+
+    expect(view).toMatchObject({
+      displayNumber: 'erli:1:0',
+      channelName: 'Erli sklep',
+      buyerName: 'Kamil Wrona',
+      buyerComment: 'Za małe',
+      reasonLabel: 'Rozmiar',
+    });
+    expect(view.lines[0]).toMatchObject({
+      ean: '5907001230045',
+      imageUrl: '/products/prod-1/images/0',
+      quantityOrdered: 10,
+      serialNumbers: ['SN1'],
+    });
+  });
+
+  it('should open an orphan parcel with no buyer and no ordered count', async () => {
+    const record = {
+      id: 'ol_return_2',
+      externalReturnId: null,
+      internalOrderId: null,
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      rawPayload: null,
+      lines: [line({ resolvedOrderLineId: null, note: null })],
+    };
+
+    const view = await build(record).getReceiveView('ol_return_2');
+
+    expect(view).toMatchObject({ displayNumber: 'ol_return_2', buyerName: null, buyerComment: null });
+    expect(view.lines[0]).toMatchObject({ ean: null, imageUrl: null, quantityOrdered: null });
+  });
+
+  it('should answer 404 for a return that does not exist', async () => {
+    await expect(build(null).getReceiveView('nope')).rejects.toBeInstanceOf(ReturnNotFoundError);
+  });
+});

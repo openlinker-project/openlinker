@@ -1,0 +1,80 @@
+/**
+ * Receive view DTOs (#4624 E3)
+ *
+ * What the bench needs to open one returned parcel: who sent it, through which
+ * channel, what they wrote, and each line with the picture, barcode and counts
+ * a packer checks against what is in the box.
+ *
+ * @module apps/api/src/returns/dto
+ */
+import { ApiProperty } from '@nestjs/swagger';
+
+export class ReturnReceiveLineDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ nullable: true })
+  sku!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'The catalogue variant barcode, when the line resolves to one.' })
+  ean!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'API image path (`/products/:id/images/0`), or null when the product has no picture.',
+  })
+  imageUrl!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'Units of this product on the order, when the line resolves to one.' })
+  quantityOrdered!: number | null;
+
+  @ApiProperty() quantityAdvised!: number;
+  @ApiProperty() quantityReceived!: number;
+  @ApiProperty() quantityRestocked!: number;
+  @ApiProperty() quantityScrapped!: number;
+  @ApiProperty() quantitySetAside!: number;
+
+  @ApiProperty({ nullable: true, enum: ['new', 'opened', 'used', 'damaged'] })
+  condition!: string | null;
+
+  @ApiProperty({ nullable: true, enum: ['repair', 'hold', 'send_back'] })
+  setAsideReason!: string | null;
+
+  @ApiProperty()
+  custodyState!: string;
+
+  @ApiProperty({ type: [String], description: 'Serial numbers the channel reported for this line.' })
+  serialNumbers!: string[];
+}
+
+export class ReturnReceiveViewDto {
+  @ApiProperty()
+  returnId!: string;
+
+  @ApiProperty({ description: "The channel's return number, else the OpenLinker id." })
+  displayNumber!: string;
+
+  @ApiProperty({ nullable: true })
+  channelName!: string | null;
+
+  @ApiProperty({ nullable: true })
+  platformType!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'The name on the order, as on the label the packer holds.' })
+  buyerName!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'What the buyer wrote, verbatim.' })
+  buyerComment!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The channel's own reason label." })
+  reasonLabel!: string | null;
+
+  @ApiProperty({ nullable: true })
+  openedAt!: string | null;
+
+  @ApiProperty({ type: [ReturnReceiveLineDto] })
+  lines!: ReturnReceiveLineDto[];
+}

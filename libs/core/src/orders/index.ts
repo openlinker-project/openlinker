@@ -926,6 +926,9 @@ export type {
   OrderAmendmentDiffOptions,
 } from './domain/order-amendment-diff';
 export { redactAddress, REDACTED_PLACEHOLDER } from './domain/order-address-redaction';
+// #4624 E3: the receive screen names the buyer the same way the export does.
+export { readOrderLabel } from './domain/order-label';
+export type { OrderLabel } from './domain/order-label';
 export type { RedactableAddress, RedactedAddress } from './domain/order-address-redaction';
 
 export { buildOrderSummary } from './domain/order-summary-projection';
