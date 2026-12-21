@@ -17,13 +17,28 @@
  *   address (same server), set as that connection's sender in the seeded rule
  *   for that template; the template's `fromAddress` is removed.
  *
+ * The `MAIL_*` env vars are read ONCE, by the process that runs this
+ * migration. Run it with the same `MAIL_*` the API had, or the mailbox comes
+ * out without a login (or is not made at all). Afterwards mailboxes are managed
+ * under Settings -> Mailboxes; editing `MAIL_*` changes nothing except
+ * `MAIL_SMTP_PASSWORD`, which a migrated mailbox still reads until it is given
+ * a password of its own. A skipped backfill or an empty login is logged at WARN.
+ *
+ * `down()` puts each template's From back into the connection config (from the
+ * rule senders and the connection's default mailbox), removes `mailboxId` and
+ * the rule `senders`, then drops the table. What it cannot restore, because the
+ * old model has one SMTP server: the server, login and password of any mailbox
+ * other than the migrated one, and a mailbox's display name and reply-to.
+ *
  * The definition-hash canonicalisation is COPIED from
  * `computeAutomationDefinitionHash` rather than imported, so this migration
  * keeps meaning what it meant when it ran.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { Logger } from '@openlinker/shared/logging';
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
+const logger = new Logger('CreateMailboxes1967447200000');
 const LEGACY_CREDENTIALS_REF = 'mailer:smtp-password';
 const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
@@ -93,7 +108,19 @@ export class CreateMailboxes1967447200000 implements MigrationInterface {
     await queryRunner.query(`ALTER TABLE "buyer_email_deliveries" ADD "mailboxId" uuid`);
 
     const legacy = await this.readLegacyTransport(queryRunner);
-    if (legacy === null) return;
+    if (legacy === null) {
+      logger.warn(
+        'No SMTP mail settings were found (mailer_settings row or MAIL_* env), so no mailbox was made. ' +
+          'Buyer and account emails are not sent until a mailbox is added under Settings -> Mailboxes.'
+      );
+      return;
+    }
+    if (legacy.user === '') {
+      logger.warn(
+        'MAIL_SMTP_USER is not set in the process running this migration, so the migrated mailbox has no SMTP login. ' +
+          'If your server needs one, set it under Settings -> Mailboxes.'
+      );
+    }
 
     const accountId = randomUUID();
     await this.insertMailbox(queryRunner, accountId, legacy, legacy.from, true);
@@ -141,8 +168,71 @@ export class CreateMailboxes1967447200000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // The per-template From addresses moved into mailboxes cannot be put back
-    // into the connection config without guessing which mailbox was which.
+    const mailboxes = (await queryRunner.query(
+      `SELECT "id", "from_address", "is_account" FROM "mailboxes"`
+    )) as Array<{ id: string; from_address: string; is_account: boolean }>;
+    const fromOf = new Map(mailboxes.map((m) => [m.id, m.from_address]));
+    const accountFrom = mailboxes.find((m) => m.is_account)?.from_address;
+    // connectionId -> templateKey -> From the template sent from.
+    const restore = new Map<string, Map<string, string>>();
+    const put = (connectionId: string, template: string, from: string | undefined): void => {
+      if (!from || from === accountFrom) return;
+      const forConnection = restore.get(connectionId) ?? new Map<string, string>();
+      if (!forConnection.has(template)) forConnection.set(template, from);
+      restore.set(connectionId, forConnection);
+    };
+
+    const rules = (await queryRunner.query(
+      `SELECT "id", "trigger", "triggerConfig", "conditions", "actions" FROM "automation_rules"`
+    )) as Array<{
+      id: string;
+      trigger: string;
+      triggerConfig: unknown;
+      conditions: Array<{ field: string }>;
+      actions: unknown[];
+    }>;
+    for (const rule of rules) {
+      let changed = false;
+      const actions = rule.actions.map((action) => {
+        if (!isRecord(action) || action.senders === undefined) return action;
+        const { senders, ...rest } = action;
+        changed = true;
+        if (isRecord(senders) && typeof action.buyerEmailTemplate === 'string') {
+          for (const [connectionId, mailboxId] of Object.entries(senders)) {
+            if (typeof mailboxId === 'string') {
+              put(connectionId, action.buyerEmailTemplate, fromOf.get(mailboxId));
+            }
+          }
+        }
+        return rest;
+      });
+      if (!changed) continue;
+      await queryRunner.query(
+        `UPDATE "automation_rules" SET "actions" = $2::jsonb, "definitionHash" = $3 WHERE "id" = $1`,
+        [rule.id, JSON.stringify(actions), definitionHash({ ...rule, actions })]
+      );
+    }
+
+    const connections = (await queryRunner.query(
+      `SELECT "id", "config" FROM "connections" WHERE "config" ? 'buyerEmails'`
+    )) as Array<{ id: string; config: unknown }>;
+    for (const connection of connections) {
+      if (!isRecord(connection.config) || !isRecord(connection.config.buyerEmails)) continue;
+      const { mailboxId, ...buyerEmails } = connection.config.buyerEmails;
+      const templates = isRecord(buyerEmails.templates) ? { ...buyerEmails.templates } : {};
+      const defaultFrom = typeof mailboxId === 'string' ? fromOf.get(mailboxId) : undefined;
+      for (const template of Object.keys(templates)) put(connection.id, template, defaultFrom);
+      for (const [template, from] of restore.get(connection.id) ?? []) {
+        const value = isRecord(templates[template]) ? templates[template] : {};
+        templates[template] = { ...(value as Record<string, unknown>), fromAddress: from };
+      }
+      const config = { ...connection.config, buyerEmails: { ...buyerEmails, templates } };
+      await queryRunner.query(`UPDATE "connections" SET "config" = $2::jsonb WHERE "id" = $1`, [
+        connection.id,
+        JSON.stringify(config),
+      ]);
+    }
+
     await queryRunner.query(`ALTER TABLE "buyer_email_deliveries" DROP COLUMN "mailboxId"`);
     await queryRunner.query(`DROP TABLE "mailboxes"`);
   }
