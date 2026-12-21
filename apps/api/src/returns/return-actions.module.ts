@@ -24,6 +24,7 @@ import { ReturnsModule } from '@openlinker/core/returns';
 import { ReturnActionsController } from './http/return-actions.controller';
 import { ReturnGiftsController } from './http/return-gifts.controller';
 import { ReturnWritesController } from './http/return-writes.controller';
+import { ReturnPhotosController } from './http/return-photos.controller';
 
 @Module({
   imports: [
@@ -41,6 +42,6 @@ import { ReturnWritesController } from './http/return-writes.controller';
     // #3943: the gift's standalone price for the deduct hint.
     ProductsModule,
   ],
-  controllers: [ReturnActionsController, ReturnWritesController, ReturnGiftsController],
+  controllers: [ReturnActionsController, ReturnWritesController, ReturnGiftsController, ReturnPhotosController],
 })
 export class ReturnActionsApiModule {}

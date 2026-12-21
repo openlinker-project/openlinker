@@ -325,6 +325,7 @@
     "RETURN_MATCH_REFUSED": "This return cannot be matched to this order.",
     "RETURN_NOT_ATTRIBUTED": "This return is not matched to an order yet. Match it first.",
     "RETURN_NOT_FOUND": "This return no longer exists.",
+    "RETURN_PHOTO_REFUSED": "This photo cannot be added: at most 5 photos per product, up to 1.5 MB, JPEG, PNG or WebP.",
     "RETURN_RECORD_REFUSED": "This return cannot be recorded.",
     "RETURN_REFUND_BLOCKED": "A refund cannot be started for this return.",
     "RETURN_REFUND_CONTENDED": "Someone else is refunding this return. Try again in a moment.",

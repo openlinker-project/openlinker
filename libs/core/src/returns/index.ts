@@ -392,3 +392,7 @@ export type {
 export * from './domain/types/return-gift-decision.types';
 export type { IReturnGiftDecisionService } from './application/services/return-gift-decision.service.interface';
 export { ReturnGiftDecisionInvalidError } from './domain/exceptions/return-gift-decision-invalid.error';
+// Return photos (#4624 E3).
+export * from './domain/types/return-photo.types';
+export type { IReturnPhotoService, AddReturnLinePhotoInput } from './application/services/return-photo.service.interface';
+export { ReturnPhotoRefusedError } from './domain/exceptions/return-photo-refused.error';

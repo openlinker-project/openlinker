@@ -325,6 +325,7 @@
     "RETURN_MATCH_REFUSED": "Tego zwrotu nie można przypisać do tego zamówienia.",
     "RETURN_NOT_ATTRIBUTED": "Ten zwrot nie jest jeszcze przypisany do zamówienia. Najpierw go przypisz.",
     "RETURN_NOT_FOUND": "Ten zwrot już nie istnieje.",
+    "RETURN_PHOTO_REFUSED": "Tego zdjęcia nie można dodać: najwyżej 5 zdjęć na produkt, do 1,5 MB, JPEG, PNG albo WebP.",
     "RETURN_RECORD_REFUSED": "Nie można zarejestrować tego zwrotu.",
     "RETURN_REFUND_BLOCKED": "Dla tego zwrotu nie można rozpocząć zwrotu pieniędzy.",
     "RETURN_REFUND_CONTENDED": "Ktoś inny realizuje właśnie zwrot pieniędzy dla tego zwrotu. Spróbuj ponownie za chwilę.",

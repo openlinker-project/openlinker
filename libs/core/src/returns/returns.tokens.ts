@@ -27,3 +27,6 @@ export const RETURN_CORRECTION_PROPOSAL_SERVICE_TOKEN = Symbol(
 // The operator's decision about a gift on a return (#3943): keep, ask back, deduct.
 export const RETURN_GIFT_DECISION_REPOSITORY_TOKEN = Symbol('ReturnGiftDecisionRepositoryPort');
 export const RETURN_GIFT_DECISION_SERVICE_TOKEN = Symbol('IReturnGiftDecisionService');
+// Return photos (#4624 E3).
+export const RETURN_PHOTO_REPOSITORY_TOKEN = Symbol('ReturnPhotoRepositoryPort');
+export const RETURN_PHOTO_SERVICE_TOKEN = Symbol('IReturnPhotoService');

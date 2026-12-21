@@ -808,6 +808,7 @@ export const ApiErrorCodeValues = [
   'RETURN_RESTOCK_ATTESTATION_INVALID',
   /** The return cannot be authorized. params: `reason`. */
   'RETURN_AUTHORIZE_REFUSED',
+  'RETURN_PHOTO_REFUSED',
   /** The return cannot be matched to this order. params: `reason`. */
   'RETURN_MATCH_REFUSED',
   /** The return cannot be recorded. params: `reason`. */

@@ -124,6 +124,7 @@ describe('ReturnCustodyService', () => {
     event: Record<string, unknown>;
     outcome: Record<string, unknown> | null;
     disposition: string | null;
+    linePatch?: Record<string, unknown>;
   } | null;
   let lineState: ReturnLine;
   /** What the settle callback computed against the locked row. */

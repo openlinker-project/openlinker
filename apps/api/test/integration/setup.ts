@@ -199,6 +199,9 @@ const harness = createIntegrationTestHarness({
     // otherwise acts leak between cases and collide on
     // UQ_return_line_events_line_seq.
     'return_line_events',
+    // return_line_photos (#4624 E3) - the migration's FK to return_lines does
+    // not exist under `synchronize`, so it is listed in its own right.
+    'return_line_photos',
     'return_lines',
     'returns',
     // order_changes (#2333) — the ADR-044 change-proposal record. No FK to

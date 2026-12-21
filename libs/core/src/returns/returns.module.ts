@@ -78,6 +78,9 @@ import { ReturnCorrectionProposalService } from './application/services/return-c
 import { ReturnDeclineService } from './application/services/return-decline.service';
 import { ReturnCustodyService } from './application/services/return-custody.service';
 import { ReturnGiftDecisionService } from './application/services/return-gift-decision.service';
+import { ReturnPhotoService } from './application/services/return-photo.service';
+import { ReturnLinePhotoOrmEntity } from './infrastructure/persistence/entities/return-line-photo.orm-entity';
+import { ReturnPhotoRepository } from './infrastructure/persistence/repositories/return-photo.repository';
 import { ReturnRefundService } from './application/services/return-refund.service';
 import { ReturnsService } from './application/services/returns.service';
 import { ReturnOrmEntity } from './infrastructure/persistence/entities/return.orm-entity';
@@ -99,6 +102,8 @@ import {
   RETURNS_SERVICE_TOKEN,
   RETURN_GIFT_DECISION_REPOSITORY_TOKEN,
   RETURN_GIFT_DECISION_SERVICE_TOKEN,
+  RETURN_PHOTO_REPOSITORY_TOKEN,
+  RETURN_PHOTO_SERVICE_TOKEN,
 } from './returns.tokens';
 
 import { AutomationModule } from '@openlinker/core/automation';
@@ -110,6 +115,7 @@ import { AutomationModule } from '@openlinker/core/automation';
       ReturnLineOrmEntity,
       ReturnLineEventOrmEntity,
       ReturnGiftDecisionOrmEntity,
+      ReturnLinePhotoOrmEntity,
     ]),
     // #2328 order attribution: `IIdentifierMappingService.getInternalId`.
     // Acyclic — IdentifierMappingModule does not import ReturnsModule.
@@ -159,6 +165,10 @@ import { AutomationModule } from '@openlinker/core/automation';
     },
     ReturnGiftDecisionService,
     { provide: RETURN_GIFT_DECISION_SERVICE_TOKEN, useExisting: ReturnGiftDecisionService },
+    ReturnPhotoRepository,
+    { provide: RETURN_PHOTO_REPOSITORY_TOKEN, useExisting: ReturnPhotoRepository },
+    ReturnPhotoService,
+    { provide: RETURN_PHOTO_SERVICE_TOKEN, useExisting: ReturnPhotoService },
     ReturnRepository,
     { provide: RETURN_REPOSITORY_TOKEN, useExisting: ReturnRepository },
     ReturnsService,
@@ -203,6 +213,7 @@ import { AutomationModule } from '@openlinker/core/automation';
   ],
   exports: [
     RETURN_GIFT_DECISION_SERVICE_TOKEN,
+    RETURN_PHOTO_SERVICE_TOKEN,
     RETURN_REPOSITORY_TOKEN,
     RETURNS_SERVICE_TOKEN,
     RETURN_INGESTION_SERVICE_TOKEN,

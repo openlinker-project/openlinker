@@ -86,6 +86,7 @@ import type { ApiErrorParams, KnownApiErrorCode } from '@openlinker/shared/error
 import { codedErrorBody } from '../errors/coded-http.exception';
 import {
   ReturnAuthorizeRefusedError,
+  ReturnPhotoRefusedError,
   ReturnCustodyContendedError,
   ReturnCustodyTransitionError,
   ReturnDeclineInvalidRequestError,
@@ -114,6 +115,7 @@ type ReturnRefusal =
   | ReturnRestockAlreadyBlockedError
   | ReturnRestockAttestationInvalidError
   | ReturnAuthorizeRefusedError
+  | ReturnPhotoRefusedError
   | ReturnMatchRefusedError
   | ReturnRecordRefusedError
   | ReturnRefundBlockedError
@@ -132,6 +134,7 @@ type ReturnRefusal =
   ReturnRestockAlreadyBlockedError,
   ReturnRestockAttestationInvalidError,
   ReturnAuthorizeRefusedError,
+  ReturnPhotoRefusedError,
   ReturnMatchRefusedError,
   ReturnRecordRefusedError,
   ReturnRefundBlockedError,
@@ -193,6 +196,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return 'RETURN_RESTOCK_ATTESTATION_INVALID';
     }
     if (exception instanceof ReturnAuthorizeRefusedError) return 'RETURN_AUTHORIZE_REFUSED';
+    if (exception instanceof ReturnPhotoRefusedError) return 'RETURN_PHOTO_REFUSED';
     if (exception instanceof ReturnMatchRefusedError) return 'RETURN_MATCH_REFUSED';
     if (exception instanceof ReturnRecordRefusedError) return 'RETURN_RECORD_REFUSED';
     if (exception instanceof ReturnRefundBlockedError) return 'RETURN_REFUND_BLOCKED';
@@ -243,6 +247,11 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
       return exception.reason === 'bad-selection' ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
     }
 
+    // #4624: a sixth photo is the line's state; a wrong file is the payload.
+    if (exception instanceof ReturnPhotoRefusedError) {
+      return exception.reason === 'too-many' ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+    }
+
     // E-14: the payload is well formed, but the ORDER's state (an OpenLinker edit
     // removed the line) refuses it - the one record-refusal reason that is a
     // state conflict rather than a payload fault.
@@ -276,6 +285,7 @@ export class ReturnsExceptionFilter implements ExceptionFilter {
     if (
       exception instanceof ReturnCustodyTransitionError ||
       exception instanceof ReturnAuthorizeRefusedError ||
+      exception instanceof ReturnPhotoRefusedError ||
       exception instanceof ReturnMatchRefusedError ||
       exception instanceof ReturnRecordRefusedError ||
       exception instanceof ReturnRefundBlockedError ||
