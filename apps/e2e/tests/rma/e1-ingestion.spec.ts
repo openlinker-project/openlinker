@@ -72,14 +72,17 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     expect(before.authorizeAvailability).toEqual({ supported: true, reason: null });
     expect(before.authorizedAt).toBeNull();
 
-    const approved = await ol.post<{ authorizedAt?: string | null }>(`/returns/${ingested}/authorize`, {});
-    expect(approved.status, JSON.stringify(approved.body)).toBeLessThan(300);
+    // The operator's path: Akceptuj in the header, then confirm in the dialog.
+    await page.goto(`${env.webUrl}/returns/${ingested}?lang=pl`);
+    await page.getByRole('button', { name: 'Akceptuj', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('instrukcją zwrotu');
+    await dialog.getByRole('button', { name: 'Akceptuj', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Akceptuj', exact: true })).toHaveCount(0);
     expect(await shopify.returnStatus(shopifyReturnGid)).toBe('OPEN');
     const after = await ol.get<ReturnDetail>(`/returns/${ingested}`);
     expect(after.authorizedAt).not.toBeNull();
-
-    await page.goto(`${env.webUrl}/returns/${ingested}?lang=pl`);
-    await expect(page.locator('main')).toBeVisible();
     await recordCell(page, testInfo, {
       feature: 'E1-approve',
       platform: 'shopify',
