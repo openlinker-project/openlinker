@@ -25,6 +25,7 @@ import type {
   ReturnRestockRefusal,
 } from '../../api/return-receive.api';
 import { useNavigate } from 'react-router-dom';
+import { useSession } from '../../../../shared/auth/use-session';
 import {
   planReceiveWrites,
   type ReceiveUnitDecision,
@@ -59,6 +60,9 @@ export function ReturnReceiveScreen(): ReactElement {
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const { session } = useSession();
+  // A packer cannot open the return page; the warning then says who settles it.
+  const canOpenReturn = session.user?.permissions.includes('orders:read') === true;
   const reasons = useMessages('returns').restockBlocked.reasons as Record<string, string>;
   const returnId = params.get('return');
 
@@ -95,19 +99,26 @@ export function ReturnReceiveScreen(): ReactElement {
           // the stock did not move, and the operator settles it on the return page.
           showToast({
             tone: 'warning',
-            description: interpolate(copy.closed.blocked, {
-              id: p.view.displayNumber,
-              count: refusals.reduce((n, r) => n + r.quantity, 0),
-              cause:
-                refusals[0]?.detail ??
-                reasons[refusals[0]?.reason ?? ''] ??
-                refusals[0]?.reason ??
-                '',
-            }),
-            action: {
-              label: copy.closed.openReturn,
-              onClick: () => navigate(`/returns/${p.view.returnId}`),
-            },
+            description: interpolate(
+              canOpenReturn ? copy.closed.blocked : copy.closed.blockedPacker,
+              {
+                id: p.view.displayNumber,
+                count: refusals.reduce((n, r) => n + r.quantity, 0),
+                cause:
+                  refusals[0]?.detail ??
+                  reasons[refusals[0]?.reason ?? ''] ??
+                  refusals[0]?.reason ??
+                  '',
+              }
+            ),
+            ...(canOpenReturn
+              ? {
+                  action: {
+                    label: copy.closed.openReturn,
+                    onClick: () => navigate(`/returns/${p.view.returnId}`),
+                  },
+                }
+              : {}),
             testId: 'receive-restock-blocked',
           });
         }
@@ -125,7 +136,9 @@ export function ReturnReceiveScreen(): ReactElement {
     },
     [
       api,
+      canOpenReturn,
       copy.closed.blocked,
+      copy.closed.blockedPacker,
       copy.closed.error,
       copy.closed.openReturn,
       navigate,

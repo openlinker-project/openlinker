@@ -56,10 +56,16 @@
  *
  * @module app/layouts
  */
-import { useCallback, useLayoutEffect, useState, type PropsWithChildren, type ReactElement } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useState,
+  type PropsWithChildren,
+  type ReactElement,
+} from 'react';
 import { BenchSettingsSheet } from '../../features/bench/components/bench-settings-sheet';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
@@ -73,7 +79,7 @@ import { ShellTopbar } from '../app-shell';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
 import { TourProvider, useTour } from '../../features/release-center';
 import { BenchTourPreviewNote } from '../../features/bench/components/bench-tour-preview';
-import { BENCH_PATH } from '../../shared/auth/session-surface';
+import { BENCH_PATH, BENCH_RETURNS_PATH } from '../../shared/auth/session-surface';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
 import {
@@ -108,6 +114,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const { session, clearSession } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const receiveCopy = useMessages('return-receive').page;
   const { showToast } = useToast();
   const copy = useMessages('app');
   const benchCopy = useMessages('bench');
@@ -151,8 +159,10 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
 
   const role = navRoleOf(session);
   // A guide walking the bench shows its preview note in the bar on a desk, where the search would be.
-  const floatingLayout = stationLayout === 'narrow' || stationLayout === 'desk' || stationLayout === 'wide';
-  const previewNote = touring && floatingLayout && role !== undefined ? <BenchTourPreviewNote /> : null;
+  const floatingLayout =
+    stationLayout === 'narrow' || stationLayout === 'desk' || stationLayout === 'wide';
+  const previewNote =
+    touring && floatingLayout && role !== undefined ? <BenchTourPreviewNote /> : null;
   const showSearch = role !== undefined && role !== 'packer' && previewNote === null;
 
   // Never for a packer, and never under the idle lock (anonymous, so `role` is
@@ -186,7 +196,23 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     menuExtra: (): ReactElement => (
       <>
         <GiftsGuideMenuItem variant="bench" />
-        <DropdownMenuItem onSelect={() => { setSettingsOpen(true); }}>
+        {/* #4624 E3: the bench also receives returned parcels. */}
+        {hasBench ? (
+          pathname === BENCH_RETURNS_PATH ? (
+            <DropdownMenuItem onSelect={() => void navigate(BENCH_PATH)}>
+              {receiveCopy.backToBench}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => void navigate(BENCH_RETURNS_PATH)}>
+              {receiveCopy.title}
+            </DropdownMenuItem>
+          )
+        ) : null}
+        <DropdownMenuItem
+          onSelect={() => {
+            setSettingsOpen(true);
+          }}
+        >
           {settingsCopy.menu}
         </DropdownMenuItem>
         {staff ? (
@@ -208,7 +234,13 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
               <ShellTopbar showBrand showCrumbs={!locked} {...slots} onLogout={handleLogout} />
             </CommandPaletteProvider>
           ) : (
-            <ShellTopbar showBrand showSearch={false} showCrumbs={!locked} {...slots} onLogout={handleLogout} />
+            <ShellTopbar
+              showBrand
+              showSearch={false}
+              showCrumbs={!locked}
+              {...slots}
+              onLogout={handleLogout}
+            />
           )}
           <main className="shell-content shell-content--flush">{children}</main>
         </div>

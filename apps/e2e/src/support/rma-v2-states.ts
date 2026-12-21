@@ -30,6 +30,16 @@ export interface RmaState {
  * bring, so a pixel pass before them would be redone. E1 shipped what those
  * screens need to show (source reason, approval, cancelled stage).
  */
+/*
+ * E3 built the receive screen and owns four states. The rest of the receive
+ * flow moved with the data it shows: the parcel summary and the closed line
+ * name the refund the close triggers (by a rule) and the correction e-mail,
+ * which arrive with E2, E6 and the rules in E7; a complaint parcel needs the
+ * complaint kind (E4); an exchange, a parcel with no return and the surplus
+ * label need the create flow and return labels (E5); the surplus refund on the
+ * return page needs E2. The receive screen already renders a truthful summary
+ * meanwhile - it lists what the close writes and nothing it does not.
+ */
 export const RMA_STATES: readonly RmaState[] = [
   { id: 'list', label: 'Lista', phase: 'E7' },
   { id: 'list-loading', label: 'Lista: wczytywanie', phase: 'E7' },
@@ -41,8 +51,8 @@ export const RMA_STATES: readonly RmaState[] = [
   { id: 'report', label: 'Raport powodów', phase: 'E7' },
   { id: 'receive-scan', label: 'Przyjęcie: skan', phase: 'E3', open: (page) => openReceive(page) },
   { id: 'receive-item', label: 'Przyjęcie: zwrot', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.main) },
-  { id: 'receive-complaint', label: 'Przyjęcie: reklamacja', phase: 'E3' },
-  { id: 'receive-exchange', label: 'Przyjęcie: wymiana', phase: 'E3' },
+  { id: 'receive-complaint', label: 'Przyjęcie: reklamacja', phase: 'E4' },
+  { id: 'receive-exchange', label: 'Przyjęcie: wymiana', phase: 'E5' },
   { id: 'receive-qty', label: 'Przyjęcie: 2 sztuki', phase: 'E3', open: (page) => openReceive(page, RECEIVE_STUB_IDS.mug) },
   {
     id: 'receive-over',
@@ -53,19 +63,19 @@ export const RMA_STATES: readonly RmaState[] = [
       await page.getByRole('button', { name: 'Więcej' }).click();
     },
   },
-  { id: 'receive-over-done-add', label: 'Nadwyżka: paczka sprawdzona, dopisz', phase: 'E3' },
-  { id: 'receive-over-done-back', label: 'Nadwyżka: paczka sprawdzona, odeślij', phase: 'E3' },
-  { id: 'receive-over-done-hold', label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia', phase: 'E3' },
-  { id: 'detail-over-hold', label: 'Nadwyżka: decyzja na stronie zwrotu', phase: 'E3' },
-  { id: 'detail-over-add', label: 'Nadwyżka: dopisana, zwrot 3 szt.', phase: 'E3' },
-  { id: 'detail-over-back', label: 'Nadwyżka: etykieta do kupującego', phase: 'E3' },
-  { id: 'detail-over-sent', label: 'Nadwyżka: etykieta gotowa', phase: 'E3' },
-  { id: 'receive-done', label: 'Przyjęcie: sprawdzona', phase: 'E3' },
-  { id: 'receive-closed', label: 'Przyjęcie: paczka zamknięta', phase: 'E3' },
-  { id: 'receive-closed-add', label: 'Nadwyżka: zamknięta, dopisz', phase: 'E3' },
-  { id: 'receive-closed-back', label: 'Nadwyżka: zamknięta, odeślij', phase: 'E3' },
-  { id: 'receive-closed-hold', label: 'Nadwyżka: zamknięta, do wyjaśnienia', phase: 'E3' },
-  { id: 'receive-unknown', label: 'Przyjęcie: paczka bez zwrotu', phase: 'E3' },
+  { id: 'receive-over-done-add', label: 'Nadwyżka: paczka sprawdzona, dopisz', phase: 'E7' },
+  { id: 'receive-over-done-back', label: 'Nadwyżka: paczka sprawdzona, odeślij', phase: 'E7' },
+  { id: 'receive-over-done-hold', label: 'Nadwyżka: paczka sprawdzona, do wyjaśnienia', phase: 'E7' },
+  { id: 'detail-over-hold', label: 'Nadwyżka: decyzja na stronie zwrotu', phase: 'E2' },
+  { id: 'detail-over-add', label: 'Nadwyżka: dopisana, zwrot 3 szt.', phase: 'E2' },
+  { id: 'detail-over-back', label: 'Nadwyżka: etykieta do kupującego', phase: 'E5' },
+  { id: 'detail-over-sent', label: 'Nadwyżka: etykieta gotowa', phase: 'E5' },
+  { id: 'receive-done', label: 'Przyjęcie: sprawdzona', phase: 'E7' },
+  { id: 'receive-closed', label: 'Przyjęcie: paczka zamknięta', phase: 'E7' },
+  { id: 'receive-closed-add', label: 'Nadwyżka: zamknięta, dopisz', phase: 'E7' },
+  { id: 'receive-closed-back', label: 'Nadwyżka: zamknięta, odeślij', phase: 'E7' },
+  { id: 'receive-closed-hold', label: 'Nadwyżka: zamknięta, do wyjaśnienia', phase: 'E7' },
+  { id: 'receive-unknown', label: 'Przyjęcie: paczka bez zwrotu', phase: 'E5' },
   { id: 'detail-refund', label: 'Zwrot: rozlicz', phase: 'E2' },
   { id: 'detail-company', label: 'Zwrot: kupiła firma', phase: 'E2' },
   { id: 'detail-exchange', label: 'Zwrot: wymiana na inny rozmiar', phase: 'E5' },

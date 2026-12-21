@@ -82,3 +82,29 @@ export const benchRoute: RouteObject = {
     return { Component: BenchRouteComponent };
   },
 };
+
+/**
+ * `/bench/returns` - receiving returned parcels at the bench (#4624 E3). The
+ * same screen as `/returns/receive`, inside the bench's own topbar, so a packer
+ * (who never gets the app shell) can receive returns too.
+ */
+export const benchReturnsRoute: RouteObject = {
+  path: '/bench/returns',
+  handle: { crumb: { group: 'warehouse', page: 'returnsReceive' } } satisfies RouteCrumbHandle,
+  lazy: async () => {
+    const [{ ReturnReceiveScreen }, { BenchAppLayout }] = await Promise.all([
+      import('../../features/returns'),
+      import('../layouts/bench-app-layout'),
+    ]);
+    function BenchReturnsRouteComponent(): ReactElement {
+      return (
+        <BenchAppLayout>
+          <div className="bench-returns">
+            <ReturnReceiveScreen />
+          </div>
+        </BenchAppLayout>
+      );
+    }
+    return { Component: BenchReturnsRouteComponent };
+  },
+};

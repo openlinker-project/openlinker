@@ -18,7 +18,8 @@
     "title": "Paczka #{id} zamknięta",
     "undo": "Cofnij",
     "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
-    "openReturn": "Otwórz zwrot"
+    "openReturn": "Otwórz zwrot",
+    "blockedPacker": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Przekaż to osobie, która obsługuje zwroty."
   },
   "conditions": {
     "damaged": "Uszkodzony",
@@ -79,7 +80,8 @@
   "page": {
     "loadError": "Nie udało się wczytać paczek: {message}",
     "title": "Przyjęcie zwrotów",
-    "loading": "Wczytuję paczkę."
+    "loading": "Wczytuję paczkę.",
+    "backToBench": "Wróć do pakowania"
   },
   "photo": {
     "add": "Dodaj zdjęcie",

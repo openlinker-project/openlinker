@@ -610,3 +610,7 @@
   .rv-lines__sub { text-align: left; }
 }
 .rv-after-line--plain { color: var(--text-secondary); }
+
+/* The bench's content area is flush; the receive screen keeps the app page's gutters there. */
+.bench-returns { padding: var(--space-6); }
+@media (max-width: 768px) { .bench-returns { padding: var(--space-4); } }

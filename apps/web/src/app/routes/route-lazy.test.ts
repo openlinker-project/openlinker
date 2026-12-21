@@ -181,9 +181,10 @@ const lazyRoutes = collectLazyRoutes([
  * #4553 gives `/` the Start page and turns the `/analytics` redirect back into
  * the lazy analytics route, from 104 to 105.
  *
- * #4624 adds the returns receive screen (`returns/receive`), from 105 to 106.
+ * #4624 adds the returns receive screen (`returns/receive`) and its bench twin
+ * (`/bench/returns`), from 105 to 107.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 106;
+const EXPECTED_LAZY_ROUTE_COUNT = 107;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

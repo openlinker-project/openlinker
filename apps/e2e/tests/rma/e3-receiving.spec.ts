@@ -13,11 +13,12 @@ import { execFile } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { Locator, Page } from '@playwright/test';
+import { request as playwrightRequest, type Locator, type Page } from '@playwright/test';
 
 import { expect, test } from '../../src/fixtures/test';
 import { recordCell } from '../../src/support/rma-matrix';
 import { ShopifyAdmin, shopifyAdminConfigFromEnv } from '../../src/api/shopify-admin';
+import { LoginPage } from '../../src/pages/login.page';
 import { rmaOl, type RmaOl, type ReturnListPage } from '../../src/support/rma-ol';
 import { shopifyReturnInOl } from '../../src/support/rma-shopify-flow';
 
@@ -209,6 +210,71 @@ test.describe('RMA E3 receiving (#4624)', () => {
       channelResponse: { shopifyAvailableBefore: before, shopifyAvailableAfter: after, line },
     });
   });
+  test('E3 bench: a packer receives a parcel at /bench/returns, with no access to money or the return page', async ({
+    page,
+    browser,
+    env,
+    jobs,
+  }, testInfo) => {
+    const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
+    const connectionId = await ol.connectionId('prestashop');
+    const username = `rma-packer-${Date.now()}`;
+    const created = await ol.post<{ temporaryPassword: string }>('/users', {
+      displayName: 'Pakowacz RMA',
+      username,
+      role: 'packer',
+    });
+    expect(created.status).toBe(201);
+    const password = `Rma-${Date.now()}-pakowacz!`;
+    // A clean client: the page's own carries the admin session.
+    const api = await playwrightRequest.newContext();
+    const login = await api.post(`${env.apiUrl}/v1/auth/login`, {
+      data: { username, password: created.body.temporaryPassword },
+    });
+    const loginBody = (await login.json()) as { accessToken?: string; access_token?: string };
+    const accessToken = loginBody.accessToken ?? loginBody.access_token;
+    expect(accessToken, JSON.stringify(Object.keys(loginBody))).toBeTruthy();
+    const changed = await api.post(`${env.apiUrl}/v1/auth/me/password`, {
+      data: { currentPassword: created.body.temporaryPassword, newPassword: password },
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    expect(changed.ok(), await changed.text()).toBe(true);
+    await api.dispose();
+
+    const ps = await createPsReturn(7, 1);
+    const returnId = await waitForReturn(ol, jobs, connectionId, ps.id);
+    const before = await psStock(ps.productId, ps.attributeId);
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const bench = await context.newPage();
+    await bench.addInitScript(() => window.localStorage.setItem('openlinker.locale', 'pl'));
+    const loginPage = new LoginPage(bench);
+    await loginPage.goto();
+    await loginPage.login(username, password);
+    await expect(bench).toHaveURL(/\/bench/);
+    await bench.goto(`${env.webUrl}/bench/returns`);
+    await bench.getByLabel('Kod z etykiety').fill(String(ps.id));
+    await bench.getByRole('button', { name: 'Otwórz', exact: true }).click();
+    await expect(bench.locator('#rv-unit-name')).toBeVisible();
+    await opt(bench, 'Nowy, z metką').click();
+    await closeParcel(bench, ps.id);
+
+    const line = await waitForLine(ol, returnId, (l) => l.quantityRestocked === 1);
+    expect(line).toMatchObject({ condition: 'new' });
+    expect(await psStock(ps.productId, ps.attributeId)).toBe(before + 1);
+    // The bench never gets the app shell: the return page sends a packer back to the bench.
+    await bench.goto(`${env.webUrl}/returns/${returnId}`);
+    await expect(bench).toHaveURL(/\/bench$/);
+    await bench.goto(`${env.webUrl}/bench/returns`);
+    await recordCell(bench, testInfo, {
+      feature: 'E3-bench',
+      platform: 'prestashop',
+      status: 'ok',
+      note: `a packer received PrestaShop return ${ps.id} at /bench/returns: stock ${before} -> ${before + 1}; the return page stays closed to the role`,
+      channelResponse: { line },
+    });
+    await context.close();
+  });
 });
 
 /** One answer tile, by its label alone: a hint may name another answer. */
@@ -228,6 +294,9 @@ async function openParcel(page: Page, webUrl: string, code: string): Promise<voi
 async function closeParcel(page: Page, psReturnId: number, options: { waitForWrites?: boolean } = {}): Promise<void> {
   await page.locator('.rv-unit__foot').getByRole('button').last().click();
   await expect(page.locator('.rv-sum')).toBeVisible();
+  // A shop that restocks its own returns asks first; these parcels were not restocked there.
+  const confirm = page.getByLabel('Stan sprawdzony: tych sztuk nie ma jeszcze na stanie');
+  if (await confirm.isVisible()) await confirm.check();
   await page.locator('.rv-sum__foot').getByRole('button', { name: 'Zamknij paczkę' }).click();
   await expect(page.locator('.rv-closed')).toContainText(`Paczka #${psReturnId} zamknięta`);
   if (options.waitForWrites !== false) await page.waitForTimeout(UNDO_MS + 2_000);

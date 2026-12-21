@@ -18,7 +18,8 @@
     "title": "Parcel #{id} closed",
     "undo": "Undo",
     "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
-    "openReturn": "Open return"
+    "openReturn": "Open return",
+    "blockedPacker": "Parcel #{id}: {count} pcs did not reach stock because {cause} Pass it to whoever handles returns."
   },
   "conditions": {
     "damaged": "Damaged",
@@ -79,7 +80,8 @@
   "page": {
     "loadError": "Could not load parcels: {message}",
     "title": "Receive returns",
-    "loading": "Loading the parcel."
+    "loading": "Loading the parcel.",
+    "backToBench": "Back to packing"
   },
   "photo": {
     "add": "Add photo",
