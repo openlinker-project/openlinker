@@ -267,9 +267,15 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * once, and `all_open` deliberately overlaps almost everything. There is
    * therefore no precedence here and no `ELSE` arm; each is counted on its own.
    */
+  // A decline the source reported (`declinedAt`) or accepted without an instant
+  // of its own (`declineAcceptedAt`, Shopify): either way no parcel is expected.
+  private static readonly SQL_NOT_DECLINED = `(r."declinedAt" IS NULL AND r."declineAcceptedAt" IS NULL)`;
+
   private static readonly SEGMENT_PREDICATES: Record<ReturnSegment, string> = {
     // Custody has not finished arriving: nothing/partly here, or units still expected.
-    needs_receiving: `(COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED})`,
+    // A return the source declined is not expected to arrive at all (#4624: both
+    // Allegro and Shopify declines stayed in "to receive" for ever).
+    needs_receiving: `(${ReturnRepository.SQL_NOT_DECLINED} AND (COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED}))`,
     // Received units neither restocked nor scrapped.
     needs_disposition: `${ReturnRepository.SQL_UNDISPOSED} > 0`,
     // A master write refused and nobody has attested.
@@ -282,7 +288,9 @@ export class ReturnRepository implements ReturnRepositoryPort {
     // Still needing something on EITHER rail. The one segment whose predicate
     // spans both, which is why the money aggregate lives in the counters
     // subquery rather than in a join of its own.
-    all_open: `(COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_UNDISPOSED} > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED} OR COALESCE(sc."moneyPendingLineCount", 0) > 0)`,
+    // The arrival arms drop for a declined return exactly as `needs_receiving`
+    // does; units that DID arrive still need a disposition, so that arm stays.
+    all_open: `((${ReturnRepository.SQL_NOT_DECLINED} AND (COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED})) OR ${ReturnRepository.SQL_UNDISPOSED} > 0 OR COALESCE(sc."moneyPendingLineCount", 0) > 0)`,
   };
 
   private static readonly RETURN_STAGE_EXPR = `CASE ${ReturnStageValues.map(
@@ -1277,6 +1285,14 @@ export class ReturnRepository implements ReturnRepositoryPort {
 
   async countForSourceSweep(filter: ReturnSourceSweepFilter): Promise<number> {
     return this.buildSweepQuery(filter).getCount();
+  }
+
+  async claimDeclineAccepted(id: string, at: Date): Promise<boolean> {
+    const result = await this.returns.update(
+      { id, declineAcceptedAt: IsNull() },
+      { declineAcceptedAt: at }
+    );
+    return (result.affected ?? 0) > 0;
   }
 
   async claimDeclinedAt(id: string, at: Date): Promise<boolean> {

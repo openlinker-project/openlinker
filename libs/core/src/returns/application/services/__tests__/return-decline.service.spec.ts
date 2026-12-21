@@ -55,7 +55,7 @@ function buildChange(id = 'change-1'): OrderChange {
 }
 
 describe('ReturnDeclineService', () => {
-  let repository: jest.Mocked<Pick<ReturnRepositoryPort, 'findById' | 'claimDeclinedAt'>>;
+  let repository: jest.Mocked<Pick<ReturnRepositoryPort, 'findById' | 'claimDeclinedAt' | 'claimDeclineAccepted'>>;
   let orderChanges: jest.Mocked<IOrderChangeService>;
   let integrations: { getCapabilityAdapter: jest.Mock };
   let declineReturn: jest.Mock;
@@ -72,6 +72,7 @@ describe('ReturnDeclineService', () => {
     repository = {
       findById: jest.fn(),
       claimDeclinedAt: jest.fn().mockResolvedValue(true),
+      claimDeclineAccepted: jest.fn().mockResolvedValue(true),
     };
     orderChanges = {
       openOrReuse: jest
@@ -240,6 +241,8 @@ describe('ReturnDeclineService', () => {
     expect(orderChanges.confirm).toHaveBeenCalled();
     expect(orderChanges.claimApplied).not.toHaveBeenCalled();
     expect(repository.claimDeclinedAt).not.toHaveBeenCalled();
+    // OL records its own request being accepted, so the return leaves "to receive" (#4624).
+    expect(repository.claimDeclineAccepted).toHaveBeenCalledWith(expect.any(String), expect.any(Date));
   });
 
   it('should not re-stamp declinedAt when the apply claim was lost', async () => {

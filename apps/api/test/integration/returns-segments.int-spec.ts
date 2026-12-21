@@ -139,6 +139,40 @@ describe('Return Segments Integration', () => {
     expect(counts.bySegment.needs_receiving).toBe(1);
   });
 
+  it('should leave a declined return out of needs_receiving and all_open when nothing arrived', async () => {
+    await seedReturn('ol_return_seg_declined', { advised: 2, received: 0, custodyState: 'advised' });
+    await query(`UPDATE "returns" SET "declinedAt" = now() WHERE "id" = $1`, ['ol_return_seg_declined']);
+
+    const counts = await returns().countReturnsBySegment({});
+
+    expect(counts.bySegment.needs_receiving).toBe(0);
+    expect(counts.bySegment.all_open).toBe(0);
+    expect(counts.total).toBe(1);
+  });
+
+  it('should leave a return out of needs_receiving when the source accepted our decline without an instant', async () => {
+    await seedReturn('ol_return_seg_decline_accepted', { advised: 1, received: 0, custodyState: 'advised' });
+    await query(`UPDATE "returns" SET "declineAcceptedAt" = now() WHERE "id" = $1`, [
+      'ol_return_seg_decline_accepted',
+    ]);
+
+    const counts = await returns().countReturnsBySegment({});
+
+    expect(counts.bySegment.needs_receiving).toBe(0);
+    expect(counts.bySegment.all_open).toBe(0);
+  });
+
+  it('should keep a declined return in needs_disposition when its units already arrived', async () => {
+    await seedReturn('ol_return_seg_declined_recv', { advised: 2, received: 2, custodyState: 'received' });
+    await query(`UPDATE "returns" SET "declinedAt" = now() WHERE "id" = $1`, ['ol_return_seg_declined_recv']);
+
+    const counts = await returns().countReturnsBySegment({});
+
+    expect(counts.bySegment.needs_receiving).toBe(0);
+    expect(counts.bySegment.needs_disposition).toBe(1);
+    expect(counts.bySegment.all_open).toBe(1);
+  });
+
   it('should leave a finished return out of every open segment', async () => {
     await seedReturn('ol_return_seg_done', {
       custodyState: 'disposed',

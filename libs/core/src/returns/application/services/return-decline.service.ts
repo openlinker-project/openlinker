@@ -218,6 +218,9 @@ export class ReturnDeclineService implements IReturnDeclineService {
       // The source accepted but has not reported the decline as a fact. The
       // change is confirmed; `appliedAt` is NOT claimed and `declinedAt` stays
       // NULL, because a 2xx alone must never read as "declined by {source}".
+      // OL does record that its own request was accepted, so the return leaves
+      // the "to receive" worklist (#4624); `declinedAt` is still not touched.
+      await this.repository.claimDeclineAccepted(record.id, new Date());
       this.logger.log(
         `Decline of return ${record.id} accepted by connection ${record.sourceConnectionId} (change ${change.id}); awaiting the source's own confirmation`
       );

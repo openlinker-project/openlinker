@@ -130,6 +130,17 @@ export class ReturnOrmEntity {
   closedAt!: Date | null;
 
   /**
+   * When the source ACCEPTED a decline OpenLinker sent, on OL's own clock (#4624).
+   *
+   * Set only where the source reported no decline instant of its own (Shopify),
+   * so `declinedAt` stays NULL by rule; this is OpenLinker witnessing its own
+   * request being accepted, never a stand-in for `declinedAt`. Sole writer
+   * `ReturnRepository.claimDeclineAccepted`.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  declineAcceptedAt!: Date | null;
+
+  /**
    * When an OPERATOR matched this orphan to an order, and who (#2372).
    *
    * Both are NULL for a return attributed at ingestion and for one the #2332

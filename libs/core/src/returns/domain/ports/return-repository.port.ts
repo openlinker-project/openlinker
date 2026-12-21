@@ -380,6 +380,14 @@ export interface ReturnRepositoryPort {
   claimDeclinedAt(id: string, at: Date): Promise<boolean>;
 
   /**
+   * Stamp `declineAcceptedAt` at most once (#4624): the source accepted a decline
+   * OpenLinker sent but reported no instant of its own. OL's clock is correct
+   * here - it is OL observing its own request - and the value never fills
+   * `declinedAt`. Reports `affected > 0`.
+   */
+  claimDeclineAccepted(id: string, at: Date): Promise<boolean>;
+
+  /**
    * One page of the operator's returns list (#2334) — the general read behind
    * `GET /returns`.
    *
