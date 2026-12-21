@@ -164,6 +164,31 @@ describe('MiraklCatalog.fetchCategoryParameters', () => {
     });
   });
 
+  it('should raise the body ceiling only for a list a card reads in full', async () => {
+    const get = jest.fn((path: string, options?: MiraklRequestOptions) => {
+      if (path === '/api/products/attributes') {
+        return Promise.resolve({
+          status: 200,
+          data: {
+            attributes: [
+              { code: '800', label: 'Wydawca', type: 'LIST', values_list: 'PUB' },
+              { code: '801', label: 'Autor', type: 'LIST', values_list: 'AUT' },
+            ],
+          },
+        });
+      }
+      const code = options?.queryParams?.code;
+      return Promise.resolve({ status: 200, data: { values_lists: [{ code, values: [] }] } });
+    });
+
+    await catalog(get).readCardAttributes('8-853-1', new Set(['800']));
+
+    const optionsFor = (code: string): MiraklRequestOptions | undefined =>
+      get.mock.calls.find(([, options]) => options?.queryParams?.code === code)?.[1];
+    expect(optionsFor('PUB')?.maxResponseBytes).toBeGreaterThan(8 * 1024 * 1024);
+    expect(optionsFor('AUT')?.maxResponseBytes).toBeUndefined();
+  });
+
   it('should offer an attribute as free text when its (capped) value list read fails', async () => {
     const get = jest.fn((path: string) => {
       if (path === '/api/products/attributes') {

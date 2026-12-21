@@ -1068,7 +1068,13 @@ export type BundleOfferPreviewEntry =
       limitingComponentVariantId: string | null;
     }
   | { variantId: string; status: 'not-a-bundle' }
-  | { variantId: string; status: 'failed'; reason: 'planning-unsupported' | 'preview-failed' };
+  | {
+      variantId: string;
+      status: 'failed';
+      reason: 'planning-unsupported' | 'preview-failed';
+      /** Components with a photo; sent with `planning-unsupported` only. */
+      componentImageCount?: number;
+    };
 
 export interface BundleOfferPreviewResponse {
   entries: BundleOfferPreviewEntry[];

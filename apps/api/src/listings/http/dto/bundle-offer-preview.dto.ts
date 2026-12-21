@@ -65,7 +65,8 @@ export class BundleOfferPreviewResponseDto {
       '`mode` own-offer | catalog-card | new-product | missing, `problems`, optional ' +
       '`externalOfferId` and `cardCategoryId`), `suggestedCategoryId` (category of the first ' +
       "component's card), `availableSets` and `limitingComponentVariantId`; `status: " +
-      "'not-a-bundle'` for an ordinary variant; `status: 'failed'` carries `reason`.",
+      "'not-a-bundle'` for an ordinary variant; `status: 'failed'` carries `reason`, and with `planning-unsupported` also " +
+      "`componentImageCount` (components that have a photo).",
     type: 'array',
     items: { type: 'object', additionalProperties: true },
   })

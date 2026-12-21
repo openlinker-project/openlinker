@@ -88,7 +88,7 @@ export function BundleStepReview({
 
   return (
     <div className="bf-step">
-      <p className="bf-lead">{copy.s4Lead}</p>
+      <p className="bf-lead">{saved === null ? copy.s4Lead : copy.s4LeadSaved}</p>
       <ReadbackSentence
         eyebrow={copy.readbackEyebrow}
         name={name ?? copy.readbackNoProduct}

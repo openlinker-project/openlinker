@@ -49,7 +49,6 @@ export const empikOperatorProfile: MiraklOperatorProfile = {
     vat: 'VAT_VALUE',
     variantGroup: 'VARIANT_GROUP_MKPL',
     bundle: '650',
-    bundleContents: 'ADRU',
     packQuantity: '2039',
   },
 };

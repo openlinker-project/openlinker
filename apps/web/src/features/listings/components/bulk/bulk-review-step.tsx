@@ -423,6 +423,28 @@ export function BulkReviewStep({
     !paramsResolving &&
     held.size === 0;
 
+  const loadingParameters =
+    paramsResolving &&
+    counts.includedNeedsAttention === 0 &&
+    duplicateEanIds.size === 0 &&
+    batchIssues.length === 0 &&
+    !overExpansionCeiling &&
+    !overExclusionCap;
+
+  // Why Create offers is off when no row is flagged. Without it the button just
+  // stays grey while the banner reads "all ready".
+  const waitingReason: string | null = canApprove
+    ? null
+    : paramsResolving
+      ? interpolate(copy.sticky.waiting.loadingParameters, { destination: destinationName })
+      : held.size > 0
+        ? copy.sticky.waiting.checkingBundles
+        : counts.includedNeedsAttention > 0
+          ? null
+          : counts.includedReady === 0
+            ? copy.sticky.waiting.nothingIncluded
+            : copy.sticky.waiting.fixAbove;
+
   const filteredRows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     return rows.filter((r) => {
@@ -603,13 +625,21 @@ export function BulkReviewStep({
           counts.includedNeedsAttention === 0 &&
           duplicateEanIds.size === 0 &&
           batchIssues.length === 0
-            ? 'cx-note cx-note--ok bulk-review__banner'
+            ? loadingParameters
+              ? 'cx-note bulk-review__banner'
+              : 'cx-note cx-note--ok bulk-review__banner'
             : 'cx-note cx-note--warn bulk-review__banner'
         }
+        data-testid="bulk-review-readiness-banner"
         role="status"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          {counts.includedNeedsAttention === 0 &&
+          {loadingParameters ? (
+            <>
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 8v4l3 2" />
+            </>
+          ) : counts.includedNeedsAttention === 0 &&
           duplicateEanIds.size === 0 &&
           batchIssues.length === 0 ? (
             <path d="M5 12l5 5 9-10" />
@@ -648,6 +678,11 @@ export function BulkReviewStep({
         ) : batchIssues.length > 0 ? (
           <>
             <b>{copy.banner.batchIssue.title}</b> {copy.banner.batchIssue.detail}
+          </>
+        ) : loadingParameters ? (
+          <>
+            <b>{interpolate(copy.banner.loadingParameters.title, { destination: destinationName })}</b>{' '}
+            {copy.banner.loadingParameters.detail}
           </>
         ) : counts.includedNeedsAttention === 0 ? (
           <>
@@ -767,6 +802,7 @@ export function BulkReviewStep({
             : ''
         }
         readyText={interpolate(copy.sticky.ready, { count: format.number(counts.includedReady) })}
+        message={waitingReason ?? undefined}
       >
         <Button tone="secondary" className="button--sm bulk-review__back" onClick={onBack}>
           {copy.backToConfig}

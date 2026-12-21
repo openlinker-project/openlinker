@@ -829,6 +829,12 @@ export function BundleForm({
     };
   }, []);
 
+  // A saved bundle has nothing left to "check and save": the last step reads as its summary.
+  const stepNameOf = (key: BundleStepKey): string =>
+    editing && key === 'review' ? copy.form.stepNames.reviewSaved : copy.form.stepNames[key];
+  const stepMetaOf = (key: BundleStepKey): string =>
+    editing && key === 'review' ? copy.form.stepMeta.reviewSaved : copy.form.stepMeta[key];
+
   // A step change moves focus to the new step's heading and says so, because a
   // scroll alone leaves a keyboard user on a button that is no longer there.
   useEffect(() => {
@@ -842,7 +848,7 @@ export function BundleForm({
       interpolate(copy.form.stepAnnounce, {
         n: step + 1,
         total: BUNDLE_STEP_KEYS.length,
-        name: copy.form.stepNames[BUNDLE_STEP_KEYS[step] ?? 'components'],
+        name: stepNameOf(BUNDLE_STEP_KEYS[step] ?? 'components'),
       })
     );
   }, [step]);
@@ -910,8 +916,8 @@ export function BundleForm({
     ? `${effectiveName.trim() || copy.form.readbackNoProduct} (${interpolate(copy.form.s4ProductNew, { master: masterName })})`
     : `${bundleProduct?.name ?? copy.form.readbackNoProduct} (${copy.form.s4ProductExisting})`;
 
-  const stepNames = BUNDLE_STEP_KEYS.map((key) => copy.form.stepNames[key]);
-  const stepMeta = BUNDLE_STEP_KEYS.map((key) => copy.form.stepMeta[key]);
+  const stepNames = BUNDLE_STEP_KEYS.map(stepNameOf);
+  const stepMeta = BUNDLE_STEP_KEYS.map(stepMetaOf);
 
   const summary = (
     <BundleSummary
@@ -1243,7 +1249,13 @@ export function BundleForm({
             stepMeta={stepMeta}
             currentStep={step}
             maxReachedStep={maxStep}
-            completedSteps={new Set(BUNDLE_STEP_KEYS.flatMap((key, index) => (index < step && stepValid[key] ? [index] : [])))}
+            completedSteps={
+              new Set(
+                BUNDLE_STEP_KEYS.flatMap((key, index) =>
+                  (index < step || editing) && stepValid[key] ? [index] : []
+                )
+              )
+            }
             onSelectStep={goTo}
             metaInline
             lockedHint={copy.form.stepLockedHint}

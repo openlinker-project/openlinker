@@ -1093,6 +1093,10 @@
           "other": "{n} included variants share a barcode with another variant in this batch."
         }
       },
+      "loadingParameters": {
+        "detail": "Create offers unlocks when they arrive. A large category can take a moment.",
+        "title": "Loading the category parameters from {destination}."
+      },
       "needsAttention": {
         "detail": "Fix the blocker(s), or switch them off to skip - then Create offers unlocks.",
         "title": {
@@ -1195,7 +1199,13 @@
         "one": "{count} variant needs attention",
         "other": "{count} variants need attention"
       },
-      "ready": "Ready: {count} to create"
+      "ready": "Ready: {count} to create",
+      "waiting": {
+        "checkingBundles": "Checking bundles...",
+        "fixAbove": "Fix the problem shown above to continue",
+        "loadingParameters": "Loading category parameters from {destination}...",
+        "nothingIncluded": "No variant is switched on"
+      }
     },
     "summary": {
       "excluded": "excluded",

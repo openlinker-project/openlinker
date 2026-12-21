@@ -60,7 +60,17 @@ export type BundleOfferPreviewEntry =
       limitingComponentVariantId: string | null;
     }
   | { internalVariantId: string; status: 'not-a-bundle' }
-  | { internalVariantId: string; status: 'failed'; reason: BundleOfferPreviewFailure };
+  | {
+      internalVariantId: string;
+      status: 'failed';
+      reason: BundleOfferPreviewFailure;
+      /**
+       * Components that have a photo. Set with `planning-unsupported` only: the
+       * offer builder lists a bundle with its components' photos, so the wizard
+       * counts them even when the destination cannot plan the set.
+       */
+      componentImageCount?: number;
+    };
 
 export interface BundleOfferPreviewResult {
   entries: BundleOfferPreviewEntry[];

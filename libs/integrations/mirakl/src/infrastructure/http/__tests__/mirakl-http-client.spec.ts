@@ -387,6 +387,34 @@ describe('MiraklHttpClient', () => {
 
       await expect(makeClient(fetchMock).get('/api/values_lists')).rejects.toThrow(/ceiling/);
     });
+
+    it('should accept a body above the default ceiling when the request raises it', async () => {
+      const chunk = new Uint8Array(1024 * 1024).fill(32);
+      let sent = 0;
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller): void {
+          if (sent++ < 9) {
+            controller.enqueue(chunk);
+          } else {
+            controller.enqueue(new TextEncoder().encode('{"ok":true}'));
+            controller.close();
+          }
+        },
+      });
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: stream,
+        headers: { get: () => null },
+        text: () => Promise.resolve(''),
+      } as unknown as Response);
+
+      const response = await makeClient(fetchMock).get<{ ok: boolean }>('/api/values_lists', {
+        maxResponseBytes: 16 * 1024 * 1024,
+      });
+
+      expect(response.data).toEqual({ ok: true });
+    });
   });
 
   describe('parseErrorBody', () => {

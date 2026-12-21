@@ -8,6 +8,7 @@ import type { BulkPerProductOverride } from '../../api/bulk-listings.types';
 import type { OfferRowValidationInput } from '../../../../shared/plugins';
 import { allegroOfferValidation } from '../allegro/allegro-offer-validation';
 import {
+  EMPIK_CARD_NO_IMAGE_BLOCKER,
   EMPIK_MISSING_EAN_BLOCKER,
   EMPIK_NEW_CARD_NOTICE,
   empikOfferValidation,
@@ -938,6 +939,51 @@ describe('recomputeRowBlockers forwards barcode + catalogueConsulted (#4273)', (
       false
     );
     expect(withoutLookup).not.toContain(EMPIK_NEW_CARD_NOTICE);
+  });
+});
+
+describe('a bundle the destination cannot plan as a set (Empik multipack)', () => {
+  const empikValidate = empikOfferValidation.validateRow;
+  const multipack = makeVariant('ol_variant_1', {
+    overriddenCard: null,
+    resolvedProductCardId: null,
+  });
+  const row: BulkWizardRow = {
+    ...makeWizardRow([multipack]),
+    product: { id: 'prod_1', name: 'P', images: [] } as unknown as BulkWizardRow['product'],
+  };
+  const blockersWith = (context: Parameters<typeof recomputeVariantBlockers>[7]): string[] =>
+    recomputeVariantBlockers(row, multipack, CONFIG, new Map(), empikValidate, false, false, {
+      catalogueConsulted: true,
+      ...context,
+    });
+
+  it('should count the photos of its components, which the offer builder lists it with', () => {
+    expect(
+      blockersWith({ bundleComponentImageCountByVariant: new Map([['ol_variant_1', 1]]) }),
+    ).not.toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  it('should still block when no component has a photo, or the row is not a bundle', () => {
+    expect(
+      blockersWith({ bundleComponentImageCountByVariant: new Map([['ol_variant_1', 0]]) }),
+    ).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+    expect(blockersWith({})).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
+  });
+
+  it('should keep an emptied images override as a missing photo', () => {
+    const emptied = { ...multipack, override: { overrides: { imageUrls: [] } } };
+    const blockers = recomputeVariantBlockers(
+      { ...row, variants: [emptied] },
+      emptied,
+      CONFIG,
+      new Map(),
+      empikValidate,
+      false,
+      false,
+      { catalogueConsulted: true, bundleComponentImageCountByVariant: new Map([['ol_variant_1', 2]]) },
+    );
+    expect(blockers).toContain(EMPIK_CARD_NO_IMAGE_BLOCKER);
   });
 });
 

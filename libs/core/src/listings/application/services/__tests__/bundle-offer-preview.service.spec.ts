@@ -113,12 +113,16 @@ describe('BundleOfferPreviewService', () => {
   it('should report planning-unsupported when the destination has no planner', async () => {
     destination = {};
     integrations.getCapabilityAdapter.mockResolvedValue(destination);
-    builder.resolveBundleComponents.mockResolvedValue([component('k', 1)]);
+    builder.resolveBundleComponents.mockResolvedValue([
+      component('k', 1),
+      component('c', 1, { imageUrls: [] }),
+    ]);
     const { entries } = await service.preview({ connectionId: 'conn', items: [{ internalVariantId: 'b' }] });
     expect(entries[0]).toEqual({
       internalVariantId: 'b',
       status: 'failed',
       reason: 'planning-unsupported',
+      componentImageCount: 1,
     });
   });
 

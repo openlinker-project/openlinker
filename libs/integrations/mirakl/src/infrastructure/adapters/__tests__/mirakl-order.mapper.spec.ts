@@ -18,6 +18,7 @@ describe('mapMiraklOrderToIncomingOrder', () => {
       customerEmail: 'anna@example.test',
       paymentStatus: 'paid',
       paymentMethod: 'online',
+      sourcePaymentMethod: 'online',
       shipping: { methodId: 'PACKSTATION', methodName: 'Paczkomaty InPost' },
       pickupPoint: { id: 'POZ08A', name: 'Paczkomat POZ08A', pointType: 'apm' },
       dispatchTime: { to: '2026-11-25T15:00:00Z' },
@@ -102,6 +103,8 @@ describe('mapMiraklOrderToIncomingOrder', () => {
     );
 
     expect(incoming.paymentMethod).toBe('cash_on_delivery');
+    // The payment mapping keys on this value; it matches the mapping screen's list.
+    expect(incoming.sourcePaymentMethod).toBe('cash_on_delivery');
     expect(incoming.paymentStatus).toBe('cod');
     expect(incoming.codToCollect).toEqual({ amount: '112.97', currency: 'PLN' });
   });

@@ -218,10 +218,11 @@ export class MiraklHttpClient implements IMiraklHttpClient {
     if (response.status === 204) {
       return { status: response.status, data: undefined as T };
     }
-    const { text, truncated } = await this.readBodyBounded(response);
+    const maxBytes = options?.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+    const { text, truncated } = await this.readBodyBounded(response, maxBytes);
     if (truncated) {
       throw new MiraklNetworkException(
-        `Mirakl response body exceeded the ${MAX_RESPONSE_BYTES}-byte ceiling (${method} ${path})`,
+        `Mirakl response body exceeded the ${maxBytes}-byte ceiling (${method} ${path})`,
       );
     }
     if (format === 'text') {
@@ -365,7 +366,10 @@ export class MiraklHttpClient implements IMiraklHttpClient {
     }
   }
 
-  private async readBodyBounded(response: Response): Promise<{ text: string; truncated: boolean }> {
+  private async readBodyBounded(
+    response: Response,
+    maxBytes: number = MAX_RESPONSE_BYTES,
+  ): Promise<{ text: string; truncated: boolean }> {
     const body = response.body;
     if (!body) {
       return { text: await response.text(), truncated: false };
@@ -385,7 +389,7 @@ export class MiraklHttpClient implements IMiraklHttpClient {
           continue;
         }
         total += value.byteLength;
-        if (total > MAX_RESPONSE_BYTES) {
+        if (total > maxBytes) {
           truncated = true;
           break;
         }

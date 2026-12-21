@@ -80,7 +80,6 @@ export function isMiraklCardAttributeFilledByOpenLinker(
     codes.vat,
     codes.variantGroup,
     codes.bundle,
-    codes.bundleContents,
     codes.packQuantity,
   ].includes(code);
 }
@@ -203,7 +202,9 @@ function vatDictionaryId(attribute: CategoryParameter, taxRate: string): string 
 
 /**
  * A set (several products) is its own card with the set attribute on; a
- * multipack (one product, N units) states N. Neither has a structural link to
+ * multipack (one product, N units) states N. What a set contains is left to
+ * the operator: Empik's `ADRU` is a list of item types ("kubek", "2 poduszki"),
+ * not product names, so nothing in the command maps onto it. Neither has a structural link to
  * the component cards on Mirakl, so the components' stock and orders stay
  * OpenLinker's (ADR-083).
  */
@@ -232,11 +233,6 @@ function applyProductSet(
   );
   if (yes) {
     row[codes.bundle] = yes.id;
-  }
-  if (byCode.has(codes.bundleContents)) {
-    row[codes.bundleContents] = components
-      .map((component) => `${component.quantity} x ${component.name}`)
-      .join(', ');
   }
 }
 

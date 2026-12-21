@@ -70,6 +70,10 @@ describe('isMiraklCardAttributeFilledByOpenLinker', () => {
     }
     expect(isMiraklCardAttributeFilledByOpenLinker('2100', CODES)).toBe(false);
   });
+
+  it('should show the set-contents attribute, which only the operator can fill', () => {
+    expect(isMiraklCardAttributeFilledByOpenLinker('ADRU', CODES)).toBe(false);
+  });
 });
 
 describe('buildMiraklCardRow', () => {
@@ -195,8 +199,10 @@ describe('buildMiraklCardRow', () => {
     expect(set).toMatchObject({
       VARIANT_GROUP_MKPL: 'ol_product_1',
       '650': 'Y',
-      ADRU: '2 x Kubek, 1 x Talerz',
     });
+    // ADRU is a dictionary of item types (Empik: "kubek", "2 poduszki"), not
+    // product names, so OpenLinker never fills it: the operator picks it.
+    expect(set['ADRU']).toBeUndefined();
     expect(set['2039']).toBeUndefined();
     expect(multipack).toMatchObject({ '2039': '6' });
     expect(multipack['650']).toBeUndefined();

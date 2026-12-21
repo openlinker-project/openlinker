@@ -290,6 +290,14 @@ export function BulkResolveStep({
         // sync has not reached this variant yet" (#3851). Only a variant with a
         // position and a resolved available-to-promise has a stock OpenLinker
         // knows; the rest stay out of the map and resolve to `null`.
+        // A bundle has no position of its own: its stock is the promise
+        // computed from its components, while `totalAvailable` stays 0.
+        if (item.composedFromComponents === true) {
+          if (item.availableToPromise != null) {
+            availabilityByVariant.set(item.productVariantId, item.availableToPromise);
+          }
+          continue;
+        }
         if (item.positionCount === 0 || item.availableToPromise === null) continue;
         availabilityByVariant.set(item.productVariantId, item.totalAvailable);
       }

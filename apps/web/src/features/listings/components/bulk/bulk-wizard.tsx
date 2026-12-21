@@ -424,6 +424,7 @@ export function BulkWizard({
       catalogueConsulted: catalogueLookupPerformed === true,
       projectedByVariant,
       bundleByVariant: bundlePreview.bundles,
+      bundleComponentImageCountByVariant: bundlePreview.componentImageCounts,
     }),
     [
       schemaByCategory,
@@ -431,6 +432,7 @@ export function BulkWizard({
       catalogueLookupPerformed,
       projectedByVariant,
       bundlePreview.bundles,
+      bundlePreview.componentImageCounts,
     ],
   );
 

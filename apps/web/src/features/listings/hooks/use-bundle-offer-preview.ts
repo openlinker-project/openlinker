@@ -32,6 +32,12 @@ export interface BundleOfferPreview {
   bundles: ReadonlyMap<string, BundleOfferPreviewOk>;
   /** Variants whose chunk failed, or whose own entry reports a failure. */
   failedVariantIds: ReadonlySet<string>;
+  /**
+   * Bundles the destination cannot plan as a set (Empik), with how many of their
+   * components have a photo. The offer builder lists such a bundle with those
+   * photos, so they count as the bundle's own.
+   */
+  componentImageCounts: ReadonlyMap<string, number>;
   isLoading: boolean;
   retry: () => void;
 }
@@ -39,6 +45,7 @@ export interface BundleOfferPreview {
 export const EMPTY_BUNDLE_PREVIEW: BundleOfferPreview = {
   bundles: new Map(),
   failedVariantIds: new Set(),
+  componentImageCounts: new Map(),
   isLoading: false,
   retry: () => undefined,
 };
@@ -85,6 +92,7 @@ export function useBundleOfferPreview(
   return useMemo(() => {
     const bundles = new Map<string, BundleOfferPreviewOk>();
     const failedVariantIds = new Set<string>();
+    const componentImageCounts = new Map<string, number>();
     queries.forEach((query, index) => {
       if (query.isError) {
         for (const item of chunks[index] ?? []) failedVariantIds.add(item.variantId);
@@ -92,12 +100,19 @@ export function useBundleOfferPreview(
       }
       for (const entry of query.data?.entries ?? []) {
         if (entry.status === 'ok') bundles.set(entry.variantId, entry);
-        else if (entry.status === 'failed') failedVariantIds.add(entry.variantId);
+        // A destination that cannot plan a set (Empik) is not a failed check: a
+        // retry answers the same, and the bundle is reviewed like any product.
+        else if (entry.status === 'failed' && entry.reason === 'planning-unsupported') {
+          componentImageCounts.set(entry.variantId, entry.componentImageCount ?? 0);
+        } else if (entry.status === 'failed') {
+          failedVariantIds.add(entry.variantId);
+        }
       }
     });
     return {
       bundles,
       failedVariantIds,
+      componentImageCounts,
       isLoading: queries.some((q) => q.isLoading),
       retry: (): void => {
         for (const q of queries) if (q.isError) void q.refetch();

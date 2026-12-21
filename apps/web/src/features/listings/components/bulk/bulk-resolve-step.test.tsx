@@ -163,6 +163,7 @@ function mockClient(
     locationCount: number;
     positionCount: number;
     availableToPromise?: number | null;
+    composedFromComponents?: boolean;
   }> = [],
 ): ReturnType<typeof createMockApiClient> {
   return createMockApiClient({
@@ -267,6 +268,30 @@ describe('BulkResolveStep', () => {
       expect(outcome?.masterStock).toBeNull();
       expect(outcome?.blockers).toContain('stock-unknown');
       expect(outcome?.blockers).not.toContain('no-master-stock');
+    });
+
+    it('should read a bundle at the stock computed from its components', async () => {
+      const onComplete = vi.fn<OnComplete>();
+      // A bundle has no position of its own; its promise comes from its components.
+      const apiClient = mockClient(() => scriptedStream([result('v1', 'matched'), done()]), [
+        {
+          productVariantId: 'v1',
+          totalAvailable: 0,
+          locationCount: 0,
+          positionCount: 0,
+          availableToPromise: 25,
+          composedFromComponents: true,
+        },
+      ]);
+
+      renderStep(apiClient, onComplete, [makeRow('prod_1', [variantRow('v1')])]);
+      await waitFor(() => {
+        expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+
+      const outcome = outcomeFor(onComplete, 'v1');
+      expect(outcome?.masterStock).toBe(25);
+      expect(outcome?.blockers).not.toContain('stock-unknown');
     });
 
     it('should treat a pooled position (no location) as known stock', async () => {

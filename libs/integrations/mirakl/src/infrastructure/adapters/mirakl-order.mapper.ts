@@ -107,7 +107,7 @@ export function mapMiraklOrderToIncomingOrder(
   return {
     externalOrderId: orderId,
     orderNumber: orderId,
-    status: mapStatus(state),
+    status: mapMiraklOrderState(state),
     ...(order.customer?.customer_id ? { customerExternalId: order.customer.customer_id } : {}),
     ...readCustomerEmail(order, fields),
     items: lines.map((line) => mapLine(line, taxTreatment, lineRef)),
@@ -118,6 +118,9 @@ export function mapMiraklOrderToIncomingOrder(
     ...optional('dispatchTime', mapDispatchTime(order.shipping_deadline)),
     ...optional('paymentStatus', paymentStatus),
     paymentMethod: derivePaymentMethod(cod),
+    // The key the Payments mapping tab stores rows under; the same values
+    // `MiraklSourceOptions.listPaymentMethods` offers.
+    sourcePaymentMethod: derivePaymentMethod(cod),
     ...optional('codToCollect', codToCollect),
     ...optional('placedAt', order.created_date),
     createdAt,
@@ -133,7 +136,12 @@ function optional<K extends string, V>(key: K, value: V | undefined): Partial<Re
   return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
 }
 
-function mapStatus(state: string | undefined): OrderStatus {
+/**
+ * The OpenLinker status of a Mirakl order state. The mapping screen lists the
+ * same statuses (`MiraklSourceOptions`), so a status mapping keys on what an
+ * order actually carries.
+ */
+export function mapMiraklOrderState(state: string | undefined): OrderStatus {
   switch (state) {
     case 'SHIPPING':
       return 'processing';

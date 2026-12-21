@@ -33,10 +33,26 @@ describe('MiraklSourceOptions', () => {
     ]);
   });
 
-  it('should list the Mirakl order states and the two payment methods', async () => {
+  it('should list order statuses as the OpenLinker statuses an order arrives in', async () => {
+    // A status mapping is looked up by the order's OpenLinker status, so a
+    // Mirakl state as the key would never match an order.
+    const options = await new MiraklSourceOptions({} as IMiraklHttpClient).listOrderStatuses();
+
+    expect(options.map((option) => option.value)).toEqual([
+      'pending',
+      'processing',
+      'shipped',
+      'delivered',
+      'cancelled',
+    ]);
+    expect(options.find((option) => option.value === 'shipped')?.label).toBe(
+      'Shipped (Mirakl: Shipped, Waiting at pickup point)'
+    );
+  });
+
+  it('should list the two payment methods', async () => {
     const reader = new MiraklSourceOptions({} as IMiraklHttpClient);
 
-    expect((await reader.listOrderStatuses()).map((option) => option.value)).toContain('SHIPPING');
     expect((await reader.listPaymentMethods()).map((option) => option.value)).toEqual([
       'online',
       'cash_on_delivery',

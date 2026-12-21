@@ -77,8 +77,6 @@ export interface MiraklCardAttributeCodes {
   readonly variantGroup: string;
   /** Yes/no LIST: the card is a set of several products. */
   readonly bundle: string;
-  /** Free text: what a set contains, where the category has it. */
-  readonly bundleContents: string;
   /** Integer: units of one product in the pack (a multipack). */
   readonly packQuantity: string;
 }

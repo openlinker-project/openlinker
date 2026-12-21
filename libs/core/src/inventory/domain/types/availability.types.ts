@@ -101,6 +101,13 @@ export interface PromisableQuantity {
    * about outstanding holds either.
    */
   readonly olHeldNotReflected: number | null;
+  /**
+   * `true` when the variant is a bundle (#3931) whose answer was computed from
+   * its components. A bundle has no positions of its own, so a caller that
+   * reads "no positions" as "stock not synced yet" must check this first.
+   * Absent on an ordinary variant.
+   */
+  readonly composedFromComponents?: true;
 }
 
 /**

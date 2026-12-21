@@ -612,6 +612,12 @@ export interface PreflightContext {
    * nothing about the offer, so its blockers are computed from the components.
    */
   bundleByVariant?: ReadonlyMap<string, BundleOfferPreviewOk>;
+  /**
+   * Bundles the destination cannot plan as a set (Empik), with how many of their
+   * components have a photo. The bundle is reviewed as one product, and the
+   * offer builder lists it with its components' photos.
+   */
+  bundleComponentImageCountByVariant?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -712,6 +718,24 @@ export function imageCountForVariant(row: BulkWizardRow, variant: BulkVariantRow
     return nonBlankUrls(override).length;
   }
   return defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? [])).length;
+}
+
+/**
+ * Image count of a bundle row: its own images, else the photos of its
+ * components, which the offer builder lists the bundle with. An explicit
+ * images override (even an emptied one) is the operator's answer and wins.
+ * `componentImages` is `undefined` for a row that is not a bundle.
+ */
+function bundleImageCount(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  componentImages: number | undefined,
+): number {
+  const own = imageCountForVariant(row, variant);
+  if (componentImages === undefined || Array.isArray(variant.override.overrides?.imageUrls)) {
+    return own;
+  }
+  return own || componentImages;
 }
 
 /**
@@ -1047,11 +1071,13 @@ export function recomputeVariantBlockers(
     // A bundle created in OpenLinker has no photos of its own: the offer builder
     // lists it with its components' pictures, so those count unless the operator
     // set the images explicitly (an emptied override stays a missing photo).
-    imageCount:
-      bundlePreview && !Array.isArray(variant.override.overrides?.imageUrls)
-        ? imageCountForVariant(row, variant) ||
-          bundlePreview.components.filter((component) => component.imageUrl).length
-        : imageCountForVariant(row, variant),
+    imageCount: bundleImageCount(
+      row,
+      variant,
+      bundlePreview
+        ? bundlePreview.components.filter((component) => component.imageUrl).length
+        : context.bundleComponentImageCountByVariant?.get(variant.variantId),
+    ),
     effectiveTitle: titleForVariant(row, variant),
     hasDescription: descriptionPresentFor(row, variant, config),
     platformValidate,

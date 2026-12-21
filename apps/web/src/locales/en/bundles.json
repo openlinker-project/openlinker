@@ -361,6 +361,7 @@
     "s4HappensPlain": "This is an ordinary product with no components, not a kit. The bundle composition stays in OpenLinker, which splits the components when it sells.",
     "s4HappensSave": "OpenLinker saves the composition and the gift marks.",
     "s4Lead": "Check what will be saved. Saving does not list an offer - the button to list it appears right after you save.",
+    "s4LeadSaved": "The bundle is saved. Below is what was saved. To change something, edit it and click Save changes.",
     "s4LimitedBy": "lowest stock: {name}",
     "s4Next": "What next: after saving, click \"List on {name}\". It is a separate, final step.",
     "s4NextMany": "What next: after saving you choose where to list the offer. It is a separate, final step.",
@@ -408,13 +409,15 @@
       "components": "Components and quantities",
       "gifts": "Form on the document",
       "product": "Name, price, codes",
-      "review": "What happens after saving"
+      "review": "What happens after saving",
+      "reviewSaved": "Saved, ready to list"
     },
     "stepNames": {
       "components": "What is in the bundle",
       "gifts": "Gift and documents",
       "product": "Bundle as a product",
-      "review": "Check and save"
+      "review": "Check and save",
+      "reviewSaved": "Summary"
     },
     "stepNeedsAttention": "needs attention",
     "stepOf": "Step {n} of {total}",

@@ -154,6 +154,7 @@ describe('AvailabilityService', () => {
       // a: floor(10/3)=3, b: floor((5-3)/1)=2
       expect(result.quantity).toBe(2);
       expect(result.provenance).toBe('computed');
+      expect(result.composedFromComponents).toBe(true);
     });
 
     it('should apply the channel buffer once to the bundle number, not per component', async () => {

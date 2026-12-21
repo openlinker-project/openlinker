@@ -67,8 +67,13 @@ in its own class behind `MiraklOrderSourceAdapter`:
   `{platform}-source-fulfillment-status-sync` task reads it every 15 minutes
   (`OL_EMPIK_SOURCE_FULFILLMENT_STATUS_SYNC_SCHEDULER_ENABLED=false` turns it
   off); without it a panel shipment would never reach OpenLinker.
-- **Delivery methods** (`SourceOptionsReader`): SH12 shipping types, keyed by
-  the same code the order carries (Empik: `STORE`, `DIGITAL` among them).
+- **Mapping options** (`SourceOptionsReader`): delivery methods are SH12
+  shipping types, keyed by the same code the order carries (Empik: `STORE`,
+  `DIGITAL` among them). Order statuses are the OpenLinker statuses an order
+  arrives in, labelled with the Mirakl states folded into each, because a
+  status mapping is looked up by the order's OpenLinker status. Payment methods
+  are `online` and `cash_on_delivery`, the values the order carries as
+  `sourcePaymentMethod`.
 - **Invoice** (`OrderBillingDocumentUploader`): OR74 as the profile's invoice
   type (Empik: `CUSTOMER_INVOICE`, read from DO01). OR72 is checked first, so a
   retry after a lost answer reads `already-present` instead of a second copy.
@@ -147,9 +152,12 @@ On a Mirakl operator an offer points to a catalogue card, found by EAN.
   - The card is built from the offer: category, catalogue code (the shop
     SKU), title, description, EAN, images (main + up to 10 more), VAT
     (matched to the operator's list by label), the variant group
-    (`VARIANT_GROUP_MKPL`), and a set (`650` = Tak, `ADRU` contents) or a
-    multipack (`2039` = N) from the bundle definition. These attributes are
-    hidden in the wizard; the rest come from the offer's parameters.
+    (`VARIANT_GROUP_MKPL`), and a set (`650` = Tak) or a multipack
+    (`2039` = N) from the bundle definition, where the category has the
+    attribute. These attributes are hidden in the wizard; the rest come from
+    the offer's parameters. A set's contents (`ADRU`) is a list of item types
+    (for example "kubek"), not product names, so the operator picks it in the
+    wizard where the category has it.
   - A required attribute left empty, or a value not on the operator's list,
     refuses the create naming the attribute. The wizard shows the same before
     submit: `empik:card-no-image`, `empik:card-no-description`,

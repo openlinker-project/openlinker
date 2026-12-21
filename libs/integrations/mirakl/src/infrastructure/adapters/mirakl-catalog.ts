@@ -58,6 +58,13 @@ const LIST_TYPES = new Set(['LIST', 'LIST_MULTIPLE_VALUES']);
 export const MAX_DICTIONARY_VALUES = 1000;
 /** VL11 requests in flight at once for one category. */
 const VALUE_LIST_CONCURRENCY = 4;
+/**
+ * Body ceiling for one full VL11 list read by a card create. One list can pass
+ * the client's 8 MB default.
+ */
+const FULL_VALUE_LIST_MAX_BYTES = 64 * 1024 * 1024;
+/** Per-attempt timeout for that read. */
+const FULL_VALUE_LIST_TIMEOUT_MS = 120_000;
 
 export class MiraklCatalog {
   private readonly logger = new Logger(MiraklCatalog.name);
@@ -249,7 +256,13 @@ export class MiraklCatalog {
     try {
       const { data } = await this.httpClient.get<{ values_lists?: readonly MiraklValueList[] }>(
         VALUE_LISTS_PATH,
-        { queryParams: { code } }
+        capped
+          ? { queryParams: { code } }
+          : {
+              queryParams: { code },
+              maxResponseBytes: FULL_VALUE_LIST_MAX_BYTES,
+              timeoutMs: FULL_VALUE_LIST_TIMEOUT_MS,
+            }
       );
       const list = (data?.values_lists ?? []).find((candidate) => candidate.code === code);
       if (capped && list && (list.values?.length ?? 0) > MAX_DICTIONARY_VALUES) {

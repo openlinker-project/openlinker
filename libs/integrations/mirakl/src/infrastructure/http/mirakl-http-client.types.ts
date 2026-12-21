@@ -40,6 +40,11 @@ export interface MiraklRequestOptions {
   /** Per-attempt timeout override (ms); defaults to 30 s. */
   timeoutMs?: number;
   /**
+   * Response body ceiling override (bytes); defaults to 8 MB. Only for a
+   * filtered read whose one result can itself be large (a VL11 list).
+   */
+  maxResponseBytes?: number;
+  /**
    * Whether a 5xx or a transport failure may be retried. Defaults to `true`
    * for GET and PUT and `false` for POST; `false` is for a PUT that creates
    * something with no idempotency key (OR28 refunds). File uploads never retry

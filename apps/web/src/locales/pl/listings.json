@@ -1185,6 +1185,10 @@
           "other": "{n} uwzględnionego wariantu ma ten sam kod kreskowy co inny wariant w tej partii."
         }
       },
+      "loadingParameters": {
+        "detail": "Przycisk Utwórz oferty odblokuje się, gdy dotrą. Przy dużej kategorii może to chwilę potrwać.",
+        "title": "Wczytujemy parametry kategorii z {destination}."
+      },
       "needsAttention": {
         "detail": "Usuń blokady lub wyłącz warianty, aby je pominąć - wtedy przycisk Utwórz oferty zostanie odblokowany.",
         "title": {
@@ -1305,7 +1309,13 @@
         "one": "{count} wariant wymaga uwagi",
         "other": "{count} wariantu wymaga uwagi"
       },
-      "ready": "Gotowe: {count} do utworzenia"
+      "ready": "Gotowe: {count} do utworzenia",
+      "waiting": {
+        "checkingBundles": "Sprawdzamy skład zestawów...",
+        "fixAbove": "Popraw problem opisany powyżej, aby kontynuować",
+        "loadingParameters": "Wczytujemy parametry kategorii z {destination}...",
+        "nothingIncluded": "Żaden wariant nie jest włączony"
+      }
     },
     "summary": {
       "excluded": "wykluczone",

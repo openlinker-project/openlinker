@@ -78,7 +78,14 @@ export class BundleOfferPreviewService implements IBundleOfferPreviewService {
       });
       if (!components) return { ...base, status: 'not-a-bundle' };
       if (!isProductSetPlanner(destination)) {
-        return { ...base, status: 'failed', reason: 'planning-unsupported' };
+        return {
+          ...base,
+          status: 'failed',
+          reason: 'planning-unsupported',
+          componentImageCount: components.filter((component) =>
+            component.imageUrls.some((url) => url.trim() !== '')
+          ).length,
+        };
       }
       let plans = await destination.previewProductSet({
         ...(item.categoryId ? { categoryId: item.categoryId } : {}),
