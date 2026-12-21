@@ -181,6 +181,9 @@ const harness = createIntegrationTestHarness({
     // buyer_email_deliveries (#3554) — one row per automatic buyer email. No FK
     // by design, so truncate explicitly for the same reason.
     'buyer_email_deliveries',
+    // mailboxes (#4472) — no FK either; a leftover mailbox would also change
+    // what "no account mailbox" means for the next case.
+    'mailboxes',
     // refund_records (#2036) — order-scoped refund-capture projection. No
     // ORM/migration FK to order_records (plain indexed text column, matching
     // the invoice_records precedent); truncate explicitly so each refund case
