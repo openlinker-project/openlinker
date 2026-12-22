@@ -182,6 +182,51 @@ export function saleDecrementPositionLockKey(
 }
 
 /**
+ * The `workId` of a decrement for an order that was NOT routed (OMS off): the
+ * storefront that sold it, or the destination it was mirrored into. A routed
+ * order uses its fulfilment work's own id instead.
+ */
+export function buildUnroutedSaleWorkId(kind: 'storefront' | 'mirror', connectionId: string): string {
+  return `${kind}:${connectionId}`;
+}
+
+/** Whether a decrement row was written for an unrouted order (see {@link buildUnroutedSaleWorkId}). */
+export function isUnroutedSaleWorkId(workId: string): boolean {
+  return workId.startsWith('storefront:') || workId.startsWith('mirror:');
+}
+
+/** The order-line fields {@link classifySaleLine} reads. */
+export interface SaleLineClassificationSource {
+  readonly productId: string;
+  readonly parentLineId?: string;
+  readonly gift?: unknown;
+  readonly giftSlot?: boolean;
+}
+
+/**
+ * How one physical order line is decremented, decided the same way on the
+ * routed and the unrouted path (the cross-path skip assumes both classify a
+ * line identically):
+ *
+ * - `bundleProductId` - a component of a bundle of ANOTHER product, expanded by
+ *   OpenLinker. A multipack of the same product is the shop's own line.
+ * - `movementReason: 'gift'` - a gift line, or a bundle's gift slot: it ships
+ *   but was not sold.
+ */
+export function classifySaleLine(
+  item: SaleLineClassificationSource,
+  commercialById: ReadonlyMap<string, { readonly productId: string }>
+): { bundleProductId?: string; movementReason?: 'gift' } {
+  const parent = item.parentLineId === undefined ? undefined : commercialById.get(item.parentLineId);
+  return {
+    ...(parent !== undefined && parent.productId !== item.productId
+      ? { bundleProductId: parent.productId }
+      : {}),
+    ...(item.gift !== undefined || item.giftSlot === true ? { movementReason: 'gift' as const } : {}),
+  };
+}
+
+/**
  * The idempotency key for one line's sale REVERSAL (#3479), exactly as the
  * issue specifies it.
  *

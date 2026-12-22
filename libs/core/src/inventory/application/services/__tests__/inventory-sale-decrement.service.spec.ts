@@ -8,7 +8,7 @@
  * the int-spec's job (`inventory-sale-decrement.int-spec.ts`).
  */
 import type { IIntegrationsService } from '@openlinker/core/integrations';
-import { MasterProductNotFoundError } from '@openlinker/core/products';
+import { type IBundleMasterSyncService, MasterProductNotFoundError } from '@openlinker/core/products';
 import type { SyncLockPort } from '@openlinker/core/sync';
 import { markRequestNotSent } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
@@ -174,6 +174,7 @@ describe('InventorySaleDecrementService', () => {
   let inventoryService: { setInventory: jest.Mock };
   let syncLock: { acquire: jest.Mock; release: jest.Mock; extend: jest.Mock };
   let reservations: { closeForOrder: jest.Mock };
+  let bundleMasters: { isNativeBundleInMaster: jest.Mock };
   let service: InventorySaleDecrementService;
 
   const makeAdapter = () => ({
@@ -210,6 +211,7 @@ describe('InventorySaleDecrementService', () => {
       }),
     };
     inventoryService = { setInventory: jest.fn().mockResolvedValue(undefined) };
+    bundleMasters = { isNativeBundleInMaster: jest.fn().mockResolvedValue(false) };
     reservations = {
       closeForOrder: jest.fn().mockResolvedValue({ closed: 1, alreadyTerminal: 0, failed: 0 }),
     };
@@ -230,7 +232,8 @@ describe('InventorySaleDecrementService', () => {
       inventoryService as unknown as IInventoryService,
       integrations as unknown as IIntegrationsService,
       syncLock as unknown as SyncLockPort,
-      reservations as unknown as IReservationService
+      reservations as unknown as IReservationService,
+      bundleMasters as unknown as IBundleMasterSyncService
     );
   });
 
@@ -399,6 +402,158 @@ describe('InventorySaleDecrementService', () => {
       reason: 'source-is-owner',
     });
     expect(result.attention).toEqual({ kind: 'none' });
+  });
+
+  describe('a bundle component sold in its own master (own-SKU bundle)', () => {
+    const componentLine = {
+      orderLineId: 'line-1~c:ol_variant_1',
+      productId: 'ol_product_1',
+      productVariantId: 'ol_variant_1',
+      quantity: 1,
+      bundleProductId: 'ol_product_bundle',
+    };
+
+    it('should lower the component when the shop does not compose the bundle itself', async () => {
+      const result = await service.decrementForWork(
+        input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+
+      expect(bundleMasters.isNativeBundleInMaster).toHaveBeenCalledWith('ol_product_bundle', 'conn-shop');
+      expect(shop().adjustInventory).toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'applied' });
+    });
+
+    it('should skip the component when the shop composes the bundle natively', async () => {
+      bundleMasters.isNativeBundleInMaster.mockResolvedValue(true);
+
+      const result = await service.decrementForWork(
+        input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'source-is-owner' });
+    });
+
+    it('should leave the line retryable when the shop cannot say whether it composes the bundle', async () => {
+      bundleMasters.isNativeBundleInMaster.mockRejectedValue(new Error('timeout'));
+
+      const result = await service.decrementForWork(
+        input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.retryableLineIds).toEqual(['line-1~c:ol_variant_1']);
+    });
+
+    it('should lower a component in the destination the order was mirrored into (OMS off)', async () => {
+      const result = await service.decrementForWork(
+        input({
+          workId: 'mirror:conn-shop',
+          bundleLineOwners: ['conn-shop'],
+          onlyOwnerConnectionId: 'conn-shop',
+          lines: [componentLine],
+        })
+      );
+
+      expect(bundleMasters.isNativeBundleInMaster).toHaveBeenCalledWith('ol_product_bundle', 'conn-shop');
+      expect(result.lines[0]).toMatchObject({ status: 'applied' });
+    });
+
+    it('should keep the plain skip for a holder that is not a bundle-line owner (the mirror lowered it)', async () => {
+      const result = await service.decrementForWork(
+        input({ ownersHoldingOrder: ['conn-shop'], lines: [componentLine] })
+      );
+
+      expect(bundleMasters.isNativeBundleInMaster).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should keep an earlier decision instead of asking the shop again', async () => {
+      await service.decrementForWork(input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] }));
+      bundleMasters.isNativeBundleInMaster.mockClear();
+
+      await service.decrementForWork(input({ orderSourceConnectionId: 'conn-shop', lines: [componentLine] }));
+
+      expect(bundleMasters.isNativeBundleInMaster).not.toHaveBeenCalled();
+      expect(shop().adjustInventory).toHaveBeenCalledTimes(1);
+    });
+
+    it('should touch no line another connection owns when restricted to one owner', async () => {
+      const result = await service.decrementForWork(
+        input({ onlyOwnerConnectionId: 'conn-other', lines: [componentLine] })
+      );
+
+      expect(result.lines).toEqual([]);
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(repository.rows.size).toBe(0);
+    });
+
+    it('should not lower again in the routed work what the unrouted storefront path already lowered', async () => {
+      await service.decrementForWork(
+        input({ workId: 'storefront:conn-shop', orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+      shop().adjustInventory.mockClear();
+
+      const result = await service.decrementForWork(
+        input({ workId: 'w-routed', orderSourceConnectionId: 'conn-shop', lines: [componentLine] })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should not lower again on the unrouted path what a routed work already lowered', async () => {
+      await service.decrementForWork(input({ workId: 'w-routed', lines: [componentLine] }));
+      shop().adjustInventory.mockClear();
+
+      const result = await service.decrementForWork(
+        input({
+          workId: 'mirror:conn-shop',
+          bundleLineOwners: ['conn-shop'],
+          onlyOwnerConnectionId: 'conn-shop',
+          lines: [componentLine],
+        })
+      );
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should re-check under the position lock for a lowering the other path made meanwhile', async () => {
+      // The unrouted run claims its row while this routed run waits for the lock.
+      syncLock.acquire.mockImplementationOnce(async () => {
+        await repository.claim({
+          idempotencyKey: 'sale:conn-shop:mirror:conn-shop:line-1~c:ol_variant_1',
+          orderId: 'ol_order_1',
+          workId: 'mirror:conn-shop',
+          orderLineId: componentLine.orderLineId,
+          productId: componentLine.productId,
+          productVariantId: componentLine.productVariantId,
+          ownerConnectionId: 'conn-shop',
+          quantity: 1,
+        });
+        return 'lock-token';
+      });
+
+      const result = await service.decrementForWork(input({ workId: 'w-routed', lines: [componentLine] }));
+
+      expect(shop().adjustInventory).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'skipped', reason: 'order-in-owner' });
+    });
+
+    it('should still lower a line split across two routed works', async () => {
+      await service.decrementForWork(input({ workId: 'w-a', lines: [componentLine] }));
+      await service.decrementForWork(input({ workId: 'w-b', lines: [componentLine] }));
+
+      expect(shop().adjustInventory).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not ask the shop about a component of an order from another channel', async () => {
+      const result = await service.decrementForWork(input({ lines: [componentLine] }));
+
+      expect(bundleMasters.isNativeBundleInMaster).not.toHaveBeenCalled();
+      expect(result.lines[0]).toMatchObject({ status: 'applied' });
+    });
   });
 
   it('should lower each owner for its own lines only in a two-master basket', async () => {

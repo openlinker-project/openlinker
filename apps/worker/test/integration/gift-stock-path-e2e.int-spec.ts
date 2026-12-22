@@ -217,7 +217,9 @@ describe('Gift stock path, OMS on (#3939)', () => {
       harness.get<IInventoryService>(INVENTORY_SERVICE_TOKEN),
       integrations,
       harness.get<SyncLockPort>(SYNC_LOCK_TOKEN),
-      harness.get<IReservationService>(RESERVATION_SERVICE_TOKEN)
+      harness.get<IReservationService>(RESERVATION_SERVICE_TOKEN),
+      // No master here composes a bundle natively.
+      { isNativeBundleInMaster: jest.fn(() => Promise.resolve(false)) } as unknown as Deps[6]
     );
     const works = {
       findWorkById: jest.fn(() =>

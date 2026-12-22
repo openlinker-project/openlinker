@@ -23,6 +23,7 @@ export type MovementTypeToken =
   | 'sale'
   | 'gift'
   | 'cancel_restore'
+  | 'bundle_stock'
   | 'return_restock'
   | 'manual'
   | 'sync'
@@ -49,6 +50,7 @@ const REASON_PRESENTATION: Record<
   return_restock: { token: 'return_restock', labelKey: 'returnRestock', chipClass: 'chip--success' },
   manual_correction: { token: 'manual', labelKey: 'manualCorrection', chipClass: 'chip--warning' },
   master_sync: { token: 'sync', labelKey: 'masterSync', chipClass: 'stock-movement-chip--muted' },
+  bundle_stock: { token: 'bundle_stock', labelKey: 'bundleStock', chipClass: 'chip--info' },
 };
 
 export function presentMovementType(row: InventoryMovementRow): MovementTypePresentation {
@@ -127,6 +129,7 @@ export const MOVEMENT_TYPE_FILTER_VALUES = [
   'return_restock',
   'manual_correction',
   'master_sync',
+  'bundle_stock',
   'reservation',
 ] as const;
 export type MovementTypeFilterValue = (typeof MOVEMENT_TYPE_FILTER_VALUES)[number];
@@ -138,6 +141,7 @@ const TYPE_FILTER_KEY: Record<MovementTypeFilterValue, keyof ReturnType<typeof m
   return_restock: 'returnRestock',
   manual_correction: 'manualCorrection',
   master_sync: 'masterSync',
+  bundle_stock: 'bundleStock',
   reservation: 'reservation',
 };
 
