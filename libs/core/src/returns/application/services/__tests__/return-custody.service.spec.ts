@@ -105,7 +105,6 @@ describe('ReturnCustodyService', () => {
     runLineWrite: jest.Mock;
     settleLineRestock: jest.Mock;
     findOutstandingRestockEvents: jest.Mock;
-    supersedeBlockedRestocks: jest.Mock;
     findOutstandingRestockEventsForReturn: jest.Mock;
     findAttestationsForReturn: jest.Mock;
     listLineEvents: jest.Mock;
@@ -125,6 +124,7 @@ describe('ReturnCustodyService', () => {
     outcome: Record<string, unknown> | null;
     disposition: string | null;
     linePatch?: Record<string, unknown>;
+    supersedeBlockedRestocks?: boolean;
   } | null;
   let lineState: ReturnLine;
   /** What the settle callback computed against the locked row. */
@@ -163,7 +163,6 @@ describe('ReturnCustodyService', () => {
         }
       ),
       findOutstandingRestockEvents: jest.fn(() => Promise.resolve([])),
-      supersedeBlockedRestocks: jest.fn(() => Promise.resolve(1)),
       findOutstandingRestockEventsForReturn: jest.fn(() => Promise.resolve([])),
       findAttestationsForReturn: jest.fn(() => Promise.resolve([])),
       listLineEvents: jest.fn(() => Promise.resolve([])),
@@ -598,9 +597,42 @@ describe('ReturnCustodyService', () => {
           retryBlocked: true,
         });
 
-        expect(repository.supersedeBlockedRestocks).toHaveBeenCalledWith(LINE_ID);
+        // Superseded by the SAME locked write that appends the new act.
+        expect(lastWrite?.supersedeBlockedRestocks).toBe(true);
         expect(adjustInventory).toHaveBeenCalledTimes(1);
         expect(result.restockBlocked).toBeNull();
+      });
+
+      it('should not supersede the block when the retry quantity is over the undisposed units', async () => {
+        lineState = makeLine({ quantityReceived: 2, custodyState: 'received' });
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 3, disposition: 'restock', retryBlocked: true })
+        ).rejects.toBeInstanceOf(ReturnCustodyTransitionError);
+        // No write ran, so nothing superseded the block: it stays outstanding.
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
+        expect(adjustInventory).not.toHaveBeenCalled();
+      });
+
+      it('should not supersede the block when the restock target lookup throws', async () => {
+        repository.findOutstandingRestockEvents.mockResolvedValueOnce([
+          makeEvent(1, { id: 'blocked-1', restockState: 'blocked', quantity: 2 }),
+        ]);
+        products.getVariantsBySkus.mockRejectedValueOnce(new Error('catalogue down'));
+
+        await expect(
+          service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock', retryBlocked: true })
+        ).rejects.toThrow('catalogue down');
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
+      });
+
+      it('should not ask to supersede on a first restock with nothing outstanding', async () => {
+        await service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock' });
+
+        expect(lastWrite?.supersedeBlockedRestocks).toBe(false);
       });
 
       it('should refuse a retry while an earlier attempt is in doubt (#4624)', async () => {
@@ -611,7 +643,7 @@ describe('ReturnCustodyService', () => {
         await expect(
           service.disposeLine(LINE_ID, { quantity: 2, disposition: 'restock', retryBlocked: true })
         ).rejects.toBeInstanceOf(ReturnRestockAlreadyBlockedError);
-        expect(repository.supersedeBlockedRestocks).not.toHaveBeenCalled();
+        expect(repository.runLineWrite).not.toHaveBeenCalled();
         expect(adjustInventory).not.toHaveBeenCalled();
       });
     });

@@ -52,6 +52,7 @@ describe('ReturnsService', () => {
     getExternalIds: jest.Mock;
   };
   let integrations: { getAdapter: jest.Mock; listCapabilityAdapters: jest.Mock };
+  let lock: { acquire: jest.Mock; release: jest.Mock };
 
   const lastInput = (): UpsertReturnRecordInput => {
     const calls = repository.upsertFromSource.mock.calls as unknown[][];
@@ -91,10 +92,16 @@ describe('ReturnsService', () => {
       listCapabilityAdapters: jest.fn().mockResolvedValue([]),
     };
 
+    lock = {
+      acquire: jest.fn().mockResolvedValue('lock-token'),
+      release: jest.fn().mockResolvedValue(true),
+    };
+
     service = new ReturnsService(
       repository as never,
       identifierMapping as never,
-      integrations as never
+      integrations as never,
+      lock as never
     );
   });
 
@@ -698,6 +705,71 @@ describe('ReturnsService', () => {
 
         expect(repository.create).toHaveBeenCalled();
         expect(repository.sumAdvisedByOrderLine).not.toHaveBeenCalled();
+      });
+
+      it('should hold the per-order lock across the cap check, the insert and the line resolution when lines resolve', async () => {
+        const order: string[] = [];
+        lock.acquire.mockImplementation((key: string) => {
+          order.push(`acquire:${key}`);
+          return Promise.resolve('lock-token');
+        });
+        lock.release.mockImplementation(() => {
+          order.push('release');
+          return Promise.resolve(true);
+        });
+        repository.sumAdvisedByOrderLine.mockImplementation(() => {
+          order.push('sum');
+          return Promise.resolve(new Map());
+        });
+        repository.create.mockImplementation((input: { lines: Array<{ lineIndex: number }> }) => {
+          order.push('create');
+          return Promise.resolve({
+            id: 'ol_return_new',
+            lines: input.lines.map((l) => ({ id: `line-${l.lineIndex}`, lineIndex: l.lineIndex })),
+          });
+        });
+        repository.claimOrderLineResolution.mockImplementation(() => {
+          order.push('claim');
+          return Promise.resolve(true);
+        });
+
+        await service.recordReturn({
+          ...recordInput,
+          lines: [{ ...line, quantityAdvised: 1 }],
+          resolvableOrderLines: orderLines,
+        });
+
+        expect(order).toEqual([
+          'acquire:return:create:order:ol_order_target',
+          'sum',
+          'create',
+          'claim',
+          'release',
+        ]);
+      });
+
+      it('should refuse as contended and write nothing when another record of the same order holds the lock', async () => {
+        lock.acquire.mockResolvedValue(null);
+
+        const error = await service
+          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ReturnRecordRefusedError);
+        expect((error as ReturnRecordRefusedError).reason).toBe('contended');
+        expect(repository.sumAdvisedByOrderLine).not.toHaveBeenCalled();
+        expect(repository.create).not.toHaveBeenCalled();
+        expect(lock.release).not.toHaveBeenCalled();
+      });
+
+      it('should release the lock when the cap refuses the return', async () => {
+        repository.sumAdvisedByOrderLine.mockResolvedValue(new Map([['item-1', 1]]));
+
+        await service
+          .recordReturn({ ...recordInput, lines: [{ ...line, quantityAdvised: 1 }], resolvableOrderLines: orderLines })
+          .catch(() => undefined);
+
+        expect(lock.release).toHaveBeenCalledWith('return:create:order:ol_order_target', 'lock-token');
       });
     });
 

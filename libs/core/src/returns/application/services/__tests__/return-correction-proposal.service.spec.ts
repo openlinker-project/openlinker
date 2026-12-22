@@ -165,7 +165,8 @@ describe('ReturnCorrectionProposalService', () => {
     const returns = new ReturnsService(
       repository as unknown as ReturnRepositoryPort,
       { getInternalId: jest.fn(), getExternalIds: jest.fn() } as never,
-      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never
+      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never,
+      { acquire: jest.fn(() => Promise.resolve('token')), release: jest.fn(() => Promise.resolve(true)) } as never
     );
 
     service = new ReturnCorrectionProposalService(

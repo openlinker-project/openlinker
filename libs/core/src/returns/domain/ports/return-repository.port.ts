@@ -649,13 +649,6 @@ export interface ReturnRepositoryPort {
   findOutstandingRestockEvents(lineId: string): Promise<ReturnLineEvent[]>;
 
   /**
-   * Mark a line's `blocked` restock acts `superseded` (#4624), so a retry of the
-   * same restock is not refused as already blocked. Never touches `in_doubt`.
-   * Returns how many acts it changed.
-   */
-  supersedeBlockedRestocks(lineId: string): Promise<number>;
-
-  /**
    * The same question asked of a whole return, for the read surfaces #2376 and
    * #2381 render. One indexed lookup rather than a fan-out over its lines.
    */
@@ -842,5 +835,11 @@ export interface ReturnLineWriteDecision<T> {
     quantityAdvised?: number;
     quantityAdvisedExtra?: number;
   };
+  /**
+   * #4624: mark the line's `blocked` restock acts `superseded` (never `in_doubt`)
+   * in the SAME transaction that appends this act. A retry that is refused before
+   * it writes therefore leaves the blocks outstanding, never a line with neither.
+   */
+  supersedeBlockedRestocks?: boolean;
   result: T;
 }

@@ -39,7 +39,9 @@ import {
   type AdapterMetadata,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
+import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
+import { RETURN_CUSTODY_LOCK_TTL_MS } from './return-custody-lock';
 import { ReturnLineNotFoundError } from '../../domain/exceptions/return-line-not-found.error';
 import { ReturnMatchRefusedError } from '../../domain/exceptions/return-match-refused.error';
 import { ReturnNotAttributedError } from '../../domain/exceptions/return-not-attributed.error';
@@ -102,6 +104,10 @@ const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
  */
 const COMPLAINT_ANSWER_DAYS = 14;
 
+/** Per ORDER: the over-return cap sums every return of the order (#4624). */
+const returnCreateLockKey = (internalOrderId: string): string =>
+  `return:create:order:${internalOrderId}`;
+
 @Injectable()
 export class ReturnsService implements IReturnsService {
   private readonly logger = new Logger(ReturnsService.name);
@@ -116,7 +122,10 @@ export class ReturnsService implements IReturnsService {
     // a new CONSTRUCTOR dependency but no new module edge — and it is used only
     // for metadata reads, never to construct an adapter.
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrationsService: IIntegrationsService
+    private readonly integrationsService: IIntegrationsService,
+    // #4624: serializes the over-return cap per order (read-then-insert).
+    @Inject(SYNC_LOCK_TOKEN)
+    private readonly lock: SyncLockPort
   ) {}
 
   async upsertFromObservation(
@@ -743,17 +752,40 @@ export class ReturnsService implements IReturnsService {
       }
       return resolvable.find((candidate) => candidate.id === resolution.orderLineId) ?? null;
     };
-    if (resolvable.length > 0 && input.acknowledgeOverReturn !== true) {
-      await this.refuseOverReturn(input, orderLineOf);
+    if (resolvable.length === 0) {
+      return this.persistRecordedReturn(input, onConnection.externalId, orderLineOf);
     }
 
+    // The cap reads the advised sum, then inserts and resolves the lines it
+    // counts by. Unlocked, two operators both read the old sum and both pass.
+    // Held through the line resolution: that is what makes the new lines count.
+    const lockKey = returnCreateLockKey(input.internalOrderId);
+    const token = await this.lock.acquire(lockKey, RETURN_CUSTODY_LOCK_TTL_MS);
+    if (token === null) {
+      throw new ReturnRecordRefusedError('contended');
+    }
+    try {
+      if (input.acknowledgeOverReturn !== true) {
+        await this.refuseOverReturn(input, orderLineOf);
+      }
+      return await this.persistRecordedReturn(input, onConnection.externalId, orderLineOf);
+    } finally {
+      await this.lock.release(lockKey, token);
+    }
+  }
+
+  private async persistRecordedReturn(
+    input: RecordReturnInput,
+    externalOrderId: string,
+    orderLineOf: (index: number) => (ResolvableOrderLine & { name?: string }) | null
+  ): Promise<ReturnRecord> {
     const record = await this.repository.create({
       sourceConnectionId: input.sourceConnectionId,
       // NEVER synthesised. An operator-authored return has no source and must not
       // pretend to have one; the partial unique index exists so this is NULL.
       externalReturnId: null,
       internalOrderId: input.internalOrderId,
-      externalOrderId: onConnection.externalId,
+      externalOrderId,
       origin: 'operator_authored',
       rawStatus: null,
       rawPayload: null,

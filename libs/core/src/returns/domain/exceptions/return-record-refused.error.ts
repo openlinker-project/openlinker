@@ -48,6 +48,12 @@ export const ReturnRecordRefusalReasonValues = [
    * operator who means it re-sends with `acknowledgeOverReturn`.
    */
   'over-returned',
+  /**
+   * Another return for the same order is being recorded right now (#4624).
+   * Nothing was written; retry. Serialized so two operators cannot both pass
+   * the over-return cap.
+   */
+  'contended',
 ] as const;
 
 export type ReturnRecordRefusalReason = (typeof ReturnRecordRefusalReasonValues)[number];
@@ -60,6 +66,7 @@ const REASON_DETAIL: Record<ReturnRecordRefusalReason, string> = {
   'line-removed-by-edit':
     'the order was edited in OpenLinker and that line was removed (quantity 0), so it cannot be returned',
   'over-returned': 'more units of that line would be returned than were sold',
+  contended: 'another return for this order is being recorded right now; nothing was changed, retry',
 };
 
 export class ReturnRecordRefusedError extends Error {

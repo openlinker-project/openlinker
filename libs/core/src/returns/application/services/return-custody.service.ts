@@ -467,13 +467,14 @@ export class ReturnCustodyService implements IReturnCustodyService {
         if (!retryable) {
           throw new ReturnRestockAlreadyBlockedError(lineId);
         }
-        await this.repository.supersedeBlockedRestocks(lineId);
       }
 
       if (input.bundle !== undefined) {
         return await this.disposeBundleRestock(lineId, input, input.bundle, at);
       }
-      return await this.disposeRestock(lineId, input, at);
+      // The blocks are superseded with the new act, never before it: a retry
+      // refused by validation or planning must leave them outstanding (#4624).
+      return await this.disposeRestock(lineId, input, at, outstanding.length > 0);
     } finally {
       await this.lock.release(returnCustodyLockKey(lineId), token);
     }
@@ -884,7 +885,8 @@ export class ReturnCustodyService implements IReturnCustodyService {
   private async disposeRestock(
     lineId: string,
     input: DisposeLineInput,
-    at: Date
+    at: Date,
+    supersedeBlockedRestocks = false
   ): Promise<DisposeLineResult> {
     const { line } = await this.requireLineWithRecord(lineId);
 
@@ -927,6 +929,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
         // No counters move yet — the book has not answered.
         outcome: null,
         disposition: null,
+        supersedeBlockedRestocks,
         result: null,
       };
     });

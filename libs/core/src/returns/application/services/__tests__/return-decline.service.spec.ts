@@ -108,7 +108,8 @@ describe('ReturnDeclineService', () => {
       { getInternalId: jest.fn() } as never,
       // #2334's metadata-only integrations seam. Never reached on the guard
       // path this spec drives.
-      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never
+      { getAdapter: jest.fn(), listCapabilityAdapters: jest.fn() } as never,
+      { acquire: jest.fn(() => Promise.resolve('token')), release: jest.fn(() => Promise.resolve(true)) } as never
     );
 
     service = new ReturnDeclineService(

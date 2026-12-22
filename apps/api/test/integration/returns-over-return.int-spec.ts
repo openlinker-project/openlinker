@@ -95,6 +95,15 @@ describe('Return over-return refusal Integration', () => {
     await expect(record(2)).resolves.toBeDefined();
   });
 
+  it('should not count a return the channel cancelled', async () => {
+    const cancelled = await record(2);
+    await harness
+      .getDataSource()
+      .query(`UPDATE "returns" SET "sourceCancelledSeenAt" = now() WHERE "id" = $1`, [cancelled.id]);
+
+    await expect(record(2)).resolves.toBeDefined();
+  });
+
   it('should record an acknowledged over-return', async () => {
     await record(2);
 

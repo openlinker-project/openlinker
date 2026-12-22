@@ -1616,8 +1616,7 @@ export class ReturnRepository implements ReturnRepositoryPort {
          FROM "return_lines" rl
          JOIN "returns" r ON r."id" = rl."returnId"
         WHERE r."internalOrderId" = $1
-          AND r."declinedAt" IS NULL
-          AND r."declineAcceptedAt" IS NULL
+          AND ${ReturnRepository.SQL_NOT_DECLINED}
           AND rl."resolvedOrderLineId" IS NOT NULL
           AND rl."custodyState" <> 'not_returned'
         GROUP BY rl."resolvedOrderLineId"`,
@@ -1823,6 +1822,12 @@ export class ReturnRepository implements ReturnRepositoryPort {
       const record = this.toDomain(headerEntity, [lineEntity]);
       const decision = await write({ line: this.toLineDomain(lineEntity), record });
 
+      if (decision.supersedeBlockedRestocks === true) {
+        await manager
+          .getRepository(ReturnLineEventOrmEntity)
+          .update({ returnLineId: lineId, restockState: 'blocked' }, { restockState: 'superseded' });
+      }
+
       const saved = await this.appendEvent(manager, decision.event);
 
       if (decision.outcome !== null) {
@@ -1898,17 +1903,6 @@ export class ReturnRepository implements ReturnRepositoryPort {
       .orderBy('event."seq"', 'ASC')
       .getMany();
     return rows.map((row) => this.toLineEventDomain(row));
-  }
-
-  async supersedeBlockedRestocks(lineId: string): Promise<number> {
-    const result = await this.lineEvents
-      .createQueryBuilder()
-      .update()
-      .set({ restockState: 'superseded' })
-      .where('"returnLineId" = :lineId', { lineId })
-      .andWhere(`"restockState" = 'blocked'`)
-      .execute();
-    return result.affected ?? 0;
   }
 
   async findOutstandingRestockEventsForReturn(returnId: string): Promise<ReturnLineEvent[]> {
