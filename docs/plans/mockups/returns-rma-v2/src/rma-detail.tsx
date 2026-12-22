@@ -81,12 +81,12 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
                 <small>{RETURN.lines[0].state}</small>
                 {swap && <SwapTo items={items} setItems={setItems} />}
               </span>
-              <span className="rv-lines__amt">{zl(shirtPart)}{swap ? <small className="rv-lines__sub">różnica do zwrotu</small> : null}</span>
+              <span className="rv-lines__amt">{zl(SHIRT_PRICE)}</span>
             </li>
             <li>
               <Thumb src={RETURN.lines[1].img} size={44} />
               <span className="rv-lines__text"><b>{RETURN.lines[1].name}</b><small>{RETURN.lines[1].state}</small></span>
-              <label className="rv-money"><span className="sr-only">Kwota za {RETURN.lines[1].name}</span><Input value={soap} onChange={(e) => setSoap(e.target.value)} inputMode="decimal" /><span>zł</span></label>
+              {swap ? <span className="rv-lines__amt">{soap} zł</span> : <label className="rv-money"><span className="sr-only">Kwota za {RETURN.lines[1].name}</span><Input value={soap} onChange={(e) => setSoap(e.target.value)} inputMode="decimal" /><span>zł</span></label>}
             </li>
             <li className="rv-lines__ship">
               <Switch checked={shipping} onCheckedChange={setShipping} label="Koszt dostawy" />
@@ -96,8 +96,8 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
               <Switch checked={commission} onCheckedChange={setCommission} label="Wniosek o zwrot prowizji Allegro" />
             </li>
           </ul>
-          {swap && !pricier && items.length > 0 ? <p className="rv-hint">{`Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} z koszulki.`}</p> : null}
-          {pricier && <p className="rv-flag">Wymiana droższa od koszulki o {zl(-diff)}. Zmniejsz wymianę albo ustal dopłatę z kupującą.</p>}
+          {swap && !pricier && items.length > 0 ? <p className="rv-hint">{`Wymiana tworzy zamówienie na ${items.map((i) => `${i.name} × ${i.qty}`).join(', ')}, opłacone kwotą ${zl(swapValue)} ze zwrotu.`}</p> : null}
+          {pricier && <p className="rv-flag">Wymiana droższa od zwracanego towaru o {zl(-diff)}. Zmniejsz wymianę albo ustal dopłatę z klientem.</p>}
           <footer className="rv-now__foot">
             <span className="rv-total">Do zwrotu <b>{total}</b></span>
             <div className="rv-actions">
@@ -368,7 +368,7 @@ function SwapTo({ items, setItems }: { items: SwapItem[]; setItems: (v: SwapItem
         <ul className="rv-swap__list">
           {items.map((i) => (
             <li key={i.id}>
-              <span className="rv-swap__name"><b>{i.name}</b><small>{zl(i.price)}, {i.stock} szt. na stanie</small></span>
+              <span className="rv-swap__name"><b>{i.name}</b><small>{zl(i.price)}</small></span>
               <span className="rv-stepper">
                 <button type="button" aria-label="Mniej" disabled={i.qty <= 1} onClick={() => setQty(i.id, i.qty - 1)}>−</button>
                 <input type="number" inputMode="numeric" min={1} aria-label={`Ilość: ${i.name}`} value={i.qty} onChange={(e) => setQty(i.id, Number(e.target.value) || 1)} />
@@ -386,7 +386,7 @@ function SwapTo({ items, setItems }: { items: SwapItem[]; setItems: (v: SwapItem
             {hits.map((h) => (
               <li key={h.id}>
                 <button type="button" role="option" aria-selected={false} onClick={() => { setItems([...items, { ...h, qty: 1 }]); setQ(''); }}>
-                  <b>{h.name}</b><span className="rv-muted">{zl(h.price)}, {h.stock} szt.</span>
+                  <b>{h.name}</b><span className="rv-muted">{zl(h.price)}</span>
                 </button>
               </li>
             ))}

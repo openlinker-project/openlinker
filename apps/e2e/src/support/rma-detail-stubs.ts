@@ -412,3 +412,48 @@ export async function openDetail(page: Page, f: DetailFacts = {}): Promise<void>
     .waitFor()
     .catch(() => undefined);
 }
+
+/** The catalogue an exchange picks from: two products, one variant each in play. */
+const SWAP_PRODUCTS = [
+  {
+    id: 'prod-shirt',
+    name: 'Koszulka Adidas Essentials, szara',
+    price: 129,
+    variants: [
+      { id: 'var-shirt-l', sku: 'OL-ADIDAS-L', price: 129, attributes: { size: 'L' } },
+      { id: 'var-shirt-xl', sku: 'OL-ADIDAS-XL', price: 129, attributes: { size: 'XL' } },
+    ],
+  },
+  {
+    id: 'prod-socks',
+    name: 'Skarpetki Adidas Cushioned',
+    price: 29.99,
+    variants: [
+      { id: 'var-socks-43', sku: 'OL-SOCKS-43', price: 29.99, attributes: { size: '43-46' } },
+      { id: 'var-socks-39', sku: 'OL-SOCKS-39', price: 29.99, attributes: { size: '39-42' } },
+    ],
+  },
+];
+
+/** The settle card switched to an exchange, with one item picked (#4624 E5). */
+export async function openExchange(page: Page, which: 'size' | 'other'): Promise<void> {
+  await page.route(/\/v1\/products(\?.*)?$/, (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search')?.toLowerCase() ?? '';
+    const items = SWAP_PRODUCTS.filter((p) => p.name.toLowerCase().includes(search));
+    return json(route, { items, limit: 6, offset: 0 });
+  });
+  await page.route(/\/v1\/products\/prod-[a-z]+$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1);
+    return json(route, SWAP_PRODUCTS.find((p) => p.id === id) ?? {});
+  });
+  await openDetail(page);
+  await page.getByText('Wymiana', { exact: true }).click();
+  const product = which === 'size' ? SWAP_PRODUCTS[0] : SWAP_PRODUCTS[1];
+  await page.locator('.rv-swap__add input').fill(which === 'size' ? 'koszulka' : 'skarpetki');
+  await page.getByRole('option', { name: new RegExp(product.name) }).click();
+  await page
+    .getByRole('option', { name: new RegExp(`^${which === 'size' ? 'L' : '43-46'}`) })
+    .click();
+  if (which === 'other') await page.locator('.rv-swap__list .rv-stepper button').last().click();
+  await page.mouse.move(0, 0);
+}

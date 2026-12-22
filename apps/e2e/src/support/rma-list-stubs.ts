@@ -263,7 +263,9 @@ function connection(name: Channel): Record<string, unknown> {
     credentialsStored: true,
     archivable: true,
     adapterKey: null,
-    enabledCapabilities: ['OrderSource'],
+    // The shop an exchange order goes to: the one channel that takes orders in.
+    enabledCapabilities:
+      name === 'PrestaShop' ? ['OrderSource', 'OrderProcessorManager'] : ['OrderSource'],
     supportedCapabilities: ['OrderSource'],
     variantGrouping: null,
     defaultRateLimit: null,
