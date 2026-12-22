@@ -16,11 +16,28 @@ import { Button, ConfirmDialog, Input, SegmentedControl, Switch } from '@openlin
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
-import { interpolate, useLocale, useMessages, usePlural } from '../../../../shared/i18n';
+import {
+  getBcp47Locale,
+  interpolate,
+  useFormat,
+  useLocale,
+  useMessages,
+  usePlural,
+} from '../../../../shared/i18n';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
+import { ApiError } from '../../../../shared/api/api-error';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
-import type { ReturnCorrectionProposalResult, ReturnDetail, ReturnLine } from '../../api/returns.types';
+import type {
+  ReturnCorrectionProposalResult,
+  ReturnDetail,
+  ReturnLine,
+} from '../../api/returns.types';
 import { useSettleReturn } from '../../hooks/use-settle-return';
+import {
+  useCreateExchangeMutation,
+  useResolveExchangeMutation,
+  type ResolveExchangeInput,
+} from '../../hooks/use-exchange-mutations';
 import { deriveReturnNowCard } from '../../lib/return-now-card';
 import { daysLeft } from '../../lib/return-list-row';
 import { Thumb } from '../receive/receive-shared';
@@ -29,11 +46,14 @@ import { ReturnPhotosCard } from './return-photos-card';
 import { ReturnMessagesCard } from './return-messages-card';
 import { ReturnLabelBlock } from './return-label-block';
 import { ReturnSwapPicker, type SwapItem } from './return-swap-picker';
-import { useMutation } from '@tanstack/react-query';
-import { useApiClient } from '../../../../app/api/api-client-provider';
 import { useConnectionsQuery } from '../../../connections';
 import { Select } from '@openlinker/ui';
-import { findSurplus, ReturnSurplusCard, type ReturnSurplus, type SurplusShipTo } from './return-surplus-card';
+import {
+  findSurplus,
+  ReturnSurplusCard,
+  type ReturnSurplus,
+  type SurplusShipTo,
+} from './return-surplus-card';
 
 export interface ReturnDetailOrderFacts {
   number: string | null;
@@ -90,7 +110,10 @@ export function ReturnDetailView(props: Props): ReactElement {
   // the list's "W sporze" tab uses (#4624 E4).
   const inDispute = /DISPUT/i.test(detail.rawStatus ?? '');
   const surplus = isComplaint || inDispute ? null : findSurplus(view, detail);
-  const title = interpolate(isComplaint ? copy.titleComplaint : card === 'request' ? copy.titleRequest : copy.title, { number });
+  const title = interpolate(
+    isComplaint ? copy.titleComplaint : card === 'request' ? copy.titleRequest : copy.title,
+    { number }
+  );
 
   return (
     <div className="rv">
@@ -118,6 +141,9 @@ export function ReturnDetailView(props: Props): ReactElement {
       </header>
       <div className="rv-page">
         <div className="rv-page__main">
+          {detail.exchange != null && detail.exchange.externalOrderId === null ? (
+            <ExchangeDoubtNotice returnId={detail.id} canWrite={props.canWrite} />
+          ) : null}
           {inDispute && detail.internalOrderId !== null ? (
             <ReturnMessagesCard
               variant="dispute"
@@ -127,7 +153,13 @@ export function ReturnDetailView(props: Props): ReactElement {
               canWrite={props.canWrite}
             />
           ) : isComplaint ? (
-            <ReturnComplaintCard detail={detail} view={view} channel={channel} currency={order?.currency ?? detail.orderCurrency ?? null} canWrite={props.canWrite} />
+            <ReturnComplaintCard
+              detail={detail}
+              view={view}
+              channel={channel}
+              currency={order?.currency ?? detail.orderCurrency ?? null}
+              canWrite={props.canWrite}
+            />
           ) : (
             <>
               {surplus !== null ? (
@@ -141,7 +173,13 @@ export function ReturnDetailView(props: Props): ReactElement {
                   canWrite={props.canWrite}
                 />
               ) : null}
-              <NowCard {...props} surplus={surplus} summary={`${title}, ${channel}`} card={card} channel={channel} />
+              <NowCard
+                {...props}
+                surplus={surplus}
+                summary={`${title}, ${channel}`}
+                card={card}
+                channel={channel}
+              />
             </>
           )}
           {!isComplaint && (view?.reasonLabel || view?.buyerComment) ? (
@@ -150,10 +188,16 @@ export function ReturnDetailView(props: Props): ReactElement {
               {view.reasonLabel ? (
                 <p className="rv-reason">
                   <span className="rv-kind">{view.reasonLabel}</span>
-                  {view.openedAt ? <span className="rv-muted">{formatDayMonth(view.openedAt)}</span> : null}
+                  {view.openedAt ? (
+                    <span className="rv-muted">{formatDayMonth(view.openedAt)}</span>
+                  ) : null}
                 </p>
               ) : null}
-              {view.buyerComment ? <blockquote className="rv-quote">{interpolate(copy.reason.quote, { text: view.buyerComment })}</blockquote> : null}
+              {view.buyerComment ? (
+                <blockquote className="rv-quote">
+                  {interpolate(copy.reason.quote, { text: view.buyerComment })}
+                </blockquote>
+              ) : null}
             </section>
           ) : null}
           {/* The buyer's messages sit with the return, not in the margin: they are read and answered here. */}
@@ -170,7 +214,13 @@ export function ReturnDetailView(props: Props): ReactElement {
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
             <h2>{copy.steps.title}</h2>
-            <Steps items={isComplaint ? buildComplaintSteps(props, channel, copy, complaintCopy) : buildSteps({ ...props, surplus }, card, channel, copy, inDispute)} />
+            <Steps
+              items={
+                isComplaint
+                  ? buildComplaintSteps(props, channel, copy, complaintCopy)
+                  : buildSteps({ ...props, surplus }, card, channel, copy, inDispute)
+              }
+            />
             <button type="button" className="rv-link rv-link--quiet" onClick={props.onOpenDetails}>
               {copy.steps.details}
             </button>
@@ -213,11 +263,80 @@ export function ReturnDetailView(props: Props): ReactElement {
   );
 }
 
+/**
+ * An exchange whose shop answer was lost (#4624 E5). Refunds and a second
+ * exchange stay blocked until the operator says what the shop has: the order
+ * it found, or that none was made.
+ */
+function ExchangeDoubtNotice({
+  returnId,
+  canWrite,
+}: {
+  returnId: string;
+  canWrite: boolean;
+}): ReactElement {
+  const copy = useMessages('returns').page2.exchangeDoubt;
+  const { showToast } = useToast();
+  const resolve = useResolveExchangeMutation(returnId);
+  const [orderId, setOrderId] = useState('');
+  // Releasing lets the next exchange create a new order, so it waits for a confirm.
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const send = (input: ResolveExchangeInput): void =>
+    resolve.mutate(input, {
+      onSettled: () => setReleaseOpen(false),
+      onSuccess: (made) =>
+        showToast({
+          tone: 'success',
+          description:
+            made.externalOrderId === null
+              ? copy.released
+              : interpolate(copy.recorded, { number: made.externalOrderId }),
+        }),
+      onError: (error) =>
+        showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+    });
+  return (
+    <section className="rv-card rv-sec" aria-labelledby="rv-exchange-doubt">
+      <h2 id="rv-exchange-doubt">{copy.title}</h2>
+      <p className="rv-flag">{copy.body}</p>
+      {canWrite ? (
+        <div className="rv-actions">
+          <label className="rv-field">
+            <span>{copy.orderLabel}</span>
+            <Input value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+          </label>
+          <Button
+            tone="primary"
+            disabled={orderId.trim() === '' || resolve.isPending}
+            onClick={() => send({ externalOrderId: orderId.trim() })}
+          >
+            {copy.record}
+          </Button>
+          <Button tone="ghost" disabled={resolve.isPending} onClick={() => setReleaseOpen(true)}>
+            {copy.notCreated}
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={releaseOpen}
+        onOpenChange={setReleaseOpen}
+        title={copy.releaseTitle}
+        description={copy.releaseBody}
+        confirmLabel={copy.releaseConfirm}
+        tone="danger"
+        initialFocus="cancel"
+        isConfirming={resolve.isPending}
+        onConfirm={() => send({ notCreated: true })}
+      />
+    </section>
+  );
+}
+
 /** What OpenLinker told the channel and the buyer when it refused the return. */
 function DeclineNote({ decline }: { decline: NonNullable<ReturnDetail['decline']> }): ReactElement {
   const copy = useMessages('returns').page2.declined;
   const reasons: Readonly<Record<string, string>> = useMessages('returns').detail.decline.reasons;
-  const reason = decline.reason !== null ? (reasons[decline.reason] ?? decline.reason) : null;
+  const reason = decline.reason !== null ? reasons[decline.reason] ?? decline.reason : null;
   return (
     <div className="rv-decline-note">
       {reason !== null ? <p>{interpolate(copy.reason, { reason })}</p> : null}
@@ -231,7 +350,9 @@ function DeclineNote({ decline }: { decline: NonNullable<ReturnDetail['decline']
   );
 }
 
-function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; channel: string }): ReactElement {
+function NowCard(
+  props: Props & { card: ReturnType<typeof deriveReturnNowCard>; channel: string }
+): ReactElement {
   const { detail, card, channel } = props;
   const copy = useMessages('returns').page2;
   const navigate = useNavigate();
@@ -243,8 +364,16 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
     const at = (card === 'cancelled' ? detail.sourceCancelledAt : detail.declinedAt) ?? opened;
     return (
       <section className="rv-card rv-now rv-now--done">
-        <h2>{card === 'cancelled' ? interpolate(copy.cancelled.title, { channel }) : copy.declined.title}</h2>
-        <p>{interpolate(card === 'cancelled' ? copy.cancelled.body : copy.declined.body, { date: formatDayMonth(at) })}</p>
+        <h2>
+          {card === 'cancelled'
+            ? interpolate(copy.cancelled.title, { channel })
+            : copy.declined.title}
+        </h2>
+        <p>
+          {interpolate(card === 'cancelled' ? copy.cancelled.body : copy.declined.body, {
+            date: formatDayMonth(at),
+          })}
+        </p>
         {card === 'declined' && detail.decline ? <DeclineNote decline={detail.decline} /> : null}
         <LineList {...props} />
         <div className="rv-actions rv-over-acts">
@@ -264,7 +393,12 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
   if (card === 'request') {
     return (
       <section className="rv-card rv-now">
-        {head(copy.request.title, <span className="rv-muted rv-small0">{interpolate(copy.request.reported, { date: formatDayMonth(opened) })}</span>)}
+        {head(
+          copy.request.title,
+          <span className="rv-muted rv-small0">
+            {interpolate(copy.request.reported, { date: formatDayMonth(opened) })}
+          </span>
+        )}
         <p className="rv-after-line rv-after-line--plain">{copy.request.body}</p>
         <LineList {...props} />
         {props.canWrite ? (
@@ -286,7 +420,9 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
       <section className="rv-card rv-now">
         {head(
           interpolate(copy.channelRefunded.title, { channel }),
-          refund ? <span className="rv-muted rv-small0">{formatDayMonth(refund.recordedAt)}</span> : null,
+          refund ? (
+            <span className="rv-muted rv-small0">{formatDayMonth(refund.recordedAt)}</span>
+          ) : null
         )}
         <LineList {...props} />
         <p className="rv-hint">{copy.channelRefunded.left}</p>
@@ -304,11 +440,18 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
       <p className="rv-after-line rv-after-line--plain">{copy.awaiting.body}</p>
       <LineList {...props} />
       {detail.internalOrderId !== null ? (
-        <ReturnLabelBlock returnId={detail.id} orderId={detail.internalOrderId} canWrite={props.canWrite} />
+        <ReturnLabelBlock
+          returnId={detail.id}
+          orderId={detail.internalOrderId}
+          canWrite={props.canWrite}
+        />
       ) : null}
       {props.canWrite ? (
         <footer className="rv-now__foot rv-now__foot--end">
-          <Button tone="primary" onClick={() => navigate(`/returns/receive?return=${encodeURIComponent(detail.id)}`)}>
+          <Button
+            tone="primary"
+            onClick={() => navigate(`/returns/receive?return=${encodeURIComponent(detail.id)}`)}
+          >
             {copy.awaiting.receive}
           </Button>
         </footer>
@@ -320,8 +463,15 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
 /** Days the shop has to refund once the parcel arrived; the list's deadline uses the same. */
 const REFUND_DAYS = 14;
 
-/** The unit an amount is typed in: zł for PLN, the ISO code otherwise. */
-const currencySymbol = (currency: string): string => (currency === 'PLN' ? 'zł' : currency);
+/** The unit an amount is typed in, as the active language writes it for this currency. */
+const currencySymbol = (tag: string, currency: string): string =>
+  new Intl.NumberFormat(tag, { style: 'currency', currency })
+    .formatToParts(0)
+    .find((p) => p.type === 'currency')?.value ?? currency;
+
+/** The active language's decimal mark, so a typed amount parses the way it was shown. */
+const decimalMark = (tag: string): string =>
+  new Intl.NumberFormat(tag).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.';
 
 function SettleCard(props: Props & { channel: string }): ReactElement {
   const { detail, view, order, proposal, channel } = props;
@@ -331,27 +481,21 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
   const moneyCopy = useMessages('returns').money.panel;
   const plural = usePlural();
   const { locale } = useLocale();
+  const format = useFormat();
+  const tag = getBcp47Locale(locale);
   const { showToast } = useToast();
   const settle = useSettleReturn(detail.id);
   const [shipping, setShipping] = useState(true);
   const [commission, setCommission] = useState(detail.commissionClaimSupported === true);
   const currency = detail.orderCurrency ?? order?.currency ?? null;
-  const api = useApiClient();
   const [mode, setMode] = useState<'money' | 'swap'>('money');
   const [swapItems, setSwapItems] = useState<SwapItem[]>([]);
   const [shop, setShop] = useState('');
-  const shops = (useConnectionsQuery(undefined, { enabled: props.canWrite }).data ?? []).filter((c) =>
-    c.enabledCapabilities.includes('OrderProcessorManager'),
+  const shops = (useConnectionsQuery(undefined, { enabled: props.canWrite }).data ?? []).filter(
+    (c) => c.enabledCapabilities.includes('OrderProcessorManager')
   );
   const chosenShop = shop !== '' ? shop : shops.length === 1 ? shops[0].id : '';
-  const exchange = useMutation({
-    mutationFn: (acknowledgeTopUp: boolean) =>
-      api.returns.createExchange(detail.id, {
-        connectionId: chosenShop,
-        items: swapItems.map((i) => ({ variantId: i.variantId, quantity: i.qty })),
-        ...(acknowledgeTopUp ? { acknowledgeTopUp: true } : {}),
-      }),
-  });
+  const exchange = useCreateExchangeMutation(detail.id);
   // A dearer exchange goes through only after the operator confirms the buyer's top-up.
   const [topUpOpen, setTopUpOpen] = useState(false);
   const swap = mode === 'swap';
@@ -372,24 +516,31 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     const parked = props.surplus?.lineId === line.id ? props.surplus.held : 0;
     const computed = unit === null ? null : unit * (line.quantityReceived - parked);
     const own = typed[line.id];
-    const parsed = own === undefined ? null : Number(own.replace(',', '.'));
+    const parsed = own === undefined ? null : Number(own.trim().replace(decimalMark(tag), '.'));
     const amount = parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : computed;
     return { line, amount, bundle: (viewLine?.components.length ?? 0) > 0, computed };
   });
-  const goods = priced.every((p) => p.amount !== null) ? priced.reduce((n, p) => n + (p.amount ?? 0), 0) : null;
+  const goods = priced.every((p) => p.amount !== null)
+    ? priced.reduce((n, p) => n + (p.amount ?? 0), 0)
+    : null;
   const pricier = swap && goods !== null && swapValue > goods + 0.005;
   const goodsBack = goods === null ? null : swap ? Math.max(0, goods - swapValue) : goods;
   const total = goodsBack === null ? null : goodsBack + (shipping ? shippingAmount : 0);
   // The server refuses a refund past what the order was worth; say so, with the numbers, before the click.
   const overCeiling =
-    total !== null && order?.total != null && order.refunded != null && total > order.total - order.refunded + 0.005;
+    total !== null &&
+    order?.total != null &&
+    order.refunded != null &&
+    total > order.total - order.refunded + 0.005;
   const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
   // The refund is owed within 14 days of the parcel arriving (the list reads the same rule).
   const arrived = detail.lines
     .map((l) => l.receivedAt)
     .filter((at): at is string => at !== null)
     .sort()[0];
-  const dueAt = arrived ? new Date(new Date(arrived).getTime() + REFUND_DAYS * 86_400_000).toISOString() : null;
+  const dueAt = arrived
+    ? new Date(new Date(arrived).getTime() + REFUND_DAYS * 86_400_000).toISOString()
+    : null;
   const due =
     dueAt === null
       ? null
@@ -397,7 +548,10 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
           left: daysLeft(dueAt),
           text: interpolate(copy.settle.due, {
             date: formatDayMonth(dueAt),
-            left: daysLeft(dueAt) === 0 ? listCopy.due.today : plural(daysLeft(dueAt), listCopy.due.inDays, { n: daysLeft(dueAt) }),
+            left:
+              daysLeft(dueAt) === 0
+                ? listCopy.due.today
+                : plural(daysLeft(dueAt), listCopy.due.inDays, { n: daysLeft(dueAt) }),
           }),
         };
 
@@ -416,42 +570,81 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         onSuccess: (result) => {
           // The channel's answer comes first: a refused or unconfirmed refund is never reported as saved.
           if (result.refund.moneyState === 'denied') {
-            showToast({ tone: 'error', description: interpolate(moneyCopy.refusedByChannel, { message: result.refund.providerMessage ?? '' }) });
+            showToast({
+              tone: 'error',
+              description: interpolate(moneyCopy.refusedByChannel, {
+                message: result.refund.providerMessage ?? '',
+              }),
+            });
             return;
           }
           if (result.refund.moneyState === 'in_doubt') {
             showToast({ tone: 'warning', description: moneyCopy.inDoubt });
             return;
           }
+          if (result.commissionError !== null) {
+            showToast({
+              tone: 'warning',
+              description: interpolate(copy.settle.commissionFailed, {
+                message: describeApiError(result.commissionError, 'returns'),
+              }),
+            });
+          }
           const c = result.correction;
           showToast(
             c.status === 'failed'
-              ? { tone: 'warning', description: interpolate(copy.settle.correctionFailed, { message: describeApiError(c.error, 'returns') }) }
+              ? {
+                  tone: 'warning',
+                  description: interpolate(copy.settle.correctionFailed, {
+                    message: describeApiError(c.error, 'returns'),
+                  }),
+                }
               : c.status === 'issued'
-                ? { tone: 'success', description: c.emailed ? copy.settle.correctionSent : copy.settle.correctionIssued }
-                : { tone: 'success', description: copy.settle.done },
+                ? {
+                    tone: 'success',
+                    description: c.emailed
+                      ? copy.settle.correctionSent
+                      : copy.settle.correctionIssued,
+                  }
+                : { tone: 'success', description: copy.settle.done }
           );
         },
-        onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
-      },
+        onError: (error) =>
+          showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+      }
     );
   };
   const submit = (acknowledgeTopUp = false): void => {
     if (!swap) return refund();
     if (pricier && !acknowledgeTopUp) return setTopUpOpen(true);
     setTopUpOpen(false);
-    exchange.mutate(acknowledgeTopUp, {
+    const input = {
+      connectionId: chosenShop,
+      items: swapItems.map((i) => ({ variantId: i.variantId, quantity: i.qty })),
+      ...(acknowledgeTopUp ? { acknowledgeTopUp: true } : {}),
+    };
+    exchange.mutate(input, {
       onSuccess: (made) => {
         showToast({
           tone: 'success',
           description:
             made.topUp > 0
-              ? interpolate(copy.settle.exchangeTopUpDone, { number: made.externalOrderId, amount: formatAmount(made.topUp, made.currency) })
+              ? interpolate(copy.settle.exchangeTopUpDone, {
+                  number: made.externalOrderId,
+                  amount: formatAmount(made.topUp, made.currency),
+                })
               : interpolate(copy.settle.exchangeDone, { number: made.externalOrderId }),
         });
         if (total !== null && total > 0) refund();
       },
-      onError: (error) => showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+      onError: (error) =>
+        showToast({
+          tone: 'error',
+          description:
+            error instanceof ApiError && error.params.reason === 'returned-value-unknown'
+              ? copy.settle.exchangeValueUnknown
+              : describeApiError(error, 'returns'),
+        }),
     });
   };
 
@@ -460,10 +653,16 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     <section className={quiet ? 'rv-card rv-sec' : 'rv-card rv-now'} aria-labelledby="rv-now-title">
       <header className="rv-now__head">
         <h2 id="rv-now-title">{copy.settle.title}</h2>
-        {due ? <span className={`rv-due rv-due--${due.left <= 2 ? 'urgent' : 'normal'}`}>{due.text}</span> : null}
+        {due ? (
+          <span className={`rv-due rv-due--${due.left <= 2 ? 'urgent' : 'normal'}`}>
+            {due.text}
+          </span>
+        ) : null}
       </header>
       {order?.company ? (
-        <p className="rv-flag">{interpolate(copy.settle.company, { name: order.company.name, nip: order.company.taxId })}</p>
+        <p className="rv-flag">
+          {interpolate(copy.settle.company, { name: order.company.name, nip: order.company.taxId })}
+        </p>
       ) : null}
       <div className="rv-settle">
         <SegmentedControl
@@ -476,7 +675,9 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
             { value: 'voucher', label: copy.settle.voucher, disabled: true },
           ]}
         />
-        <span className="rv-muted rv-small0">{interpolate(copy.settle.voucherOff, { channel })}</span>
+        <span className="rv-muted rv-small0">
+          {interpolate(copy.settle.voucherOff, { channel })}
+        </span>
       </div>
       <ul className="rv-lines">
         {priced.map(({ line, amount, bundle, computed }) => (
@@ -487,23 +688,39 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
               <small>{lineState(line, copy, detail.sourceCancelledAt !== null)}</small>
               {swap && currency !== null && line.id === priced[0]?.line.id ? (
                 chosenShop !== '' ? (
-                  <ReturnSwapPicker items={swapItems} setItems={setSwapItems} currency={currency} shopId={chosenShop} />
+                  <ReturnSwapPicker
+                    items={swapItems}
+                    setItems={setSwapItems}
+                    currency={currency}
+                    shopId={chosenShop}
+                  />
                 ) : null
               ) : null}
             </span>
             {bundle && computed !== null && currency !== null && !swap ? (
               <label className="rv-money">
-                <span className="sr-only">{interpolate(copy.settle.amountFor, { name: line.name ?? line.sku ?? '' })}</span>
+                <span className="sr-only">
+                  {interpolate(copy.settle.amountFor, { name: line.name ?? line.sku ?? '' })}
+                </span>
                 <Input
-                  value={typed[line.id] ?? computed.toFixed(2).replace('.', ',')}
+                  value={
+                    typed[line.id] ??
+                    format.number(computed, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                      useGrouping: false,
+                    })
+                  }
                   onChange={(e) => setTyped({ ...typed, [line.id]: e.target.value })}
                   inputMode="decimal"
                 />
-                <span>{currencySymbol(currency)}</span>
+                <span>{currencySymbol(tag, currency)}</span>
               </label>
             ) : (
               <span className="rv-lines__amt">
-                {amount === null || currency === null ? copy.settle.noPrice : formatAmount(amount, currency)}
+                {amount === null || currency === null
+                  ? copy.settle.noPrice
+                  : formatAmount(amount, currency)}
               </span>
             )}
           </li>
@@ -511,7 +728,9 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         {shippingAmount > 0 && currency !== null ? (
           <li className="rv-lines__ship">
             <Switch checked={shipping} onCheckedChange={setShipping} label={copy.settle.shipping} />
-            <span className="rv-lines__amt">{formatAmount(shipping ? shippingAmount : 0, currency)}</span>
+            <span className="rv-lines__amt">
+              {formatAmount(shipping ? shippingAmount : 0, currency)}
+            </span>
           </li>
         ) : null}
         {detail.commissionClaimSupported ? (
@@ -527,8 +746,14 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
       {swap && shops.length !== 1 ? (
         <label className="rv-field">
           <span>{copy.settle.exchangeShop}</span>
-          <Select value={shop} onChange={(e) => setShop(e.target.value)} aria-label={copy.settle.exchangeShop}>
-            <option value="">{shops.length === 0 ? copy.settle.exchangeNoShop : copy.settle.exchangeShopPick}</option>
+          <Select
+            value={shop}
+            onChange={(e) => setShop(e.target.value)}
+            aria-label={copy.settle.exchangeShop}
+          >
+            <option value="">
+              {shops.length === 0 ? copy.settle.exchangeNoShop : copy.settle.exchangeShopPick}
+            </option>
             {shops.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -546,14 +771,24 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         </p>
       ) : null}
       {pricier && currency !== null && goods !== null ? (
-        <p className="rv-flag">{interpolate(copy.settle.exchangePricier, { amount: formatAmount(swapValue - goods, currency) })}</p>
+        <p className="rv-flag">
+          {interpolate(copy.settle.exchangePricier, {
+            amount: formatAmount(swapValue - goods, currency),
+          })}
+        </p>
       ) : null}
       {quiet && props.surplus?.unitPrice != null && currency !== null ? (
         <p className="rv-hint">
-          {interpolate(copy.settle.surplusApart, { amount: formatAmount(props.surplus.unitPrice * props.surplus.held, currency) })}
+          {interpolate(copy.settle.surplusApart, {
+            amount: formatAmount(props.surplus.unitPrice * props.surplus.held, currency),
+          })}
         </p>
       ) : null}
-      {overCeiling && order?.total != null && order.refunded != null && currency !== null && total !== null ? (
+      {overCeiling &&
+      order?.total != null &&
+      order.refunded != null &&
+      currency !== null &&
+      total !== null ? (
         <p className="rv-flag">
           {interpolate(copy.settle.overCeiling, {
             total: formatAmount(order.total, currency),
@@ -572,13 +807,18 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
               : correction !== null
                 ? copy.settle.recordHintCorrection
                 : copy.settle.recordHint,
-            { channel, amount: formatAmount(total, currency) },
+            { channel, amount: formatAmount(total, currency) }
           )}
         </p>
       ) : null}
       <footer className="rv-now__foot">
         <span className="rv-total">
-          {copy.settle.total} <b>{total === null || currency === null ? copy.settle.noPrice : formatAmount(total, currency)}</b>
+          {copy.settle.total}{' '}
+          <b>
+            {total === null || currency === null
+              ? copy.settle.noPrice
+              : formatAmount(total, currency)}
+          </b>
         </span>
         {props.canWrite ? (
           <div className="rv-actions">
@@ -593,7 +833,9 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
                 tone="ghost"
                 onClick={() =>
                   props.onDecline(
-                    total === null || currency === null ? (props.summary ?? '') : `${props.summary ?? ''}, ${formatAmount(total, currency)}`,
+                    total === null || currency === null
+                      ? props.summary ?? ''
+                      : `${props.summary ?? ''}, ${formatAmount(total, currency)}`
                   )
                 }
               >
@@ -615,12 +857,27 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
               {settle.isPending || exchange.isPending
                 ? copy.settle.sending
                 : pricier && currency !== null && goods !== null
-                  ? interpolate(copy.settle.exchangeTopUpSubmit, { amount: formatAmount(swapValue - goods, currency) })
-                : swap && total !== null && currency !== null
-                  ? interpolate(copy.settle.exchangeSubmit, { amount: formatAmount(total, currency) })
-                : props.refundsThroughChannel
-                  ? interpolate(copy.settle.refundChannel, { channel, amount: total === null || currency === null ? '' : formatAmount(total, currency) })
-                  : interpolate(copy.settle.refundRecord, { amount: total === null || currency === null ? '' : formatAmount(total, currency) })}
+                  ? interpolate(copy.settle.exchangeTopUpSubmit, {
+                      amount: formatAmount(swapValue - goods, currency),
+                    })
+                  : swap && total !== null && currency !== null
+                    ? interpolate(copy.settle.exchangeSubmit, {
+                        amount: formatAmount(total, currency),
+                      })
+                    : props.refundsThroughChannel
+                      ? interpolate(copy.settle.refundChannel, {
+                          channel,
+                          amount:
+                            total === null || currency === null
+                              ? ''
+                              : formatAmount(total, currency),
+                        })
+                      : interpolate(copy.settle.refundRecord, {
+                          amount:
+                            total === null || currency === null
+                              ? ''
+                              : formatAmount(total, currency),
+                        })}
             </Button>
           </div>
         ) : null}
@@ -650,7 +907,12 @@ function ClosedCard({ detail, correction }: Props): ReactElement {
   const refund = detail.refunds[0];
   const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
   const parts = [
-    refund ? interpolate(copy.done.refunded, { amount: formatAmount(Number(refund.amount), refund.currency), date: formatDayMonth(refund.recordedAt) }) : null,
+    refund
+      ? interpolate(copy.done.refunded, {
+          amount: formatAmount(Number(refund.amount), refund.currency),
+          date: formatDayMonth(refund.recordedAt),
+        })
+      : null,
     correction?.number && correction.issuedAt
       ? interpolate(correction.emailedAt ? copy.done.correction : copy.done.correctionIssued, {
           number: correction.number,
@@ -685,7 +947,9 @@ function LineList({ detail, view }: Props): ReactElement {
               <small>{lineState(line, copy, detail.sourceCancelledAt !== null)}</small>
             </span>
             <span className="rv-lines__amt">
-              {unit === null || currency === null ? '' : formatAmount(unit * line.quantityAdvised, currency)}
+              {unit === null || currency === null
+                ? ''
+                : formatAmount(unit * line.quantityAdvised, currency)}
             </span>
           </li>
         );
@@ -694,12 +958,20 @@ function LineList({ detail, view }: Props): ReactElement {
   );
 }
 
-function lineState(line: ReturnLine, copy: ReturnType<typeof useMessages<'returns'>>['page2'], cancelled = false): string {
+function lineState(
+  line: ReturnLine,
+  copy: ReturnType<typeof useMessages<'returns'>>['page2'],
+  cancelled = false
+): string {
   if (line.custodyState === 'not_returned') return copy.lineState.notReturned;
   // A cancelled return's parcel is not on its way: nothing came back.
-  if (line.quantityReceived === 0) return cancelled ? copy.lineState.notReturned : copy.lineState.inTransit;
+  if (line.quantityReceived === 0)
+    return cancelled ? copy.lineState.notReturned : copy.lineState.inTransit;
   if (line.quantityRestocked > 0 && line.quantityScrapped > 0) {
-    return interpolate(copy.lineState.mixed, { restocked: line.quantityRestocked, scrapped: line.quantityScrapped });
+    return interpolate(copy.lineState.mixed, {
+      restocked: line.quantityRestocked,
+      scrapped: line.quantityScrapped,
+    });
   }
   if (line.quantityRestocked > 0) return copy.lineState.restocked;
   if (line.quantityScrapped > 0) return copy.lineState.scrapped;
@@ -711,7 +983,7 @@ function buildSteps(
   card: ReturnType<typeof deriveReturnNowCard>,
   channel: string,
   copy: ReturnType<typeof useMessages<'returns'>>['page2'],
-  inDispute = false,
+  inDispute = false
 ): Step[] {
   const { detail, correction } = props;
   const s = copy.steps;
@@ -719,23 +991,40 @@ function buildSteps(
   const steps: Step[] = [
     {
       label: s.opened,
-      meta: interpolate(detail.origin === 'operator_authored' ? s.openedOperator : s.openedChannel, {
-        date: formatDayMonth(opened),
-        channel,
-      }),
+      meta: interpolate(
+        detail.origin === 'operator_authored' ? s.openedOperator : s.openedChannel,
+        {
+          date: formatDayMonth(opened),
+          channel,
+        }
+      ),
       state: 'done',
     },
   ];
   if (card === 'cancelled') {
-    return [...steps, { label: interpolate(s.cancelled, { channel }), meta: formatDayMonth(detail.sourceCancelledAt ?? opened), state: 'done' }];
-  }
-  if (card === 'declined') {
-    const declined: Step = { label: s.declined, meta: formatDayMonth(detail.declinedAt ?? opened), state: 'done' };
-    if (!inDispute) return [...steps, declined];
-    const arrived = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
     return [
       ...steps,
-      ...(arrived !== null ? [{ label: s.parcel, meta: formatDayMonth(arrived), state: 'done' } satisfies Step] : []),
+      {
+        label: interpolate(s.cancelled, { channel }),
+        meta: formatDayMonth(detail.sourceCancelledAt ?? opened),
+        state: 'done',
+      },
+    ];
+  }
+  if (card === 'declined') {
+    const declined: Step = {
+      label: s.declined,
+      meta: formatDayMonth(detail.declinedAt ?? opened),
+      state: 'done',
+    };
+    if (!inDispute) return [...steps, declined];
+    const arrived =
+      detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+    return [
+      ...steps,
+      ...(arrived !== null
+        ? [{ label: s.parcel, meta: formatDayMonth(arrived), state: 'done' } satisfies Step]
+        : []),
       declined,
       { label: s.dispute, meta: s.now, state: 'now' },
     ];
@@ -748,35 +1037,74 @@ function buildSteps(
       { label: s.money, meta: s.afterParcel, state: 'next' },
     ];
   }
-  const receivedAt = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+  const receivedAt =
+    detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
   const refund = detail.refunds[0];
   const parcel: Step =
     receivedAt !== null
       ? { label: s.parcel, meta: formatDayMonth(receivedAt), state: 'done' }
-      : { label: s.parcelWaiting, meta: s.parcelPending, state: card === 'awaiting-parcel' ? 'now' : 'next' };
+      : {
+          label: s.parcelWaiting,
+          meta: s.parcelPending,
+          state: card === 'awaiting-parcel' ? 'now' : 'next',
+        };
   const money: Step = refund
-    ? { label: s.money, meta: interpolate(s.moneyDone, { date: formatDayMonth(refund.recordedAt), amount: formatAmount(Number(refund.amount), refund.currency) }), state: 'done' }
-    : { label: s.money, meta: card === 'settle' ? s.now : s.afterParcel, state: card === 'settle' ? 'now' : 'next' };
+    ? {
+        label: s.money,
+        meta: interpolate(s.moneyDone, {
+          date: formatDayMonth(refund.recordedAt),
+          amount: formatAmount(Number(refund.amount), refund.currency),
+        }),
+        state: 'done',
+      }
+    : {
+        label: s.money,
+        meta: card === 'settle' ? s.now : s.afterParcel,
+        state: card === 'settle' ? 'now' : 'next',
+      };
   const surplus = props.surplus ?? null;
   const surplusStep: Step[] =
     surplus === null
       ? []
       : surplus.reason === 'hold'
-        ? [{ label: s.surplusDecision, meta: interpolate(s.surplusDecisionNow, { count: String(surplus.held) }), state: 'now' }]
+        ? [
+            {
+              label: s.surplusDecision,
+              meta: interpolate(s.surplusDecisionNow, { count: String(surplus.held) }),
+              state: 'now',
+            },
+          ]
         : [{ label: s.surplusBack, meta: s.surplusBackNow, state: 'now' }];
-  const ordered = surplus === null ? [parcel, money] : [parcel, ...surplusStep, { ...money, meta: s.afterSurplus, state: 'next' as const }];
+  const ordered =
+    surplus === null
+      ? [parcel, money]
+      : [parcel, ...surplusStep, { ...money, meta: s.afterSurplus, state: 'next' as const }];
   const claimedAt = detail.lines.find((l) => l.commissionClaimedAt)?.commissionClaimedAt ?? null;
   const commission: Step[] = detail.commissionClaimSupported
-    ? [{ label: s.commission, meta: claimedAt ? interpolate(s.commissionDone, { date: formatDayMonth(claimedAt) }) : s.commissionNext, state: claimedAt ? 'done' : 'next' }]
+    ? [
+        {
+          label: s.commission,
+          meta: claimedAt
+            ? interpolate(s.commissionDone, { date: formatDayMonth(claimedAt) })
+            : s.commissionNext,
+          state: claimedAt ? 'done' : 'next',
+        },
+      ]
     : [];
   const corrected = correction?.issuedAt ?? null;
   const correctionStep: Step = corrected
     ? {
         label: s.correction,
-        meta: interpolate(correction?.emailedAt ? s.correctionSent : s.correctionDone, { date: formatDayMonth(correction?.emailedAt ?? corrected) }),
+        meta: interpolate(correction?.emailedAt ? s.correctionSent : s.correctionDone, {
+          date: formatDayMonth(correction?.emailedAt ?? corrected),
+        }),
         state: 'done',
       }
-    : { label: s.correction, meta: card === 'channel-refunded' ? s.now : s.correctionNext, state: card === 'channel-refunded' ? 'now' : 'next' };
+    : {
+        label: s.correction,
+        meta: card === 'channel-refunded' ? s.now : s.correctionNext,
+        state: card === 'channel-refunded' ? 'now' : 'next',
+      };
   // The channel already paid: the correction is the next thing to do, the
   // parcel only closes the case when it arrives.
   if (card === 'channel-refunded') return [...steps, money, ...commission, correctionStep, parcel];
@@ -787,7 +1115,7 @@ function buildComplaintSteps(
   props: Props,
   channel: string,
   copy: ReturnType<typeof useMessages<'returns'>>['page2'],
-  ccopy: ReturnType<typeof useMessages<'returns'>>['complaint'],
+  ccopy: ReturnType<typeof useMessages<'returns'>>['complaint']
 ): Step[] {
   const { detail } = props;
   const c = detail.complaint ?? null;
@@ -795,7 +1123,12 @@ function buildComplaintSteps(
   const steps: Step[] = [
     {
       label: copy.steps.opened,
-      meta: interpolate(detail.origin === 'operator_authored' ? copy.steps.openedOperator : copy.steps.openedChannel, { date: formatDayMonth(opened), channel }),
+      meta: interpolate(
+        detail.origin === 'operator_authored'
+          ? copy.steps.openedOperator
+          : copy.steps.openedChannel,
+        { date: formatDayMonth(opened), channel }
+      ),
       state: 'done',
     },
   ];
@@ -803,27 +1136,38 @@ function buildComplaintSteps(
   if (detail.origin === 'source_ingested') {
     steps.push(
       c?.itemReturn
-        ? { label: ccopy.steps.itemReturn, meta: formatDayMonth(c.itemReturnAt ?? opened), state: 'done' }
-        : { label: ccopy.steps.itemReturn, meta: copy.steps.now, state: decided ? 'done' : 'now' },
+        ? {
+            label: ccopy.steps.itemReturn,
+            meta: formatDayMonth(c.itemReturnAt ?? opened),
+            state: 'done',
+          }
+        : { label: ccopy.steps.itemReturn, meta: copy.steps.now, state: decided ? 'done' : 'now' }
     );
   }
   if (c?.itemReturn && c.itemReturn !== 'not_required') {
-    const receivedAt = detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
+    const receivedAt =
+      detail.lines.map((l) => l.receivedAt).find((d): d is string => d !== null) ?? null;
     steps.push(
       receivedAt
         ? { label: copy.steps.parcel, meta: formatDayMonth(receivedAt), state: 'done' }
-        : { label: copy.steps.parcelWaiting, meta: copy.steps.parcelPending, state: 'next' },
+        : { label: copy.steps.parcelWaiting, meta: copy.steps.parcelPending, state: 'next' }
     );
   }
-  const due = c?.deadlineAt ? interpolate(ccopy.steps.decisionDue, { date: formatDayMonth(c.deadlineAt) }) : '';
+  const due = c?.deadlineAt
+    ? interpolate(ccopy.steps.decisionDue, { date: formatDayMonth(c.deadlineAt) })
+    : '';
   steps.push(
     decided
-      ? { label: ccopy.steps.decision, meta: formatDayMonth(c?.decisionAt ?? opened), state: 'done' }
+      ? {
+          label: ccopy.steps.decision,
+          meta: formatDayMonth(c?.decisionAt ?? opened),
+          state: 'done',
+        }
       : {
           label: ccopy.steps.decision,
           meta: due || copy.steps.now,
           state: detail.origin === 'source_ingested' && !c?.itemReturn ? 'next' : 'now',
-        },
+        }
   );
   return steps;
 }
@@ -833,7 +1177,11 @@ function Steps({ items }: { items: Step[] }): ReactElement {
   return (
     <ol className="rv-steps" aria-label={copy.steps.title}>
       {items.map((step) => (
-        <li key={step.label} data-state={step.state} aria-current={step.state === 'now' ? 'step' : undefined}>
+        <li
+          key={step.label}
+          data-state={step.state}
+          aria-current={step.state === 'now' ? 'step' : undefined}
+        >
           <span className="rv-steps__mark" aria-hidden="true" />
           <b>{step.label}</b>
           <small>{step.meta}</small>

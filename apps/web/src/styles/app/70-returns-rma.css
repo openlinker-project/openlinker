@@ -495,7 +495,7 @@
 .rv-serial__ok { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--status-success-fg); font-weight: 500; }
 .rv-pieces { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
 .rv .rv-piece { padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--bg-surface-muted); font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); cursor: pointer; }
-.rv .rv-piece[aria-selected='true'] { background: var(--bg-selected-warm); color: var(--text-primary); box-shadow: inset 0 0 0 1.5px var(--border-selected-warm); }
+.rv .rv-piece[aria-pressed='true'] { background: var(--bg-selected-warm); color: var(--text-primary); box-shadow: inset 0 0 0 1.5px var(--border-selected-warm); }
 .rv .rv-piece[data-done]::after { content: ' ✓'; }
 .rv-pieces + .rv-steplist { margin-top: var(--space-5); }
 .rv-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-surface); background: var(--bg-surface-muted); font-size: 0.875rem; color: var(--text-primary); }

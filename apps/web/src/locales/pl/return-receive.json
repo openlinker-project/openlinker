@@ -1,8 +1,11 @@
 {
   "box": {
     "add": "Dodaj produkt spoza zwrotu",
+    "addContended": "Nie dodano produktu: ktoś właśnie zapisuje zwrot do tego zamówienia. Spróbuj za chwilę.",
     "addHint": "Nazwa albo SKU produktu, który był w paczce",
+    "addOverReturned": "Nie dodano produktu: zwrot wszystkich sprzedanych sztuk jest już zapisany. Dodaj mimo to tylko wtedy, gdy w paczce naprawdę jest więcej.",
     "addSubmit": "Dodaj",
+    "addUnknownOrderLine": "Nie dodano produktu: wskazuje pozycję, której nie ma w tym zamówieniu.",
     "checked": "z {total} sprawdzone",
     "close": "Zamknij paczkę",
     "collapse": "Zwiń",
@@ -13,13 +16,18 @@
   "closed": {
     "blocked": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Zapisz to na stronie zwrotu.",
     "blockedPacker": "Paczka #{id}: {count} szt. nie trafiło na stan, bo {cause} Przekaż to osobie, która obsługuje zwroty.",
+    "contended": "Paczka #{id} nie zapisała się w całości: ktoś właśnie zapisuje zwrot do tego zamówienia. Spróbuj za chwilę.",
     "error": "Nie udało się zapisać paczki #{id}: {message}",
     "factAside": "{count} szt. poza stanem",
     "factStock": "+{count} szt. na stanie",
     "next": "Następna z listy:",
     "openReturn": "Otwórz zwrot",
+    "overReturned": "Paczka #{id} nie zapisała się w całości: zwrot wszystkich sprzedanych sztuk jednej z pozycji jest już zapisany. Zapisz mimo to tylko wtedy, gdy w paczce naprawdę jest więcej.",
+    "overReturnedConfirm": "Zapisz mimo to",
+    "retry": "Spróbuj ponownie",
     "title": "Paczka #{id} zamknięta",
-    "undo": "Cofnij"
+    "undo": "Cofnij",
+    "unknownOrderLine": "Paczka #{id} nie zapisała się w całości: produkt wskazuje pozycję, której nie ma w tym zamówieniu."
   },
   "conditions": {
     "damaged": "Uszkodzony",
@@ -87,7 +95,6 @@
     "waiting": "Czeka"
   },
   "page": {
-    "backToBench": "Wróć do pakowania",
     "loadError": "Nie udało się wczytać paczek: {message}",
     "loading": "Wczytuję paczkę.",
     "title": "Przyjęcie zwrotów"
@@ -170,10 +177,20 @@
     "position": "{n} z {total}",
     "prev": "Poprzednia paczka",
     "search": "Szukaj po numerze, nazwisku albo produkcie",
-    "title": "{name} i {count} inne",
+    "title": {
+      "few": "{name} i {count} inne",
+      "many": "{name} i {count} innych",
+      "one": "{name} i {count} inny",
+      "other": "{name} i {count} innego"
+    },
     "titleQty": "{name}, {count} szt.",
     "unknown": "Przyszła paczka, której nie ma na liście",
-    "waiting": "{count} czekają",
+    "waiting": {
+      "few": "{count} czekają",
+      "many": "{count} czeka",
+      "one": "{count} czeka",
+      "other": "{count} czeka"
+    },
     "waybill": "Przesyłka {waybill}"
   },
   "unknown": {

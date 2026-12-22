@@ -8,7 +8,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Button, Input } from '@openlinker/ui';
-import { interpolate, useMessages } from '../../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../../shared/i18n';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
 import { parcelTitle } from '../../lib/receive-parcel';
 import { Tick } from './receive-shared';
@@ -37,6 +37,7 @@ export function ReceiveScan({
   onPick: (returnId: string) => void;
 }): ReactElement {
   const copy = useMessages('return-receive');
+  const plural = usePlural();
   const [code, setCode] = useState('');
   return (
     <>
@@ -87,7 +88,7 @@ export function ReceiveScan({
             <span className="rv-muted">{copy.closed.next}</span>
             <button type="button" className="rv-link" onClick={() => onPick(next.returnId)}>
               <span className="rv-mono">#{next.displayNumber}</span>{' '}
-              {parcelTitle(next, copy.switcher)}
+              {parcelTitle(next, copy.switcher, plural)}
             </button>
           </p>
         )}

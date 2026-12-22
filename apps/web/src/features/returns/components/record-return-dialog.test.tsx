@@ -9,11 +9,22 @@ import { RecordReturnDialog } from './record-return-dialog';
 import { getMessages } from '../../../shared/i18n';
 import { ApiError } from '../../../shared/api/api-error';
 import type { OrderRecord } from '../../orders';
-import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
+import {
+  createMockApiClient,
+  renderWithProviders,
+  sampleConnection,
+} from '../../../test/test-utils';
 
 const COPY = getMessages('returns').recordReturnDialog;
 
-const ADDRESS = { firstName: 'Piotr', lastName: 'Zieliński', address1: 'Długa 1', city: 'Kraków', postalCode: '31-147', country: 'PL' };
+const ADDRESS = {
+  firstName: 'Piotr',
+  lastName: 'Zieliński',
+  address1: 'Długa 1',
+  city: 'Kraków',
+  postalCode: '31-147',
+  country: 'PL',
+};
 
 function order(): OrderRecord {
   return {
@@ -41,21 +52,53 @@ function order(): OrderRecord {
 
 function setup(options: { inpost?: boolean; record?: ReturnType<typeof vi.fn> } = {}) {
   const apiClient = createMockApiClient();
-  apiClient.orders.listRows = vi.fn().mockResolvedValue({ items: [order()], limit: 6, offset: 0 }) as unknown as typeof apiClient.orders.listRows;
-  apiClient.connections.list = vi.fn().mockResolvedValue([
-    { ...sampleConnection, id: 'conn_1', name: 'Shoper' },
-    ...(options.inpost
-      ? [{ ...sampleConnection, id: 'inpost_1', name: 'InPost', platformType: 'inpost', enabledCapabilities: ['ShippingProviderManager'] }]
-      : []),
-  ]) as unknown as typeof apiClient.connections.list;
+  apiClient.orders.listRows = vi
+    .fn()
+    .mockResolvedValue({
+      items: [order()],
+      limit: 6,
+      offset: 0,
+    }) as unknown as typeof apiClient.orders.listRows;
+  apiClient.connections.list = vi
+    .fn()
+    .mockResolvedValue([
+      { ...sampleConnection, id: 'conn_1', name: 'Shoper' },
+      ...(options.inpost
+        ? [
+            {
+              ...sampleConnection,
+              id: 'inpost_1',
+              name: 'InPost',
+              platformType: 'inpost',
+              enabledCapabilities: ['ShippingProviderManager'],
+            },
+          ]
+        : []),
+    ]) as unknown as typeof apiClient.connections.list;
   const record =
-    options.record ?? vi.fn().mockResolvedValue({ returnId: 'ol_return_1', internalOrderId: 'ol_order_1', origin: 'operator_authored', openedAt: '' });
+    options.record ??
+    vi
+      .fn()
+      .mockResolvedValue({
+        returnId: 'ol_return_1',
+        internalOrderId: 'ol_order_1',
+        origin: 'operator_authored',
+        openedAt: '',
+      });
   apiClient.returns.record = record as unknown as typeof apiClient.returns.record;
-  apiClient.returns.issueReturnLabel = vi.fn().mockResolvedValue({ shipmentId: 's1', status: 'generated', trackingNumber: null });
-  apiClient.returns.get = vi.fn().mockResolvedValue({ lines: [{ id: 'l1' }] }) as unknown as typeof apiClient.returns.get;
-  apiClient.returns.markLineNotReturned = vi.fn().mockResolvedValue({}) as unknown as typeof apiClient.returns.markLineNotReturned;
+  apiClient.returns.issueReturnLabel = vi
+    .fn()
+    .mockResolvedValue({ shipmentId: 's1', status: 'generated', trackingNumber: null });
+  apiClient.returns.get = vi
+    .fn()
+    .mockResolvedValue({ lines: [{ id: 'l1' }] }) as unknown as typeof apiClient.returns.get;
+  apiClient.returns.markLineNotReturned = vi
+    .fn()
+    .mockResolvedValue({}) as unknown as typeof apiClient.returns.markLineNotReturned;
   const onRecorded = vi.fn();
-  renderWithProviders(<RecordReturnDialog open onOpenChange={vi.fn()} onRecorded={onRecorded} />, { apiClient });
+  renderWithProviders(<RecordReturnDialog open onOpenChange={vi.fn()} onRecorded={onRecorded} />, {
+    apiClient,
+  });
   return { apiClient, record, onRecorded };
 }
 
@@ -77,7 +120,9 @@ describe('RecordReturnDialog', () => {
       expect.objectContaining({
         internalOrderId: 'ol_order_1',
         sourceConnectionId: 'conn_1',
-        lines: [expect.objectContaining({ sku: 'JACKET-L', reason: 'withdrawal', quantityAdvised: 1 })],
+        lines: [
+          expect.objectContaining({ sku: 'JACKET-L', reason: 'withdrawal', quantityAdvised: 1 }),
+        ],
       })
     );
   });
@@ -112,7 +157,9 @@ describe('RecordReturnDialog', () => {
     await userEvent.click(screen.getByRole('radio', { name: COPY.howNone }));
     await userEvent.click(screen.getByRole('button', { name: COPY.confirm }));
 
-    await waitFor(() => expect(apiClient.returns.markLineNotReturned).toHaveBeenCalledWith('ol_return_1', 'l1', {}));
+    await waitFor(() =>
+      expect(apiClient.returns.markLineNotReturned).toHaveBeenCalledWith('ol_return_1', 'l1', {})
+    );
   });
 
   it('should record a complaint as a complaint', async () => {
@@ -123,7 +170,9 @@ describe('RecordReturnDialog', () => {
     await userEvent.click(screen.getByRole('radio', { name: COPY.howSelf }));
     await userEvent.click(screen.getByRole('button', { name: COPY.confirmComplaint }));
 
-    await waitFor(() => expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'complaint' })));
+    await waitFor(() =>
+      expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'complaint' }))
+    );
   });
 
   it('should offer to record more than was sold after the server refuses it', async () => {
@@ -131,7 +180,12 @@ describe('RecordReturnDialog', () => {
     const record = vi
       .fn()
       .mockRejectedValueOnce(refused)
-      .mockResolvedValueOnce({ returnId: 'ol_return_1', internalOrderId: 'ol_order_1', origin: 'operator_authored', openedAt: '' });
+      .mockResolvedValueOnce({
+        returnId: 'ol_return_1',
+        internalOrderId: 'ol_order_1',
+        origin: 'operator_authored',
+        openedAt: '',
+      });
     setup({ record });
     await findOrder();
     await userEvent.click(screen.getByRole('checkbox', { name: /Kurtka zimowa/ }));
@@ -140,7 +194,32 @@ describe('RecordReturnDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: COPY.overReturnedConfirm }));
 
     await waitFor(() =>
-      expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ acknowledgeOverReturn: true }))
+      expect(record).toHaveBeenLastCalledWith(
+        expect.objectContaining({ acknowledgeOverReturn: true })
+      )
     );
+  });
+
+  it('should say someone else is recording and let the operator retry when the server answers contended', async () => {
+    const record = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('contended', 409, { reason: 'contended' }))
+      .mockResolvedValueOnce({
+        returnId: 'ol_return_1',
+        internalOrderId: 'ol_order_1',
+        origin: 'operator_authored',
+        openedAt: '',
+      });
+    const { onRecorded } = setup({ record });
+    await findOrder();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Kurtka zimowa/ }));
+    await userEvent.click(screen.getByRole('radio', { name: COPY.howSelf }));
+    await userEvent.click(screen.getByRole('button', { name: COPY.confirm }));
+
+    expect(await screen.findByText(COPY.contended)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: COPY.overReturnedConfirm })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: COPY.confirm }));
+    await waitFor(() => expect(onRecorded).toHaveBeenCalled());
   });
 });

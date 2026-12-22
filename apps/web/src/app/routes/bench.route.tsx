@@ -92,15 +92,15 @@ export const benchReturnsRoute: RouteObject = {
   path: '/bench/returns',
   handle: { crumb: { group: 'warehouse', page: 'returnsReceive' } } satisfies RouteCrumbHandle,
   lazy: async () => {
-    const [{ ReturnReceiveScreen }, { BenchAppLayout }] = await Promise.all([
-      import('../../features/returns'),
+    const [{ ReturnReceivePage }, { BenchAppLayout }] = await Promise.all([
+      import('../../pages/returns/return-receive-page'),
       import('../layouts/bench-app-layout'),
     ]);
     function BenchReturnsRouteComponent(): ReactElement {
       return (
         <BenchAppLayout>
           <div className="bench-returns">
-            <ReturnReceiveScreen />
+            <ReturnReceivePage />
           </div>
         </BenchAppLayout>
       );

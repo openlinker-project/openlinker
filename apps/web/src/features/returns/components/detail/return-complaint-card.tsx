@@ -14,16 +14,30 @@ import { Button, Input, Textarea } from '@openlinker/ui';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
-import { interpolate, useMessages } from '../../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../../shared/i18n';
 import { ApiError } from '../../../../shared/api/api-error';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
 import type { ComplaintDecision, ComplaintItemReturn, ReturnDetail } from '../../api/returns.types';
-import { useAnswerComplaintItemReturnMutation, useDecideComplaintMutation } from '../../hooks/use-complaint-mutations';
+import {
+  useAnswerComplaintItemReturnMutation,
+  useDecideComplaintMutation,
+} from '../../hooks/use-complaint-mutations';
 import { Choice } from '../receive/receive-shared';
 
-const ITEM_RETURN_VALUES = ['free_label', 'seller_label', 'custom', 'not_required'] as const satisfies readonly ComplaintItemReturn[];
-const DECISION_VALUES = ['exchange', 'repair', 'partial_refund', 'refund', 'reject'] as const satisfies readonly ComplaintDecision[];
+const ITEM_RETURN_VALUES = [
+  'free_label',
+  'seller_label',
+  'custom',
+  'not_required',
+] as const satisfies readonly ComplaintItemReturn[];
+const DECISION_VALUES = [
+  'exchange',
+  'repair',
+  'partial_refund',
+  'refund',
+  'reject',
+] as const satisfies readonly ComplaintDecision[];
 const DAY_MS = 86_400_000;
 
 interface Props {
@@ -35,8 +49,16 @@ interface Props {
   now?: Date;
 }
 
-export function ReturnComplaintCard({ detail, view, channel, currency, canWrite, now = new Date() }: Props): ReactElement {
+export function ReturnComplaintCard({
+  detail,
+  view,
+  channel,
+  currency,
+  canWrite,
+  now = new Date(),
+}: Props): ReactElement {
   const copy = useMessages('returns').complaint;
+  const plural = usePlural();
   const { showToast } = useToast();
   const complaint = detail.complaint ?? null;
   const fromChannel = detail.origin === 'source_ingested';
@@ -50,32 +72,58 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
 
   const line = view?.lines[0] ?? null;
   const fail = (error: Error): void => {
-    const own = error instanceof ApiError && error.providerMessage !== undefined ? error.providerMessage : null;
+    const own =
+      error instanceof ApiError && error.providerMessage !== undefined
+        ? error.providerMessage
+        : null;
     showToast({ tone: 'error', description: own ?? describeApiError(error, 'returns') });
   };
 
   if (complaint?.decision) {
     return (
       <section className="rv-card rv-now rv-now--done">
-        <h2>{interpolate(copy.decided.title, { decision: copy.decisions[complaint.decision as ComplaintDecision]?.label ?? complaint.decision })}</h2>
-        <p>{interpolate(copy.decided.body, { date: complaint.decisionAt ? formatDayMonth(complaint.decisionAt) : '' })}</p>
-        {complaint.decisionMessage ? <blockquote className="rv-quote">{interpolate(copy.quote, { text: complaint.decisionMessage })}</blockquote> : null}
+        <h2>
+          {interpolate(copy.decided.title, {
+            decision:
+              copy.decisions[complaint.decision as ComplaintDecision]?.label ?? complaint.decision,
+          })}
+        </h2>
+        <p>
+          {interpolate(copy.decided.body, {
+            date: complaint.decisionAt ? formatDayMonth(complaint.decisionAt) : '',
+          })}
+        </p>
+        {complaint.decisionMessage ? (
+          <blockquote className="rv-quote">
+            {interpolate(copy.quote, { text: complaint.decisionMessage })}
+          </blockquote>
+        ) : null}
       </section>
     );
   }
 
   const deadline = complaint?.deadlineAt ? new Date(complaint.deadlineAt) : null;
   const daysLeft = deadline ? Math.ceil((deadline.getTime() - now.getTime()) / DAY_MS) : null;
-  const wants = complaint?.customerWants ? copy.wants[complaint.customerWants as keyof typeof copy.wants] : undefined;
+  const wants = complaint?.customerWants
+    ? copy.wants[complaint.customerWants as keyof typeof copy.wants]
+    : undefined;
   const sendDecision = (): void => {
     if (!decision) return;
     decide.mutate(
       {
         decision,
         message: message.trim(),
-        ...(decision === 'partial_refund' ? { partialRefundAmount: amount.replace(',', '.'), partialRefundCurrency: currency ?? 'PLN' } : {}),
+        ...(decision === 'partial_refund'
+          ? {
+              partialRefundAmount: amount.replace(',', '.'),
+              partialRefundCurrency: currency ?? 'PLN',
+            }
+          : {}),
       },
-      { onSuccess: () => showToast({ tone: 'success', description: copy.decisionSent }), onError: fail },
+      {
+        onSuccess: () => showToast({ tone: 'success', description: copy.decisionSent }),
+        onError: fail,
+      }
     );
   };
   const partialReady = decision !== 'partial_refund' || /^\d+([.,]\d{1,2})?$/.test(amount.trim());
@@ -86,28 +134,49 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
         <h2 id="rv-cmp-t">{askItemReturn ? copy.itemReturnTitle : copy.decisionTitle}</h2>
         {deadline && daysLeft !== null ? (
           <span className={daysLeft <= 3 ? 'rv-due rv-due--urgent' : 'rv-due'}>
-            {interpolate(daysLeft > 0 ? copy.due : copy.dueToday, { date: formatDayMonth(deadline.toISOString()), days: String(daysLeft) })}
+            {daysLeft > 0
+              ? plural(daysLeft, copy.due, {
+                  date: formatDayMonth(deadline.toISOString()),
+                  days: daysLeft,
+                })
+              : interpolate(copy.dueToday, { date: formatDayMonth(deadline.toISOString()) })}
           </span>
         ) : null}
       </header>
       {deadline ? (
         <p className="rv-after-line">
-          {fromChannel ? interpolate(copy.deadlineFromChannel, { channel }) : interpolate(copy.deadlineDeemed, { date: formatDayMonth(deadline.toISOString()) })}
+          {fromChannel
+            ? interpolate(copy.deadlineFromChannel, { channel })
+            : interpolate(copy.deadlineDeemed, { date: formatDayMonth(deadline.toISOString()) })}
         </p>
       ) : null}
       {line?.name ? (
         <p className="rv-claim">
           <b>{line.name}</b>
-          {line.unitPriceGross !== null && currency !== null ? <span>{formatAmount(line.unitPriceGross, currency)}</span> : null}
+          {line.unitPriceGross !== null && currency !== null ? (
+            <span>{formatAmount(line.unitPriceGross, currency)}</span>
+          ) : null}
         </p>
       ) : null}
       {view?.buyerComment ? (
         <blockquote className="rv-quote">
           {interpolate(copy.quote, { text: view.buyerComment })}
-          {wants ? <cite>{interpolate(copy.wantsCite, { wants, date: view.openedAt ? formatDayMonth(view.openedAt) : '' })}</cite> : null}
+          {wants ? (
+            <cite>
+              {interpolate(copy.wantsCite, {
+                wants,
+                date: view.openedAt ? formatDayMonth(view.openedAt) : '',
+              })}
+            </cite>
+          ) : null}
         </blockquote>
       ) : wants ? (
-        <p className="rv-hint">{interpolate(copy.wantsCite, { wants, date: view?.openedAt ? formatDayMonth(view.openedAt) : '' })}</p>
+        <p className="rv-hint">
+          {interpolate(copy.wantsCite, {
+            wants,
+            date: view?.openedAt ? formatDayMonth(view.openedAt) : '',
+          })}
+        </p>
       ) : null}
 
       {askItemReturn ? (
@@ -117,7 +186,11 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
             label={copy.itemReturnTitle}
             hideLegend
             disabled={!canWrite}
-            options={ITEM_RETURN_VALUES.map((v) => ({ value: v, label: interpolate(copy.itemReturn[v].label, { channel }), hint: copy.itemReturn[v].hint }))}
+            options={ITEM_RETURN_VALUES.map((v) => ({
+              value: v,
+              label: interpolate(copy.itemReturn[v].label, { channel }),
+              hint: copy.itemReturn[v].hint,
+            }))}
             value={itemReturn}
             onChange={setItemReturn}
           />
@@ -129,7 +202,11 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
                 itemReturn &&
                 answer.mutate(
                   { itemReturn, message: copy.itemReturn[itemReturn].message },
-                  { onSuccess: () => showToast({ tone: 'success', description: copy.itemReturnSent }), onError: fail },
+                  {
+                    onSuccess: () =>
+                      showToast({ tone: 'success', description: copy.itemReturnSent }),
+                    onError: fail,
+                  }
                 )
               }
             >
@@ -142,7 +219,11 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
           {complaint?.itemReturn ? (
             <p className="rv-hint">
               {interpolate(copy.itemReturnAnswered, {
-                answer: interpolate(copy.itemReturn[complaint.itemReturn as ComplaintItemReturn]?.label ?? complaint.itemReturn, { channel }),
+                answer: interpolate(
+                  copy.itemReturn[complaint.itemReturn as ComplaintItemReturn]?.label ??
+                    complaint.itemReturn,
+                  { channel }
+                ),
                 date: complaint.itemReturnAt ? formatDayMonth(complaint.itemReturnAt) : '',
               })}
             </p>
@@ -159,7 +240,11 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
           {decision === 'partial_refund' ? (
             <label className="rv-field">
               <span>{interpolate(copy.partialAmount, { currency: currency ?? 'PLN' })}</span>
-              <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </label>
           ) : null}
           <label className="rv-field">
@@ -168,12 +253,20 @@ export function ReturnComplaintCard({ detail, view, channel, currency, canWrite,
               rows={3}
               value={message}
               disabled={!canWrite}
-              placeholder={decision === 'reject' ? copy.messageRejectPlaceholder : copy.messagePlaceholder}
+              placeholder={
+                decision === 'reject' ? copy.messageRejectPlaceholder : copy.messagePlaceholder
+              }
               onChange={(e) => setMessage(e.target.value)}
             />
           </label>
           <footer className="rv-now__foot rv-now__foot--end">
-            <Button tone="primary" disabled={!canWrite || !decision || !message.trim() || !partialReady || decide.isPending} onClick={sendDecision}>
+            <Button
+              tone="primary"
+              disabled={
+                !canWrite || !decision || !message.trim() || !partialReady || decide.isPending
+              }
+              onClick={sendDecision}
+            >
               {copy.sendDecision}
             </Button>
           </footer>

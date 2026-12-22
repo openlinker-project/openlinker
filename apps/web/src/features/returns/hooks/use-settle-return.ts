@@ -35,6 +35,8 @@ export interface SettleReturnInput {
 export interface SettleReturnResult {
   refund: ConfirmReturnRefundResult;
   commission: CommissionClaimResult | null;
+  /** Why the commission claim failed; the refund already went out, so this never fails the settle. */
+  commissionError: unknown;
   correction:
     | { status: 'none' }
     | { status: 'issued'; invoiceId: string; emailed: boolean }
@@ -42,7 +44,7 @@ export interface SettleReturnResult {
 }
 
 export function useSettleReturn(
-  returnId: string,
+  returnId: string
 ): UseMutationResult<SettleReturnResult, unknown, SettleReturnInput> {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
@@ -54,23 +56,41 @@ export function useSettleReturn(
         reason: 'withdrawal',
       });
       const settled = refund.moneyState !== 'denied' && refund.moneyState !== 'in_doubt';
-      const commission =
-        settled && input.claimCommission ? await apiClient.returns.claimCommission(returnId) : null;
+      let commission: CommissionClaimResult | null = null;
+      let commissionError: unknown = null;
+      if (settled && input.claimCommission) {
+        try {
+          commission = await apiClient.returns.claimCommission(returnId);
+        } catch (error) {
+          commissionError = error;
+        }
+      }
       if (!settled || input.correction === null) {
-        return { refund, commission, correction: { status: 'none' } };
+        return { refund, commission, commissionError, correction: { status: 'none' } };
       }
       const proposal = input.correction;
       const lines = [
         ...proposal.lines.flatMap((line) =>
-          line.status === 'matched' && line.selectedOriginalLineNumber !== null && line.newQuantity !== null
-            ? [{ originalLineNumber: line.selectedOriginalLineNumber, newQuantity: line.newQuantity }]
-            : [],
+          line.status === 'matched' &&
+          line.selectedOriginalLineNumber !== null &&
+          line.newQuantity !== null
+            ? [
+                {
+                  originalLineNumber: line.selectedOriginalLineNumber,
+                  newQuantity: line.newQuantity,
+                },
+              ]
+            : []
         ),
         ...(input.creditDelivery && proposal.delivery.status === 'creditable'
-          ? proposal.delivery.candidates.map((c) => ({ originalLineNumber: c.originalLineNumber, newQuantity: 0 }))
+          ? proposal.delivery.candidates.map((c) => ({
+              originalLineNumber: c.originalLineNumber,
+              newQuantity: 0,
+            }))
           : []),
       ];
-      if (lines.length === 0) return { refund, commission, correction: { status: 'none' } };
+      if (lines.length === 0)
+        return { refund, commission, commissionError, correction: { status: 'none' } };
       try {
         const issued = await apiClient.invoicing.issueCorrection(proposal.invoiceRecordId, {
           lines,
@@ -78,10 +98,18 @@ export function useSettleReturn(
         });
         const emailed = await apiClient.invoicing
           .sendEmail(issued.id, { locale: input.locale })
-          .then(() => true, () => false);
-        return { refund, commission, correction: { status: 'issued', invoiceId: issued.id, emailed } };
+          .then(
+            () => true,
+            () => false
+          );
+        return {
+          refund,
+          commission,
+          commissionError,
+          correction: { status: 'issued', invoiceId: issued.id, emailed },
+        };
       } catch (error) {
-        return { refund, commission, correction: { status: 'failed', error } };
+        return { refund, commission, commissionError, correction: { status: 'failed', error } };
       }
     },
     onSettled: () => {

@@ -2,13 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMockApiClient, renderWithProviders } from '../../../../test/test-utils';
-import { getMessages, interpolate } from '../../../../shared/i18n';
+import { formatPlural, getMessages, interpolate, type PluralForms } from '../../../../shared/i18n';
 import { formatDayMonth } from '../../../../shared/format/format-date';
 import { ReturnMessagesCard } from './return-messages-card';
 
 const copy = getMessages('returns').messages;
+const plural = (n: number, forms: PluralForms, params: Record<string, string | number>): string =>
+  formatPlural(n, forms, 'en', params);
 
-function thread(id: string, externalThreadId: string, kind: 'claim' | 'conversation'): Record<string, unknown> {
+function thread(
+  id: string,
+  externalThreadId: string,
+  kind: 'claim' | 'conversation'
+): Record<string, unknown> {
   return { id, connectionId: 'c1', externalThreadId, kind, internalOrderId: 'ol_order_1' };
 }
 
@@ -33,7 +39,10 @@ describe('ReturnMessagesCard (#4624 E4)', () => {
         orderContact: vi.fn().mockResolvedValue({
           internalOrderId: 'ol_order_1',
           capabilities: { reply: 'message' },
-          threads: [thread('t-conv', 'conv-1', 'conversation'), thread('t-claim', 'issue:c-1', 'claim')],
+          threads: [
+            thread('t-conv', 'conv-1', 'conversation'),
+            thread('t-claim', 'issue:c-1', 'claim'),
+          ],
           customerNotes: null,
           messageTypes: null,
           returnComments: null,
@@ -43,15 +52,22 @@ describe('ReturnMessagesCard (#4624 E4)', () => {
       },
     });
     renderWithProviders(
-      <ReturnMessagesCard internalOrderId="ol_order_1" externalReturnId="issue:c-1" channel="Allegro" canWrite />,
-      { apiClient },
+      <ReturnMessagesCard
+        internalOrderId="ol_order_1"
+        externalReturnId="issue:c-1"
+        channel="Allegro"
+        canWrite
+      />,
+      { apiClient }
     );
 
     expect(await screen.findByText('wiadomość 5')).toBeInTheDocument();
     expect(openThread).toHaveBeenCalledWith('t-claim');
     expect(screen.queryByText('wiadomość 1')).not.toBeInTheDocument();
     expect(screen.getByText(/^Allegro,/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: interpolate(copy.older, { count: '2' }) }));
+    await userEvent.click(
+      screen.getByRole('button', { name: interpolate(copy.older, { count: '2' }) })
+    );
     expect(screen.getByText('wiadomość 0')).toBeInTheDocument();
   });
 
@@ -61,7 +77,12 @@ describe('ReturnMessagesCard (#4624 E4)', () => {
         orderContact: vi.fn().mockResolvedValue({
           internalOrderId: 'ol_order_1',
           capabilities: { reply: 'message' },
-          threads: [{ ...thread('t-conv', 'conv-1', 'conversation'), claimReplyDeadlineAt: '2026-12-23T09:00:00.000Z' }],
+          threads: [
+            {
+              ...thread('t-claim', 'issue:c-1', 'claim'),
+              claimReplyDeadlineAt: '2026-12-23T09:00:00.000Z',
+            },
+          ],
           customerNotes: null,
           messageTypes: null,
           returnComments: null,
@@ -90,12 +111,57 @@ describe('ReturnMessagesCard (#4624 E4)', () => {
         canWrite
         now={new Date('2026-12-21T10:00:00.000Z')}
       />,
-      { apiClient },
+      { apiClient }
     );
 
     expect(await screen.findByText('wiadomość 0')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: copy.dispute.title })).toBeInTheDocument();
-    expect(screen.getByText(interpolate(copy.dispute.after, { date: formatDayMonth('2026-12-23T09:00:00.000Z'), channel: 'Allegro' }))).toBeInTheDocument();
-    expect(screen.getByText(interpolate(copy.dispute.due, { date: formatDayMonth('2026-12-23T09:00:00.000Z'), days: '2' }))).toHaveClass('rv-due--urgent');
+    expect(
+      screen.getByText(
+        interpolate(copy.dispute.after, {
+          date: formatDayMonth('2026-12-23T09:00:00.000Z'),
+          channel: 'Allegro',
+        })
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        plural(2, copy.dispute.due, { date: formatDayMonth('2026-12-23T09:00:00.000Z'), days: 2 })
+      )
+    ).toHaveClass('rv-due--urgent');
+  });
+
+  it('should not answer a dispute in the order conversation when the dispute thread is missing', async () => {
+    const openThread = vi.fn();
+    const apiClient = createMockApiClient({
+      buyerMessages: {
+        orderContact: vi.fn().mockResolvedValue({
+          internalOrderId: 'ol_order_1',
+          capabilities: { reply: 'message' },
+          threads: [thread('t-conv', 'conv-1', 'conversation')],
+          customerNotes: null,
+          messageTypes: null,
+          returnComments: null,
+          failedParts: [],
+        }),
+        openThread,
+      },
+    });
+    renderWithProviders(
+      <ReturnMessagesCard
+        variant="dispute"
+        internalOrderId="ol_order_1"
+        externalReturnId="issue:c-1"
+        channel="Allegro"
+        canWrite
+      />,
+      { apiClient }
+    );
+
+    expect(
+      await screen.findByText(interpolate(copy.dispute.missing, { channel: 'Allegro' }))
+    ).toBeInTheDocument();
+    expect(openThread).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: copy.dispute.send })).not.toBeInTheDocument();
   });
 });

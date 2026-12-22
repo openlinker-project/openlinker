@@ -383,13 +383,12 @@ export function ReceiveInspect({
         ) : (
           <>
             {isSplit && (
-              <div className="rv-pieces" role="tablist" aria-label={copy.inspect.pieces}>
+              <div className="rv-pieces" role="group" aria-label={copy.inspect.pieces}>
                 {Array.from({ length: count }, (_, i) => (
                   <button
                     key={i}
                     type="button"
-                    role="tab"
-                    aria-selected={piece === i}
+                    aria-pressed={piece === i}
                     className="rv-piece"
                     data-done={isVerdictComplete(v[`${unit.key}#${i}`]) || undefined}
                     onClick={() => setPiece(i)}

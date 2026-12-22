@@ -144,7 +144,11 @@ function HoldCard({
       );
     } else if (pick === 'back') {
       write.run(() =>
-        api.setAside(detail.id, surplus.lineId, { quantity: surplus.held, reason: 'send_back' })
+        api.setAside(detail.id, surplus.lineId, {
+          quantity: surplus.held,
+          reason: 'send_back',
+          relabel: true,
+        })
       );
     }
   };
@@ -309,7 +313,11 @@ function BackCard({ detail, surplus, shipTo, canWrite }: Props): ReactElement {
             disabled={write.pending}
             onClick={() =>
               write.run(() =>
-                api.setAside(detail.id, surplus.lineId, { quantity: surplus.held, reason: 'hold' })
+                api.setAside(detail.id, surplus.lineId, {
+                  quantity: surplus.held,
+                  reason: 'hold',
+                  relabel: true,
+                })
               )
             }
           >

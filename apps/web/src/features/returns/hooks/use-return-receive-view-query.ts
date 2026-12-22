@@ -8,13 +8,12 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import type { ReturnReceiveView } from '../api/return-receive.api';
-
-export const returnReceiveViewKey = (returnId: string) => ['returns', 'receive-view', returnId] as const;
+import { returnsQueryKeys } from '../api/returns.query-keys';
 
 export function useReturnReceiveViewQuery(returnId: string): UseQueryResult<ReturnReceiveView> {
   const api = useApiClient().returnReceive;
   return useQuery({
-    queryKey: returnReceiveViewKey(returnId),
+    queryKey: returnsQueryKeys.receiveView(returnId),
     queryFn: () => api.view(returnId),
     enabled: returnId !== '',
   });

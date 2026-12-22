@@ -10,7 +10,7 @@
  *
  * @module apps/web/src/features/orders/lib
  */
-import { useConnectionQuery } from '../../connections';
+import { useConnectionQuery, type Connection } from '../../connections';
 
 export const RefundSendTargetValues = ['shopify', 'amazon', 'allegro', 'woocommerce'] as const;
 export type RefundSendTarget = (typeof RefundSendTargetValues)[number];
@@ -33,10 +33,16 @@ export function useRefundSendTarget(
   sourceConnectionId: string | null | undefined
 ): RefundSendTarget | null {
   const query = useConnectionQuery(sourceConnectionId ?? '');
-  const platformType = query.data?.platformType;
-  const target = RefundSendTargetValues.find((value) => value === platformType);
+  return refundSendTargetOf(query.data);
+}
+
+/** The same answer for a connection the caller already holds (a list page reading many rows). */
+export function refundSendTargetOf(
+  connection: Pick<Connection, 'platformType' | 'publicConfig'> | undefined
+): RefundSendTarget | null {
+  const target = RefundSendTargetValues.find((value) => value === connection?.platformType);
   if (target === undefined) {
     return null;
   }
-  return query.data?.publicConfig?.[OPT_IN_KEY[target]] === true ? target : null;
+  return connection?.publicConfig?.[OPT_IN_KEY[target]] === true ? target : null;
 }

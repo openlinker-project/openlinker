@@ -7,7 +7,7 @@
  * @module apps/web/src/features/returns/components/receive
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { interpolate, useMessages } from '../../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../../shared/i18n';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
 import { parcelTitle } from '../../lib/receive-parcel';
 import { Chevron, Thumb } from './receive-shared';
@@ -24,6 +24,7 @@ export function ReceiveSwitcher({
   onUnknown: () => void;
 }): ReactElement {
   const copy = useMessages('return-receive');
+  const plural = usePlural();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const box = useRef<HTMLDivElement>(null);
@@ -48,7 +49,7 @@ export function ReceiveSwitcher({
   const idx = current ? queue.findIndex((p) => p.returnId === current.returnId) : -1;
   const needle = q.toLocaleLowerCase();
   const list = queue.filter((p) =>
-    `${p.displayNumber} ${parcelTitle(p, copy.switcher)} ${p.buyerName ?? ''}`
+    `${p.displayNumber} ${parcelTitle(p, copy.switcher, plural)} ${p.buyerName ?? ''}`
       .toLocaleLowerCase()
       .includes(needle)
   );
@@ -83,7 +84,7 @@ export function ReceiveSwitcher({
         {current ? (
           <>
             <span className="rv-mono">#{current.displayNumber}</span>
-            <b>{parcelTitle(current, copy.switcher)}</b>
+            <b>{parcelTitle(current, copy.switcher, plural)}</b>
             <span className="rv-sw__pos">
               {interpolate(copy.switcher.position, { n: idx + 1, total: queue.length })}
             </span>
@@ -92,7 +93,7 @@ export function ReceiveSwitcher({
           <>
             <b>{copy.switcher.pick}</b>
             <span className="rv-sw__pos">
-              {interpolate(copy.switcher.waiting, { count: queue.length })}
+              {plural(queue.length, copy.switcher.waiting, { count: queue.length })}
             </span>
           </>
         )}
@@ -130,7 +131,7 @@ export function ReceiveSwitcher({
                 >
                   <Thumb src={p.lines[0]?.imageUrl} size={36} />
                   <span className="rv-pop__text">
-                    <b>{parcelTitle(p, copy.switcher)}</b>
+                    <b>{parcelTitle(p, copy.switcher, plural)}</b>
                     <small>
                       <span className="rv-mono">#{p.displayNumber}</span>
                       {p.buyerName ? <span>{p.buyerName}</span> : null}

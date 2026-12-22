@@ -115,7 +115,6 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const receiveCopy = useMessages('return-receive').page;
   const { showToast } = useToast();
   const copy = useMessages('app');
   const benchCopy = useMessages('bench');
@@ -200,11 +199,11 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
         {hasBench ? (
           pathname === BENCH_RETURNS_PATH ? (
             <DropdownMenuItem onSelect={() => void navigate(BENCH_PATH)}>
-              {receiveCopy.backToBench}
+              {copy.userMenu.backToBench}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem onSelect={() => void navigate(BENCH_RETURNS_PATH)}>
-              {receiveCopy.title}
+              {copy.pages.returnsReceive}
             </DropdownMenuItem>
           )
         ) : null}

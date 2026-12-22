@@ -7,7 +7,9 @@
  * be taken back. Opening another parcel writes the pending one at once.
  *
  * The open parcel lives in the URL (`?return=`), so a reload or a shared link
- * reopens it.
+ * reopens it. A closed parcel leaves the URL, so its pending writes cannot be
+ * resumed after a reload: while they wait, the screen asks before the page
+ * unloads and writes them at once when the tab is hidden or the page goes.
  *
  * @module apps/web/src/features/returns/components/receive
  */
@@ -32,6 +34,8 @@ import {
   type ReceiveWrite,
 } from '../../lib/receive-plan';
 import { groupReceivedUnits } from '../../lib/receive-plan';
+import { readRecordRefusalReason } from '../../lib/record-error';
+import { returnsQueryKeys } from '../../api/returns.query-keys';
 import { ReceiveInspect } from './receive-inspect';
 import { ReceiveScan, type ClosedParcel } from './receive-scan';
 import { ReceiveSummary } from './receive-summary';
@@ -40,11 +44,6 @@ import { ReceiveUnknown } from './receive-unknown';
 
 /** How long the closed line offers an undo before the writes go out. */
 export const RECEIVE_UNDO_MS = 8000;
-
-const keys = {
-  queue: ['returns', 'receive-queue'] as const,
-  view: (id: string) => ['returns', 'receive-view', id] as const,
-};
 
 interface PendingClose {
   view: ReturnReceiveView;
@@ -67,9 +66,9 @@ export function ReturnReceiveScreen(): ReactElement {
   const reasons = useMessages('returns').restockBlocked.reasons as Record<string, string>;
   const returnId = params.get('return');
 
-  const queue = useQuery({ queryKey: keys.queue, queryFn: () => api.queue() });
+  const queue = useQuery({ queryKey: returnsQueryKeys.receiveQueue(), queryFn: () => api.queue() });
   const view = useQuery({
-    queryKey: keys.view(returnId ?? ''),
+    queryKey: returnsQueryKeys.receiveView(returnId ?? ''),
     queryFn: () => api.view(returnId ?? ''),
     enabled: returnId !== null,
   });
@@ -85,17 +84,25 @@ export function ReturnReceiveScreen(): ReactElement {
   const [scanError, setScanError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
   const pending = useRef<PendingClose | null>(null);
+  // The refusal toasts offer to resume the close, which re-enters `commit`.
+  const commitRef = useRef<((p: PendingClose, resume?: WriteResume) => Promise<void>) | null>(null);
 
   const commit = useCallback(
-    async (p: PendingClose): Promise<void> => {
+    async (p: PendingClose, resume?: WriteResume): Promise<void> => {
       clearTimeout(p.timer);
       if (pending.current === p) pending.current = null;
+      const progress = { next: resume?.from ?? 0 };
       try {
         const refusals = await runWrites(
           api,
           p.view.returnId,
           planReceiveWrites(p.decisions),
-          p.notes
+          p.notes,
+          {
+            from: progress.next,
+            acknowledgeOverReturn: resume?.acknowledgeOverReturn === true,
+            progress,
+          }
         );
         if (refusals.length > 0) {
           // A refused restock is not an error of the close: the units are recorded,
@@ -126,15 +133,48 @@ export function ReturnReceiveScreen(): ReactElement {
           });
         }
       } catch (error) {
-        showToast({
-          tone: 'error',
-          description: interpolate(copy.closed.error, {
-            id: p.view.displayNumber,
-            message: describeApiError(error, 'returns'),
-          }),
-        });
+        // The writes before the refused one went out; a resume starts at the refused one.
+        const resumeFrom = (acknowledgeOverReturn: boolean) => (): void =>
+          void commitRef.current?.(p, { from: progress.next, acknowledgeOverReturn });
+        const id = p.view.displayNumber;
+        const reason = readRecordRefusalReason(error);
+        if (reason === 'over-returned') {
+          showToast({
+            tone: 'warning',
+            description: interpolate(copy.closed.overReturned, { id }),
+            action: { label: copy.closed.overReturnedConfirm, onClick: resumeFrom(true) },
+            testId: 'receive-over-returned',
+            // The rest of this close waits on this answer, so the toast stays until the operator acts on it.
+            durationMs: Number.POSITIVE_INFINITY,
+          });
+        } else if (reason === 'contended') {
+          showToast({
+            tone: 'warning',
+            description: interpolate(copy.closed.contended, { id }),
+            action: {
+              label: copy.closed.retry,
+              onClick: resumeFrom(resume?.acknowledgeOverReturn === true),
+            },
+            testId: 'receive-contended',
+            // The rest of this close waits on this answer, so the toast stays until the operator acts on it.
+            durationMs: Number.POSITIVE_INFINITY,
+          });
+        } else if (reason === 'unknown-order-line') {
+          showToast({
+            tone: 'error',
+            description: interpolate(copy.closed.unknownOrderLine, { id }),
+          });
+        } else {
+          showToast({
+            tone: 'error',
+            description: interpolate(copy.closed.error, {
+              id,
+              message: describeApiError(error, 'returns'),
+            }),
+          });
+        }
       } finally {
-        void queryClient.invalidateQueries({ queryKey: ['returns'] });
+        void queryClient.invalidateQueries({ queryKey: returnsQueryKeys.all });
       }
     },
     [
@@ -142,8 +182,13 @@ export function ReturnReceiveScreen(): ReactElement {
       canOpenReturn,
       copy.closed.blocked,
       copy.closed.blockedPacker,
+      copy.closed.contended,
       copy.closed.error,
       copy.closed.openReturn,
+      copy.closed.overReturned,
+      copy.closed.overReturnedConfirm,
+      copy.closed.retry,
+      copy.closed.unknownOrderLine,
       navigate,
       queryClient,
       reasons,
@@ -151,12 +196,33 @@ export function ReturnReceiveScreen(): ReactElement {
     ]
   );
 
+  commitRef.current = commit;
+
   const flush = useCallback((): void => {
     if (pending.current) void commit(pending.current);
   }, [commit]);
 
   // Leaving the screen writes a pending close rather than dropping it.
   useEffect(() => () => flush(), [flush]);
+
+  // A reload, a tab close or a killed background tab never runs the unmount
+  // above, so the browser's own leave signals write the pending close too.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent): void => {
+      if (pending.current) event.preventDefault();
+    };
+    const onHidden = (): void => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, [flush]);
 
   const open = (id: string | null): void => {
     flush();
@@ -193,11 +259,41 @@ export function ReturnReceiveScreen(): ReactElement {
   });
 
   const addLine = useMutation({
-    mutationFn: (input: { name: string }) =>
-      api.addLine(returnId ?? '', { quantity: 1, name: input.name }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.view(returnId ?? '') }),
-    onError: (error) =>
-      showToast({ tone: 'error', description: describeApiError(error, 'returns') }),
+    mutationFn: (input: { name: string; acknowledgeOverReturn?: boolean }) =>
+      api.addLine(returnId ?? '', {
+        quantity: 1,
+        name: input.name,
+        ...(input.acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
+      }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: returnsQueryKeys.receiveView(returnId ?? ''),
+      }),
+    onError: (error, input) => {
+      const reason = readRecordRefusalReason(error);
+      if (reason === 'over-returned') {
+        showToast({
+          tone: 'warning',
+          description: copy.box.addOverReturned,
+          action: {
+            label: copy.closed.overReturnedConfirm,
+            onClick: () => addLine.mutate({ ...input, acknowledgeOverReturn: true }),
+          },
+          testId: 'receive-add-over-returned',
+        });
+      } else if (reason === 'contended') {
+        showToast({
+          tone: 'warning',
+          description: copy.box.addContended,
+          action: { label: copy.closed.retry, onClick: () => addLine.mutate(input) },
+          testId: 'receive-add-contended',
+        });
+      } else if (reason === 'unknown-order-line') {
+        showToast({ tone: 'error', description: copy.box.addUnknownOrderLine });
+      } else {
+        showToast({ tone: 'error', description: describeApiError(error, 'returns') });
+      }
+    },
   });
 
   const close = (): void => {
@@ -260,7 +356,7 @@ export function ReturnReceiveScreen(): ReactElement {
         <ReceiveUnknown
           onRecorded={(id) => {
             setUnknown(false);
-            void queryClient.invalidateQueries({ queryKey: ['returns'] });
+            void queryClient.invalidateQueries({ queryKey: returnsQueryKeys.all });
             open(id);
           }}
           onBack={() => setUnknown(false)}
@@ -310,18 +406,33 @@ export function ReturnReceiveScreen(): ReactElement {
 }
 
 /** One write at a time, in plan order: the server checks each against the last. */
+/** Where a refused close picks up again, and whether the operator confirmed an over-return. */
+interface WriteResume {
+  from: number;
+  acknowledgeOverReturn: boolean;
+}
+
 async function runWrites(
   api: ReturnReceiveApi,
   returnId: string,
   writes: ReceiveWrite[],
-  notes: Record<string, string>
+  notes: Record<string, string>,
+  options: WriteResume & { progress: { next: number } }
 ): Promise<ReturnRestockRefusal[]> {
-  const noted = new Set<string>();
+  // A line's note rides on its first receive; one already written is not sent twice on a resume.
+  const noted = new Set(
+    writes.slice(0, options.from).flatMap((w) => (w.kind === 'receive' ? [w.lineId] : []))
+  );
   const refusals: ReturnRestockRefusal[] = [];
-  for (const w of writes) {
+  for (let index = options.from; index < writes.length; index += 1) {
+    const w = writes[index];
+    options.progress.next = index;
     switch (w.kind) {
       case 'advise-extra':
-        await api.adviseExtra(returnId, w.lineId, { quantity: w.quantity });
+        await api.adviseExtra(returnId, w.lineId, {
+          quantity: w.quantity,
+          ...(options.acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
+        });
         break;
       case 'receive': {
         const note = noted.has(w.lineId) ? undefined : notes[w.lineId]?.trim() || undefined;

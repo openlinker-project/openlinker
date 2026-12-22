@@ -67,7 +67,10 @@
         "label": "Repair"
       }
     },
-    "due": "by {date}, {days} days left",
+    "due": {
+      "one": "by {date}, {days} day left",
+      "other": "by {date}, {days} days left"
+    },
     "dueToday": "by {date}, deadline passed",
     "itemReturn": {
       "custom": {
@@ -475,8 +478,12 @@
     "buyer": "Buyer",
     "dispute": {
       "after": "After {date} {channel} decides.",
-      "due": "by {date}, in {days} days",
+      "due": {
+        "one": "by {date}, in {days} day",
+        "other": "by {date}, in {days} days"
+      },
       "dueToday": "by {date}, today",
+      "missing": "The dispute thread has not reached OpenLinker yet. Answer the buyer in {channel}.",
       "send": "Send reply",
       "title": "Reply in the discussion"
     },
@@ -614,6 +621,18 @@
       "refunded": "Refunded {amount}, {date}.",
       "title": "Return closed"
     },
+    "exchangeDoubt": {
+      "body": "The shop gave no clear answer. Check in its panel whether the exchange order was created.",
+      "notCreated": "It was not created",
+      "orderLabel": "Order number in the shop",
+      "record": "Save order",
+      "recorded": "Exchange order {number} saved.",
+      "releaseBody": "Check in the shop's panel first. If you then try the exchange again, OpenLinker creates a new order.",
+      "releaseConfirm": "Yes, it was not created",
+      "releaseTitle": "The exchange order was not created?",
+      "released": "Exchange released. You can settle the return again.",
+      "title": "Unknown whether the exchange order was created"
+    },
     "lineState": {
       "inTransit": "The parcel has not arrived yet",
       "mixed": "{restocked} in stock, {scrapped} written off",
@@ -648,6 +667,7 @@
       "channelHint": "Clicking sends a {amount} refund to {channel}, and {channel} pays the buyer back.",
       "channelHintCorrection": "Clicking sends a {amount} refund to {channel}, and {channel} pays the buyer back. OpenLinker then issues the invoice correction.",
       "commission": "{channel} commission refund claim",
+      "commissionFailed": "Money refunded, but the commission claim could not be filed: {message}",
       "company": "Invoice to a company: {name}, tax ID {nip}. A company has no right to return without a reason.",
       "correctionFailed": "Money refunded, but the correction could not be issued: {message}",
       "correctionIssued": "Invoice correction issued.",
@@ -666,6 +686,7 @@
       "exchangeTopUpDone": "Exchange created: order {number}, awaiting a {amount} top-up.",
       "exchangeTopUpSubmit": "Create exchange with a {amount} top-up",
       "exchangeTopUpTitle": "Exchange with a customer top-up",
+      "exchangeValueUnknown": "The value of the returned goods is unknown: not every return line is linked to the order. No exchange was created.",
       "modeLabel": "How to settle",
       "money": "Refund",
       "noPrice": "No price",
@@ -792,6 +813,7 @@
     "complaintDue": "Answer due in 14 days.",
     "confirm": "Create return",
     "confirmComplaint": "Create complaint",
+    "contended": "Someone else is recording a return for this order. Nothing was saved. Try again in a moment.",
     "failed": "Could not save: {message}",
     "findOrder": "Find the order this return is for.",
     "followUpFailed": "The return is saved, but the next step failed: {message}. Finish it on the return page.",
@@ -929,7 +951,18 @@
     "allChannels": "All channels",
     "bulk": {
       "clear": "Clear",
+      "confirm": {
+        "channelSends": "{channel} sends the money to the buyer.",
+        "lead": "The buyers of the returns below get their money back.",
+        "noCorrections": "No invoice corrections or commission claims are made here. Do those on each return page.",
+        "recordOnly": "{channel} does not take refunds from OpenLinker. Send the money yourself; OpenLinker only records it.",
+        "sending": "Refunding...",
+        "submit": "Refund",
+        "title": "Refund these returns?",
+        "total": "Total: {amounts}"
+      },
       "csv": "Export CSV",
+      "failed": "#{number} not refunded: {message}",
       "label": "Selected returns",
       "refund": "Refund ({n})",
       "result": "Refunded: {done} of {total}.",
@@ -1099,6 +1132,7 @@
     "units": "{count} pcs"
   },
   "swap": {
+    "failed": "Could not load the products: {message}",
     "label": "Exchange for",
     "less": "Fewer",
     "more": "More",

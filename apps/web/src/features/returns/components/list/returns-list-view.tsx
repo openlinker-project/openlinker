@@ -22,6 +22,7 @@ import {
   BulkActionBar,
   Button,
   CheckboxCell,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   ErrorState,
@@ -37,10 +38,15 @@ import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { DataTableSkeleton } from '../../../../shared/ui/data-table-skeleton';
-import { ListFilters, ListSearch, RadioFilterSection } from '../../../../shared/ui/list-filters-panel';
+import {
+  ListFilters,
+  ListSearch,
+  RadioFilterSection,
+} from '../../../../shared/ui/list-filters-panel';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import { useDebouncedValue } from '../../../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../../connections';
+import { refundSendTargetOf } from '../../../orders';
 import {
   ColumnsPanel,
   EditedBar,
@@ -51,6 +57,7 @@ import {
   type ViewSort,
 } from '../../../saved-views';
 import { useReturnsQuery } from '../../hooks/use-returns-query';
+import { returnsQueryKeys } from '../../api/returns.query-keys';
 import type { ReturnListItem, ReturnListTab } from '../../api/returns.types';
 import { daysLeft, deriveListDue, deriveListNext, type ListNext } from '../../lib/return-list-row';
 import { buildCsv, downloadCsv } from '../../lib/returns-csv';
@@ -105,6 +112,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [creating, setCreating] = useState(false);
   const [refunding, setRefunding] = useState(false);
+  const [confirmingRefund, setConfirmingRefund] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
   const setParam = (key: string, value: string | null): void => {
@@ -116,7 +124,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         if (key !== 'offset') next.delete('offset');
         return next;
       },
-      { replace: true },
+      { replace: true }
     );
     setPicked({});
   };
@@ -125,13 +133,16 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
     { tab, ...(search ? { search } : {}), ...(channel ? { sourceConnectionId: channel } : {}) },
     { limit: PAGE_SIZE, offset },
     true,
-    true,
+    true
   );
   const connections = useConnectionsQuery();
-  const channels = (connections.data ?? []).filter((c) => c.enabledCapabilities.includes('OrderSource'));
+  const channels = (connections.data ?? []).filter((c) =>
+    c.enabledCapabilities.includes('OrderSource')
+  );
 
   const registry = useMemo(() => {
-    const channelName = (id: string): string => connections.data?.find((c) => c.id === id)?.name ?? '';
+    const channelName = (id: string): string =>
+      connections.data?.find((c) => c.id === id)?.name ?? '';
     return createReturnsListRegistry({
       labels: {
         return: copy.col.return,
@@ -150,7 +161,9 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         next: (r) => <NextStep r={r} />,
         amount: (r) =>
           r.summary?.amount !== null && r.summary?.amount !== undefined ? (
-            <span className="rv-strong">{formatAmount(r.summary.amount, r.summary.currency ?? 'PLN')}</span>
+            <span className="rv-strong">
+              {formatAmount(r.summary.amount, r.summary.currency ?? 'PLN')}
+            </span>
           ) : null,
         due: (r) => <Due r={r} />,
         channel: (r) => channelName(r.sourceConnectionId),
@@ -162,7 +175,8 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const counts = list.data?.tabCounts ?? undefined;
   const view = useListView<ReturnListItem>({ registry, pageTitle: copy.title, counts });
 
-  const channelName = (id: string): string => connections.data?.find((c) => c.id === id)?.name ?? '';
+  const channelName = (id: string): string =>
+    connections.data?.find((c) => c.id === id)?.name ?? '';
   const nextText = (next: ListNext): string =>
     next.kind === 'finish-receiving'
       ? interpolate(copy.next['finish-receiving'], { n: next.count ?? 0 })
@@ -175,6 +189,13 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
 
   const rows = useMemo(() => sortRows(list.data?.items ?? [], view.sort), [list.data, view.sort]);
   const chosen = rows.filter((r) => picked[r.id]);
+  // Only rows whose next step is the refund and whose amount is known; the button counts these, not every ticked row.
+  const owed = chosen.filter(
+    (r) =>
+      deriveListNext(r).kind === 'refund' &&
+      r.summary?.amount !== null &&
+      r.summary?.amount !== undefined
+  );
   const selectState = chosen.length === 0 ? 'none' : chosen.length === rows.length ? 'all' : 'some';
 
   const selectCell = (r: ReturnListItem): ReactElement => (
@@ -191,7 +212,9 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
       <CheckboxCell
         state={selectState}
         ariaLabel={copy.selectAll}
-        onToggle={() => setPicked(selectState === 'all' ? {} : Object.fromEntries(rows.map((r) => [r.id, true])))}
+        onToggle={() =>
+          setPicked(selectState === 'all' ? {} : Object.fromEntries(rows.map((r) => [r.id, true])))
+        }
       />
     ),
     cell: selectCell,
@@ -206,7 +229,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         for (const key of ['search', 'sourceConnectionId', 'offset']) next.delete(key);
         return next;
       },
-      { replace: true },
+      { replace: true }
     );
   };
   const filtered = search !== '' || channel !== null;
@@ -224,11 +247,9 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   }
 
   async function refundSelected(): Promise<void> {
-    const owed = chosen.filter(
-      (r) => deriveListNext(r).kind === 'refund' && r.summary?.amount !== null && r.summary?.amount !== undefined,
-    );
     setRefunding(true);
     let done = 0;
+    const failures: { row: ReturnListItem; error: unknown }[] = [];
     for (const row of owed) {
       try {
         await api.returns.confirmRefund(row.id, {
@@ -237,21 +258,51 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           reason: 'withdrawal',
         });
         done += 1;
-      } catch {
-        // Counted below as not refunded; the row keeps its "refund" step.
+      } catch (error) {
+        failures.push({ row, error });
       }
     }
     setRefunding(false);
+    setConfirmingRefund(false);
     setPicked({});
-    void queryClient.invalidateQueries({ queryKey: ['returns'] });
+    void queryClient.invalidateQueries({ queryKey: returnsQueryKeys.all });
+    const first = failures[0];
     showToast({
-      tone: done === chosen.length ? 'success' : 'warning',
-      description: interpolate(copy.bulk.result, { done, total: chosen.length }),
+      tone: first === undefined ? 'success' : 'warning',
+      description:
+        interpolate(copy.bulk.result, { done, total: owed.length }) +
+        (first === undefined
+          ? ''
+          : ' ' +
+            interpolate(copy.bulk.failed, {
+              number: (first.row.summary?.number ?? first.row.id).replace(/^#/, ''),
+              message: describeApiError(first.error, 'returns'),
+            })),
     });
   }
 
+  /** Per-currency totals, so a mixed batch never adds zloty to euro. */
+  const owedTotals = (): string => {
+    const sums = new Map<string, number>();
+    for (const r of owed) {
+      const currency = r.summary?.currency ?? 'PLN';
+      sums.set(currency, (sums.get(currency) ?? 0) + (r.summary?.amount ?? 0));
+    }
+    return [...sums].map(([currency, sum]) => formatAmount(sum, currency)).join(', ');
+  };
+  const owedChannels = [...new Set(owed.map((r) => r.sourceConnectionId))];
+
   function exportSelected(): void {
-    const header = [copy.csv.number, copy.csv.product, copy.csv.buyer, copy.csv.channel, copy.csv.next, copy.csv.amount, copy.csv.currency, copy.csv.due];
+    const header = [
+      copy.csv.number,
+      copy.csv.product,
+      copy.csv.buyer,
+      copy.csv.channel,
+      copy.csv.next,
+      copy.csv.amount,
+      copy.csv.currency,
+      copy.csv.due,
+    ];
     const body = chosen.map((r) => {
       const due = deriveListDue(r);
       return [
@@ -274,12 +325,20 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
       title={copy.title}
       actions={
         <span className="rv-page-actions">
-          <Button tone="ghost" className="button--sm" onClick={() => setRulesOpen(true)}>{copy.rules}</Button>
-          <Link className="button button--ghost button--sm" to="/returns/report">{copy.report}</Link>
+          <Button tone="ghost" className="button--sm" onClick={() => setRulesOpen(true)}>
+            {copy.rules}
+          </Button>
+          <Link className="button button--ghost button--sm" to="/returns/report">
+            {copy.report}
+          </Link>
           {canWrite ? (
-            <Button tone="secondary" className="button--sm" onClick={() => setCreating(true)}>{copy.newReturn}</Button>
+            <Button tone="secondary" className="button--sm" onClick={() => setCreating(true)}>
+              {copy.newReturn}
+            </Button>
           ) : null}
-          <Button className="button--sm" onClick={() => void navigate('/returns/receive')}>{copy.receive}</Button>
+          <Button className="button--sm" onClick={() => void navigate('/returns/receive')}>
+            {copy.receive}
+          </Button>
         </span>
       }
     >
@@ -312,7 +371,12 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           columns={<ColumnsPanel {...view.columnsPanel} />}
           views={<ViewsBar {...view.viewsBar} />}
         />
-        <ActiveFilterChips chips={chips} onClearAll={clearFilters} onEmptyFocus={() => undefined} clearAllLabel={copy.clearFilters} />
+        <ActiveFilterChips
+          chips={chips}
+          onClearAll={clearFilters}
+          onEmptyFocus={() => undefined}
+          clearAllLabel={copy.clearFilters}
+        />
       </div>
       {view.editedBar ? (
         <div className="sv-applied">
@@ -335,7 +399,9 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           liveRegion="off"
           title={filtered ? copy.noResultTitle : copy.emptyHeading}
           message={filtered ? copy.emptyFiltered : copy.emptyByTab[tab]}
-          action={filtered ? <Button onClick={clearFilters}>{copy.clearFilters}</Button> : undefined}
+          action={
+            filtered ? <Button onClick={clearFilters}>{copy.clearFilters}</Button> : undefined
+          }
         />
       ) : (
         <>
@@ -363,12 +429,18 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
                   selectedLabel={copy.bulk.selectedPlural}
                   actions={
                     <>
-                      <Button tone="ghost" onClick={() => setPicked({})}>{copy.bulk.clear}</Button>
-                      <Button tone="secondary" onClick={exportSelected}>{copy.bulk.csv}</Button>
+                      <Button tone="ghost" onClick={() => setPicked({})}>
+                        {copy.bulk.clear}
+                      </Button>
+                      <Button tone="secondary" onClick={exportSelected}>
+                        {copy.bulk.csv}
+                      </Button>
                       {canWrite ? (
-                        <Button disabled={refunding} onClick={() => void refundSelected()}>
-                          {interpolate(copy.bulk.refund, { n: chosen.length })}
-                        </Button>
+                        owed.length > 0 ? (
+                          <Button disabled={refunding} onClick={() => setConfirmingRefund(true)}>
+                            {interpolate(copy.bulk.refund, { n: owed.length })}
+                          </Button>
+                        ) : null
                       ) : null}
                     </>
                   }
@@ -387,14 +459,60 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           />
         </>
       )}
-      <ReturnsRulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} canWrite={canWrite} />
+      <ConfirmDialog
+        open={confirmingRefund}
+        onOpenChange={(open) => {
+          if (!refunding) setConfirmingRefund(open);
+        }}
+        title={copy.bulk.confirm.title}
+        description={copy.bulk.confirm.lead}
+        body={
+          <>
+            <ul>
+              {owed.map((r) => (
+                <li key={r.id}>
+                  <span className="rv-mono">#{(r.summary?.number ?? r.id).replace(/^#/, '')}</span>
+                  {r.summary?.buyer ? <span> · {r.summary.buyer}</span> : null}
+                  <b> · {formatAmount(r.summary?.amount ?? 0, r.summary?.currency ?? 'PLN')}</b>
+                </li>
+              ))}
+            </ul>
+            <p>
+              <b>{interpolate(copy.bulk.confirm.total, { amounts: owedTotals() })}</b>
+            </p>
+            {owedChannels.map((id) => {
+              const connection = connections.data?.find((c) => c.id === id);
+              const name = connection?.name ?? '';
+              return (
+                <p key={id} className="rv-hint">
+                  {interpolate(
+                    refundSendTargetOf(connection) !== null
+                      ? copy.bulk.confirm.channelSends
+                      : copy.bulk.confirm.recordOnly,
+                    { channel: name }
+                  )}
+                </p>
+              );
+            })}
+            <p className="rv-hint">{copy.bulk.confirm.noCorrections}</p>
+          </>
+        }
+        confirmLabel={refunding ? copy.bulk.confirm.sending : copy.bulk.confirm.submit}
+        isConfirming={refunding}
+        onConfirm={() => void refundSelected()}
+      />
+      <ReturnsRulesDialog
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        canWrite={canWrite}
+      />
       {canWrite ? (
         <RecordReturnDialog
           open={creating}
           onOpenChange={setCreating}
           onRecorded={(id) => {
             setCreating(false);
-            void queryClient.invalidateQueries({ queryKey: ['returns'] });
+            void queryClient.invalidateQueries({ queryKey: returnsQueryKeys.all });
             void navigate(`/returns/${encodeURIComponent(id)}`);
           }}
         />
@@ -445,11 +563,17 @@ function Due({ r }: { r: ReturnListItem }): ReactElement {
   if (!due) return <span className="rv-muted">{copy.due.none}</span>;
   const days = daysLeft(due.at);
   const text =
-    days === 0 ? copy.due.today : days <= RELATIVE_DAYS ? plural(days, copy.due.inDays, { n: days }) : formatDayMonth(due.at);
+    days === 0
+      ? copy.due.today
+      : days <= RELATIVE_DAYS
+        ? plural(days, copy.due.inDays, { n: days })
+        : formatDayMonth(due.at);
   return (
     <span className={`rv-when rv-when--${due.tone}`}>
       {text}
-      {due.after === 'deemed-accepted' ? <small className="rv-after">{copy.due.afterAccepted}</small> : null}
+      {due.after === 'deemed-accepted' ? (
+        <small className="rv-after">{copy.due.afterAccepted}</small>
+      ) : null}
     </span>
   );
 }

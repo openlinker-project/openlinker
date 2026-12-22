@@ -80,7 +80,12 @@ export interface ReturnRestockRefusal {
 }
 const photoSchema = z.object({ id: z.string() });
 const photoListSchema = z.array(
-  z.object({ id: z.string(), returnLineId: z.string(), contentType: z.string(), createdAt: z.string() })
+  z.object({
+    id: z.string(),
+    returnLineId: z.string(),
+    contentType: z.string(),
+    createdAt: z.string(),
+  })
 );
 export type ReturnPhoto = z.infer<typeof photoListSchema>[number];
 
@@ -105,12 +110,23 @@ export interface ReturnReceiveApi {
   setAside: (
     returnId: string,
     lineId: string,
-    input: { quantity: number; reason: ReturnSetAsideReason }
+    /** `quantity` is added to the units parked; with `relabel` it moves parked units to `reason`. */
+    input: { quantity: number; reason: ReturnSetAsideReason; relabel?: boolean }
   ) => Promise<void>;
-  adviseExtra: (returnId: string, lineId: string, input: { quantity: number }) => Promise<void>;
+  adviseExtra: (
+    returnId: string,
+    lineId: string,
+    input: { quantity: number; acknowledgeOverReturn?: boolean }
+  ) => Promise<void>;
   addLine: (
     returnId: string,
-    input: { quantity: number; sku?: string; name?: string }
+    input: {
+      quantity: number;
+      sku?: string;
+      name?: string;
+      orderLineId?: string;
+      acknowledgeOverReturn?: boolean;
+    }
   ) => Promise<string>;
   addPhoto: (returnId: string, lineId: string, file: Blob) => Promise<string>;
   /** The photos taken while the parcel was checked, without their bytes (#4624 E7). */

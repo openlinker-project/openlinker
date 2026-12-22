@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { createMockApiClient, renderWithProviders } from '../../../../test/test-utils';
 import { getMessages } from '../../../../shared/i18n';
 import type { ReturnReceiveView } from '../../api/return-receive.api';
-import { makeReturnDetail, makeReturnLine, FIXTURE_LINE_ID } from '../../testing/return-detail.fixtures';
+import {
+  makeReturnDetail,
+  makeReturnLine,
+  FIXTURE_LINE_ID,
+} from '../../testing/return-detail.fixtures';
 import { ReturnDetailView } from './return-detail-view';
 
 const copy = getMessages('returns').page2;
@@ -47,13 +51,24 @@ function view(unitPriceGross: number | null): ReturnReceiveView {
   };
 }
 
-function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}, apiClient = createMockApiClient()): void {
+function render(
+  props: Partial<Parameters<typeof ReturnDetailView>[0]> = {},
+  apiClient = createMockApiClient()
+): void {
   renderWithProviders(
     <ReturnDetailView
       detail={makeReturnDetail({ orderCurrency: 'PLN' })}
       view={view(10)}
       proposal={null}
-      order={{ number: '4471', total: 60, refunded: 0, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null }}
+      order={{
+        number: '4471',
+        total: 60,
+        refunded: 0,
+        currency: 'PLN',
+        itemCount: 5,
+        shipping: 9.99,
+        company: null,
+      }}
       correction={null}
       refundsThroughChannel
       canWrite
@@ -63,7 +78,7 @@ function render(props: Partial<Parameters<typeof ReturnDetailView>[0]> = {}, api
       onOtherResolution={vi.fn()}
       {...props}
     />,
-    { apiClient },
+    { apiClient }
   );
 }
 
@@ -72,7 +87,13 @@ afterEach(cleanup);
 describe('ReturnDetailView (#4624)', () => {
   it('should open the refusal naming the return, its channel and the amount to refund', async () => {
     const onDecline = vi.fn();
-    render({ onDecline, detail: makeReturnDetail({ orderCurrency: 'PLN', declineAvailability: { supported: true, reason: null } }) });
+    render({
+      onDecline,
+      detail: makeReturnDetail({
+        orderCurrency: 'PLN',
+        declineAvailability: { supported: true, reason: null },
+      }),
+    });
     await userEvent.click(screen.getByRole('button', { name: copy.settle.refuse }));
     expect(onDecline).toHaveBeenCalledWith(expect.stringMatching(/A-4471-Z1, Allegro, .*59[.,]99/));
   });
@@ -95,8 +116,15 @@ describe('ReturnDetailView (#4624)', () => {
   it('should list the steps in order with the refund as the current one', () => {
     render();
     const steps = screen.getByRole('list', { name: copy.steps.title });
-    const labels = within(steps).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent);
-    expect(labels).toEqual([copy.steps.opened, copy.steps.parcel, copy.steps.money, copy.steps.correction]);
+    const labels = within(steps)
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('b')?.textContent);
+    expect(labels).toEqual([
+      copy.steps.opened,
+      copy.steps.parcel,
+      copy.steps.money,
+      copy.steps.correction,
+    ]);
     expect(within(steps).getAllByRole('listitem')[2]).toHaveAttribute('aria-current', 'step');
   });
 
@@ -107,7 +135,17 @@ describe('ReturnDetailView (#4624)', () => {
   });
 
   it('should show what is left on the order and hold the refund when it would go past the order total', () => {
-    render({ order: { number: '4471', total: 60, refunded: 51, currency: 'PLN', itemCount: 5, shipping: 9.99, company: null } });
+    render({
+      order: {
+        number: '4471',
+        total: 60,
+        refunded: 51,
+        currency: 'PLN',
+        itemCount: 5,
+        shipping: 9.99,
+        company: null,
+      },
+    });
     expect(screen.getByText(/9[.,]00 is left/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Allegro/ })).toBeDisabled();
   });
@@ -116,10 +154,16 @@ describe('ReturnDetailView (#4624)', () => {
     render({
       detail: makeReturnDetail({
         declinedAt: '2026-12-22T10:35:14.000Z',
-        decline: { reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' },
+        decline: {
+          reasonCode: 'REFUND_REJECTED',
+          reason: 'damaged',
+          comment: 'Kubek wrócił pęknięty.',
+        },
       }),
     });
-    expect(screen.getByText(new RegExp(getMessages('returns').detail.decline.reasons.damaged))).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(getMessages('returns').detail.decline.reasons.damaged))
+    ).toBeInTheDocument();
     expect(screen.getByText('Kubek wrócił pęknięty.')).toBeInTheDocument();
   });
 
@@ -139,12 +183,99 @@ describe('ReturnDetailView (#4624)', () => {
   });
 
   it('should flag a company buyer, who has no right to return without a reason', () => {
-    render({ order: { number: '1', total: 1, refunded: null, currency: 'PLN', itemCount: 1, shipping: 0, company: { name: 'Meblex', taxId: '525' } } });
+    render({
+      order: {
+        number: '1',
+        total: 1,
+        refunded: null,
+        currency: 'PLN',
+        itemCount: 1,
+        shipping: 0,
+        company: { name: 'Meblex', taxId: '525' },
+      },
+    });
     expect(screen.getByText(/Meblex/)).toBeInTheDocument();
   });
 
+  it('should record the order the operator found when an exchange is in doubt', async () => {
+    const resolveExchange = vi.fn().mockResolvedValue({ externalOrderId: 'PS-88' });
+    const exchange = {
+      connectionId: 'ps',
+      externalOrderId: null,
+      requestedAt: '2026-12-20T10:00:00.000Z',
+      createdAt: null,
+    };
+    render(
+      { detail: makeReturnDetail({ orderCurrency: 'PLN', exchange }) },
+      createMockApiClient({ returns: { resolveExchange } })
+    );
+    const notice = screen.getByRole('region', { name: copy.exchangeDoubt.title });
+    await userEvent.type(
+      within(notice).getByRole('textbox', { name: copy.exchangeDoubt.orderLabel }),
+      'PS-88'
+    );
+    await userEvent.click(within(notice).getByRole('button', { name: copy.exchangeDoubt.record }));
+    expect(resolveExchange).toHaveBeenCalledWith('ol_return_1', { externalOrderId: 'PS-88' });
+  });
+
+  it('should give the exchange back only after the operator confirms no order was made', async () => {
+    const resolveExchange = vi.fn().mockResolvedValue({ externalOrderId: null });
+    const exchange = {
+      connectionId: 'ps',
+      externalOrderId: null,
+      requestedAt: '2026-12-20T10:00:00.000Z',
+      createdAt: null,
+    };
+    render(
+      { detail: makeReturnDetail({ orderCurrency: 'PLN', exchange }) },
+      createMockApiClient({ returns: { resolveExchange } })
+    );
+    await userEvent.click(screen.getByRole('button', { name: copy.exchangeDoubt.notCreated }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(copy.exchangeDoubt.releaseBody)).toBeInTheDocument();
+    expect(resolveExchange).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: copy.exchangeDoubt.releaseConfirm })
+    );
+    expect(resolveExchange).toHaveBeenCalledWith('ol_return_1', { notCreated: true });
+  });
+
+  it('should not give the exchange back when the operator cancels the confirm', async () => {
+    const resolveExchange = vi.fn();
+    const exchange = {
+      connectionId: 'ps',
+      externalOrderId: null,
+      requestedAt: '2026-12-20T10:00:00.000Z',
+      createdAt: null,
+    };
+    render(
+      { detail: makeReturnDetail({ orderCurrency: 'PLN', exchange }) },
+      createMockApiClient({ returns: { resolveExchange } })
+    );
+    await userEvent.click(screen.getByRole('button', { name: copy.exchangeDoubt.notCreated }));
+    await userEvent.keyboard('{Escape}');
+    expect(resolveExchange).not.toHaveBeenCalled();
+  });
+
+  it('should not show the in-doubt notice when the exchange order is recorded', () => {
+    const exchange = {
+      connectionId: 'ps',
+      externalOrderId: 'PS-77',
+      requestedAt: '2026-12-20T10:00:00.000Z',
+      createdAt: '2026-12-20T10:00:01.000Z',
+    };
+    render({ detail: makeReturnDetail({ orderCurrency: 'PLN', exchange }) });
+    expect(screen.queryByText(copy.exchangeDoubt.title)).toBeNull();
+  });
+
   it('should wait for the parcel before offering a refund', () => {
-    render({ detail: makeReturnDetail({ lines: [makeReturnLine({ quantityReceived: 0, receivedAt: null, custodyState: 'in_transit' })] }) });
+    render({
+      detail: makeReturnDetail({
+        lines: [
+          makeReturnLine({ quantityReceived: 0, receivedAt: null, custodyState: 'in_transit' }),
+        ],
+      }),
+    });
     expect(screen.getByText(copy.awaiting.title)).toBeInTheDocument();
     expect(screen.queryByText(copy.settle.title)).toBeNull();
   });

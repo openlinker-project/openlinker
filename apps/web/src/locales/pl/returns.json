@@ -67,7 +67,12 @@
         "label": "Naprawa"
       }
     },
-    "due": "do {date}, za {days} dni",
+    "due": {
+      "few": "do {date}, za {days} dni",
+      "many": "do {date}, za {days} dni",
+      "one": "do {date}, za {days} dzień",
+      "other": "do {date}, za {days} dnia"
+    },
     "dueToday": "do {date}, termin minął",
     "itemReturn": {
       "custom": {
@@ -481,8 +486,14 @@
     "buyer": "Kupujący",
     "dispute": {
       "after": "Po {date} decyzję podejmuje {channel}.",
-      "due": "do {date}, za {days} dni",
+      "due": {
+        "few": "do {date}, za {days} dni",
+        "many": "do {date}, za {days} dni",
+        "one": "do {date}, za {days} dzień",
+        "other": "do {date}, za {days} dnia"
+      },
       "dueToday": "do {date}, dziś",
+      "missing": "Wątek dyskusji jeszcze nie dotarł do OpenLinkera. Odpowiedz kupującemu w {channel}.",
       "send": "Wyślij odpowiedź",
       "title": "Odpowiedz w dyskusji"
     },
@@ -620,6 +631,18 @@
       "refunded": "Zwrócono {amount}, {date}.",
       "title": "Zwrot zamknięty"
     },
+    "exchangeDoubt": {
+      "body": "Sklep nie odpowiedział jednoznacznie. Sprawdź w jego panelu, czy zamówienie wymiany powstało.",
+      "notCreated": "Nie powstało",
+      "orderLabel": "Numer zamówienia w sklepie",
+      "record": "Zapisz zamówienie",
+      "recorded": "Zapisano zamówienie wymiany {number}.",
+      "releaseBody": "Najpierw sprawdź w panelu sklepu. Jeśli potem ponowisz wymianę, OpenLinker utworzy nowe zamówienie.",
+      "releaseConfirm": "Tak, nie powstało",
+      "releaseTitle": "Zamówienie wymiany nie powstało?",
+      "released": "Wymiana zwolniona. Możesz ponownie rozliczyć zwrot.",
+      "title": "Nie wiadomo, czy powstało zamówienie wymiany"
+    },
     "lineState": {
       "inTransit": "Paczka jeszcze nie dotarła",
       "mixed": "{restocked} na stanie, {scrapped} odpisane",
@@ -654,6 +677,7 @@
       "channelHint": "Kliknięcie wysyła zwrot {amount} do {channel}, a {channel} oddaje pieniądze kupującemu.",
       "channelHintCorrection": "Kliknięcie wysyła zwrot {amount} do {channel}, a {channel} oddaje pieniądze kupującemu. Potem OpenLinker wystawia korektę faktury.",
       "commission": "Wniosek o zwrot prowizji {channel}",
+      "commissionFailed": "Pieniądze zwrócone, ale wniosku o zwrot prowizji nie udało się złożyć: {message}",
       "company": "Faktura na firmę: {name}, NIP {nip}. Firmie nie przysługuje zwrot bez podania przyczyny.",
       "correctionFailed": "Pieniądze zwrócone, ale korekty nie udało się wystawić: {message}",
       "correctionIssued": "Korekta faktury wystawiona.",
@@ -672,6 +696,7 @@
       "exchangeTopUpDone": "Wymiana utworzona: zamówienie {number}, czeka na dopłatę {amount}.",
       "exchangeTopUpSubmit": "Utwórz wymianę z dopłatą {amount}",
       "exchangeTopUpTitle": "Wymiana z dopłatą klienta",
+      "exchangeValueUnknown": "Nie wiadomo, ile wart jest zwracany towar: nie każda pozycja zwrotu jest powiązana z zamówieniem. Wymiany nie utworzono.",
       "modeLabel": "Sposób rozliczenia",
       "money": "Zwrot pieniędzy",
       "noPrice": "Brak ceny",
@@ -798,6 +823,7 @@
     "complaintDue": "Termin odpowiedzi: 14 dni.",
     "confirm": "Utwórz zwrot",
     "confirmComplaint": "Utwórz reklamację",
+    "contended": "Ktoś właśnie zapisuje zwrot do tego zamówienia. Nic nie zapisano. Spróbuj za chwilę.",
     "failed": "Nie udało się zapisać: {message}",
     "findOrder": "Znajdź zamówienie, którego dotyczy zwrot.",
     "followUpFailed": "Zwrot jest zapisany, ale dalszy krok się nie udał: {message}. Dokończ go na stronie zwrotu.",
@@ -937,7 +963,18 @@
     "allChannels": "Wszystkie kanały",
     "bulk": {
       "clear": "Odznacz",
+      "confirm": {
+        "channelSends": "{channel} wyśle pieniądze kupującemu.",
+        "lead": "Kupujący z poniższych zwrotów dostaną pieniądze.",
+        "noCorrections": "Tu nie wystawiamy korekt faktur ani wniosków o zwrot prowizji. Zrób je na stronie każdego zwrotu.",
+        "recordOnly": "{channel} nie przyjmuje zwrotów z OpenLinkera. Przelej pieniądze sam, OpenLinker tylko to zapisze.",
+        "sending": "Zwracanie...",
+        "submit": "Zwróć pieniądze",
+        "title": "Zwrócić pieniądze?",
+        "total": "Razem: {amounts}"
+      },
       "csv": "Eksport CSV",
+      "failed": "#{number} bez zwrotu: {message}",
       "label": "Zaznaczone zwroty",
       "refund": "Zwróć pieniądze ({n})",
       "result": "Zwrócono pieniądze: {done} z {total}.",
@@ -1113,6 +1150,7 @@
     "units": "{count} szt."
   },
   "swap": {
+    "failed": "Nie udało się wczytać produktów: {message}",
     "label": "Wymiana na",
     "less": "Mniej",
     "more": "Więcej",

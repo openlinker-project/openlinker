@@ -17,7 +17,17 @@
  * @module apps/web/src/features/returns/components
  */
 import { useState, type ReactElement } from 'react';
-import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input, SegmentedControl } from '@openlinker/ui';
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  Input,
+  SegmentedControl,
+} from '@openlinker/ui';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -43,7 +53,11 @@ interface RecordReturnDialogProps {
   onRecorded?: (returnId: string) => void;
 }
 
-export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordReturnDialogProps): ReactElement {
+export function RecordReturnDialog({
+  open,
+  onOpenChange,
+  onRecorded,
+}: RecordReturnDialogProps): ReactElement {
   const copy = useMessages('returns').recordReturnDialog;
   const plural = usePlural();
   const api = useApiClient();
@@ -61,7 +75,11 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
   const [busy, setBusy] = useState(false);
 
   const term = q.trim();
-  const search = useOrderRowsQuery({ search: term }, { limit: MAX_HITS }, { enabled: order === null && term.length >= MIN_QUERY });
+  const search = useOrderRowsQuery(
+    { search: term },
+    { limit: MAX_HITS },
+    { enabled: order === null && term.length >= MIN_QUERY }
+  );
   const inpost = (connections.data ?? []).find(
     (c) => c.platformType === 'inpost' && c.enabledCapabilities.includes('ShippingProviderManager')
   );
@@ -136,12 +154,15 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
       }
       if (howValue === 'none') {
         const detail = await api.returns.get(returnId);
-        for (const line of detail.lines) await api.returns.markLineNotReturned(returnId, line.id, {});
+        for (const line of detail.lines)
+          await api.returns.markLineNotReturned(returnId, line.id, {});
       }
     } catch (error) {
       setBusy(false);
       onRecorded?.(returnId);
-      setFollowUpError(interpolate(copy.followUpFailed, { message: describeApiError(error, 'returns') }));
+      setFollowUpError(
+        interpolate(copy.followUpFailed, { message: describeApiError(error, 'returns') })
+      );
       return;
     }
     setBusy(false);
@@ -152,17 +173,32 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
   const pending = mutation.isPending || busy;
   const hits = order === null && term.length >= MIN_QUERY ? search.data?.items ?? [] : [];
   const canSubmit =
-    order !== null && chosen.length > 0 && !(howValue === 'inpost' && locker.trim() === '') && followUpError === null;
+    order !== null &&
+    chosen.length > 0 &&
+    !(howValue === 'inpost' && locker.trim() === '') &&
+    followUpError === null;
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : !pending && close())}>
-      <DialogContent className="rv-dialog" onOpenAutoFocus={(e) => order !== null && e.preventDefault()}>
+      <DialogContent
+        className="rv-dialog"
+        onOpenAutoFocus={(e) => order !== null && e.preventDefault()}
+      >
         <DialogTitle>{kind === 'complaint' ? copy.titleComplaint : copy.title}</DialogTitle>
         {order !== null && parsed !== null ? (
           <DialogDescription>
-            {copy.orderPrefix} <span className="rv-mono">#{parsed.orderNumber ?? order.internalOrderId}</span>
-            {[buyerOf(parsed), channelOf(order.sourceConnectionId)].filter(Boolean).map((part) => `, ${part}`).join('')}{' '}
-            <button type="button" className="rv-link rv-link--quiet" disabled={pending} onClick={() => setOrder(null)}>
+            {copy.orderPrefix}{' '}
+            <span className="rv-mono">#{parsed.orderNumber ?? order.internalOrderId}</span>
+            {[buyerOf(parsed), channelOf(order.sourceConnectionId)]
+              .filter(Boolean)
+              .map((part) => `, ${part}`)
+              .join('')}{' '}
+            <button
+              type="button"
+              className="rv-link rv-link--quiet"
+              disabled={pending}
+              onClick={() => setOrder(null)}
+            >
               {copy.changeOrder}
             </button>
           </DialogDescription>
@@ -172,14 +208,24 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
 
         {order === null ? (
           <div className="rv-field">
-            <Input aria-label={copy.searchLabel} placeholder={copy.searchLabel} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+            <Input
+              aria-label={copy.searchLabel}
+              placeholder={copy.searchLabel}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              autoComplete="off"
+            />
             {hits.length > 0 ? (
               <ul className="rv-hits">
                 {hits.map((hit) => {
                   const p = parseOrderSnapshot(hit.orderSnapshot);
                   const units = p.items.reduce((n, i) => n + i.quantity, 0);
                   const when = p.placedAt ?? hit.createdAt;
-                  const meta = [channelOf(hit.sourceConnectionId), plural(units, copy.products, { n: units }), when ? formatDayMonth(when) : null]
+                  const meta = [
+                    channelOf(hit.sourceConnectionId),
+                    plural(units, copy.products, { n: units }),
+                    when ? formatDayMonth(when) : null,
+                  ]
                     .filter(Boolean)
                     .join(', ');
                   return (
@@ -187,13 +233,17 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
                       <span className="rv-mono">#{p.orderNumber ?? hit.internalOrderId}</span>
                       <b>{buyerOf(p)}</b>
                       <span className="rv-muted">{meta}</span>
-                      <Button tone="secondary" onClick={() => choose(hit)}>{copy.pickOrder}</Button>
+                      <Button tone="secondary" onClick={() => choose(hit)}>
+                        {copy.pickOrder}
+                      </Button>
                     </li>
                   );
                 })}
               </ul>
             ) : null}
-            {term.length >= MIN_QUERY && search.isSuccess && hits.length === 0 ? <p className="rv-hint">{copy.noOrder}</p> : null}
+            {term.length >= MIN_QUERY && search.isSuccess && hits.length === 0 ? (
+              <p className="rv-hint">{copy.noOrder}</p>
+            ) : null}
           </div>
         ) : (
           <>
@@ -220,8 +270,17 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
                         checked={!!picked[i.id]}
                         onChange={(e) => setPicked({ ...picked, [i.id]: e.target.checked })}
                       />
-                      <span>{i.quantity > 1 ? interpolate(copy.lineQty, { name: i.name ?? i.sku ?? i.id, n: i.quantity }) : i.name ?? i.sku ?? i.id}</span>
-                      <span className="rv-lines__amt">{formatAmount(i.price * i.quantity, parsed?.totals?.currency ?? 'PLN')}</span>
+                      <span>
+                        {i.quantity > 1
+                          ? interpolate(copy.lineQty, {
+                              name: i.name ?? i.sku ?? i.id,
+                              n: i.quantity,
+                            })
+                          : i.name ?? i.sku ?? i.id}
+                      </span>
+                      <span className="rv-lines__amt">
+                        {formatAmount(i.price * i.quantity, parsed?.totals?.currency ?? 'PLN')}
+                      </span>
                     </label>
                   </li>
                 ))}
@@ -234,22 +293,34 @@ export function RecordReturnDialog({ open, onOpenChange, onRecorded }: RecordRet
               onChange={setHow}
               cols={1}
               options={[
-                ...(inpost ? [{ value: 'inpost' as const, label: copy.howInpost, hint: copy.howInpostHint }] : []),
+                ...(inpost
+                  ? [{ value: 'inpost' as const, label: copy.howInpost, hint: copy.howInpostHint }]
+                  : []),
                 { value: 'self' as const, label: copy.howSelf },
                 { value: 'none' as const, label: copy.howNone },
               ]}
             />
             {howValue === 'inpost' ? (
               <div className="rv-field">
-                <Input aria-label={copy.lockerLabel} placeholder={copy.lockerLabel} value={locker} onChange={(e) => setLocker(e.target.value)} autoComplete="off" />
+                <Input
+                  aria-label={copy.lockerLabel}
+                  placeholder={copy.lockerLabel}
+                  value={locker}
+                  onChange={(e) => setLocker(e.target.value)}
+                  autoComplete="off"
+                />
               </div>
             ) : null}
             {kind === 'complaint' ? <p className="rv-hint">{copy.complaintDue}</p> : null}
           </>
         )}
 
-        {mutation.isError && readRecordRefusalReason(mutation.error) !== 'over-returned' ? (
-          <Alert tone="error">{interpolate(copy.failed, { message: describeApiError(mutation.error, 'returns') })}</Alert>
+        {mutation.isError && readRecordRefusalReason(mutation.error) === 'contended' ? (
+          <Alert tone="warning">{copy.contended}</Alert>
+        ) : mutation.isError && readRecordRefusalReason(mutation.error) !== 'over-returned' ? (
+          <Alert tone="error">
+            {interpolate(copy.failed, { message: describeApiError(mutation.error, 'returns') })}
+          </Alert>
         ) : null}
         {overReturned ? (
           <Alert tone="warning" title={copy.overReturnedTitle}>

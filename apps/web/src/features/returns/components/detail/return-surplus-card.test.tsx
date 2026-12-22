@@ -117,6 +117,7 @@ describe('ReturnSurplusCard (#4624)', () => {
       expect(setAside).toHaveBeenCalledWith(detail.id, FIXTURE_LINE_ID, {
         quantity: 1,
         reason: 'send_back',
+        relabel: true,
       });
     });
   });
@@ -129,6 +130,7 @@ describe('ReturnSurplusCard (#4624)', () => {
       expect(setAside).toHaveBeenCalledWith(detail.id, FIXTURE_LINE_ID, {
         quantity: 1,
         reason: 'hold',
+        relabel: true,
       });
     });
   });

@@ -1,8 +1,11 @@
 {
   "box": {
     "add": "Add a product not in the return",
+    "addContended": "The product was not added: someone else is recording a return for this order. Try again in a moment.",
     "addHint": "Name or SKU of the product that was in the parcel",
+    "addOverReturned": "The product was not added: returns for every sold unit of it are already recorded. Add it anyway only if the parcel really holds more.",
     "addSubmit": "Add",
+    "addUnknownOrderLine": "The product was not added: it points at a line that is not on this order.",
     "checked": "of {total} checked",
     "close": "Close parcel",
     "collapse": "Collapse",
@@ -13,13 +16,18 @@
   "closed": {
     "blocked": "Parcel #{id}: {count} pcs did not reach stock because {cause} Settle it on the return page.",
     "blockedPacker": "Parcel #{id}: {count} pcs did not reach stock because {cause} Pass it to whoever handles returns.",
+    "contended": "Parcel #{id} was not saved in full: someone else is recording a return for this order. Try again in a moment.",
     "error": "Could not save parcel #{id}: {message}",
     "factAside": "{count} pcs off stock",
     "factStock": "+{count} pcs in stock",
     "next": "Next on the list:",
     "openReturn": "Open return",
+    "overReturned": "Parcel #{id} was not saved in full: returns for every sold unit of an item are already recorded. Save it anyway only if the parcel really holds more.",
+    "overReturnedConfirm": "Save anyway",
+    "retry": "Try again",
     "title": "Parcel #{id} closed",
-    "undo": "Undo"
+    "undo": "Undo",
+    "unknownOrderLine": "Parcel #{id} was not saved in full: a product points at a line that is not on this order."
   },
   "conditions": {
     "damaged": "Damaged",
@@ -87,7 +95,6 @@
     "waiting": "Waiting"
   },
   "page": {
-    "backToBench": "Back to packing",
     "loadError": "Could not load parcels: {message}",
     "loading": "Loading the parcel.",
     "title": "Receive returns"
@@ -170,10 +177,16 @@
     "position": "{n} of {total}",
     "prev": "Previous parcel",
     "search": "Search by number, name or product",
-    "title": "{name} and {count} more",
+    "title": {
+      "one": "{name} and {count} more",
+      "other": "{name} and {count} more"
+    },
     "titleQty": "{name}, {count} pcs",
     "unknown": "A parcel arrived that is not on the list",
-    "waiting": "{count} waiting",
+    "waiting": {
+      "one": "{count} waiting",
+      "other": "{count} waiting"
+    },
     "waybill": "Waybill {waybill}"
   },
   "unknown": {

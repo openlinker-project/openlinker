@@ -6,8 +6,9 @@
  * `reason` field, never the message string, the `readMatchRefusalReason` /
  * `readBlockedTrigger` precedent.
  *
- * `line-removed-by-edit` (E-14) and `over-returned` (#4624) are the exceptions: a 409, since the
- * order's state refuses them.
+ * `line-removed-by-edit` (E-14), `over-returned` and `contended` (#4624) are the exceptions: a 409,
+ * since the order's state refuses them. The receive screen's add-line and advise-extra writes
+ * carry the same refusal class, so they read their reason through this one function too.
  * Every other reason maps to 400 (`ReturnsExceptionFilter`'s own docblock: this
  * route addresses no existing return, so there is no resource whose STATE
  * could conflict — the payload is the entire request). `unknown-order` and
@@ -27,6 +28,10 @@ export const RECORD_RETURN_REFUSAL_REASON_VALUES = [
   'order-not-on-connection',
   'line-removed-by-edit',
   'over-returned',
+  // 409: another record of the same order held the lock; nothing was written, a retry works.
+  'contended',
+  // 400, add-line route only: the order line named is not a line of the return's order.
+  'unknown-order-line',
 ] as const;
 export type RecordReturnRefusalReason = (typeof RECORD_RETURN_REFUSAL_REASON_VALUES)[number];
 

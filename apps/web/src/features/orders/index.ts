@@ -45,7 +45,11 @@ export {
   SalesDocumentGateBlockReasonValues,
   SalesDocumentUnresolvedReasonValues,
 } from './api/orders.types';
-export type { ParsedOrderItem, ParsedOrderTotals, PaymentMethod } from './api/order-snapshot.schema';
+export type {
+  ParsedOrderItem,
+  ParsedOrderTotals,
+  PaymentMethod,
+} from './api/order-snapshot.schema';
 // #4463 - read by the fulfilment feature's tasks panel ("send to packing").
 export type { SendOrderToPackingResult } from './api/order-bulk-actions.types';
 export type {
@@ -126,7 +130,11 @@ export { OrderTotalsPanel } from './components/order-totals-panel';
 // stay domain-agnostic (frontend-architecture.md § Dependency Rules).
 export { RefundConfirmationForm } from './components/refund-confirmation-form';
 export type { RefundConfirmationSubmission } from './components/refund-confirmation-form';
-export { useRefundSendTarget, type RefundSendTarget } from './lib/refund-send-target';
+export {
+  refundSendTargetOf,
+  useRefundSendTarget,
+  type RefundSendTarget,
+} from './lib/refund-send-target';
 export { useOrderDocumentEmailsQuery } from './hooks/use-order-document-emails-query';
 export { REFUND_REASON_VALUES, describeRefundReason, isRefundReason } from './lib/refund-reason';
 export type { RefundReason } from './lib/refund-reason';
