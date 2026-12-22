@@ -290,6 +290,7 @@
     "PASSWORD_RESET_TOKEN_INVALID": "This password reset link is invalid or expired.",
     "PASSWORD_TOO_WEAK": "The password is too weak. Choose a stronger one.",
     "PASSWORD_UNCHANGED": "The new password must be different from the current one.",
+    "PAYMENT_METHOD_MAP_UNSUPPORTED": "This channel says the payment kind itself, so OpenLinker does not use a setting here.",
     "PICKUP_BATCH_INVALID": "These parcels cannot be picked up in one courier visit.",
     "PICKUP_CANCELLATION_UNSUPPORTED": "This carrier does not let you cancel a booked courier from OpenLinker.",
     "PICKUP_POINT_LOOKUP_UNSUPPORTED": "This connection cannot search for pickup points.",

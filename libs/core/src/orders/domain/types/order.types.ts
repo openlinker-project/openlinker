@@ -148,6 +148,8 @@ export interface Order {
   buyerNote?: string | null;
   /** Source's own opaque payment-method id (#3474); see `IncomingOrder.sourcePaymentMethod`. */
   sourcePaymentMethod?: string;
+  /** Display name for `sourcePaymentMethod` (#3775); see `IncomingOrder.sourcePaymentMethodLabel`. */
+  sourcePaymentMethodLabel?: string;
   /**
    * Marketplace-sourced cash-on-delivery collect amount (#1435). Present only
    * for a cash-on-delivery order whose source exposes the collectable amount

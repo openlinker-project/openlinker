@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +77,8 @@ describe('AllegroConnectCallbackPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Connection created' })).toBeInTheDocument();
       expect(screen.queryByTestId('landed')).toBeNull();
-      expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull();
+      // An effect clears the entry after the screen is painted, so wait for it.
+      await waitFor(() => expect(sessionStorage.getItem('openlinker.oauthReauth')).toBeNull());
     });
   });
 

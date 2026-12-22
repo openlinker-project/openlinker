@@ -292,6 +292,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const copy = orders.listPage;
   const filterCopy = orders.listFilters;
   const bulkCopy = orders.bulkActions;
+  const paymentKindsCopy = useMessages('connections').paymentKinds;
   const { showToast } = useToast();
 
   // Every URL filter read/write lives in the hook (#3507); the page is layout.
@@ -1712,6 +1713,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       actions={
         <>
           <div className="button-group">
+            {/* #3775 - a plain link, no count: counting only what the map can answer
+                needs each source's adapter, too much work for the busiest page. */}
+            <Link className="button button--ghost button--sm" to="/orders/payments">
+              {paymentKindsCopy.ordersListLink}
+            </Link>
             {exportAccess.canWrite || exportAccess.demoReadOnly ? (
               <ReadOnlyLock
                 active={exportAccess.demoReadOnly}
