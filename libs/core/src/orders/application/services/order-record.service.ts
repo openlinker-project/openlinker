@@ -1371,6 +1371,10 @@ export class OrderRecordService implements IOrderRecordService {
     return record;
   }
 
+  async setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void> {
+    await this.repository.setUnreadBuyerMessages(internalOrderId, Math.max(0, Math.trunc(count)));
+  }
+
   async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
     const current = await this.repository.findById(internalOrderId);
     if (!current) {

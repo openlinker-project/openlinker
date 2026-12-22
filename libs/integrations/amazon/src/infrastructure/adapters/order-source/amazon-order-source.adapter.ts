@@ -62,7 +62,11 @@ import type {
   ReturnSourceReader,
   SourceFulfillmentReadback,
   SourceOptionsReader,
+  OrderMessageTypeSender,
+  BuyerMessagesElsewhere,
 } from '@openlinker/core/orders';
+import type { OrderMessageType, OrderMessageTypeCommand } from '@openlinker/core/buyer-messages';
+import { AmazonBuyerMessaging } from './amazon-buyer-messaging';
 import { unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type { IncomingReturn, ReturnFeedInput, ReturnFeedOutput } from '@openlinker/core/returns';
 import { Logger } from '@openlinker/shared/logging';
@@ -141,7 +145,9 @@ export class AmazonOrderSourceAdapter
     OrderFulfillmentReadback,
     SourceOptionsReader,
     ReturnSourceReader,
-    OrderWindowReader
+    OrderWindowReader,
+    OrderMessageTypeSender,
+    BuyerMessagesElsewhere
 {
   private readonly logger = new Logger(AmazonOrderSourceAdapter.name);
 
@@ -158,6 +164,35 @@ export class AmazonOrderSourceAdapter
 
   /** Return request statuses after which Amazon changes nothing more (#4184). */
   readonly terminalRawStatuses: readonly string[] = AMAZON_TERMINAL_RETURN_STATUSES;
+
+  /** Where Amazon keeps the buyer messages it does not pass on (#3608). */
+  readonly buyerMessagesPanelName = 'Seller Central';
+
+  private buyerMessagingInstance: AmazonBuyerMessaging | null = null;
+
+  private get buyerMessaging(): AmazonBuyerMessaging {
+    this.buyerMessagingInstance ??= this.createBuyerMessaging();
+    return this.buyerMessagingInstance;
+  }
+
+  private createBuyerMessaging(): AmazonBuyerMessaging {
+    return new AmazonBuyerMessaging(this.client, async (externalOrderId) => {
+      const order = await this.readOrder(externalOrderId, ORDER_WITHOUT_BUYER_DATA_INCLUDED_DATA);
+      const marketplaceId = order.salesChannel.marketplaceId ?? this.config.marketplaceIds[0];
+      if (!marketplaceId) {
+        throw new AmazonConfigException(this.connectionId, 'the order has no marketplace');
+      }
+      return marketplaceId;
+    });
+  }
+
+  listOrderMessageTypes(input: { externalOrderId: string }): Promise<OrderMessageType[]> {
+    return this.buyerMessaging.listOrderMessageTypes(input);
+  }
+
+  sendOrderMessageType(command: OrderMessageTypeCommand): Promise<void> {
+    return this.buyerMessaging.sendOrderMessageType(command);
+  }
 
   listReturnFeed(input: ReturnFeedInput): Promise<ReturnFeedOutput> {
     return this.requireReturns().listReturnFeed(input);

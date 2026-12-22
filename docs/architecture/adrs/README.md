@@ -181,6 +181,7 @@ One pointer per section, identical format every time.
 | [ADR-087](./087-order-sync-start-and-window-import.md) | Order sync start and window import | Accepted | 2026-11-23 |
 | [ADR-088](./088-order-number-scan-opens-a-parcel.md) | An order-number scan opens a parcel, a waybill scan never does | Accepted | 2026-11-30 |
 | [ADR-089](./089-bench-back-to-dashboard-for-staff.md) | The bench links back to the dashboard for operator and admin | Accepted | 2026-11-30 |
+| [ADR-090](./090-buyer-messages-per-channel-capabilities.md) | Buyer messages are per-channel sub-capabilities with metadata-only storage | Accepted | 2026-12-14 |
 
 > *Dates for pre-trail ADRs (001, 004) are approximate to the month — the underlying decisions predate the project's current git history. Other dates are merge-date of the cited PR.*
 

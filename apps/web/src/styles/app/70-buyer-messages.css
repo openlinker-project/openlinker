@@ -1,0 +1,423 @@
+/* ── Buyer messages (#3609, mockup Wr6n91C53M1rQhDQJcZ3LA) ──────────────────
+   One contact card for the order page and the inbox's right pane, the inbox
+   itself, and the orders-list marker. Every branch of the card reads what the
+   channel can do, never a platform name. */
+.bm-contact {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+}
+.bm-contact--unread {
+  border-left: 3px solid var(--status-info);
+}
+.bm-contact--quiet {
+  background: transparent;
+  box-shadow: none;
+}
+.bm-contact--fixed {
+  min-height: 220px;
+  align-content: start;
+}
+.bm-contact__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.bm-contact__title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 620;
+}
+.bm-contact__spacer {
+  flex: 1;
+}
+.bm-contact__lead {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+.bm-contact__err {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.bm-out {
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.bm-out:hover {
+  color: var(--text-primary);
+}
+.bm-small {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.bm-quiet {
+  color: var(--text-secondary);
+}
+.bm-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--status-error);
+}
+.bm-warning {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--status-warning);
+}
+.bm-limit {
+  margin: 0;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.bm-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.bm-msg {
+  display: grid;
+  gap: 4px;
+  max-width: min(560px, 88%);
+  padding: 9px 12px;
+  border-radius: var(--radius-callout);
+  background: var(--bg-surface-muted);
+}
+.bm-msg--seller {
+  justify-self: end;
+  background: var(--bg-muted);
+}
+.bm-msg.is-pending {
+  opacity: 0.6;
+}
+.bm-msg__text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bm-msg__meta {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.bm-file {
+  width: fit-content;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  font: 12px/1.4 var(--font-mono);
+}
+.bm-file--bad {
+  color: var(--status-error);
+}
+.bm-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.bm-composer {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+.bm-composer__label {
+  padding-top: var(--space-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.bm-composer__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bm-composer__count {
+  margin-left: auto;
+}
+.bm-composer__foot {
+  min-height: 38px;
+}
+.bm-type-slot {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 96px;
+  align-content: start;
+}
+.bm-sent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.bm-sent li {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  font-size: 13px;
+}
+.bm-quote {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 2px 0 0 var(--border-strong);
+  background: var(--bg-surface-muted);
+}
+.bm-quote p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.bm-eyebrow {
+  font: 500 11.5px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.bm-decision {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.bm-decision p {
+  margin: 0;
+}
+.bm-skel {
+  display: grid;
+  gap: var(--space-2);
+}
+.bm-skel span {
+  height: 44px;
+  border-radius: var(--radius-callout);
+  background: var(--bg-surface-muted);
+  animation: bm-pulse 1.4s ease-in-out infinite;
+}
+.bm-skel span.is-short {
+  width: 55%;
+  justify-self: end;
+}
+@keyframes bm-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.bm-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font: inherit;
+}
+.bm-linkbtn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+.bm-checked {
+  white-space: nowrap;
+}
+
+/* orders-list marker: the same quiet icon + label idiom as the buyer-note hint */
+.bm-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-primary);
+}
+.bm-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-info);
+}
+
+/* inbox */
+.bm-inbox-wrap {
+  container-type: inline-size;
+}
+.bm-inbox__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.bm-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bm-inbox__channel {
+  width: auto;
+  min-width: 220px;
+}
+.bm-inbox {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  min-height: 560px;
+}
+.bm-inbox__left {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: 6px;
+  min-height: 420px;
+}
+.bm-inbox__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.bm-row {
+  width: 100%;
+  /* the global button rule fixes a one-line control height; a row holds three lines */
+  height: auto;
+  white-space: normal;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.bm-row:hover {
+  background: var(--bg-surface-muted);
+}
+.bm-row.is-active {
+  background: var(--bg-surface-muted);
+}
+.bm-row:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.bm-row__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.bm-row__name {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.bm-row.is-unread .bm-row__name {
+  font-weight: 650;
+}
+.bm-row__time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.bm-row__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.bm-row__preview {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bm-dot.is-off {
+  visibility: hidden;
+}
+.bm-pop {
+  max-width: 420px;
+  padding: var(--space-3);
+}
+.bm-caps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.bm-caps li {
+  display: grid;
+  gap: 4px;
+}
+.bm-inbox .bm-inbox__back {
+  display: none;
+  justify-self: start;
+}
+@container (max-width: 760px) {
+  .bm-inbox {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .bm-inbox .bm-inbox__right {
+    display: none;
+  }
+  .bm-inbox.is-open .bm-inbox__left {
+    display: none;
+  }
+  .bm-inbox.is-open .bm-inbox__right {
+    display: block;
+  }
+  .bm-inbox .bm-inbox__back {
+    display: inline-flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-skel span {
+    animation: none;
+  }
+}
+.bm-stack {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}

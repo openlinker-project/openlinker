@@ -90,7 +90,9 @@ import type {
   OrderStatusWriteback,
   OrderWritebackResult,
   SourceOptionsReader,
+  BuyerReturnCommentReader,
 } from '@openlinker/core/orders';
+import type { BuyerReturnComment } from '@openlinker/core/buyer-messages';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type {
   OfferManagerPort,
@@ -155,7 +157,12 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader, OrderFeedBootstrap
+  implements
+    OrderSourcePort,
+    OrderStatusWriteback,
+    SourceOptionsReader,
+    OrderFeedBootstrap,
+    BuyerReturnCommentReader
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -321,6 +328,23 @@ export class ErliOrderSourceAdapter
    * the sync job fails terminally without a retry-storm (no special handling
    * needed — same propagate-and-classify shape as Allegro).
    */
+  /**
+   * What the buyer wrote when filing a return (#3608). Erli passes no buyer
+   * messages; a return's comment and reason code are the only buyer words
+   * after the order besides the checkout comment. Read-only.
+   */
+  async getBuyerReturnComments(input: { externalOrderId: string }): Promise<BuyerReturnComment[]> {
+    const response = await this.httpClient.get<unknown>(erliOrderPath(input.externalOrderId));
+    const order = assertErliOrder(response.data);
+    return (order.returns ?? [])
+      .filter((r) => (r.comment?.trim() ?? '') !== '' || typeof r.reason === 'string')
+      .map((r) => ({
+        text: r.comment?.trim() ?? '',
+        reason: r.reason ?? null,
+        createdAt: r.created ?? null,
+      }));
+  }
+
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
     let response;
     try {

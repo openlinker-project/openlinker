@@ -187,8 +187,10 @@ const lazyRoutes = collectLazyRoutes([
  * "Mail" settings dialog, from 106 to 107. Buyer emails then move into
  * Automations: the two `settings/buyer-emails` routes become redirects and the
  * email editor (`automations/emails/:template`) is added, from 107 to 106.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), from 106 to 107.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 106;
+const EXPECTED_LAZY_ROUTE_COUNT = 107;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

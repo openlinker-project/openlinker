@@ -462,6 +462,15 @@ export function OrderListFilterBar({
           }}
         />
         <FilterCheck
+          data-testid="orders-filter-messages"
+          label={COPY.checks.buyerMessage}
+          checked={state.hasUnreadBuyerMessages}
+          count={summary?.hasUnreadBuyerMessages}
+          onChange={() => {
+            filtersApi.toggle('hasUnreadBuyerMessages');
+          }}
+        />
+        <FilterCheck
           data-testid="orders-filter-hidden"
           label={COPY.checks.hidden}
           checked={state.hidden}

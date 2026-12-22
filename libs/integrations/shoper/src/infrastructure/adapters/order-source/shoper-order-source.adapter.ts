@@ -67,7 +67,9 @@ import type {
   SourceFulfillmentReadback,
   SourceFulfillmentWaybill,
   SourceOptionsReader,
+  OrderCustomerNoteWriter,
 } from '@openlinker/core/orders';
+import { BuyerMessageRefusedError, type OrderCustomerNotes } from '@openlinker/core/buyer-messages';
 import { OrderSyncStartUnavailableError, unavailableSourceFulfillmentReadback } from '@openlinker/core/orders';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
@@ -137,7 +139,8 @@ export class ShoperOrderSourceAdapter
     OrderFulfillmentReadback,
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
-    OrderWindowReader
+    OrderWindowReader,
+    OrderCustomerNoteWriter
 {
   private readonly logger = new Logger(ShoperOrderSourceAdapter.name);
   private readonly statusWriter: ShoperOrderStatusWriter;
@@ -546,6 +549,41 @@ export class ShoperOrderSourceAdapter
   }
 
   // ─── getOrder ──────────────────────────────────────────────────────────────
+
+  /**
+   * Shoper passes no buyer messages; its order carries notes (#3608). The
+   * public shop note (`notes_pub`) is what the buyer sees on the order page,
+   * so it is the one OpenLinker writes; the private one is shown read-only,
+   * except an OpenLinker marker on an order OpenLinker created.
+   */
+  async getOrderCustomerNotes(input: { externalOrderId: string }): Promise<OrderCustomerNotes> {
+    const { data: row } = await this.client.get<ShoperOrderRow>(`/orders/${this.orderIdOf(input.externalOrderId)}`);
+    const pub = row.notes_pub?.trim() ?? '';
+    const priv = row.notes_priv?.trim() ?? '';
+    return {
+      mode: 'replace',
+      notes: pub === '' ? [] : [{ text: pub, createdAt: null }],
+      privateNote: priv === '' || priv.startsWith(ORDER_MARKER_PREFIX) ? null : priv,
+    };
+  }
+
+  async writeOrderCustomerNote(input: { externalOrderId: string; text: string }): Promise<void> {
+    try {
+      await this.client.put(`/orders/${this.orderIdOf(input.externalOrderId)}`, { notes_pub: input.text });
+    } catch (error) {
+      if (error instanceof ShoperApiError && error.statusCode >= 400 && error.statusCode < 500) {
+        throw new BuyerMessageRefusedError('channel-refused', error.errorDescription ?? null);
+      }
+      throw error;
+    }
+  }
+
+  private orderIdOf(externalOrderId: string): string {
+    if (!ORDER_ID.test(externalOrderId)) {
+      throw new BuyerMessageRefusedError('order-not-on-channel');
+    }
+    return externalOrderId;
+  }
 
   async getOrder(input: { externalOrderId: string }): Promise<IncomingOrder> {
     const { externalOrderId } = input;

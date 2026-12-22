@@ -52,6 +52,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'fulfillmentState',
         'health',
         'hasBuyerNote',
+        // #3609 - orders with an unread buyer message.
+        'hasUnreadBuyerMessages',
         // #4289 - buyer data retention: show only hidden orders.
         'hidden',
         'hold',
@@ -109,6 +111,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       taxRateConflict: 'taxRate=conflict',
       openReturn: 'openReturn=true',
       hasBuyerNote: 'hasBuyerNote=true',
+      hasUnreadBuyerMessages: 'hasUnreadBuyerMessages=true',
       hidden: 'hidden=true',
       withGift: 'withGift=true',
       withBundle: 'withBundle=true',

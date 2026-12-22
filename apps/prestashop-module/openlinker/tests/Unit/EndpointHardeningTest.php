@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  */
 class EndpointHardeningTest extends TestCase
 {
-    private const CONTROLLERS = ['cron', 'ping', 'importorder', 'cartshipping'];
+    private const CONTROLLERS = ['cron', 'ping', 'importorder', 'cartshipping', 'buyermessage'];
 
     /**
      * @dataProvider controllers
@@ -56,14 +56,18 @@ class EndpointHardeningTest extends TestCase
         self::assertGreaterThan($verifyAt, $claimAt);
     }
 
-    public function testTheCartShippingPathClaimsAReplayKey(): void
+    /**
+     * @dataProvider replayGuardedEndpoints
+     */
+    public function testTheSignedWritePathClaimsAReplayKey(string $endpoint): void
     {
-        // cartshipping is signed and state-changing too, so it is guarded on
-        // the same terms as order import.
-        $source = self::sourceOf('cartshipping');
+        // cartshipping and buyermessage are signed and state-changing too, so
+        // they are guarded on the same terms as order import: a replayed reply
+        // would post the same message to the buyer twice.
+        $source = self::sourceOf($endpoint);
 
         $verifyAt = strpos($source, 'HmacRequestVerifier::verify');
-        $claimAt = strpos($source, "ReplayGuard::claim('cartshipping'");
+        $claimAt = strpos($source, "ReplayGuard::claim('" . $endpoint . "'");
 
         self::assertIsInt($verifyAt);
         self::assertIsInt($claimAt);
@@ -165,6 +169,11 @@ class EndpointHardeningTest extends TestCase
             self::assertIsInt($echoAt);
             self::assertLessThan($echoAt, $discardAt);
         }
+    }
+
+    public static function replayGuardedEndpoints(): array
+    {
+        return [['cartshipping'], ['buyermessage']];
     }
 
     public static function bufferedEndpoints(): array

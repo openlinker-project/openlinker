@@ -975,6 +975,8 @@ export interface OrderRecordRepositoryPort {
    * the caller re-reads to tell them apart, as with {@link markPacked}).
    */
   markBuyerNoteRead(internalOrderId: string, readAt: Date, readByUserId: string): Promise<boolean>;
+  /** #3608 - sole writer of the denormalised unread buyer-message count. */
+  setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void>;
 
   /**
    * Narrow absolute-set on `isGiftOrder` only (#4368). `false` means no such

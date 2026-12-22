@@ -24,6 +24,20 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  * @implements {OrderSourcePort}
  */
+import type { BuyerMessageSender, BuyerThreadReader } from '@openlinker/core/orders';
+import type {
+  BuyerReplyCommand,
+  BuyerReplyLimits,
+  BuyerReplyResult,
+  BuyerThreadContents,
+  BuyerThreadFeedInput,
+  BuyerThreadFeedOutput,
+  BuyerThreadRef,
+} from '@openlinker/core/buyer-messages';
+import {
+  PrestashopBuyerMessaging,
+  type PrestashopBuyerReplyPort,
+} from './prestashop-buyer-messaging';
 import type {
   OrderSourcePort,
   PlatformPaymentMethodClassifier,
@@ -115,7 +129,9 @@ export class PrestashopOrderSourceAdapter
     OrderFeedBootstrap,
     OrderFeedDateBootstrap,
     OrderWindowReader,
-    PlatformPaymentMethodClassifier
+    PlatformPaymentMethodClassifier,
+    BuyerThreadReader,
+    BuyerMessageSender
 {
   private readonly logger = new Logger(PrestashopOrderSourceAdapter.name);
 
@@ -144,9 +160,36 @@ export class PrestashopOrderSourceAdapter
      * keeps working; the factory supplies its own process-singleton instance
      * so the answer actually survives across the adapters it builds.
      */
-    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache()
+    private readonly orderFeedCapabilityCache: PrestashopOrderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache(),
+    /** Answers buyers through the OpenLinker module (#3608); null without the module secret. */
+    buyerReplies: PrestashopBuyerReplyPort | null = null
   ) {
     this.orderStates = new PrestashopOrderStateCatalog(httpClient, connection.id);
+    this.buyerMessaging = new PrestashopBuyerMessaging(connection.id, httpClient, buyerReplies);
+  }
+
+  private readonly buyerMessaging: PrestashopBuyerMessaging;
+
+  // ---- Buyer messages (#3608): delegated to PrestashopBuyerMessaging ----
+
+  listBuyerThreads(input: BuyerThreadFeedInput): Promise<BuyerThreadFeedOutput> {
+    return this.buyerMessaging.listBuyerThreads(input);
+  }
+
+  getBuyerThread(ref: BuyerThreadRef): Promise<BuyerThreadContents> {
+    return this.buyerMessaging.getBuyerThread(ref);
+  }
+
+  markBuyerThreadRead(ref: BuyerThreadRef): Promise<void> {
+    return this.buyerMessaging.markBuyerThreadRead(ref);
+  }
+
+  buyerReplyLimits(): BuyerReplyLimits {
+    return this.buyerMessaging.buyerReplyLimits();
+  }
+
+  replyToBuyer(command: BuyerReplyCommand): Promise<BuyerReplyResult> {
+    return this.buyerMessaging.replyToBuyer(command);
   }
 
   /**

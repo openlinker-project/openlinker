@@ -113,7 +113,15 @@ export interface ImportOrderResult {
 /**
  * Client contract for HMAC-signed writes to the OpenLinker PS module.
  */
-export interface IPrestashopOpenLinkerModuleClient {
+/** The module's buyer-reply endpoint (#3608, module 1.12.0), as the buyer-messaging adapter needs it. */
+export interface PrestashopBuyerReplyPort {
+  postBuyerMessage(input: {
+    idCustomerThread: number;
+    message: string;
+  }): Promise<{ idCustomerMessage: number; dateAdd: string | null; mailSent: boolean }>;
+}
+
+export interface IPrestashopOpenLinkerModuleClient extends PrestashopBuyerReplyPort {
   /**
    * Write a per-cart shipping cost into the OL module's sidecar table via
    * its HMAC-authed front controller. Idempotent: re-writing the same

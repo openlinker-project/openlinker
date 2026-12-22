@@ -188,6 +188,7 @@ describe('ShipmentController', () => {
       countOpenOrdersByBundleVersion: jest.fn(),
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
     waybillRetry = { retryForOrder: jest.fn() };
     controller = new ShipmentController(

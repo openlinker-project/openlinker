@@ -116,6 +116,8 @@ export interface OrderListFilterState {
   openReturn: boolean;
   /** `?hasBuyerNote=true` - only orders whose source reported a note (#3539). */
   hasBuyerNote: boolean;
+  /** `?hasUnreadBuyerMessages=true` - only orders with an unread buyer message (#3609). */
+  hasUnreadBuyerMessages: boolean;
   /** `?hidden=true` - show only orders the buyer data retention rule hid (#4289). */
   hidden: boolean;
   /** `?withGift=true` - only orders carrying a gift line (#3940). */
@@ -397,6 +399,18 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
     chip: (s, ctx) =>
       single('hasBuyerNote', ctx.copy.listFilters.chips.buyerNote, s.hasBuyerNote ? ctx.copy.listFilters.chips.buyerNoteValue : null),
   },
+  hasUnreadBuyerMessages: {
+    param: 'hasUnreadBuyerMessages',
+    group: 'exceptions',
+    analyticsName: 'has_unread_buyer_messages',
+    isActive: (s) => s.hasUnreadBuyerMessages,
+    chip: (s, ctx) =>
+      single(
+        'hasUnreadBuyerMessages',
+        ctx.copy.listFilters.chips.buyerMessage,
+        s.hasUnreadBuyerMessages ? ctx.copy.listFilters.chips.buyerMessageValue : null,
+      ),
+  },
   hidden: {
     param: 'hidden',
     group: 'exceptions',
@@ -528,6 +542,7 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
     hideCancelled: params.get('cancelled') === 'false',
     openReturn: params.get('openReturn') === 'true',
     hasBuyerNote: params.get('hasBuyerNote') === 'true',
+    hasUnreadBuyerMessages: params.get('hasUnreadBuyerMessages') === 'true',
     hidden: params.get('hidden') === 'true',
     withGift: params.get('withGift') === 'true',
     withBundle: params.get('withBundle') === 'true',
@@ -557,6 +572,7 @@ export const ORDER_TOGGLE_FILTER_VALUES = {
   cancelled: 'false',
   openReturn: 'true',
   hasBuyerNote: 'true',
+  hasUnreadBuyerMessages: 'true',
   hidden: 'true',
   withGift: 'true',
   withBundle: 'true',
@@ -599,6 +615,7 @@ export function toOrderQueryFilters(
     search: derived.search || undefined,
     openReturn: state.openReturn ? true : undefined,
     hasBuyerNote: state.hasBuyerNote ? true : undefined,
+    hasUnreadBuyerMessages: state.hasUnreadBuyerMessages ? true : undefined,
     hidden: state.hidden ? true : undefined,
     withGift: state.withGift ? true : undefined,
     withBundle: state.withBundle ? true : undefined,

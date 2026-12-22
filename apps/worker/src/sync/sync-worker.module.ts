@@ -27,6 +27,7 @@ import { MailerTransportModule } from '@openlinker/core/mailer';
 import { OperationalSettingsModule } from '@openlinker/core/operational-settings';
 import { OrdersModule } from '@openlinker/core/orders';
 import { ReturnsModule } from '@openlinker/core/returns';
+import { BuyerMessagesModule } from '@openlinker/core/buyer-messages';
 import { AnalyticsModule as CoreAnalyticsModule } from '@openlinker/core/analytics';
 import { CurrencyModule } from '@openlinker/core/currency';
 import { ListingsModule } from '@openlinker/core/listings/services';
@@ -58,6 +59,7 @@ import { MarketplaceOfferPollCreationStatusHandler } from './handlers/marketplac
 import { MarketplaceOffersSyncHandler } from './handlers/marketplace-offers-sync.handler';
 import { MarketplaceOfferStatusSyncHandler } from './handlers/marketplace-offer-status-sync.handler';
 import { MarketplaceReturnsPollHandler } from './handlers/marketplace-returns-poll.handler';
+import { MarketplaceBuyerMessagesPollHandler } from './handlers/marketplace-buyer-messages-poll.handler';
 import { MarketplaceReturnSyncHandler } from './handlers/marketplace-return-sync.handler';
 import { ReturnOrderLineResolverService } from './return-order-line-resolver.service';
 import { MarketplaceReturnsStatusSyncHandler } from './handlers/marketplace-returns-status-sync.handler';
@@ -134,6 +136,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     // ListingsModule's PriceChangeDetectionService, so MasterProductSyncService's
     // @Optional() injection resolves under this role.
     PriceChangeObserverBindingModule,
+    BuyerMessagesModule, // #3608 - BUYER_MESSAGES_SERVICE_TOKEN for the poll handler
     ReturnsModule, // #2330 — exposes RETURN_INGESTION_SERVICE_TOKEN + RETURN_STATUS_SYNC_SERVICE_TOKEN
     MappingsModule, // #3651 — exposes FULFILLMENT_ROUTING_SERVICE_TOKEN for the auto-dispatch handler's parcel profile
     ShippingModule, // Import ShippingModule to access SHIPMENT_STATUS_SYNC_SERVICE_TOKEN (#838)
@@ -183,6 +186,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     MarketplaceOffersSyncHandler,
     MarketplaceOfferStatusSyncHandler,
     MarketplaceReturnsPollHandler,
+    MarketplaceBuyerMessagesPollHandler,
     MarketplaceReturnSyncHandler,
     // #3171 — the worker-side order read the returns context deliberately does
     // not take; the rule and the write live in core.

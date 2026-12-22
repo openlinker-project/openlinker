@@ -237,6 +237,7 @@ const EMPTY_COLUMN_DEFAULTS: Record<string, (() => unknown) | undefined> = {
   syncStatus: () => [],
   syncAttempts: () => [],
   hasBuyerNote: () => false,
+  unreadBuyerMessages: () => 0,
 };
 
 /**
@@ -1063,6 +1064,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       );
     }
 
+    if (filters.hasUnreadBuyerMessages !== undefined) {
+      // #3608 - denormalised count written by the buyer-messages service, so the
+      // list never joins another context's table. Never an OrderHealth bucket (D22).
+      qb.andWhere(
+        filters.hasUnreadBuyerMessages
+          ? OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES
+          : 'rec."unreadBuyerMessages" = 0'
+      );
+    }
+
     // #4289: hidden orders are out of the default list and search. `hidden: true`
     // is the explicit "show hidden" view. Detail reads (`findById`) do not go
     // through this builder, so a direct link to a hidden order still opens.
@@ -1316,6 +1327,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     const toHandle = [
       OrderRecordRepository.IS_ON_PACK_BENCH,
       OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE,
+      OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES,
       hasOpenReturn,
     ]
       .map((predicate) => `(${predicate})`)
@@ -1324,6 +1336,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .addSelect(
         `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_ACTIONABLE_BUYER_NOTE})`,
         'has_buyer_note'
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_UNREAD_BUYER_MESSAGES})`,
+        'has_unread_buyer_messages'
       )
       .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_GIFT})`, 'with_gift')
       .addSelect(`COUNT(*) FILTER (WHERE ${OrderRecordRepository.HAS_BUNDLE})`, 'with_bundle')
@@ -1378,6 +1394,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
         sales_document_issued_on_request: string;
         open_return: string;
         has_buyer_note: string;
+        has_unread_buyer_messages: string;
         with_gift: string;
         with_bundle: string;
         gift_not_added: string;
@@ -1413,6 +1430,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       salesDocumentIssuedOnRequest: Number(raw?.sales_document_issued_on_request ?? 0),
       openReturn: Number(raw?.open_return ?? 0),
       hasBuyerNote: Number(raw?.has_buyer_note ?? 0),
+      hasUnreadBuyerMessages: Number(raw?.has_unread_buyer_messages ?? 0),
       withGift: Number(raw?.with_gift ?? 0),
       withBundle: Number(raw?.with_bundle ?? 0),
       giftNotAdded: Number(raw?.gift_not_added ?? 0),
@@ -2453,6 +2471,9 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * count and the rows it reveals cannot disagree.
    */
   private static readonly HAS_ACTIONABLE_BUYER_NOTE = `rec."hasBuyerNote" = true AND rec."recordStatus" = 'ready'`;
+
+  /** #3608 - the `hasUnreadBuyerMessages: true` filter and its summary count share this predicate. */
+  private static readonly HAS_UNREAD_BUYER_MESSAGES = `rec."unreadBuyerMessages" > 0`;
   /**
    * #4025 - the `dueBefore` list filter (#927) and `countByHealth.dueWithin24h`
    * read this ONE predicate; the caller binds `:dueBefore`.
@@ -3956,6 +3977,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return (result.affected ?? 0) > 0;
   }
 
+  /** #3608 - sole writer of the denormalised unread buyer-message count. */
+  async setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void> {
+    await this.repository.update({ internalOrderId }, { unreadBuyerMessages: count });
+  }
+
   /**
    * Mark this order's buyer note read (#3538). Fill-once, in the
    * {@link markPacked} shape: `buyerNoteReadAt: IsNull()` in the WHERE makes the
@@ -5406,7 +5432,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.buyerDataRedactedAt ?? null,
       readShippingNotice(entity.shippingNotice),
       entity.isGiftOrder ?? false,
-      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null,
+      Number(entity.unreadBuyerMessages ?? 0)
     );
   }
 
