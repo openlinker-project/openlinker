@@ -105,7 +105,16 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
       },
       // No `countKey`: the #2334 returns contract exposes no counts endpoint
       // the nav could read, and a badge is worse absent than wrong.
-      { to: '/returns', page: 'returns', icon: 'returns' },
+      {
+        kind: 'parent',
+        section: 'returns',
+        icon: 'returns',
+        children: [
+          { to: '/returns', page: 'returns', index: true },
+          // The receiving screen, one click from anywhere: parcels arrive all day.
+          { to: '/returns/receive', page: 'returnsReceive' },
+        ],
+      },
       {
         to: '/customers',
         page: 'customers',
