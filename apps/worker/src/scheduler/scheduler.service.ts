@@ -198,6 +198,19 @@ export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
       `automation:${connectionId}:deadlineSweep:${timestamp}`,
   },
   {
+    // Buyer messages (#3608): one bounded sweep of recently changed threads per
+    // OrderSource connection. A connection whose adapter reads no threads
+    // resolves to a no-op in the handler, so the task needs no per-platform gate.
+    taskId: 'buyer-messages-poll',
+    jobType: 'marketplace.buyerMessages.poll',
+    capability: 'OrderSource',
+    enabledEnvVar: 'OL_BUYER_MESSAGES_POLL_ENABLED',
+    cronEnvVar: 'OL_BUYER_MESSAGES_POLL_CRON',
+    defaultCron: '*/5 * * * *',
+    idempotencyKey: (connectionId, timestamp) => `buyerMessages:poll:${connectionId}:${timestamp}`,
+    extraPayload: { schemaVersion: 1 },
+  },
+  {
     taskId: 'master-inventory-sync',
     jobType: 'master.inventory.syncAll',
     capability: 'InventoryMaster',

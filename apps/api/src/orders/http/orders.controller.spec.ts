@@ -241,6 +241,7 @@ describe('OrdersController', () => {
       recordShippingNotice: jest.fn().mockResolvedValue(undefined),
       countOrdersMatchingSearchSince: jest.fn(),
       getBuyerDataAgeHistogram: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
 
     const mockOrderRecordService = {
@@ -1211,6 +1212,7 @@ describe('OrdersController', () => {
         onPackBench: 0,
         openReturn: 0,
         hasBuyerNote: 0,
+        hasUnreadBuyerMessages: 0,
         withGift: 0,
         withBundle: 0,
         giftNotAdded: 0,
@@ -1247,6 +1249,7 @@ describe('OrdersController', () => {
         onPackBench: 14,
         openReturn: 0,
         hasBuyerNote: 0,
+        hasUnreadBuyerMessages: 0,
         withGift: 0,
         withBundle: 0,
         giftNotAdded: 0,
@@ -1283,6 +1286,7 @@ describe('OrdersController', () => {
         onPackBench: 0,
         openReturn: 0,
         hasBuyerNote: 0,
+        hasUnreadBuyerMessages: 0,
         withGift: 0,
         withBundle: 0,
         giftNotAdded: 0,
@@ -1356,6 +1360,7 @@ describe('OrdersController', () => {
         onPackBench: 0,
         openReturn: 2,
         hasBuyerNote: 1,
+        hasUnreadBuyerMessages: 0,
         withGift: 0,
         withBundle: 0,
         giftNotAdded: 0,
@@ -1396,6 +1401,7 @@ describe('OrdersController', () => {
         onPackBench: 0,
         openReturn: 0,
         hasBuyerNote: 0,
+        hasUnreadBuyerMessages: 0,
         withGift: 0,
         withBundle: 0,
         giftNotAdded: 0,

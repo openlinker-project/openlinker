@@ -173,6 +173,7 @@ describe('FulfillmentStatusSyncService', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
 
     routing = {

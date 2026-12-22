@@ -127,6 +127,11 @@ const harness = createIntegrationTestHarness({
     'destination_address_mappings',
     'customer_projections',
     'order_records',
+    // buyer_message_threads (#3608) - buyer-message thread metadata. No ORM
+    // foreign key (a thread outlives its order and connection by value), so the
+    // CASCADE walk cannot reach it; truncate explicitly or a thread leaks into
+    // the next case and collides on UQ_buyer_message_threads_external.
+    'buyer_message_threads',
     // order_line_items (#1985) — the per-line analytics projection. No
     // ORM/migration FK to order_records (plain indexed text column, same
     // choice as invoice_records/refund_records), so nothing cascades from

@@ -508,6 +508,8 @@ export interface IOrderRecordService {
    * unknown order.
    */
   markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord>;
+  /** #3608 - set how many unread buyer-message threads an order has (written by the buyer-messages service). */
+  setUnreadBuyerMessages(internalOrderId: string, count: number): Promise<void>;
 
   /**
    * Mark or unmark this order as a present (#4368). Throws

@@ -767,6 +767,8 @@ export interface OrderRecord {
    * degradation on a pre-#3538 payload.
    */
   hasBuyerNote?: boolean;
+  /** Unread buyer-message threads on the order (#3609). Absent on a pre-#3608 payload. */
+  unreadBuyerMessages?: number;
   /** When the buyer data retention rule hid the order (#4289). `null`/absent = visible. */
   hiddenAt?: string | null;
   /** When the buyer's personal data was erased from the order (#4289). `null`/absent = still stored. */
@@ -1186,6 +1188,8 @@ export interface OrderHealthSummary {
    */
   openReturn?: number;
   hasBuyerNote?: number;
+  /** Orders with an unread buyer message (#3609); the `hasUnreadBuyerMessages` predicate. */
+  hasUnreadBuyerMessages?: number;
   /** Orders carrying a gift line / a bundle (#3935); the `withGift` / `withBundle` predicates. */
   withGift?: number;
   withBundle?: number;
@@ -1313,6 +1317,8 @@ export interface OrderFilters {
    * result set and not just the loaded page.
    */
   hasBuyerNote?: boolean;
+  /** "With a new message" filter (#3609), `?hasUnreadBuyerMessages=`. */
+  hasUnreadBuyerMessages?: boolean;
   /**
    * Buyer data retention (#4289), `?hidden=`. `true` shows ONLY orders the
    * retention rule hid; `false` or omitted excludes them, which is the default

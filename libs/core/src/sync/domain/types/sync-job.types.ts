@@ -39,6 +39,10 @@ export const JobTypeValues = [
   'marketplace.returns.poll',
   'marketplace.return.sync',
   'marketplace.returns.statusSync',
+  // Buyer messages (#3608): one bounded sweep of a connection's recently changed
+  // threads. One job per connection, no child per thread: the thread list carries
+  // the metadata, bodies are fetched only when a thread is opened.
+  'marketplace.buyerMessages.poll',
   // Orphan re-attribution reconcile (#2332). Namespaced `returns.*` rather than
   // `marketplace.*` because, unlike the three above, it contacts NO marketplace: it
   // re-checks OL's own orphan returns against `identifier_mappings` and writes a local
@@ -443,6 +447,7 @@ export const ConnectionWideJobTypeValues = [
   'marketplace.order.fxStampSweep',
   'marketplace.returns.poll',
   'marketplace.returns.statusSync',
+  'marketplace.buyerMessages.poll',
   'returns.orphan.reconcile',
   'automation.trigger.deadlineSweep',
   'marketplace.offers.sync',

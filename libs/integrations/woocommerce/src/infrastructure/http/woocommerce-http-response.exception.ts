@@ -21,6 +21,8 @@ export class WooCommerceHttpResponseException extends Error {
     // `product_invalid_sku`), when present. Lets the adapter map known codes
     // to domain exceptions without parsing the human-readable message.
     readonly errorCode?: string,
+    /** The shop's own `message` from the response body; `message` above is OpenLinker's text with the URL. */
+    readonly shopMessage?: string,
   ) {
     super(message);
     this.name = 'WooCommerceHttpResponseException';

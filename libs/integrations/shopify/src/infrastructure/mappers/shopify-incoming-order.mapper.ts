@@ -57,6 +57,15 @@ import type {
   ShopifyTaxLine,
 } from '../../domain/types/shopify-api.types';
 import { parseShopifyAmount } from './shopify-product.mapper';
+import { PICKUP_POINT_NOTE_PREFIX } from './shopify-order-input.mapper';
+
+function withoutPickupPointLine(note: string | null | undefined): string | null | undefined {
+  if (typeof note !== 'string') return note;
+  return note
+    .split('\n')
+    .filter((line) => !line.trim().startsWith(PICKUP_POINT_NOTE_PREFIX))
+    .join('\n');
+}
 
 function nonEmpty(raw: string | null | undefined): string | undefined {
   return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : undefined;
@@ -372,7 +381,9 @@ export function mapShopifyOrderToIncoming(
         }),
     // `note` is part of the complete order resource, so an empty one is the
     // buyer leaving none, not the field being unreadable.
-    buyerNote: nonEmpty(order.note) ?? null,
+    // The `Pickup point:` line is OpenLinker's own (written when it created
+    // the order in this shop), never the buyer's words (#3608).
+    buyerNote: nonEmpty(withoutPickupPointLine(order.note)) ?? null,
     ...(codToCollect === undefined ? {} : { codToCollect }),
     placedAt,
     createdAt: order.createdAt,

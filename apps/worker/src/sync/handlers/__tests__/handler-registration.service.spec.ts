@@ -68,7 +68,7 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(() => registry.assertFullLaneCoverage()).not.toThrow();
   });
 
-  it('should partition the 77 job types 21/43/5/8 per ADR-050 decision 1', () => {
+  it('should partition the 78 job types 21/43/5/9 per ADR-050 decision 1', () => {
     // 17: four of the SIX fulfilment job types are `realtime` by
     // cost-of-starvation. The other two, #2712's
     // `fulfillment.work.timeoutSweep` and #2728's
@@ -179,7 +179,9 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     expect(registry.getJobTypesByLane('fiscal')).toHaveLength(5);
     // #4179's `marketplace.notifications.drain` is the eighth: like the orders
     // poll it shortens, one cron-paced read that enqueues `realtime` children.
-    expect(registry.getJobTypesByLane('fan-out')).toHaveLength(8);
+    // #3608's `marketplace.buyerMessages.poll` is the ninth: a cron-paced sweep
+    // of each order source's buyer threads, metadata only.
+    expect(registry.getJobTypesByLane('fan-out')).toHaveLength(9);
   });
 
   it('should lane the routing reaper bulk and its re-route child realtime (#2731)', () => {

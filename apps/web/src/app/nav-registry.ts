@@ -99,6 +99,8 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
             countKey: 'dispatchRisk',
             requiresRole: READERS,
           },
+          // Buyer messages (#3609); every read is `@Roles('admin', 'operator', 'viewer')`.
+          { to: '/orders/messages', page: 'buyerMessages', requiresRole: READERS },
         ],
       },
       // No `countKey`: the #2334 returns contract exposes no counts endpoint

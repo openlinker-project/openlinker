@@ -27,6 +27,7 @@ import bundleReturns from './bundle-returns.json';
 import bundles from './bundles.json';
 import buyerData from './buyer-data.json';
 import buyerEmails from './buyer-emails.json';
+import buyerMessages from './buyer-messages.json';
 import connections from './connections.json';
 import content from './content.json';
 import currencySettings from './currency-settings.json';
@@ -88,6 +89,7 @@ const polish: PolishCopy<Messages> = {
   bundles,
   'buyer-data': buyerData,
   'buyer-emails': buyerEmails,
+  'buyer-messages': buyerMessages,
   connections,
   content,
   'currency-settings': currencySettings,

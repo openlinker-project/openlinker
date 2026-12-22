@@ -189,8 +189,10 @@ const lazyRoutes = collectLazyRoutes([
  * email editor (`automations/emails/:template`) is added, from 107 to 106.
  *
  * #3775 adds the payment kinds page (`orders/payments`), from 106 to 107.
+ *
+ * #3609 adds the buyer messages inbox (`orders/messages`), from 107 to 108.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 107;
+const EXPECTED_LAZY_ROUTE_COUNT = 108;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

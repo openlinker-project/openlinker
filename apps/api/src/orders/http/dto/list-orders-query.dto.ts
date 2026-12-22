@@ -437,6 +437,17 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @ApiPropertyOptional({
     type: Boolean,
     description:
+      '"Has an unread buyer message" filter (#3608): true keeps only orders with at least one unread buyer-message ' +
+      'thread, false only those with none, omitted does not filter. Reads a denormalised count, never a health bucket (D22).',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hasUnreadBuyerMessages?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
       'Buyer data retention (#4289): true shows only orders hidden by the retention rule, false or omitted ' +
       'excludes them (the default list and search). Hidden orders are never deleted and still open by id.',
   })

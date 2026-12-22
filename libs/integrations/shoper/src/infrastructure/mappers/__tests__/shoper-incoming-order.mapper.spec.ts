@@ -462,3 +462,17 @@ describe('mapShoperOrderToIncoming gift app lines (#3937)', () => {
     expect(item.gift).toEqual({ source: 'channel' });
   });
 });
+
+describe('buyer note from Shoper notes (#3608)', () => {
+  it('should read the buyer remark as the buyer note', () => {
+    expect(mapShoperOrderToIncoming(buildOrderRow({ notes: ' Proszę dzwonić ' }), LINES, CTX).buyerNote).toBe('Proszę dzwonić');
+  });
+
+  it('should read a blank remark as no note', () => {
+    expect(mapShoperOrderToIncoming(buildOrderRow({ notes: '' }), LINES, CTX).buyerNote).toBeNull();
+  });
+
+  it('should leave the note unknown when the response has no notes field', () => {
+    expect('buyerNote' in mapShoperOrderToIncoming(buildOrderRow(), LINES, CTX)).toBe(false);
+  });
+});

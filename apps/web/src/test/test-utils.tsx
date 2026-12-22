@@ -267,6 +267,26 @@ export function createMockApiClient(
       sendTest: vi.fn().mockResolvedValue(undefined),
       ...overrides.buyerEmails,
     },
+    buyerMessages: {
+      inbox: vi.fn(),
+      connections: vi.fn(),
+      orderContact: vi.fn().mockResolvedValue({
+        internalOrderId: '',
+        capabilities: null,
+        threads: [],
+        customerNotes: null,
+        messageTypes: null,
+        returnComments: null,
+        failedParts: [],
+      }),
+      openThread: vi.fn(),
+      markThreadRead: vi.fn().mockResolvedValue(undefined),
+      reply: vi.fn(),
+      sendMessageType: vi.fn(),
+      writeCustomerNote: vi.fn(),
+      checkNow: vi.fn(),
+      ...overrides.buyerMessages,
+    },
     // #2364. `getSummary` / `listByTrigger` default to the SHAPE the parse
     // layer returns (`{items, droppedCount}`), not a bare array — a mock that
     // returned `[]` would let a component read `.items` as undefined and pass,

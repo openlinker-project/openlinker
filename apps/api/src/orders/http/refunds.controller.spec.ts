@@ -85,6 +85,7 @@ describe('RefundsController', () => {
       countOrdersForSkusSince: jest.fn(),
       listObservedSourcePaymentMethods: jest.fn(),
       fillUnknownPaymentMethodForKey: jest.fn(),
+      setUnreadBuyerMessages: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

@@ -170,6 +170,13 @@ export class OrderHealthSummaryResponseDto {
 
   @ApiProperty({
     description:
+      'Orders with an unread buyer message (#3608) - the ?hasUnreadBuyerMessages=true predicate. ' +
+      'Orthogonal to the health partition.',
+  })
+  hasUnreadBuyerMessages!: number;
+
+  @ApiProperty({
+    description:
       'Orders carrying a gift line (#3935) - the ?withGift=true predicate. Orthogonal to the health partition.',
   })
   withGift!: number;

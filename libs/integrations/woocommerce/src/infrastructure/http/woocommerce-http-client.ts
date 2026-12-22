@@ -220,6 +220,7 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
             response.status,
             `WooCommerce returned HTTP ${response.status}: ${url}`,
             errorCode,
+            envelope.message,
           );
         }
 
@@ -253,7 +254,7 @@ export class WooCommerceHttpClient implements IWooCommerceHttpClient {
         if (!idempotent && response.status >= 500) {
           throw new WooCommerceAmbiguousWriteException(message, method, url, response.status);
         }
-        throw new WooCommerceHttpResponseException(response.status, message, errorCode);
+        throw new WooCommerceHttpResponseException(response.status, message, errorCode, envelope.message);
       } catch (err) {
         if (
           err instanceof WooCommerceUnauthorizedException ||
