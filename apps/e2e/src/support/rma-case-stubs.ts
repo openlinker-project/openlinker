@@ -65,7 +65,8 @@ function thread(
   const record = {
     ...(tpl.record as Record<string, unknown>),
     id: `thr-${c.slug}`,
-    kind: 'conversation',
+    // A channel dispute is its claim thread; the dispute card answers only that one.
+    kind: c.rawStatus?.includes('DISPUT') ? 'claim' : 'conversation',
     externalThreadId: `conv-${c.slug}`,
     internalOrderId: orderId,
     connectionId: conn,

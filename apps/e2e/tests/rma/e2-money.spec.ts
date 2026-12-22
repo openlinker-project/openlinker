@@ -128,11 +128,18 @@ test.describe('RMA E2 money (#4624)', () => {
 
     // A buyer return from the 21.12 sandbox session whose line is tied to its order line.
     const list = await ol.get<{
-      items: Array<{ id: string; internalOrderId: string | null; declinedAt: string | null }>;
+      items: Array<{
+        id: string;
+        kind: string;
+        internalOrderId: string | null;
+        declinedAt: string | null;
+      }>;
     }>(`/returns?limit=50&sourceConnectionId=${connectionId}`);
     let target: { returnId: string; amount: string } | undefined;
     for (const item of list.items) {
-      if (item.internalOrderId === null || item.declinedAt !== null) continue;
+      // A complaint is settled by its own decision, never by this refund.
+      if (item.kind !== 'return' || item.internalOrderId === null || item.declinedAt !== null)
+        continue;
       const detail = await ol.get<{
         refunds: unknown[];
         lines: Array<{
@@ -151,8 +158,11 @@ test.describe('RMA E2 money (#4624)', () => {
       )
         continue;
       const order = await ol.get<{
+        paymentMethod: string | null;
         orderSnapshot: { items: Array<{ id: string; price: number }> };
       }>(`/orders/${item.internalOrderId}`);
+      // Allegro refuses a refund of a cash-on-delivery order the buyer has not paid.
+      if (order.paymentMethod !== 'online') continue;
       const price = order.orderSnapshot.items.find((i) => i.id === line.resolvedOrderLineId)?.price;
       if (price === undefined) continue;
       target = { returnId: item.id, amount: (price * line.quantityAdvised).toFixed(2) };

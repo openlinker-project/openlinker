@@ -52,7 +52,13 @@ export function rmaOl(
       return json<T>(await request.get(url(path), { headers: await headers() }), `GET ${path}`);
     },
     async post<T>(path: string, body: unknown = {}): Promise<{ status: number; body: T }> {
-      const response = await request.post(url(path), { data: body, headers: await headers() });
+      // Issuing a document waits on the provider's own async task (inFakt can take tens of
+      // seconds on its sandbox), so the request outlives the default 15 s.
+      const response = await request.post(url(path), {
+        data: body,
+        headers: await headers(),
+        timeout: 120_000,
+      });
       const text = await response.text();
       return { status: response.status(), body: (text === '' ? null : JSON.parse(text)) as T };
     },

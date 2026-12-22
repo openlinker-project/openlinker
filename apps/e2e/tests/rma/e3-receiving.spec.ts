@@ -87,6 +87,11 @@ test.describe('RMA E3 receiving (#4624)', () => {
     await page.locator('.rv-step input[type=file]').setInputFiles(PHOTO);
     await expect(page.locator('.rv-photo-add')).toContainText('Zdjęć: 1');
     await closeParcel(page, ps.id);
+    // The third unit is more than the order sold, so the close stops after the undo
+    // window and asks; the operator confirms the parcel really holds it.
+    const overSold = page.getByTestId('receive-over-returned');
+    await expect(overSold).toContainText('Zapisz mimo to tylko wtedy', { timeout: UNDO_MS + 30_000 });
+    await overSold.getByRole('button', { name: 'Zapisz mimo to' }).click();
 
     const line = await waitForLine(
       ol,
