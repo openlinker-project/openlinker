@@ -936,7 +936,13 @@
       "label": "Zaznaczone zwroty",
       "refund": "Zwróć pieniądze ({n})",
       "result": "Zwrócono pieniądze: {done} z {total}.",
-      "selected": "Zaznaczono {n}"
+      "selected": "Zaznaczono {n}",
+      "selectedPlural": {
+        "one": "Zaznaczono {n} zwrot",
+        "few": "Zaznaczono {n} zwroty",
+        "many": "Zaznaczono {n} zwrotów",
+        "other": "Zaznaczono {n} zwrotu"
+      }
     },
     "caption": "Zwroty",
     "channelLabel": "Kanał",
@@ -945,7 +951,9 @@
       "channel": "Kanał",
       "due": "Termin",
       "next": "Co zrobić",
-      "return": "Zwrot"
+      "return": "Zwrot",
+      "kind": "Rodzaj",
+      "opened": "Zgłoszony"
     },
     "complaintMark": "reklamacja",
     "csv": {
@@ -1008,7 +1016,29 @@
       "transit": "W drodze"
     },
     "tabsLabel": "Zwroty według stanu",
-    "title": "Zwroty i reklamacje"
+    "title": "Zwroty i reklamacje",
+    "eyebrow": "Sprzedaż",
+    "returnFields": "Produkt, numer, klient i kanał",
+    "kind": {
+      "return": "Zwrot",
+      "complaint": "Reklamacja"
+    },
+    "sorts": {
+      "openedDesc": "Najnowsze zgłoszenia",
+      "openedAsc": "Najstarsze zgłoszenia",
+      "amountDesc": "Najwyższa kwota",
+      "dueAsc": "Najbliższy termin"
+    },
+    "clearFilters": "Wyczyść filtry",
+    "emptyFiltered": "Żaden zwrot nie pasuje do wyszukiwania i filtrów.",
+    "emptyByTab": {
+      "todo": "Nie ma zwrotów do zrobienia.",
+      "dispute": "Żaden zwrot nie jest w sporze.",
+      "transit": "Żadna paczka nie jest w drodze.",
+      "closed": "Nie ma jeszcze zamkniętych zwrotów."
+    },
+    "emptyHeading": "Nic tu nie ma",
+    "noResultTitle": "Brak wyników"
   },
   "rmaReport": {
     "back": "Zwroty i reklamacje",

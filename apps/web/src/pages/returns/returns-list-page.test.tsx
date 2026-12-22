@@ -68,14 +68,14 @@ function result(items: ReturnListItem[]): ReturnListResult {
   } as unknown as ReturnListResult;
 }
 
-function setup(items: ReturnListItem[] = [row()]) {
+function setup(items: ReturnListItem[] = [row()], route = '/returns') {
   const list = vi.fn().mockResolvedValue(result(items));
   const confirmRefund = vi.fn().mockResolvedValue({ moneyState: 'refunded' });
   const apiClient = createMockApiClient({
     returns: { list, confirmRefund },
     connections: { list: vi.fn().mockResolvedValue([{ id: 'conn_1', name: 'Allegro', enabledCapabilities: ['OrderSource'] }]) },
   });
-  renderWithProviders(<ReturnsListPage />, { apiClient, route: '/returns', sessionAdapter: createAuthenticatedSessionAdapter() });
+  renderWithProviders(<ReturnsListPage />, { apiClient, route, sessionAdapter: createAuthenticatedSessionAdapter() });
   return { list, confirmRefund };
 }
 
@@ -90,11 +90,9 @@ describe('ReturnsListPage', () => {
     expect(within(tableRow).getByText(/(za|in) 2 (dni|days)/)).toBeInTheDocument();
   });
 
-  it('should count the tabs and ask the server for the one picked', async () => {
-    const { list } = setup();
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(COPY.tabs.transit) }));
+  it('should ask the server for the view the address names', async () => {
+    const { list } = setup([row()], '/returns?tab=transit');
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ tab: 'transit' }), expect.anything()));
-    expect(screen.getByRole('button', { name: new RegExp(COPY.tabs.closed) })).toHaveTextContent('214');
   });
 
   it('should send the search to the server', async () => {
@@ -114,7 +112,7 @@ describe('ReturnsListPage', () => {
 
   it('should say there is nothing to do on an empty to-do tab', async () => {
     setup([]);
-    expect(await screen.findByText(COPY.emptyTitle)).toBeInTheDocument();
+    expect(await screen.findByText(COPY.emptyByTab.todo)).toBeInTheDocument();
   });
 
   it('should mark a complaint and give its deadline consequence', async () => {

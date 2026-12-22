@@ -640,3 +640,21 @@
 
 /* ---------- list: pages beyond the first (#4624 E7) ---------- */
 .rv-pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
+
+/* The returns list on the shared table (#4624 E7): page actions and the cells' own layout. */
+.rv-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.returns-table .rv-who__text {
+  min-width: 0;
+}
+.returns-table .rv-when {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+/* Four default columns fit well under the shared 1120px floor; scroll only when a narrow window truly needs it. */
+.returns-table.list-table--fixed .data-table { min-width: 720px; }

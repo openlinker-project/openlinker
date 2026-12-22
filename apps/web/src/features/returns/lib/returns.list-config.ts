@@ -1,117 +1,75 @@
 /**
- * Returns list config (#4241)
+ * Returns list registry (#4624 E7)
  *
- * What the Returns list declares to the saved-views engine: the filters a view
- * may carry, the built-in views (the worklist segments, spec 4.1) and the column
- * registry. The API has no sort for returns, so the list declares none and the
- * engine keeps `sort` out of the address.
+ * The returns list on the shared list engine, like every other list: the
+ * built-in views are the four states a return can be in (to do, in dispute,
+ * on the way, closed), the Columns panel offers the facts a row can show, and
+ * the sorts order the page on screen (`GET /returns` takes no sort).
  *
- * Cell renderers belong to the page, so the registry is a factory taking them.
+ * Filter keys are the API's own (`tab`, `sourceConnectionId`), so a saved view
+ * passes the server's check against `ListReturnsQueryDto`.
  *
  * @module apps/web/src/features/returns/lib
  */
 import type { ReactNode } from 'react';
 import type { ListRegistry, SystemViewDef } from '../../saved-views';
 import { withColumnLayout } from '../../saved-views';
-import { isReturnBucket, isReturnLineReason, isReturnMoneyState, type ReturnListItem } from '../api/returns.types';
-import { RETURN_SEGMENT_TONES, RETURN_SEGMENT_VALUES, isReturnSegment, type ReturnSegment } from './return-segments';
-import { isReturnStage } from './return-stage.types';
+import { RETURN_LIST_TAB_VALUES, type ReturnListItem, type ReturnListTab } from '../api/returns.types';
 
-/** Id of the built-in view that clears the segment. */
-export const ALL_RETURNS_VIEW_ID = 'all';
+/** The view a list opens on: what needs doing. Its query is empty because `todo` is the API default. */
+export const DEFAULT_RETURNS_VIEW_ID: ReturnListTab = 'todo';
 
-/**
- * Narrower header breakpoints the table already used; the registry has no
- * notion of them, so the page re-applies them after the engine builds columns.
- */
-const RETURN_COLUMN_HIDE_BELOW: Record<string, 480 | 768 | 1024 | 1280> = {
-  source: 1024,
-  opened: 768,
-  sourceStatus: 768,
-};
+export const isReturnListTab = (raw: string): raw is ReturnListTab =>
+  (RETURN_LIST_TAB_VALUES as readonly string[]).includes(raw);
+
+export type ReturnsColumnId = 'next' | 'amount' | 'due' | 'channel' | 'kind' | 'opened';
 
 export interface ReturnsListConfigInput {
-  labels: {
-    return: string;
-    returnFields: string;
-    order: string;
-    orderFields: string;
-    source: string;
-    sourceFields: string;
-    opened: string;
-    sourceStatus: string;
-    stage: string;
-    stageFields: string;
-  };
-  /** Operator names of the built-in views: `all` plus one per segment. */
-  viewNames: Record<'all' | ReturnSegment, string>;
-  headers: {
-    return: ReactNode;
-    order: ReactNode;
-    source: ReactNode;
-    opened: ReactNode;
-    sourceStatus: ReactNode;
-    stage: ReactNode;
-  };
-  cells: {
-    return: (row: ReturnListItem) => ReactNode;
-    order: (row: ReturnListItem) => ReactNode;
-    source: (row: ReturnListItem) => ReactNode;
-    opened: (row: ReturnListItem) => ReactNode;
-    sourceStatus: (row: ReturnListItem) => ReactNode;
-    stage: (row: ReturnListItem) => ReactNode;
-  };
+  labels: Record<'return' | 'returnFields' | ReturnsColumnId, string>;
+  sorts: Record<'openedDesc' | 'openedAsc' | 'amountDesc' | 'dueAsc', string>;
+  viewNames: Record<ReturnListTab, string>;
+  cells: Record<'return' | ReturnsColumnId, (row: ReturnListItem) => ReactNode>;
 }
 
-export function returnsSystemViews(names: ReturnsListConfigInput['viewNames']): SystemViewDef[] {
-  return [
-    { id: ALL_RETURNS_VIEW_ID, name: names.all, query: '' },
-    ...RETURN_SEGMENT_VALUES.map(
-      (segment): SystemViewDef => {
-        const tone = RETURN_SEGMENT_TONES[segment];
-        return {
-          id: segment,
-          name: names[segment],
-          query: `segment=${segment}`,
-          tone: tone === 'error' || tone === 'warning' ? tone : undefined,
-        };
-      },
-    ),
-  ];
+export function returnsSystemViews(names: Record<ReturnListTab, string>): SystemViewDef[] {
+  return RETURN_LIST_TAB_VALUES.map((tab) => ({
+    id: tab,
+    name: names[tab],
+    query: tab === DEFAULT_RETURNS_VIEW_ID ? '' : `tab=${tab}`,
+    tone: tab === 'dispute' ? ('warning' as const) : undefined,
+  }));
 }
 
 export function createReturnsListRegistry(input: ReturnsListConfigInput): ListRegistry<ReturnListItem> {
-  const { labels, headers, cells } = input;
+  const { labels, cells } = input;
   return {
     pageKey: 'returns',
     locked: {
       id: 'return',
       label: labels.return,
       description: labels.returnFields,
-      header: headers.return,
+      header: labels.return,
       render: cells.return,
+      lines: 2,
     },
-    columns: withColumnLayout([
-      { id: 'order', label: labels.order, description: labels.orderFields, defaultVisible: true, header: headers.order, render: cells.order },
-      { id: 'source', label: labels.source, description: labels.sourceFields, defaultVisible: true, header: headers.source, render: cells.source },
-      { id: 'opened', label: labels.opened, defaultVisible: true, header: headers.opened, render: cells.opened },
-      { id: 'sourceStatus', label: labels.sourceStatus, defaultVisible: true, header: headers.sourceStatus, render: cells.sourceStatus },
-      { id: 'stage', label: labels.stage, description: labels.stageFields, defaultVisible: true, header: headers.stage, render: cells.stage },
-    ], { hideBelow: RETURN_COLUMN_HIDE_BELOW }),
-    filters: [
-      { key: 'segment', parse: (raw) => isReturnSegment(raw) },
-      { key: 'bucket', parse: (raw) => isReturnBucket(raw) },
-      { key: 'stage', parse: (raw) => isReturnStage(raw) },
-      { key: 'money', parse: (raw) => isReturnMoneyState(raw) },
-      { key: 'reason', parse: (raw) => isReturnLineReason(raw) },
-      { key: 'sourceConnectionId' },
-      { key: 'createdFrom' },
-      { key: 'createdTo' },
-      { key: 'openedFrom' },
-      { key: 'openedTo' },
+    columns: withColumnLayout(
+      [
+        { id: 'next', label: labels.next, defaultVisible: true, width: '14rem', header: labels.next, render: cells.next },
+        { id: 'channel', label: labels.channel, defaultVisible: false, width: '9rem', header: labels.channel, render: cells.channel, hideBelow: 1024 },
+        { id: 'kind', label: labels.kind, defaultVisible: false, width: '7rem', header: labels.kind, render: cells.kind, hideBelow: 1024 },
+        { id: 'opened', label: labels.opened, defaultVisible: false, width: '7rem', header: labels.opened, render: cells.opened, sortKey: 'opened', hideBelow: 768 },
+        { id: 'amount', label: labels.amount, defaultVisible: true, width: '8rem', header: labels.amount, render: cells.amount, align: 'right', sortKey: 'amount', hideBelow: 480 },
+        { id: 'due', label: labels.due, defaultVisible: true, width: '8.5rem', header: labels.due, render: cells.due, align: 'right', sortKey: 'due', lines: 2 },
+      ],
+      {},
+    ),
+    filters: [{ key: 'tab', parse: isReturnListTab }, { key: 'sourceConnectionId' }],
+    sorts: [
+      { key: 'opened', dir: 'desc', label: input.sorts.openedDesc },
+      { key: 'opened', dir: 'asc', label: input.sorts.openedAsc },
+      { key: 'amount', dir: 'desc', label: input.sorts.amountDesc },
+      { key: 'due', dir: 'asc', label: input.sorts.dueAsc },
     ],
-    // The API sorts newest first and offers no other order, so the engine offers none and keeps `sort` out of the address.
-    sorts: [],
     defaultSort: { key: 'opened', dir: 'desc' },
     systemViews: returnsSystemViews(input.viewNames),
   };

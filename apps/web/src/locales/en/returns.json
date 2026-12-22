@@ -928,7 +928,11 @@
       "label": "Selected returns",
       "refund": "Refund ({n})",
       "result": "Refunded: {done} of {total}.",
-      "selected": "{n} selected"
+      "selected": "{n} selected",
+      "selectedPlural": {
+        "one": "{n} return selected",
+        "other": "{n} returns selected"
+      }
     },
     "caption": "Returns",
     "channelLabel": "Channel",
@@ -937,7 +941,9 @@
       "channel": "Channel",
       "due": "Due",
       "next": "Next step",
-      "return": "Return"
+      "return": "Return",
+      "kind": "Type",
+      "opened": "Opened"
     },
     "complaintMark": "complaint",
     "csv": {
@@ -998,7 +1004,29 @@
       "transit": "On the way"
     },
     "tabsLabel": "Returns by state",
-    "title": "Returns and complaints"
+    "title": "Returns and complaints",
+    "eyebrow": "Sales",
+    "returnFields": "Product, number, buyer and channel",
+    "kind": {
+      "return": "Return",
+      "complaint": "Complaint"
+    },
+    "sorts": {
+      "openedDesc": "Newest first",
+      "openedAsc": "Oldest first",
+      "amountDesc": "Highest amount",
+      "dueAsc": "Nearest deadline"
+    },
+    "clearFilters": "Clear filters",
+    "emptyFiltered": "No return matches the search and filters.",
+    "emptyByTab": {
+      "todo": "Nothing to do on returns.",
+      "dispute": "No return is in dispute.",
+      "transit": "No parcel is on its way.",
+      "closed": "No closed returns yet."
+    },
+    "emptyHeading": "Nothing here",
+    "noResultTitle": "No results"
   },
   "rmaReport": {
     "back": "Returns and complaints",
