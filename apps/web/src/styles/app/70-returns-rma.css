@@ -693,3 +693,9 @@
 .rv-details :is(section, footer, div) > .button { justify-self: start; align-self: flex-start; width: auto; }
 /* Every fact value at one size, the channel link included. */
 .rv-details__fact dd :is(a, span, strong) { font-size: inherit; }
+
+/* The refusal sent (#4624): its reason, then the buyer's message as written. */
+.rv-decline-note { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.rv-decline-note p { margin: 0; }
+.rv-decline-note__message { display: grid; gap: var(--space-1); margin: 0; }
+.rv-decline-note__message .rv-quote { margin: 0; white-space: pre-wrap; }

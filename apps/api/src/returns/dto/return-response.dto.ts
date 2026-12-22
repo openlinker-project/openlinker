@@ -541,7 +541,26 @@ export class ReturnRefundDto {
 }
 
 /** The hydrated aggregate: the header above, plus its lines and the decline fact. */
+/** What OpenLinker sent the channel when it refused this return (#4624): the reason and the buyer's message. */
+export class ReturnDeclineNoteDto {
+  @ApiProperty({ description: 'The reason code sent to the channel.' })
+  reasonCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The operator-picked reason, when the dialog offered one.' })
+  reason!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The message sent to the buyer, verbatim.' })
+  comment!: string | null;
+}
+
 export class ReturnResponseDto extends ReturnListItemResponseDto {
+  @ApiProperty({
+    type: ReturnDeclineNoteDto,
+    nullable: true,
+    description: "The refusal OpenLinker sent, read from its decline request; null when OpenLinker sent none (the channel's own refusal, or none at all).",
+  })
+  decline!: ReturnDeclineNoteDto | null;
+
   @ApiProperty({ type: [ReturnLineResponseDto], description: 'Ordered by lineIndex.' })
   lines!: ReturnLineResponseDto[];
 

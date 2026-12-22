@@ -78,6 +78,7 @@ describe('ReturnsController', () => {
     listRestockAttestations: jest.Mock;
   };
   let refunds: { getRefundsForReturn: jest.Mock };
+  let orderChanges: { findLatestByTarget: jest.Mock };
   let orderRecords: { getOrderRecord: jest.Mock; findByIds: jest.Mock; findMany: jest.Mock };
   let returnsService: {
     listReturns: jest.Mock;
@@ -150,6 +151,7 @@ describe('ReturnsController', () => {
     };
 
     refunds = { getRefundsForReturn: jest.fn().mockResolvedValue([]) };
+    orderChanges = { findLatestByTarget: jest.fn().mockResolvedValue(null) };
     orderRecords = {
       getOrderRecord: jest.fn().mockResolvedValue({ currency: 'PLN' }),
       findByIds: jest.fn().mockResolvedValue([]),
@@ -161,7 +163,8 @@ describe('ReturnsController', () => {
       custody as never,
       refunds as never,
       orderRecords as never,
-      { getProductsByIds: jest.fn().mockResolvedValue([]) } as never
+      { getProductsByIds: jest.fn().mockResolvedValue([]) } as never,
+      orderChanges as never
     );
   });
 
@@ -385,6 +388,7 @@ describe('ReturnsController', () => {
         'complaint',
         'counters',
         'createdAt',
+        'decline',
         'declineAvailability',
         'declinedAt',
         'exchange',
@@ -494,6 +498,28 @@ describe('ReturnsController', () => {
       returnsService.getReturnIngestionAvailability.mockRejectedValue(new Error('registry down'));
 
       await expect(controller.getIngestionAvailability()).rejects.toThrow('registry down');
+    });
+  });
+
+  describe('the refusal sent (#4624)', () => {
+    it('should carry the reason and the message OpenLinker sent with a confirmed refusal', async () => {
+      returnsService.getReturn.mockResolvedValue(buildRecord({ declinedAt: new Date('2026-12-22T10:35:14Z') }));
+      orderChanges.findLatestByTarget.mockResolvedValue({
+        status: 'confirmed',
+        payload: { reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' },
+      });
+
+      const result = await controller.getReturn(buildRecord().id);
+
+      expect(orderChanges.findLatestByTarget).toHaveBeenCalledWith(buildRecord().internalOrderId, buildRecord().id, 'return.decline');
+      expect(result.decline).toEqual({ reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' });
+    });
+
+    it('should report no refusal when the channel turned the request down', async () => {
+      returnsService.getReturn.mockResolvedValue(buildRecord({ declinedAt: new Date('2026-12-22T10:35:14Z') }));
+      orderChanges.findLatestByTarget.mockResolvedValue({ status: 'declined', payload: { reasonCode: 'X', comment: 'y' } });
+
+      expect((await controller.getReturn(buildRecord().id)).decline).toBeNull();
     });
   });
 });

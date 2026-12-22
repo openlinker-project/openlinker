@@ -12,7 +12,7 @@
  * @module apps/api/src/returns
  */
 import { Module } from '@nestjs/common';
-import { OrdersModule } from '@openlinker/core/orders';
+import { OrderChangesModule, OrdersModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
 import { ReturnsModule } from '@openlinker/core/returns';
 import { IntegrationsModule as ApiIntegrationsModule } from '../integrations/integrations.module';
@@ -29,7 +29,7 @@ import { ReturnReportController } from './http/return-report.controller';
   // since #2376 with the same argument in its own docblock.
   // #4624 E3: the receive view also reads the catalogue (barcode, picture) and
   // the connection name, so the bench needs no access to either register.
-  imports: [ReturnsModule, OrdersModule, ProductsModule, ApiIntegrationsModule],
+  imports: [ReturnsModule, OrdersModule, OrderChangesModule, ProductsModule, ApiIntegrationsModule],
   // ReturnReceiveController FIRST: its literal `receive-queue` must register
   // before ReturnsController's `:returnId`, or that route swallows it.
   // ReturnReportController too: `report` is a literal path beside `:returnId`.

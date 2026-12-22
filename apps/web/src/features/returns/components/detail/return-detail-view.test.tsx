@@ -112,6 +112,17 @@ describe('ReturnDetailView (#4624)', () => {
     expect(screen.getByRole('button', { name: /Allegro/ })).toBeDisabled();
   });
 
+  it('should show the reason and the message sent with a refusal', () => {
+    render({
+      detail: makeReturnDetail({
+        declinedAt: '2026-12-22T10:35:14.000Z',
+        decline: { reasonCode: 'REFUND_REJECTED', reason: 'damaged', comment: 'Kubek wrócił pęknięty.' },
+      }),
+    });
+    expect(screen.getByText(new RegExp(getMessages('returns').detail.decline.reasons.damaged))).toBeInTheDocument();
+    expect(screen.getByText('Kubek wrócił pęknięty.')).toBeInTheDocument();
+  });
+
   it('should report a refund the channel refused as refused, with its words, never as saved', async () => {
     const confirmRefund = vi.fn().mockResolvedValue({
       moneyState: 'denied',

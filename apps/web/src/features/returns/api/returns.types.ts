@@ -519,6 +519,11 @@ export interface ReturnCorrectionProposalResult {
 
 export interface ReturnDetail extends ReturnListItem {
   lines: ReturnLine[];
+  /**
+   * #4624: the refusal OpenLinker sent, with its reason and the message to the
+   * buyer. `null` when OpenLinker sent none; optional for older fixtures.
+   */
+  decline?: { reasonCode: string; reason: string | null; comment: string | null } | null;
   declineAvailability: ReturnDeclineAvailability;
   authorizeAvailability: ReturnAuthorizeAvailability;
   /** #4624 E2: whether the channel takes a commission claim. Optional for older fixtures. */

@@ -597,6 +597,8 @@
     "channelUnknown": "the channel",
     "declined": {
       "body": "{date}.",
+      "message": "Message to the buyer",
+      "reason": "Reason: {reason}.",
       "title": "Return refused"
     },
     "details": {

@@ -213,6 +213,24 @@ export function ReturnDetailView(props: Props): ReactElement {
   );
 }
 
+/** What OpenLinker told the channel and the buyer when it refused the return. */
+function DeclineNote({ decline }: { decline: NonNullable<ReturnDetail['decline']> }): ReactElement {
+  const copy = useMessages('returns').page2.declined;
+  const reasons: Readonly<Record<string, string>> = useMessages('returns').detail.decline.reasons;
+  const reason = decline.reason !== null ? (reasons[decline.reason] ?? decline.reason) : null;
+  return (
+    <div className="rv-decline-note">
+      {reason !== null ? <p>{interpolate(copy.reason, { reason })}</p> : null}
+      {decline.comment !== null ? (
+        <figure className="rv-decline-note__message">
+          <figcaption className="rv-muted">{copy.message}</figcaption>
+          <blockquote className="rv-quote">{decline.comment}</blockquote>
+        </figure>
+      ) : null}
+    </div>
+  );
+}
+
 function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; channel: string }): ReactElement {
   const { detail, card, channel } = props;
   const copy = useMessages('returns').page2;
@@ -227,6 +245,7 @@ function NowCard(props: Props & { card: ReturnType<typeof deriveReturnNowCard>; 
       <section className="rv-card rv-now rv-now--done">
         <h2>{card === 'cancelled' ? interpolate(copy.cancelled.title, { channel }) : copy.declined.title}</h2>
         <p>{interpolate(card === 'cancelled' ? copy.cancelled.body : copy.declined.body, { date: formatDayMonth(at) })}</p>
+        {card === 'declined' && detail.decline ? <DeclineNote decline={detail.decline} /> : null}
         <LineList {...props} />
         <div className="rv-actions rv-over-acts">
           <Button tone="secondary" onClick={() => navigate('/returns')}>

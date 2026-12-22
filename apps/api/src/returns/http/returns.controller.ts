@@ -30,7 +30,9 @@
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  ORDER_CHANGE_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
+  type IOrderChangeService,
   ORDER_REFUND_SERVICE_TOKEN,
   type IOrderRecordService,
   type IOrderRefundService,
@@ -53,6 +55,7 @@ import {
 import { ListReturnsQueryDto } from '../dto/list-returns-query.dto';
 import { ReturnLookupMatchDto, ReturnLookupQueryDto } from '../dto/return-photo.dto';
 import type {
+  ReturnDeclineNoteDto,
   ReturnLineResponseDto,
   ReturnCountersDto,
   ReturnListItemResponseDto,
@@ -94,7 +97,9 @@ export class ReturnsController {
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orderRecords: IOrderRecordService,
     @Inject(PRODUCTS_SERVICE_TOKEN)
-    private readonly products: IProductsService
+    private readonly products: IProductsService,
+    @Inject(ORDER_CHANGE_SERVICE_TOKEN)
+    private readonly orderChanges: IOrderChangeService
   ) {}
 
   @AnyRole()
@@ -517,6 +522,7 @@ export class ReturnsController {
 
     return {
       ...this.toListItemDto(record),
+      decline: await this.declineNote(record),
       lines: record.lines.map((line) => this.toLineDto(line)),
       declineAvailability,
       authorizeAvailability,
@@ -614,6 +620,25 @@ export class ReturnsController {
    * `bucket` comes from `record.isOrphan()`, the entity's single definition of
    * orphan; spelling `internalOrderId === null` here would be the second one.
    */
+  /**
+   * The refusal OpenLinker sent for this return, as recorded on its decline
+   * request (#4624): reason code, reason and the message to the buyer. Only a
+   * request the channel accepted counts; a refused or abandoned one sent nothing
+   * the buyer saw.
+   */
+  private async declineNote(record: ReturnRecord): Promise<ReturnDeclineNoteDto | null> {
+    if (record.declinedAt === null || record.internalOrderId === null) return null;
+    const change = await this.orderChanges.findLatestByTarget(record.internalOrderId, record.id, 'return.decline');
+    if (change === null || change.status !== 'confirmed' || change.payload === null) return null;
+    const { reasonCode, reason, comment } = change.payload as Record<string, unknown>;
+    if (typeof reasonCode !== 'string') return null;
+    return {
+      reasonCode,
+      reason: typeof reason === 'string' ? reason : null,
+      comment: typeof comment === 'string' && comment.trim() !== '' ? comment : null,
+    };
+  }
+
   private toListItemDto(record: ReturnRecord): ReturnListItemResponseDto {
     return {
       id: record.id,
@@ -744,4 +769,5 @@ export function toComplaintDto(record: ReturnRecord): ReturnComplaintDto | null 
     decisionAt: iso(c.decisionAt),
     decisionMessage: c.decisionMessage,
   };
+
 }

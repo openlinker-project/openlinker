@@ -603,6 +603,8 @@
     "channelUnknown": "kanału",
     "declined": {
       "body": "{date}.",
+      "message": "Wiadomość do kupującego",
+      "reason": "Powód: {reason}.",
       "title": "Odmówiono zwrotu"
     },
     "details": {
