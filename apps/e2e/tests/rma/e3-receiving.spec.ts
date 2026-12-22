@@ -144,6 +144,7 @@ test.describe('RMA E3 receiving (#4624)', () => {
 
     await warning.getByRole('button', { name: 'Otwórz zwrot' }).click();
     await expect(page).toHaveURL(new RegExp(`/returns/${returnId}$`));
+    await page.getByRole('button', { name: 'Szczegóły i historia' }).click();
     await page.getByRole('button', { name: 'Oznacz stan jako obsłużony ręcznie' }).click();
     await ol.waitFor(
       'the blocked restock is settled',

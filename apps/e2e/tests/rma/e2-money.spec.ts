@@ -59,7 +59,8 @@ test.describe('RMA E2 money (#4624)', () => {
       expect(recorded.status, JSON.stringify(recorded.body)).toBeLessThan(300);
       const returnId = recorded.body.returnId;
 
-      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+      // The money panel lives behind "Szczegóły i historia" on the rebuilt page.
+      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
       await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
       await expect(
         page.getByText('OpenLinker zapisuje ten zwrot w WooCommerce.', { exact: false })
@@ -135,7 +136,13 @@ test.describe('RMA E2 money (#4624)', () => {
         }>;
       }>(`/returns/${item.id}`);
       const line = detail.lines.find((l) => l.resolvedOrderLineId !== null);
-      if (detail.refunds.length > 0 || line === undefined || line.moneyState === 'in_doubt')
+      // A line the channel already settled (#3449) or one in doubt is no target:
+      // OpenLinker rightly refuses a second refund there.
+      if (
+        detail.refunds.length > 0 ||
+        line === undefined ||
+        !['pending', 'not_refundable', 'denied'].includes(line.moneyState)
+      )
         continue;
       const order = await ol.get<{
         orderSnapshot: { items: Array<{ id: string; price: number }> };
@@ -155,7 +162,7 @@ test.describe('RMA E2 money (#4624)', () => {
       config: { ...connection.config, refundsEnabled: true },
     });
     try {
-      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
       await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Allegro', { exact: false })
@@ -223,7 +230,7 @@ test.describe('RMA E2 money (#4624)', () => {
       config: { ...connection.config, refundsThroughShopify: true },
     });
     try {
-      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+      await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
       await page.getByRole('button', { name: 'Potwierdź zwrot środków' }).click();
       await expect(
         page.getByText('OpenLinker wysyła ten zwrot do Shopify', { exact: false })
@@ -285,7 +292,7 @@ test.describe('RMA E2 money (#4624)', () => {
     }
     test.skip(returnId === undefined, 'no Allegro return tied to an order line on this stack');
 
-    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl`);
+    await page.goto(`${env.webUrl}/returns/${returnId}?lang=pl&details=1`);
     const panel = page.getByTestId('return-commission-claim');
     await expect(panel).toBeVisible();
     const action = panel.getByRole('button', { name: 'Złóż wniosek o zwrot prowizji' });
