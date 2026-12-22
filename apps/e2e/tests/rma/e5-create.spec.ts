@@ -41,7 +41,9 @@ test.describe('RMA E5 new return', () => {
       .fill(ORDER_NUMBER);
     const hit = dialog
       .locator('.rv-hits li')
-      .filter({ has: page.getByText(`#${ORDER_NUMBER}`, { exact: true }) });
+      .filter({ has: page.getByText(`#${ORDER_NUMBER}`, { exact: true }) })
+      // Other channels number their orders from 1 too; this case is the Shoper shop's.
+      .filter({ hasText: 'Shoper 309448' });
     await hit.getByRole('button', { name: 'Wybierz' }).click();
     await expect(dialog.getByText(`#${ORDER_NUMBER}`, { exact: true })).toBeVisible();
 
