@@ -209,6 +209,11 @@ export function CorrectionProposalPanel({
     }
   }
   const isRecorded = changeId !== null;
+  // Nothing matched and no delivery ticked: there is no correction to record, so
+  // the panel says why per line instead of offering an irreversible action on zero.
+  const nothingToCredit =
+    !hasAmbiguity && breakdown.automaticCount === 0 && !(deliveryCreditable && creditDelivery);
+  const allMatched = proposal.lines.every((line) => line.status === 'matched');
   // The picker this AC was written against is retired (#3091) — nothing in
   // this build can resolve an unresolved line (`status: 'ambiguous'`, or its
   // #3312 successor `no-match` / `ambiguous-invoice-line`), so "unresolved"
@@ -219,6 +224,10 @@ export function CorrectionProposalPanel({
     <section className="returns-proposal-panel" id="correction">
       <h2 className="section-title">{copy.sectionTitle}</h2>
 
+      {nothingToCredit && !isRecorded ? (
+        <p>{copy.outcomes['nothing-correctable']}</p>
+      ) : (
+        <>
       {/* Leads the panel: what is at stake, before anything else — the
           headline amount and its breakdown, both above the fold on desktop. */}
       <div className="returns-proposal-panel__summary">
@@ -280,15 +289,18 @@ export function CorrectionProposalPanel({
         </div>
       ) : null}
 
+        </>
+      )}
+
       {/* The acceptance criterion: a clean and an ambiguous proposal must be
           distinguishable at a glance, before any confirm. Different tone AND
           different sentence — tone alone is not a difference a colour-blind
-          operator can read. */}
-      <Alert tone={hasAmbiguity ? 'conflict' : 'info'}>
-        {hasAmbiguity
-          ? copy.ambiguousBanner
-          : copy.cleanBanner}
-      </Alert>
+          operator can read. "Clean" is claimed only when every line matched. */}
+      {hasAmbiguity ? (
+        <Alert tone="conflict">{copy.ambiguousBanner}</Alert>
+      ) : allMatched ? (
+        <Alert tone="info">{copy.cleanBanner}</Alert>
+      ) : null}
 
       <ul className="returns-proposal-panel__lines">
         {proposal.lines.map((line) => (
@@ -356,11 +368,10 @@ export function CorrectionProposalPanel({
                 restock's units disappearing from the credit note. */}
             {line.status === 'no-match' ? (
               <p className="text-muted">
-                {line.noMatchExplanation ??
-                  (line.noMatchReason !== null
-                    ? noMatchReasons[line.noMatchReason] ??
-                      line.noMatchReason
-                    : null)}
+                {/* The operator's language first; the server's own sentence only for a reason this build has no words for. */}
+                {(line.noMatchReason !== null ? noMatchReasons[line.noMatchReason] : undefined) ??
+                  line.noMatchExplanation ??
+                  line.noMatchReason}
               </p>
             ) : null}
           </li>

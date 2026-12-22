@@ -202,14 +202,15 @@ describe('ReturnDetailPage', () => {
     it('should state that a line could not be matched rather than rendering a blank', async () => {
       setup();
 
-      expect(await screen.findByText('Could not be matched to a line')).toBeInTheDocument();
+      expect(await screen.findByText('Not matched to an order line')).toBeInTheDocument();
     });
 
-    it('should render the resolved order line when the channel matched it', async () => {
+    it('should keep a matched order line quiet, never printing its internal id', async () => {
       setup({ detail: makeDetail({ lines: [makeLine({ resolvedOrderLineId: 'line-7' })] }) });
 
-      expect(await screen.findByText('line-7')).toBeInTheDocument();
-      expect(screen.queryByText('Could not be matched to a line')).not.toBeInTheDocument();
+      expect((await screen.findAllByText('Blue shirt')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('line-7')).not.toBeInTheDocument();
+      expect(screen.queryByText('Not matched to an order line')).not.toBeInTheDocument();
     });
 
     it('should report lines this build could not read', async () => {
@@ -479,7 +480,7 @@ describe('ReturnDetailPage', () => {
       });
 
       expect(
-        await screen.findByText(/publishes no way to decline a return/),
+        await screen.findByText(/takes no refusal over its API/),
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Decline return' })).toBeDisabled();
     });
@@ -491,7 +492,7 @@ describe('ReturnDetailPage', () => {
         }),
       });
 
-      expect(await screen.findByText(/no reference at the channel/)).toBeInTheDocument();
+      expect(await screen.findByText(/does not know about it/)).toBeInTheDocument();
     });
 
     it('should hold the action back when the reason is one this build does not recognise', async () => {
@@ -502,7 +503,7 @@ describe('ReturnDetailPage', () => {
       });
 
       expect(
-        await screen.findByText(/could not establish whether this channel accepts a decline/),
+        await screen.findByText(/unclear whether this channel accepts a refusal/),
       ).toBeInTheDocument();
     });
 
@@ -534,7 +535,7 @@ describe('ReturnDetailPage', () => {
         }),
       });
 
-      expect(await screen.findByText('25.00 PLN')).toBeInTheDocument();
+      expect((await screen.findAllByText(/25[.,]00/)).length).toBeGreaterThan(0);
       // The honesty device: OpenLinker ships no refund write.
       expect(
         screen.getByText(/OpenLinker did not move the money/),
@@ -588,7 +589,7 @@ describe('ReturnDetailPage', () => {
         getCorrectionProposal: vi.fn().mockResolvedValue({ outcome: 'no-invoice', proposal: null }),
       });
 
-      const heading = await screen.findByText('Credit note proposal');
+      const heading = await screen.findByText('Corrective invoice');
       expect(heading.closest('section')).toHaveAttribute('id', 'correction');
     });
   });

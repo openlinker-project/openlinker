@@ -212,10 +212,10 @@
     "decline": {
       "action": "Decline return",
       "blockedAlreadyDeclined": "The channel has already reported this return as declined.",
-      "blockedNoSourceReturnId": "This return has no reference at the channel - there is nothing to ask them about. Returns you recorded yourself are always in this state.",
+      "blockedNoSourceReturnId": "This return was recorded in OpenLinker. The channel does not know about it, so there is nobody to send a refusal to.",
       "blockedOrphan": "This return is not matched to an order, so nothing can be sent to the channel about it yet.",
-      "blockedSourceDeclaresNoDecline": "This channel publishes no way to decline a return, so OpenLinker has nothing to send.",
-      "blockedUnknownReason": "OpenLinker could not establish whether this channel accepts a decline, so the action is held back rather than sent into the unknown.",
+      "blockedSourceDeclaresNoDecline": "This channel takes no refusal over its API. Refuse the return in the channel itself.",
+      "blockedUnknownReason": "It is unclear whether this channel accepts a refusal, so OpenLinker does not send one.",
       "cancel": "Cancel",
       "commentDescription": "Some channels require a comment for some codes, and shorten it to their own limit.",
       "commentLabel": "Comment (optional)",
@@ -278,18 +278,18 @@
     },
     "header": {
       "authorized": "Authorized",
-      "channelReference": "Channel reference",
+      "channelReference": "Number in the channel",
       "closed": "Closed",
       "declined": "Declined",
       "lastUpdated": "Last updated",
-      "noChannelReference": "None - this return has no reference at the channel",
+      "noChannelReference": "None, recorded in OpenLinker",
       "openLinkerId": "OpenLinker ID",
       "opened": "Opened",
       "order": "Order",
-      "origin": "Origin",
-      "originOperator": "Recorded by you",
-      "originSource": "Reported by the channel",
-      "source": "Source"
+      "origin": "Reported by",
+      "originOperator": "You, in OpenLinker",
+      "originSource": "The buyer, in the channel",
+      "source": "Channel"
     },
     "lines": {
       "advisedOnly": "{advised} announced by the channel",
@@ -299,6 +299,7 @@
       "expandLine": "Record what happened to {name}",
       "itemLabel": "Item",
       "lineNoteLabel": "Note",
+      "matchedLine": "Matched",
       "moneyLabel": "Refund",
       "notTrackedYet": "Not tracked yet",
       "notTrackedYetHint": "OpenLinker does not yet follow the goods or the refund for a return. It records what the channel reports, and this will start moving in a later release.",
@@ -315,11 +316,11 @@
       },
       "receivedLabel": "Received",
       "receivedOfAdvised": "{received} of {advised} received",
-      "restockedLabel": "Restocked",
-      "scrappedLabel": "Scrapped",
+      "restockedLabel": "restocked",
+      "scrappedLabel": "scrapped",
       "sectionTitle": "What came back",
       "tableCaption": "Returned lines, in the order the channel reported them",
-      "unmatchedLine": "Could not be matched to a line",
+      "unmatchedLine": "Not matched to an order line",
       "unmatchedLineHint": "OpenLinker could not tell which line of the order this returned item belongs to. The return is still recorded in full.",
       "unnamedItem": "Unnamed item",
       "unreadableLines": {
@@ -350,7 +351,7 @@
     "rail": {
       "custodyLabel": "Parcel",
       "inDoubtNote": "OpenLinker asked for this refund but could not confirm what happened. Do not refund again - check with the source first.",
-      "independenceNote": "These two move independently. A marketplace can refund the buyer before the parcel arrives, and a parcel can arrive with no refund owed.",
+      "independenceNote": "Goods and money have separate states. The buyer can get the money back before the parcel arrives, and the parcel can arrive before you refund.",
       "moneyLabel": "Money",
       "refundedBy": "Confirmed by {sourceName}",
       "refundedByUnknownSource": "Confirmed by the source"
@@ -501,14 +502,14 @@
       "unknown": "It is not known whether the claim reached the channel. You can file it again; the channel will not accept it twice."
     },
     "panel": {
-      "action": "Confirm refund",
+      "action": "Refund",
       "cancel": "Cancel",
       "executedByChannel": "Sent to the channel by OpenLinker.",
       "executedOther": "Recorded by OpenLinker.",
       "executedOutOfBand": "You recorded this. OpenLinker did not move the money.",
       "inDoubt": "It is not known whether the refund reached the channel. Check the channel before you confirm again.",
       "noReason": "no reason given",
-      "none": "No refund has been recorded against this return yet.",
+      "none": "No money has been refunded yet.",
       "orphanBlocked": "This return is not matched to an order, so a refund cannot be recorded against it yet.",
       "recordNotWritten": "The refund was recorded against this return, but the linked order refund record could not be written. The money state is saved - do not confirm again.",
       "recordedTitle": "Refunds recorded against this return",
@@ -600,6 +601,7 @@
     },
     "details": {
       "description": "Lines, money, correction and history of this return.",
+      "factsLabel": "Return facts",
       "title": "Details and history"
     },
     "done": {
@@ -753,14 +755,14 @@
     "orphanAbsent": "No credit note is prepared for an unmatched return. Match it to an order first.",
     "outcomeBadges": {
       "awaiting-provider": "Correction pending",
-      "no-disposed-lines": "Nothing to credit yet",
+      "no-disposed-lines": "Waiting on the goods",
       "no-invoice": "No invoice",
       "no-line-snapshot": "Lines not stored",
       "nothing-correctable": "Nothing to credit"
     },
     "outcomes": {
       "awaiting-provider": "The previous correction for this order is waiting for the provider to confirm it. Repeat it to check with the provider before preparing another.",
-      "no-disposed-lines": "No returned units have been disposed of yet.",
+      "no-disposed-lines": "The correction is ready once you decide what happens to each returned item.",
       "no-invoice": "No invoice has been issued for this order, so there is nothing to correct.",
       "no-line-snapshot": "The invoice was issued before OpenLinker recorded its lines, so they cannot be matched automatically.",
       "nothing-correctable": "Nothing on this return can be credited yet."
@@ -771,10 +773,10 @@
     "recordError": "Could not record the proposal. Try again.",
     "recordPending": "Recording…",
     "recordSuccess": "Recorded for review.",
-    "recordWhatCameBack": "Record what came back",
+    "recordWhatCameBack": "Receive the goods",
     "recordedBadge": "Recorded for review",
     "reviewCta": "Confirm these matches",
-    "sectionTitle": "Credit note proposal",
+    "sectionTitle": "Corrective invoice",
     "statusAmbiguous": "Needs your choice",
     "statusMatched": "Matched",
     "statusNoMatch": "Not included",
@@ -1114,8 +1116,12 @@
     "byYou": "you",
     "closed": "Return closed",
     "declined": "Return declined",
-    "dispose": "Returned goods disposed",
+    "dispose": "Decided what happens to the goods",
     "disposedAs": "Disposition: {disposition}",
+    "dispositions": {
+      "restock": "back on stock",
+      "scrap": "scrapped"
+    },
     "matched": "Matched to an order",
     "not_returned": "Marked as not returned",
     "opened": "Return opened",
@@ -1125,10 +1131,10 @@
     },
     "receive": "Return received",
     "refundAmount": "{amount} {currency}",
-    "refundExecuted": "Executed by OpenLinker against the source.",
-    "refundRecordedOnly": "Recorded by an operator - OpenLinker did not move the money and does not claim to have.",
-    "refund_confirmed": "Refund confirmed",
-    "restockBlocked": "The stock write was refused - the units are not back in the book yet.",
+    "refundExecuted": "Sent to the channel by OpenLinker.",
+    "refundRecordedOnly": "Recorded by hand. OpenLinker moved no money.",
+    "refund_confirmed": "Money refunded",
+    "restockBlocked": "The shop refused the stock change, so the items are not back on stock.",
     "returnReference": "Return {externalReturnId}",
     "stock_attestation": "Stock handled manually",
     "unknownKind": "Return activity: {kind}"

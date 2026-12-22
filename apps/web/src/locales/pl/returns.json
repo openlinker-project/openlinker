@@ -214,10 +214,10 @@
     "decline": {
       "action": "Odrzuć zwrot",
       "blockedAlreadyDeclined": "Kanał zgłosił już ten zwrot jako odrzucony.",
-      "blockedNoSourceReturnId": "Ten zwrot nie ma identyfikatora w kanale - nie ma o co pytać. Zwroty zapisane przez Ciebie zawsze są w tym stanie.",
+      "blockedNoSourceReturnId": "Ten zwrot zapisano w OpenLinkerze. Kanał o nim nie wie, więc nie ma komu wysłać odmowy.",
       "blockedOrphan": "Ten zwrot nie jest powiązany z zamówieniem, więc nie można jeszcze nic o nim wysłać do kanału.",
-      "blockedSourceDeclaresNoDecline": "Ten kanał nie udostępnia sposobu odrzucenia zwrotu, więc OpenLinker nie ma czego wysłać.",
-      "blockedUnknownReason": "OpenLinker nie mógł ustalić, czy ten kanał przyjmuje odrzucenie, więc akcja jest wstrzymana, zamiast wysyłać ją w ciemno.",
+      "blockedSourceDeclaresNoDecline": "Ten kanał nie przyjmuje odmowy przez API. Odrzuć zwrot w panelu kanału.",
+      "blockedUnknownReason": "Nie wiadomo, czy ten kanał przyjmuje odmowę, więc OpenLinker jej nie wysyła.",
       "cancel": "Anuluj",
       "commentDescription": "Niektóre kanały wymagają komentarza dla niektórych kodów i skracają go do własnego limitu.",
       "commentLabel": "Komentarz (opcjonalnie)",
@@ -280,18 +280,18 @@
     },
     "header": {
       "authorized": "Zatwierdzony",
-      "channelReference": "Identyfikator w kanale",
+      "channelReference": "Numer w kanale",
       "closed": "Zamknięty",
       "declined": "Odrzucony",
       "lastUpdated": "Ostatnia aktualizacja",
-      "noChannelReference": "Brak - ten zwrot nie ma identyfikatora w kanale",
+      "noChannelReference": "Brak, zwrot zapisany w OpenLinkerze",
       "openLinkerId": "ID w OpenLinker",
-      "opened": "Otwarty",
+      "opened": "Zgłoszony",
       "order": "Zamówienie",
-      "origin": "Pochodzenie",
-      "originOperator": "Zapisany przez Ciebie",
-      "originSource": "Zgłoszony przez kanał",
-      "source": "Źródło"
+      "origin": "Kto zgłosił",
+      "originOperator": "Ty, w OpenLinkerze",
+      "originSource": "Kupujący, w kanale",
+      "source": "Kanał"
     },
     "lines": {
       "advisedOnly": "{advised} zgłoszone przez kanał",
@@ -301,6 +301,7 @@
       "expandLine": "Zapisz, co się stało z {name}",
       "itemLabel": "Produkt",
       "lineNoteLabel": "Uwagi",
+      "matchedLine": "Dopasowana",
       "moneyLabel": "Pieniądze",
       "notTrackedYet": "Jeszcze nieśledzone",
       "notTrackedYetHint": "OpenLinker nie śledzi jeszcze towaru ani zwrotu pieniędzy przy zwrocie. Zapisuje to, co zgłasza kanał, a w kolejnej wersji zacznie to się zmieniać.",
@@ -317,11 +318,11 @@
       },
       "receivedLabel": "Przyjęto",
       "receivedOfAdvised": "Przyjęto {received} z {advised}",
-      "restockedLabel": "Przyjęto na stan",
-      "scrappedLabel": "Zutylizowano",
+      "restockedLabel": "na stan",
+      "scrappedLabel": "do utylizacji",
       "sectionTitle": "Co wróciło",
       "tableCaption": "Zwrócone pozycje w kolejności zgłoszonej przez kanał",
-      "unmatchedLine": "Nie udało się dopasować do pozycji",
+      "unmatchedLine": "Nie dopasowano do pozycji zamówienia",
       "unmatchedLineHint": "OpenLinker nie mógł ustalić, do której pozycji zamówienia należy ten zwrócony produkt. Zwrot i tak jest zapisany w całości.",
       "unnamedItem": "Produkt bez nazwy",
       "unreadableLines": {
@@ -354,7 +355,7 @@
     "rail": {
       "custodyLabel": "Paczka",
       "inDoubtNote": "OpenLinker zlecił ten zwrot pieniędzy, ale nie mógł potwierdzić, co się stało. Nie zwracaj pieniędzy ponownie - najpierw sprawdź w źródle.",
-      "independenceNote": "Te dwa stany zmieniają się niezależnie. Marketplace może zwrócić pieniądze kupującemu przed dotarciem paczki, a paczka może dotrzeć bez należnego zwrotu pieniędzy.",
+      "independenceNote": "Towar i pieniądze mają osobne statusy. Pieniądze mogą wrócić do kupującego przed paczką, a paczka może dojechać, zanim oddasz pieniądze.",
       "moneyLabel": "Pieniądze",
       "refundedBy": "Potwierdził {sourceName}",
       "refundedByUnknownSource": "Potwierdzone przez źródło"
@@ -507,14 +508,14 @@
       "unknown": "Nie wiadomo, czy wniosek dotarł do kanału. Możesz złożyć go ponownie, kanał nie przyjmie go drugi raz."
     },
     "panel": {
-      "action": "Potwierdź zwrot środków",
+      "action": "Zwróć pieniądze",
       "cancel": "Anuluj",
       "executedByChannel": "Wysłane do kanału przez OpenLinker.",
       "executedOther": "Zapisane przez OpenLinker.",
       "executedOutOfBand": "Zapisane przez Ciebie. OpenLinker nie przesłał pieniędzy.",
       "inDoubt": "Nie wiadomo, czy zwrot dotarł do kanału. Sprawdź w kanale, zanim potwierdzisz ponownie.",
       "noReason": "bez podanego powodu",
-      "none": "Dla tego zwrotu nie zapisano jeszcze zwrotu pieniędzy.",
+      "none": "Pieniądze nie zostały jeszcze zwrócone.",
       "orphanBlocked": "Ten zwrot nie jest powiązany z zamówieniem, więc nie można jeszcze zapisać dla niego zwrotu pieniędzy.",
       "recordNotWritten": "Zwrot pieniędzy został zapisany dla tego zwrotu, ale nie udało się zapisać powiązanego zwrotu pieniędzy w zamówieniu. Stan płatności jest zapisany - nie potwierdzaj ponownie.",
       "recordedTitle": "Zwroty pieniędzy zapisane dla tego zwrotu",
@@ -606,6 +607,7 @@
     },
     "details": {
       "description": "Pozycje, pieniądze, korekta i historia tego zwrotu.",
+      "factsLabel": "Dane zwrotu",
       "title": "Szczegóły i historia"
     },
     "done": {
@@ -759,14 +761,14 @@
     "orphanAbsent": "Dla niepowiązanego zwrotu nie przygotowuje się faktury korygującej. Najpierw powiąż go z zamówieniem.",
     "outcomeBadges": {
       "awaiting-provider": "Korekta w toku",
-      "no-disposed-lines": "Jeszcze nic do korekty",
+      "no-disposed-lines": "Czeka na decyzję o towarze",
       "no-invoice": "Brak faktury",
       "no-line-snapshot": "Pozycje niezapisane",
       "nothing-correctable": "Nic do korekty"
     },
     "outcomes": {
       "awaiting-provider": "Poprzednia korekta tego zamówienia czeka na potwierdzenie dostawcy. Ponów ją, żeby sprawdzić u dostawcy, zanim przygotujesz kolejną.",
-      "no-disposed-lines": "Żadne zwrócone sztuki nie zostały jeszcze rozdysponowane.",
+      "no-disposed-lines": "Korekta będzie gotowa, gdy zdecydujesz, co zrobić z każdą zwróconą sztuką.",
       "no-invoice": "Dla tego zamówienia nie wystawiono faktury, więc nie ma czego korygować.",
       "no-line-snapshot": "Faktura została wystawiona, zanim OpenLinker zaczął zapisywać jej pozycje, więc nie można ich dopasować automatycznie.",
       "nothing-correctable": "Nic w tym zwrocie nie podlega jeszcze korekcie."
@@ -777,10 +779,10 @@
     "recordError": "Nie udało się zapisać propozycji. Spróbuj ponownie.",
     "recordPending": "Zapisywanie…",
     "recordSuccess": "Zapisano do przeglądu.",
-    "recordWhatCameBack": "Zapisz, co wróciło",
+    "recordWhatCameBack": "Przyjmij towar",
     "recordedBadge": "Zapisano do przeglądu",
     "reviewCta": "Potwierdź te dopasowania",
-    "sectionTitle": "Propozycja faktury korygującej",
+    "sectionTitle": "Faktura korygująca",
     "statusAmbiguous": "Wymaga Twojego wyboru",
     "statusMatched": "Dopasowano",
     "statusNoMatch": "Nieuwzględnione",
@@ -1128,8 +1130,12 @@
     "byYou": "Ty",
     "closed": "Zwrot zamknięty",
     "declined": "Zwrot odrzucony",
-    "dispose": "Zwrócony towar rozdysponowany",
+    "dispose": "Zdecydowano o towarze",
     "disposedAs": "Rozdysponowanie: {disposition}",
+    "dispositions": {
+      "restock": "na stan",
+      "scrap": "do utylizacji"
+    },
     "matched": "Powiązano z zamówieniem",
     "not_returned": "Oznaczono jako niezwrócone",
     "opened": "Zwrot otwarty",
@@ -1141,10 +1147,10 @@
     },
     "receive": "Zwrot przyjęty",
     "refundAmount": "{amount} {currency}",
-    "refundExecuted": "Wykonane przez OpenLinker w źródle.",
-    "refundRecordedOnly": "Zapisane przez operatora - OpenLinker nie przesłał pieniędzy i nie twierdzi, że to zrobił.",
-    "refund_confirmed": "Zwrot pieniędzy potwierdzony",
-    "restockBlocked": "Zapis stanu został odrzucony - sztuki nie wróciły jeszcze na stan.",
+    "refundExecuted": "Wysłane do kanału przez OpenLinker.",
+    "refundRecordedOnly": "Zapisane ręcznie. OpenLinker nie przesłał pieniędzy.",
+    "refund_confirmed": "Pieniądze zwrócone",
+    "restockBlocked": "Sklep nie przyjął zmiany stanu, więc sztuki nie wróciły na stan.",
     "returnReference": "Zwrot {externalReturnId}",
     "stock_attestation": "Stan obsłużony ręcznie",
     "unknownKind": "Aktywność zwrotu: {kind}"

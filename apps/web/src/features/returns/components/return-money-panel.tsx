@@ -26,6 +26,7 @@
  *
  * @module apps/web/src/features/returns/components
  */
+import { formatAmount } from '../../../shared/format/format-amount';
 import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -58,6 +59,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
   const [acknowledged, setAcknowledged] = useState(false);
 
   const isOrphan = detail.bucket === 'orphan';
+  // The server refunds only a line in one of these states (REFUND_ATTEMPTABLE_MONEY_STATES);
+  // once every line is past them there is nothing left to offer, only a 409 to earn.
+  const anythingOwed = detail.lines.some((line) => ['pending', 'not_refundable', 'denied'].includes(line.moneyState));
 
   return (
     <section className="returns-money-panel" id="money">
@@ -69,10 +73,9 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
         <KeyValueList
           items={detail.refunds.map((refund) => ({
             id: refund.id,
-            label: interpolate(returnsCopy.timeline.refundAmount, {
-              amount: refund.amount,
-              currency: refund.currency,
-            }),
+            label: Number.isFinite(Number(refund.amount))
+              ? formatAmount(Number(refund.amount), refund.currency)
+              : interpolate(returnsCopy.timeline.refundAmount, { amount: refund.amount, currency: refund.currency }),
             value: (
               <span>
                 {/* The honesty device, rendered. */}
@@ -99,7 +102,7 @@ export function ReturnMoneyPanel({ detail, writeAccess }: ReturnMoneyPanelProps)
       {/* Stated up front rather than discovered by submitting into a 409. */}
       {isOrphan ? <Alert tone="warning">{moneyCopy.orphanBlocked}</Alert> : null}
 
-      {writeAccess.visible && !isOrphan ? (
+      {writeAccess.visible && !isOrphan && anythingOwed ? (
         <ReadOnlyLock
           active={writeAccess.demoReadOnly}
           message={returnsCopy.custody.receive.readOnly}

@@ -658,3 +658,38 @@
 }
 /* Four default columns fit well under the shared 1120px floor; scroll only when a narrow window truly needs it. */
 .returns-table.list-table--fixed .data-table { min-width: 720px; }
+
+/* "Szczegóły i historia" (#4624): the full record of a return in one column, so
+   nothing in the 720px drawer wraps letter by letter or runs off the edge.
+   Facts first with the decisions under them, then each record below a hairline. */
+.rv-details { display: grid; grid-template-columns: minmax(0, 1fr); }
+.rv-details__head { display: grid; gap: var(--space-4); padding-bottom: var(--space-5); }
+.rv-details__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+.rv-details__fact { display: grid; gap: var(--space-1); min-width: 0; }
+.rv-details__fact dt { font-size: 0.8125rem; color: var(--text-muted); }
+.rv-details__fact dd { margin: 0; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rv-details__decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rv-details__decide:empty { display: none; }
+.rv-details__notes:empty { display: none; }
+.rv-details__notes { font-size: 0.875rem; color: var(--text-secondary); }
+.rv-details__sec {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--border-default);
+}
+.rv-details__sec:empty { display: none; }
+.rv-details__sec h2,
+.rv-details__sec .section-title { font-size: 1rem; font-weight: 600; margin: 0; }
+.rv-details__sec > .returns-detail__disclosure-summary { cursor: pointer; font-weight: 600; }
+.rv-details__help { padding-top: var(--space-4); border-top: 1px solid var(--border-default); }
+/* A button in a section is an action, not a banner: it keeps its own width. */
+.rv-details :is(section, footer, div) > .button { justify-self: start; align-self: flex-start; width: auto; }
+/* Every fact value at one size, the channel link included. */
+.rv-details__fact dd :is(a, span, strong) { font-size: inherit; }
