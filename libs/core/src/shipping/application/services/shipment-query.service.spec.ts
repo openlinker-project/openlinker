@@ -295,6 +295,16 @@ describe('ShipmentQueryService', () => {
       });
     });
 
+    it('should count only parcels going out as to send, since a return label is the buyer\'s to send', async () => {
+      await service.summarize({}, { waybillRelayStuckFloor: 3 });
+      const toSendAsks = repository.count.mock.calls.map(([f]) => f).filter((f) => f.statuses !== undefined);
+      expect(toSendAsks.length).toBeGreaterThan(0);
+      expect(toSendAsks.every((f) => f.direction === 'outbound')).toBe(true);
+
+      const returnsOnly = await service.summarize({ direction: 'return' }, { waybillRelayStuckFloor: 3 });
+      expect(returnsOnly.toSend).toBe(0);
+    });
+
     it('should group failures from every page, read once with the status swapped for failed', async () => {
       const summary = await service.summarize({ status: 'delivered' }, { waybillRelayStuckFloor: 3 });
 

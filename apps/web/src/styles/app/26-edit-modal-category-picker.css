@@ -428,6 +428,7 @@
 /* Sale or return (#4624). A return reads as its own kind at a glance; a sale
    stays plain, since it is most of the list. */
 .shipments-kind {
+  white-space: nowrap;
   font-size: 0.8125rem;
   color: var(--text-secondary);
 }
