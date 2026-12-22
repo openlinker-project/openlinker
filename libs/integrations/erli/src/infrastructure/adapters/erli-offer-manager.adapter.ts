@@ -68,8 +68,9 @@
  * core-populated `cmd.variantGroup` (`OfferBuilderService` stamps it for a
  * sibling of a multi-variant product — #1065). Single/simple products omit it
  * and list ungrouped. The adapter MAPS the neutral `variantGroup` to Erli's wire
- * shape (`groupId` → `externalVariantGroup.id`; `attributes` field-for-field) —
- * no erli-named key lives in core. `externalVariantGroup.id` is BODY-ONLY: it is
+ * shape (`groupId` → `externalVariantGroup.id`; each axis → an
+ * `externalAttributes` entry the group references by index, after a leading
+ * `"thumbnail"`, #4626) — no erli-named key lives in core. `externalVariantGroup.id` is BODY-ONLY: it is
  * the parent product id (`ol_product_*`), a different shape from the variant id
  * the path pattern enforces, so it MUST never be routed through `productPath()`
  * or any path-building helper (#992 must not promote it to a path component).
@@ -1318,8 +1319,8 @@ export class ErliOfferManagerAdapter
     // axes become shop-source `externalAttributes` entries, and the group
     // references them by **index** — Erli's verified wire shape. There is NO
     // top-level `attributes` field (the API rejects one) and the group's own
-    // `attributes` (required, minItems 1) must be index integers, not name/value
-    // pairs. `groupId` is BODY-ONLY (it is the parent product id, never
+    // `attributes` (required, minItems 1) must be index integers, led by
+    // `"thumbnail"`, not name/value pairs. `groupId` is BODY-ONLY (it is the parent product id, never
     // path-validated). A sibling with no distinguishing axes lists ungrouped.
     const g = cmd.variantGroup;
     const grouped = g !== undefined && g.groupId.length > 0 && g.attributes.length > 0;
@@ -1351,9 +1352,12 @@ export class ErliOfferManagerAdapter
       body.externalVariantGroup = {
         id: g.groupId,
         source: 'integration',
-        // Group references ONLY the variant-group axes (NOT the appended
-        // features) — their indexes are unchanged by appending features.
-        attributes: groupAttributes.map((a) => a.index as number),
+        // `"thumbnail"` (vary by image) leads the list because Erli's seller
+        // panel cannot use a shop-source axis as a variant parameter: without it
+        // the panel sees an empty group and its Save silently fails (#4626).
+        // The spec allows `"thumbnail"` only at the start. The indexes after it
+        // reference ONLY the variant-group axes, not the appended features.
+        attributes: ['thumbnail', ...groupAttributes.map((a) => a.index as number)],
       };
     }
     return { body, droppedParamIds };
