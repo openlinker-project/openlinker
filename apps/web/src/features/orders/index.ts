@@ -26,7 +26,7 @@ export { ordersQueryKeys } from './api/orders.query-keys';
 // "last 30 days" list. The hook and its filter type are the whole surface it
 // consumes; `features/automation` imports them from this barrel like any other
 // cross-feature consumer.
-export { useOrdersQuery } from './hooks/use-orders-query';
+export { useOrdersQuery, useOrderRowsQuery } from './hooks/use-orders-query';
 export { useOrderPipelineSummaryQuery } from './hooks/use-order-pipeline-summary-query';
 // #3293 — the fulfilment work detail page's "Payment" panel resolves the
 // task's own order (`task.orderId`) through this SAME hook rather than a

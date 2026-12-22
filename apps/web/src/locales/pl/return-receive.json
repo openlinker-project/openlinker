@@ -164,12 +164,20 @@
     "waybill": "Przesyłka {waybill}"
   },
   "unknown": {
+    "empty": "Nie znaleziono zamówienia.",
     "error": "Nie udało się wyszukać zamówień: {message}",
     "hint": "Szukaj po nazwisku, e-mailu albo numerze zamówienia.",
     "label": "Nazwisko, e-mail albo numer zamówienia",
     "noOrder": "Wróć do skanowania",
     "none": "Brak zamówienia?",
     "pick": "Wybierz",
+    "products": {
+      "few": "{n} produkty",
+      "many": "{n} produktów",
+      "one": "{n} produkt",
+      "other": "{n} produktu"
+    },
+    "recordError": "Nie udało się zapisać zwrotu: {message}",
     "title": "Do którego zamówienia należy paczka?"
   }
 }

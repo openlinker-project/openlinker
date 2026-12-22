@@ -36,6 +36,7 @@ import { ReceiveInspect } from './receive-inspect';
 import { ReceiveScan, type ClosedParcel } from './receive-scan';
 import { ReceiveSummary } from './receive-summary';
 import { ReceiveSwitcher } from './receive-switcher';
+import { ReceiveUnknown } from './receive-unknown';
 
 /** How long the closed line offers an undo before the writes go out. */
 export const RECEIVE_UNDO_MS = 8000;
@@ -74,6 +75,8 @@ export function ReturnReceiveScreen(): ReactElement {
   });
 
   const [step, setStep] = useState<'inspect' | 'summary'>('inspect');
+  // #4624 E5: a parcel on no list, matched to its order before it opens.
+  const [unknown, setUnknown] = useState(false);
   const [decisions, setDecisions] = useState<{
     decisions: ReceiveUnitDecision[];
     notes: Record<string, string>;
@@ -240,7 +243,10 @@ export function ReturnReceiveScreen(): ReactElement {
         queue={queueItems}
         current={current}
         onPick={open}
-        onUnknown={() => open(null)}
+        onUnknown={() => {
+          open(null);
+          setUnknown(true);
+        }}
       />
       {queue.isError ? (
         <ErrorState
@@ -250,7 +256,16 @@ export function ReturnReceiveScreen(): ReactElement {
           })}
         />
       ) : null}
-      {returnId === null ? (
+      {returnId === null && unknown ? (
+        <ReceiveUnknown
+          onRecorded={(id) => {
+            setUnknown(false);
+            void queryClient.invalidateQueries({ queryKey: ['returns'] });
+            open(id);
+          }}
+          onBack={() => setUnknown(false)}
+        />
+      ) : returnId === null ? (
         <ReceiveScan
           closed={closed}
           next={queueItems[0] ?? null}

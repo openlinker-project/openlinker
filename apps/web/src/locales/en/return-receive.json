@@ -164,12 +164,18 @@
     "waybill": "Waybill {waybill}"
   },
   "unknown": {
+    "empty": "No order found.",
     "error": "Order search failed: {message}",
     "hint": "Search by name, e-mail or order number.",
     "label": "Name, e-mail or order number",
     "noOrder": "Back to scanning",
     "none": "No order?",
     "pick": "Pick",
+    "products": {
+      "one": "{n} product",
+      "other": "{n} products"
+    },
+    "recordError": "Could not record the return: {message}",
     "title": "Which order is this parcel for?"
   }
 }

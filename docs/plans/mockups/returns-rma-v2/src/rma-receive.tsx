@@ -144,7 +144,7 @@ function Unknown({ go }: { go: Go }): ReactElement {
           </li>
         ))}
       </ul>
-      <p className="rv-note">Brak zamówienia? <button type="button" className="rv-link" onClick={() => go('receive-scan')}>Zapisz paczkę bez zamówienia</button></p>
+      <p className="rv-note">Brak zamówienia? <button type="button" className="rv-link" onClick={() => go('receive-scan')}>Wróć do skanowania</button></p>
     </section>
   );
 }

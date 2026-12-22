@@ -609,6 +609,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
           internalOrderId: input.internalOrderId,
           sourceConnectionId: input.sourceConnectionId,
           ...(input.kind ? { kind: input.kind } : {}),
+          ...(input.acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
           lines: input.lines.map((line) => ({
             // Omitted rather than sent as `null`/`""`: an absent optional field
             // is the server's own "not supplied", matching `noteBody`'s rule

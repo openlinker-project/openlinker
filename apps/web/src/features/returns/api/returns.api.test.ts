@@ -205,3 +205,22 @@ describe('createReturnsApi.disposeLine', () => {
     expect(JSON.parse(init.body)).not.toHaveProperty('retryBlocked');
   });
 });
+
+describe('createReturnsApi.record', () => {
+  it('should send the over-return acknowledgement the operator gave (#4624)', async () => {
+    const request = vi.fn().mockResolvedValue({
+      returnId: 'r1',
+      internalOrderId: 'o1',
+      origin: 'operator_authored',
+      openedAt: '2026-12-22T00:00:00.000Z',
+    });
+    await createReturnsApi(request).record({
+      internalOrderId: 'o1',
+      sourceConnectionId: 'c1',
+      acknowledgeOverReturn: true,
+      lines: [{ sku: 'A', reason: 'withdrawal', quantityAdvised: 2 }],
+    });
+    const body = JSON.parse((request.mock.calls[0] as [string, { body: string }])[1].body) as Record<string, unknown>;
+    expect(body.acknowledgeOverReturn).toBe(true);
+  });
+});
