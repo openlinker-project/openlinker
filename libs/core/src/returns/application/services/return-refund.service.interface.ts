@@ -148,8 +148,11 @@ export interface ChannelRefundSettlement {
   externalRefundId: string;
   /** The channel's own instant; a refund without one settles nothing. */
   occurredAt: Date | null;
-  /** The source's order-line ids the refund covers. Without them nothing is settled. */
-  lines?: ReadonlyArray<{ sourceOrderLineId: string }>;
+  /**
+   * The source's order-line ids the refund covers, with the units refunded on
+   * each when the channel states them. Without lines nothing is settled.
+   */
+  lines?: ReadonlyArray<{ sourceOrderLineId: string; quantity?: number }>;
 }
 
 export interface IReturnRefundService {
@@ -188,11 +191,21 @@ export interface IReturnRefundService {
 
   /**
    * The channel refunded on its own (#4624 E2: Allegro after the deadline, a
-   * refund in the shop admin). Every return line of the order that a refund
-   * names by order line moves to `refunded`, whatever attempt stood on it, so
-   * OpenLinker never offers to refund it again. Matched by order line only,
-   * never by amount, and only with the channel's own instant. Best effort per
-   * return: a contended return is skipped and caught by the next order sync.
+   * refund in the shop admin). Matched by order line only, never by amount, and
+   * only with the channel's own instant.
+   *
+   * `refunds` is every refund on record for the order, earlier ones included,
+   * so the units they cover are a pool per order line consumed by return lines
+   * oldest return first. A line already `refunded` consumes its share too, which
+   * is what stops a replayed refund from settling a later return of the same
+   * order line. A line moves to `refunded` only when the pool covers all of its
+   * units; a refund line with no stated quantity covers one return line whole.
+   * Known limit: a line OpenLinker refunded by a route the channel reports
+   * without lines still consumes, so a later channel refund of that order line
+   * can stay unsettled, and the line stays offered for a refund; the order's
+   * refund ceiling is then the guard against paying twice.
+   * Best effort per return: a contended return is read to keep the pool right
+   * but not written, and caught by the next order sync.
    *
    * @returns how many return lines moved.
    */

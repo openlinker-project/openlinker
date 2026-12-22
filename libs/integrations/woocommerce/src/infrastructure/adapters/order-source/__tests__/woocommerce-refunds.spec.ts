@@ -149,6 +149,35 @@ describe('WooCommerce refunds', () => {
       },
     ]);
   });
+
+  it('should name the refunded order lines with positive units when the refund carries line items', async () => {
+    const get = jest.fn((path: string) =>
+      Promise.resolve(
+        path.endsWith('/refunds')
+          ? [
+              {
+                id: 7,
+                amount: '49.00',
+                date_created_gmt: '2026-12-20T08:00:00',
+                line_items: [
+                  // The refund line's own id is not the order line.
+                  { id: 301, quantity: -1, refunded_item_id: 55 },
+                  { id: 302, quantity: 0, meta_data: [{ key: '_refunded_item_id', value: '56' }] },
+                  { id: 303, quantity: -2 },
+                ],
+              },
+            ]
+          : { currency: 'PLN' }
+      )
+    );
+
+    const [refund] = await listWooCommerceRefunds(client({ get }), '24');
+
+    expect(refund.lines).toEqual([
+      { sourceOrderLineId: '55', quantity: 1 },
+      { sourceOrderLineId: '56' },
+    ]);
+  });
 });
 
 describe('WooCommerce refund on a gateway that cannot refund', () => {

@@ -196,6 +196,31 @@ describe('ReturnRefundService', () => {
     });
   });
 
+  describe('triggerRefund - an exchange on the return (#4624 E5)', () => {
+    const exchanged = (externalOrderId: string | null): ReturnRecord =>
+      Object.assign(buildReturn(), {
+        exchange: { connectionId: 'ps', externalOrderId, requestedAt: new Date(), createdAt: null },
+      });
+
+    it('should refuse and claim nothing when the replacement order is not on record', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(exchanged(null));
+
+      await expect(service.triggerRefund(RETURN_ID, INPUT)).rejects.toMatchObject({
+        name: 'ReturnRefundBlockedError',
+        reason: 'exchange-pending',
+      });
+      expect(repository.claimRefundAttempt).not.toHaveBeenCalled();
+    });
+
+    it('should refund the price difference when the replacement order exists', async () => {
+      returns.assertAttributedForTrigger.mockResolvedValue(exchanged('PS-77'));
+
+      const result = await service.triggerRefund(RETURN_ID, INPUT);
+
+      expect(result.moneyState).toBe('triggered');
+    });
+  });
+
   describe('triggerRefund - order refund ceiling (#3289)', () => {
     const FULL_ORDER: RefundCeilingContext = {
       order: { totalAmount: 100, currency: 'PLN', taxTreatment: null, totalTaxTreatment: null },
@@ -589,6 +614,113 @@ describe('ReturnRefundService', () => {
 
       expect(moved).toBe(0);
       expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    function returnOf(
+      id: string,
+      createdAt: Date,
+      lines: Array<{ id: string; units: number; moneyState?: ReturnMoneyState }>
+    ): ReturnRecord {
+      const built = lines.map(
+        (line, index) =>
+          Object.assign(Object.create(ReturnLine.prototype), buildLine(line.moneyState), {
+            id: line.id,
+            returnId: id,
+            lineIndex: index,
+            resolvedOrderLineId: 'li-A',
+            quantityAdvised: line.units,
+            quantityReceived: line.units,
+          }) as ReturnLine
+      );
+      return Object.assign(Object.create(ReturnRecord.prototype), buildReturn(), {
+        id,
+        createdAt,
+        lines: built,
+      }) as ReturnRecord;
+    }
+
+    function serve(records: ReturnRecord[]): void {
+      repository.listReturns = jest.fn().mockResolvedValue(records);
+      repository.findById = jest
+        .fn()
+        .mockImplementation((id: string) =>
+          Promise.resolve(records.find((r) => r.id === id) ?? null)
+        );
+    }
+
+    const OLD_REFUND = {
+      externalRefundId: 'wc-77',
+      occurredAt: PROVIDER_INSTANT,
+      lines: [{ sourceOrderLineId: 'li-A', quantity: 1 }],
+    };
+
+    it('should not settle a later return when an old refund for an earlier return is replayed', async () => {
+      // Order line A of 2: R1's unit was refunded in the shop, R2 opened later for the other.
+      serve([
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+        returnOf('ol_return_R1', new Date('2026-12-01'), [
+          { id: 'r1-l', units: 1, moneyState: 'refunded' },
+        ]),
+      ]);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND]);
+
+      expect(moved).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should settle the return the refund was for when the refund is seen for the first time', async () => {
+      serve([returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 1 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        'ol_return_R1',
+        ['r1-l'],
+        'refunded',
+        expect.any(Array)
+      );
+    });
+
+    it('should settle the later return when a second refund covers its unit', async () => {
+      serve([
+        returnOf('ol_return_R1', new Date('2026-12-01'), [
+          { id: 'r1-l', units: 1, moneyState: 'refunded' },
+        ]),
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+      ]);
+
+      const moved = await service.settleChannelRefunds(ORDER_ID, [
+        OLD_REFUND,
+        { ...OLD_REFUND, externalRefundId: 'wc-78' },
+      ]);
+
+      expect(moved).toBe(1);
+      expect(repository.settleRefundState).toHaveBeenCalledTimes(1);
+      expect(repository.settleRefundState).toHaveBeenCalledWith(
+        'ol_return_R2',
+        ['r2-l'],
+        'refunded',
+        expect.any(Array)
+      );
+    });
+
+    it('should not settle a 3-unit return line when the channel refunded 1 unit of it', async () => {
+      serve([returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 3 }])]);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+    });
+
+    it('should still count a contended return so its refunded units are not handed to the next one', async () => {
+      serve([
+        returnOf('ol_return_R1', new Date('2026-12-01'), [{ id: 'r1-l', units: 1 }]),
+        returnOf('ol_return_R2', new Date('2026-12-10'), [{ id: 'r2-l', units: 1 }]),
+      ]);
+      lock.acquire.mockResolvedValueOnce(null);
+
+      expect(await service.settleChannelRefunds(ORDER_ID, [OLD_REFUND])).toBe(0);
+      expect(repository.settleRefundState).not.toHaveBeenCalled();
+      expect(lock.release).toHaveBeenCalledTimes(1);
     });
   });
 

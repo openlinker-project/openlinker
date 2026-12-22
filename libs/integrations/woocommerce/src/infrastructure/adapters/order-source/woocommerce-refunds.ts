@@ -29,6 +29,19 @@ interface WooRefundWire {
   reason?: string;
   date_created_gmt?: string;
   refunded_payment?: boolean;
+  line_items?: WooRefundLineWire[];
+}
+
+/**
+ * A refund's line. Its own `id` is the refund line, not the order line; the
+ * order line it refunds is `refunded_item_id` (WC 6+) or, on older stores, the
+ * `_refunded_item_id` meta. `quantity` is negative on a refund.
+ */
+interface WooRefundLineWire {
+  id?: number;
+  quantity?: number;
+  refunded_item_id?: number;
+  meta_data?: Array<{ key?: string; value?: unknown }>;
 }
 
 /** The marker a refund's reason carries, so a retry can find it. */
@@ -57,12 +70,33 @@ export async function listWooCommerceRefunds(
   );
   return refunds
     .filter((r) => r.amount !== undefined && Number(r.amount) > 0)
-    .map((r) => ({
-      externalRefundId: String(r.id),
-      amount: Number(r.amount).toFixed(2),
-      currency: (order.currency ?? '').toUpperCase(),
-      occurredAt: gmt(r.date_created_gmt),
-    }));
+    .map((r) => {
+      const lines = (r.line_items ?? []).flatMap(toRefundedOrderLine);
+      return {
+        externalRefundId: String(r.id),
+        amount: Number(r.amount).toFixed(2),
+        currency: (order.currency ?? '').toUpperCase(),
+        occurredAt: gmt(r.date_created_gmt),
+        ...(lines.length > 0 ? { lines } : {}),
+      };
+    });
+}
+
+function toRefundedOrderLine(
+  line: WooRefundLineWire
+): Array<{ sourceOrderLineId: string; quantity?: number }> {
+  const meta = line.meta_data?.find((m) => m.key === '_refunded_item_id')?.value;
+  const orderLineId = line.refunded_item_id ?? Number(meta);
+  if (!Number.isInteger(orderLineId) || orderLineId <= 0) return [];
+  // An amount refunded on a line with no units restocked reports 0: the line is
+  // named, the units are not.
+  const units = Math.abs(Number(line.quantity ?? 0));
+  return [
+    {
+      sourceOrderLineId: String(orderLineId),
+      ...(Number.isInteger(units) && units > 0 ? { quantity: units } : {}),
+    },
+  ];
 }
 
 export async function executeWooCommerceRefund(

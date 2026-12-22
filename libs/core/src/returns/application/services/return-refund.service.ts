@@ -84,6 +84,7 @@ import {
   refundConfirmedOutOfBand,
   type RefundOutcome,
 } from '../../domain/domain-services/refund-outcome.domain-service';
+import type { ReturnLine } from '../../domain/entities/return-line.entity';
 import type { ReturnRecord } from '../../domain/entities/return-record.entity';
 import { ReturnNotFoundError } from '../../domain/exceptions/return-not-found.error';
 import {
@@ -136,6 +137,13 @@ export class ReturnRefundService implements IReturnRefundService {
     if (internalOrderId === null) {
       // Unreachable past the guard; narrows the type without a non-null assertion.
       throw new ReturnNotFoundError(returnId);
+    }
+
+    // #4624 E5: once the replacement order is on record the refund is the
+    // exchange's price difference, which the settle card sends on purpose; while
+    // it is not, the replacement may still cover the same goods.
+    if (record.exchange !== null && record.exchange.externalOrderId === null) {
+      throw new ReturnRefundBlockedError(returnId, 'exchange-pending');
     }
 
     // R-18: more fraction digits than the currency allows is refused, not rounded.
@@ -301,36 +309,36 @@ export class ReturnRefundService implements IReturnRefundService {
     internalOrderId: string,
     refunds: readonly ChannelRefundSettlement[]
   ): Promise<number> {
-    const lineIdsOfOrder = new Set(
-      refunds
-        .filter((refund) => refund.occurredAt instanceof Date)
-        .flatMap((refund) => (refund.lines ?? []).map((line) => line.sourceOrderLineId))
-    );
-    if (lineIdsOfOrder.size === 0) {
+    const pools = poolChannelRefunds(refunds);
+    if (pools.size === 0) {
       return 0;
     }
-    const returns = await this.repository.listReturns({ internalOrderId }, 50, 0);
+    // Oldest return first, so units a replayed refund already paid for are
+    // consumed by the return they paid for, never handed to a newer one.
+    const returns = (await this.repository.listReturns({ internalOrderId }, 50, 0))
+      .filter((summary) => summary.declinedAt === null)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
     let moved = 0;
     for (const summary of returns) {
-      if (summary.declinedAt !== null) continue;
       const token = await this.lock.acquire(
         returnRefundLockKey(summary.id),
         RETURN_REFUND_LOCK_TTL_MS
       );
-      if (token === null) {
-        this.logger.warn(
-          `Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`
-        );
-        continue;
-      }
       try {
-        const record = await this.requireReturn(summary.id);
-        const lineIds = record.lines
-          .filter(
-            (line) =>
-              line.resolvedOrderLineId !== null && lineIdsOfOrder.has(line.resolvedOrderLineId)
-          )
-          .map((line) => line.id);
+        // A contended return is still read: skipping it would leave its
+        // refunded units in the pool for the next return to take.
+        const record =
+          token === null
+            ? await this.repository.findById(summary.id)
+            : await this.requireReturn(summary.id);
+        if (record === null) continue;
+        const lineIds = allocateChannelRefunds(record.lines, pools);
+        if (token === null) {
+          this.logger.warn(
+            `Return ${summary.id}: a refund attempt is running, channel refund settled on the next sync`
+          );
+          continue;
+        }
         if (lineIds.length === 0) continue;
         // From every state but `refunded`: an attempt standing (triggered, in
         // doubt) is answered by the channel's own settlement, and an attemptable
@@ -345,7 +353,9 @@ export class ReturnRefundService implements IReturnRefundService {
         }
         moved += settled;
       } finally {
-        await this.lock.release(returnRefundLockKey(summary.id), token);
+        if (token !== null) {
+          await this.lock.release(returnRefundLockKey(summary.id), token);
+        }
       }
     }
     return moved;
@@ -581,4 +591,63 @@ export class ReturnRefundService implements IReturnRefundService {
     }
     return found;
   }
+}
+
+/** Units the channel refunded on one order line, plus mentions that stated no units. */
+interface ChannelRefundPool {
+  units: number;
+  wholeLines: number;
+}
+
+/** Every dated refund, summed per order line. An undated one settles nothing. */
+function poolChannelRefunds(
+  refunds: readonly ChannelRefundSettlement[]
+): Map<string, ChannelRefundPool> {
+  const pools = new Map<string, ChannelRefundPool>();
+  for (const refund of refunds) {
+    if (!(refund.occurredAt instanceof Date)) continue;
+    for (const line of refund.lines ?? []) {
+      const pool = pools.get(line.sourceOrderLineId) ?? { units: 0, wholeLines: 0 };
+      const quantity = line.quantity;
+      if (quantity !== undefined && Number.isInteger(quantity) && quantity > 0) {
+        pool.units += quantity;
+      } else {
+        pool.wholeLines += 1;
+      }
+      pools.set(line.sourceOrderLineId, pool);
+    }
+  }
+  return pools;
+}
+
+/**
+ * Consume the pools with one return's lines and name the lines newly covered.
+ * A line already `refunded` consumes but is not returned. A line is covered
+ * whole or not at all: settling 3 units for a refund of 1 would hide the 2 the
+ * buyer is still owed.
+ */
+function allocateChannelRefunds(
+  lines: readonly ReturnLine[],
+  pools: Map<string, ChannelRefundPool>
+): string[] {
+  const covered: string[] = [];
+  for (const line of [...lines].sort((a, b) => a.lineIndex - b.lineIndex)) {
+    const pool = line.resolvedOrderLineId === null ? undefined : pools.get(line.resolvedOrderLineId);
+    if (pool === undefined) continue;
+    // The same units the refund trigger sends to the channel.
+    const units = line.quantityReceived > 0 ? line.quantityReceived : line.quantityAdvised;
+    let isCovered = false;
+    if (units <= 0) continue;
+    if (pool.units >= units) {
+      pool.units -= units;
+      isCovered = true;
+    } else if (pool.wholeLines > 0) {
+      pool.wholeLines -= 1;
+      isCovered = true;
+    }
+    if (isCovered && line.moneyState !== 'refunded') {
+      covered.push(line.id);
+    }
+  }
+  return covered;
 }
