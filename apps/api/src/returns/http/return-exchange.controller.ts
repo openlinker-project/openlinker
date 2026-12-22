@@ -145,7 +145,9 @@ export class ReturnExchangeController {
   })
   @ApiResponse({
     status: 409,
-    description: 'RETURN_EXCHANGE_REFUSED `not-in-doubt`: no exchange is waiting on an answer',
+    description:
+      'RETURN_EXCHANGE_REFUSED `not-in-doubt`: no exchange is waiting on an answer; ' +
+      '`exchange-in-progress`: `notCreated` within 10 minutes of the claim, while the create may still run',
   })
   async resolve(
     @Param('returnId') returnId: string,

@@ -1539,12 +1539,13 @@ export class ReturnRepository implements ReturnRepositoryPort {
     return updatedSomething(rows);
   }
 
-  async recordExchangeCreated(id: string, externalOrderId: string): Promise<void> {
-    await this.dataSource.query(
+  async recordExchangeCreated(id: string, externalOrderId: string): Promise<boolean> {
+    const rows: unknown = (await this.dataSource.query(
       `UPDATE "returns" SET "exchangeExternalOrderId" = $2, "exchangeCreatedAt" = now(), "updatedAt" = now()
-       WHERE "id" = $1 AND "exchangeCreatedAt" IS NULL`,
+       WHERE "id" = $1 AND "exchangeRequestedAt" IS NOT NULL AND "exchangeCreatedAt" IS NULL RETURNING "id"`,
       [id, externalOrderId]
-    );
+    )) as unknown;
+    return updatedSomething(rows);
   }
 
   async releaseExchange(id: string): Promise<void> {

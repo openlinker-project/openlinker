@@ -179,7 +179,7 @@ export class ReturnsService implements IReturnsService {
     return this.repository.claimExchange(returnId, connectionId);
   }
 
-  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<void> {
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<boolean> {
     return this.repository.recordExchangeCreated(returnId, externalOrderId);
   }
 

@@ -613,8 +613,14 @@ interface ChannelRefundGrant {
 /**
  * When the return came into being, by the source's own instant where there is
  * one: a refund made before that (an earlier partial cancellation) cannot be
- * the refund for this return. OL's ingestion time is the fallback because a
- * return OL synced late was still opened before the refund that answers it.
+ * the refund for this return.
+ *
+ * OL's ingestion time is only a fallback, and it errs late: a return OpenLinker
+ * synced after the channel refunded it has a `createdAt` after that refund, so
+ * the refund is left out and the line stays offered for a refund. A return
+ * recorded in OpenLinker has `openedAt` = the moment of recording, so a refund
+ * the operator made in the shop before recording it settles nothing either;
+ * the return page warns about such refunds and the operator decides.
  */
 function returnOpenedAt(record: Pick<ReturnRecord, 'openedAt' | 'createdAt'>): number {
   return (record.openedAt ?? record.createdAt).getTime();

@@ -1,6 +1,6 @@
 import { ReturnExchangeRefusedError } from '../../../domain/exceptions/return-exchange-refused.error';
 import { ReturnNotFoundError } from '../../../domain/exceptions/return-not-found.error';
-import { ReturnExchangeService } from '../return-exchange.service';
+import { EXCHANGE_CREATE_SETTLE_MS, ReturnExchangeService } from '../return-exchange.service';
 
 jest.mock('@openlinker/core/orders', () => {
   const actual: Record<string, unknown> = jest.requireActual('@openlinker/core/orders');
@@ -37,15 +37,25 @@ function setup(opts: SetupOptions = {}) {
   };
   const repository = {
     findById: jest.fn(() => Promise.resolve(record)),
-    claimExchange: jest.fn().mockResolvedValue(opts.claimed ?? true),
+    claimExchange: jest.fn((_id: string, connectionId: string) => {
+      const claimed = opts.claimed ?? true;
+      if (claimed && record.exchange === null) {
+        record = {
+          ...record,
+          exchange: { connectionId, externalOrderId: null, requestedAt: new Date(), createdAt: null },
+        };
+      }
+      return Promise.resolve(claimed);
+    }),
     recordExchangeCreated: opts.recordFails
       ? jest.fn().mockRejectedValue(new Error('db down'))
       : jest.fn((_id: string, externalOrderId: string) => {
           const exchange = record.exchange as Record<string, unknown> | null;
           if (exchange !== null && exchange.externalOrderId === null) {
             record = { ...record, exchange: { ...exchange, externalOrderId } };
+            return Promise.resolve(true);
           }
-          return Promise.resolve();
+          return Promise.resolve(false);
         }),
     releaseExchange: jest.fn(() => {
       const exchange = record.exchange as Record<string, unknown> | null;
@@ -202,6 +212,15 @@ describe('ReturnExchangeService (#4624 E5)', () => {
       expect(repository.releaseExchange).not.toHaveBeenCalled();
     });
 
+    it('should name the order when it was created after its claim was released', async () => {
+      const { service, repository, orders } = setup();
+      repository.recordExchangeCreated.mockResolvedValueOnce(false);
+      const error = await refusal(service.createExchange(ONE_SOCK, orders));
+      expect(error.reason).toBe('record-failed');
+      expect(error.externalOrderId).not.toBeNull();
+      expect(repository.releaseExchange).not.toHaveBeenCalled();
+    });
+
     it('should keep the claim and name the order when it was created but could not be recorded', async () => {
       const { service, repository, orders } = setup({ recordFails: true });
       const error = await refusal(service.createExchange(ONE_SOCK, orders));
@@ -258,7 +277,8 @@ describe('ReturnExchangeService (#4624 E5)', () => {
       exchange: {
         connectionId: 'ps',
         externalOrderId: null,
-        requestedAt: new Date(),
+        // Past the window in which the shop's create may still be running.
+        requestedAt: new Date(Date.now() - EXCHANGE_CREATE_SETTLE_MS - 1000),
         createdAt: null,
       },
     };
@@ -280,6 +300,28 @@ describe('ReturnExchangeService (#4624 E5)', () => {
       expect(repository.releaseExchange).toHaveBeenCalledWith('ol_return_1');
       expect(repository.recordExchangeCreated).not.toHaveBeenCalled();
       expect(after.exchange).toBeNull();
+    });
+
+    it('should refuse "not created" while the shop may still be creating the order', async () => {
+      const { service, repository } = setup({
+        record: { exchange: { ...IN_DOUBT.exchange, requestedAt: new Date(Date.now() - 60_000) } },
+      });
+      const error = await refusal(
+        service.resolveInDoubt({ returnId: 'ol_return_1', notCreated: true })
+      );
+      expect(error.reason).toBe('exchange-in-progress');
+      expect(repository.releaseExchange).not.toHaveBeenCalled();
+    });
+
+    it('should still record an order found in the shop while the claim is young', async () => {
+      const { service } = setup({
+        record: { exchange: { ...IN_DOUBT.exchange, requestedAt: new Date() } },
+      });
+      const after = await service.resolveInDoubt({
+        returnId: 'ol_return_1',
+        externalOrderId: 'PS-88',
+      });
+      expect(after.exchange?.externalOrderId).toBe('PS-88');
     });
 
     it.each([
@@ -308,7 +350,7 @@ describe('ReturnExchangeService (#4624 E5)', () => {
     it('should refuse not-in-doubt when a concurrent resolve already answered', async () => {
       const { service, repository } = setup({ record: IN_DOUBT });
       // The guarded write lost the race: someone else recorded another order first.
-      repository.recordExchangeCreated.mockImplementationOnce(() => Promise.resolve());
+      repository.recordExchangeCreated.mockImplementationOnce(() => Promise.resolve(false));
       repository.findById
         .mockImplementationOnce(() =>
           Promise.resolve({ ...IN_DOUBT, id: 'ol_return_1', lines: [] } as never)

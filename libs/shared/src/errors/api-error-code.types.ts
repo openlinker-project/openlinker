@@ -856,7 +856,7 @@ export const ApiErrorCodeValues = [
   'RETURN_COMPLAINT_REFUSED',
   /** The channel call failed in a way that may still have delivered the decision; the decision is kept. params: `reason`. */
   'RETURN_COMPLAINT_IN_DOUBT',
-  /** The exchange is refused; no replacement order exists. params: `reason` (`already-exchanged`, `already-refunded`, `declined`, `cancelled`, `not-attributed`, `order-unavailable`, `product-without-price`, `returned-value-unknown`, `replacement-dearer`, `shop-cannot-create-orders`, `shop-refused`, `not-in-doubt`, `resolve-invalid`). */
+  /** The exchange is refused; no replacement order exists. params: `reason` (`already-exchanged`, `already-refunded`, `declined`, `cancelled`, `not-attributed`, `order-unavailable`, `product-without-price`, `returned-value-unknown`, `replacement-dearer`, `shop-cannot-create-orders`, `shop-refused`, `not-in-doubt`, `resolve-invalid`, `exchange-in-progress`). */
   'RETURN_EXCHANGE_REFUSED',
   /** The replacement order may exist in the shop; the exchange stays claimed until `POST /returns/:id/exchange/resolve`. params: `reason` (`shop-in-doubt`, `record-failed`), `externalOrderId` when known. */
   'RETURN_EXCHANGE_IN_DOUBT',

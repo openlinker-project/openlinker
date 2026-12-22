@@ -641,6 +641,7 @@
       "releaseConfirm": "Tak, nie powstało",
       "releaseTitle": "Zamówienie wymiany nie powstało?",
       "released": "Wymiana zwolniona. Możesz ponownie rozliczyć zwrot.",
+      "settling": "Sklep może jeszcze tworzyć to zamówienie. „Nie powstało” będzie można wybrać od {time}.",
       "title": "Nie wiadomo, czy powstało zamówienie wymiany"
     },
     "lineState": {
@@ -706,6 +707,7 @@
       "recordHintCorrection": "{channel} nie przyjmuje zwrotów pieniędzy z OpenLinkera. Przelej kupującemu {amount} sam, potem kliknij. OpenLinker zapisze zwrot i wystawi korektę faktury.",
       "refundChannel": "Zwróć {amount} w {channel}",
       "refundRecord": "Oznacz {amount} jako zwrócone",
+      "refundedBeforeRecord": "Zanim zarejestrowano ten zwrot, za to zamówienie zapisano już zwrot pieniędzy na {amount} (ostatni {date}). OpenLinker nie wie, których produktów dotyczył. Sprawdź w panelu sklepu, czy kupujący nie dostał już pieniędzy za te produkty.",
       "refuse": "Odmów",
       "sending": "Zwracanie…",
       "shipping": "Koszt dostawy",

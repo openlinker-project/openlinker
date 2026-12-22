@@ -24,6 +24,8 @@ export const ReturnExchangeRefusedReasonValues = [
   // Resolve was asked for an exchange that is not waiting on an answer.
   'not-in-doubt',
   'resolve-invalid',
+  // "Not created" was answered while the shop may still be creating the order.
+  'exchange-in-progress',
 ] as const;
 export type ReturnExchangeRefusedReason = (typeof ReturnExchangeRefusedReasonValues)[number];
 

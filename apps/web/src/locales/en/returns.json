@@ -631,6 +631,7 @@
       "releaseConfirm": "Yes, it was not created",
       "releaseTitle": "The exchange order was not created?",
       "released": "Exchange released. You can settle the return again.",
+      "settling": "The shop may still be creating this order. You can choose \"Not created\" from {time}.",
       "title": "Unknown whether the exchange order was created"
     },
     "lineState": {
@@ -696,6 +697,7 @@
       "recordHintCorrection": "{channel} does not take refunds from OpenLinker. Send the buyer {amount} yourself, then click. OpenLinker records the refund and issues the invoice correction.",
       "refundChannel": "Refund {amount} in {channel}",
       "refundRecord": "Mark {amount} as refunded",
+      "refundedBeforeRecord": "Before this return was recorded, a refund of {amount} was already recorded for this order (last on {date}). OpenLinker does not know which products it covered. Check in the shop whether the buyer was already paid for these products.",
       "refuse": "Refuse",
       "sending": "Refunding…",
       "shipping": "Delivery cost",

@@ -227,7 +227,7 @@ export interface IReturnsService {
    */
   claimExchange(returnId: string, connectionId: string): Promise<boolean>;
   /** The replacement order exists at its destination under this number. */
-  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<void>;
+  recordExchangeCreated(returnId: string, externalOrderId: string): Promise<boolean>;
   /** The create failed: free the claim for a retry. */
   releaseExchange(returnId: string): Promise<void>;
 

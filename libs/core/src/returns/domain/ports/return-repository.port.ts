@@ -380,8 +380,12 @@ export interface ReturnRepositoryPort {
   releaseComplaintDecision(id: string, decision: string, at: Date): Promise<void>;
   /** #4624 E5: claim the one exchange a return may have; `false` when one was already asked for. */
   claimExchange(id: string, connectionId: string): Promise<boolean>;
-  /** Record the replacement order's number at its destination. */
-  recordExchangeCreated(id: string, externalOrderId: string): Promise<void>;
+  /**
+   * Record the replacement order's number at its destination. Only onto a
+   * claimed exchange with no order yet; `false` when there is none, so a create
+   * that finished after its claim was released never lands on a bare row.
+   */
+  recordExchangeCreated(id: string, externalOrderId: string): Promise<boolean>;
   /** Give the claim back after a create that failed (never after one that succeeded). */
   releaseExchange(id: string): Promise<void>;
 

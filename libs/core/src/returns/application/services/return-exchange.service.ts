@@ -55,6 +55,16 @@ const ORDER_PROCESSOR_MANAGER = 'OrderProcessorManager';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+/**
+ * How long after the claim the shop's create may still be running. "Not
+ * created" is refused inside it: releasing a claim under a running create lets
+ * that create finish onto a free row, or a second exchange start beside it.
+ * Ten minutes is the longest an order create may hold its lock (the clamp on
+ * `OL_ORDER_CREATE_LOCK_TTL_MS`), so a create still running after it is stuck,
+ * not slow. The web app's doubt notice reads the same number.
+ */
+export const EXCHANGE_CREATE_SETTLE_MS = 10 * 60_000;
+
 @Injectable()
 export class ReturnExchangeService implements IReturnExchangeService {
   private readonly logger = new Logger(ReturnExchangeService.name);
@@ -162,13 +172,21 @@ export class ReturnExchangeService implements IReturnExchangeService {
       );
       throw new ReturnExchangeRefusedError(returnId, 'shop-in-doubt', providerMessage);
     }
+    let recorded: boolean;
     try {
-      await this.repository.recordExchangeCreated(returnId, ref.orderId);
+      recorded = await this.repository.recordExchangeCreated(returnId, ref.orderId);
     } catch (error) {
       // The order exists; giving the claim back would let a retry create a second one.
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
         `Exchange for return ${returnId}: order ${ref.orderId} was created but not recorded - ${message}`
+      );
+      throw new ReturnExchangeRefusedError(returnId, 'record-failed', null, ref.orderId);
+    }
+    if (!recorded) {
+      // The claim was let go while the create ran: the order exists, OpenLinker holds no claim for it.
+      this.logger.error(
+        `Exchange for return ${returnId}: order ${ref.orderId} was created after its claim was released`
       );
       throw new ReturnExchangeRefusedError(returnId, 'record-failed', null, ref.orderId);
     }
@@ -192,6 +210,11 @@ export class ReturnExchangeService implements IReturnExchangeService {
     const record = await this.load(returnId);
     if (record.exchange === null || record.exchange.externalOrderId !== null) {
       throw new ReturnExchangeRefusedError(returnId, 'not-in-doubt');
+    }
+    // A claim this young may still have its create running; the operator can
+    // record an order they found, but not yet say there is none.
+    if (notCreated && Date.now() - record.exchange.requestedAt.getTime() < EXCHANGE_CREATE_SETTLE_MS) {
+      throw new ReturnExchangeRefusedError(returnId, 'exchange-in-progress');
     }
     // Both writes are guarded on "not yet created", so a concurrent resolve is
     // caught by the re-read below rather than overwriting the first answer.

@@ -257,6 +257,60 @@ describe('ReturnDetailView (#4624)', () => {
     expect(resolveExchange).not.toHaveBeenCalled();
   });
 
+  it('should not offer "not created" while the shop may still be creating the order', () => {
+    const exchange = {
+      connectionId: 'ps',
+      externalOrderId: null,
+      requestedAt: new Date(Date.now() - 60_000).toISOString(),
+      createdAt: null,
+    };
+    render({ detail: makeReturnDetail({ orderCurrency: 'PLN', exchange }) });
+    const notice = screen.getByRole('region', { name: copy.exchangeDoubt.title });
+    expect(within(notice).queryByRole('button', { name: copy.exchangeDoubt.notCreated })).toBeNull();
+    expect(within(notice).getByRole('button', { name: copy.exchangeDoubt.record })).toBeInTheDocument();
+  });
+
+  it('should warn about a refund recorded before an OpenLinker-recorded return', async () => {
+    const listRefunds = vi.fn().mockResolvedValue([
+      {
+        id: 'r1',
+        internalOrderId: 'ol_order_1',
+        amount: '20.00',
+        currency: 'PLN',
+        reason: 'other',
+        note: null,
+        recordedAt: '2025-12-30T10:00:00.000Z',
+        createdAt: '2025-12-30T10:00:00.000Z',
+      },
+      {
+        id: 'r2',
+        internalOrderId: 'ol_order_1',
+        amount: '5.00',
+        currency: 'PLN',
+        reason: 'other',
+        note: null,
+        recordedAt: '2026-02-01T10:00:00.000Z',
+        createdAt: '2026-02-01T10:00:00.000Z',
+      },
+    ]);
+    render(
+      { detail: makeReturnDetail({ orderCurrency: 'PLN', origin: 'operator_authored' }) },
+      createMockApiClient({ orders: { listRefunds } })
+    );
+    expect(listRefunds).toHaveBeenCalledWith('ol_order_1');
+    // Only the refund from before the return was recorded (2026-01-01) counts.
+    expect(await screen.findByText(/PLN 20\.00/, { selector: '.rv-flag' })).toBeInTheDocument();
+  });
+
+  it('should not read order refunds for a return the channel reported', () => {
+    const listRefunds = vi.fn().mockResolvedValue([]);
+    render(
+      { detail: makeReturnDetail({ orderCurrency: 'PLN' }) },
+      createMockApiClient({ orders: { listRefunds } })
+    );
+    expect(listRefunds).not.toHaveBeenCalled();
+  });
+
   it('should not show the in-doubt notice when the exchange order is recorded', () => {
     const exchange = {
       connectionId: 'ps',

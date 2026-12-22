@@ -10,12 +10,13 @@
  *
  * @module apps/web/src/features/returns/components/detail
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, ConfirmDialog, Input, SegmentedControl, Switch } from '@openlinker/ui';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
+import { useOrderRefundsQuery } from '../../../orders';
 import {
   getBcp47Locale,
   interpolate,
@@ -142,7 +143,11 @@ export function ReturnDetailView(props: Props): ReactElement {
       <div className="rv-page">
         <div className="rv-page__main">
           {detail.exchange != null && detail.exchange.externalOrderId === null ? (
-            <ExchangeDoubtNotice returnId={detail.id} canWrite={props.canWrite} />
+            <ExchangeDoubtNotice
+              returnId={detail.id}
+              requestedAt={detail.exchange.requestedAt}
+              canWrite={props.canWrite}
+            />
           ) : null}
           {inDispute && detail.internalOrderId !== null ? (
             <ReturnMessagesCard
@@ -263,6 +268,9 @@ export function ReturnDetailView(props: Props): ReactElement {
   );
 }
 
+/** Mirrors `EXCHANGE_CREATE_SETTLE_MS` in core's ReturnExchangeService: the longest an order create may run. */
+const EXCHANGE_CREATE_SETTLE_MS = 10 * 60_000;
+
 /**
  * An exchange whose shop answer was lost (#4624 E5). Refunds and a second
  * exchange stay blocked until the operator says what the shop has: the order
@@ -270,12 +278,29 @@ export function ReturnDetailView(props: Props): ReactElement {
  */
 function ExchangeDoubtNotice({
   returnId,
+  requestedAt,
   canWrite,
 }: {
   returnId: string;
+  requestedAt: string;
   canWrite: boolean;
 }): ReactElement {
   const copy = useMessages('returns').page2.exchangeDoubt;
+  const format = useFormat();
+  // While the shop may still be creating the order, "not created" could free a
+  // claim under a running create; the server refuses it in the same window.
+  const releasableAt = new Date(requestedAt).getTime() + EXCHANGE_CREATE_SETTLE_MS;
+  const [settling, setSettling] = useState(() => Date.now() < releasableAt);
+  useEffect(() => {
+    const wait = releasableAt - Date.now();
+    if (wait <= 0) {
+      setSettling(false);
+      return undefined;
+    }
+    setSettling(true);
+    const timer = window.setTimeout(() => setSettling(false), wait);
+    return () => window.clearTimeout(timer);
+  }, [releasableAt]);
   const { showToast } = useToast();
   const resolve = useResolveExchangeMutation(returnId);
   const [orderId, setOrderId] = useState('');
@@ -312,10 +337,17 @@ function ExchangeDoubtNotice({
           >
             {copy.record}
           </Button>
-          <Button tone="ghost" disabled={resolve.isPending} onClick={() => setReleaseOpen(true)}>
-            {copy.notCreated}
-          </Button>
+          {settling ? null : (
+            <Button tone="ghost" disabled={resolve.isPending} onClick={() => setReleaseOpen(true)}>
+              {copy.notCreated}
+            </Button>
+          )}
         </div>
+      ) : null}
+      {canWrite && settling ? (
+        <p className="rv-hint">
+          {interpolate(copy.settling, { time: format.time(new Date(releasableAt).toISOString()) })}
+        </p>
       ) : null}
       <ConfirmDialog
         open={releaseOpen}
@@ -533,6 +565,18 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
     order.refunded != null &&
     total > order.total - order.refunded + 0.005;
   const correction = proposal?.outcome === 'proposed' ? proposal.proposal : null;
+  // A return recorded in OpenLinker opens at the moment of recording, so a
+  // refund made in the shop before that never settles its lines on its own.
+  // Which products such a refund covered is not stored; the operator checks.
+  const recordedHere = detail.origin === 'operator_authored' && detail.internalOrderId !== null;
+  const orderRefunds = useOrderRefundsQuery(
+    recordedHere && props.canWrite ? detail.internalOrderId ?? '' : ''
+  );
+  const openedMs = new Date(detail.openedAt ?? detail.createdAt).getTime();
+  const refundedBefore = (recordedHere ? orderRefunds.data ?? [] : []).filter(
+    (r) => r.currency === currency && new Date(r.recordedAt).getTime() < openedMs
+  );
+  const refundedBeforeLatest = refundedBefore.map((r) => r.recordedAt).sort().at(-1);
   // The refund is owed within 14 days of the parcel arriving (the list reads the same rule).
   const arrived = detail.lines
     .map((l) => l.receivedAt)
@@ -781,6 +825,17 @@ function SettleCard(props: Props & { channel: string }): ReactElement {
         <p className="rv-hint">
           {interpolate(copy.settle.surplusApart, {
             amount: formatAmount(props.surplus.unitPrice * props.surplus.held, currency),
+          })}
+        </p>
+      ) : null}
+      {!swap && refundedBeforeLatest !== undefined && currency !== null ? (
+        <p className="rv-flag">
+          {interpolate(copy.settle.refundedBeforeRecord, {
+            amount: formatAmount(
+              refundedBefore.reduce((n, r) => n + Number(r.amount), 0),
+              currency
+            ),
+            date: formatDayMonth(refundedBeforeLatest),
           })}
         </p>
       ) : null}

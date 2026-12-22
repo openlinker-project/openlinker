@@ -317,6 +317,7 @@ describe('ReturnsExceptionFilter - the #4624 E5 exchange refusals', () => {
     ['already-exchanged', 409, 'RETURN_EXCHANGE_REFUSED'],
     ['returned-value-unknown', 409, 'RETURN_EXCHANGE_REFUSED'],
     ['not-in-doubt', 409, 'RETURN_EXCHANGE_REFUSED'],
+    ['exchange-in-progress', 409, 'RETURN_EXCHANGE_REFUSED'],
     ['product-without-price', 400, 'RETURN_EXCHANGE_REFUSED'],
     ['resolve-invalid', 400, 'RETURN_EXCHANGE_REFUSED'],
     ['shop-refused', 502, 'RETURN_EXCHANGE_REFUSED'],
