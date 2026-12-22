@@ -22,7 +22,7 @@
  *
  * @module apps/api/src/returns/dto
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ReturnBucketValues,
   ReturnCustodyStateValues,
@@ -237,6 +237,46 @@ export class ReturnComplaintDto {
   decisionMessage!: string | null;
 }
 
+/** What a list row shows about a return (#4624 E7): read from its lines and its order. */
+export class ReturnListSummaryDto {
+  @ApiProperty({ description: "The number the operator knows the return by: the channel's own reference, else its id, else the order's number." })
+  number!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The first line: its own name, else the order line it came from, else its SKU.' })
+  product!: string | null;
+
+  @ApiProperty({ description: 'How many more lines the return holds beyond the first.' })
+  more!: number;
+
+  @ApiProperty({ type: String, nullable: true, description: "The first line's catalogue photo, when OpenLinker knows the product." })
+  imageUrl!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'What the buyer paid for the announced units, gross. Null when a line has no price.' })
+  amount!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  currency!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: "The buyer's name from the order's delivery address." })
+  buyer!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO-8601. When a return of goods must be refunded by: 14 days after the first unit arrived. Null for a complaint, before anything arrived, and once money moved.',
+  })
+  refundDueAt!: string | null;
+}
+
+/** How many returns sit in each list tab, over this request's filters with `tab` removed. */
+export class ReturnTabCountsDto {
+  @ApiProperty() todo!: number;
+  @ApiProperty() dispute!: number;
+  @ApiProperty() transit!: number;
+  @ApiProperty() closed!: number;
+}
+
 export class ReturnListItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -266,6 +306,9 @@ export class ReturnListItemResponseDto {
       'which is a claim OpenLinker cannot make about a read that did not ask.',
   })
   restockBlocked!: boolean | null;
+
+  @ApiPropertyOptional({ type: ReturnListSummaryDto, description: 'Set on the list read only (#4624 E7).' })
+  summary?: ReturnListSummaryDto;
 
   @ApiProperty({
     nullable: true,
@@ -625,6 +668,9 @@ export class PaginatedReturnsResponseDto {
       "The worklist-strip partition — scoped with `segment` REMOVED from this request's filters. Segments overlap; these do not sum to `total`.",
   })
   segmentCounts!: ReturnSegmentCountsDto;
+
+  @ApiProperty({ type: ReturnTabCountsDto, description: "The list tabs (#4624) - scoped with `tab` REMOVED. Tabs partition the returns." })
+  tabCounts!: ReturnTabCountsDto;
 
   @ApiProperty({
     type: ReturnStageCountsDto,

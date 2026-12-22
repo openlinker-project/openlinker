@@ -116,6 +116,8 @@ export interface ReturnListItem {
    * badge and is counted through the list's `droppedCount`.
    */
   restockBlocked: boolean | null;
+  /** What the row shows (#4624 E7); absent when the server did not send it. */
+  summary?: ReturnListSummary;
 }
 
 /**
@@ -153,6 +155,27 @@ export interface PaginatedReturns {
   counts: ReturnBucketCounts;
   stageCounts: ReturnStageCounts | null;
   segmentCounts: ReturnSegmentCounts | null;
+  /** The list tabs (#4624): scoped with `tab` removed; null when not sent. */
+  tabCounts: ReturnTabCounts | null;
+}
+
+export const RETURN_LIST_TAB_VALUES = ['todo', 'dispute', 'transit', 'closed'] as const;
+export type ReturnListTab = (typeof RETURN_LIST_TAB_VALUES)[number];
+export type ReturnTabCounts = Record<ReturnListTab, number>;
+
+/** What a list row shows about a return (#4624 E7), read from its lines and order. */
+export interface ReturnListSummary {
+  /** The number the operator knows the return by. */
+  number: string;
+  product: string | null;
+  more: number;
+  imageUrl: string | null;
+  /** Gross, for the announced units; null when a line has no price. */
+  amount: number | null;
+  currency: string | null;
+  buyer: string | null;
+  /** ISO. Refund due by; null for a complaint, before arrival, and once money moved. */
+  refundDueAt: string | null;
 }
 
 /**
@@ -186,6 +209,10 @@ export interface ReturnFilters {
   /** The SOURCE's own opened instant — never OpenLinker's ingestion clock. */
   openedFrom?: string;
   openedTo?: string;
+  /** #4624 E7: one list tab. */
+  tab?: ReturnListTab;
+  /** #4624 E7: number, reference, SKU or product name. */
+  search?: string;
 }
 
 /** Coercion for an UNTRUSTED money-state param. */

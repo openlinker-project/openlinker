@@ -42,6 +42,7 @@ import type {
   ReturnStageCounts,
 } from '../types/return-query.types';
 import type { ReturnSegmentCounts } from '../types/return-segment.types';
+import type { ReturnTabCounts } from '../types/return-query.types';
 import type { ReturnTimelineEntriesForOrder } from '../types/return-timeline-entry.types';
 import type {
   AuthorityAttentionOutcome,
@@ -524,6 +525,12 @@ export interface ReturnRepositoryPort {
    * {@link countReturnsByStage} strips `stage`.
    */
   countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts>;
+
+  /** How many returns sit in each list tab (#4624 E7), over `filter` with `tab` removed. */
+  countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts>;
+
+  /** The lines of several returns at once, keyed by return id, in line order (#4624 E7). */
+  findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>>;
 
   /**
    * All internal order ids currently carrying an `all_open` return (#2998).

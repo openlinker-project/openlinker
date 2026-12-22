@@ -43,6 +43,8 @@ describe('createReturnsApi.list', () => {
       reason: 'defective',
       openedFrom: '2026-01-05T00:00:00.000Z',
       openedTo: '2026-01-20T00:00:00.000Z',
+      tab: 'todo',
+      search: 'A-4471',
     };
 
     await createReturnsApi(request).list(filters, { limit: 20, offset: 40 });

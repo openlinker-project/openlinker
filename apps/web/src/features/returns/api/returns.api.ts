@@ -338,6 +338,8 @@ function buildQuery(filters?: ReturnFilters, pagination?: ReturnPagination): str
   // the page re-rendered with it, but the request sent to the server never
   // carried it, so the list looked unfiltered no matter what was clicked.
   if (filters?.segment) params.set('segment', filters.segment);
+  if (filters?.tab) params.set('tab', filters.tab);
+  if (filters?.search?.trim()) params.set('search', filters.search.trim());
   if (filters?.stage) params.set('stage', filters.stage);
   if (filters?.money) params.set('money', filters.money);
   if (filters?.reason) params.set('reason', filters.reason);
@@ -388,6 +390,7 @@ export function createReturnsApi(request: ApiRequest): ReturnsApi {
         offset: parsed.offset ?? pagination?.offset ?? 0,
         stageCounts: parsed.stageCounts,
         segmentCounts: parsed.segmentCounts,
+        tabCounts: parsed.tabCounts,
         counts: parsed.counts,
         droppedCount: parsed.droppedCount,
         envelopeUnreadable: parsed.envelopeUnreadable,

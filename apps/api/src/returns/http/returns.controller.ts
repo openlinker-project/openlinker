@@ -34,7 +34,10 @@ import {
   ORDER_REFUND_SERVICE_TOKEN,
   type IOrderRecordService,
   type IOrderRefundService,
+  type OrderItem,
 } from '@openlinker/core/orders';
+import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
+import { grossUnitPrice, orderTaxIsZero } from './return-line-price';
 import {
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
@@ -58,6 +61,7 @@ import type {
   ReturnRestockAttestationDto,
   ReturnRefundDto,
   ReturnComplaintDto,
+  ReturnListSummaryDto,
 } from '../dto/return-response.dto';
 import {
   PaginatedReturnsResponseDto,
@@ -71,6 +75,10 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 /** Kept in step with the `default:` values `ListReturnsQueryDto` documents. */
 const DEFAULT_PAGE_SIZE = 20;
 const DEFAULT_PAGE_OFFSET = 0;
+/** A return of goods is refunded within 14 days of the goods coming back (consumer rights). */
+const REFUND_DAYS = 14;
+/** Orders a free-text search reads to match a buyer; more than this is not a search worth listing. */
+const SEARCH_ORDERS_LIMIT = 100;
 
 @ApiBearerAuth()
 @ApiTags('returns')
@@ -84,7 +92,9 @@ export class ReturnsController {
     @Inject(ORDER_REFUND_SERVICE_TOKEN)
     private readonly refunds: IOrderRefundService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
-    private readonly orderRecords: IOrderRecordService
+    private readonly orderRecords: IOrderRecordService,
+    @Inject(PRODUCTS_SERVICE_TOKEN)
+    private readonly products: IProductsService
   ) {}
 
   @AnyRole()
@@ -122,6 +132,8 @@ export class ReturnsController {
       reason: query.reason,
       openedFrom: query.openedFrom === undefined ? undefined : new Date(query.openedFrom),
       openedTo: query.openedTo === undefined ? undefined : new Date(query.openedTo),
+      search: query.search,
+      searchOrderIds: await this.ordersMatching(query.search),
     };
 
     // Two count sets, two scopes, and getting this backwards is the single
@@ -141,9 +153,10 @@ export class ReturnsController {
     // Written generically because this comment has been incomplete twice already.
     // Each count reader additionally strips its own dimension, so the rule
     // survives a caller that forgets it.
-    const [records, counts, stageCounts, segmentCounts] = await Promise.all([
+    const tab = query.tab;
+    const [records, counts, stageCounts, segmentCounts, tabCounts] = await Promise.all([
       this.returnsService.listReturns(
-        { ...scope, bucket: query.bucket, stage: query.stage, segment: query.segment },
+        { ...scope, bucket: query.bucket, stage: query.stage, segment: query.segment, tab },
         limit,
         offset
       ),
@@ -151,21 +164,31 @@ export class ReturnsController {
         ...scope,
         stage: query.stage,
         segment: query.segment,
+        tab,
       }),
       this.returnsService.countReturnsByStage({
         ...scope,
         bucket: query.bucket,
         segment: query.segment,
+        tab,
       }),
       this.returnsService.countReturnsBySegment({
         ...scope,
         bucket: query.bucket,
         stage: query.stage,
+        tab,
+      }),
+      this.returnsService.countReturnsByTab({
+        ...scope,
+        bucket: query.bucket,
+        stage: query.stage,
+        segment: query.segment,
       }),
     ]);
+    const summaries = await this.summarise(records);
 
     return {
-      items: records.map((record) => this.toListItemDto(record)),
+      items: records.map((record) => ({ ...this.toListItemDto(record), summary: summaries.get(record.id) })),
       // DERIVED, never a third query. The partition is exhaustive, so the
       // bucket-applied total is already one of the counts — and deriving it is
       // what stops the pagination total and the chips drifting apart, which is
@@ -181,7 +204,80 @@ export class ReturnsController {
       counts,
       stageCounts,
       segmentCounts,
+      tabCounts,
     };
+  }
+
+  /** The buyer's name and e-mail live on the order: its own search finds them (#4624 E7). */
+  private async ordersMatching(search: string | undefined): Promise<string[] | undefined> {
+    const text = search?.trim() ?? '';
+    if (text === '') return undefined;
+    const page = await this.orderRecords.findMany({ search: text }, { limit: SEARCH_ORDERS_LIMIT, offset: 0 });
+    return page.items.map((o) => o.internalOrderId);
+  }
+
+  /**
+   * One read each of lines, orders and products for the whole page (#4624 E7):
+   * the row shows the first product, the amount, the buyer and the refund date.
+   */
+  private async summarise(records: ReturnRecord[]): Promise<Map<string, ReturnListSummaryDto>> {
+    const lines = await this.returnsService.listLinesForReturns(records.map((r) => r.id));
+    const orderIds = [...new Set(records.map((r) => r.internalOrderId).filter((id): id is string => id !== null))];
+    const orderById = new Map(
+      (orderIds.length > 0 ? await this.orderRecords.findByIds(orderIds) : []).map((o) => [o.internalOrderId, o])
+    );
+    const productIds = [
+      ...new Set(
+        records
+          .map((r) => lines.get(r.id)?.[0]?.resolvedProductId ?? null)
+          .filter((id): id is string => id !== null)
+      ),
+    ];
+    const products = new Map((await this.products.getProductsByIds(productIds)).map((p) => [p.id, p]));
+
+    return new Map(
+      records.map((record): [string, ReturnListSummaryDto] => {
+        const own = lines.get(record.id) ?? [];
+        const order = record.internalOrderId === null ? null : orderById.get(record.internalOrderId) ?? null;
+        const items = order?.orderItems ?? [];
+        const itemOf = (lineId: string | null): OrderItem | undefined =>
+          lineId === null ? undefined : items.find((i) => i.id === lineId);
+        const first = own[0];
+        const firstItem = first ? itemOf(first.resolvedOrderLineId) : undefined;
+        const taxZero = orderTaxIsZero(order);
+        const prices = own.map((l) => {
+          const unit = grossUnitPrice(itemOf(l.resolvedOrderLineId), order?.taxTreatment ?? null, taxZero);
+          return unit === null ? null : unit * l.quantityAdvised;
+        });
+        const product = first?.resolvedProductId ? products.get(first.resolvedProductId) : undefined;
+        const address = order?.orderSnapshot?.['shippingAddress'] as { firstName?: string; lastName?: string } | undefined;
+        const buyer = [address?.firstName, address?.lastName].filter(Boolean).join(' ');
+        const totals = order?.orderSnapshot?.['totals'] as { currency?: string } | undefined;
+        const moneyMoved = own.some((l) => l.moneyState === 'refunded' || l.moneyState === 'triggered');
+        const arrived = own
+          .map((l) => l.receivedAt)
+          .filter((d): d is Date => d !== null)
+          .sort((a, b) => a.getTime() - b.getTime())[0];
+        return [
+          record.id,
+          {
+            number: record.sourceReference ?? record.externalReturnId ?? record.externalOrderId ?? record.id,
+            product: first ? first.name ?? firstItem?.name ?? first.sku ?? null : null,
+            more: Math.max(0, own.length - 1),
+            imageUrl: product && (product.images?.length ?? 0) > 0 ? `/products/${product.id}/images/0` : null,
+            amount: prices.length > 0 && prices.every((p) => p !== null)
+              ? Math.round((prices as number[]).reduce((a, b) => a + b, 0) * 100) / 100
+              : null,
+            currency: totals?.currency ?? null,
+            buyer: buyer === '' ? null : buyer,
+            refundDueAt:
+              record.kind !== 'complaint' && !moneyMoved && arrived
+                ? new Date(arrived.getTime() + REFUND_DAYS * 86_400_000).toISOString()
+                : null,
+          },
+        ];
+      })
+    );
   }
 
   @Roles('admin', 'operator', 'packer')

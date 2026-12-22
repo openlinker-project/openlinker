@@ -98,7 +98,36 @@ export interface ReturnListFilter {
   openedFrom?: Date;
   /** Inclusive upper bound on `openedAt`. See {@link ReturnListFilter.openedFrom}. */
   openedTo?: Date;
+  /** One list tab (#4624 E7). Absent = every tab. See {@link ReturnListTabValues}. */
+  tab?: ReturnListTab;
+  /**
+   * Free text (#4624 E7): the return's or order's number, the channel's own
+   * reference, or a line's SKU or name. Case-insensitive substring.
+   */
+  search?: string;
+  /**
+   * Orders the caller already matched against the same text (the buyer's name
+   * or e-mail live on the order, not on the return): a return of any of them
+   * matches too. Only read alongside `search`.
+   */
+  searchOrderIds?: readonly string[];
 }
+
+/**
+ * The returns list tabs (#4624 E7) - a PARTITION of every return, unlike the
+ * overlapping segments: each return is in exactly one tab.
+ *
+ * - `closed`: nothing left on either rail (the complement of the `all_open` segment).
+ * - `dispute`: open, and the channel reports a dispute.
+ * - `transit`: open, nothing arrived yet, and nothing for the operator to do
+ *   until it does - no request to accept, no complaint to decide.
+ * - `todo`: every other open return.
+ */
+export const ReturnListTabValues = ['todo', 'dispute', 'transit', 'closed'] as const;
+export type ReturnListTab = (typeof ReturnListTabValues)[number];
+
+/** How many returns sit in each tab, over one filter scope with `tab` removed. */
+export type ReturnTabCounts = Record<ReturnListTab, number>;
 
 /**
  * How many returns sit in each derived stage, over one filter scope (#2377).

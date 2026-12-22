@@ -26,6 +26,7 @@ export type { ReturnListResult, ReturnsApi } from './api/returns.api';
 // a second place that decides what an unreadable row means.
 export { returnsQueryKeys } from './api/returns.query-keys';
 export { useReturnsQuery } from './hooks/use-returns-query';
+export { ReturnsListView } from './components/list/returns-list-view';
 export { useReturnIngestionAvailabilityQuery } from './hooks/use-return-ingestion-availability-query';
 export { ReturnCustodyPanel } from './components/return-custody-panel';
 export { ReturnMoneyPanel } from './components/return-money-panel';

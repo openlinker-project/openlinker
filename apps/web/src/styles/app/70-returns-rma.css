@@ -623,3 +623,6 @@
 .rv-lines .rv-swap__hits li { display: block; padding: 0; background: none; border-radius: 0; }
 .rv-swap__hits--inline { position: static; box-shadow: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .rv-swap__hits--inline button { width: auto; background: var(--bg-surface); }
+
+/* ---------- list: pages beyond the first (#4624 E7) ---------- */
+.rv-pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }

@@ -28,6 +28,7 @@ import {
   type ReturnComplaint,
   type ReturnListItem,
   type ReturnStageCounts,
+  type ReturnTabCounts,
 } from './returns.types';
 import { RETURN_STAGE_VALUES, type ReturnStage } from '../lib/return-stage.types';
 import {
@@ -117,6 +118,18 @@ const returnListItemSchema = z.object({
   updatedAt: z.string(),
   counters: returnCountersSchema.nullish(),
   restockBlocked: z.boolean().nullish(),
+  summary: z
+    .object({
+      number: z.string().nullish(),
+      product: z.string().nullish(),
+      more: z.number().nullish(),
+      imageUrl: z.string().nullish(),
+      amount: z.number().nullish(),
+      currency: z.string().nullish(),
+      buyer: z.string().nullish(),
+      refundDueAt: z.string().nullish(),
+    })
+    .nullish(),
 });
 
 const returnBucketCountsSchema = z.object({
@@ -163,6 +176,7 @@ export interface ParsedReturnList {
   stageCounts: ReturnStageCounts | null;
   /** The worklist-strip counts, scoped with `segment` removed. Segments OVERLAP. */
   segmentCounts: ReturnSegmentCounts | null;
+  tabCounts: ReturnTabCounts | null;
   /**
    * The paging the server ACTUALLY applied, which is not always what was asked
    * for — the controller fills its own defaults when a param is absent. Null
@@ -240,6 +254,7 @@ export function parseReturnList(raw: unknown): ParsedReturnList {
       counts: returnBucketCountsSchema.nullish(),
       stageCounts: returnStageCountsSchema.nullish(),
       segmentCounts: returnSegmentCountsSchema.nullish(),
+      tabCounts: z.object({ todo: z.number(), dispute: z.number(), transit: z.number(), closed: z.number() }).nullish(),
     })
     .safeParse(raw);
 
@@ -252,6 +267,7 @@ export function parseReturnList(raw: unknown): ParsedReturnList {
       counts: null,
       stageCounts: null,
       segmentCounts: null,
+      tabCounts: null,
       limit: null,
       offset: null,
     };
@@ -300,6 +316,20 @@ export function parseReturnList(raw: unknown): ParsedReturnList {
       // row itself is still returned, because a missing flag is not a reason to
       // drop a return the operator needs to see.
       restockBlocked: parsed.data.restockBlocked ?? null,
+      ...(parsed.data.summary
+        ? {
+            summary: {
+              number: parsed.data.summary.number ?? parsed.data.id,
+              product: orNull(parsed.data.summary.product),
+              more: parsed.data.summary.more ?? 0,
+              imageUrl: orNull(parsed.data.summary.imageUrl),
+              amount: orNull(parsed.data.summary.amount),
+              currency: orNull(parsed.data.summary.currency),
+              buyer: orNull(parsed.data.summary.buyer),
+              refundDueAt: orNull(parsed.data.summary.refundDueAt),
+            },
+          }
+        : {}),
     });
   }
 
@@ -311,6 +341,7 @@ export function parseReturnList(raw: unknown): ParsedReturnList {
     counts: envelope.data.counts ?? null,
     stageCounts: normalizeStageCounts(envelope.data.stageCounts),
     segmentCounts: normalizeSegmentCounts(envelope.data.segmentCounts),
+    tabCounts: envelope.data.tabCounts ?? null,
     limit: envelope.data.limit ?? null,
     offset: envelope.data.offset ?? null,
   };

@@ -59,7 +59,7 @@ export function ReturnsList({ state, go }: { state: ListState; go: Go }): ReactE
             </div>
           ) : (
             <div className="rv-filters">
-              <Input type="search" aria-label="Szukaj zwrotu" placeholder="Numer, klient, produkt albo EAN" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Input type="search" aria-label="Szukaj zwrotu" placeholder="Numer, klient albo produkt" value={q} onChange={(e) => setQ(e.target.value)} />
               <Select aria-label="Kanał" value={channel} onChange={(e) => setChannel(e.target.value)}>
                 <option value="">Wszystkie kanały</option>
                 {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}

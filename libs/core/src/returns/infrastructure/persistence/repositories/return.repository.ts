@@ -63,6 +63,7 @@ import type {
   ReturnStageCounts,
 } from '../../../domain/types/return-query.types';
 import { ReturnSegmentValues } from '../../../domain/types/return-segment.types';
+import { ReturnListTabValues, type ReturnListTab, type ReturnTabCounts } from '../../../domain/types/return-query.types';
 import type {
   ReturnSegment,
   ReturnSegmentCounts,
@@ -304,6 +305,28 @@ export class ReturnRepository implements ReturnRepositoryPort {
     // The arrival arms drop for a declined return exactly as `needs_receiving`
     // does; units that DID arrive still need a disposition, so that arm stays.
     all_open: `((${ReturnRepository.SQL_NOT_DECLINED} AND (COALESCE(sc."awaitingArrivalLineCount", 0) > 0 OR ${ReturnRepository.SQL_RECEIVED} < ${ReturnRepository.SQL_EXPECTED})) OR ${ReturnRepository.SQL_UNDISPOSED} > 0 OR COALESCE(sc."moneyPendingLineCount", 0) > 0)`,
+  };
+
+  /** A dispute the channel reports, read from its own status word. */
+  private static readonly SQL_IN_DISPUTE = `(COALESCE(r."rawStatus", '') ILIKE '%DISPUT%')`;
+
+  /**
+   * Open, nothing arrived yet, and nothing for the operator to do until it
+   * does: a request still waiting for acceptance and an undecided complaint are
+   * work, so they stay in `todo`.
+   */
+  private static readonly SQL_IN_TRANSIT = `(${ReturnRepository.SQL_RECEIVED} = 0
+    AND COALESCE(sc."awaitingArrivalLineCount", 0) > 0
+    AND ${ReturnRepository.SQL_NOT_DECLINED}
+    AND NOT (r."authorizedAt" IS NULL AND COALESCE(r."rawStatus", '') = 'REQUESTED')
+    AND NOT (r."kind" = 'complaint' AND r."complaintDecision" IS NULL))`;
+
+  /** The list tabs (#4624 E7): a partition, so every arm excludes the ones above it. */
+  private static readonly TAB_PREDICATES: Record<ReturnListTab, string> = {
+    closed: `NOT ${ReturnRepository.SEGMENT_PREDICATES.all_open}`,
+    dispute: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND ${ReturnRepository.SQL_IN_DISPUTE})`,
+    transit: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND NOT ${ReturnRepository.SQL_IN_DISPUTE} AND ${ReturnRepository.SQL_IN_TRANSIT})`,
+    todo: `(${ReturnRepository.SEGMENT_PREDICATES.all_open} AND NOT ${ReturnRepository.SQL_IN_DISPUTE} AND NOT ${ReturnRepository.SQL_IN_TRANSIT})`,
   };
 
   private static readonly RETURN_STAGE_EXPR = `CASE ${ReturnStageValues.map(
@@ -994,6 +1017,33 @@ export class ReturnRepository implements ReturnRepositoryPort {
    * truthful, or every card reports the count of the segment already selected.
    * That defence already survived a caller forgetting it once.
    */
+  async countReturnsByTab(filter: ReturnListFilter): Promise<ReturnTabCounts> {
+    const scoped: ReturnListFilter = { ...filter };
+    delete scoped.tab;
+    const query = ReturnRepository.joinCountersOnce(this.buildListQuery(scoped)).select('COUNT(*)', 'total');
+    for (const tab of ReturnListTabValues) {
+      query.addSelect(`COUNT(*) FILTER (WHERE ${ReturnRepository.TAB_PREDICATES[tab]})`, tab);
+    }
+    const row = await query.getRawOne<Record<string, string>>();
+    // pg reports COUNT as a STRING; a stringly-typed count silently concatenates.
+    return Object.fromEntries(ReturnListTabValues.map((tab) => [tab, Number(row?.[tab] ?? 0)])) as ReturnTabCounts;
+  }
+
+  async findLinesForReturns(returnIds: readonly string[]): Promise<Map<string, ReturnLine[]>> {
+    const byReturn = new Map<string, ReturnLine[]>();
+    if (returnIds.length === 0) return byReturn;
+    const rows = await this.lines.find({
+      where: { returnId: In([...returnIds]) },
+      order: { returnId: 'ASC', lineIndex: 'ASC' },
+    });
+    for (const row of rows) {
+      const list = byReturn.get(row.returnId) ?? [];
+      list.push(this.toLineDomain(row));
+      byReturn.set(row.returnId, list);
+    }
+    return byReturn;
+  }
+
   async countReturnsBySegment(filter: ReturnListFilter): Promise<ReturnSegmentCounts> {
     const scoped: ReturnListFilter = { ...filter };
     delete scoped.segment;
@@ -1168,8 +1218,25 @@ export class ReturnRepository implements ReturnRepositoryPort {
     // a card and then narrowing by stage, or counting segments while a stage
     // filter is active. Joined only when something needs it, so the plain list
     // read pays nothing.
-    if (filter.segment !== undefined || filter.stage !== undefined) {
+    if (filter.search !== undefined && filter.search.trim() !== '') {
+      // LIKE wildcards in what the operator typed are matched literally.
+      const needle = `%${filter.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      query.andWhere(
+        `(r.id ILIKE :search OR r."externalReturnId" ILIKE :search OR r."externalOrderId" ILIKE :search
+          OR r."rawPayload"->>'referenceNumber' ILIKE :search
+          OR EXISTS (SELECT 1 FROM return_lines sl WHERE sl."returnId" = r.id
+                       AND (sl."sku" ILIKE :search OR sl."name" ILIKE :search))
+          ${filter.searchOrderIds && filter.searchOrderIds.length > 0 ? 'OR r."internalOrderId" IN (:...searchOrderIds)' : ''})`,
+        { search: needle, searchOrderIds: filter.searchOrderIds ?? [] }
+      );
+    }
+
+    if (filter.segment !== undefined || filter.stage !== undefined || filter.tab !== undefined) {
       ReturnRepository.joinCountersOnce(query);
+    }
+
+    if (filter.tab !== undefined) {
+      query.andWhere(ReturnRepository.TAB_PREDICATES[filter.tab]);
     }
 
     if (filter.segment !== undefined) {

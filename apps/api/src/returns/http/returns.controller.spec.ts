@@ -78,12 +78,14 @@ describe('ReturnsController', () => {
     listRestockAttestations: jest.Mock;
   };
   let refunds: { getRefundsForReturn: jest.Mock };
-  let orderRecords: { getOrderRecord: jest.Mock };
+  let orderRecords: { getOrderRecord: jest.Mock; findByIds: jest.Mock; findMany: jest.Mock };
   let returnsService: {
     listReturns: jest.Mock;
     countReturnsByBucket: jest.Mock;
     countReturnsByStage: jest.Mock;
     countReturnsBySegment: jest.Mock;
+    countReturnsByTab: jest.Mock;
+    listLinesForReturns: jest.Mock;
     getReturn: jest.Mock;
     getReturnIngestionAvailability: jest.Mock;
     getDeclineAvailability: jest.Mock;
@@ -122,6 +124,8 @@ describe('ReturnsController', () => {
           all_open: 8,
         },
       }),
+      countReturnsByTab: jest.fn().mockResolvedValue({ todo: 6, dispute: 0, transit: 2, closed: 2 }),
+      listLinesForReturns: jest.fn().mockResolvedValue(new Map()),
       getReturn: jest.fn().mockResolvedValue(null),
       getReturnIngestionAvailability: jest
         .fn()
@@ -148,13 +152,16 @@ describe('ReturnsController', () => {
     refunds = { getRefundsForReturn: jest.fn().mockResolvedValue([]) };
     orderRecords = {
       getOrderRecord: jest.fn().mockResolvedValue({ currency: 'PLN' }),
+      findByIds: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     };
 
     controller = new ReturnsController(
       returnsService as never,
       custody as never,
       refunds as never,
-      orderRecords as never
+      orderRecords as never,
+      { getProductsByIds: jest.fn().mockResolvedValue([]) } as never
     );
   });
 
@@ -162,6 +169,57 @@ describe('ReturnsController', () => {
     ({ limit: 20, offset: 0, ...overrides }) as ListReturnsQueryDto;
 
   describe('GET /returns', () => {
+    it('should summarise a row from its lines and its order (#4624 E7)', async () => {
+      returnsService.listReturns.mockResolvedValue([buildRecord()]);
+      returnsService.listLinesForReturns.mockResolvedValue(
+        new Map([
+          [
+            'ol_return_abc',
+            [
+              buildLine({ resolvedOrderLineId: 'i1', name: null, quantityAdvised: 2, receivedAt: new Date('2026-08-03T10:00:00.000Z') }),
+              buildLine({ id: 'line-2', resolvedOrderLineId: 'i2', quantityAdvised: 1 }),
+            ],
+          ],
+        ])
+      );
+      orderRecords.findByIds.mockResolvedValue([{
+        internalOrderId: 'ol_order_xyz',
+        taxTreatment: null,
+        orderSnapshot: { totals: { currency: 'PLN' }, shippingAddress: { firstName: 'Anna', lastName: 'Kowalska' } },
+        orderItems: [
+          { id: 'i1', name: 'Koszulka', price: 49.5, quantity: 2 },
+          { id: 'i2', name: 'Mydło', price: 10, quantity: 1 },
+        ],
+      }]);
+
+      const result = await controller.listReturns(query({}));
+
+      expect(result.items[0]?.summary).toEqual({
+        number: 'RET-1',
+        product: 'Koszulka',
+        more: 1,
+        imageUrl: null,
+        amount: 109,
+        currency: 'PLN',
+        buyer: 'Anna Kowalska',
+        refundDueAt: '2026-08-17T10:00:00.000Z',
+      });
+      expect(result.tabCounts).toEqual({ todo: 6, dispute: 0, transit: 2, closed: 2 });
+    });
+
+    it('should match a buyer through the orders the same text finds (#4624 E7)', async () => {
+      orderRecords.findMany.mockResolvedValue({ items: [{ internalOrderId: 'ol_order_7' }], total: 1 });
+
+      await controller.listReturns(query({ search: 'Kowalska' }));
+
+      expect(orderRecords.findMany).toHaveBeenCalledWith({ search: 'Kowalska' }, { limit: 100, offset: 0 });
+      expect(returnsService.listReturns).toHaveBeenCalledWith(
+        expect.objectContaining({ search: 'Kowalska', searchOrderIds: ['ol_order_7'] }),
+        20,
+        0
+      );
+    });
+
     it('should count the chips over the filter scope WITHOUT the requested bucket', async () => {
       await controller.listReturns(query({ sourceConnectionId: CONNECTION, bucket: 'orphan' }));
 
@@ -251,6 +309,10 @@ describe('ReturnsController', () => {
           'restockBlocked',
           'sourceCancelledAt',
           'sourceConnectionId',
+          // #4624 E7 - what the list row shows: first product, amount, refund
+          // date, and the buyer's name, the same name the receive view already
+          // shows the packer at the bench.
+          'summary',
           'updatedAt',
         ].sort()
       );

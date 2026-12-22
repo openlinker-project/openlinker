@@ -877,6 +877,88 @@
       "orphans": "Niepowiązane"
     }
   },
+  "rmaList": {
+    "allChannels": "Wszystkie kanały",
+    "bulk": {
+      "clear": "Odznacz",
+      "csv": "Eksport CSV",
+      "label": "Zaznaczone zwroty",
+      "refund": "Zwróć pieniądze ({n})",
+      "result": "Zwrócono pieniądze: {done} z {total}.",
+      "selected": "Zaznaczono {n}"
+    },
+    "caption": "Zwroty",
+    "channelLabel": "Kanał",
+    "col": {
+      "amount": "Kwota",
+      "channel": "Kanał",
+      "due": "Termin",
+      "next": "Co zrobić",
+      "return": "Zwrot"
+    },
+    "complaintMark": "reklamacja",
+    "csv": {
+      "amount": "Kwota",
+      "buyer": "Klient",
+      "channel": "Kanał",
+      "currency": "Waluta",
+      "due": "Termin",
+      "filename": "zwroty.csv",
+      "next": "Co zrobić",
+      "number": "Numer",
+      "product": "Produkt"
+    },
+    "due": {
+      "afterAccepted": "potem uznana",
+      "inDays": {
+        "few": "za {n} dni",
+        "many": "za {n} dni",
+        "one": "za {n} dzień",
+        "other": "za {n} dnia"
+      },
+      "none": "bez terminu",
+      "today": "dziś"
+    },
+    "emptyTitle": "Brak zwrotów do zrobienia",
+    "errorTitle": "Nie udało się wczytać zwrotów",
+    "loading": "Wczytywanie zwrotów",
+    "moreLabel": "Ustawienia zwrotów",
+    "newReturn": "Nowy zwrot",
+    "next": {
+      "accept-request": "Zaakceptuj zgłoszenie",
+      "await-parcel": "Czeka na paczkę",
+      "cancelled": "Anulowany w kanale",
+      "decide": "Podejmij decyzję",
+      "declined": "Odrzucony",
+      "done": "Zamknięty",
+      "finish-receiving": "Dokończ przyjęcie, {n} szt.",
+      "item-return": "Czy towar ma wrócić?",
+      "match-order": "Powiąż z zamówieniem",
+      "refund": "Zwróć pieniądze",
+      "restock-blocked": "Stan nie został dodany"
+    },
+    "next2": "Następne",
+    "noProduct": "Bez pozycji",
+    "noResult": "Brak wyników.",
+    "prev": "Poprzednie",
+    "range": "{from}-{to} z {total}",
+    "receive": "Przyjmij paczki",
+    "report": "Raport powodów",
+    "retry": "Spróbuj ponownie",
+    "rules": "Reguły",
+    "searchLabel": "Szukaj zwrotu",
+    "searchPlaceholder": "Numer, klient albo produkt",
+    "selectAll": "Zaznacz wszystkie",
+    "selectRow": "Zaznacz {id}",
+    "tabs": {
+      "closed": "Zamknięte",
+      "dispute": "W sporze",
+      "todo": "Do zrobienia",
+      "transit": "W drodze"
+    },
+    "tabsLabel": "Zwroty według stanu",
+    "title": "Zwroty i reklamacje"
+  },
   "swap": {
     "label": "Wymiana na",
     "less": "Mniej",

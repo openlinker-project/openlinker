@@ -869,6 +869,86 @@
       "orphans": "Orphans"
     }
   },
+  "rmaList": {
+    "allChannels": "All channels",
+    "bulk": {
+      "clear": "Clear",
+      "csv": "Export CSV",
+      "label": "Selected returns",
+      "refund": "Refund ({n})",
+      "result": "Refunded: {done} of {total}.",
+      "selected": "{n} selected"
+    },
+    "caption": "Returns",
+    "channelLabel": "Channel",
+    "col": {
+      "amount": "Amount",
+      "channel": "Channel",
+      "due": "Due",
+      "next": "Next step",
+      "return": "Return"
+    },
+    "complaintMark": "complaint",
+    "csv": {
+      "amount": "Amount",
+      "buyer": "Buyer",
+      "channel": "Channel",
+      "currency": "Currency",
+      "due": "Due",
+      "filename": "returns.csv",
+      "next": "Next step",
+      "number": "Number",
+      "product": "Product"
+    },
+    "due": {
+      "afterAccepted": "then accepted",
+      "inDays": {
+        "one": "in {n} day",
+        "other": "in {n} days"
+      },
+      "none": "no deadline",
+      "today": "today"
+    },
+    "emptyTitle": "Nothing to do",
+    "errorTitle": "Could not load returns",
+    "loading": "Loading returns",
+    "moreLabel": "Return settings",
+    "newReturn": "New return",
+    "next": {
+      "accept-request": "Accept the request",
+      "await-parcel": "Waiting for the parcel",
+      "cancelled": "Cancelled in the channel",
+      "decide": "Decide",
+      "declined": "Declined",
+      "done": "Closed",
+      "finish-receiving": "Finish receiving, {n} pcs",
+      "item-return": "Does the item come back?",
+      "match-order": "Match to an order",
+      "refund": "Refund",
+      "restock-blocked": "Stock was not added"
+    },
+    "next2": "Next",
+    "noProduct": "No lines",
+    "noResult": "No results.",
+    "prev": "Previous",
+    "range": "{from}-{to} of {total}",
+    "receive": "Receive parcels",
+    "report": "Reasons report",
+    "retry": "Try again",
+    "rules": "Rules",
+    "searchLabel": "Search returns",
+    "searchPlaceholder": "Number, buyer or product",
+    "selectAll": "Select all",
+    "selectRow": "Select {id}",
+    "tabs": {
+      "closed": "Closed",
+      "dispute": "In dispute",
+      "todo": "To do",
+      "transit": "On the way"
+    },
+    "tabsLabel": "Returns by state",
+    "title": "Returns and complaints"
+  },
   "swap": {
     "label": "Exchange for",
     "less": "Fewer",
