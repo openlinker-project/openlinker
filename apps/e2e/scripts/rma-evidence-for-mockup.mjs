@@ -24,6 +24,8 @@ if (!out) {
 
 /** Polish facts per cell; the matrix note (English) stays as the detail. */
 const CELLS = {
+  'E4-complaint|allegro': ['E4', 'Reklamacja z Allegro', 'Reklamacja z Allegro w OL z terminem i prośbą klienta. Odpowiedź „nie musi wracać” i decyzja (obniżenie ceny 20 zł) wysłane z OL; Allegro: reklamacja uznana.'],
+  'E4-complaint|shoper': ['E4', 'Reklamacja wpisana w OL', 'Reklamacja do zamówienia Shoper z terminem 14 dni. Decyzja „wymiana” zapisana raz, druga odrzucona (409).'],
   'E6-documents|shoper': ['E6', 'Korekta z dostawą i e-mail', 'Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.'],
   'E2-commission|allegro': ['E2', 'Wniosek o zwrot prowizji', 'Wniosek o zwrot prowizji złożony w Allegro z ekranu zwrotu; status Allegro zapisany bez zmian.'],
   'K1-close|shopify': ['E2', 'Zamknięcie zwrotu w Shopify', 'Zwrot pieniędzy wysłany z OpenLinkera do Shopify zamyka zwrot w Shopify (CLOSED).'],
@@ -51,6 +53,8 @@ const CELLS = {
 
 /** Which rows of the plan's matrix a cell proves (the matrix names rows in Polish). */
 const ROWS = {
+  'E4-complaint|allegro': ['Reklamacja'],
+  'E4-complaint|shoper': ['Reklamacja'],
   'E0-1|shopify': ['Odmowa z OL'],
   'E0-2|shoper': ['Faktura i korekta'],
   'E0-3|woocommerce': ['Zwrot zrobiony w panelu kanału'],

@@ -201,6 +201,7 @@ export class ReturnWritesController {
         order === null || order === undefined ? undefined : toRecordReturnOrderLines(order),
       resolvableOrderLines: order === null || order === undefined ? undefined : order.orderItems,
       acknowledgeOverReturn: dto.acknowledgeOverReturn,
+      ...(dto.kind === 'complaint' ? { complaint: { customerWants: dto.customerWants ?? null } } : {}),
       sourceConnectionId: dto.sourceConnectionId,
       lines: dto.lines.map((line) => ({
         sku: line.sku ?? null,

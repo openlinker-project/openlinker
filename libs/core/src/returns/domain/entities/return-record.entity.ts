@@ -143,6 +143,16 @@ export class ReturnRecord {
   ) {}
 
   /**
+   * The number the channel shows its users ("1233/2026"), or null. Core writes
+   * it into `rawPayload` from `IncomingReturn.referenceNumber`, so the key is
+   * core's, not the adapter's. Pure derivation per ADR-011.
+   */
+  get sourceReference(): string | null {
+    const value = this.rawPayload?.['referenceNumber'];
+    return typeof value === 'string' && value.trim() !== '' ? value : null;
+  }
+
+  /**
    * Is this return unattributed — i.e. does OL not know which order it belongs to?
    *
    * **This is THE definition of orphan, and there must not be a second one.** Every

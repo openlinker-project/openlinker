@@ -638,6 +638,16 @@ describe('ReturnsService', () => {
       expect(repository.create).not.toHaveBeenCalled();
     });
 
+    it('should record a complaint with a 14-day deemed-accepted deadline (#4624 E4)', async () => {
+      const before = Date.now();
+      await service.recordReturn({ ...recordInput, complaint: { customerWants: 'exchange' } });
+      const arg = repository.create.mock.calls[0][0] as { complaint: { deadlineAt: Date; deadlineEffect: string; customerWants: string } };
+      expect(arg.complaint).toMatchObject({ deadlineEffect: 'deemed-accepted', customerWants: 'exchange' });
+      const days = (arg.complaint.deadlineAt.getTime() - before) / 86_400_000;
+      expect(days).toBeGreaterThanOrEqual(14);
+      expect(days).toBeLessThan(14.01);
+    });
+
     describe('with the order lines (#4624)', () => {
       const orderLines = [{ id: 'item-1', quantity: 1, price: 42, sku: 'SKU-1', name: 'Sylveco krem', productId: 'ol_product_1' }];
 

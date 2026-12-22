@@ -93,6 +93,12 @@ const RETURN_SOURCE_READER_CAPABILITY = 'ReturnSourceReader';
 const RETURN_DECLINER_CAPABILITY = 'ReturnDecliner';
 const RETURN_AUTHORIZER_CAPABILITY = 'ReturnAuthorizer';
 const COMMISSION_CLAIMER_CAPABILITY = 'CommissionRefundClaimer';
+/**
+ * Answer period for a complaint the operator records. 14 days is the Polish
+ * consumer-law default (no answer = accepted); shortcut: one value for every
+ * market, a per-market setting replaces it when a second market needs another.
+ */
+const COMPLAINT_ANSWER_DAYS = 14;
 
 @Injectable()
 export class ReturnsService implements IReturnsService {
@@ -731,6 +737,15 @@ export class ReturnsService implements IReturnsService {
       authorizedAt: null,
       declinedAt: null,
       closedAt: null,
+      ...(input.complaint
+        ? {
+            complaint: {
+              deadlineAt: new Date(Date.now() + COMPLAINT_ANSWER_DAYS * 86_400_000),
+              deadlineEffect: 'deemed-accepted' as const,
+              customerWants: input.complaint.customerWants,
+            },
+          }
+        : {}),
       lines: input.lines.map((line, index) => ({
         lineIndex: index,
         externalLineId: null,

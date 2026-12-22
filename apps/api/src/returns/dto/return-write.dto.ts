@@ -31,11 +31,13 @@ import {
   AuthorizeReturnOutcomeValues,
   ComplaintDecisionValues,
   ComplaintItemReturnValues,
+  ComplaintRemedyValues,
   ReturnMoneyStateValues,
   ReturnOriginValues,
   type AuthorizeReturnOutcome,
   type ComplaintDecision,
   type ComplaintItemReturn,
+  type ComplaintRemedy,
   type ReturnMoneyState,
   type ReturnOrigin,
 } from '@openlinker/core/returns';
@@ -152,6 +154,19 @@ export class RecordReturnDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeOverReturn?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['return', 'complaint'],
+    description: '#4624 E4: `complaint` records a defect claim, answer due in 14 days. Default `return`.',
+  })
+  @IsOptional()
+  @IsIn(['return', 'complaint'])
+  kind?: 'return' | 'complaint';
+
+  @ApiPropertyOptional({ enum: ComplaintRemedyValues, description: 'For a complaint: what the customer asks for.' })
+  @IsOptional()
+  @IsIn([...ComplaintRemedyValues])
+  customerWants?: ComplaintRemedy;
 }
 
 export class RecordReturnResponseDto {

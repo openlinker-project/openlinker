@@ -805,6 +805,8 @@ export interface RecordReturnInput {
   lines: RecordReturnLineInput[];
   /** Record it even when more units of a line would come back than were sold (#4624). */
   acknowledgeOverReturn?: boolean;
+  /** #4624 E4: record a complaint (answer due in 14 days) instead of a return. */
+  kind?: 'complaint';
 }
 
 export interface RecordReturnResult {

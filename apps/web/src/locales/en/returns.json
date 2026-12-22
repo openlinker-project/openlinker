@@ -713,6 +713,7 @@
   },
   "recordReturnDialog": {
     "cancel": "Cancel",
+    "complaintDue": "Answer due in 14 days.",
     "confirm": "Record it",
     "confirming": "Recording…",
     "connectionFieldDescription": "OpenLinker uses this to work out where the item is actually mapped.",
@@ -725,6 +726,9 @@
     "genericError": "The return could not be recorded. Try again.",
     "itemFieldLabel": "What came back?",
     "itemFieldPlaceholder": "Item name",
+    "kindComplaint": "Complaint",
+    "kindLabel": "Type",
+    "kindReturn": "Return",
     "lineRemovedByEdit": "That item was removed from this order by an edit in OpenLinker (quantity 0), so it cannot be returned.",
     "note": "Each submit opens a new return. If you're not sure this one's already recorded, check the list first.",
     "orderFieldDescription": "Pick a recent order below, or type its internal order id directly.",

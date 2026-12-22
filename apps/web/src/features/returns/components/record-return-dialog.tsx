@@ -52,7 +52,7 @@ import { useMemo, useState, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, SegmentedControl, Select } from '@openlinker/ui';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
 // Cross-feature imports go through each feature's own barrel — the
 // `match-return-dialog.tsx` / `return-money-panel.tsx` precedent.
@@ -121,10 +121,13 @@ export function RecordReturnDialog({
   // #4624: the server refused a return of more units than were sold; the
   // operator may still record it, deliberately, with one more click.
   const [overReturned, setOverReturned] = useState(false);
+  // #4624 E4: the same order and line make a complaint, answered within 14 days.
+  const [kind, setKind] = useState<'return' | 'complaint'>('return');
 
   function resetAndClose(): void {
     form.reset(RECORD_RETURN_DIALOG_DEFAULT_VALUES);
     setOverReturned(false);
+    setKind('return');
     onOpenChange(false);
   }
 
@@ -136,6 +139,7 @@ export function RecordReturnDialog({
         internalOrderId: values.internalOrderId,
         sourceConnectionId: values.sourceConnectionId,
         ...(acknowledgeOverReturn ? { acknowledgeOverReturn: true } : {}),
+        ...(kind === 'complaint' ? { kind: 'complaint' as const } : {}),
         lines: [
           {
             sku: values.sku,
@@ -197,6 +201,19 @@ export function RecordReturnDialog({
         <DialogDescription>{COPY.description}</DialogDescription>
 
         <form onSubmit={handleFormSubmit}>
+          <div className="rv-field">
+            <span>{COPY.kindLabel}</span>
+            <SegmentedControl
+              aria-label={COPY.kindLabel}
+              options={[
+                { value: 'return', label: COPY.kindReturn },
+                { value: 'complaint', label: COPY.kindComplaint },
+              ]}
+              value={kind}
+              onChange={setKind}
+            />
+            {kind === 'complaint' ? <p className="rv-hint">{COPY.complaintDue}</p> : null}
+          </div>
           <FormField
             name="internalOrderId"
             label={COPY.orderFieldLabel}

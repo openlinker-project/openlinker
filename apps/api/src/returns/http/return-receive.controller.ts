@@ -121,6 +121,22 @@ export class ReturnReceiveController {
         ? undefined
         : items.find((i) => i.id === line.resolvedOrderLineId);
     };
+    // An order still awaiting a product mapping has no usable order lines, so
+    // the line is never resolved; the channel's own item name, matched on the
+    // offer the line names, still tells the operator what came back.
+    const channelItemFor = (record: ReturnRecord, line: ReturnLine): { name: string; price?: number } | null => {
+      if (!line.offerId || record.internalOrderId === null) return null;
+      const items = orderById.get(record.internalOrderId)?.orderSnapshot['items'];
+      if (!Array.isArray(items)) return null;
+      const hit = items.find(
+        (i): i is { name: string; price?: number } =>
+          typeof i === 'object' &&
+          i !== null &&
+          (i as { sku?: unknown }).sku === line.offerId &&
+          typeof (i as { name?: unknown }).name === 'string'
+      );
+      return hit ?? null;
+    };
     const pairs = records.flatMap((record) =>
       record.lines.map((line) => ({ record, line, item: itemFor(record, line) }))
     );
@@ -166,7 +182,7 @@ export class ReturnReceiveController {
         const product = productId === null ? undefined : products.get(productId);
         return {
           id: line.id,
-          name: line.name ?? product?.name ?? null,
+          name: line.name ?? product?.name ?? channelItemFor(record, line)?.name ?? null,
           sku: line.sku ?? variant?.sku ?? null,
           ean: variant?.ean ?? null,
           imageUrl:
@@ -174,7 +190,9 @@ export class ReturnReceiveController {
               ? `/products/${product.id}/images/0`
               : null,
           quantityOrdered: item?.quantity ?? null,
-          unitPriceGross: grossUnitPrice(item, order?.taxTreatment ?? null),
+          unitPriceGross:
+            grossUnitPrice(item, order?.taxTreatment ?? null) ??
+            (order?.taxTreatment === 'exclusive' ? null : channelItemFor(record, line)?.price ?? null),
           quantityAdvised: line.quantityAdvised,
           quantityReceived: line.quantityReceived,
           quantityRestocked: line.quantityRestocked,
@@ -202,7 +220,7 @@ export class ReturnReceiveController {
       });
       return {
         returnId: record.id,
-        displayNumber: record.externalReturnId ?? record.id,
+        displayNumber: record.sourceReference ?? record.externalReturnId ?? record.id,
         channelName: channel?.name ?? null,
         platformType: channel?.platformType ?? null,
         buyerName: order === null ? null : readOrderLabel(order.orderSnapshot).buyerName,

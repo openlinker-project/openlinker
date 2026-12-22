@@ -100,7 +100,7 @@ export function ReturnDetailView(props: Props): ReactElement {
           ) : (
             <NowCard {...props} card={card} channel={channel} />
           )}
-          {view?.reasonLabel || view?.buyerComment ? (
+          {!isComplaint && (view?.reasonLabel || view?.buyerComment) ? (
             <section className="rv-card rv-sec">
               <h2>{copy.reason.title}</h2>
               {view.reasonLabel ? (

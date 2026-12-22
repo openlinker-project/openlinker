@@ -25,6 +25,7 @@ import type {
   ReturnListFilter,
   ReturnStageCounts,
 } from '../../domain/types/return-query.types';
+import type { ComplaintRemedy } from '../../domain/types/return-complaint.types';
 import type { ReturnSegmentCounts } from '../../domain/types/return-segment.types';
 import type { ReturnTimelineForOrder } from '../../domain/types/return-timeline-entry.types';
 import type {
@@ -115,6 +116,11 @@ export interface RecordReturnInput {
   resolvableOrderLines?: ReadonlyArray<ResolvableOrderLine & { name?: string }>;
   /** Record the return even when it returns more units than were sold. */
   acknowledgeOverReturn?: boolean;
+  /**
+   * #4624 E4: record a complaint instead of a return. The answer is due in 14
+   * days, and no answer by then counts as accepted (the consumer-law default).
+   */
+  complaint?: { customerWants: ComplaintRemedy | null };
   /** The operator. Nullable so a future non-interactive writer is expressible. */
   actorUserId: string | null;
 }

@@ -719,6 +719,7 @@
   },
   "recordReturnDialog": {
     "cancel": "Anuluj",
+    "complaintDue": "Termin odpowiedzi: 14 dni.",
     "confirm": "Zapisz zwrot",
     "confirming": "Zapisywanie…",
     "connectionFieldDescription": "OpenLinker na tej podstawie ustala, gdzie produkt jest faktycznie zmapowany.",
@@ -731,6 +732,9 @@
     "genericError": "Nie udało się zapisać zwrotu. Spróbuj ponownie.",
     "itemFieldLabel": "Co wróciło?",
     "itemFieldPlaceholder": "Nazwa produktu",
+    "kindComplaint": "Reklamacja",
+    "kindLabel": "Rodzaj",
+    "kindReturn": "Zwrot",
     "lineRemovedByEdit": "Ten produkt został usunięty z zamówienia przez edycję w OpenLinker (ilość 0), więc nie można go zwrócić.",
     "note": "Każde zapisanie otwiera nowy zwrot. Jeśli nie masz pewności, czy ten zwrot jest już zapisany, najpierw sprawdź listę.",
     "orderFieldDescription": "Wybierz ostatnie zamówienie poniżej albo wpisz bezpośrednio jego wewnętrzny identyfikator.",

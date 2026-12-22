@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T22:54:35.444Z",
+  "generatedAt": "2026-12-22T00:35:04.872Z",
   "cells": [
     {
       "rows": [
@@ -300,6 +300,44 @@
       "test": "rma/e2-money.spec.ts > RMA E2 money (#4624) > E2 Allegro: the commission claim is filed from the return page",
       "at": "2026-12-21T22:54:10.603Z",
       "shot": "shots/evidence/E2-commission-allegro.png"
+    },
+    {
+      "rows": [
+        "Faktura i korekta"
+      ],
+      "phase": "E6",
+      "title": "Korekta z dostawą i e-mail",
+      "text": "Korekta faktury inFakt obejmuje zwróconą sztukę i koszt dostawy; potem dostawa jest już skorygowana, a korekta idzie do kupującego e-mailem.",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "Shoper order 15 (1 unit + 14.99 delivery), inFakt invoice 07c8d134-c0b1-45c1-b30f-f513ebf7c413; correction 04eca20b-5148-4362-be96-82fd00c46aa9 credits the unit and the delivery line(s) 2; delivery then reads already-credited; e-mail sent via provider to jan.testowy@example.com",
+      "test": "rma/e6-documents.spec.ts > RMA E6 documents (#4624) > E6 inFakt: the correction credits the returned unit and the delivery, then goes to the buyer by e-mail",
+      "at": "2026-12-21T23:19:31.566Z",
+      "shot": "shots/evidence/E6-documents-shoper.png"
+    },
+    {
+      "rows": [],
+      "phase": "E4",
+      "title": "E4-complaint",
+      "text": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
+      "platform": "allegro",
+      "status": "ok",
+      "detail": "complaint ol_return_4fe5355420414584bd21298bd926e2c5: decided from OpenLinker (item return not required, partial refund 20,00 zł); Allegro reports CLAIM_ACCEPTED",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Allegro: a claim is answered and decided from OpenLinker",
+      "at": "2026-12-22T00:35:04.588Z",
+      "shot": "shots/evidence/E4-complaint-allegro.png"
+    },
+    {
+      "rows": [],
+      "phase": "E4",
+      "title": "E4-complaint",
+      "text": "operator complaint ol_return_52dbb2a624c9436fa8e9b1614cee476a on Shoper order 16: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "platform": "shoper",
+      "status": "ok",
+      "detail": "operator complaint ol_return_52dbb2a624c9436fa8e9b1614cee476a on Shoper order 16: deadline 14 days, decided \"exchange\" once, second decision 409",
+      "test": "rma/e4-complaints.spec.ts > RMA E4 complaints > E4 Shoper: an operator complaint is recorded and decided in OpenLinker",
+      "at": "2026-12-22T00:34:46.636Z",
+      "shot": "shots/evidence/E4-complaint-shoper.png"
     }
   ],
   "parity": [

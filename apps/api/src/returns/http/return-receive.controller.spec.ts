@@ -110,6 +110,30 @@ describe('ReturnReceiveController', () => {
     expect(view.lines[0]).toMatchObject({ ean: null, imageUrl: null, quantityOrdered: null });
   });
 
+  it("should show the channel's number, item name and price when the order still awaits a product mapping", async () => {
+    const record = {
+      id: 'ol_return_3',
+      externalReturnId: 'issue:c-1',
+      sourceReference: '1233/2026',
+      internalOrderId: 'ol_order_3',
+      sourceConnectionId: 'c1',
+      openedAt: null,
+      rawPayload: null,
+      lines: [line({ name: null, sku: null, offerId: '7782641308', resolvedOrderLineId: null })],
+    };
+    const order = {
+      orderSnapshot: { items: [{ id: 'x', sku: '7782641308', name: 'Klawiatura', price: 129 }] },
+      orderItems: [],
+      bundleLines: [],
+      taxTreatment: null,
+    };
+
+    const view = await build(record, order).getReceiveView('ol_return_3');
+
+    expect(view.displayNumber).toBe('1233/2026');
+    expect(view.lines[0]).toMatchObject({ name: 'Klawiatura', unitPriceGross: 129 });
+  });
+
   it('should answer 404 for a return that does not exist', async () => {
     await expect(build(null).getReceiveView('nope')).rejects.toBeInstanceOf(ReturnNotFoundError);
   });

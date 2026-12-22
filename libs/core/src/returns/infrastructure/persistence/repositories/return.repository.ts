@@ -336,6 +336,12 @@ export class ReturnRepository implements ReturnRepositoryPort {
     header.authorizedAt = input.authorizedAt;
     header.declinedAt = input.declinedAt;
     header.closedAt = input.closedAt;
+    if (input.complaint) {
+      header.kind = 'complaint';
+      header.deadlineAt = input.complaint.deadlineAt;
+      header.deadlineEffect = input.complaint.deadlineEffect;
+      header.customerWants = input.complaint.customerWants;
+    }
 
     const lineEntities = input.lines.map((line) => {
       const entity = new ReturnLineOrmEntity();
