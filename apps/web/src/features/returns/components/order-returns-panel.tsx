@@ -41,11 +41,14 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button, EmptyState, ErrorState, LoadingState, TimeDisplay } from '@openlinker/ui';
+import { Button, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
+import { formatAmount } from '../../../shared/format/format-amount';
+import { formatDayMonth } from '../../../shared/format/format-date';
+import { deriveListNext } from '../lib/return-list-row';
+import { Thumb } from './receive/receive-shared';
 import { useReturnsQuery } from '../hooks/use-returns-query';
-import { ReturnStageCell } from './return-stage-cell';
 import { describeUnreadableRows } from '../lib/returns-list-text';
 
 /**
@@ -62,6 +65,8 @@ interface OrderReturnsPanelProps {
 export function OrderReturnsPanel({ internalOrderId }: OrderReturnsPanelProps): ReactElement {
   const returnsCopy = useMessages('returns');
   const COPY = returnsCopy.orderReturnsPanel;
+  const listCopy = returnsCopy.rmaList;
+  const navigate = useNavigate();
   const format = useFormat();
   // The read is DISABLED on an empty id rather than issued and ignored.
   // `buildQuery` omits a falsy filter, so an empty id would issue an unfiltered
@@ -132,42 +137,66 @@ export function OrderReturnsPanel({ internalOrderId }: OrderReturnsPanelProps): 
       );
     }
 
+    // The same rows the returns list shows (what came back, what to do, the
+    // amount), so a return reads the same from the order and from the list.
     return (
       <>
-        <ul className="returns-order-panel" aria-label={COPY.sectionTitle}>
-          {items.map((item) => (
-            <li key={item.id} className="returns-order-panel__item">
-              <div className="returns-order-panel__identity">
-                <Link to={`/returns/${item.id}`} className="link mono-text">
-                  {item.externalReturnId ?? item.id}
-                </Link>
-                {item.externalReturnId === null ? (
-                  <span className="text-muted">{COPY.noChannelReference}</span>
-                ) : null}
-              </div>
-              {/* The § 5.4 badge lives inside this cell, beside the derived
-                  stage. One component, three surfaces, no second sentence. */}
-              <ReturnStageCell item={item} />
-              {/* `openedAt` is the SOURCE's own instant. When it is absent the
-                  fallback is LABELLED rather than substituted: `createdAt` is
-                  OpenLinker's ingestion clock, and passing it off as the
-                  channel's would misdate the return by however long ingestion
-                  lagged. Same rule, same copy, as the return detail. */}
-              {item.openedAt !== null ? (
-                <span className="returns-order-panel__time">
-                  <TimeDisplay iso={item.openedAt} format="datetime" />
-                </span>
-              ) : (
-                <span
-                  className="returns-order-panel__time text-muted"
-                  title={returnsCopy.list.row.recordedAtFallback}
-                >
-                  <TimeDisplay iso={item.createdAt} format="datetime" />
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <table className="rv-table rv-table--order">
+          <caption className="sr-only">{COPY.sectionTitle}</caption>
+          <thead>
+            <tr>
+              <th>{listCopy.col.return}</th>
+              <th>{listCopy.col.next}</th>
+              <th className="rv-num rv-hide-sm">{listCopy.col.amount}</th>
+              <th className="rv-num">{COPY.openedColumn}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const s = item.summary;
+              const next = deriveListNext(item);
+              const reference = item.externalReturnId?.replace(/^#/, '') ?? null;
+              const open = (): void => void navigate(`/returns/${item.id}`);
+              return (
+                <tr key={item.id} className="rv-row" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
+                  <td>
+                    <span className="rv-who">
+                      <Thumb src={s?.imageUrl ?? null} />
+                      <span className="rv-who__text">
+                        <b title={s?.product ?? undefined}>
+                          {s?.product ?? listCopy.noProduct}
+                          {s && s.more > 0 ? <span className="rv-muted"> +{s.more}</span> : null}
+                        </b>
+                        <small>
+                          <Link to={`/returns/${item.id}`} className={reference === null ? 'rv-link' : 'rv-link rv-mono'} onClick={(e) => e.stopPropagation()}>
+                            {reference === null ? COPY.noChannelReference : `#${reference}`}
+                          </Link>
+                          {item.kind === 'complaint' ? <span>{listCopy.complaintMark}</span> : null}
+                        </small>
+                      </span>
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`rv-next rv-next--${next.tone}`}>
+                      {next.kind === 'finish-receiving'
+                        ? interpolate(listCopy.next['finish-receiving'], { n: next.count ?? 0 })
+                        : listCopy.next[next.kind]}
+                    </span>
+                  </td>
+                  <td className="rv-num rv-strong rv-hide-sm">
+                    {s?.amount != null ? formatAmount(s.amount, s.currency ?? 'PLN') : ''}
+                  </td>
+                  {/* `openedAt` is the SOURCE's own instant; when it is absent the
+                      fallback is LABELLED, because `createdAt` is OpenLinker's
+                      ingestion clock and would misdate the return. */}
+                  <td className="rv-num rv-muted" title={item.openedAt === null ? returnsCopy.list.row.recordedAtFallback : undefined}>
+                    {formatDayMonth(item.openedAt ?? item.createdAt)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
         {/* Reported, never silently dropped — and reusing the returns list's
             own sentence rather than writing a second one. */}
         {result.droppedCount > 0 ? (

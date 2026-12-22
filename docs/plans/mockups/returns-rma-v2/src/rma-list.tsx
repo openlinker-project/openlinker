@@ -72,7 +72,7 @@ export function ReturnsList({ state, go }: { state: ListState; go: Go }): ReactE
               <thead>
                 <tr>
                   <th className="rv-check-col"><input type="checkbox" aria-label="Zaznacz wszystkie" checked={allOn} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(rows.map((r) => [r.id, true])) : {})} /></th>
-                  <th>Zwrot</th><th className="rv-hide-md">Kanał</th><th>Co zrobić</th><th className="rv-num rv-hide-sm">Kwota</th><th className="rv-num">Termin</th>
+                  <th>Zwrot</th><th>Co zrobić</th><th className="rv-num rv-hide-sm">Kwota</th><th className="rv-num">Termin</th>
                 </tr>
               </thead>
               <tbody>{rows.map((r) => <Row key={r.id} r={r} go={go} on={!!picked[r.id]} toggle={(v) => setPicked({ ...picked, [r.id]: v })} />)}</tbody>
@@ -111,12 +111,11 @@ function Row({ r, go, on, toggle }: { r: ListRow; go: Go; on: boolean; toggle: (
         <span className="rv-who">
           <Thumb src={r.img} />
           <span className="rv-who__text">
-            <b>{r.product}{r.more ? <span className="rv-muted"> +{r.more}</span> : null}</b>
-            <small><span className="rv-mono">#{r.id}</span>{r.buyer ? <span>{r.buyer}</span> : null}{r.kind === 'Reklamacja' ? <span>reklamacja</span> : null}</small>
+            <b title={r.product}>{r.product}{r.more ? <span className="rv-muted"> +{r.more}</span> : null}</b>
+            <small><span className="rv-mono">#{r.id}</span>{r.buyer ? <span>{r.buyer}</span> : null}<span>{r.channel}</span>{r.kind === 'Reklamacja' ? <span>reklamacja</span> : null}</small>
           </span>
         </span>
       </td>
-      <td className="rv-hide-md rv-muted">{r.channel}</td>
       <td><span className={`rv-next rv-next--${r.nextTone}`}>{r.next}</span></td>
       <td className="rv-num rv-strong rv-hide-sm">{r.amount}</td>
       <td className={`rv-num rv-when rv-when--${r.dueTone}`}>

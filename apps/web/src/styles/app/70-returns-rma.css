@@ -92,24 +92,37 @@
   padding: var(--space-3) var(--space-5); text-align: left;
   font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary);
 }
-.rv-table th:nth-child(3) { width: 8.5rem; }
-.rv-table th:nth-child(4) { width: 12rem; }
+.rv-table th:nth-child(3) { width: 16rem; }
+.rv-table th:nth-child(4) { width: 7.5rem; }
 .rv-table th:nth-child(5) { width: 8rem; }
-.rv-table th:nth-child(6) { width: 13rem; }
 .rv-table td { padding: var(--space-3) var(--space-5); vertical-align: middle; }
 .rv-row { cursor: pointer; transition: background-color var(--rv-fast) var(--rv-ease); }
 .rv-row:hover { background: var(--bg-surface-hover); }
 .rv-row:focus-visible { outline-offset: -2px; }
 .rv-who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .rv-who__text { display: grid; gap: 2px; min-width: 0; }
-.rv-who__text b { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+/* One line per return: the full name is in the title, the row stays one glance tall. */
+.rv-who__text b { font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rv-who__text small, .rv-pop__text small { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: 0.8125rem; color: var(--text-secondary); }
-.rv-next { font-weight: 500; color: var(--text-primary); }
-.rv-next--problem { color: var(--status-error-fg); }
+/* What to do next reads as a tag, so the list can be scanned by it; red only for a problem. */
+.rv-next {
+  display: inline-block; max-width: 100%; padding: 3px var(--space-3); border-radius: var(--radius-surface);
+  background: var(--bg-muted); color: var(--text-primary); font-size: 0.875rem; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+}
+.rv-next--problem { background: var(--status-error-soft); color: var(--status-error-fg); }
+.rv-next--muted { background: none; padding-inline: 0; color: var(--text-secondary); }
 .rv-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rv-strong { font-weight: 600; }
 .rv-when { color: var(--text-secondary); }
 .rv-when--urgent { color: var(--status-warning-fg); font-weight: 600; }
+
+/* The order page's returns tab: the list's rows without the selection column, flush with the section. */
+.rv-table--order th:nth-child(2) { width: 16rem; }
+.rv-table--order th:nth-child(3) { width: 7.5rem; }
+.rv-table--order th:nth-child(4) { width: 6.5rem; }
+.rv-table--order :is(th, td):first-child { padding-left: 0; }
+.rv-table--order :is(th, td):last-child { padding-right: 0; }
 
 .rv-skel-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 120px 80px; gap: var(--space-4); align-items: center; padding: var(--space-4) var(--space-5); }
 .rv-skel-row > span { display: grid; gap: var(--space-2); }

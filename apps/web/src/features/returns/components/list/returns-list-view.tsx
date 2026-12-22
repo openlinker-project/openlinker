@@ -191,7 +191,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
                     <input type="checkbox" aria-label={copy.selectAll} checked={allOn}
                       onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(rows.map((r) => [r.id, true])) : {})} />
                   </th>
-                  <th>{copy.col.return}</th><th className="rv-hide-md">{copy.col.channel}</th><th>{copy.col.next}</th>
+                  <th>{copy.col.return}</th><th>{copy.col.next}</th>
                   <th className="rv-num rv-hide-sm">{copy.col.amount}</th><th className="rv-num">{copy.col.due}</th>
                 </tr>
               </thead>
@@ -263,16 +263,16 @@ function Row({ r, on, channel, toggle, open, nextText, dueText }: {
         <span className="rv-who">
           <Thumb src={s?.imageUrl ?? null} />
           <span className="rv-who__text">
-            <b>{s?.product ?? copy.noProduct}{s && s.more > 0 ? <span className="rv-muted"> +{s.more}</span> : null}</b>
+            <b title={s?.product ?? undefined}>{s?.product ?? copy.noProduct}{s && s.more > 0 ? <span className="rv-muted"> +{s.more}</span> : null}</b>
             <small>
               <span className="rv-mono">#{number}</span>
               {s?.buyer ? <span>{s.buyer}</span> : null}
+              {channel ? <span>{channel}</span> : null}
               {r.kind === 'complaint' ? <span>{copy.complaintMark}</span> : null}
             </small>
           </span>
         </span>
       </td>
-      <td className="rv-hide-md rv-muted">{channel}</td>
       <td><span className={`rv-next rv-next--${next.tone}`}>{nextText(next)}</span></td>
       <td className="rv-num rv-strong rv-hide-sm">{s?.amount !== null && s?.amount !== undefined ? formatAmount(s.amount, s.currency ?? 'PLN') : ''}</td>
       <td className={`rv-num rv-when rv-when--${due?.tone ?? 'normal'}`}>

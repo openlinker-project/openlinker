@@ -21,7 +21,8 @@ import type { ReturnListItem } from '../api/returns.types';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 
 const COPY = getMessages('returns').orderReturnsPanel;
-const RETURN_RESTOCK_BLOCKED_COPY = getMessages('returns').restockBlocked;
+// The panel shows the list's next-step words, so a return reads the same from both places.
+const RETURN_RESTOCK_BLOCKED_COPY = getMessages('returns').rmaList.next['restock-blocked'];
 
 function item(overrides: Partial<ReturnListItem> = {}): ReturnListItem {
   return {
@@ -134,10 +135,10 @@ describe('OrderReturnsPanel', () => {
     expect(screen.queryByText(COPY.errorTitle)).not.toBeInTheDocument();
   });
 
-  it('should render the restock-blocked badge, with the shared sentence', async () => {
+  it('should say a restock did not land, in the returns list\'s own words', async () => {
     renderPanel(listResult({ items: [item({ restockBlocked: true })], total: 1 }));
 
-    expect(await screen.findByText(RETURN_RESTOCK_BLOCKED_COPY.badge)).toBeInTheDocument();
+    expect(await screen.findByText(RETURN_RESTOCK_BLOCKED_COPY)).toBeInTheDocument();
   });
 
   it('should render NO badge when the flag was not reported', async () => {
@@ -145,8 +146,8 @@ describe('OrderReturnsPanel', () => {
     // means the return genuinely has none.
     renderPanel(listResult({ items: [item({ restockBlocked: null })], total: 1 }));
 
-    expect(await screen.findByRole('link', { name: 'RET-1' })).toBeInTheDocument();
-    expect(screen.queryByText(RETURN_RESTOCK_BLOCKED_COPY.badge)).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '#RET-1' })).toBeInTheDocument();
+    expect(screen.queryByText(RETURN_RESTOCK_BLOCKED_COPY)).not.toBeInTheDocument();
   });
 
   it('should disclose a genuinely truncated page with both numbers', async () => {
