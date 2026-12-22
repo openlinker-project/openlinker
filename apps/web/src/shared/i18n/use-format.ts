@@ -10,7 +10,13 @@
 import { useMemo } from 'react';
 import { formatAmount } from '../format/format-amount';
 import { formatCountryName } from '../format/format-country';
-import { formatAbsoluteDate, formatAbsoluteTime, formatDateTime } from '../format/format-date';
+import {
+  formatAbsoluteDate,
+  formatAbsoluteTime,
+  formatDateTime,
+  formatLongDate,
+  formatWeekday,
+} from '../format/format-date';
 import { formatDurationMs } from '../format/format-duration-ms';
 import { formatRelativeTime } from '../format/format-relative-time';
 import { getBcp47Locale } from './locale';
@@ -24,6 +30,8 @@ export interface Formatters {
   readonly date: (iso: string) => string;
   readonly dateTime: (iso: string) => string;
   readonly time: (iso: string) => string;
+  readonly weekday: (iso: string) => string;
+  readonly longDate: (iso: string) => string;
   readonly relativeTime: (iso: string) => string;
   readonly duration: (ms: number | null | undefined) => string | null;
   readonly list: (items: readonly string[], type?: Intl.ListFormatType) => string;
@@ -42,6 +50,8 @@ export function useFormat(): Formatters {
       date: (iso) => formatAbsoluteDate(iso, locale),
       dateTime: (iso) => formatDateTime(iso, locale),
       time: (iso) => formatAbsoluteTime(iso, locale),
+      weekday: (iso) => formatWeekday(iso, locale),
+      longDate: (iso) => formatLongDate(iso, locale),
       relativeTime: (iso) => formatRelativeTime(iso, undefined, locale),
       duration: (ms) => formatDurationMs(ms, locale),
       list: (items, type = 'conjunction') => listFormat(tag, { type }).format(items),

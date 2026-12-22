@@ -143,6 +143,13 @@ Click **Connect Subiekt**. After it's created, click **Test connection** — thi
 authorized bridge route, so a green result means the bridge is reachable **and** your token
 works.
 
+The test also checks, with reads only, that a configured `stockMagazynId` is one of Subiekt's
+warehouses (a wrong id fails the test and names it). What it **cannot** check yet is the Sfera
+side: the bridge answers that read from SQL without opening a Sfera session, so an expired Sfera
+licence, a trial past its end or an operator who cannot log in still passes. The result lists
+this as unchecked ("Licencja Sfery i operator"). The first invoice or order then fails with the
+bridge's own reason, for example `Brak waznej licencji Sfery`, shown in the error.
+
 ![Connection created — Test connection](./assets/12-ol-subiekt-created.png)
 
 ![Connection test passed](./assets/13-ol-test-ok.png)

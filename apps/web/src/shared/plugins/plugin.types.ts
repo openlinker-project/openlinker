@@ -48,10 +48,13 @@ import type { StructuredError } from '../types/structured-error.types';
  * that group; an unknown label creates a new group at the end of the sidebar.
  *
  * Soft contract: contributors should prefer matching one of the existing
- * groups. Name a core group by its section key (`'operations'`,
- * `'diagnostics'`, `'platform'`): the group's label follows the operator's
+ * groups. Name a core group by its section key (`'sales'`, `'catalog'`,
+ * `'warehouse'`, `'administration'`): the group's label follows the operator's
  * language, so the key is the spelling that matches in every language. The
- * English label (`'Operations'`) still matches too, for existing plugins.
+ * English label (`'Sales'`) still matches too, and a section name from before
+ * #4551 (`'operations'`, `'diagnostics'`, `'platform'`, `'ai'`, any case) maps
+ * onto the group that absorbed it. A contribution is appended to
+ * the group as a plain row, never into a submenu.
  * Tightening to a closed union is a follow-up if group sprawl becomes a
  * problem.
  *
@@ -78,6 +81,31 @@ export interface NavContribution {
    * gets a compile error now instead of a gate that silently does nothing.
    */
   requiresRole?: GroupRoleGate;
+}
+
+/** Input of {@link PlatformOAuthReauth.start}. */
+export interface OAuthReauthStartInput {
+  connectionId: string;
+  /** Where the provider sends the operator back: the origin plus `callbackPath`. */
+  redirectUri: string;
+  /** Only when the operator typed new app credentials; omitted, the stored pair is used. */
+  clientId?: string;
+  clientSecret?: string;
+}
+
+/**
+ * One-click OAuth re-authentication of a platform's connections (#4569). The
+ * host owns the button, the pending state and the app-credentials dialog; the
+ * plugin only says where its provider returns and how to ask its own API for
+ * the login URL, so no host code branches on a platform name.
+ */
+export interface PlatformOAuthReauth {
+  /** The front-end route the provider redirects back to, e.g. `/integrations/allegro/connect/callback`. */
+  callbackPath: string;
+  start: (
+    api: Partial<PluginApiNamespaces>,
+    input: OAuthReauthStartInput,
+  ) => Promise<{ authorizationUrl: string; state: string }>;
 }
 
 /**
@@ -264,6 +292,27 @@ export interface StructuredConfigSectionProps {
    * `setValue('infaktBankAccount', …)` BEFORE calling this.
    */
   syncInfaktBankAccountToJson?: () => void;
+  /**
+   * Advisory notices the host found after the last save, keyed by the config
+   * field they are about (e.g. `storefrontBaseUrl` when the post-save
+   * connection test could not reach the OpenLinker module there). A section
+   * renders each one as a warning under its field; saving is never blocked.
+   */
+  fieldWarnings?: Readonly<Partial<Record<string, string>>>;
+}
+
+/**
+ * Props for a component `shippingNoticeEffect` (#4465). `syncStructuredToJson`
+ * writes one of the plugin's own structured fields, the same host serializer
+ * `StructuredConfigSectionProps` carries.
+ */
+export interface ShippingNoticeEffectProps {
+  connection: Connection;
+  form: UseFormReturn<EditConnectionFormValues>;
+  configIsParseable: boolean;
+  syncStructuredToJson: (field: string, value: string) => void;
+  /** The host's "What changes in {channel}: **effect**" line, with an optional action at its end. */
+  EffectLine: ComponentType<{ effect: ReactNode; action?: ReactNode }>;
 }
 
 /**
@@ -844,6 +893,16 @@ export interface BuildContribution {
  * Sibling to `BuildContribution` on the same plugin object — a plugin
  * representing a platform sets both.
  */
+/** How a platform names the order id an operator pastes (#4458). */
+export interface OrderReferenceCopy {
+  /** Field label, e.g. "Order ID in Allegro". */
+  label: string;
+  /** A short example of the id, shown as the placeholder. */
+  example: string;
+  /** Where the id is found, or which other number is accepted too. */
+  hint: string;
+}
+
 export interface PlatformContribution {
   /** Human-readable display name (dropdown labels, etc.). */
   displayName: string;
@@ -889,6 +948,20 @@ export interface PlatformContribution {
    * `setupCard.description`). Omitted, the generic "Update credentials" is used.
    */
   reauthActionLabel?: string;
+  /**
+   * Connection-detail: one-click re-authentication of an OAuth connection
+   * (#4569). When set, "log in again" starts the provider login straight from
+   * the connection page instead of opening the setup wizard; the server reuses
+   * the app credentials stored on the connection (#4568). Omitted, the
+   * platform keeps the `requiresExternalAuthRedirect` wizard path.
+   */
+  oauthReauth?: PlatformOAuthReauth;
+  /**
+   * Sync dialog, "One order": how this platform names the id to paste, an
+   * example, and where to find it (#4458). Resolved in the operator's language
+   * (getters, like `reauthActionLabel`). Omitted, a generic label is used.
+   */
+  orderReference?: OrderReferenceCopy;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
   /**
@@ -974,6 +1047,23 @@ export interface PlatformContribution {
    * name alone. Omit for a single-carrier platform.
    */
   isShippingBroker?: boolean;
+  /**
+   * What this sales channel does with the tracking number once it gets it
+   * (#4465), shown as the last line of the edit page's shipping-notice section
+   * ("What changes in {channel}: ..."). Each adapter's `dispatched` writeback
+   * decides the wording, so the plugin owns it rather than the host branching
+   * on `platformType`. A string (write it as a getter, so the copy follows the
+   * language) for a fixed effect; a component when the operator can change it,
+   * which renders the host's `EffectLine` itself. Absent ⇒ the host's generic
+   * "order marked as shipped".
+   */
+  shippingNoticeEffect?: string | ComponentType<ShippingNoticeEffectProps>;
+  /**
+   * `true` when this CARRIER reports the courier pickup by itself (#4465), so a
+   * shop on the "handed over" moment gets the number without anyone clicking.
+   * The carrier's shipping-notice section says so. Omit when not verified.
+   */
+  reportsCarrierPickup?: boolean;
   /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by

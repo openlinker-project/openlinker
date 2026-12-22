@@ -20,6 +20,7 @@ import { ListOfferMappingsQueryDto } from '../listings/http/dto/list-offer-mappi
 import { ListOrdersQueryDto } from '../orders/http/dto/list-orders-query.dto';
 import { ListSalesDocumentsQueryDto } from '../orders/http/dto/list-sales-documents-query.dto';
 import { ListProductsQueryDto } from '../products/http/dto/list-products-query.dto';
+import { ListPromotionsQueryDto } from '../promotions/http/dto/list-promotions-query.dto';
 import { ListReturnsQueryDto } from '../returns/dto/list-returns-query.dto';
 import { ListShipmentsQueryDto } from '../shipping/http/dto/list-shipments-query.dto';
 import { ListSyncJobsQueryDto } from '../sync/http/dto/list-sync-jobs-query.dto';
@@ -37,8 +38,11 @@ export const SAVED_VIEW_PAGES = {
   invoices: { queryDto: ListInvoicesQueryDto },
   'sync-jobs': { queryDto: ListSyncJobsQueryDto },
   products: { queryDto: ListProductsQueryDto },
+  // The bundles page (#4559) is the products list scoped to bundles: same DTO, its own views.
+  bundles: { queryDto: ListProductsQueryDto },
   listings: { queryDto: ListOfferMappingsQueryDto },
   orders: { queryDto: ListOrdersQueryDto },
+  promotions: { queryDto: ListPromotionsQueryDto },
 } as const satisfies Record<string, { queryDto: Type<object> }>;
 
 export type SavedViewPageKey = keyof typeof SAVED_VIEW_PAGES;

@@ -80,7 +80,8 @@
     "callbackCrumb": "Powrót ze Shopify",
     "setupCardBadge": "Admin API",
     "setupCardDescription": "Połącz sklep Shopify danymi aplikacji, tokenem dostępu albo instalacją przez OAuth.",
-    "setupCrumb": "Połącz Shopify"
+    "setupCrumb": "Połącz Shopify",
+    "shippingNoticeEffect": "Zamówienie zrealizowane, z numerem przesyłki"
   },
   "setup": {
     "accessToken": "Token dostępu Admin API",

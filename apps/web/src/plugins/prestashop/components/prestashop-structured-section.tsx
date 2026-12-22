@@ -34,6 +34,7 @@ export function PrestashopStructuredSection({
   form,
   configIsParseable,
   syncStructuredToJson,
+  fieldWarnings,
 }: StructuredConfigSectionProps): ReactElement {
   const copy = usePrestashopMessages().prestashopStructuredSection;
   return (
@@ -67,6 +68,15 @@ export function PrestashopStructuredSection({
           invalid={Boolean(form.formState.errors.storefrontBaseUrl)}
         />
       </FormField>
+      {fieldWarnings?.storefrontBaseUrl ? (
+        <Alert
+          tone="warning"
+          className="edit-connection__fallback-warning"
+          data-testid="storefront-module-warning"
+        >
+          {fieldWarnings.storefrontBaseUrl}
+        </Alert>
+      ) : null}
 
       <FormField
         label={copy.shopId.label}

@@ -77,6 +77,32 @@ export class BundleMasterSyncService implements IBundleMasterSyncService {
     return { connectionId: binding.connectionId, connectionName: connection.name };
   }
 
+  async isNativeBundleInMaster(bundleProductId: string, connectionId: string): Promise<boolean> {
+    const mapping = (
+      await this.identifierMapping.getExternalIds(CORE_ENTITY_TYPE.Product, bundleProductId)
+    ).find((m) => m.connectionId === connectionId);
+    if (mapping === undefined) {
+      return false;
+    }
+    let adapter: ProductMasterPort;
+    try {
+      adapter = await this.integrations.getCapabilityAdapter<ProductMasterPort>(
+        connectionId,
+        'ProductMaster'
+      );
+    } catch (error) {
+      if (error instanceof CapabilityNotSupportedException) {
+        return false;
+      }
+      throw error;
+    }
+    if (!isBundleReader(adapter)) {
+      return false;
+    }
+    const composition = await adapter.readBundleComposition(mapping.externalId);
+    return composition !== null && composition.components.length > 0;
+  }
+
   async previewComposition(variantId: string): Promise<MasterBundleComposition> {
     const binding = await this.resolveMaster(variantId);
     if (binding === null) {

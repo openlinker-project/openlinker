@@ -28,7 +28,10 @@ import {
 } from '@nestjs/common';
 import type { ApiErrorParams, KnownApiErrorCode } from '@openlinker/shared/errors';
 import { randomUUID } from 'node:crypto';
-import type { IConnectionService } from '../interfaces/connection.service.interface';
+import type {
+  ConnectionUpdateResult,
+  IConnectionService,
+} from '../interfaces/connection.service.interface';
 import { resolveReceiptLineNameLimit } from './resolve-receipt-line-name-limit';
 import {
   GENERIC_FIELD_CODE,
@@ -73,6 +76,8 @@ import {
   PaymentWritebackModeValues,
   ConnectionInUseException,
   BUYER_EMAILS_CONFIG_KEY,
+  BUYER_EMAIL_ADDRESSES_MAX,
+  BUYER_EMAIL_ADDRESS_LABEL_MAX,
   buyerEmailChannelKindOf,
   MarketplaceBuyerEmailTemplateValues,
   isBuyerEmailTemplate,
@@ -123,6 +128,9 @@ import {
   JOB_ENQUEUE_TOKEN,
   ISyncCursorsService,
   SYNC_CURSORS_SERVICE_TOKEN,
+  ISyncJobsService,
+  SYNC_JOBS_SERVICE_TOKEN,
+  jobTypesToDiscardOnCapabilityOff,
   ORDER_SYNC_START_CURSOR_KEY,
   OrderSyncStartModeValues,
   describeInvalidOrderSyncStartDate,
@@ -208,7 +216,10 @@ export class ConnectionService implements IConnectionService {
     // #4228: the order poll's own lock, taken by a restart so it cannot race a
     // poll that is reading the cursor it is about to delete.
     @Inject(SYNC_LOCK_TOKEN)
-    private readonly lock: SyncLockPort
+    private readonly lock: SyncLockPort,
+    // #4460: a capability switched off takes its queued scheduled jobs with it.
+    @Inject(SYNC_JOBS_SERVICE_TOKEN)
+    private readonly syncJobs: ISyncJobsService
   ) {}
 
   /**
@@ -362,6 +373,50 @@ export class ConnectionService implements IConnectionService {
     if (typeof body.enabled !== 'boolean') {
       return fail(`${root}.enabled`, 'boolean', 'enabled must be true or false');
     }
+    // #4472: the connection's default mailbox. Its existence is not checked here
+    // (integrations does not depend on mailer); a stale id resolves to "not sent".
+    if (
+      body.mailboxId !== undefined &&
+      body.mailboxId !== null &&
+      (typeof body.mailboxId !== 'string' || body.mailboxId.length === 0)
+    ) {
+      return fail(`${root}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+    }
+    // #4472: the connection's extra sender addresses, each a mailbox and a name.
+    if (body.addresses !== undefined && body.addresses !== null) {
+      if (!Array.isArray(body.addresses)) {
+        return fail(`${root}.addresses`, 'array', 'addresses must be a list');
+      }
+      if (body.addresses.length > BUYER_EMAIL_ADDRESSES_MAX) {
+        return fail(`${root}.addresses`, 'max-items', `at most ${BUYER_EMAIL_ADDRESSES_MAX} addresses`, {
+          max: BUYER_EMAIL_ADDRESSES_MAX,
+        });
+      }
+      const seen = new Set<string>();
+      for (const [index, entry] of (body.addresses as unknown[]).entries()) {
+        const at = `${root}.addresses.${index}`;
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+          return fail(at, 'object', 'each address must be an object');
+        }
+        const { mailboxId, label } = entry as Record<string, unknown>;
+        if (typeof mailboxId !== 'string' || mailboxId.length === 0) {
+          return fail(`${at}.mailboxId`, 'string', 'mailboxId must be a mailbox id');
+        }
+        if (seen.has(mailboxId) || mailboxId === body.mailboxId) {
+          return fail(`${at}.mailboxId`, 'unique', 'each mailbox may be listed once per connection');
+        }
+        seen.add(mailboxId);
+        if (
+          typeof label !== 'string' ||
+          label.trim().length === 0 ||
+          label.trim().length > BUYER_EMAIL_ADDRESS_LABEL_MAX
+        ) {
+          return fail(`${at}.label`, 'string', `label must be 1 to ${BUYER_EMAIL_ADDRESS_LABEL_MAX} characters`, {
+            max: BUYER_EMAIL_ADDRESS_LABEL_MAX,
+          });
+        }
+      }
+    }
     const templates = body.templates ?? {};
     if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
       return fail(`${root}.templates`, 'object', 'templates must be an object');
@@ -378,7 +433,7 @@ export class ConnectionService implements IConnectionService {
         return fail(`${root}.templates.${key}`, 'object', `template "${key}" must be an object`);
       }
       const template = value as Record<string, unknown>;
-      for (const field of ['fromAddress', 'replyTo'] as const) {
+      for (const field of ['replyTo'] as const) {
         const address = template[field];
         if (address !== undefined && address !== null && !isSingleEmailAddress(address)) {
           return fail(
@@ -2002,6 +2057,18 @@ export class ConnectionService implements IConnectionService {
   }
 
   async update(connectionId: string, input: ConnectionUpdateInput): Promise<Connection> {
+    return (await this.updateWithEffects(connectionId, input)).connection;
+  }
+
+  /**
+   * `update`, plus what the save did besides the row (#4460): how many queued
+   * jobs of a capability switched off were discarded. `null` when a discard was
+   * attempted and failed, so a caller never reports a count that did not happen.
+   */
+  async updateWithEffects(
+    connectionId: string,
+    input: ConnectionUpdateInput
+  ): Promise<ConnectionUpdateResult> {
     const { orderSyncStart, configPatch, ...patch } = input;
     try {
       if (configPatch !== undefined && patch.config !== undefined) {
@@ -2196,7 +2263,8 @@ export class ConnectionService implements IConnectionService {
         await this.storeOrderSyncStartForNewOrderSource(connection, orderSyncStart);
       }
 
-      return connection;
+      const removedQueuedJobs = await this.discardJobsOfDisabledCapabilities(existing, connection);
+      return { connection, removedQueuedJobs };
     } catch (error) {
       if (error instanceof ConnectionNotFoundException) {
         this.logger.warn(`Connection not found for update: ${connectionId}`);
@@ -2204,6 +2272,38 @@ export class ConnectionService implements IConnectionService {
       }
       this.logger.error(`Failed to update connection: ${connectionId}`, error);
       throw error;
+    }
+  }
+
+  /**
+   * Discard the queued scheduled jobs of every capability this save switched
+   * off (#4460). Best-effort: the save has already happened, and a job left
+   * behind only fails into a `dead` row as it did before, so a failure here is
+   * logged and reported as `null`, never thrown.
+   */
+  private async discardJobsOfDisabledCapabilities(
+    before: Connection,
+    after: Connection
+  ): Promise<number | null> {
+    const disabled = before.enabledCapabilities.filter(
+      (c) => !after.enabledCapabilities.includes(c)
+    );
+    const jobTypes = jobTypesToDiscardOnCapabilityOff(disabled, after.enabledCapabilities);
+    if (jobTypes.length === 0) {
+      return 0;
+    }
+    try {
+      const removed = await this.syncJobs.discardQueuedJobs(after.id, jobTypes);
+      this.logger.log(
+        `Discarded ${removed} queued job(s) of disabled capabilities [${disabled.join(', ')}] on connection ${after.id}`
+      );
+      return removed;
+    } catch (error) {
+      this.logger.error(
+        `Failed to discard queued jobs of disabled capabilities on connection ${after.id}`,
+        error instanceof Error ? error.stack : undefined
+      );
+      return null;
     }
   }
 

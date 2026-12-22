@@ -60,28 +60,17 @@ describe('ConnectionChip', () => {
     );
   });
 
-  it('should tell a sandbox connection apart from its production twin on the face', () => {
+  it('should not mark a sandbox connection on the chip, so a list row keeps its name (#4564)', () => {
+    // A caller still holding the old `environment` field: the chip ignores it.
+    const legacyChannel = { platformType: 'allegro', label: 'Allegro', environment: 'sandbox' };
     renderWithProviders(
-      <>
-        <ConnectionChip
-          connectionId={CONNECTION_ID}
-          name="Allegro main"
-          channel={{ platformType: 'allegro', label: 'Allegro', environment: 'production' }}
-        />
-        <ConnectionChip
-          connectionId="bb966882-0d21-4e2f-9d5a-71c4a5f14cfb"
-          name="Allegro test"
-          channel={{ platformType: 'allegro', label: 'Allegro', environment: 'sandbox' }}
-        />
-      </>,
+      <ConnectionChip connectionId={CONNECTION_ID} name="Allegro test" channel={legacyChannel} />,
     );
 
-    const production = screen.getByRole('link', { name: 'Allegro main, Allegro' });
-    const sandbox = screen.getByRole('link', { name: 'Allegro test, Allegro (sandbox)' });
-    expect(production.querySelector('.connection-chip__env')).toBeNull();
-    expect(sandbox.querySelector('.connection-chip__env')).toHaveTextContent(/^sandbox$/);
-    expect(sandbox.querySelector('.connection-chip__face')).toHaveTextContent(/^Allegro testsandbox$/);
-    expect(sandbox.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Allegro \(sandbox\)$/);
+    const link = screen.getByRole('link', { name: 'Allegro test, Allegro' });
+    expect(link.querySelector('.connection-chip__face')).toHaveTextContent(/^Allegro test$/);
+    expect(link.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Allegro$/);
+    expect(link).not.toHaveTextContent(/sandbox/i);
   });
 
   it('should keep the platform on the face when the surface already prints the name', () => {
@@ -166,6 +155,18 @@ describe('ConnectionChip', () => {
     expect(chip).toHaveClass('connection-chip--static');
     expect(chip?.querySelector('.connection-chip__reveal')).toBeNull();
     expect(chip).toHaveAttribute('data-channel', 'erli');
+  });
+
+  it('should show the name and the platform side by side with no link when expanded', () => {
+    renderWithProviders(
+      <ConnectionChip expanded connectionId={CONNECTION_ID} name="Erli Demo" channel={CHANNEL} />,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    const chip = screen.getByText('Erli Demo').closest('.connection-chip');
+    expect(chip).toHaveClass('connection-chip--expanded');
+    expect(chip).not.toHaveClass('connection-chip--link');
+    expect(chip?.querySelector('.connection-chip__reveal')).toHaveTextContent('Erli');
   });
 
   it('should link to the given path with the given label and report the navigation', async () => {

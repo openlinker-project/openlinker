@@ -40,6 +40,7 @@ import { SubiektBridgeReachabilitySweepHandler } from './subiekt-bridge-reachabi
 import { MarketplaceShipmentStatusSyncHandler } from './marketplace-shipment-status-sync.handler';
 import { MarketplaceShipmentSyncByExternalIdHandler } from './marketplace-shipment-sync-by-external-id.handler';
 import { ShippingShipmentNotifyDispatchedHandler } from './shipping-shipment-notify-dispatched.handler';
+import { ShippingCourierPickupStatusPollHandler } from './shipping-courier-pickup-status-poll.handler';
 import { MarketplaceFulfillmentStatusSyncHandler } from './marketplace-fulfillment-status-sync.handler';
 import { FulfillmentWorkStatusSyncHandler } from './fulfillment-work-status-sync.handler';
 import { MasterProductSyncHandler } from './master-product-sync.handler';
@@ -64,6 +65,7 @@ import { DestinationTaxonomySyncHandler } from './destination-taxonomy-sync.hand
 import { InvoicingIssueHandler } from './invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './invoicing-marketplace-upload.handler';
 import { FiscalizationRegisterHandler } from './fiscalization-register.handler';
+import { FiscalizationRegistrationReconcileHandler } from './fiscalization-registration-reconcile.handler';
 import { RegulatoryStatusReconcileHandler } from './regulatory-status-reconcile.handler';
 import { OfflineResubmitHandler } from './offline-resubmit.handler';
 import { PendingRecoveryHandler } from './pending-recovery.handler';
@@ -122,6 +124,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceShipmentStatusSyncHandler: MarketplaceShipmentStatusSyncHandler,
     private readonly marketplaceShipmentSyncByExternalIdHandler: MarketplaceShipmentSyncByExternalIdHandler,
     private readonly shippingShipmentNotifyDispatchedHandler: ShippingShipmentNotifyDispatchedHandler,
+    private readonly shippingCourierPickupStatusPollHandler: ShippingCourierPickupStatusPollHandler,
     private readonly marketplaceFulfillmentStatusSyncHandler: MarketplaceFulfillmentStatusSyncHandler,
     private readonly fulfillmentWorkStatusSyncHandler: FulfillmentWorkStatusSyncHandler,
     private readonly masterProductSyncHandler: MasterProductSyncHandler,
@@ -162,7 +165,9 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly marketplaceSourceFulfillmentStatusSyncHandler: MarketplaceSourceFulfillmentStatusSyncHandler,
     private readonly fulfillmentRoutingReapSweepHandler: FulfillmentRoutingReapSweepHandler,
     // #3963. Appended LAST, like every handler above, for the positional spec.
-    private readonly orderPaymentWritebackHandler: OrderPaymentWritebackHandler
+    private readonly orderPaymentWritebackHandler: OrderPaymentWritebackHandler,
+    // Appended LAST, like every handler above, for the positional spec.
+    private readonly fiscalizationRegistrationReconcileHandler: FiscalizationRegistrationReconcileHandler
   ) {}
 
   onModuleInit(): void {
@@ -397,6 +402,12 @@ export class HandlerRegistrationService implements OnModuleInit {
       this.shippingShipmentNotifyDispatchedHandler,
       'realtime'
     );
+    // #831: an operator is waiting on a same-day courier; not a paced sweep.
+    this.handlerRegistry.register(
+      'shipping.courierPickup.statusPoll',
+      this.shippingCourierPickupStatusPollHandler,
+      'realtime'
+    );
 
     // Register generic master handlers (Option B)
     this.handlerRegistry.register(
@@ -605,6 +616,14 @@ export class HandlerRegistrationService implements OnModuleInit {
       'fiscalization.register',
       this.fiscalizationRegisterHandler,
       'fiscal'
+    );
+    // Automatic re-check of in-doubt fiscal registrations. `bulk`, not `fiscal`:
+    // the sale is already handed over and nobody waits on this tick - a late
+    // check only delays a status change an operator can also force by hand.
+    this.handlerRegistry.register(
+      'fiscalization.registration.reconcile',
+      this.fiscalizationRegistrationReconcileHandler,
+      'bulk'
     );
     // Batch issuing (#3583). Both `bulk`: the tick is a cron-paced read of
     // schedules, and a run is orchestration of local reads and enqueues. The

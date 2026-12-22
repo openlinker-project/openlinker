@@ -71,6 +71,7 @@ import { OrderPaymentWritebackHandler } from './handlers/order-payment-writeback
 import { MarketplaceShipmentStatusSyncHandler } from './handlers/marketplace-shipment-status-sync.handler';
 import { MarketplaceShipmentSyncByExternalIdHandler } from './handlers/marketplace-shipment-sync-by-external-id.handler';
 import { ShippingShipmentNotifyDispatchedHandler } from './handlers/shipping-shipment-notify-dispatched.handler';
+import { ShippingCourierPickupStatusPollHandler } from './handlers/shipping-courier-pickup-status-poll.handler';
 import { MarketplaceFulfillmentStatusSyncHandler } from './handlers/marketplace-fulfillment-status-sync.handler';
 import { FulfillmentWorkStatusSyncHandler } from './handlers/fulfillment-work-status-sync.handler';
 import { MasterProductSyncHandler } from './handlers/master-product-sync.handler';
@@ -95,6 +96,7 @@ import { DestinationTaxonomySyncHandler } from './handlers/destination-taxonomy-
 import { InvoicingIssueHandler } from './handlers/invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './handlers/invoicing-marketplace-upload.handler';
 import { FiscalizationRegisterHandler } from './handlers/fiscalization-register.handler';
+import { FiscalizationRegistrationReconcileHandler } from './handlers/fiscalization-registration-reconcile.handler';
 import { RegulatoryStatusReconcileHandler } from './handlers/regulatory-status-reconcile.handler';
 import { OfflineResubmitHandler } from './handlers/offline-resubmit.handler';
 import { PendingRecoveryHandler } from './handlers/pending-recovery.handler';
@@ -196,6 +198,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     MarketplaceShipmentStatusSyncHandler,
     MarketplaceShipmentSyncByExternalIdHandler,
     ShippingShipmentNotifyDispatchedHandler,
+    ShippingCourierPickupStatusPollHandler,
     MarketplaceFulfillmentStatusSyncHandler,
     MarketplaceSourceFulfillmentStatusSyncHandler,
     FulfillmentWorkStatusSyncHandler,
@@ -221,6 +224,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     InvoicingIssueHandler,
     InvoicingMarketplaceUploadHandler,
     FiscalizationRegisterHandler,
+    FiscalizationRegistrationReconcileHandler,
     RegulatoryStatusReconcileHandler,
     OfflineResubmitHandler,
     PendingRecoveryHandler,

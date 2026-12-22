@@ -2,14 +2,14 @@ import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
-import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
+import { ConnectionChip } from '../../features/connections/components/ConnectionChip';
 import { EmptyState, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
-import { useMessages } from '../../shared/i18n';
+import { interpolate, useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { usePlatforms } from '../../shared/plugins';
-import { resolvePlatformLabel } from '../../features/mappings';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
 
 export function EditConnectionPage(): ReactElement {
@@ -23,27 +23,35 @@ export function EditConnectionPage(): ReactElement {
   const platforms = usePlatforms();
   const connection = connectionQuery.data;
   const platformLabel = connection ? resolvePlatformLabel(platforms, connection) : '';
-  const environment = connection ? readConnectionEnvironment(connection.config) : null;
+  // The chip carries no environment (#4564), so the connection's own page says
+  // sandbox in the platform name, as the detail page header does.
+  const sandbox = connection ? readConnectionEnvironment(connection.config) === 'sandbox' : false;
+  const chipCopy = useMessages('connections').connectionChip;
+  const withEnvironment = (platform: string): string =>
+    sandbox ? interpolate(chipCopy.sandboxLabel, { platform }) : platform;
 
   if (connection && canWrite) {
     const mark = (
       <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} size="lg" />
     );
-    const shopUrl = shopUrlOf(connection);
     return (
       <EditConnectionForm
         connection={connection}
         backTo={{ to: `/connections/${connectionId}`, label: copy.backLabel }}
         mark={mark}
         title={copy.eyebrow}
+        eyebrow={copy.eyebrow}
         subtitle={
-          <>
-            <span>
-              {connection.name}
-              {environment ? ` \u00b7 ${copy.environment[environment]}` : ''}
-            </span>
-            {shopUrl ? <span>{hostOf(shopUrl)}</span> : null}
-          </>
+          <ConnectionChip
+            connectionId={connection.id}
+            name={connection.name}
+            expanded
+            channel={{
+              platformType: connection.platformType,
+              label: withEnvironment(platformLabel),
+              shortLabel: withEnvironment(resolvePlatformShortLabel(platforms, connection.platformType)),
+            }}
+          />
         }
       />
     );

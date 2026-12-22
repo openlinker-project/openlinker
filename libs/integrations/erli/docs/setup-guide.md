@@ -75,6 +75,19 @@ OpenLinker needs, sent as a `Bearer` token on every request.
 **Klucze API** click **Wygeneruj nowy klucz** to mint the Shop API key. (Key value
 redacted.)*
 
+**Key scopes.** Keys created on or after 2026-10-12 carry scopes. Grant the ones
+the features you use need (a write scope such as `product` includes `product:read`):
+
+| Scope | Needed for |
+|---|---|
+| `product` | Offers (create, update, stock and price) |
+| `pricelist:read` | Offers and orders (delivery price lists) |
+| `order` | Orders (read, status updates, shipping, inbox) |
+| `hook` | Orders (webhook installation) |
+| `product:read` | Orders, optional (per-offer dispatch time for the ship-by date) |
+
+Keys created before 2026-10-12 keep full access.
+
 > **Heads-up.** Choosing an API integration method disables manual product adding
 > in the Erli panel — products and offers are then managed via the API (i.e. by
 > OpenLinker).
@@ -131,7 +144,9 @@ adapter, status, and enabled capabilities:
 
 On the connection (setup form or **Connection detail → Actions**), click
 **Test connection**. OpenLinker calls Erli's `GET /me` with your API key. A green
-result confirms the key is valid and Erli is reachable.
+result confirms the key is valid and Erli is reachable. `GET /me` also returns
+the key's scopes, so the test names every scope your enabled features need and
+the key lacks, all at once.
 
 ---
 

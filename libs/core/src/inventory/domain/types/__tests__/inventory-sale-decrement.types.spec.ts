@@ -4,6 +4,7 @@
 import type { InventoryOwnerPosition } from '../inventory.types';
 import {
   buildSaleDecrementIdempotencyKey,
+  classifySaleLine,
   buildUnresolvedSaleDecrementKey,
   deriveSaleDecrementAttention,
   resolveSaleDecrementOwner,
@@ -212,5 +213,36 @@ describe('deriveSaleDecrementAttention', () => {
 
   it('should report nothing for an order with no decrement rows', () => {
     expect(deriveSaleDecrementAttention([])).toEqual({ kind: 'none' });
+  });
+});
+
+describe('classifySaleLine', () => {
+  const commercial = new Map([
+    ['line-bundle', { productId: 'ol_product_bundle' }],
+    ['line-multi', { productId: 'ol_product_mug' }],
+  ]);
+
+  it('should name the bundle for a component of a bundle of another product', () => {
+    expect(
+      classifySaleLine({ productId: 'ol_product_mug', parentLineId: 'line-bundle' }, commercial)
+    ).toEqual({ bundleProductId: 'ol_product_bundle' });
+  });
+
+  it('should leave a multipack of the same product a plain line', () => {
+    expect(
+      classifySaleLine({ productId: 'ol_product_mug', parentLineId: 'line-multi' }, commercial)
+    ).toEqual({});
+  });
+
+  it('should mark a gift line and a gift slot as gifts', () => {
+    expect(classifySaleLine({ productId: 'ol_product_mug', gift: { kind: 'x' } }, commercial)).toEqual({
+      movementReason: 'gift',
+    });
+    expect(
+      classifySaleLine(
+        { productId: 'ol_product_mug', parentLineId: 'line-bundle', giftSlot: true },
+        commercial
+      )
+    ).toEqual({ bundleProductId: 'ol_product_bundle', movementReason: 'gift' });
   });
 });

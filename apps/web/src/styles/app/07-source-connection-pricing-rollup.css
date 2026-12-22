@@ -273,37 +273,14 @@
 /* Buyer data draws its own panel elsewhere; here the section card already is that panel. */
 .edit-connection .buyer-data-summary__card { padding: 0; border: 0; background: none; }
 .edit-connection .settings-page__toc { top: calc(var(--shell-topbar-height) + 20px); font-size: 0.9375rem; }
-.edit-connection .settings-page__toc-page { display: none; }
 .edit-connection .settings-page__toc-title { font-size: 0.8125rem; font-weight: 400; padding: 0 12px 6px; }
-.edit-connection .settings-page__toc-list { gap: 2px; border-left: 0; }
-.edit-connection .settings-page__toc-mark { display: none; }
+.edit-connection .settings-page__toc-list { gap: 2px; }
+/* The rail marker spans every section on screen, as on every other settings page. */
 .edit-connection .settings-page__toc-link {
-  position: relative;
-  /* The global button height would clip the label; padding plus the pill's 1px border is the mockup's 7px 12px. */
+  /* The global button height would clip the label. */
   height: auto;
-  padding: 6px 11px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control-lg);
+  padding: 6px 12px;
   line-height: 1.5;
-}
-.edit-connection .settings-page__toc-link[data-visible='true'] { color: var(--text-secondary); font-weight: 400; }
-.edit-connection .settings-page__toc-link[aria-current='true'],
-.edit-connection .settings-page__toc-link[aria-current='true']:hover:not(:focus-visible) {
-  color: var(--text-primary);
-  font-weight: 600;
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-xs);
-}
-.edit-connection .settings-page__toc-link[aria-current='true']::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
 }
 .edit-connection .form-rows > .form-field { padding: 14px 0; column-gap: var(--space-6); }
 .edit-connection .form-rows > .form-field > .form-field__label { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
@@ -335,11 +312,15 @@
   margin-top: var(--space-4);
   padding: 12px var(--space-5);
   border: 1px solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  border-radius: var(--radius-panel);
   background: color-mix(in oklab, var(--bg-surface) 94%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: var(--shadow-md);
+}
+/* Stuck to the bottom of the window it rests on the edge; once the page end lifts it off, it is a whole card. */
+.edit-connection__savebar[data-stuck] {
+  border-bottom: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .edit-connection__dirty {
   display: inline-flex;
@@ -359,7 +340,8 @@
   background: var(--accent-primary);
 }
 @media (max-width: 1023px) {
-  .edit-connection__savebar {
+  .edit-connection__savebar,
+  .edit-connection__savebar[data-stuck] {
     margin-inline: calc(var(--space-4) * -1);
     padding: 12px var(--space-4);
     border-inline: 0;
@@ -369,7 +351,6 @@
 }
 @media (max-width: 767px) {
   .edit-connection .settings-page__layout { grid-template-columns: minmax(0, 1fr); }
-  .edit-connection .settings-page__toc-link[aria-current='true']::before { display: none; }
   .edit-connection .settings-page__fields > .settings-page__section { padding: var(--space-4); }
 }
 
@@ -748,6 +729,26 @@
 .connection-table__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .connection-table__quiet { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .connection-error__disclose svg, .connection-error__raw { transition: none; } }
+
+/* Job error cell (#4530): an icon whose popover explains the error, beside the one-line cause. */
+.connection-job-error { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.connection-job-error__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.connection-job-error__title--muted { color: var(--text-muted); }
+/* PopoverCard pads its body less than its summary (rows with their own icons); these rows line up with the summary. */
+.connection-job-error__meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: var(--space-4) var(--space-2) 0; font-size: 0.8125rem; }
+.connection-job-error__meta dt { color: var(--text-muted); }
+.connection-job-error__meta dd { margin: 0; color: var(--text-secondary); }
+.connection-job-error__meta code { font: 0.75rem var(--font-mono); }
+.connection-job-error__raw { margin: var(--space-4) var(--space-2) 0; }
+.connection-job-error__raw span { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
+.connection-job-error__raw code { display: block; padding: 10px 12px; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); font: 0.75rem/1.5 var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* 7-day job history under the recent-jobs table (#4530). */
+.connection-health .connection-history { margin-top: var(--space-5); }
+.connection-history__body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+.connection-history__filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.connection-history__filters select { width: auto; min-width: 240px; }
+.connection-history__more { justify-self: start; }
 @media (max-width: 1100px) { .connection-cols--even { grid-template-columns: minmax(0, 1fr); } }
 .connection-card--danger { border-color: var(--border-subtle); }
 .connection-card .action-list { gap: 0; }

@@ -64,6 +64,8 @@ export const InventoryAdjustmentReasonValues = [
   'manual_correction',
   'order_sale',
   'order_sale_reversal',
+  /** OpenLinker setting a bundle product's stock to what its components allow. */
+  'bundle_stock',
 ] as const;
 
 /**

@@ -2,19 +2,19 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const ordersListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'orders' },
+  crumb: { group: 'sales', page: 'orders' },
 };
 const failedOrdersCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'failedOrders' },
+  crumb: { group: 'sales', page: 'failedOrders' },
 };
 const dispatchRiskCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'dispatchRisk' },
+  crumb: { group: 'sales', page: 'dispatchRisk' },
 };
 const paymentKindsCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'paymentKinds' },
+  crumb: { group: 'sales', page: 'paymentKinds' },
 };
 const orderDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'operations', page: 'order' },
+  crumb: { group: 'sales', page: 'order' },
 };
 
 export const ordersRoute: RouteObject = {

@@ -20,6 +20,7 @@ import { definePlugin } from '../define-plugin';
 import { allegroMessages, getAllegroMessages } from './messages';
 import { allegroCallbackRoute } from './allegro-callback.route';
 import { allegroSetupRoute } from './allegro-setup.route';
+import { AllegroConnectionActions } from './components/allegro-connection-actions';
 import { AllegroExtraSection } from './components/allegro-extra-section';
 import { extractAllegroContentPublishErrors } from './extract-content-publish-errors';
 
@@ -45,6 +46,23 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
   },
   platform: {
     displayName: 'Allegro',
+    // The number a buyer sees on "Dziękujemy" is the payment id; the adapter
+    // resolves it to the order, so the hint can offer it (#4458).
+    orderReference: {
+      get label(): string {
+        return getAllegroMessages().plugin.orderReference.label;
+      },
+      get example(): string {
+        return getAllegroMessages().plugin.orderReference.example;
+      },
+      get hint(): string {
+        return getAllegroMessages().plugin.orderReference.hint;
+      },
+    },
+    // What this channel does with the tracking number (#4465); a getter so it follows the language.
+    get shippingNoticeEffect(): string {
+      return getAllegroMessages().plugin.shippingNoticeEffect;
+    },
     setupCard: {
       title: 'Allegro',
       // Getters, not values: the card is read at render, so the copy follows
@@ -56,7 +74,16 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
       badge: 'OAuth 2.0',
     },
     requiresExternalAuthRedirect: true,
+    // One click from the connection page; the server reuses the stored app credentials (#4568, #4569).
+    oauthReauth: {
+      callbackPath: '/integrations/allegro/connect/callback',
+      start(api, input) {
+        if (!api.allegro) throw new Error('Allegro API namespace is not registered');
+        return api.allegro.startOAuth(input);
+      },
+    },
     ExtraConfigSection: AllegroExtraSection,
+    ConnectionActions: AllegroConnectionActions,
     supportsListingEdit: true,
     // Allegro Delivery resolves the buyer's locker asynchronously — the order
     // arrives before the pickup-point payload (#839 AC-3, #893).

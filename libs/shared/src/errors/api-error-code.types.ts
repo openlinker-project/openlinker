@@ -168,10 +168,22 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEST_ADDRESS_INVALID',
   /** This connection may not send that buyer email template. params: `templateKey`. */
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
+  /** #4472: the connection has no default mailbox to send the test from. */
+  'BUYER_EMAIL_NO_MAILBOX',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
+  /** #4472: no mailbox with this id. */
+  'MAILBOX_NOT_FOUND',
+  /** #4472: the mailbox still sends something, so it cannot be deleted. params: `mailboxId`; the body's `usage` lists what. */
+  'MAILBOX_IN_USE',
+  /** #4472: the calling user has no email address to send a mailbox test to. */
+  'MAILBOX_TEST_NO_RECIPIENT',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
+  /** The pipeline summary's `to` is not after its `from`. */
+  'ORDER_PIPELINE_RANGE_INVALID',
+  /** The pipeline summary's window is wider than it allows. params: `maxDays`. */
+  'ORDER_PIPELINE_RANGE_TOO_WIDE',
   /** The order has no sync status for this destination. params: `orderId`, `connectionId`. */
   'ORDER_DESTINATION_NOT_FOUND',
   /** Only a failed destination sync can be retried. params: `orderId`, `connectionId`, `status`. */
@@ -182,8 +194,29 @@ export const ApiErrorCodeValues = [
   'SALE_HOLD_RELEASE_REFUSED',
   /** The order has no source external id for the connection (500). params: `orderId`, `connectionId`. */
   'ORDER_SOURCE_ID_MISSING',
+  'SOURCE_ORDER_NOT_FOUND',
+  'SOURCE_ORDER_LOOKUP_FAILED',
+  'SOURCE_ORDER_SYNC_IN_PROGRESS',
   /** The routing retry could not be queued; try again. params: `orderId`. */
   'ROUTING_RETRY_NOT_QUEUED',
+  /** The order is not waiting for a product match. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_NOT_AWAITING',
+  /** The line is not an unmatched line of the order. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_LINE_NOT_FOUND',
+  /** The line names no offer, so there is nothing to match. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_LINE_HAS_NO_OFFER',
+  /** The offer is already matched to another product. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_OFFER_ALREADY_MATCHED',
+  /** The chosen product does not exist any more. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_VARIANT_NOT_FOUND',
+  /** The channel reported no tax rate for the line; one must be picked. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_TAX_RATE_REQUIRED',
+  /** The tax rate is not a rate code. params: `orderId`, `lineId`. (#4461) */
+  'ORDER_UNMATCHED_TAX_RATE_INVALID',
+  /** No line of the order was processed without a product. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_NO_ACCEPTANCE',
+  /** A sales document exists for the order, so the decision cannot be undone. params: `orderId`. (#4461) */
+  'ORDER_UNMATCHED_DOCUMENT_EXISTS',
   /** No such hold on the order. params: `orderId`, `holdId`. */
   'ORDER_HOLD_NOT_FOUND',
   /** Releasing a hold a service placed needs a note. params: `holdId`, `placedByService`. */
@@ -298,6 +331,8 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_NOT_CANCELLABLE',
   /** Another dispatch for the order is in progress; nothing was bought, retry. params: `orderId`. */
   'SHIPMENT_DISPATCH_CONTENDED',
+  'ADDITIONAL_LABEL_REFUSED',
+  'REPLACEMENT_CANCEL_FAILED',
   /** The handover protocol batch is refused (empty, no labels, or mixed carriers). */
   'HANDOVER_PROTOCOL_BATCH_INVALID',
   /** The carrier connection cannot cancel shipments. params: `shipmentId`, `connectionId`. */
@@ -316,6 +351,25 @@ export const ApiErrorCodeValues = [
   'SHIPMENT_LABEL_NOT_READY',
   /** The carrier connection cannot generate handover protocols. params: `connectionId`. */
   'HANDOVER_PROTOCOL_UNSUPPORTED',
+  /** The courier handover does not exist or its carrier issued no protocol (#831). params: `handoverId`. */
+  'COURIER_HANDOVER_PROTOCOL_NOT_FOUND',
+  /** No such courier pickup (#831). params: `pickupId`. */
+  'COURIER_PICKUP_NOT_FOUND',
+  /** The parcels cannot be one courier visit (#831). params: `reason`. */
+  'PICKUP_BATCH_INVALID',
+  /** The carrier cannot call a booked pickup off (#831). params: `connectionId`. */
+  'PICKUP_CANCELLATION_UNSUPPORTED',
+  /** The carrier connection cannot book a courier (#831). params: `connectionId`. */
+  'PICKUP_SCHEDULING_UNSUPPORTED',
+  /** A parcel already has a live courier pickup (#831). params: `shipmentIds`. */
+  'SHIPMENT_ALREADY_IN_PICKUP',
+  /**
+   * A booking with no carrier answer cannot be sent again: the carrier may have it
+   * and does not dedupe a resend (#831). params: `pickupId`, `connectionId`.
+   */
+  'PICKUP_RETRY_UNSAFE',
+  /** The handover list's `until` is not after `since`, or too far from it (#831). params: `maxDays`. */
+  'COURIER_HANDOVER_RANGE_INVALID',
   /** The carrier rejected OpenLinker's stored credentials. params: `provider`, `connectionId` where known. */
   'SHIPPING_PROVIDER_AUTH_FAILED',
   /**
@@ -900,6 +954,8 @@ export const ApiErrorCodeValues = [
   'OAUTH_ACCOUNT_MISMATCH',
   /** The authorization state is invalid or expired. */
   'OAUTH_STATE_INVALID',
+  /** A re-authentication sent no app credentials and the connection has none stored (#4568). */
+  'REAUTH_APP_CREDENTIALS_MISSING',
   /** No gift run with this id exists on the order. params: `runId`, `orderId`. */
   'GIFT_RUN_NOT_FOUND',
   /** The order carries no such gift line. params: `returnId`, `giftLineId`. */
@@ -942,6 +998,8 @@ export const ApiErrorCodeValues = [
   'mailer-unavailable',
   /** Document email refusal. */
   'send-failed',
+  /** #4472: the order's connection has no default mailbox to send a document email from. */
+  'no-mailbox',
   /** Stock correction refusal. */
   'no-inventory-master',
   /** Stock correction refusal. */

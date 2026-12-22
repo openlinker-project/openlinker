@@ -110,6 +110,12 @@ export interface ConnectionRateLimit {
 
 export interface Connection {
   id: string;
+  /**
+   * Update responses only (#4460): queued scheduled jobs discarded because the
+   * update switched their role off. `null` when the save succeeded but the
+   * discard failed; absent on every other read.
+   */
+  removedQueuedJobs?: number | null;
   name: string;
   platformType: PlatformType;
   status: ConnectionStatus;
@@ -239,6 +245,40 @@ export interface RecentJobSummary {
   createdAt: string;
   updatedAt: string;
   lastError: string | null;
+  /**
+   * When a newer run of the same job type succeeded, making this job's failure
+   * no longer current (#4530); null when it did not fail or nothing succeeded
+   * after it. Optional: an API predating #4530 omits it, read as "still open".
+   */
+  supersededAt?: string | null;
+}
+
+/** Which jobs the Health tab's history shows (#4530). */
+export type ConnectionJobHistoryResult = 'all' | 'clean' | 'error';
+
+export interface ConnectionJobHistoryParams {
+  result: ConnectionJobHistoryResult;
+  jobType?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of a connection's last-7-days job history (#4530). The counts and
+ * the type list are read once, for the first page; later pages carry null, so
+ * read them from `pages[0]`.
+ */
+export interface ConnectionJobHistory {
+  items: RecentJobSummary[];
+  /** Jobs matching the filter. */
+  total: number | null;
+  /** Every job in the window, whatever the filters. */
+  windowTotal: number | null;
+  /** Jobs in the window that recorded an error, whatever the filters. */
+  errorTotal: number | null;
+  /** Every job type the connection ran in the window. */
+  jobTypes: string[] | null;
+  since: string;
 }
 
 /**
@@ -252,7 +292,9 @@ export const ConnectionTestOutcomeValues = [
   'timeout',
   'not-found',
   'misconfigured',
+  'missing-permissions',
   'unexpected-status',
+  'module-unreachable',
   'unsupported',
   'failed',
 ] as const;
@@ -267,6 +309,48 @@ export interface ConnectionTestResult {
   latencyMs: number;
   /** What the test found (#3866). Optional for an API that predates it. */
   outcome?: ConnectionTestOutcome;
+  /** What the platform granted (#4459). Absent when the tester does not check permissions. */
+  permissions?: ConnectionPermissionReport;
+}
+
+/** Mirror of core's `PermissionAccessValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const PermissionAccessValues = ['read', 'write'] as const;
+export type PermissionAccess = (typeof PermissionAccessValues)[number];
+
+/** Mirror of core's `UncheckedPermissionKindValues` (#4459), held identical by `scripts/check-stored-reason-code-mirror.mjs`. */
+export const UncheckedPermissionKindValues = [
+  'write-access',
+  'account-balance',
+  'contract-services',
+  'operator-rights',
+  'payer-id',
+  'terms-acceptance',
+  'document-lane',
+  'module-secret',
+  'buyer-data-role',
+  'key-permissions',
+] as const;
+export type UncheckedPermissionKind = (typeof UncheckedPermissionKindValues)[number];
+
+export interface PermissionFinding {
+  /** The platform's identifier for the permission. */
+  code: string;
+  /** The platform's own name for it, as its panel shows it. */
+  label: string;
+  access: PermissionAccess;
+  /** The OpenLinker capability that needs it. */
+  capability?: string;
+}
+
+export interface UncheckedPermission {
+  kind: UncheckedPermissionKind;
+  label?: string;
+}
+
+export interface ConnectionPermissionReport {
+  missing: PermissionFinding[];
+  optional: PermissionFinding[];
+  unchecked: UncheckedPermission[];
 }
 
 /**
@@ -593,7 +677,12 @@ export interface ConnectionDiagnostics {
   connectionStatus: string;
   lastSucceededAt: string | null;
   lastFailedAt: string | null;
-  /** Newest-first across all three sources, not grouped by source. */
+  /**
+   * Newest failure a later run of the same job type fixed (#4530). Optional:
+   * an API predating it omits the field.
+   */
+  lastSupersededFailureAt?: string | null;
+  /** Open failures only, newest-first across all three sources. */
   recentErrors: string[];
   recentJobs: RecentJobSummary[];
   /**

@@ -58,6 +58,15 @@
  *   - `orders`       - orders list/detail UI coverage (#2148). Read-only:
  *                      every spec narrows with URL params that cannot match and
  *                      asserts on copy and URL state. `retries: 1`.
+ *   - `ui-cleanup`   - Start, orders and products cleanup (15.12 brainstorm):
+ *                      broken-only connections, first steps, Help card,
+ *                      payment-coloured totals, coloured stock, movable SKU.
+ *                      READ-ONLY (edge states are patched responses).
+ *   - `catalog-cleanup` - catalog and orders cleanup (#4566): list toolbar,
+ *                      Views menu, field layout, products/bundles lists, peek,
+ *                      product page, orders status popover, Help, connection
+ *                      chip. Mutating (Postgres seed, one bundle definition,
+ *                      both removed after); `retries: 0`.
  *   - `perf`         - resolve-step latency + progress measurement for the bulk
  *                      publish wizard (#2205). Every OL route the wizard touches
  *                      is stubbed in-test, so it needs no seeded catalogue and
@@ -72,6 +81,10 @@
  *                      (#3912, ADR-082): settings tab, wizards, live eparagony
  *                      sandbox receipts, preview, visual parity. Own auth bootstrap.
  *                      `retries: 0` (registers real sandbox receipts).
+ *   - `mailboxes`    - mailboxes (#4472): the Mailboxes page, the connection's
+ *                      default mailbox and the rule's per-connection sender, with
+ *                      a screenshot per step. Mutating, restored in `afterAll`.
+ *                      Needs Mailpit as `mailpit:1025`. `retries: 0`.
  *   - `buyer-data`   - buyer data retention rules (#4289): the general settings
  *                      page, the new-connection wizard and the connection edit.
  *                      Mutating: switches the GLOBAL buyer data setting on and
@@ -267,6 +280,27 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // UI cleanup from the 15.12 brainstorm: Start shows only what is broken,
+      // four first steps on a fresh install and a Help card; orders lead with
+      // products and colour the total by payment; products show stock as a
+      // coloured number and a movable SKU. READ-ONLY: every edge state is a
+      // patched API response, so a retry is harmless.
+      name: 'ui-cleanup',
+      testMatch: /tests\/ui-cleanup\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Sidebar and Start page (#4555). Touches only this browser's own
+      // localStorage, so a retry is harmless.
+      name: 'navigation',
+      testMatch: /navigation\/.*\.spec\.ts/,
+      retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Furgonetka broker against its live sandbox (#4502). `retries: 0`: every
       // case buys or cancels a real sandbox label.
       name: 'furgonetka',
@@ -343,6 +377,21 @@ export default defineConfig({
       name: 'orders',
       testMatch: /orders\/.*\.spec\.ts/,
       retries: 1,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // Catalog and orders cleanup (#4566, epic #4556): list toolbar, Views
+      // menu, personal field layout, products Filters panel and publish rule,
+      // bundles list, product peek and page, orders status popover and views,
+      // the Help page and the sandbox-free connection chip. MUTATING: seeds a
+      // sandbox marketplace connection, an offer mapping and two orders in
+      // Postgres (`support/catalog-cleanup-seed.ts`) and makes one product a
+      // bundle through the API, all removed again in `afterAll`/`finally`.
+      // `retries: 0`: a retry would re-seed mid-assertion.
+      name: 'catalog-cleanup',
+      testMatch: /catalog-cleanup\/.*\.spec\.ts/,
+      retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
@@ -464,6 +513,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      // Demo-prep rough edges (#4462): before/after screenshots of four screens on
+      // a real stack (failed label, Products sync, unconfirmed receipt, storefront
+      // URL). Self-configuring via E2E_RE_* env; E2E_RE_BASELINE=1 captures without
+      // asserting (the `main` run). `retries: 0` - it asks ShipX for a label and
+      // edits a connection (restored in `finally`).
+      name: 'integration-rough-edges',
+      testMatch: /integration-rough-edges\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Analytics mockup-parity: screenshots + content assertions comparing the
       // real, running /analytics page against the repo-committed mockup
       // (docs/plans/mockups/analytics-display-currency-picker.html), state by
@@ -538,6 +599,26 @@ export default defineConfig({
       retries: 0,
       dependencies: ['delivery-on-documents-auth'],
       use: { ...devices['Desktop Chrome'], storageState: DELIVERY_STORAGE_STATE },
+    },
+    {
+      // Mailboxes (#4472): the Mailboxes page (add with a provider preset or
+      // another server, test send, account-email pick, refused delete), the
+      // connection's default mailbox card, and the per-connection sender in a
+      // rule's send-email step. Saves a screenshot of every step into
+      // `E2E_SHOTS_DIR` when set. MUTATING: adds mailboxes and changes the
+      // Allegro default and one rule, all put back in `afterAll`. Needs an SMTP
+      // catcher the api reaches as `mailpit:1025` (Mailpit). `retries: 0`.
+      name: 'mailboxes',
+      testMatch: /mailboxes\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      // 1440x900 matches the mockup's screenshots, so the two compare 1:1.
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+        locale: 'pl-PL',
+        viewport: { width: 1440, height: 900 },
+      },
     },
     {
       // Buyer data retention rules (#4289). MUTATING: the first test turns the

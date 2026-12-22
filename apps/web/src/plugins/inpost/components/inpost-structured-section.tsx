@@ -18,6 +18,9 @@
  * `syncInpostSenderAddressToJson` whole-object seam after each `setValue`,
  * mirroring the Allegro seller-defaults pattern.
  *
+ * When a shop gets the tracking number is that SHOP's setting (#4465); the
+ * carrier's read-only "shipping notice" section points to it.
+ *
  * Credentials (the ShipX `apiToken`) are NOT here — they live in the dedicated
  * `InpostCredentialsPanel`. Connection-test is the generic `ConnectionActions`
  * Test button on the detail page (backed by the InPost connection tester).
@@ -26,12 +29,10 @@
  */
 import type { ReactElement } from 'react';
 import { FormField, Input, Select } from '@openlinker/ui';
-import { IconWithOnHoverPopoverTooltip, InfoIcon, PopoverCard } from '../../../shared/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useInpostMessages } from '../messages';
 
 export function InpostStructuredSection({
-  connection,
   form,
   configIsParseable,
   syncStructuredToJson,
@@ -45,9 +46,6 @@ export function InpostStructuredSection({
   function onSenderAddressChange(): void {
     syncInpostSenderAddressToJson?.();
   }
-
-  const notifyCopy = copy.notifyMarketplace;
-  const notifyOnPurchase = form.watch('inpostNotifyOnLabelPurchase') === 'true';
 
   return (
     <>
@@ -254,53 +252,6 @@ export function InpostStructuredSection({
           invalid={Boolean(form.formState.errors.inpostSenderAddress?.address?.countryCode)}
         />
       </FormField>
-
-      <fieldset className="setting-card" disabled={!configIsParseable} data-tour="notify-setting">
-        <legend className="setting-card__legend">{notifyCopy.title}</legend>
-        <div className="setup-lane__toggle setup-lane__toggle--inline">
-          <label className="setup-lane__toggle-label" htmlFor="inpost-notify-on-label-purchase">
-            <input
-              id="inpost-notify-on-label-purchase"
-              type="checkbox"
-              aria-describedby="inpost-notify-on-label-purchase-scope"
-              checked={notifyOnPurchase}
-              onChange={(event) =>
-                syncStructuredToJson(
-                  'inpostNotifyOnLabelPurchase',
-                  event.target.checked ? 'true' : 'false',
-                )
-              }
-            />
-            <span>{notifyCopy.label}</span>
-          </label>
-          <IconWithOnHoverPopoverTooltip
-            icon={<InfoIcon />}
-            tone="neutral"
-            label={notifyCopy.hintLabel}
-            width={320}
-            placement="up"
-          >
-            <PopoverCard
-              tone="neutral"
-              icon={<InfoIcon />}
-              title={notifyCopy.infoTitle}
-              summary={notifyCopy.infoSummary}
-              items={[
-                <>
-                  <strong>{notifyCopy.infoOffTerm}</strong> {notifyCopy.infoOffText}
-                </>,
-                <>
-                  <strong>{notifyCopy.infoOnTerm}</strong> {notifyCopy.infoOnText}
-                </>,
-              ]}
-              footer={notifyCopy.infoWhyText}
-            />
-          </IconWithOnHoverPopoverTooltip>
-        </div>
-        <p className="form-field__description" id="inpost-notify-on-label-purchase-scope">
-          {notifyCopy.scope.replace('{account}', connection.name)}
-        </p>
-      </fieldset>
     </>
   );
 }

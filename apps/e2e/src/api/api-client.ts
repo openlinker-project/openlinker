@@ -19,6 +19,9 @@ import type {
   AutomationRuleView,
   AutomationRuleWriteInput,
   BuyerEmailDeliveryView,
+  MailboxListView,
+  MailboxView,
+  MailboxWriteInput,
   DocumentEmailDeliveryView,
   AnalyticsCoverageView,
   AnalyticsRangeQuery,
@@ -116,6 +119,12 @@ import type {
   SalesDocumentBatchRun,
   SalesDocumentBatchRunDetail,
   OrderSyncStartInput,
+  CourierHandover,
+  CourierHandoverResult,
+  CourierPickup,
+  PickupCapabilities,
+  PickupWindow,
+  PickupWindowsAnswer,
 } from './api.types';
 
 const API_VERSION_PREFIX = '/v1';
@@ -494,11 +503,38 @@ export class ApiClient {
     /** `GET /automations/:id` — one rule, its full definition included. */
     getById: (ruleId: string): Promise<AutomationRuleView> =>
       this.request<AutomationRuleView>(`/automations/${ruleId}`),
+    /** `POST /automations` - a new rule (#4472 e2e). */
+    create: (body: AutomationRuleWriteInput & { moneyAcknowledged?: boolean }): Promise<AutomationRuleView> =>
+      this.request<AutomationRuleView>('/automations', { method: 'POST', body: JSON.stringify(body) }),
+    /** `DELETE /automations/:id`. */
+    remove: (ruleId: string): Promise<void> =>
+      this.request<void>(`/automations/${ruleId}`, { method: 'DELETE' }),
+    /** `GET /automations/:id/runs` - the rule's recent firings, each with its step results. */
+    runs: (ruleId: string): Promise<{ runs: Array<{ id: string; outcome: string; subjectId: string; steps: Array<Record<string, unknown>> }> }> =>
+      this.request(`/automations/${ruleId}/runs`),
     /** `PUT /automations/:id` — a full replace; used to arm or disarm a rule. */
     replace: (ruleId: string, body: AutomationRuleWriteInput): Promise<AutomationRuleView> =>
       this.request<AutomationRuleView>(`/automations/${ruleId}`, {
         method: 'PUT',
         body: JSON.stringify(body),
+      }),
+  };
+
+  // ── Mailboxes (#4472) ─────────────────────────────────────────────────
+  mailboxes = {
+    /** `GET /mailer/mailboxes` — every mailbox, what uses it, and the account-email pick. */
+    list: (): Promise<MailboxListView> => this.request<MailboxListView>('/mailer/mailboxes'),
+    /** `POST /mailer/mailboxes` — add one; the password is stored encrypted. */
+    create: (input: MailboxWriteInput): Promise<MailboxView> =>
+      this.request<MailboxView>('/mailer/mailboxes', { method: 'POST', body: JSON.stringify(input) }),
+    /** `DELETE /mailer/mailboxes/:id` — refused with 409 while anything sends from it. */
+    remove: (mailboxId: string): Promise<void> =>
+      this.request<void>(`/mailer/mailboxes/${mailboxId}`, { method: 'DELETE' }),
+    /** `PUT /mailer/account-mailbox` — the mailbox for OpenLinker account emails. */
+    setAccount: (mailboxId: string | null): Promise<{ accountMailboxId: string | null }> =>
+      this.request<{ accountMailboxId: string | null }>('/mailer/account-mailbox', {
+        method: 'PUT',
+        body: JSON.stringify({ mailboxId }),
       }),
   };
 
@@ -585,6 +621,19 @@ export class ApiClient {
       this.request<Product>(`/products/${productId}`),
     listVariants: (productId: string): Promise<Paginated<ProductVariant>> =>
       this.request<Paginated<ProductVariant>>(`/products/${productId}/variants`),
+  };
+
+  // ── Bundle definitions (#4559) ───────────────────────────────────────────
+  bundleDefinitions = {
+    /** Make `variantId` a bundle of `components` (`POST /bundle-definitions`). */
+    create: (variantId: string, components: { variantId: string; quantity: number }[]): Promise<unknown> =>
+      this.request<unknown>('/bundle-definitions', {
+        method: 'POST',
+        body: JSON.stringify({ variantId, components }),
+      }),
+    /** Retire the bundle definition of `variantId`; the variant is a plain product again. */
+    remove: (variantId: string): Promise<void> =>
+      this.request<void>(`/bundle-definitions/${variantId}`, { method: 'DELETE' }),
   };
 
   // ── Content (per-product, per-channel descriptions) ─────────────────────
@@ -835,6 +884,18 @@ export class ApiClient {
       ),
     getById: (internalOrderId: string): Promise<OrderRecord> =>
       this.request<OrderRecord>(`/orders/${internalOrderId}`),
+    /** `POST /orders/:id/holds` - put the order on hold as the signed-in user (#4472 e2e). */
+    placeHold: (internalOrderId: string, reason: string, note?: string): Promise<{ hold: { id: string } }> =>
+      this.request<{ hold: { id: string } }>(`/orders/${internalOrderId}/holds`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, ...(note ? { note } : {}) }),
+      }),
+    /** `POST /orders/:id/holds/:holdId/release` - lift it again. */
+    releaseHold: (internalOrderId: string, holdId: string, note?: string): Promise<unknown> =>
+      this.request<unknown>(`/orders/${internalOrderId}/holds/${holdId}/release`, {
+        method: 'POST',
+        body: JSON.stringify(note ? { note } : {}),
+      }),
     /** Record a refund against an order (#2036); used to drive the DEF-26 gate. */
     recordRefund: (
       internalOrderId: string,
@@ -1105,6 +1166,42 @@ export class ApiClient {
      */
     generateProtocol: (shipmentIds: string[]): Promise<RawResponse> =>
       this.requestRawPost('/shipments/bulk/protocol', { shipmentIds }),
+  };
+
+  // ── Courier pickup + handover (#831) ───────────────────────────────────
+  courierPickups = {
+    capabilities: (connectionId: string, carrier?: string): Promise<PickupCapabilities> =>
+      this.request<PickupCapabilities>(`/courier-pickups/capabilities${buildQuery({ connectionId, carrier })}`),
+    windows: (input: { connectionId: string; shipmentIds: string[]; readyDate?: string }): Promise<PickupWindowsAnswer> =>
+      this.request<PickupWindowsAnswer>('/courier-pickups/windows', { method: 'POST', body: JSON.stringify(input) }),
+    /** Books a REAL courier visit at the carrier (mutating). */
+    book: (input: {
+      connectionId: string;
+      shipmentIds: string[];
+      readyDate?: string;
+      window?: PickupWindow;
+    }): Promise<CourierPickup> =>
+      this.request<CourierPickup>('/courier-pickups', { method: 'POST', body: JSON.stringify(input) }),
+    list: (connectionId: string, since?: string): Promise<CourierPickup[]> =>
+      this.request<CourierPickup[]>(`/courier-pickups${buildQuery({ connectionId, since })}`),
+    refresh: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/refresh`, { method: 'POST' }),
+    cancel: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/cancel`, { method: 'POST' }),
+    missed: (id: string): Promise<CourierPickup> =>
+      this.request<CourierPickup>(`/courier-pickups/${id}/missed`, { method: 'POST' }),
+  };
+
+  courierHandovers = {
+    /** Claims the parcels, stores the carrier protocol, relays "sent" (mutating). */
+    create: (connectionId: string, shipmentIds: string[]): Promise<CourierHandoverResult> =>
+      this.request<CourierHandoverResult>('/courier-handovers', {
+        method: 'POST',
+        body: JSON.stringify({ connectionId, shipmentIds }),
+      }),
+    list: (connectionId: string, since?: string): Promise<CourierHandover[]> =>
+      this.request<CourierHandover[]>(`/courier-handovers${buildQuery({ connectionId, since })}`),
+    protocol: (id: string): Promise<RawResponse> => this.requestRaw(`/courier-handovers/${id}/protocol`),
   };
 
   // ── Pickup points ───────────────────────────────────────────────────────

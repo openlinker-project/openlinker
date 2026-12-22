@@ -17,7 +17,8 @@ export type OrderNextStepKind =
   | 'document-blocked'
   | 'ship-by-overdue'
   | 'shipment-failed'
-  | 'ready-to-ship';
+  | 'ready-to-ship'
+  | 'products-unmatched';
 
 export type OrderNextStepTone = 'error' | 'warning' | 'info';
 
@@ -47,6 +48,8 @@ export interface OrderNextStepInput {
   shipmentsLoaded: boolean;
   /** OpenLinker has a live own-carrier route, so a label can be generated here. */
   canGenerateLabel: boolean;
+  /** #4461: a line matches no catalogue product, so nothing downstream runs yet. */
+  productsUnmatched?: boolean;
 }
 
 /**
@@ -55,6 +58,10 @@ export interface OrderNextStepInput {
  */
 export function deriveOrderIssues(input: OrderNextStepInput): OrderNextStep[] {
   const issues: OrderNextStep[] = [];
+  // Blocks the document, the shops and the stock at once, so it leads.
+  if (input.productsUnmatched === true && !input.cancelled) {
+    issues.push({ kind: 'products-unmatched', tone: 'warning', tab: 'overview' });
+  }
   if (input.failedDestinationCount > 0) {
     issues.push({
       kind: 'failed-destinations',

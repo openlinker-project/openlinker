@@ -34,7 +34,8 @@
  */
 import { useState, useCallback, useEffect, useMemo, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, BulkActionBar, Button, Chip, ConfirmDialog, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, Input, PageLayout, Select, shortenId, TimeDisplay } from '@openlinker/ui';
+import { Alert, BulkActionBar, Button, Chip, ConfirmDialog, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, FilterRange, FilterSection, Input, ListToolbar, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
+import { ListFilters, RadioFilterSection } from '../../shared/ui/list-filters-panel';
 import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { isSafeHttpUrl } from '../../shared/lib/is-safe-http-url';
@@ -294,6 +295,16 @@ export function InvoicesListPage(): ReactElement {
     });
   }
 
+  function clearFilters(): void {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const key of ['status', 'regulatoryStatus', 'connectionId', 'taxId', 'issuedFrom', 'issuedTo', 'offset']) {
+        next.delete(key);
+      }
+      return next;
+    });
+  }
+
   function setOffset(next: number): void {
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -305,7 +316,7 @@ export function InvoicesListPage(): ReactElement {
 
   /**
    * #3194 - the "awaiting submission" chip toggles the SAME `regulatoryStatus`
-   * filter the Select above drives; it is a second affordance for one value,
+   * filter the Regulatory status section drives; it is a second affordance for one value,
    * not a second filter dimension.
    */
   function toggleAwaitingSubmission(): void {
@@ -560,9 +571,7 @@ export function InvoicesListPage(): ReactElement {
     <PageLayout
       eyebrow={copy.detail.eyebrow}
       title={copy.list.title}
-      description={copy.list.description}
     >
-      <ViewsBar {...view.viewsBar} />
 
       {retryMutation.error ? (
         <Alert tone="error" className="invoice-list__retry-error">
@@ -643,117 +652,132 @@ export function InvoicesListPage(): ReactElement {
         </Alert>
       ) : null}
 
-      <div className="toolbar">
-        <Select
-          aria-label={copy.filter.status.label}
-          value={status ?? ''}
-          onChange={(e) => setFilter('status', e.target.value)}
-        >
-          <option value="">{copy.filter.status.all}</option>
-          {InvoiceStatusValues.map((s) => (
-            <option key={s} value={s}>
-              {copy.status[s]}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          data-testid="invoices-filter-regulatory"
-          aria-label={copy.filter.regulatory.label}
-          value={regulatoryStatus ?? ''}
-          onChange={(e) => setFilter('regulatoryStatus', e.target.value)}
-        >
-          <option value="">{copy.filter.regulatory.all}</option>
-          {/* #3194 reverses a prior deliberate exclusion of `not-applicable`
-              (read as noise, since it meant "no regulatory tracking") - it is
-              a real, reachable per-provider outcome: `eparagony-invoice.mapper.ts`
-              genuinely returns it. `cleared` stays excluded: repo-wide, nothing
-              writes it - the eparagony mapper emits
-              `not-applicable | rejected | accepted | pending-submission` and
-              never `cleared`, neither does KSeF nor inFakt, and the Subiekt
-              mapper's own comment reads "reserved/unused for Subiekt". Selecting
-              it would filter to a state nothing can be in, and the resulting
-              empty list would read as "you have no cleared documents" - a
-              positive claim about the operator's data derived from an
-              unreachable status. Re-add it once a provider actually emits it. */}
-          {RegulatoryStatusValues.filter((s) => s !== 'cleared').map((s) => (
-            <option key={s} value={s}>
-              {/* Reuse the badge's label map (#1585 F7) so the filter never falls
-                  back to the raw hyphenated slug next to nicely-labelled badges. */}
-              {copy.regulatory[s]}
-            </option>
-          ))}
-        </Select>
-
-        {/* #3194 - count + elapsed age of invoices currently `pending-submission`
-            ("with provider for", per the mockup - never an ETA/completion-time
-            estimate, since OpenLinker has no basis for one). Hidden at zero
-            unless the filter it drives is already active, matching the
-            `salesDocumentBlocked` chip's rule on the orders list: a filter
-            an operator applied must stay clearable even once its count drops
-            to zero.
-
-            UNLIKE the orders list's `salesDocumentBlocked` chip, this count is
-            NOT backend-aggregated - there is no separate summary read for
-            invoices, so it counts only the rows on the currently fetched
-            page and is capped at `PAGE_SIZE`. Visually the two chips are
-            identical, so the `title` tooltip states the scope explicitly
-            rather than leaving an operator to infer a whole-install figure
-            from a page-scoped one (the number can only ever UNDERSTATE the
-            real total). */}
-        {pendingSubmissionCount > 0 || regulatoryStatus === 'pending-submission' ? (
-          <Chip
-            data-testid="invoices-chip-awaiting"
-            tone="warning"
-            active={regulatoryStatus === 'pending-submission'}
-            onClick={toggleAwaitingSubmission}
-            title={copy.chip.awaitingSubmissionScope}
+      <ListToolbar
+        filters={
+          <ListFilters
+            activeCount={[status, regulatoryStatus, connectionId, taxId, issuedFrom || issuedTo].filter(Boolean).length}
+            onClearAll={clearFilters}
           >
-            {copy.chip.awaitingSubmission} {number(pendingSubmissionCount)}
-            {pendingSubmissionAgeSuffix(pendingSubmissionOldestAt)}
-          </Chip>
-        ) : null}
+            {/* #3194 - count + elapsed age of invoices currently `pending-submission`
+                ("with provider for", per the mockup - never an ETA/completion-time
+                estimate, since OpenLinker has no basis for one). Hidden at zero
+                unless the filter it drives is already active, matching the
+                `salesDocumentBlocked` chip's rule on the orders list: a filter
+                an operator applied must stay clearable even once its count drops
+                to zero.
 
-        <Select
-          aria-label={copy.filter.connection.label}
-          value={connectionId ?? ''}
-          onChange={(e) => setFilter('connectionId', e.target.value)}
-        >
-          <option value="">{copy.filter.connection.all}</option>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-
-        {/* C2: taxId filter */}
-        <Select
-          aria-label={copy.filter.taxId.label}
-          data-testid="invoices-filter-tax-id"
-          value={taxId ?? ''}
-          onChange={(e) => setFilter('taxId', e.target.value)}
-        >
-          <option value="">{copy.filter.taxId.all}</option>
-          <option value="with">{copy.filter.taxId.with}</option>
-          <option value="without">{copy.filter.taxId.without}</option>
-        </Select>
-
-        <Input
-          type="date"
-          aria-label={copy.filter.issuedFrom}
-          value={issuedFrom ?? ''}
-          onChange={(e) => setFilter('issuedFrom', e.target.value)}
-        />
-        <Input
-          type="date"
-          aria-label={copy.filter.issuedTo}
-          value={issuedTo ?? ''}
-          onChange={(e) => setFilter('issuedTo', e.target.value)}
-        />
-
-        <ColumnsPanel {...view.columnsPanel} />
-      </div>
+                UNLIKE the orders list's `salesDocumentBlocked` chip, this count is
+                NOT backend-aggregated - there is no separate summary read for
+                invoices, so it counts only the rows on the currently fetched
+                page and is capped at `PAGE_SIZE`. Visually the two chips are
+                identical, so the `title` tooltip states the scope explicitly
+                rather than leaving an operator to infer a whole-install figure
+                from a page-scoped one (the number can only ever UNDERSTATE the
+                real total). */}
+            {pendingSubmissionCount > 0 || regulatoryStatus === 'pending-submission' ? (
+              <FilterSection
+                title={copy.chip.awaitingSubmission}
+                summary={number(pendingSubmissionCount)}
+                active={regulatoryStatus === 'pending-submission'}
+                defaultOpen
+              >
+                <Chip
+                  data-testid="invoices-chip-awaiting"
+                  tone="warning"
+                  active={regulatoryStatus === 'pending-submission'}
+                  onClick={toggleAwaitingSubmission}
+                  title={copy.chip.awaitingSubmissionScope}
+                >
+                  {copy.chip.awaitingSubmission} {number(pendingSubmissionCount)}
+                  {pendingSubmissionAgeSuffix(pendingSubmissionOldestAt)}
+                </Chip>
+              </FilterSection>
+            ) : null}
+            <RadioFilterSection<InvoiceStatus>
+              title={copy.filter.status.section}
+              anyLabel={copy.filter.status.all}
+              value={status ?? null}
+              options={InvoiceStatusValues.map((s) => ({ value: s, label: copy.status[s] }))}
+              onChange={(value) => setFilter('status', value ?? '')}
+              defaultOpen
+            />
+            {/* #3194 reverses a prior deliberate exclusion of `not-applicable`
+                (read as noise, since it meant "no regulatory tracking") - it is
+                a real, reachable per-provider outcome: `eparagony-invoice.mapper.ts`
+                genuinely returns it. `cleared` stays excluded: repo-wide, nothing
+                writes it - the eparagony mapper emits
+                `not-applicable | rejected | accepted | pending-submission` and
+                never `cleared`, neither does KSeF nor inFakt, and the Subiekt
+                mapper's own comment reads "reserved/unused for Subiekt". Selecting
+                it would filter to a state nothing can be in, and the resulting
+                empty list would read as "you have no cleared documents" - a
+                positive claim about the operator's data derived from an
+                unreachable status. Re-add it once a provider actually emits it. */}
+            <RadioFilterSection<RegulatoryStatus>
+              title={copy.filter.regulatory.section}
+              anyLabel={copy.filter.regulatory.all}
+              value={regulatoryStatus ?? null}
+              options={RegulatoryStatusValues.filter((s) => s !== 'cleared').map((s) => ({
+                value: s,
+                label: copy.regulatory[s],
+              }))}
+              onChange={(value) => setFilter('regulatoryStatus', value ?? '')}
+            />
+            <RadioFilterSection
+              title={copy.filter.connection.section}
+              anyLabel={copy.filter.connection.all}
+              value={connectionId ?? null}
+              options={connections.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(value) => setFilter('connectionId', value ?? '')}
+            />
+            <RadioFilterSection<'with' | 'without'>
+              title={copy.filter.taxId.section}
+              anyLabel={copy.filter.taxId.all}
+              value={taxId ?? null}
+              options={[
+                { value: 'with', label: copy.filter.taxId.with },
+                { value: 'without', label: copy.filter.taxId.without },
+              ]}
+              onChange={(value) => setFilter('taxId', value ?? '')}
+            />
+            <FilterSection
+              title={copy.filter.issued.section}
+              summary={[issuedFrom, issuedTo].filter(Boolean).join(' - ') || copy.filter.issued.any}
+              active={Boolean(issuedFrom || issuedTo)}
+              defaultOpen={Boolean(issuedFrom || issuedTo)}
+            >
+              <FilterRange
+                rows={[
+                  {
+                    label: copy.filter.issued.from,
+                    control: (
+                      <Input
+                        type="date"
+                        aria-label={copy.filter.issuedFrom}
+                        value={issuedFrom ?? ''}
+                        onChange={(e) => setFilter('issuedFrom', e.target.value)}
+                      />
+                    ),
+                  },
+                  {
+                    label: copy.filter.issued.to,
+                    control: (
+                      <Input
+                        type="date"
+                        aria-label={copy.filter.issuedTo}
+                        value={issuedTo ?? ''}
+                        onChange={(e) => setFilter('issuedTo', e.target.value)}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </FilterSection>
+          </ListFilters>
+        }
+        columns={<ColumnsPanel {...view.columnsPanel} />}
+        views={<ViewsBar {...view.viewsBar} />}
+      />
 
       {view.editedBar ? (
         <div className="sv-applied">

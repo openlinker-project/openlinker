@@ -30,6 +30,7 @@ import { SalesDocumentsController } from './http/sales-documents.controller';
 import { OrderColumnPresetsController } from './http/order-column-presets.controller';
 import { OrderNotesController } from './http/order-notes.controller';
 import { OrderLineCostsController } from './http/order-line-costs.controller';
+import { OrderUnmatchedLinesController } from './http/order-unmatched-lines.controller';
 import { OrderBuyerEmailsController } from './http/order-buyer-emails.controller';
 import { BuyerEmailsController } from './http/buyer-emails.controller';
 import { OrderTagsController } from './http/order-tags.controller';
@@ -38,12 +39,15 @@ import { OrderExportsController } from './http/order-exports.controller';
 import { BuyerDataRetentionController } from './http/buyer-data-retention.controller';
 import { ConnectionPaymentMethodsController } from './http/connection-payment-methods.controller';
 import { PaymentMethodsController } from './http/payment-methods.controller';
+import { SourceOrdersController } from './http/source-orders.controller';
 import { ConnectionPaymentMethodsService } from './application/services/connection-payment-methods.service';
 import { CONNECTION_PAYMENT_METHODS_SERVICE_TOKEN } from './application/interfaces/connection-payment-methods.service.interface';
 import { SourceFulfillmentStatusService } from './application/services/source-fulfillment-status.service';
 import { SOURCE_FULFILLMENT_STATUS_SERVICE_TOKEN } from './application/interfaces/source-fulfillment-status.service.interface';
 import { OrderCancellationService } from './application/services/order-cancellation.service';
 import { ORDER_CANCELLATION_SERVICE_TOKEN } from './application/interfaces/order-cancellation.service.interface';
+import { SendOrderToPackingService } from './application/services/send-order-to-packing.service';
+import { SEND_ORDER_TO_PACKING_SERVICE_TOKEN } from './application/interfaces/send-order-to-packing.service.interface';
 import { OrderEditService } from './application/services/order-edit.service';
 import { ORDER_EDIT_SERVICE_TOKEN } from './application/interfaces/order-edit.service.interface';
 import { OrderBulkActionsController } from './http/order-bulk-actions.controller';
@@ -129,12 +133,14 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
     SalesDocumentsController,
     OrderNotesController,
     OrderLineCostsController,
+    OrderUnmatchedLinesController,
     OrderBuyerEmailsController,
     BuyerEmailsController,
     OrderTagsController,
     OrderTagAssignmentsController,
     ConnectionPaymentMethodsController,
     PaymentMethodsController,
+    SourceOrdersController,
   ],
   // #3365 - composed HERE rather than in `libs/core/orders`, for the reason the
   // invoice and shortfall projections above already are: it reaches an
@@ -143,6 +149,9 @@ import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
   providers: [
     OrderCancellationService,
     { provide: ORDER_CANCELLATION_SERVICE_TOKEN, useExisting: OrderCancellationService },
+    // #4463 - composed here: it names the locations a routed order's work went to.
+    SendOrderToPackingService,
+    { provide: SEND_ORDER_TO_PACKING_SERVICE_TOKEN, useExisting: SendOrderToPackingService },
     // #3542 - composed HERE for the reason the cancel above is: it needs `shipping`.
     OrderEditService,
     { provide: ORDER_EDIT_SERVICE_TOKEN, useExisting: OrderEditService },

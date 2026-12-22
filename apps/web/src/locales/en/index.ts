@@ -45,7 +45,7 @@ import invoicing from './invoicing.json';
 import listings from './listings.json';
 import login from './login.json';
 import loginPageSettings from './login-page-settings.json';
-import mailerSettings from './mailer-settings.json';
+import mailboxes from './mailboxes.json';
 import mappings from './mappings.json';
 import mcpTokens from './mcp-tokens.json';
 import omsCore from './oms-core.json';
@@ -65,6 +65,7 @@ import savedViews from './saved-views.json';
 import settings from './settings.json';
 import shipments from './shipments.json';
 import shopify from './shopify.json';
+import start from './start.json';
 import syncJobs from './sync-jobs.json';
 import ui from './ui.json';
 import users from './users.json';
@@ -106,7 +107,7 @@ export const en = {
   listings,
   login,
   'login-page-settings': loginPageSettings,
-  'mailer-settings': mailerSettings,
+  mailboxes,
   mappings,
   'mcp-tokens': mcpTokens,
   'oms-core': omsCore,
@@ -125,6 +126,7 @@ export const en = {
   settings,
   shipments,
   shopify,
+  start,
   'sync-jobs': syncJobs,
   ui,
   users,

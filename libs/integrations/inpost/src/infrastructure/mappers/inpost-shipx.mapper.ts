@@ -26,6 +26,8 @@ import type {
   PickupPointStatus,
   PickupPointType,
   FindPickupPointsQuery,
+  BookPickupInput,
+  PickupBookingSnapshot,
 } from '@openlinker/core/shipping';
 import { PICKUP_POINT_STATUS, PICKUP_POINT_TYPE } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig, InpostSenderContact } from '../../domain/types/inpost-config.types';
@@ -34,6 +36,9 @@ import type {
   ShipXCod,
   ShipXInsurance,
   ShipXCreateShipmentRequest,
+  ShipXCreateDispatchOrderRequest,
+  ShipXDispatchOrder,
+  ShipXDispatchOrderStatus,
   ShipXPeer,
   ShipXPoint,
   ShipXShipment,
@@ -516,4 +521,85 @@ function mapPickupPointStatus(raw?: string): PickupPointStatus {
   return normalized.includes('operating') && !normalized.includes('non')
     ? PICKUP_POINT_STATUS.Active
     : PICKUP_POINT_STATUS.TemporarilyUnavailable;
+}
+
+/**
+ * `POST /v1/organizations/{org}/dispatch_orders` body (#831). The courier comes
+ * to the connection's sender address. `input.window` is never sent: ShipX has
+ * no date or time field, InPost assigns the visit. The OL pickup id goes in
+ * `comment`, the only free field, so a duplicate can be recognised in the panel.
+ */
+/** ShipX documents no length for `comment`; a short limit keeps the reference legible. */
+const DISPATCH_COMMENT_MAX = 200;
+
+export function buildDispatchOrderRequest(
+  input: BookPickupInput,
+  config: InpostConnectionConfig,
+): ShipXCreateDispatchOrderRequest {
+  if (input.providerShipmentIds.length === 0) {
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.empty-pickup-batch',
+      'An InPost courier pickup needs at least one shipment',
+    );
+  }
+  const sender = config.senderAddress;
+  const name = sender.name?.trim();
+  if (!name) {
+    // ShipX requires `name` for the dispatch point; the connection config makes it optional.
+    throw new ShippingProviderRejectionException(
+      'inpost',
+      'preflight.missing-sender-name',
+      'InPost needs a sender name to order a courier. Set it in the InPost connection settings.',
+    );
+  }
+  return {
+    shipments: [...input.providerShipmentIds],
+    // The courier reads the comment; ours stays after the operator's note, which ShipX caps.
+    comment: [input.contact?.note?.trim(), `OpenLinker ${input.reference}`]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, DISPATCH_COMMENT_MAX),
+    name,
+    phone: input.contact?.phone?.trim() || sender.phone,
+    email: sender.email,
+    address: toShipXAddress(sender.address),
+  };
+}
+
+const DISPATCH_ORDER_STATUS_MAP: Record<ShipXDispatchOrderStatus, PickupBookingSnapshot['status']> = {
+  new: 'requested',
+  sent: 'requested',
+  accepted: 'confirmed',
+  done: 'confirmed',
+  rejected: 'refused',
+  canceled: 'cancelled',
+};
+
+/** Returns null for a status this build does not know; the caller logs and treats it as still pending. */
+export function mapDispatchOrderStatus(raw: string): PickupBookingSnapshot['status'] | null {
+  return Object.prototype.hasOwnProperty.call(DISPATCH_ORDER_STATUS_MAP, raw)
+    ? DISPATCH_ORDER_STATUS_MAP[raw as ShipXDispatchOrderStatus]
+    : null;
+}
+
+export function toPickupBookingSnapshot(
+  order: ShipXDispatchOrder,
+  status: PickupBookingSnapshot['status'],
+): PickupBookingSnapshot {
+  return {
+    status,
+    ref: { commandId: null, pickupId: String(order.id) },
+    // `external_id` is the order number InPost shows; it arrives after ShipX processed the order.
+    carrierPickupReference:
+      order.external_id === undefined || order.external_id === null ? null : String(order.external_id),
+    window: null,
+    refusalReason: status === 'refused' ? dispatchOrderRefusalReason(order) : null,
+  };
+}
+
+function dispatchOrderRefusalReason(order: ShipXDispatchOrder): string {
+  const errors = order.errors;
+  if (typeof errors?.details === 'string' && errors.details.trim()) return errors.details;
+  return errors?.message ?? errors?.error ?? 'InPost rejected the courier pickup';
 }

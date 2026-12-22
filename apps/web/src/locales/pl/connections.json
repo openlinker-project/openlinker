@@ -112,7 +112,8 @@
     "OrderSource": "Źródło zamówień",
     "ProductMaster": "Katalog produktów",
     "ProductPublisher": "Oferty sklepowe",
-    "ReturnsAuthority": "Decyzje o zwrotach"
+    "ReturnsAuthority": "Decyzje o zwrotach",
+    "ShippingProviderManager": "Przewoźnik"
   },
   "capabilityMetadata": {
     "conflict": "Niedostępne, gdy wybrano {capability} - główne źródło stanów nie może być jednocześnie celem zapisu stanów.",
@@ -190,10 +191,7 @@
     },
     "test": {
       "action": "Sprawdź",
-      "failed": "Test połączenia nie powiódł się",
-      "failedWithStatus": "{message} (HTTP {status})",
-      "help": "Wysyła do platformy jedno zapytanie z zapisanymi danymi logowania i potwierdza, że jej adres odpowiada.",
-      "ok": "Połączenie działa ({ms} ms)",
+      "help": "Sprawdza dane logowania i każde uprawnienie, którego potrzebują włączone role.",
       "testing": "Sprawdzanie...",
       "title": "Sprawdź połączenie"
     },
@@ -215,15 +213,41 @@
       "body": "To połączenie jest nieaktywne dla wszystkich możliwości. Żadne zadanie synchronizacji z niego nie skorzysta.",
       "title": "Brak włączonych możliwości"
     },
-    "orderOff": {
-      "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie. Zamówienia już zaimportowane zostają.",
-      "cancel": "Anuluj",
-      "confirm": "Wyłącz",
-      "title": "Przestać pobierać zamówienia?"
-    },
     "orderStart": {
       "cancel": "Anuluj",
       "confirm": "Włącz pobieranie zamówień"
+    },
+    "roleOff": {
+      "cancel": "Zostaw włączone",
+      "confirm": "Wyłącz",
+      "disabledToastWithJobs": "Wyłączono {capability}. Usunięte zadania z kolejki: {count}.",
+      "roles": {
+        "InventoryMaster": {
+          "body": "OpenLinker przestanie pobierać stany magazynowe z tego połączenia i usunie zadania stanów czekające w kolejce, a stany już zapisane w OpenLinker zostaną, ale nie będą się stąd aktualizować.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera stanów z tego połączenia.",
+          "title": "Przestać pobierać stany z {connection}?"
+        },
+        "OfferManager": {
+          "body": "OpenLinker przestanie wysyłać stany do ofert na tym koncie i usunie zadania ofert czekające w kolejce, a oferty, które już są na marketplace, zostaną aktywne.",
+          "offHelp": "Wyłączone. OpenLinker nie planuje zadań ofert dla tego połączenia.",
+          "title": "Wyłączyć oferty na {connection}?"
+        },
+        "OrderSource": {
+          "body": "Nowe zamówienia z tego połączenia nie będą importowane, dopóki nie włączysz tego ponownie, a pobrania zamówień czekające w kolejce zostaną usunięte, przy czym zamówienia już zaimportowane zostają.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera zamówień z tego połączenia.",
+          "title": "Przestać pobierać zamówienia z {connection}?"
+        },
+        "ProductMaster": {
+          "body": "OpenLinker przestanie pobierać produkty z tego połączenia i usunie zadania katalogu czekające w kolejce, a produkty już zapisane w OpenLinker zostaną.",
+          "offHelp": "Wyłączone. OpenLinker nie pobiera produktów z tego połączenia.",
+          "title": "Przestać pobierać katalog z {connection}?"
+        },
+        "ProductPublisher": {
+          "body": "OpenLinker przestanie publikować produkty w tym sklepie i usunie zadania publikacji czekające w kolejce, a produkty, które już są w sklepie, zostaną.",
+          "offHelp": "Wyłączone. OpenLinker nie publikuje produktów w tym sklepie.",
+          "title": "Wyłączyć oferty sklepowe na {connection}?"
+        }
+      }
     },
     "routingNote": {
       "body": {
@@ -251,9 +275,7 @@
   },
   "connectionChip": {
     "ariaLabel": "{name}, {platform}",
-    "sandboxFace": "{platform} sandbox",
     "sandboxLabel": "{platform} (sandbox)",
-    "sandboxTag": "sandbox",
     "title": "{name} - {platform}"
   },
   "connectionConfigPanel": {
@@ -317,6 +339,12 @@
     "loading": {
       "message": "Pobieranie najnowszego podsumowania i diagnostyki połączenia.",
       "title": "Wczytywanie połączenia"
+    },
+    "missingPermissionBanner": {
+      "badge": "Brakuje uprawnień",
+      "body": "{platform} odmówił dostępu do obszaru „{label}”. Może brakować też innych uprawnień: sprawdzenie połączenia wypisze je wszystkie naraz.",
+      "check": "Sprawdź wszystkie uprawnienia",
+      "title": "Część danych z tego połączenia nie jest pobierana"
     },
     "notFound": {
       "message": "Dla tej ścieżki nie zwrócono danych połączenia. Spróbuj ponownie z listy integracji lub sprawdź wybrany identyfikator.",
@@ -390,22 +418,48 @@
       "jobType": "Typ zadania",
       "lastError": "Ostatni błąd",
       "status": "Status",
-      "updated": "Zmieniono"
+      "updated": "Zaktualizowano"
+    },
+    "deadHint": "Wszystkie próby się nie powiodły. OpenLinker nie ponowi tego zadania sam.",
+    "errorDetails": {
+      "attempts": "Próby",
+      "fixedFooter": "Późniejsze uruchomienie tego zadania się udało. Ten błąd już nie dotyczy połączenia.",
+      "job": "Zadanie",
+      "label": "Szczegóły błędu: {job}",
+      "openFooter": "Nowsze uruchomienie tego zadania jeszcze się nie udało.",
+      "when": "Kiedy"
     },
     "errorTitle": "Nie udało się wczytać diagnostyki",
+    "history": {
+      "all": "Wszystkie",
+      "allTypes": "Wszystkie typy zadań",
+      "clean": "Bez błędu",
+      "empty": "Brak zadań dla tych filtrów.",
+      "error": "Z błędem",
+      "errorTitle": "Nie udało się wczytać historii zadań",
+      "loading": "Wczytywanie historii zadań…",
+      "more": "Pokaż starsze ({n})",
+      "resultLabel": "Wynik zadania",
+      "title": "Historia zadań z ostatnich 7 dni",
+      "typeLabel": "Typ zadania"
+    },
     "jobStatuses": {
-      "dead": "Nieudane trwale",
+      "dead": "Nieudane",
       "failed": "Nieudane",
       "queued": "W kolejce",
       "running": "W toku",
       "succeeded": "Zakończone"
     },
     "lastFailed": "Ostatnie niepowodzenie",
+    "lastFixedFailure": "Ostatni błąd {date}",
     "lastSucceeded": "Ostatnie powodzenie",
     "loadingMessage": "Pobieranie ostatniej historii zadań w tle.",
     "loadingTitle": "Wczytywanie diagnostyki",
+    "missingPermission": "Platforma nie nadała tej integracji uprawnienia „{label}”. Nadaj je w panelu platformy, sprawdź połączenie w zakładce Akcje, a potem ponów zadania, których to dotyczy.",
+    "missingPermissionTitle": "Brakuje uprawnienia: {label}",
     "never": "Nigdy",
     "noJobs": "Brak ostatnich zadań dla tego połączenia.",
+    "noOpenFailures": "Brak otwartych",
     "queue": "Kolejka",
     "queueEmpty": "Nic nie czeka",
     "queueWaiting": {
@@ -437,6 +491,7 @@
       "invoices": "faktur",
       "syncJobs": "zadań synchronizacji"
     },
+    "supersededHint": "To uruchomienie się nie udało, ale nowsze uruchomienie tego zadania zakończyło się sukcesem.",
     "unknown": "Nieznane",
     "unknownErrorTitle": "Zadanie kończy się błędem",
     "unreadableMessage": "Nie udało się teraz odczytać danych tego połączenia dotyczących: {sources}, więc poniższe czasy obejmują tylko pozostałe źródła. „Nieznane” oznacza, że tego nie wiemy, a nie że nic się nie wydarzyło. Spróbuj ponownie za chwilę.",
@@ -500,7 +555,12 @@
       "message": "Pobieranie skonfigurowanych mapowań tego połączenia.",
       "title": "Wczytywanie mapowań"
     },
+    "noCatalogue": {
+      "description": "Skonfiguruj, jak są wysyłane zamówienia {source} i jak dostawa wygląda na dokumentach sprzedaży.",
+      "unavailable": "To połączenie działa bez katalogu produktów, więc statusy zamówień, przewoźnicy, płatności i reguły atrybutów nie mają się do czego mapować. <link>Powiąż katalog</link>, aby z nich korzystać."
+    },
     "noSource": {
+      "carrierDescription": "Konto przewoźnika nie ma własnych mapowań.",
       "description": "Z {name} nie jest jeszcze powiązany żaden obsługiwany marketplace.",
       "goToConnections": "Przejdź do połączeń",
       "message": "Mapowania zamówień konfiguruje się po stronie marketplace. Otwórz połączenie z obsługiwanym marketplace i ustaw ten sklep jako jego katalog, aby je powiązać.",
@@ -667,6 +727,88 @@
       "hours": "{n} godz.",
       "minutes": "{n} min"
     }
+  },
+  "connectionTestResult": {
+    "access": {
+      "read": "odczyt",
+      "write": "zapis"
+    },
+    "checking": "Sprawdzam dane logowania i uprawnienia…",
+    "failedTitle": "Test połączenia nie powiódł się",
+    "latency": "{ms} ms",
+    "lead": "{title}.",
+    "missingConsequence": "Nie zadziała w pełni: {capabilities}.",
+    "missingSummary": "Dane logowania działają, ale {platform} nie nadał tych uprawnień. Nadaj wszystkie naraz i sprawdź ponownie.",
+    "missingTitle": {
+      "few": "Brakuje {n} uprawnień",
+      "many": "Brakuje {n} uprawnień",
+      "one": "Brakuje {n} uprawnienia",
+      "other": "Brakuje {n} uprawnienia"
+    },
+    "neededBy": "potrzebne do: {capability}",
+    "okAll": "Połączenie działa. Wszystkie wymagane uprawnienia są nadane.",
+    "okKeyOnly": "Dane logowania działają. Uprawnień {platform} nie da się sprawdzić z góry.",
+    "okPlain": "Połączenie działa ({ms} ms).",
+    "optionalLabel": {
+      "few": "{n} opcjonalne uprawnienia",
+      "many": "{n} opcjonalnych uprawnień",
+      "one": "{n} opcjonalne uprawnienie",
+      "other": "{n} opcjonalnego uprawnienia"
+    },
+    "optionalSummary": "Połączenie działa bez nich, ale z ograniczeniem.",
+    "optionalTitle": "Opcjonalne uprawnienia",
+    "recheck": "Sprawdź ponownie",
+    "unchecked": {
+      "account-balance": {
+        "hint": "Przy zerowym saldzie przesyłki nie powstaną. Sprawdź saldo w panelu {platform}.",
+        "name": "Saldo konta"
+      },
+      "buyer-data-role": {
+        "hint": "{platform} nie zgłasza braku tego dostępu, tylko pomija dane. Sprawdzimy to przy pierwszym zamówieniu.",
+        "name": "Dane kupującego"
+      },
+      "contract-services": {
+        "hint": "Usługi takie jak pobranie sprawdzimy przy pierwszej etykiecie. Listę usług zna Twój opiekun w {platform}.",
+        "name": "Usługi w umowie"
+      },
+      "document-lane": {
+        "hint": "Sprawdzimy przy pierwszym dokumencie. Upewnij się, że wysyłka jest włączona w panelu {platform}.",
+        "name": "Wysyłka dokumentów"
+      },
+      "key-permissions": {
+        "hint": "{platform} nie pokazuje uprawnień klucza. Jeśli coś się nie uda, pokażemy powód podany przez platformę.",
+        "name": "Uprawnienia klucza"
+      },
+      "module-secret": {
+        "hint": "Klucz API nie widzi modułu. Jego sekret sprawdzimy przy pierwszym zamówieniu.",
+        "name": "Moduł OpenLinker"
+      },
+      "operator-rights": {
+        "hint": "Operator, w którego imieniu działa połączenie, musi mieć prawo do wystawiania dokumentów. Sprawdzimy to przy pierwszym dokumencie.",
+        "name": "Uprawnienia operatora"
+      },
+      "payer-id": {
+        "hint": "{platform} nie pozwala go sprawdzić bez nadania paczki. Porównaj numer z umową.",
+        "name": "Numer płatnika"
+      },
+      "terms-acceptance": {
+        "hint": "Zaakceptuj regulaminy w panelu {platform}. Sprawdzimy to przy pierwszym zamówieniu kuriera.",
+        "name": "Regulaminy"
+      },
+      "write-access": {
+        "hint": "{platform} nie pozwala sprawdzić zapisu bez zmiany danych. Sprawdź w panelu, czy integracja może dodawać i edytować dane.",
+        "name": "Prawo zapisu"
+      }
+    },
+    "uncheckedFooter": "Gdy coś się nie uda, pokażemy w Kondycji przyczynę podaną przez platformę.",
+    "uncheckedLabel": {
+      "few": "{n} rzeczy do sprawdzenia przy pierwszym użyciu",
+      "many": "{n} rzeczy do sprawdzenia przy pierwszym użyciu",
+      "one": "{n} rzecz do sprawdzenia przy pierwszym użyciu",
+      "other": "{n} rzeczy do sprawdzenia przy pierwszym użyciu"
+    },
+    "uncheckedSummary": "{platform} nie pokazuje tego przed pierwszym użyciem. Warto sprawdzić samemu:",
+    "uncheckedTitle": "Tego nie sprawdzimy z góry"
   },
   "connectionsListPage": {
     "caption": "Skonfigurowane połączenia",
@@ -901,8 +1043,9 @@
       "legend": "Katalog produktów",
       "linkedBody": "Dopasowuje zamówienia i oferty do produktów po kodzie kreskowym.",
       "linkedTitle": "Powiązany z katalogiem",
-      "noneBody": "Zamówienia przychodzą z własnymi pozycjami marketplace'u (oferta, SKU, nazwa, cena) i nie są dopasowywane do produktów. Stany magazynowe, oferty z katalogu i raporty per produkt nie dotyczą tych zamówień.",
+      "noneBody": "Pozycje zamówień zostają takie, jak przysłał je marketplace (oferta, SKU, nazwa, cena), bez dopasowania do produktów. Oferty z katalogu i raporty per produkt ich nie dotyczą.",
       "noneHint": "Tylko ten marketplace. Pozycje zamówień zostają takie, jak je przysłał marketplace.",
+      "noneStockBody": "Stan magazynowy nie jest śledzony, więc każde zamówienie trafia do pakowania tak, jakby towar był na stanie.",
       "noneTitle": "Bez katalogu"
     },
     "errorTitle": "Nie udało się zaktualizować połączenia",
@@ -930,6 +1073,7 @@
     },
     "goToConnection": "Przejdź do połączenia",
     "meta": "Zmień ustawienia",
+    "moduleUnreachable": "Moduł OpenLinker nie odpowiada pod adresem {url}. Zamówienia nie trafią do sklepu. Sprawdź adres witryny sklepu.",
     "needsAttention": {
       "few": "{n} pola wymagają uwagi. Zobacz listę na górze formularza.",
       "many": "{n} pól wymaga uwagi. Zobacz listę na górze formularza.",
@@ -958,13 +1102,13 @@
       "buyerData": "Dane kupujących",
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
-      "labelPurchase": "Powiadomienie o wysyłce",
       "paymentMethods": "Rodzaje płatności",
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
+      "shippingNotice": "Informacja o wysyłce",
       "stockPricing": "Stan i cena"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
@@ -985,10 +1129,6 @@
   "editConnectionPage": {
     "backLabel": "Wróć do połączenia",
     "description": "Zmień nazwę połączenia, konfigurację i ustawienia adaptera.",
-    "environment": {
-      "production": "Produkcja",
-      "sandbox": "Sandbox"
-    },
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },
@@ -1231,17 +1371,45 @@
       "manual": "Ręcznie"
     }
   },
-  "labelPurchaseNotificationSection": {
-    "heading": "Po zakupie etykiety",
-    "help": "Sklep lub marketplace dostaje numer przesyłki i oznacza zamówienie jako wysłane od razu po zakupie etykiety nadawczej. Kupujący może wtedy dostać informację o wysyłce w chwili zakupu etykiety, a nie wtedy, gdy paczka faktycznie wyjedzie. Włącz tylko, jeśli kupujesz etykiety i oddajesz paczki przewoźnikowi w tym samym czasie.",
-    "manualDispatch": "„Oznacz jako nadane” działa niezależnie od tego ustawienia: gdy jest wyłączone, użyj go po oddaniu paczki przewoźnikowi.",
-    "toggle": "Powiadom sklep lub marketplace po zakupie etykiety"
-  },
   "newConnectionPage": {
     "backLabel": "Połączenia",
     "description": "Wybierz platformę, którą chcesz połączyć. Każda platforma ma kreator konfiguracji - bez surowych kluczy adapterów i konfiguracji JSON.",
     "title": "Dodaj połączenie",
     "wizardsChip": "Kreatory dla każdej platformy"
+  },
+  "oauthReauth": {
+    "body": "Synchronizacja stoi, bo {platform} nie przyjmuje zapisanego dostępu. Połączenie, mapowania i ustawienia zostają.",
+    "dialog": {
+      "cancel": "Anuluj",
+      "clientId": "Client ID",
+      "clientSecret": "Client Secret",
+      "missingBody": "To połączenie nie ma zapisanego Client ID i Client Secret. Skopiuj je z aplikacji w portalu deweloperskim {platform}.",
+      "missingTitle": "Brakuje danych aplikacji {platform}",
+      "redirectUri": "Adres przekierowania zarejestrowany w aplikacji:",
+      "rotateBody": "Zapiszemy je dopiero po udanym logowaniu. Do tego czasu zostają obecne.",
+      "rotateTitle": "Nowe dane aplikacji {platform}",
+      "submit": "Zaloguj się w {platform}",
+      "submitting": "Otwieram {platform}…"
+    },
+    "opening": "Otwieram {platform}…",
+    "openingHint": "Za chwilę strona logowania {platform}. Po zalogowaniu wrócisz tutaj.",
+    "outcome": {
+      "accountMismatch": "To było inne konto {platform}, więc nic nie zmieniono. Wyloguj się w {platform} i zaloguj na konto tego połączenia.",
+      "cancelled": "Logowanie przerwane. Nic nie zmieniono.",
+      "failed": "Logowanie się nie udało, nic nie zmieniono: {message}"
+    },
+    "rotate": "Zmieniono dane aplikacji? Wpisz nowe",
+    "signIn": "Zaloguj się ponownie w {platform}",
+    "signInRetry": "Zaloguj się jeszcze raz",
+    "startFailed": "Nie udało się otworzyć logowania {platform}, nic nie zmieniono: {message}",
+    "title": "{platform} wymaga ponownego logowania",
+    "toastBody": "Połączenie znów działa. Synchronizacja ruszy przy najbliższym zadaniu.",
+    "toastTitle": "Zalogowano ponownie w {platform}",
+    "viewer": "Zalogować ponownie może administrator albo osoba z prawem edycji połączeń."
+  },
+  "oauthReauthSchema": {
+    "clientIdRequired": "Client ID jest wymagany",
+    "clientSecretRequired": "Client Secret jest wymagany"
   },
   "orderSyncPanel": {
     "change": "Zmień początek importu",
@@ -1621,7 +1789,7 @@
     },
     "fields": {
       "baseUrl": {
-        "description": "Publiczny adres URL sklepu {platform} (bez końcowej ścieżki).",
+        "description": "Adres, pod którym działa webservice {platform} (OpenLinker dopisuje /api). Zwykle adres sklepu, bez końcowej ścieżki.",
         "label": "Adres URL sklepu"
       },
       "currency": {
@@ -1639,7 +1807,7 @@
         "label": "ID sklepu (opcjonalnie)"
       },
       "storefrontBaseUrl": {
-        "description": "Nadpisz tylko wtedy, gdy publiczny adres sklepu różni się od adresu webservice. Zostaw puste, jeśli są takie same - domyślnie używany jest adres URL sklepu.",
+        "description": "Publiczny adres sklepu. Pod tym adresem są linki do zdjęć i tu OpenLinker wysyła zamówienia do modułu OpenLinker. Zostaw puste, jeśli jest taki sam jak adres sklepu.",
         "label": "Publiczny adres URL sklepu (opcjonalnie)"
       },
       "webserviceKey": {
@@ -1916,6 +2084,47 @@
     "link": "Przypisz, kto wysyła",
     "title": "Co dalej: kto wysyła z tego kanału"
   },
+  "shippingNoticeSection": {
+    "allCarriers": "Dotyczy etykiet od wszystkich przewoźników.",
+    "alsoCarrier": "To konto kupuje też etykiety. Numery z nich trafiają do każdego sklepu w momencie wybranym w jego ustawieniach.",
+    "carrier": {
+      "body": "Ustawiasz to osobno w każdym sklepie. Etykiety kupione na koncie „{connection}” stosują się do tych ustawień.",
+      "moments": {
+        "on-handover": "gdy paczka zostanie nadana",
+        "on-label": "gdy kupisz etykietę"
+      },
+      "reportsPickup": "{carrier} sam zgłasza, gdy kurier odbierze paczkę.",
+      "showShops": "Pokaż ustawienia sklepów ({count})",
+      "title": "Kiedy sklep dostaje numer przesyłki"
+    },
+    "defaultTag": "domyślnie",
+    "effectDefault": "Zamówienie oznaczone jako wysłane",
+    "effectLead": "Co się zmieni w {channel}:",
+    "example": "Przykład: {example}",
+    "legend": "Kiedy sklep dostaje numer przesyłki",
+    "moments": {
+      "on-handover": {
+        "example": "Etykieta o 9:00, kurier o 14:00. Numer pójdzie o 14:00.",
+        "hint": "Gdy kurier ją odbierze (jeśli przewoźnik to zgłasza, np. InPost) albo gdy klikniesz „Oznacz jako nadaną”.",
+        "title": "Gdy paczka zostanie nadana"
+      },
+      "on-label": {
+        "example": "Etykieta o 9:00, kurier o 14:00. Numer pójdzie o 9:00.",
+        "hint": "Najszybciej. Status w sklepie może się zmienić, zanim paczka wyjedzie.",
+        "title": "Gdy kupisz etykietę"
+      }
+    },
+    "pin": "Tu {channel} dostaje numer: etap „{stage}”",
+    "stages": {
+      "created": "Utworzona",
+      "delivered": "Doręczona",
+      "handover": "Nadana",
+      "label": "Z etykietą",
+      "transit": "W drodze"
+    },
+    "stagesAria": "Etapy paczki",
+    "title": "Kiedy {channel} dostaje numer przesyłki"
+  },
   "shippingSummary": {
     "configure": "Skonfiguruj w Mapowaniach",
     "intro": "Kto tworzy etykietę przewozową (przewoźnik) dla każdej metody dostawy, osobno dla kanału sprzedaży. Dotyczy etykiet i przewoźników, nie tego, kto pakuje paczkę. Metody bez przewoźnika wysyła Twój sklep.",
@@ -2129,6 +2338,8 @@
   "testOutcome": {
     "failed": "Test się nie powiódł.",
     "misconfigured": "Brakuje części ustawień lub danych logowania albo są nieprawidłowe.",
+    "missing-permissions": "Dane logowania działają, ale platforma nie nadała uprawnień, których potrzebuje połączenie.",
+    "module-unreachable": "Moduł OpenLinker nie odpowiada pod adresem sklepu. Zamówienia nie trafią do sklepu.",
     "not-found": "Pod tym adresem nic nie znaleziono. Sprawdź adres sklepu lub API.",
     "ok": "Połączenie działa.",
     "timeout": "Platforma nie odpowiedziała na czas.",

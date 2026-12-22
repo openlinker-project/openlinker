@@ -3,7 +3,7 @@ import type { RouteCrumbHandle } from '../nav-registry.types';
 
 export const newConnectionRoute: RouteObject = {
   path: 'connections/new',
-  handle: { crumb: { group: 'platform', page: 'newConnection' } } satisfies RouteCrumbHandle,
+  handle: { crumb: { group: 'administration', page: 'newConnection' } } satisfies RouteCrumbHandle,
   lazy: async () => {
     const { NewConnectionPage } = await import('../../pages/connections/new-connection-page');
     return { Component: NewConnectionPage };

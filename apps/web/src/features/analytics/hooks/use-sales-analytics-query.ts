@@ -10,7 +10,7 @@ import type { SalesAndChannelAnalytics, SalesAnalyticsFilters } from '../api/sal
 
 export function useSalesAnalyticsQuery(
   filters: SalesAnalyticsFilters,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; refetchInterval?: number | false }
 ): UseQueryResult<SalesAndChannelAnalytics> {
   const apiClient = useApiClient();
 
@@ -18,5 +18,6 @@ export function useSalesAnalyticsQuery(
     queryKey: salesAnalyticsQueryKeys.sales(filters),
     queryFn: () => apiClient.analytics.getSales(filters),
     enabled: options?.enabled,
+    refetchInterval: options?.refetchInterval,
   });
 }

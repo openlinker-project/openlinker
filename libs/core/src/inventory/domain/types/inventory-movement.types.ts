@@ -19,6 +19,9 @@ export const InventoryMovementReasonValues = [
   'return_restock',
   'manual_correction',
   'master_sync',
+  // A bundle product's own stock set to what its components allow (OpenLinker
+  // composes it; the shop sells it under its own SKU).
+  'bundle_stock',
 ] as const;
 export type InventoryMovementReason = (typeof InventoryMovementReasonValues)[number];
 

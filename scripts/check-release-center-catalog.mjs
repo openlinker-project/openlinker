@@ -210,7 +210,8 @@ export function validate({
         `step "${e.id}": introducedIn ${e.introducedIn} is greater than ${ceilingText}`
       );
     }
-    if (!e.routePattern || !routes.has(e.routePattern)) {
+    // '' is the index route (`/`), which the root route declares as `path: '/'`.
+    if (e.routePattern == null || !routes.has(e.routePattern)) {
       errors.push(`step "${e.id}": route "${e.routePattern}" is not declared in the router`);
     }
     if (!e.target || !tourTargets.has(e.target)) {

@@ -88,6 +88,8 @@ export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
 // #2118 - which connections the operator declared as packing and shipping by themselves.
 export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
 export { OWN_SHOP_PACKING_ANCHOR, readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
+export { readTrackingNoticeMoment } from './lib/shipping-notice-moment';
+export type { TrackingNoticeMoment } from './lib/shipping-notice-moment';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,
@@ -165,7 +167,7 @@ export { AllegroSellerDefaultsSection } from './components/allegro-seller-defaul
 export { CapabilityTogglesSection } from './components/CapabilityTogglesSection';
 // #4281 - the setup wizards of marketplace plugins ask the same catalogue question as the edit page.
 export { CatalogueModeFieldset } from './components/catalogue-mode-fieldset';
-export { CatalogueModeValues } from './lib/catalogue-mode';
+export { CatalogueModeValues, readCatalogueMode } from './lib/catalogue-mode';
 export type { CatalogueMode } from './lib/catalogue-mode';
 export type { CapabilityTogglesSectionProps } from './components/CapabilityTogglesSection';
 export {

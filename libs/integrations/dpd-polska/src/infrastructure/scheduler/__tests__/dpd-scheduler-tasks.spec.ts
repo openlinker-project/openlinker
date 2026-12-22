@@ -48,6 +48,7 @@ describe('buildDpdSchedulerTasks', () => {
       jobType: 'marketplace.shipment.statusSync',
       cronExpression: '0 */30 * * * *',
       enabledEnvVar: 'OL_DPD_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED',
+      requiredCapability: 'ShippingProviderManager',
     });
     expect(tasks[0].generatePayload(CONN)).toEqual({
       schemaVersion: 1,

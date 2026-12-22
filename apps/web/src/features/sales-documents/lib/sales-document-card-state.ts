@@ -37,6 +37,8 @@ const BADGE: Record<SalesDocumentCardStage, { tone: DocumentCardTone; pulse: boo
   batch: { tone: 'off', pulse: false },
   request: { tone: 'off', pulse: false },
   unknown: { tone: 'off', pulse: false },
+  unmatched: { tone: 'warn', pulse: false },
+  checking: { tone: 'wait', pulse: true },
 };
 
 /** Stages where a document exists and carries a number, a date and details. */
@@ -57,6 +59,8 @@ const RAILLESS: ReadonlySet<SalesDocumentCardStage> = new Set([
   'request',
   'none',
   'unknown',
+  'unmatched',
+  'checking',
 ]);
 
 function absentStage(input: SalesDocumentCardInput): SalesDocumentCardStage {
@@ -96,6 +100,9 @@ function issuedStage(input: SalesDocumentCardInput): SalesDocumentCardStage {
 }
 
 function resolveStage(input: SalesDocumentCardInput): SalesDocumentCardStage {
+  // #4461: no rule ran, so the kind is unknown too; the product is the reason.
+  if (input.unmatched === 'awaiting' && input.status === 'absent') return 'unmatched';
+  if (input.unmatched === 'checking' && input.status === 'absent') return 'checking';
   if (input.kind === 'unknown') return 'unknown';
   switch (input.status) {
     case 'unrecognised':
@@ -150,7 +157,8 @@ function resolveFacts(
   input: SalesDocumentCardInput,
   stage: SalesDocumentCardStage,
 ): SalesDocumentCardFacts {
-  const known = stage !== 'none' && stage !== 'unknown';
+  const known =
+    stage !== 'none' && stage !== 'unknown' && stage !== 'unmatched' && stage !== 'checking';
   const has = HAS_DOCUMENT.has(stage);
   const ksefRow = input.kind === 'invoice' && input.ksefTracked && has;
   const toBuyer: SalesDocumentCardFacts['toBuyer'] = !has
@@ -168,7 +176,7 @@ function resolveFacts(
           : null;
   return {
     issuedBy: known,
-    why: known ? 'rule' : 'no-rule',
+    why: stage === 'unmatched' || stage === 'checking' ? 'unmatched' : known ? 'rule' : 'no-rule',
     number: known ? (has && input.documentNumber !== null ? 'value' : 'none') : null,
     ksefNumber: ksefRow
       ? stage === 'waiting'
@@ -197,6 +205,8 @@ const CALLOUT: Partial<Record<SalesDocumentCardStage, { tone: DocumentCardTone; 
   batch: { tone: 'off', spinner: false },
   request: { tone: 'off', spinner: false },
   unknown: { tone: 'off', spinner: false },
+  unmatched: { tone: 'warn', spinner: false },
+  checking: { tone: 'wait', spinner: true },
 };
 
 function resolveCallout(
@@ -298,8 +308,15 @@ function panelActions(
     case 'none':
       if (admin) out.push(act('issueByHand', 'primary'), act('setUpChoice'));
       break;
+    case 'unmatched':
+      out.push(act('matchProduct', 'primary'), act('processWithoutProduct'));
+      break;
     default:
       break;
+  }
+  // #4461: the decision stands once a document exists or is on its way.
+  if (input.unmatched === 'accepted' && !has && stage !== 'issuing') {
+    out.push(act('undoWithoutProduct'));
   }
   return out;
 }

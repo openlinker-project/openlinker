@@ -7,8 +7,11 @@
  *
  * - `OverflowChips`: inline, first `limit` items, then a `+N more` trigger that
  *   opens the full list in a popover (portal, so a table cell cannot clip it).
- * - `CollapsibleList`: a native `<details>` accordion with a count in the
- *   summary, for sections that have room but should not start expanded.
+ * - `CollapsibleList`: an `Accordion` (a button with `aria-expanded` over an
+ *   `inert` body, animated open and close) with a count in the header, for
+ *   sections that have room but should not start expanded. Unlike the native
+ *   `<details>` it replaced, browser find-in-page does not reach a closed
+ *   section; the search box below covers long lists.
  *
  * Both show a search box once the list passes `CLIENT_SEARCH_THRESHOLD` items, so a
  * tenant with 80 connections can still find one.
@@ -16,7 +19,7 @@
  * @module shared/ui
  */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Input, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
+import { Accordion, Input, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 import { CLIENT_SEARCH_THRESHOLD, filterByQuery } from '../lib/client-search';
@@ -42,15 +45,17 @@ function SearchableBody({
   items,
   className,
   layout = 'wrap',
+  alwaysSearchable = false,
 }: {
   items: readonly OverflowItem[];
   className?: string;
   layout?: OverflowLayout;
+  alwaysSearchable?: boolean;
 }): ReactElement {
   const copy = useMessages('ui').overflowList;
   const [query, setQuery] = useState('');
   const filtered = useFiltered(items, query);
-  const searchable = items.length > CLIENT_SEARCH_THRESHOLD;
+  const searchable = alwaysSearchable || items.length > CLIENT_SEARCH_THRESHOLD;
   return (
     <div className="overflow-list__body">
       {searchable ? (
@@ -140,6 +145,8 @@ export interface CollapsibleListProps {
   itemsClassName?: string;
   /** 'stack' lays rows out full width, one per line (incident-style lists). */
   layout?: OverflowLayout;
+  /** Show the search box at any length, for a section the reader opens to look something up. */
+  alwaysSearchable?: boolean;
 }
 
 export function CollapsibleList({
@@ -149,18 +156,16 @@ export function CollapsibleList({
   className,
   itemsClassName,
   layout = 'stack',
+  alwaysSearchable,
 }: CollapsibleListProps): ReactElement {
   return (
-    <details
-      className={['overflow-accordion', className].filter(Boolean).join(' ')}
-      open={defaultOpen}
-    >
-      <summary className="overflow-accordion__summary">
-        <span className="overflow-accordion__chevron" aria-hidden="true" />
-        <span className="overflow-accordion__title">{title}</span>
-        <span className="overflow-accordion__count">{items.length}</span>
-      </summary>
-      <SearchableBody items={items} className={itemsClassName} layout={layout} />
-    </details>
+    <Accordion title={title} count={items.length} defaultOpen={defaultOpen} className={className}>
+      <SearchableBody
+        items={items}
+        className={itemsClassName}
+        layout={layout}
+        alwaysSearchable={alwaysSearchable}
+      />
+    </Accordion>
   );
 }

@@ -36,6 +36,8 @@ interface OrderPricingPanelProps {
   onOpenProduct?: (productId: string) => void;
   /** The issued document's number ("PA 18/2026"), for the "on the document" line under a bundle. */
   documentNumber?: string | null;
+  /** Extra content under a line's name, e.g. the unmatched-product badge (#4461). */
+  lineExtra?: (item: ParsedOrderItem) => ReactNode;
 }
 
 /** The API reports the epoch when no operator edit stamped the overlay (a system-added gift only); that is "never edited", not 1 Jan 1970. */
@@ -55,6 +57,7 @@ export function OrderPricingPanel({
   documentConnectionId,
   onOpenProduct,
   documentNumber,
+  lineExtra,
 }: OrderPricingPanelProps): ReactElement {
   const copy = useMessages('orders').orderPricing;
   const format = useFormat();
@@ -79,6 +82,7 @@ export function OrderPricingPanel({
           documentConnectionId={documentConnectionId}
           onOpenProduct={onOpenProduct}
           documentNumber={documentNumber}
+          lineExtra={lineExtra}
         />
       ) : null}
 
@@ -105,7 +109,10 @@ export function OrderPricingPanel({
                 />
               </p>
             ) : null}
-            {edits && editedTotals ? (
+            {/* #4531 - only when the edit moved the amount: a free gift added by a
+                promotion edits the lines but not what the buyer paid, and two equal
+                figures side by side read as a contradiction. */}
+            {edits && editedTotals && editedTotals.total !== editedTotals.channelTotal ? (
               <p className="order-pricing__note" data-testid="order-edit-pricing-note">
                 {hasEditInstant(edits.editedAt)
                   ? renderRich(copy.editedOn, {

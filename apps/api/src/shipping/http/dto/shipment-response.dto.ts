@@ -21,14 +21,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   ShipmentDirectionValues,
+  ShipmentLabelReasonValues,
   ShipmentStatusValues,
   ShippingMethodValues,
   DeliveryIntentValues,
   ShipmentStatus,
   ShippingMethod,
  ShipmentDirection } from '@openlinker/core/shipping';
-import type { Shipment, DeliveryIntent } from '@openlinker/core/shipping';
-import type { OrderSummary } from '@openlinker/core/orders';
+import type { Shipment, DeliveryIntent, ShipmentLabelReason } from '@openlinker/core/shipping';
+import type { OrderSummary, ShipTo } from '@openlinker/core/orders';
 import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
 import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
 
@@ -60,6 +61,22 @@ export class ShipmentCashOnDeliveryResponseDto {
 
   @ApiProperty({ description: 'ISO 4217 currency code.' })
   currency!: string;
+}
+
+export class ShipmentShipToResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Recipient name from the order shipping address (person, else company). Null when absent or stored redacted.',
+  })
+  name!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'City from the order shipping address. Null when absent or stored redacted.',
+  })
+  city!: string | null;
 }
 
 export class ShipmentResponseDto {
@@ -164,6 +181,31 @@ export class ShipmentResponseDto {
   })
   cashOnDelivery!: ShipmentCashOnDeliveryResponseDto | null;
 
+  @ApiProperty({
+    nullable: true,
+    enum: ShipmentLabelReasonValues,
+    description:
+      'Why this label was added after the order\'s first one (#4467). Null for an ordinary label.',
+  })
+  labelReason!: ShipmentLabelReason | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The shipment this replacement took over from (#4467). Null otherwise.',
+  })
+  replacesShipmentId!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When a replacement took over from this label although the carrier did not cancel it (#4467). ' +
+      'The label still exists at the carrier but no longer counts for the order.',
+  })
+  supersededAt!: string | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
@@ -176,6 +218,15 @@ export class ShipmentResponseDto {
       'Structured rejection-code discriminator (#1918) from the same provider rejection that produced `errorMessage` — e.g. `preflight.missing-parcel-template`, `api.http-503`, or a carrier-surfaced code. Unlike `errorMessage`, this is NOT redacted for the `viewer` role: it is a short discriminator, not carrier prose that could embed address fragments.',
   })
   providerCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: 'object',
+    additionalProperties: { type: 'array', items: { type: 'string' } },
+    description:
+      "The carrier's per-field rejection reasons (#4462) that came with `errorMessage`, e.g. `{ \"custom_attributes.target_point\": [\"does_not_exist\"] }`. Redacted (null) for callers without `shipments:write`, like `errorMessage`.",
+  })
+  providerFieldErrors!: Record<string, string[]> | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
@@ -190,6 +241,14 @@ export class ShipmentResponseDto {
       "Order-identity projection (#1995) for the unified Order cell — null when no order record resolves for `orderId`, or its snapshot has no parseable items. Only populated on the list endpoint (`GET /shipments`); single-shipment reads pass null (not fetched there).",
   })
   orderSummary!: OrderSummaryProjectionDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentShipToResponseDto,
+    description:
+      "Recipient and city from the order's shipping address. Null for a caller without `shipments:write` (viewer, packer get no address data), when no order record resolves, and on single-shipment reads (only `GET /shipments` populates it). With `OL_STORE_PII=false` the fields are null; nothing is invented.",
+  })
+  shipTo!: ShipmentShipToResponseDto | null;
 
   @ApiProperty({
     nullable: true,
@@ -208,6 +267,9 @@ export class ShipmentResponseDto {
    * @param orderSummary Batched order-identity projection (#1995), or `null`
    *   when not resolved for this call site. Also required (not defaulted) so
    *   a future read path can't silently omit it.
+   * @param shipTo The order's shipping recipient and city, or `null` when not
+   *   resolved. Redacted to `null` here, at the same choke point as
+   *   `errorMessage`, for a caller without `shipments:write`.
    */
   /**
    * `waybillRelayAlertThreshold` is REQUIRED (#2073), like `canWrite` beside
@@ -222,6 +284,7 @@ export class ShipmentResponseDto {
     canWrite: boolean,
     orderSummary: OrderSummary | null,
     waybillRelayAlertThreshold: number,
+    shipTo: ShipTo | null,
   ): ShipmentResponseDto {
     const dto = new ShipmentResponseDto();
     dto.id = shipment.id;
@@ -248,13 +311,19 @@ export class ShipmentResponseDto {
       shipment.cod === null
         ? null
         : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
+    dto.labelReason = shipment.labelReason;
+    dto.replacesShipmentId = shipment.replacesShipmentId;
+    dto.supersededAt = shipment.supersededAt?.toISOString() ?? null;
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
     dto.providerCode = shipment.providerCode;
+    // Carrier wording, so hidden from a reader exactly as `errorMessage` is.
+    dto.providerFieldErrors = canWrite ? shipment.providerFieldErrors : null;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
     dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
+    dto.shipTo = canWrite && shipTo ? { ...shipTo } : null;
     dto.waybillRelay = WaybillRelayResponseDto.fromDomain(
       shipment.waybillRelayFailure,
       waybillRelayAlertThreshold,

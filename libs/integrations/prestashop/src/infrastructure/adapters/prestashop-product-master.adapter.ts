@@ -1200,6 +1200,12 @@ export class PrestashopProductMasterAdapter
         id_tax_rules_group: pricing.taxRulesGroupId,
         active: '1',
         state: '1',
+        // Omitted, the webservice stores them as 0, and the storefront then
+        // refuses to put the product in a cart: a bundle made in OpenLinker
+        // could be sold on marketplaces but never in its own shop.
+        available_for_order: '1',
+        show_price: '1',
+        minimal_quantity: '1',
         id_category_default: String(rootCategory),
         associations: { categories: { category: [{ id: String(rootCategory) }] } },
         ...(ean !== null ? { ean13: ean } : {}),

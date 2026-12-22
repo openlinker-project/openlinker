@@ -97,7 +97,8 @@
   --accent-primary-soft: oklch(97% 0.025 55);
   --accent-primary-soft-strong: oklch(40% 0.16 50);
   --accent-primary-border: oklch(85% 0.10 55);
-  --accent-focus: oklch(68% 0.18 50);
+  /* Darker than the accent fill: a focus ring must reach 3:1 on white (WCAG 1.4.11). */
+  --accent-focus: oklch(60% 0.18 50);
   --accent-ring: oklch(68% 0.18 50 / 0.30);
 
   /* ── Status: success ──────────────────────────────────────────────── */
@@ -231,7 +232,8 @@
   --shadow-sm: 0 1px 2px rgb(15 18 26 / 0.04), 0 1px 3px rgb(15 18 26 / 0.06);
   --shadow-md: 0 2px 4px rgb(15 18 26 / 0.04), 0 6px 16px rgb(15 18 26 / 0.08);
   --shadow-lg: 0 6px 12px rgb(15 18 26 / 0.06), 0 16px 32px rgb(15 18 26 / 0.10);
-  --shadow-focus: 0 0 0 3px var(--accent-ring);
+  /* A solid ring behind a gap of the surface: the 30% wash it replaces read at 1.25:1. */
+  --shadow-focus: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-focus);
   --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.6);
 
   /* Primary button hover — accent-driven (#775). Kept as a named token
@@ -513,7 +515,8 @@ html[data-theme='dark'] {
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.40), 0 1px 3px rgb(0 0 0 / 0.32);
   --shadow-md: 0 2px 4px rgb(0 0 0 / 0.40), 0 6px 16px rgb(0 0 0 / 0.36);
   --shadow-lg: 0 6px 12px rgb(0 0 0 / 0.42), 0 16px 32px rgb(0 0 0 / 0.40);
-  --shadow-focus: 0 0 0 3px var(--accent-ring);
+  /* A solid ring behind a gap of the surface: the 30% wash it replaces read at 1.25:1. */
+  --shadow-focus: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-focus);
   --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.04);
   --overlay-scrim: rgb(0 0 0 / 0.72);
 }

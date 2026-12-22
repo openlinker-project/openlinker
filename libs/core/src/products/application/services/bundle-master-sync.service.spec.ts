@@ -125,4 +125,32 @@ describe('BundleMasterSyncService', () => {
     const plain = build({ adapter: {} });
     await expect(plain.service.findBundleReadingMaster('ol_variant_pack')).resolves.toBeNull();
   });
+  describe('isNativeBundleInMaster', () => {
+    it('should answer true when the master reads the product as a bundle', async () => {
+      const { service } = build({ adapter: {}, composition });
+      await expect(service.isNativeBundleInMaster('ol_product_pack', 'c1')).resolves.toBe(true);
+    });
+
+    it('should answer false for an ordinary product in the master', async () => {
+      const { service } = build({ adapter: {}, composition: null });
+      await expect(service.isNativeBundleInMaster('ol_product_pack', 'c1')).resolves.toBe(false);
+    });
+
+    it('should answer false when the master cannot read bundles at all', async () => {
+      const { service } = build({ adapter: {} });
+      await expect(service.isNativeBundleInMaster('ol_product_pack', 'c1')).resolves.toBe(false);
+    });
+
+    it('should answer false when the connection does not map the product', async () => {
+      const { service, integrations } = build({ adapter: {}, composition });
+      await expect(service.isNativeBundleInMaster('ol_product_pack', 'other')).resolves.toBe(false);
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should propagate a master it could not reach rather than guess', async () => {
+      const { service, integrations } = build({ adapter: {}, composition });
+      integrations.getCapabilityAdapter.mockRejectedValueOnce(new Error('401 token expired'));
+      await expect(service.isNativeBundleInMaster('ol_product_pack', 'c1')).rejects.toThrow('401');
+    });
+  });
 });

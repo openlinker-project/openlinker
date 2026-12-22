@@ -31,15 +31,17 @@ export function isBuyerEmailTemplate(value: unknown): value is BuyerEmailTemplat
   );
 }
 
+/** The From belongs to the mailbox (#4472), so a template carries only its reply-to. */
 export interface BuyerEmailTemplateSettings {
   enabled: boolean;
-  fromAddress?: string;
   replyTo?: string;
 }
 
 export interface BuyerEmailsSettings {
   enabled: boolean;
   templates: Partial<Record<BuyerEmailTemplate, BuyerEmailTemplateSettings>>;
+  /** The connection's default buyer mailbox (#4472); kept on every write of this object. */
+  mailboxId?: string;
 }
 
 /**
@@ -47,6 +49,19 @@ export interface BuyerEmailsSettings {
  * flight, or one whose process died mid-send. Never shown as sent.
  */
 export type BuyerEmailOutcome = 'pending' | 'sent' | 'suppressed' | 'bounced';
+
+/**
+ * The suppression reasons about the sender mailbox (#4472): `no-mailbox` - the
+ * rule picked none and the connection has no default; `mailbox-off` - the rule
+ * deliberately sends nothing for this connection. Other reasons stay open
+ * strings shown with the server's own message.
+ */
+export const MAILBOX_SUPPRESSION_REASON_VALUES = ['no-mailbox', 'mailbox-off'] as const;
+export type MailboxSuppressionReason = (typeof MAILBOX_SUPPRESSION_REASON_VALUES)[number];
+
+export function isMailboxSuppressionReason(value: string | null): value is MailboxSuppressionReason {
+  return value !== null && (MAILBOX_SUPPRESSION_REASON_VALUES as readonly string[]).includes(value);
+}
 
 /** One row of `GET /orders/:id/buyer-emails`. Carries no recipient address. */
 export interface BuyerEmailDelivery {
@@ -57,13 +72,21 @@ export interface BuyerEmailDelivery {
   outcome: BuyerEmailOutcome;
   suppressionReason: string | null;
   suppressionMessage: string | null;
+  /** The mailbox it went out from (#4472); null when none was resolved or the row predates mailboxes. */
+  mailboxId?: string | null;
   createdAt: string;
 }
 
 export interface SendBuyerEmailTestInput {
-  connectionId: string;
-  templateKey: BuyerEmailTemplate;
+  /** The channel whose sender the test uses; absent: the account-email mailbox (#4472). */
+  connectionId?: string;
+  /** One of the buyer emails; absent for any other rule's email (#4472). */
+  templateKey?: BuyerEmailTemplate;
   to: string;
   subject: string;
   body: string;
+  /** `'html'`: `body` is the formatted editor content (#4472). */
+  bodyFormat?: 'text' | 'html';
+  /** The editor's senders, saved or not, so the test leaves from the address on screen. */
+  senders?: Record<string, string>;
 }

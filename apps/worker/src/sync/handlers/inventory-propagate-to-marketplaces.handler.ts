@@ -28,6 +28,9 @@ import {
   INVENTORY_SERVICE_TOKEN,
   IAvailabilityService,
   AVAILABILITY_SERVICE_TOKEN,
+  BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  type BundleStockWriteBackOutcome,
+  type IBundleStockWriteBackService,
 } from '@openlinker/core/inventory';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
@@ -92,7 +95,9 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
     @Inject(BUNDLE_DEFINITION_SERVICE_TOKEN)
     private readonly bundleDefinitions: IBundleDefinitionService,
     @Inject(LISTING_SALE_STATUS_SERVICE_TOKEN)
-    private readonly listingSaleStatus: IListingSaleStatusService
+    private readonly listingSaleStatus: IListingSaleStatusService,
+    @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
+    private readonly bundleStockWriteBack: IBundleStockWriteBackService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -341,6 +346,20 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
         `Enqueued ${offerMappings.length} offer + ${enqueuedShopCount} shop-product quantity update job(s) for product ${payload.productId}`
       );
 
+      // A bundle the shop sells under its own SKU keeps a stock row there that
+      // only OpenLinker can compute; set it to what the components allow. The
+      // write-back above skips the product master, so nothing else would.
+      // The service never throws; a `contended` / `failed` outcome retries this
+      // job below, after the rest of the fan-out has run.
+      let bundleWriteBack: BundleStockWriteBackOutcome | undefined;
+      if (payload.variantId && !variantIsStale) {
+        bundleWriteBack = await this.bundleStockWriteBack.writeBack({
+          productId: payload.productId,
+          variantId: payload.variantId,
+          quantity: promisableQuantity,
+        });
+      }
+
       // #3931: a bundle is promised from its components, so a component write
       // moves every bundle that contains it. One reverse lookup, one propagation
       // per bundle; a bundle is never itself a component, so this cannot recurse.
@@ -358,6 +377,18 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
           variantId: payload.variantId,
           observedAt: payload.inventoryUpdatedAt,
         });
+      }
+
+      // This job is event-driven with no cron backstop: a bundle write-back that
+      // backed off (another write-back of the bundle held the lock) or failed
+      // would otherwise leave the shop on a wrong number until an unrelated
+      // component write. The retry recomputes the number; the fan-out above is
+      // keyed, so it does not enqueue twice. `rejected` is not retried: the master
+      // would refuse again, and the service has logged why.
+      if (bundleWriteBack === 'contended' || bundleWriteBack === 'failed') {
+        throw new Error(
+          `bundle stock write-back ${bundleWriteBack} for variant ${payload.variantId}; retrying`
+        );
       }
 
       return { outcome: 'ok' };

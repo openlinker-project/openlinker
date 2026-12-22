@@ -60,14 +60,17 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
-    const { shipmentId } = this.getPayload(job);
+    const { shipmentId, moment } = this.getPayload(job);
 
     // The try wraps ONLY the service call. A decision this handler makes about
     // a returned result must not be re-wrapped by the catch below, which would
     // bury it under "Shipment dispatch notification failed: ...".
     let result: Awaited<ReturnType<IShipmentDispatchNotificationService['notifyDispatched']>>;
     try {
-      result = await this.notification.notifyDispatched({ shipmentId });
+      // A label purchase enqueues this job without a moment: the label-time
+      // call, which leaves channels waiting for the handover alone (#4465).
+      // "Przekaż kurierowi" enqueues it with `on-handover` (#831).
+      result = await this.notification.notifyDispatched({ shipmentId, moment: moment ?? 'on-label' });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new SyncJobExecutionError(
@@ -84,7 +87,8 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
         this.logger.log(
           `shipping.shipment.notifyDispatched job ${job.id}: nothing to do for shipment ` +
             `${shipmentId} (outcome=${result.outcome}) - already notified, already terminal, ` +
-            `the shipment is gone, or it is an inbound (return) parcel.`,
+            `the shipment is gone, it is an inbound (return) parcel, or every channel waits ` +
+            `for the handover.`,
         );
         return { outcome: 'ok' };
       }
@@ -147,6 +151,7 @@ export class ShippingShipmentNotifyDispatchedHandler implements SyncJobHandler {
         job.connectionId,
       );
     }
-    return { schemaVersion: 1, shipmentId: payload.shipmentId };
+    const moment = payload.moment === 'on-handover' ? 'on-handover' : undefined;
+    return { schemaVersion: 1, shipmentId: payload.shipmentId, ...(moment ? { moment } : {}) };
   }
 }

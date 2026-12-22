@@ -437,7 +437,7 @@ export function BulkBatchProgressPage(): ReactElement {
           </div>
           <div className="bulk-batch__summary-links">
             {bundlePreview.bundles.size > 0 ? (
-              <Link to="/products?bundles=only">
+              <Link to="/products/bundles">
                 {copy.summary.openBundles} <span aria-hidden="true">→</span>
               </Link>
             ) : null}

@@ -20,6 +20,7 @@ const deliverySchema = z.object({
   outcome: z.enum(['pending', 'sent', 'suppressed', 'bounced']),
   suppressionReason: z.string().nullable(),
   suppressionMessage: z.string().nullable(),
+  mailboxId: z.string().nullable().optional(),
   createdAt: z.string(),
 });
 

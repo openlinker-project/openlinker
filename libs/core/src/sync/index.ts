@@ -58,6 +58,9 @@ export type {
   SyncJobGroup,
   SyncJobGroupsResult,
   SyncJobGroupFilters,
+  ConnectionJobHistoryResult,
+  ConnectionJobHistoryFilter,
+  ConnectionJobHistoryPage,
   BulkRetryResult,
   PenaltyFreeRequeuePatch,
 } from './domain/types/sync-job.types';
@@ -67,6 +70,9 @@ export {
   JobOutcomeValues,
   JobOutcomeReasonValues,
   BULK_RETRY_MAX_BATCH_SIZE,
+  ConnectionJobHistoryResultValues,
+  ConnectionWideJobTypeValues,
+  isConnectionWideJobType,
 } from './domain/types/sync-job.types';
 export type {
   ConnectionBacklogStatus,
@@ -129,6 +135,7 @@ export {
   MarketplaceShipmentStatusSyncPayloadV1,
   MarketplaceShipmentSyncByExternalIdPayloadV1,
   ShippingShipmentNotifyDispatchedPayloadV1,
+  ShippingCourierPickupStatusPollPayloadV1,
   MarketplaceFulfillmentStatusSyncPayloadV1,
   MarketplaceSourceFulfillmentStatusSyncPayloadV1,
   OfferDescriptionTone,
@@ -189,7 +196,10 @@ export type { InventorySaleDecrementReconcileSweepPayloadV1 } from './domain/typ
 export type { OfflineResubmitPayloadV1 } from './domain/types/invoicing-job-payloads.types';
 export type { PendingRecoverySweepPayloadV1 } from './domain/types/invoicing-job-payloads.types';
 export type { PaymentStatusRefreshByExternalIdPayloadV1 } from './domain/types/invoicing-job-payloads.types';
-export type { FiscalizationRegisterPayloadV1 } from './domain/types/fiscalization-job-payloads.types';
+export type {
+  FiscalizationRegisterPayloadV1,
+  FiscalizationRegistrationReconcilePayloadV1,
+} from './domain/types/fiscalization-job-payloads.types';
 export type { OrdersTaxRateBackfillPayloadV1 } from './domain/types/orders-job-payloads.types';
 export type { OrdersHoldsReconcilePayloadV1 } from './domain/types/orders-job-payloads.types';
 export type { FulfillmentWorkStatusSyncPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
@@ -215,6 +225,10 @@ export { SchedulerTaskRegistryService } from './infrastructure/adapters/schedule
 
 // Scheduler task contract (consumed by integration modules to contribute cron tasks)
 export type { SchedulerTaskConfig } from './domain/types/scheduler-task.types';
+export {
+  SCHEDULED_JOB_TYPES_BY_CAPABILITY,
+  jobTypesToDiscardOnCapabilityOff,
+} from './domain/types/capability-scheduled-job-types.types';
 
 // Master sweep cursor-key vocabulary (#2258) — value exports: the builders are
 // runtime functions called by the worker sweeps (writers) and catalog-trust

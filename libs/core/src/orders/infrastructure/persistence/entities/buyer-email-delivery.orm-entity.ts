@@ -47,6 +47,10 @@ export class BuyerEmailDeliveryOrmEntity {
   @Column({ type: 'text', name: 'recipient', nullable: true })
   recipient!: string | null;
 
+  /** #4472: the mailbox the email went through. No FK: a mailbox may be deleted later. */
+  @Column({ type: 'uuid', name: 'mailboxId', nullable: true })
+  mailboxId!: string | null;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'createdAt' })
   createdAt!: Date;
 }

@@ -500,6 +500,16 @@ export function createMockApiClient(
         recentErrors: [],
         recentJobs: [],
       }),
+      getJobHistory: vi
+        .fn()
+        .mockResolvedValue({
+          items: [],
+          total: 0,
+          windowTotal: 0,
+          errorTotal: 0,
+          jobTypes: [],
+          since: '2026-01-01T00:00:00.000Z',
+        }),
       getById: vi.fn().mockResolvedValue(sampleConnection),
       list: vi.fn().mockResolvedValue([sampleConnection]),
       test: vi.fn().mockResolvedValue({ success: true, status: 200, message: 'OK', latencyMs: 42 }),
@@ -816,6 +826,16 @@ export function createMockApiClient(
         blocked: 0,
         ready: 0,
       }),
+      // #4552 - the Start page pipeline; every step empty by default.
+      pipelineSummary: vi.fn().mockResolvedValue({
+        new: 0,
+        toPack: 0,
+        packed: 0,
+        shipped: 0,
+        delivered: 0,
+        failed: 0,
+        dueToday: 0,
+      }),
       getById: vi.fn().mockResolvedValue(null),
       listLineCosts: vi.fn().mockResolvedValue({ currency: null, lines: [] }),
       listDocumentEmails: vi.fn().mockResolvedValue([]),
@@ -962,22 +982,15 @@ export function createMockApiClient(
       asSource: vi.fn().mockResolvedValue([]),
       ...overrides.pricingSync,
     } as ApiClient['pricingSync'],
-    mailerSettings: {
-      get: vi.fn().mockResolvedValue({
-        transport: 'console',
-        smtpHost: null,
-        smtpPort: null,
-        smtpSecure: false,
-        fromAddress: null,
-        smtpPasswordConfigured: false,
-        updatedAt: null,
-        updatedBy: null,
-      }),
+    mailboxes: {
+      list: vi.fn().mockResolvedValue({ accountMailboxId: null, mailboxes: [] }),
+      create: vi.fn().mockResolvedValue(undefined),
       update: vi.fn().mockResolvedValue(undefined),
-      setCredentials: vi.fn().mockResolvedValue(undefined),
-      clearCredentials: vi.fn().mockResolvedValue(undefined),
-      ...overrides.mailerSettings,
-    } as ApiClient['mailerSettings'],
+      remove: vi.fn().mockResolvedValue(undefined),
+      test: vi.fn().mockResolvedValue(undefined),
+      setAccountMailbox: vi.fn().mockResolvedValue({ accountMailboxId: null }),
+      ...overrides.mailboxes,
+    } as ApiClient['mailboxes'],
     mcpTokens: {
       list: vi.fn().mockResolvedValue([]),
       create: vi.fn().mockResolvedValue(undefined),
@@ -1306,6 +1319,7 @@ export function createMockApiClient(
       listRuns: vi.fn().mockResolvedValue({ runs: [], total: 0 }),
       getRun: vi.fn().mockResolvedValue(null),
       startRun: vi.fn().mockResolvedValue({ jobId: 'job-1' }),
+      getQueueSummary: vi.fn().mockResolvedValue({ waiting: 0, byConnection: [] }),
       ...overrides.salesDocumentBatch,
     } as ApiClient['salesDocumentBatch'],
     salesDocumentRules: {
@@ -1472,6 +1486,23 @@ export function createMockApiClient(
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       // An empty catalog: the service picker renders nothing unless a test supplies one.
       listShippingServices: vi.fn().mockResolvedValue([]),
+      handOver: vi.fn().mockResolvedValue({ handover: null, shipments: [] }),
+      listHandovers: vi.fn().mockResolvedValue([]),
+      downloadHandoverProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      retryHandoverProtocol: vi.fn().mockRejectedValue(new Error('retryHandoverProtocol not mocked')),
+      // No pickup booking unless a test supplies a carrier that allows it.
+      pickupCapabilities: vi.fn().mockResolvedValue({
+        canBook: false,
+        proposesWindows: false,
+        canCancel: false,
+        canCancelConfirmed: false,
+        issuesProtocol: true,
+        dropOffMethods: [],
+      }),
+      listPickupWindows: vi.fn().mockResolvedValue({ windows: [], dayOnly: false }),
+      bookPickup: vi.fn().mockRejectedValue(new Error('bookPickup not mocked')),
+      listPickups: vi.fn().mockResolvedValue([]),
+      pickupAction: vi.fn().mockRejectedValue(new Error('pickupAction not mocked')),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {

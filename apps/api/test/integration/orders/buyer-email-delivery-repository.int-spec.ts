@@ -26,6 +26,7 @@ const base = {
   templateKey: 'return-received' as const,
   subjectRef: 'ol_return_1',
   recipient: 'buyer@example.com',
+  mailboxId: '6f1c2a4e-1b7d-4c3e-9a5f-2d8e0b7c6a11',
 };
 
 describe('buyer_email_deliveries persistence (integration)', () => {
@@ -56,6 +57,14 @@ describe('buyer_email_deliveries persistence (integration)', () => {
 
     expect(rows.map((row) => row.outcome)).toEqual(['sent', 'suppressed']);
     expect(rows[1]?.suppressionReason).toBe('emails-off-for-connection');
+  });
+
+  it('should store the mailbox a claimed send goes out through', async () => {
+    const claim = await repository.claimSend({ ...base });
+
+    const row = await orm.findOneByOrFail({ id: claim!.id });
+
+    expect(row.mailboxId).toBe(base.mailboxId);
   });
 
   it('should let exactly one of two concurrent claims for one subject win', async () => {

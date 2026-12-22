@@ -33,6 +33,7 @@ describe('dhlPlugin', () => {
     expect(dhlPlugin.platform?.connectionConfig).toBeDefined();
     expect(dhlPlugin.platform?.CredentialsPanel).toBeDefined();
     expect(dhlPlugin.platform?.shipmentDetailsSection).toBeDefined();
+    expect(dhlPlugin.platform?.ConnectionActions).toBeDefined();
   });
 
   it('should contribute no marketplace slots', () => {

@@ -1,25 +1,18 @@
 /**
  * Orders List Page
  *
- * Operator triage queue for the orders backbone (#778, redesigned #929;
- * filter/sort bar + identity-cell fixes #939). Composes:
- * — status segments (5 clickable `MetricCard`s backed by the single
- *   `/orders/status-summary` count endpoint) that **partition** the order set,
- *   so the counts sum to the total and double as the `health` URL-state filter;
- * — the search + filter bar (`OrderListFilterBar`, #3507 / mockup
- *   m4b-orders-filters): search, "Filters (n)" disclosing a grouped panel (a
- *   bottom sheet on a phone), active filter chips and one quick-filter row —
- *   all URL-state-backed through `useOrderListFilters`;
- * — a dense `DataTable` whose rows lead with human identity — the shared
- *   `OrderIdentityCell` since #2091, so this page, Shipments and Invoices answer
- *   "which order is this row?" with one renderer instead of three (#1996) —
- *   surface customer + contents (parsed from `orderSnapshot`, with an email
- *   fallback when the source omits a buyer name — #939), the source→destination
- *   channel, one reconciled health `StatusBadge` (`deriveOrderHealth`, replacing
- *   the per-destination list and the blank "—"), a "Created" time, a **Ship-by**
- *   SLA countdown (#927; server-sorted soonest-first, with a
- *   "breaching ≤24h / overdue" filter chip), a ghost Payment column (#928), and
- *   an inline Retry for failed rows;
+ * Operator triage queue for the orders backbone (#778, redesigned #929, #4562).
+ * Composes:
+ * - built-in views (the health buckets that signal a problem plus the shortcuts
+ *   that replaced the "Needs a look" row) in the Views menu; the legacy list
+ *   keeps the health tabs, its only way to pick a health;
+ * - the toolbar (`OrderListFilterBar` on the shared `ListToolbar`): search,
+ *   Filters (a grouped side panel), Columns & sort, Views - all URL-state-backed
+ *   through `useOrderListFilters`;
+ * - a dense `DataTable` whose rows lead with human identity (the shared
+ *   `OrderIdentityCell`, #2091), the customer, the sales channel, ONE status
+ *   word whose popover holds the other badges and Retry (#4562), the shipment
+ *   state with a late warning, and the money column with the placed date;
  * — loading / error / empty (incl. all-clear) states via shared feedback prims.
  *
  * Pure presentation — all data flows through feature query hooks; no transport
@@ -30,10 +23,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArchiveIcon, BulkActionBar, Button, CheckIcon, CheckboxCell, DataTable, EmptyState, ErrorIcon, ErrorState, LabelTagIcon, ListPagination, PageLayout, PauseIcon, StatusBadge, StatusCardBadge, TimeDisplay, TruckIcon, WarningIcon } from '@openlinker/ui';
-import type { DataTableColumn, FactRow, StatusBadgeTone } from '@openlinker/ui';
+import type { DataTableColumn, FactRow } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { useToast } from '../../shared/ui/toast-provider';
-import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
+import { formatShipBy } from '../../shared/format/format-ship-by';
 import {
   interpolate,
   useActiveLocale,
@@ -59,7 +52,10 @@ import {
 } from '../../features/orders/lib/handled-in-openlinker';
 import { usePackersQuery } from '../../features/users';
 import { OrderHoldBadge } from '../../features/orders/components/order-hold-badge';
-import { OrderDestinationRoutingBadge } from '../../features/orders/components/order-destination-routing-badge';
+import {
+  OrderDestinationRoutingBadge,
+  type OrderDestinationRoutingDisplay,
+} from '../../features/orders/components/order-destination-routing-badge';
 import { OrderEditedBadge } from '../../features/orders/components/order-edited-badge';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
@@ -70,7 +66,7 @@ import { captureDemoEvent } from '../../features/demo';
 import { parseOrderSnapshot } from '../../features/orders/api/order-snapshot.schema';
 import { deriveOrderHealth, slaBadge, fulfillmentBadge } from '../../features/orders/lib/order-health';
 import { paymentBadge } from '../../features/orders/lib/order-row';
-import { OrderIdentityCell } from '../../features/orders';
+import { OrderAmount, OrderItemsMenuCell, OrderPlacedTime } from '../../features/orders';
 import { useOrderTagsQuery } from '../../features/orders/hooks/use-order-tags-query';
 import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { TaxRateConflictBadge } from '../../features/orders/components/tax-rate-conflict-badge';
@@ -94,6 +90,8 @@ import { BulkDispatchDialog } from '../../features/orders/components/bulk-dispat
 import { BulkTagPopover } from '../../features/orders/components/bulk-tag-popover';
 import { BulkCancelDialog } from '../../features/orders/components/bulk-cancel-dialog';
 import { BulkBuyerNoteReadDialog } from '../../features/orders/components/bulk-buyer-note-read-dialog';
+import { BulkSendToPackingDialog } from '../../features/orders/components/bulk-send-to-packing-dialog';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import {
   BULK_ORDER_ACTION_MAX,
   bulkSelectionBlockReason,
@@ -131,10 +129,10 @@ import {
   readLegacyVisibleColumns,
 } from '../../features/orders/lib/legacy-visible-columns';
 import { useOrderListFilters } from '../../features/orders/hooks/use-order-list-filters';
-import { GiftsGuide } from '../../features/gifts';
 import { OrderListFilterBar } from '../../features/orders/components/order-list-filter-bar';
 import { OrderStatusTabs } from '../../features/orders/components/order-status-tabs';
-import { OrderAttentionSummary } from '../../features/orders/components/order-attention-summary';
+import { OrderStatusWord } from '../../features/orders/components/order-status-word';
+import { deriveOrderStatusWord, statusDetailHides } from '../../features/orders/lib/order-status-word';
 import { OrderPeek, type OrderPeekNextStep, type OrderPeekView } from '../../features/orders/components/order-peek';
 import {
   canOfferGenerateLabel,
@@ -150,12 +148,11 @@ import {
 } from '../../features/orders/lib/order-filter-descriptors';
 import {
   ConnectionChip,
-  readConnectionEnvironment,
   useConnectionsQuery,
   type ConnectionChipChannel,
-  type ConnectionEnvironment,
 } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
+import { SyncNowAction } from '../../features/sync-jobs';
 import { usePlatforms } from '../../shared/plugins';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
@@ -172,12 +169,16 @@ function isTakeoverRider(rider: OrderRecord['deliveryRider']): boolean {
   );
 }
 
-/** Map the neutral ship-by urgency level (#927) to a StatusBadge tone. */
-const SHIP_BY_TONE: Record<ShipByLevel, StatusBadgeTone> = {
-  ok: 'info',
-  soon: 'warning',
-  overdue: 'error',
-};
+/**
+ * Whole hours an overdue order is past its dispatch deadline, `null` unless late.
+ * The list shows no countdown (#4562): only a late order says so.
+ */
+function overdueHoursFor(order: OrderRecord): number | null {
+  const dueMs = order.dispatchByAt ? Date.parse(order.dispatchByAt) : Number.NaN;
+  return order.slaState === 'overdue' && Number.isFinite(dueMs)
+    ? Math.max(1, Math.round((Date.now() - dueMs) / 3_600_000))
+    : null;
+}
 
 /**
  * Buyer identity for the customer cell (#939). Prefers the shipping-address
@@ -192,20 +193,6 @@ function customerName(parsed: ReturnType<typeof parseOrderSnapshot>): string | n
 }
 
 /**
- * Cockpit "data freshness" instant - the freshest `updatedAt` across visible
- * rows, or `null` when there is none. The page renders it as a locale-aware
- * time through `useFormat`.
- */
-function freshestUpdate(items: readonly OrderRecord[]): string | null {
-  let mostRecentMs = 0;
-  for (const item of items) {
-    const ms = Date.parse(item.updatedAt);
-    if (Number.isFinite(ms) && ms > mostRecentMs) mostRecentMs = ms;
-  }
-  return mostRecentMs === 0 ? null : new Date(mostRecentMs).toISOString();
-}
-
-/**
  * Does any line record a channel rate that disagreed with the shop's (#2254)?
  *
  * `taxRateChannel` is written ONLY on disagreement, so its presence is the
@@ -217,18 +204,33 @@ function hasTaxRateConflict(parsed: ReturnType<typeof parseOrderSnapshot>): bool
 }
 
 /**
- * The Status cell's badges (#4026), shared by the table (capped) and the order
- * peek (all of them). Every badge sits BESIDE health, never instead of it:
- * `OrderHealthValues` is a partition whose values sum to the status tabs.
+ * The status badges (#4026), shared by the status-word popover and the order
+ * peek. Every badge sits BESIDE health, never instead of it: `OrderHealthValues`
+ * is a partition whose values sum to the health views. `reason` follows
+ * `health` unless set, so the popover can keep the cause while the headline
+ * word already says the health.
  */
 function renderStatusBadges(
   order: OrderRecord,
-  options: { phase?: boolean; health?: boolean } = {},
+  options: {
+    phase?: boolean;
+    health?: boolean;
+    reason?: boolean;
+    /** With the phase hidden, still say why OpenLinker holds the order. */
+    waiting?: boolean;
+    routing?: OrderDestinationRoutingDisplay;
+  } = {},
 ): ReactElement {
   const h = deriveOrderHealth(order);
+  // A payment wait is not repeated here: the amount already carries it (#4562).
+  const showWaiting =
+    options.waiting === true &&
+    order.fulfillmentBlockReason !== 'routing-awaiting-payment' &&
+    deriveWaiting(order) !== null;
   return (
     <>
-      {options.health === false ? null : (
+      {/* A successful sync is not news (#4562): only a problem gets a badge. */}
+      {options.health === false || h.key === 'synced' ? null : (
         <StatusBadge tone={h.tone} withDot compact>
           {h.label}
         </StatusBadge>
@@ -236,7 +238,7 @@ function renderStatusBadges(
       {/* #4289 - only visible on the Hidden view; beside health, never inside it. */}
       <OrderHiddenBadge hiddenAt={order.hiddenAt} personalDataErasedAt={order.personalDataErasedAt} />
       {/* #2310 — the phase says what stage it is at (ADR-059). */}
-      {options.phase === false ? null : <OrderPhaseOrWaitingBadge order={order} compact />}
+      {options.phase === false && !showWaiting ? null : <OrderPhaseOrWaitingBadge order={order} compact />}
       {/* #2350 — a stock shortfall is an exception, so a Status badge. */}
       <StockAtRiskBadge shortfalls={order.reservationShortfalls} />
       {/* #2998 — neutral: a return is routine, not a failure. */}
@@ -246,7 +248,12 @@ function renderStatusBadges(
       {/* #2342 — a hold is an exception (style guide § order-row signals). */}
       <OrderHoldBadge reason={order.activeHoldReason} compact />
       {/* #2703 / #2704 - why routing narrowed the destination fan-out. */}
-      <OrderDestinationRoutingBadge reason={order.destinationRoutingBlockReason} compact />
+      <OrderDestinationRoutingBadge
+        reason={order.destinationRoutingBlockReason}
+        sourceConnectionId={order.sourceConnectionId}
+        display={options.routing ?? 'full'}
+        compact
+      />
       {/* #3544 - edited here; the channel keeps the original. */}
       <OrderEditedBadge
         edited={order.editedInOpenLinker}
@@ -257,7 +264,7 @@ function renderStatusBadges(
       <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
       {/* #3963 - only on a row whose payment did not reach a shop. */}
       <OrderPaymentMarker entries={order.paymentWriteback} />
-      {h.reason && options.health !== false ? (
+      {h.reason && options.reason !== false ? (
         <span className="orders-status-reason" title={h.reason}>
           {h.reason}
         </span>
@@ -406,24 +413,12 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const channelLabel = (platform: string | undefined): string | undefined =>
     platform ? resolvePlatformLabel(platforms, platform) : undefined;
 
-  // id → sandbox/production for the source chip (#3670): two Allegro connections
-  // share a platform label and a dot hue, so the environment is what tells a
-  // sandbox row from a production one at a glance.
-  const environmentByConnection = useMemo(() => {
-    const map = new Map<string, ConnectionEnvironment | null>();
-    (connectionsQuery.data ?? []).forEach((c) => {
-      map.set(c.id, readConnectionEnvironment(c.config));
-    });
-    return map;
-  }, [connectionsQuery.data]);
-
   const sourceChipChannel = (connectionId: string, label: string): ConnectionChipChannel => {
     const platformType = platformByConnection.get(connectionId);
     return {
       platformType,
       label,
       shortLabel: platformType ? resolvePlatformShortLabel(platforms, platformType) : undefined,
-      environment: environmentByConnection.get(connectionId),
     };
   };
 
@@ -460,6 +455,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkCancelOpen, setBulkCancelOpen] = useState(false);
   const [bulkReadOpen, setBulkReadOpen] = useState(false);
+  // #4463 - "send to packing" only means something while routing is on.
+  const [bulkPackingOpen, setBulkPackingOpen] = useState(false);
+  const omsRouting = useOmsRoutingState();
   const isAdmin = useIsAdmin();
   const [exportOpen, setExportOpen] = useState(false);
   // D35: admin and operator only — a viewer never sees the Export button.
@@ -533,21 +531,29 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderOrderIdentity = useCallback(
     (order: OrderRecord): ReactElement => {
       const parsed = parsedFor(order);
-      const firstItem = parsed.items[0];
       const tags = (order.tagIds ?? [])
         .map((id) => tagById.get(id))
         .filter((t): t is OrderTag => t !== undefined);
       return (
-        <OrderIdentityCell
+        <OrderItemsMenuCell
           orderId={order.internalOrderId}
           orderNumber={parsed.orderNumber}
-          firstItemName={firstItem?.name}
-          firstItemImageUrl={firstItem?.imageUrl}
-          itemCount={parsed.items.length}
+          items={parsed.items}
+          currency={parsed.totals?.currency}
+          buyer={customerName(parsed)}
+          city={parsed.shippingAddress?.city}
           onNavigate={() => captureDemoEvent('demo_order_opened', {})}
           tags={tags}
           hasGift={parsed.items.some((item) => item.gift != null)}
           hasBundle={order.hasBundle === true}
+          // #4531 - a fault rides on the thumbnail's corner, not as another label.
+          thumbnailBadge={
+            <OrderDestinationRoutingBadge
+              reason={order.destinationRoutingBlockReason}
+              sourceConnectionId={order.sourceConnectionId}
+              display="mark"
+            />
+          }
         />
       );
     },
@@ -744,23 +750,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderShipmentBadges = useCallback(
     (order: OrderRecord): ReactElement => {
       const f = fulfillmentBadge(order.fulfillmentState, orders);
-      // BE-owned SLA bucket drives the badge (#1108); the live countdown stays
-      // client-side, falling back to the client-derived urgency for older
-      // payloads without slaState.
-      const sla = slaBadge(order.slaState, orders);
-      const due = order.dispatchByAt ?? null;
-      const view = formatShipBy(due);
-      // Estimated ship-by qualifier (#1776): "est." when the deadline is an
-      // OL-side estimate (Erli), absent for marketplace commitments (Allegro).
-      const estMark = order.dispatchByEstimated ? (
-        <span
-          className="text-muted"
-          aria-label={copy.estimated.aria}
-          title={copy.estimated.title}
-        >
-          {copy.estimated.mark}{' '}
-        </span>
-      ) : null;
+      const overdueHours = overdueHoursFor(order);
       // Mapping-aware delivery chip (#1793): outcome + rider stacked.
       const deliveryOutcome = deliveryOutcomeFor(order);
       const canGenerateLabel = labelHrefFor(order) !== undefined;
@@ -785,22 +775,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               {f.label}
             </StatusBadge>
           )}
-          {sla ? (
-            <span className="orders-shipby-row">
-              <StatusBadge tone={sla.tone} withDot compact>
-                {sla.label}
-              </StatusBadge>
-              {view ? (
-                <span className="text-muted orders-cell-sub mono tabular">
-                  {estMark}
-                  {view.remaining}
-                </span>
-              ) : null}
-            </span>
-          ) : due && view ? (
-            <StatusBadge tone={SHIP_BY_TONE[view.level]} withDot compact>
-              {estMark}
-              {view.remaining}
+          {overdueHours !== null ? (
+            <StatusBadge tone="warning" withDot compact>
+              {interpolate(copy.overdueBy, { hours: overdueHours })}
             </StatusBadge>
           ) : null}
           {/* The owner badge says who ships; a quiet accent edge + caret marks
@@ -823,15 +800,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
   const renderMoneyBadges = useCallback(
     (order: OrderRecord): ReactElement => {
       const parsed = parsedFor(order);
-      const pay = paymentBadge(parsed.paymentStatus, orders);
       return (
         <>
-          {pay ? (
-            <StatusBadge tone={pay.tone} withDot compact>
-              {pay.label}
-            </StatusBadge>
-          ) : null}
-          {/* The routed sales document (#2552, ADR-065), shared verbatim with
+          {/* The total carries the payment state (OrderAmount); the routed sales document (#2552, ADR-065), shared verbatim with
               the mobile card so the two cannot drift. */}
           <SalesDocumentCell
             internalOrderId={order.internalOrderId}
@@ -880,31 +851,12 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     (order: OrderRecord): ReactElement => {
       const sourcePlatform = platformByConnection.get(order.sourceConnectionId);
       const source = channelLabel(sourcePlatform);
-      const destPlatform = order.syncStatus[0]
-        ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-        : undefined;
-      const dest = channelLabel(destPlatform);
-      // Multi-destination indicator (#1713): an order fanned out to more than
-      // one destination shows `→ Dest +N` where N is the extra destinations.
-      const extraDests = order.syncStatus.length > 1 ? order.syncStatus.length - 1 : 0;
-      // The inline Retry lives under the order name rather than in its own
-      // trailing column (#1713): a column that only ever renders for failed
-      // rows widened the table past the viewport for every other row.
-      const failed = order.syncStatus.find((s) => s.status === 'failed');
-      const canRetry =
-        failed !== undefined &&
-        order.recordStatus !== 'awaiting_mapping' &&
-        order.recordStatus !== 'source_deleted' &&
-        retryWrite.visible;
-      const isRetrying =
-        retryMutation.isPending &&
-        retryMutation.variables?.internalOrderId === order.internalOrderId;
       return (
         <span className="orders-cell-stack">
           {/* Thumbnail + order ref + item name/`+N`, all owned by the shared
-              cell since #2091. The channel fold and the inline Retry stay
-              siblings BELOW it: both are row affordances rather than part of
-              the order's identity, and #2094 owns relocating the fold. */}
+              cell since #2091. The channel fold stays a sibling BELOW it: a
+              row affordance rather than part of the order's identity. Retry
+              lives in the status popover, beside the reason it fixes (#4562). */}
           {renderOrderIdentity(order)}
           {/* Channel folds under the order name below the Channel column's
               hide breakpoint (#1713) — hidden on wide screens where the
@@ -917,42 +869,57 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                 loading={connectionsQuery.isLoading}
                 channel={sourceChipChannel(order.sourceConnectionId, source)}
               />
-              {dest ? (
-                <span className="text-muted orders-cell-sub">
-                  → {dest}
-                  {extraDests > 0 ? ` +${extraDests}` : ''}
-                </span>
-              ) : null}
             </span>
-          ) : null}
-          {canRetry && failed ? (
-            <ReadOnlyLock active={retryWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <Button
-                tone="ghost"
-                className="button--sm orders-row-retry"
-                disabled={isRetrying || retryWrite.demoReadOnly}
-                onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
-              >
-                {isRetrying ? copy.retry.retrying : copy.retry.action}
-              </Button>
-            </ReadOnlyLock>
           ) : null}
         </span>
       );
     },
-    [
-      platforms,
-      platformByConnection,
-      environmentByConnection,
-      connectionNames,
-      connectionsQuery.isLoading,
-      renderOrderIdentity,
-      retryMutation.isPending,
-      retryMutation.variables,
-      retryWrite.visible,
-      retryWrite.demoReadOnly,
-      copy,
-    ],
+    [platforms, platformByConnection, connectionNames, connectionsQuery.isLoading, renderOrderIdentity],
+  );
+
+  /**
+   * The Status cell (#4562): one word, details in a popover. The popover hides
+   * the badge the word came from and carries Retry for a failed sync, beside the
+   * reason it would fix.
+   */
+  const renderStatusCell = useCallback(
+    (order: OrderRecord): ReactElement => {
+      const health = deriveOrderHealth(order, orders);
+      const word = deriveOrderStatusWord(order.lifecyclePhase, health, {
+        phases: copy.statusWord.phases,
+        inProgress: copy.statusWord.inProgress,
+      });
+      const failed = order.syncStatus.find((s) => s.status === 'failed');
+      const canRetry =
+        failed !== undefined &&
+        order.recordStatus !== 'awaiting_mapping' &&
+        order.recordStatus !== 'source_deleted' &&
+        retryWrite.visible;
+      const isRetrying =
+        retryMutation.isPending &&
+        retryMutation.variables?.internalOrderId === order.internalOrderId;
+      return (
+        <OrderStatusWord
+          word={word}
+          details={renderStatusBadges(order, { ...statusDetailHides(word.source), waiting: true, routing: 'neutral' })}
+          retry={
+            canRetry && failed ? (
+              <ReadOnlyLock active={retryWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  disabled={isRetrying || retryWrite.demoReadOnly}
+                  onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
+                >
+                  {isRetrying ? copy.retry.retrying : copy.retry.action}
+                </Button>
+              </ReadOnlyLock>
+            ) : null
+          }
+        />
+      );
+    },
+    [orders, copy, retryMutation.isPending, retryMutation.variables, retryWrite.visible, retryWrite.demoReadOnly],
   );
 
   const columns: DataTableColumn<OrderRecord>[] = useMemo(
@@ -1015,16 +982,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         // Folds under the order name below 1024px (#1713) — the order cell then
         // renders the channel pill inline instead.
         hideBelow: 1024,
+        // The sales channel only (#4562); where the order goes is on its page.
         cell: (order) => {
           const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
-          const destPlatform = order.syncStatus[0]
-            ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-            : undefined;
-          // An order OpenLinker handles itself has no destination row; say where it
-          // goes rather than leaving the target empty (#3482).
-          const dest = isHandledInOpenLinker(order)
-            ? orders.handledInOpenLinker.channelDestination
-            : channelLabel(destPlatform);
           if (!source) return <span className="text-muted">—</span>;
           return (
             <span className="orders-cell-stack">
@@ -1034,7 +994,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                 loading={connectionsQuery.isLoading}
                 channel={sourceChipChannel(order.sourceConnectionId, source)}
               />
-              {dest ? <span className="text-muted orders-cell-sub">→ {dest}</span> : null}
             </span>
           );
         },
@@ -1045,23 +1004,16 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         // Non-sortable in react-table's model (#1713) — header uses the shared
         // per-label sort control (see the customer column).
         header: <span className="orders-sortstack">{sortLabel(copy.columns.status, 'status')}</span>,
-        // Over three badges show two + "+N more" (#4026); the peek lists all.
-        cell: (order) => (
-          <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-            {renderStatusBadges(order)}
-          </CappedBadges>
-        ),
+        cell: renderStatusCell,
       },
       {
         id: 'shipment',
         width: '17%',
-        // Merged dispatch column (#1713): fulfillment status + ship-by SLA (with
-        // the live countdown) + carrier, one per-label sort control each in the
-        // header. Not `sortable` — the header renders its own sort buttons.
+        // Merged dispatch column (#1713): fulfillment status + a late warning +
+        // carrier. Not `sortable` - the header renders its own sort button.
         header: (
           <span className="orders-sortstack orders-sortstack--left">
             {sortLabel(copy.columns.shipment, 'fulfillment')}
-            {sortLabel(copy.columns.shipBy, 'dispatchBy')}
           </span>
         ),
         cell: (order) => {
@@ -1089,10 +1041,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         id: 'money',
         width: '15%',
         // #2538/#2555 - Total, payment badge, the sales-document line, an
-        // optional tax-rate-conflict badge, the placed and created dates.
+        // optional tax-rate-conflict badge, the placed date (one date, #4562).
         lines: 5,
         align: 'right',
-        // Merged money column (#1713): total + payment pill + placed + created,
+        // Merged money column (#1713): total + payment pill + placed,
         // each an independent per-label sort control in the header (#4026 adds
         // Placed). Not `sortable` — the header renders its own sort buttons.
         header: (
@@ -1100,31 +1052,17 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             {sortLabel(copy.columns.total, 'total')}
             {sortLabel(copy.columns.payment, 'payment')}
             {sortLabel(copy.columns.placed, 'placedAt')}
-            {sortLabel(copy.columns.created, 'createdAt')}
           </span>
         ),
         cell: (order) => {
           const parsed = parsedFor(order);
           return (
             <span className="orders-cell-stack orders-cell-stack--end">
-              {parsed.totals ? (
-                <span className="mono tabular orders-money-total">
-                  {format.money(parsed.totals.total, parsed.totals.currency)}
-                </span>
-              ) : (
-                <span className="text-muted">—</span>
-              )}
+              <OrderAmount parsed={parsed} />
               <CappedBadges align="end" onMore={() => { openPeek(order.internalOrderId); }}>
                 {renderMoneyBadges(order)}
               </CappedBadges>
-              {parsed.placedAt ? (
-                <span className="text-muted orders-cell-sub mono tabular">
-                  <TimeDisplay iso={parsed.placedAt} format="datetime" />
-                </span>
-              ) : null}
-              <span className="text-muted orders-cell-sub mono tabular">
-                <TimeDisplay iso={order.createdAt} format="datetime" />
-              </span>
+              <OrderPlacedTime placedAt={parsed.placedAt} createdAt={order.createdAt} />
             </span>
           );
         },
@@ -1142,10 +1080,8 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         ),
       },
     ],
-    // Deps: columns rebuild when locale, the channel lookup, or the retry
-    // mutation's pending/variables change — the last two so the inline Retry
-    // reflects its in-flight state. `handleRetry` closes over the stable
-    // `mutate` handle, so it doesn't need to be a dep.
+    // Deps: columns rebuild when locale, the channel lookup, or a shared cell
+    // renderer changes (the status cell tracks the retry's in-flight state).
     [
       locale,
       // Every header, label and badge word reads the `orders` namespace.
@@ -1153,8 +1089,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       copy,
       format,
       platformByConnection,
-      // `sourceChipChannel` reads it, so a connections refetch updates the sandbox mark (#3670).
-      environmentByConnection,
       // `channelLabel` closes over the plugin registry as of #2088. The registry
       // array is referentially stable (a provider-level memo over a module
       // constant), so listing it costs no rebuild — but that invariant lives two
@@ -1162,11 +1096,8 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       platforms,
       // #3482 - the packer names under the packing stage.
       packerNameById,
-      retryMutation.isPending,
-      retryMutation.variables,
-      retryWrite.visible,
-      retryWrite.demoReadOnly,
       renderOrderCell,
+      renderStatusCell,
       // Selection state — the select column re-renders as checkboxes toggle (#1109).
       selectedIds,
       headerCheckboxState,
@@ -1234,7 +1165,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           shipment: orders.listColumns.shipment,
           shipmentState: savedViewsCopy.shipmentState,
           shipmentCarrier: savedViewsCopy.shipmentCarrier,
-          shipBy: copy.columns.shipBy,
           money: orders.listColumns.money,
           total: copy.columns.total,
           payment: copy.columns.payment,
@@ -1245,6 +1175,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         viewNames: {
           [ORDER_VIEW_IDS.all]: orders.listFilters.anyStatus,
           ...orders.listFilters.healthLabels,
+          [ORDER_VIEW_IDS.late]: orders.listFilters.views.late,
+          [ORDER_VIEW_IDS.blocked]: orders.listFilters.views.blocked,
+          [ORDER_VIEW_IDS.packBench]: orders.listFilters.views.packBench,
+          [ORDER_VIEW_IDS.buyerNote]: orders.listFilters.views.buyerNote,
+          [ORDER_VIEW_IDS.openReturn]: orders.listFilters.views.openReturn,
         },
         sortLabels: orders.listFilters.sortOptions,
         cells: {
@@ -1298,11 +1233,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               </span>
             ) : null;
           },
-          status: (order) => (
-            <CappedBadges onMore={() => { openPeek(order.internalOrderId); }}>
-              {renderStatusBadges(order)}
-            </CappedBadges>
-          ),
+          status: renderStatusCell,
           shipmentState: (order) => {
             const generateLabelHref = labelHrefFor(order);
             return (
@@ -1325,20 +1256,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             const carrier = carrierFor(order);
             return carrier ? <span className="orders-cell-stack">{renderShipmentPopover(order, carrier)}</span> : null;
           },
-          moneyTotal: (order) => {
-            const parsed = parsedFor(order);
-            return (
-              <span className="orders-cell-stack orders-cell-stack--end">
-                {parsed.totals ? (
-                  <span className="mono tabular orders-money-total">
-                    {format.money(parsed.totals.total, parsed.totals.currency)}
-                  </span>
-                ) : (
-                  <span className="text-muted">—</span>
-                )}
-              </span>
-            );
-          },
+          moneyTotal: (order) => (
+            <span className="orders-cell-stack orders-cell-stack--end">
+              <OrderAmount parsed={parsedFor(order)} />
+            </span>
+          ),
           moneyPayment: (order) => {
             const pay = paymentBadge(parsedFor(order).paymentStatus, orders);
             return pay ? (
@@ -1374,9 +1296,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
             const placedAt = parsedFor(order).placedAt;
             return placedAt ? (
               <span className="orders-cell-stack orders-cell-stack--end">
-                <span className="text-muted orders-cell-sub mono tabular">
-                  <TimeDisplay iso={placedAt} format="datetime" />
-                </span>
+                <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
               </span>
             ) : null;
           },
@@ -1398,11 +1318,11 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       format,
       platforms,
       platformByConnection,
-      environmentByConnection,
       connectionNames,
       connectionsQuery.isLoading,
       parsedFor,
       renderOrderCell,
+      renderStatusCell,
       renderShipmentBadges,
       labelHrefFor,
       carrierFor,
@@ -1417,9 +1337,13 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       [ORDER_VIEW_IDS.awaitingMapping]: summary?.awaitingMapping,
       [ORDER_VIEW_IDS.awaitingDispatch]: summary?.awaitingDispatch,
       [ORDER_VIEW_IDS.sourceDeleted]: summary?.sourceDeleted,
-      [ORDER_VIEW_IDS.synced]: summary?.synced,
+      [ORDER_VIEW_IDS.late]: slaSummary?.overdue,
+      [ORDER_VIEW_IDS.blocked]: lifecycleSummary?.blocked,
+      [ORDER_VIEW_IDS.packBench]: summary?.onPackBench,
+      [ORDER_VIEW_IDS.buyerNote]: summary?.hasBuyerNote,
+      [ORDER_VIEW_IDS.openReturn]: summary?.openReturn,
     }),
-    [summary],
+    [summary, slaSummary, lifecycleSummary],
   );
   // The flag is constant for this body's lifetime (the wrapper keys on it), so
   // the hook is called on the same path every render.
@@ -1449,7 +1373,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
     const known = new Set<string>(ORDER_LIST_COLUMN_IDS);
     const ids = remembered.filter((id, index) => known.has(id) && remembered.indexOf(id) === index);
     if (ids.length === 0 || ids.join() === view.current.columns.join()) return;
-    view.columnsPanel.onColumnsChange(ids);
+    view.setColumns(ids);
   }, [view, viewReady]);
 
   const toViewColumns = view?.toColumns;
@@ -1495,41 +1419,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       : query.data
         ? { value: offset + query.data.items.length, atLeast: true }
         : null;
-
-  const freshestIso = useMemo(() => freshestUpdate(query.data?.items ?? []), [query.data?.items]);
-  const freshness =
-    freshestIso === null ? null : interpolate(copy.freshness, { time: format.time(freshestIso) });
-
-  function refreshAll(): void {
-    void query.refetch();
-    void summaryQuery.refetch();
-    void slaSummaryQuery.refetch();
-  }
-
-  // `R` keyboard shortcut — operator-cockpit "refresh everything visible".
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent): void {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        refreshAll();
-      }
-    }
-    document.addEventListener('keydown', onKeydown);
-    return () => { document.removeEventListener('keydown', onKeydown); };
-    // Empty deps: the listener fires `refreshAll`, which closes over the two
-    // React-Query refetch handles (stable per query instance) — no rebind
-    // needed; the handler reads fresh state at fire-time via the closure.
-  }, []);
 
   const dispatchDefaultHint = interpolate(bulkCopy.dispatchDefaultHint, {
     cap: BULK_DISPATCH_MAX_ITEMS,
@@ -1674,7 +1563,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
           {dueView.remaining}
         </StatusCardBadge>
       ) : undefined;
-    const extras = renderStatusBadges(order, { phase: false, health: false });
+    const extras = renderStatusBadges(order, { phase: false, health: false, reason: false });
     const shipBy = (withDeadline: string, without: string): string =>
       deadline ? interpolate(withDeadline, { date: deadline }) : without;
     const stage = showsPackingStage(order) ? derivePackingStage(order.handledInOpenLinker, orders) : null;
@@ -1813,58 +1702,59 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
 
   return (
     <PageLayout
-      eyebrow={freshness ?? copy.eyebrow}
+      eyebrow={copy.eyebrow}
       title={copy.title}
       actions={
-        <div className="button-group">
-          {/* #3775 - a plain link, no count: counting only what the map can answer
-              needs each source's adapter, too much work for the busiest page. */}
-          <Link className="button button--ghost button--sm" to="/orders/payments">
-            {paymentKindsCopy.ordersListLink}
-          </Link>
-          <GiftsGuide variant="list" />
-          {exportAccess.canWrite || exportAccess.demoReadOnly ? (
-            <ReadOnlyLock active={exportAccess.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <Button
-                tone="secondary"
-                className="button--sm"
-                disabled={exportAccess.demoReadOnly}
-                onClick={() => {
-                  setExportScope('view');
-                  setExportOpen(true);
-                }}
+        <>
+          <div className="button-group">
+            {/* #3775 - a plain link, no count: counting only what the map can answer
+                needs each source's adapter, too much work for the busiest page. */}
+            <Link className="button button--ghost button--sm" to="/orders/payments">
+              {paymentKindsCopy.ordersListLink}
+            </Link>
+            {exportAccess.canWrite || exportAccess.demoReadOnly ? (
+              <ReadOnlyLock
+                active={exportAccess.demoReadOnly}
+                message={demoReadOnlyActionMessage()}
               >
-                {copy.export}
-              </Button>
-            </ReadOnlyLock>
-          ) : null}
-          {/* The control hides itself on a phone — cards ignore columns. With
-              saved views the Columns panel in the filter row replaces it. */}
-          {view ? null : (
-            <span className="tour-anchor" data-tour="orders-columns">
-              <OrderColumnVisibilityControl
-                visibleColumnIds={visibleColumnIds}
-                onVisibleColumnIdsChange={setVisibleColumnIds}
-              />
-            </span>
-          )}
-          <Button tone="ghost" className="button--sm" onClick={refreshAll}>
-            {copy.refresh}
-            <span className="button__shortcut">R</span>
-          </Button>
-        </div>
+                <Button
+                  tone="secondary"
+                  className="button--sm"
+                  disabled={exportAccess.demoReadOnly}
+                  onClick={() => {
+                    setExportScope('view');
+                    setExportOpen(true);
+                  }}
+                >
+                  {copy.export}
+                </Button>
+              </ReadOnlyLock>
+            ) : null}
+            {/* The control hides itself on a phone — cards ignore columns. With
+                saved views the Columns panel in the filter row replaces it. */}
+            {view ? null : (
+              <span className="tour-anchor" data-tour="orders-columns">
+                <OrderColumnVisibilityControl
+                  visibleColumnIds={visibleColumnIds}
+                  onVisibleColumnIdsChange={setVisibleColumnIds}
+                />
+              </span>
+            )}
+            <SyncNowAction
+              connections={connectionsQuery.data ?? []}
+              kind="orders"
+              copy={copy.syncNow}
+              testId="orders-sync-now"
+              className="button--sm"
+            />
+          </div>
+        </>
       }
     >
-      {/* Status bar (#4026): the health partition as tabs, and "Needs a look"
-          as one line beside them. */}
-      {view ? (
-        // The views strip replaces the health tabs: its built-in views ARE the
-        // five health buckets, with the same counts.
-        <div className="list-statusbar list-statusbar--views">
-          <ViewsBar {...view.viewsBar} />
-          <OrderAttentionSummary filtersApi={filtersApi} summary={summary} slaSummary={slaSummary} />
-        </div>
-      ) : (
+      {/* With saved views the health buckets and the old "Needs a look" row
+          are built-in views (#4562). The legacy list keeps its health tabs:
+          there is no other way to pick a health there. */}
+      {view ? null : (
         <div className="list-statusbar">
           <OrderStatusTabs
             value={health}
@@ -1873,7 +1763,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               filtersApi.setHealth(next);
             }}
           />
-          <OrderAttentionSummary filtersApi={filtersApi} summary={summary} slaSummary={slaSummary} />
         </div>
       )}
 
@@ -1883,12 +1772,12 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
         tags={tagsQuery.data ?? []}
         tagById={lookupTag}
         summary={summary}
-        slaSummary={slaSummary}
         lifecycleSummary={lifecycleSummary}
         resultCount={resultCount}
         storesPersonalData={storesPersonalData}
         formatDay={formatDay}
-        trailing={view ? <ColumnsPanel {...view.columnsPanel} /> : undefined}
+        columns={view ? <ColumnsPanel {...view.columnsPanel} /> : undefined}
+        views={view ? <ViewsBar {...view.viewsBar} /> : undefined}
       />
 
       {view?.editedBar ? (
@@ -2130,6 +2019,21 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                         </Button>
                       </ReadOnlyLock>
                     ) : null}
+                    {bulkVisible && omsRouting === 'on' ? (
+                      <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
+                        <Button
+                          tone="secondary"
+                          data-testid="orders-bulk-packing"
+                          disabled={bulkLocked || selectionBlockReason !== null}
+                          title={selectionBlockReason ?? undefined}
+                          onClick={() => { setBulkPackingOpen(true); }}
+                        >
+                          {interpolate(bulkCopy.sendToPacking.trigger, {
+                            count: format.number(selectedOrders.length),
+                          })}
+                        </Button>
+                      </ReadOnlyLock>
+                    ) : null}
                     {bulkVisible && (isAdmin || bulkLocked) ? (
                       <ReadOnlyLock active={bulkLocked} message={demoReadOnlyActionMessage()}>
                         <Button
@@ -2196,15 +2100,10 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               // href exists, and nesting interactive content inside that anchor
               // is what bit Invoices (#2090).
               title: renderOrderIdentity,
+              // Same rules as the desktop row (#4562): no destination, only the placed date.
               subtitle: (order) => {
                 const source = channelLabel(platformByConnection.get(order.sourceConnectionId));
-                const destPlatform = order.syncStatus[0]
-                  ? platformByConnection.get(order.syncStatus[0].destinationConnectionId)
-                  : undefined;
-                const dest = channelLabel(destPlatform);
-                // Multi-destination indicator (#1713) — extra destinations beyond
-                // the first, mirroring the desktop order cell.
-                const extraDests = order.syncStatus.length > 1 ? order.syncStatus.length - 1 : 0;
+                const placedAt = parsedFor(order).placedAt;
                 return (
                   <span className="orders-card-sub">
                     {source ? (
@@ -2215,13 +2114,7 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                         channel={sourceChipChannel(order.sourceConnectionId, source)}
                       />
                     ) : null}
-                    {dest ? (
-                      <span className="text-muted orders-cell-sub">
-                        → {dest}
-                        {extraDests > 0 ? ` +${extraDests}` : ''}
-                      </span>
-                    ) : null}
-                    <TimeDisplay iso={order.createdAt} format="relative" />
+                    <OrderPlacedTime placedAt={placedAt} createdAt={order.createdAt} />
                   </span>
                 );
               },
@@ -2233,7 +2126,6 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
               // is not a summary.
               summary: (order) => {
                 const parsed = parsedFor(order);
-                const pay = paymentBadge(parsed.paymentStatus, orders);
                 const cust = customerName(parsed);
                 // Snapshot-only (#1776): method name → method id → pickup name.
                 const carrier =
@@ -2272,22 +2164,9 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                     <dl className="orders-card-facts">
                       <div>
                         <dt>{copy.cardFacts.total}</dt>
-                        <dd className="mono tabular">
-                          {parsed.totals
-                            ? format.money(parsed.totals.total, parsed.totals.currency)
-                            : '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{copy.cardFacts.payment}</dt>
+                        {/* The total carries the payment state, as on the desktop row. */}
                         <dd>
-                          {pay ? (
-                            <StatusBadge tone={pay.tone} withDot compact>
-                              {pay.label}
-                            </StatusBadge>
-                          ) : (
-                            '—'
-                          )}
+                          <OrderAmount parsed={parsed} />
                         </dd>
                       </div>
                       <div>
@@ -2428,75 +2307,17 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
                   </div>
                 );
               },
+              // The SAME status word + popover (Retry inside) as the desktop
+              // Status cell, and only the overdue warning, never a countdown (#4562).
               meta: (order) => {
-                const h = deriveOrderHealth(order, orders);
-                const shipBy = formatShipBy(order.dispatchByAt ?? null);
-                const sla = slaBadge(order.slaState, orders);
-                const fulfillment = fulfillmentBadge(order.fulfillmentState, orders);
-                const failed = order.syncStatus.find((s) => s.status === 'failed');
-                const isRetrying =
-                  retryMutation.isPending &&
-                  retryMutation.variables?.internalOrderId === order.internalOrderId;
+                const overdueHours = overdueHoursFor(order);
                 return (
                   <span className="data-table__badge-row">
-                    <StatusBadge tone={h.tone} withDot compact>
-                      {h.label}
-                    </StatusBadge>
-                    <OrderHiddenBadge
-                      hiddenAt={order.hiddenAt}
-                      personalDataErasedAt={order.personalDataErasedAt}
-                    />
-                    <OrderPhaseOrWaitingBadge order={order} compact />
-                    <OrderHoldBadge reason={order.activeHoldReason} compact />
-                    <OrderDestinationRoutingBadge
-                      reason={order.destinationRoutingBlockReason}
-                      compact
-                    />
-                    <OrderEditedBadge
-                      edited={order.editedInOpenLinker}
-                      needsAttention={order.editsNeedAttention}
-                      compact
-                    />
-                    <OmsAttentionBadges entries={order.omsAttention ?? []} compact />
-                    <OrderPaymentMarker entries={order.paymentWriteback} />
-                    <StatusBadge tone={fulfillment.tone} withDot compact>
-                      {fulfillment.label}
-                    </StatusBadge>
-                    {sla ? (
-                      <StatusBadge tone={sla.tone} withDot compact>
-                        {sla.label}
+                    {renderStatusCell(order)}
+                    {overdueHours !== null ? (
+                      <StatusBadge tone="warning" withDot compact>
+                        {interpolate(copy.overdueBy, { hours: overdueHours })}
                       </StatusBadge>
-                    ) : shipBy ? (
-                      <StatusBadge tone={SHIP_BY_TONE[shipBy.level]} withDot compact>
-                        {order.dispatchByEstimated ? (
-                          <span
-                            className="text-muted"
-                            aria-label={copy.estimated.aria}
-                            title={copy.estimated.title}
-                          >
-                            {copy.estimated.mark}{' '}
-                          </span>
-                        ) : null}
-                        {shipBy.remaining}
-                      </StatusBadge>
-                    ) : null}
-                    {failed &&
-                    order.recordStatus !== 'awaiting_mapping' &&
-                    order.recordStatus !== 'source_deleted' &&
-                    retryWrite.visible ? (
-                      <ReadOnlyLock
-                        active={retryWrite.demoReadOnly}
-                        message={demoReadOnlyActionMessage()}
-                      >
-                        <Button
-                          tone="ghost"
-                          className="button--sm"
-                          disabled={isRetrying || retryWrite.demoReadOnly}
-                          onClick={() => { handleRetry(order.internalOrderId, failed.destinationConnectionId); }}
-                        >
-                          {isRetrying ? copy.retry.retrying : copy.retry.action}
-                        </Button>
-                      </ReadOnlyLock>
                     ) : null}
                   </span>
                 );
@@ -2552,6 +2373,13 @@ function OrdersListPageBody({ savedViews }: { savedViews: boolean }): ReactEleme
       <BulkBuyerNoteReadDialog
         open={bulkReadOpen}
         onOpenChange={setBulkReadOpen}
+        orders={selectedOrders}
+        onComplete={clearSelection}
+      />
+
+      <BulkSendToPackingDialog
+        open={bulkPackingOpen}
+        onOpenChange={setBulkPackingOpen}
         orders={selectedOrders}
         onComplete={clearSelection}
       />

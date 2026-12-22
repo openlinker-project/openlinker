@@ -1,9 +1,9 @@
 /**
- * "What the system can do now" (#4398)
+ * "What a rule can do" (#4398, #4472)
  *
- * One row per action: icon, name, "spends money" when it cannot be undone, and
- * either "Works." or our own sentence for why not (the server's reason is only a
- * fallback). A status dot closes the row.
+ * One row per step: icon, name, "spends money" when it cannot be undone, and
+ * one plain sentence on what the step does. A step that does not work yet says
+ * why instead (our own sentence; the server's reason is only a fallback).
  *
  * @module apps/web/src/features/automation/components
  */
@@ -34,7 +34,7 @@ export function AutomationActionAvailabilityPanel({
           return (
             <li
               key={action.action}
-              className={works ? '' : 'is-off'}
+              className={works ? undefined : 'is-off'}
               data-tour={!action.irreversible ? undefined : 'automations-money'}
             >
               <span className="auto-acts__ic">
@@ -45,9 +45,12 @@ export function AutomationActionAvailabilityPanel({
                   <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
                   {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
                 </span>
-                <small>{works ? copy.works : (reason ?? action.reason ?? '')}</small>
+                <small>
+                  {works
+                    ? ((copy.does as Record<string, string>)[action.action] ?? '')
+                    : (reason ?? action.reason ?? '')}
+                </small>
               </span>
-              <i className={`auto-dot auto-dot--${works ? 'ok' : 'off'}`} aria-hidden="true" />
             </li>
           );
         })}

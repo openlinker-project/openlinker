@@ -114,7 +114,5 @@ export function createReturnsListRegistry(input: ReturnsListConfigInput): ListRe
     sorts: [],
     defaultSort: { key: 'opened', dir: 'desc' },
     systemViews: returnsSystemViews(input.viewNames),
-    pinned: [ALL_RETURNS_VIEW_ID, 'needs_receiving', 'needs_disposition', 'restock_blocked', 'orphans'],
-    lockedViewIds: [ALL_RETURNS_VIEW_ID, 'needs_receiving'],
   };
 }

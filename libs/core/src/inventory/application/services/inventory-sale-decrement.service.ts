@@ -66,7 +66,11 @@ import {
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
-import { MasterProductNotFoundError } from '@openlinker/core/products';
+import {
+  BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
+  type IBundleMasterSyncService,
+  MasterProductNotFoundError,
+} from '@openlinker/core/products';
 import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { isRequestNotSentError } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
@@ -89,6 +93,7 @@ import {
   buildSaleDecrementIdempotencyKey,
   buildUnresolvedSaleDecrementKey,
   deriveSaleDecrementAttention,
+  isUnroutedSaleWorkId,
   resolveSaleDecrementOwner,
   saleDecrementPositionLockKey,
   SALE_DECREMENT_POSITION_LOCK_TTL_MS,
@@ -112,6 +117,14 @@ import type {
 /** An owner's adapter, or the reason it could not be built. */
 type AdapterResolution = { readonly adapter: InventoryMasterPort } | { readonly error: string };
 
+/** A row in one of these states took (or may have taken) the units out of the master. */
+const LOWERED_STATUSES: readonly InventorySaleDecrement['status'][] = [
+  'applied',
+  'deduplicated',
+  'pending',
+  'in_doubt',
+];
+
 @Injectable()
 export class InventorySaleDecrementService implements IInventorySaleDecrementService {
   private readonly logger = new Logger(InventorySaleDecrementService.name);
@@ -128,7 +141,9 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     @Inject(SYNC_LOCK_TOKEN)
     private readonly syncLock: SyncLockPort,
     @Inject(RESERVATION_SERVICE_TOKEN)
-    private readonly reservations: IReservationService
+    private readonly reservations: IReservationService,
+    @Inject(BUNDLE_MASTER_SYNC_SERVICE_TOKEN)
+    private readonly bundleMasters: IBundleMasterSyncService
   ) {}
 
   async decrementForWork(input: DecrementForWorkInput): Promise<DecrementForWorkResult> {
@@ -138,6 +153,13 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     // One adapter per owner per run: a two-master basket builds two, never one
     // per line.
     const adapters = new Map<string, Promise<AdapterResolution>>();
+    // An order can be lowered once while unrouted (OMS off: the storefront or
+    // a mirror destination) and later routed (OMS switched on, a re-route),
+    // or the other way round. Each path keys its own rows, so each must see
+    // what the OTHER already took out, or the same sale is lowered twice.
+    // Read once here so a skip needs no lock; the fresh-write path reads it
+    // again under the position lock (see `decrementLine`).
+    const crossPath = await this.readCrossPath(input);
     const outcomes: SaleDecrementLineOutcome[] = [];
     const holdCloseFailedLineIds: string[] = [];
 
@@ -153,9 +175,17 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
         );
         continue;
       }
-      outcomes.push(
-        await this.decrementLine(input, line, positions, adapters, holdCloseFailedLineIds)
+      const outcome = await this.decrementLine(
+        input,
+        line,
+        positions,
+        adapters,
+        holdCloseFailedLineIds,
+        crossPath
       );
+      if (outcome !== null) {
+        outcomes.push(outcome);
+      }
     }
 
     // #3479 shares this table for the sale REVERSAL its cancellation runs
@@ -180,13 +210,20 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
     line: SaleDecrementLineInput,
     positions: readonly InventoryOwnerPosition[],
     adapters: Map<string, Promise<AdapterResolution>>,
-    holdCloseFailedLineIds: string[]
-  ): Promise<SaleDecrementLineOutcome> {
+    holdCloseFailedLineIds: string[],
+    crossPath: ReadonlyMap<string, InventorySaleDecrement>
+  ): Promise<SaleDecrementLineOutcome | null> {
     const resolution = resolveSaleDecrementOwner(positions, {
       productId: line.productId,
       productVariantId: line.productVariantId,
       locationId: input.locationId,
     });
+    if (
+      input.onlyOwnerConnectionId !== undefined &&
+      (resolution.kind === 'blocked' || resolution.ownerConnectionId !== input.onlyOwnerConnectionId)
+    ) {
+      return null;
+    }
 
     if (resolution.kind === 'blocked') {
       const ref = this.lineRef(
@@ -215,11 +252,44 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
       buildSaleDecrementIdempotencyKey(owner, input.workId, line.orderLineId)
     );
 
-    if (owner === input.orderSourceConnectionId) {
+    const loweredElsewhere = crossPath.get(`${owner}|${line.orderLineId}`);
+    if (loweredElsewhere !== undefined) {
+      return this.skipLoweredElsewhere(input, line, ref, loweredElsewhere, holdCloseFailedLineIds);
+    }
+
+    const ownerIsSource = owner === input.orderSourceConnectionId;
+    const bundleLineOwner = (input.bundleLineOwners ?? [input.orderSourceConnectionId]).includes(owner);
+    const ownerHasOrder =
+      ownerIsSource || bundleLineOwner || input.ownersHoldingOrder?.includes(owner) === true;
+    const askShop = bundleLineOwner && line.bundleProductId !== undefined;
+    let ownerLoweredLine = ownerHasOrder;
+    const prior = askShop ? await this.decrements.findByKey(ref.idempotencyKey) : null;
+    if (prior !== null && prior.status !== 'retryable') {
+      // Already decided on an earlier run (a re-ingestion, a job retry): keep
+      // that decision rather than asking the shop again.
+      ownerLoweredLine = prior.status === 'skipped';
+    } else if (askShop && line.bundleProductId !== undefined) {
+      // The shop sold the BUNDLE product. It took this component out only when
+      // it composes the bundle itself; a composition known only to OpenLinker
+      // left the component untouched there, so it is lowered here.
+      try {
+        ownerLoweredLine = await this.bundleMasters.isNativeBundleInMaster(line.bundleProductId, owner);
+      } catch (error) {
+        await this.decrements.recordUnclaimed(ref, {
+          status: 'retryable',
+          reason: 'adapter-unresolved',
+          detail: `could not read whether the shop composes bundle ${line.bundleProductId}: ${error instanceof Error ? error.message : String(error)}`,
+        });
+        return this.reportRow(line, await this.decrements.findByKey(ref.idempotencyKey), false);
+      }
+    }
+    if (ownerLoweredLine) {
       await this.decrements.recordUnclaimed(ref, {
         status: 'skipped',
-        reason: 'source-is-owner',
-        detail: 'the order came from this product master, which lowered its own stock',
+        reason: ownerIsSource ? 'source-is-owner' : 'order-in-owner',
+        detail: ownerIsSource
+          ? 'the order came from this product master, which lowered its own stock'
+          : 'the order was created in this product master before routing, which lowered its own stock',
       });
       const row = await this.decrements.findByKey(ref.idempotencyKey);
       // The shop already lowered its own stock, so the hold must stop counting
@@ -260,6 +330,14 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
           holdCloseFailedLineIds.push(line.orderLineId);
         }
         return await this.reportExisting(line, existing, adapters, resolution.position);
+      }
+
+      // The other path takes this same position lock before it claims, so
+      // re-reading here closes the window in which an unrouted and a routed run
+      // of one order both missed each other in the unlocked read above.
+      const lateCrossPath = (await this.readCrossPath(input)).get(`${owner}|${line.orderLineId}`);
+      if (lateCrossPath !== undefined) {
+        return await this.skipLoweredElsewhere(input, line, ref, lateCrossPath, holdCloseFailedLineIds);
       }
 
       const adapter = await this.resolveAdapter(owner, adapters);
@@ -473,6 +551,50 @@ export class InventorySaleDecrementService implements IInventorySaleDecrementSer
       }
     }
     return this.reportRow(line, await this.decrements.findByKey(existing.idempotencyKey), false);
+  }
+
+  /**
+   * The rows the OTHER path (unrouted vs routed) wrote for this order that took,
+   * or may have taken, units out of a master - keyed `{owner}|{orderLineId}`.
+   */
+  private async readCrossPath(
+    input: DecrementForWorkInput
+  ): Promise<Map<string, InventorySaleDecrement>> {
+    const crossPath = new Map<string, InventorySaleDecrement>();
+    const unrouted = isUnroutedSaleWorkId(input.workId);
+    for (const row of await this.decrements.findByOrderId(input.orderId)) {
+      if (
+        row.ownerConnectionId !== null &&
+        row.idempotencyKey.startsWith('sale:') &&
+        isUnroutedSaleWorkId(row.workId) !== unrouted &&
+        LOWERED_STATUSES.includes(row.status)
+      ) {
+        crossPath.set(`${row.ownerConnectionId}|${row.orderLineId}`, row);
+      }
+    }
+    return crossPath;
+  }
+
+  /** Record the line as skipped because the other path already lowered it. */
+  private async skipLoweredElsewhere(
+    input: DecrementForWorkInput,
+    line: SaleDecrementLineInput,
+    ref: SaleDecrementLineRef,
+    loweredElsewhere: InventorySaleDecrement,
+    holdCloseFailedLineIds: string[]
+  ): Promise<SaleDecrementLineOutcome> {
+    await this.decrements.recordUnclaimed(ref, {
+      status: 'skipped',
+      reason: 'order-in-owner',
+      detail: isUnroutedSaleWorkId(loweredElsewhere.workId)
+        ? 'already lowered for this order before it was routed'
+        : 'already lowered for this order by its routed fulfilment work',
+    });
+    const row = await this.decrements.findByKey(ref.idempotencyKey);
+    if (!(await this.consumeHoldIfSettled(input.orderId, line.orderLineId, row))) {
+      holdCloseFailedLineIds.push(line.orderLineId);
+    }
+    return this.reportRow(line, row, false);
   }
 
   private reportRow(

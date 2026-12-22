@@ -24,6 +24,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import type { Connection } from '../api/connections.types';
 import { hasMissingCredentials } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';
+import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { useProductMasterConnections } from '../hooks/use-product-master-connections';
 import {
   buildEditConnectionSchema,
@@ -41,9 +42,10 @@ import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
 import { PaymentWritebackSection } from './payment-writeback-section';
 import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
-import { LabelPurchaseNotificationSection } from './label-purchase-notification-section';
+import { ShippingNoticeTimingSection } from './shipping-notice-timing-section';
+import { CarrierNoticeSection } from './carrier-notice-section';
 import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
-import { readNotifyOnLabelPurchase } from '../lib/label-purchase-notification';
+import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
 import { PaymentMethodsLinkSection } from './payment-methods-link-section';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
@@ -84,6 +86,8 @@ interface EditConnectionFormProps {
   mark?: ReactNode;
   /** Replaces the default one-line description (platform, environment, status). */
   subtitle?: ReactNode;
+  /** Line under the condensed title once the page scrolls (what this page is). */
+  eyebrow?: string;
   /** Page title; the connection's name when omitted. */
   title?: ReactNode;
 }
@@ -440,6 +444,19 @@ function readSellerDefaults(
   };
 }
 
+// The config a form was reset from; it was serialised by this component, so a
+// parse failure means "nothing loaded" rather than a user error.
+function readLoadedConfig(configText: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(configText ?? '{}');
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function isParseableJson(text: string): boolean {
   try {
     JSON.parse(text);
@@ -449,7 +466,23 @@ function isParseableJson(text: string): boolean {
   }
 }
 
-export function EditConnectionForm({ connection, backTo, mark, subtitle, title }: EditConnectionFormProps): ReactElement {
+
+/**
+ * Marks the save bar while it is stuck to the bottom of the window, so it drops
+ * its bottom corners only then. A stuck bar sits flush with the viewport edge,
+ * which a 1px inset root makes it overhang.
+ */
+function observeStuckToBottom(el: HTMLDivElement | null): (() => void) | undefined {
+  if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+  const io = new IntersectionObserver(
+    ([entry]) => el.toggleAttribute('data-stuck', entry.intersectionRatio < 1),
+    { rootMargin: '0px 0px -1px 0px', threshold: [1] }
+  );
+  io.observe(el);
+  return () => io.disconnect();
+}
+
+export function EditConnectionForm({ connection, backTo, mark, subtitle, title, eyebrow }: EditConnectionFormProps): ReactElement {
   const apiClient = useApiClient();
   const updateConnection = useUpdateConnectionMutation();
   const { showToast } = useToast();
@@ -458,6 +491,11 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
   // DEF-21: advisory notices the save returned. They outlive the toast, so the
   // form stays put and lets the operator read them before moving on.
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
+  // A changed storefront URL is where orders are sent to the OpenLinker module,
+  // so the save re-runs the connection test and warns under the field when the
+  // module does not answer there. Advisory only: the save already happened.
+  const testConnection = useTestConnectionMutation();
+  const [storefrontWarning, setStorefrontWarning] = useState<string | null>(null);
   const navigate = useNavigate();
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
@@ -566,8 +604,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
       // "When the buyer pays later" (#3963) — platform-neutral.
       paymentWriteback: readPaymentWritebackForm(connection.config),
-      // "Tell the shop when a label is bought" (#4097) — carrier connections.
-      notifyOnLabelPurchase: readNotifyOnLabelPurchase(connection.config),
+      // When a sales channel gets the tracking number (#4465).
+      trackingNoticeMoment: readTrackingNoticeMoment(connection.config),
       // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
       buyerDataRetention: readBuyerDataSettings(connection.config),
       // Plugin-owned structured fields (#1330) — the platform's contribution
@@ -583,11 +621,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
 
   // The guided tour (and any other writer) saves a setting while this page is open; without a reset the
   // form keeps showing the old value and a later Save would write it back. A form with unsaved edits is left alone.
+  // Read during render: react-hook-form only tracks `isDirty` once it has been read, so reading it
+  // first inside the effect returned false and a sibling save wiped the operator's unsaved edits.
+  const { isDirty } = form.formState;
   const seenUpdatedAtRef = useRef(connection.updatedAt);
   useEffect(() => {
     if (seenUpdatedAtRef.current === connection.updatedAt) return;
     seenUpdatedAtRef.current = connection.updatedAt;
-    if (!form.formState.isDirty) form.reset(buildDefaultValues());
+    if (!isDirty) form.reset(buildDefaultValues());
     // Only a new server version resets the form, so the effect depends on that alone (the react-hooks lint rule is not enabled in this repo).
   }, [connection.updatedAt]);
 
@@ -818,14 +859,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
 
-  // #4097 — re-serialize `config.shipping.notifyMarketplaceOnLabelPurchase` into
+  // #4465 — re-serialize `config.shipping.trackingNoticeMoment` into
   // configText. Same shape as `syncFulfilmentOwnershipToJson`: the section sets
   // the value FIRST; the merge keeps the namespace's other keys.
-  function syncLabelPurchaseNotificationToJson(): void {
+  function syncTrackingNoticeMomentToJson(): void {
     if (!configIsParseable) return;
     const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
     const merged = mergeStructuredIntoConfig(parsed, {
-      notifyOnLabelPurchase: form.getValues('notifyOnLabelPurchase'),
+      trackingNoticeMoment: form.getValues('trackingNoticeMoment'),
     });
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
@@ -864,7 +905,24 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
     showToast({ tone: 'error', title: copy.notSavedTitle, description });
   };
 
+  const findStorefrontModuleWarning = async (
+    config: Record<string, unknown>,
+  ): Promise<string | null> => {
+    try {
+      const result = await testConnection.mutateAsync(connection.id);
+      if (result.outcome !== 'module-unreachable') return null;
+      // Same fallback the backend uses for the module address.
+      const url =
+        typeof config.storefrontBaseUrl === 'string' ? config.storefrontBaseUrl : config.baseUrl;
+      return interpolate(copy.moduleUnreachable, { url: typeof url === 'string' ? url : '' });
+    } catch {
+      // A test that could not run says nothing about the module.
+      return null;
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
+    setStorefrontWarning(null);
     try {
       const input = toUpdateConnectionInput(values);
       // A sibling plugin-owned panel (e.g. a platform's CredentialsPanel) may
@@ -877,6 +935,18 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       // anything the operator actually edited in the raw JSON still wins.
       const fresh = await apiClient.connections.getById(connection.id);
       const mergedConfig: Record<string, unknown> = { ...fresh.config, ...input.config };
+      // #4462 - a key the operator cleared (present at load, absent from this
+      // form's config) must stay cleared; the spread above would otherwise put
+      // the stored value back, e.g. a broken storefront URL that cannot be removed.
+      // "Present at load" is the config this form was last reset from, not the
+      // live `connection` prop: a sibling panel's save refreshes that prop while
+      // the form is dirty, and its new keys must survive the spread.
+      if (input.config) {
+        const loadedConfig = readLoadedConfig(form.formState.defaultValues?.configText);
+        for (const key of Object.keys(loadedConfig)) {
+          if (!(key in input.config)) delete mergedConfig[key];
+        }
+      }
       // #3149/#3166 review — for a viable pricing DESTINATION,
       // `config.pricingRule` is owned exclusively by the dedicated
       // `PricingAndSyncSection` page (nested `{default, sourceOverrides}`,
@@ -911,10 +981,17 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
         title: copy.updatedTitle,
         description: copy.updatedDescription,
       });
+      const moduleWarning =
+        fresh.config.storefrontBaseUrl !== mergedConfig.storefrontBaseUrl
+          ? await findStorefrontModuleWarning(mergedConfig)
+          : null;
+      setStorefrontWarning(moduleWarning);
       if (saved?.warnings && saved.warnings.length > 0) {
         setSaveWarnings(saved.warnings);
         return;
       }
+      // Stay on the form so the warning under the field is read.
+      if (moduleWarning !== null) return;
       void navigate(`/connections/${connection.id}`);
     } catch (error) {
       // #3207 — a 400 naming `config.stockLocationOverride` (unknown/retired
@@ -1048,6 +1125,9 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
               syncObjectToJson={syncSubiektCapabilitiesToJson}
               syncInpostSenderAddressToJson={syncInpostSenderAddressToJson}
               syncInfaktBankAccountToJson={syncInfaktBankAccountToJson}
+              fieldWarnings={
+                storefrontWarning === null ? undefined : { storefrontBaseUrl: storefrontWarning }
+              }
             />
           ) : null}
 
@@ -1173,22 +1253,26 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
     });
   }
 
-  // #4097 - read only by the label-purchase dispatch path: a carrier connection. InPost renders its own
-  // wording of the same key in its platform section, so a second checkbox would be two controls for one value.
-  if (
-    connection.enabledCapabilities.includes('ShippingProviderManager') &&
-    connection.platformType !== 'inpost'
-  ) {
+  // #4465 - one "shipping notice" section, capability-driven. A sales channel chooses WHEN it gets the
+  // tracking number; a carrier only points to the shops, since the moment is each shop's choice. A
+  // connection that is both (Allegro) shows the channel section plus one line about its labels.
+  const isNoticeChannel = isShippingNoticeChannel(connection);
+  const isNoticeCarrier = connection.enabledCapabilities.includes('ShippingProviderManager');
+  if (isNoticeChannel || isNoticeCarrier) {
     sections.push({
-      id: 'label-purchase',
-      label: copy.sections.labelPurchase,
-      children: (
-        <LabelPurchaseNotificationSection
+      id: 'shipping-notice',
+      label: copy.sections.shippingNotice,
+      children: isNoticeChannel ? (
+        <ShippingNoticeTimingSection
+          connection={connection}
           form={form}
           configIsParseable={configIsParseable}
-          canWrite={write.canWrite}
-          syncLabelPurchaseNotificationToJson={syncLabelPurchaseNotificationToJson}
+          alsoCarrier={isNoticeCarrier}
+          syncTrackingNoticeMomentToJson={syncTrackingNoticeMomentToJson}
+          syncStructuredToJson={(field, value) => syncStructuredToJson(field as SyncableField, value)}
         />
+      ) : (
+        <CarrierNoticeSection connection={connection} allConnections={connectionsQuery.data ?? []} />
       ),
     });
   }
@@ -1306,6 +1390,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
         mark={mark}
         title={title ?? connection.name}
         short={connection.name}
+        eyebrow={eyebrow}
         description={subtitle ?? copy.meta}
         sections={sections.filter((section) => !emptySlots.has(section.id))}
         readOnly={readOnly}
@@ -1313,7 +1398,11 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title }
       />
       {/* Outside the template's card so the bar spans the contents and every section
           card; it disables Save itself, so it does not need the card's fieldset. */}
-      <div className="edit-connection__savebar" data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}>
+      <div
+        ref={observeStuckToBottom}
+        className="edit-connection__savebar"
+        data-dirty={unsavedCount > 0 || callbackSeedPending || undefined}
+      >
         <span className="edit-connection__dirty" aria-live="polite">
           {unsavedCount > 0
             ? plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })

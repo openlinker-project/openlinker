@@ -16,7 +16,6 @@ import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { MailerSettingsController } from './mailer-settings.controller';
 import type { UpdateMailerSettingsDto } from './dto/update-mailer-settings.dto';
-import type { SetMailerCredentialsDto } from './dto/set-mailer-credentials.dto';
 
 describe('MailerSettingsController', () => {
   let settings: jest.Mocked<IMailerSettingsService>;
@@ -28,8 +27,6 @@ describe('MailerSettingsController', () => {
     settings = {
       getSettings: jest.fn(),
       updateSettings: jest.fn(),
-      setSmtpPassword: jest.fn(),
-      clearSmtpPassword: jest.fn(),
       resolveTransportConfig: jest.fn(),
     };
     res = { setHeader: jest.fn() };
@@ -37,12 +34,7 @@ describe('MailerSettingsController', () => {
   });
 
   describe('role gating', () => {
-    const methods: Array<keyof MailerSettingsController> = [
-      'get',
-      'update',
-      'setCredentials',
-      'clearCredentials',
-    ];
+    const methods: Array<keyof MailerSettingsController> = ['get', 'update'];
 
     it.each(methods)('%s carries @Roles(admin)', (methodName) => {
       const proto = MailerSettingsController.prototype as unknown as Record<string, object>;
@@ -112,24 +104,6 @@ describe('MailerSettingsController', () => {
         },
         'admin-1'
       );
-    });
-  });
-
-  describe('setCredentials', () => {
-    it('delegates to setSmtpPassword', async () => {
-      const dto: SetMailerCredentialsDto = { password: 'super-secret' };
-
-      await controller.setCredentials(dto, user, res as unknown as Response);
-
-      expect(settings.setSmtpPassword).toHaveBeenCalledWith('super-secret', 'admin-1');
-    });
-  });
-
-  describe('clearCredentials', () => {
-    it('delegates to clearSmtpPassword', async () => {
-      await controller.clearCredentials(user, res as unknown as Response);
-
-      expect(settings.clearSmtpPassword).toHaveBeenCalledWith('admin-1');
     });
   });
 });

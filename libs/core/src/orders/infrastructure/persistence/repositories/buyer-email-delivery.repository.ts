@@ -43,8 +43,8 @@ export class BuyerEmailDeliveryRepository implements BuyerEmailDeliveryRepositor
   async claimSend(input: ClaimBuyerEmailSendInput): Promise<BuyerEmailDelivery | null> {
     const rows = (await this.ormRepository.query(
       `INSERT INTO "buyer_email_deliveries"
-         ("internalOrderId", "connectionId", "templateKey", "subjectRef", "outcome", "recipient")
-       VALUES ($1, $2, $3, $4, 'pending', $5)
+         ("internalOrderId", "connectionId", "templateKey", "subjectRef", "outcome", "recipient", "mailboxId")
+       VALUES ($1, $2, $3, $4, 'pending', $5, $6)
        ON CONFLICT ("internalOrderId", "templateKey", "subjectRef")
          WHERE "outcome" IN ('pending', 'sent')
        DO NOTHING
@@ -55,6 +55,7 @@ export class BuyerEmailDeliveryRepository implements BuyerEmailDeliveryRepositor
         input.templateKey,
         input.subjectRef,
         input.recipient,
+        input.mailboxId,
       ]
     )) as Array<{ id: string; createdAt: Date }>;
     const row = rows[0];
@@ -100,6 +101,7 @@ export class BuyerEmailDeliveryRepository implements BuyerEmailDeliveryRepositor
       templateKey: BuyerEmailTemplate;
       subjectRef: string;
       recipient: string | null;
+      mailboxId?: string;
     },
     outcome: BuyerEmailOutcome,
     reason: BuyerEmailSuppressionReason | null,
@@ -114,7 +116,8 @@ export class BuyerEmailDeliveryRepository implements BuyerEmailDeliveryRepositor
       outcome,
       reason,
       input.recipient,
-      createdAt
+      createdAt,
+      input.mailboxId ?? null
     );
   }
 
@@ -142,7 +145,8 @@ export class BuyerEmailDeliveryRepository implements BuyerEmailDeliveryRepositor
       entity.outcome,
       reason,
       entity.recipient,
-      entity.createdAt
+      entity.createdAt,
+      entity.mailboxId
     );
   }
 }

@@ -145,7 +145,6 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
     <SalesDocumentsFrame
       title={copy.common.pageTitle}
       lead={c.lead}
-      withHelp
       controls={
         canWrite ? (
           <CountryPicker mode="add" configured={configuredSet} orderCounts={orderCounts} onPick={open} />

@@ -54,9 +54,18 @@
   "allegroSetupRoute": {
     "crumb": "Połącz Allegro"
   },
+  "handoverProtocol": {
+    "note": "Allegro wydaje protokół tylko dla paczek DPD i DHL wysłanych w Allegro Standard. Paczki z Twojej umowy z InPost, DPD, DHL albo z Furgonetki mają protokół w swoich połączeniach."
+  },
   "plugin": {
+    "orderReference": {
+      "example": "3e895572-9297-…",
+      "hint": "Kod z myślnikami. Możesz wkleić też numer transakcji z ekranu „Dziękujemy” kupującego.",
+      "label": "ID zamówienia w Allegro"
+    },
     "setupCard": {
       "description": "Połącz konto sprzedawcy Allegro. Autoryzacja odbywa się przez OAuth 2.0 - bez ręcznego wklejania tokenu."
-    }
+    },
+    "shippingNoticeEffect": "Status „Wysłane” i numer przesyłki"
   }
 }

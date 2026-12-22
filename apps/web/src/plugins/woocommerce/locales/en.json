@@ -3,7 +3,8 @@
     "setupCard": {
       "badge": "REST API",
       "description": "Connect a WooCommerce store via the REST API. You will need the site URL and a Consumer Key / Secret pair."
-    }
+    },
+    "shippingNoticeEffect": "Status \"Completed\". The number goes into a note for the customer"
   },
   "woocommerceCredentialsPanel": {
     "cancel": "Cancel",

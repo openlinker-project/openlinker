@@ -1860,4 +1860,40 @@ describe('ShoperProductMasterAdapter', () => {
       expect(get).not.toHaveBeenCalled();
     });
   });
+
+  describe('readBundleComposition (BundleReader)', () => {
+    it('should answer null for an ordinary product', async () => {
+      const { adapter, get } = setup();
+      respond(get, { '/products/93': buildProduct() });
+
+      await expect(adapter.readBundleComposition('93')).resolves.toBeNull();
+    });
+
+    it('should read the components of a native bundle', async () => {
+      const { adapter, get } = setup();
+      respond(get, {
+        '/products/93': buildProduct({
+          type: '1',
+          children: [{ product_id: '40', stock_id: '401', stock: '2' }],
+        }),
+      });
+
+      await expect(adapter.readBundleComposition('93')).resolves.toEqual({
+        components: [{ externalProductId: '40', externalVariantId: '401', quantity: 2 }],
+      });
+    });
+
+    // Thrown, not guessed: the bundle sync turns it into a retryable line.
+    it('should throw when a component of a bundle cannot be read', async () => {
+      const { adapter, get } = setup();
+      respond(get, {
+        '/products/93': buildProduct({
+          type: '1',
+          children: [{ product_id: '40', stock_id: '', stock: '1' }],
+        }),
+      });
+
+      await expect(adapter.readBundleComposition('93')).rejects.toThrow(/unreadable component/);
+    });
+  });
 });

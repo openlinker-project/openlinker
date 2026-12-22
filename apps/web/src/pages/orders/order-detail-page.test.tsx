@@ -942,7 +942,7 @@ describe('OrderDetailPage — buyer tax id beside the sales document (#3180, #45
       // Exactly one: the panel and `OrderReturnsPanel` once shared a React key,
       // which duplicated this section as soon as it could render nothing.
       expect(await screen.findByRole('heading', { name: 'Fulfilment tasks' })).toBeInTheDocument();
-      expect(await screen.findByText(/No fulfilment tasks/)).toBeInTheDocument();
+      expect(await screen.findByText('This order is not on the pack bench.')).toBeInTheDocument();
     });
 
     it('should keep packing and hold on Overview and show no Packing tab when routing is on (#4378)', async () => {
@@ -1145,7 +1145,13 @@ describe('OrderDetailPage — buyer note (#3539)', () => {
       renderDetail(api);
       const container = document.body;
 
-      await screen.findByText('Cancelled');
+      // The progress line also ends on a "Cancelled" step, so read the header badge only.
+      const statusRow = await waitFor(() => {
+        const row = container.querySelector('.order-header__status-row');
+        expect(row).not.toBeNull();
+        return row as HTMLElement;
+      });
+      await within(statusRow).findByText('Cancelled');
       expect(container.querySelector('.order-header__top')?.textContent).not.toMatch(/processing/i);
       expect(screen.queryByText('Status')).toBeNull();
       const label = await screen.findByText(`Status at ${sampleConnection.name}`);

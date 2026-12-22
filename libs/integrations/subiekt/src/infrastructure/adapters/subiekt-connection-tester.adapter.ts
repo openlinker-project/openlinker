@@ -22,20 +22,58 @@
  * token is never logged or echoed; the client redacts it from any bridge-
  * supplied reason before it reaches the message.
  *
+ * Permissions (#4459): once the credentials work, the tester reads `/health`
+ * for a Sfera session verdict and, when `stockMagazynId` is configured,
+ * checks it against `/api/warehouses`. Both are reads. The GT bridge does not
+ * report its Sfera session yet (a licence or operator problem shows only on
+ * the first write), so the operator's Sfera rights stay `unchecked`.
+ *
  * @module libs/integrations/subiekt/src/infrastructure/adapters
  * @implements {ConnectionTesterPort}
  */
-import type {
-  ConnectionTesterPort,
-  ConnectionTestResult,
-  CredentialsResolverPort,
+import {
+  buildPermissionReport,
+  selectRequiredPermissions,
+  withPermissionReport,
+  type ConnectionTesterPort,
+  type ConnectionTestResult,
+  type CredentialsResolverPort,
+  type RequiredPermission,
+  type UncheckedPermission,
 } from '@openlinker/core/integrations';
 import type { Connection, ConnectionRateLimit } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
 import { SubiektBridgeHttpClient } from '../http/subiekt-bridge-http.client';
+import { SubiektRejectedError } from '../../bridge/subiekt-bridge.errors';
 import type { SubiektConnectionConfig } from '../../domain/types/subiekt-connection-config.types';
 import type { SubiektBridgeCredentials } from '../../domain/types/subiekt-credentials.types';
+
+/**
+ * What the GT bridge's adapters need beyond a working token. Every capability
+ * whose adapter writes through Sfera (invoices, ZK orders, products, stock
+ * adjustments, fiscal receipts) needs a live Sfera session: a valid licence
+ * and an operator who can log in. OrderSource reads SQL only.
+ */
+export const SUBIEKT_GT_REQUIRED_PERMISSIONS: readonly RequiredPermission[] = [
+  {
+    code: 'sfera-session',
+    label: 'Sesja Sfery (licencja lub logowanie operatora)',
+    access: 'write',
+    capabilities: [
+      'Invoicing',
+      'ProductMaster',
+      'InventoryMaster',
+      'OrderProcessorManager',
+      'Fiscalization',
+    ],
+  },
+];
+
+const SFERA_OPERATOR_UNCHECKED: UncheckedPermission = {
+  kind: 'operator-rights',
+  label: 'Licencja Sfery i operator',
+};
 
 export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
   private readonly logger = new Logger(SubiektConnectionTesterAdapter.name);
@@ -95,11 +133,44 @@ export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
       // setup. See `checkReachableAndAuthorized`.
       await client.checkReachableAndAuthorized();
 
-      return {
-        success: true,
-        message: 'OK',
-        latencyMs: Date.now() - startedAt,
-      };
+      const magazynId = config.stockMagazynId;
+      const [health, warehouses] = await Promise.all([
+        readOrUnknown(() => client.readHealth()),
+        typeof magazynId === 'number'
+          ? readOrUnknown(() => client.listWarehouses())
+          : Promise.resolve(undefined),
+      ]);
+
+      if (
+        typeof magazynId === 'number' &&
+        warehouses !== undefined &&
+        !warehouses.warehouses.some((w) => w.id === magazynId)
+      ) {
+        return {
+          success: false,
+          outcome: 'misconfigured',
+          message: `Configured stockMagazynId ${magazynId} is not a Subiekt warehouse (known: ${
+            warehouses.warehouses.map((w) => w.id).join(', ') || 'none'
+          })`,
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+
+      const caps = connection.enabledCapabilities;
+      const sferaNeeded =
+        selectRequiredPermissions(SUBIEKT_GT_REQUIRED_PERMISSIONS, caps).length > 0;
+      const report = buildPermissionReport(
+        SUBIEKT_GT_REQUIRED_PERMISSIONS,
+        caps,
+        // Absent means the bridge does not report it: not a refusal.
+        () => health?.sferaSession !== 'invalid',
+        sferaNeeded ? [SFERA_OPERATOR_UNCHECKED] : [],
+      );
+
+      return withPermissionReport(
+        { success: true, message: 'OK', latencyMs: Date.now() - startedAt },
+        report,
+      );
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Subiekt connection test failed';
       this.logger.warn('Subiekt connection test failed', {
@@ -113,5 +184,19 @@ export class SubiektConnectionTesterAdapter implements ConnectionTesterPort {
         latencyMs: Date.now() - startedAt,
       };
     }
+  }
+}
+
+/**
+ * A read whose business rejection means "the bridge cannot tell" (an older
+ * bridge answers 404 for a route it lacks). Transport faults still throw and
+ * fail the test, so a timeout is never read as a missing permission.
+ */
+async function readOrUnknown<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error: unknown) {
+    if (error instanceof SubiektRejectedError) return undefined;
+    throw error;
   }
 }

@@ -112,7 +112,5 @@ export function createInvoicesListRegistry(input: InvoicesListConfigInput): List
     sorts: [],
     defaultSort: { key: 'issuedAt', dir: 'desc' },
     systemViews: invoicesSystemViews(input.viewNames),
-    pinned: ['all', 'failed', 'rejected', 'awaiting', 'no-tax-id'],
-    lockedViewIds: ['all', 'failed'],
   };
 }

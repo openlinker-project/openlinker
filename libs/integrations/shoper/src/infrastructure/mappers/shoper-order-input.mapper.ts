@@ -24,6 +24,7 @@ export const SHOPER_DEFAULT_KEYS = [
   'parcelShippingId',
   'cancelledStatusId',
   'inProgressStatusId',
+  'dispatchedStatusId',
 ] as const satisfies ReadonlyArray<keyof ShoperOrderDefaults>;
 
 /** RFC-5322-lite: enough to refuse an obviously unusable value. */

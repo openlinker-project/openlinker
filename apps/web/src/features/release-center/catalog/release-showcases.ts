@@ -79,6 +79,15 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
       { routePattern: 'settings/sales-documents', target: 'sales-documents-check' },
     ],
   },
+  {
+    id: 'sidebar-and-start',
+    introducedIn: '0.24.0',
+    appliesWhen: () => true,
+    stops: [
+      { routePattern: '', target: 'shell-sidebar' },
+      { routePattern: '', target: 'start-page' },
+    ],
+  },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {
     id: 'first-steps',

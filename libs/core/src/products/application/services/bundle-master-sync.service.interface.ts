@@ -29,6 +29,18 @@ export interface IBundleMasterSyncService {
   findBundleReadingMaster(variantId: string): Promise<BundleReadingMaster | null>;
 
   /**
+   * Whether `connectionId`, as the product master of the bundle PRODUCT, itself
+   * sells it as a native bundle (a Shoper zestaw, a PrestaShop pack, a Subiekt
+   * komplet), so a sale in its own storefront already took the components out.
+   * `false` when the connection does not map the product, is not a product
+   * master, cannot read bundles, or says the product is an ordinary one - then
+   * the composition exists only in OpenLinker and nothing in that shop lowered
+   * the components. A transport failure propagates: an unknown answer must not
+   * be read as either.
+   */
+  isNativeBundleInMaster(bundleProductId: string, connectionId: string): Promise<boolean>;
+
+  /**
    * What the master currently says, without writing anything. Throws
    * `BundleMasterSyncRefusedError` with a named reason when it cannot answer.
    */

@@ -21,6 +21,7 @@
     "channels": "Channels",
     "order": "Order",
     "promotion": "Promotion",
+    "promotionFields": "Name and condition",
     "state": "State",
     "usage": "Usage"
   },
@@ -251,7 +252,6 @@
     "deleteFailed": "The promotion could not be deleted.",
     "description": "Rules OpenLinker uses to add a benefit to an order in each channel. For now you can add gifts.",
     "eyebrow": "Operations",
-    "guideButton": "How promotions work",
     "loadFailed": "The promotions could not be loaded",
     "loading": "Loading promotions",
     "readOnly": "You can see promotions but not change them.",
@@ -497,7 +497,6 @@
   "tabs": {
     "active": "Active",
     "all": "All",
-    "aria": "Promotion state",
     "draft": "Drafts",
     "ended": "Ended",
     "paused": "Paused",
@@ -553,16 +552,17 @@
   "toolbar": {
     "anyBenefit": "Any benefit",
     "anyChannel": "Any channel",
+    "anyStatus": "Any state",
     "benefit": "Benefit",
     "benefitGift": "Gift",
     "channel": "Channel",
     "checkedInOrder": "Checked from top to bottom",
     "clear": "Clear filter",
-    "filtersAria": "Filters",
     "results": {
       "one": "{n} result",
       "other": "{n} results"
     },
-    "search": "Search promotions"
+    "search": "Search promotions",
+    "status": "State"
   }
 }

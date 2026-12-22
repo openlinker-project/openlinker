@@ -38,59 +38,23 @@ function deliveryRow(overrides: Record<string, unknown>): Record<string, unknown
 }
 
 test.describe('G06 buyer emails - UI states (#3556)', () => {
-  test('settings: list-loading, list, editor and editor-sent', async ({ page, api }, testInfo) => {
-    const connections = await api.connections.list();
-    const shop = connections.find(
-      (connection) =>
-        connection.status === 'active' &&
-        connection.enabledCapabilities.includes('OrderSource') &&
-        connection.enabledCapabilities.includes('ProductMaster')
-    );
-    test.skip(!shop, 'needs an active shop connection that takes orders');
+  test('editor: content, preview and a real test send (#4472)', async ({ page }, testInfo) => {
+    // #4472: buyer emails moved from Settings into Automations; the old list is a redirect.
+    await page.goto('/settings/buyer-emails');
+    await expect(page).toHaveURL(/\/automations$/);
 
-    // list-loading: hold the connections read until the screenshot is taken.
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    // Only the API read: a glob like `**/connections*` would also catch a
-    // lazily loaded JS chunk whose file name starts with "connections".
-    const connectionsRead = (url: URL): boolean => /\/connections$/.test(url.pathname);
-    await page.route(connectionsRead, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto(`/settings/buyer-emails?connection=${encodeURIComponent(shop!.id)}`);
-    const loading = page.getByTestId('buyer-emails-loading');
-    await expect(loading).toHaveAttribute('data-mk-state', 'list-loading');
-    await shot(page, testInfo, 'm21-list-loading', FOLDER);
-    release();
-
-    // list. Unroute only once the held read has gone through: unrouting while
-    // its handler still waits makes Playwright settle the route itself, and the
-    // handler's own continue() then throws "Route is already handled".
-    const list = page.getByTestId('buyer-emails-list');
-    await expect(list).toHaveAttribute('data-mk-state', 'list');
-    await page.unroute(connectionsRead);
-    await expect(page.getByTestId('buyer-emails-off-note')).toBeVisible();
-    await expect(page.getByTestId('buyer-email-template-row')).toHaveCount(4);
-    await shot(page, testInfo, 'm21-list', FOLDER);
-
-    // editor
-    await page
-      .locator('[data-testid="buyer-email-template-row"][data-template="shipped"]')
-      .getByTestId('buyer-email-template-edit')
-      .click();
+    await page.goto('/automations/emails/shipped');
     const editor = page.getByTestId('buyer-email-editor');
-    await expect(editor).toHaveAttribute('data-mk-state', 'editor');
-    await expect(page.getByTestId('buyer-email-preview')).toBeVisible();
+    await expect(editor).toBeVisible();
+    const preview = page.getByTestId('buyer-email-preview');
+    await expect(preview).toBeVisible();
     await shot(page, testInfo, 'm21-editor', FOLDER);
 
-    // editor-sent: a real test send through the stack's mailer.
+    const send = page.getByTestId('buyer-email-test-send');
+    test.skip((await send.count()) === 0, 'no channel sends the "shipped" email on this stack');
     await page.getByTestId('buyer-email-test-to').fill('g06-e2e@example.com');
-    await page.getByTestId('buyer-email-test-send').click();
+    await send.click();
     await expect(page.getByTestId('buyer-email-test-sent')).toContainText('g06-e2e@example.com');
-    await expect(editor).toHaveAttribute('data-mk-state', 'editor-sent');
     await shot(page, testInfo, 'm21-editor-sent', FOLDER);
   });
 

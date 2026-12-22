@@ -49,6 +49,7 @@ import type { OrderSyncStatusValue } from '../../features/orders/api/orders.type
 import {
   OWN_SHOP_PACKING_ANCHOR,
   readOwnShopOrdersBypassRouting,
+  readTrackingNoticeMoment,
   useConnectionsQuery,
 } from '../../features/connections';
 import {
@@ -144,6 +145,12 @@ import { hasAcceptedFulfilmentWork, isOrderCancelTerminal } from '../../features
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { useSession } from '../../shared/auth/use-session';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import { useUnmatchedLines } from '../../features/orders/hooks/use-unmatched-lines';
+import { UnmatchedLineBadge } from '../../features/orders/components/unmatched-line-badge';
+import {
+  MatchProductDialog,
+  ProcessWithoutProductDialog,
+} from '../../features/orders/components/unmatched-line-dialogs';
 
 const RAW_SNAPSHOT_ANCHOR_ID = 'order-raw-snapshot';
 const SHIPPING_CAPABILITY = 'ShippingProviderManager';
@@ -378,6 +385,9 @@ export function OrderDetailPage(): ReactElement {
     },
     [retry, internalOrderId, showToast, copy]
   );
+
+  // #4461: before the early returns - a hook must run on every render.
+  const unmatched = useUnmatchedLines(query.data);
 
   if (isPacker) {
     return <Navigate to="/bench" replace />;
@@ -686,7 +696,19 @@ export function OrderDetailPage(): ReactElement {
     awaitingPayment: snapshot.paymentStatus === 'awaiting',
     shipmentsLoaded: !shipmentsQuery.isLoading && !shipmentsQuery.isError,
     canGenerateLabel: hasLiveOlCarrierRoute(order.deliveryResolution),
+    productsUnmatched: unmatched.cardState === 'awaiting',
   });
+  const unmatchedOpenIds = new Set(unmatched.openLines.map((line) => line.lineId));
+  const unmatchedAcceptedIds = new Set(unmatched.acceptances.map((row) => row.lineId));
+  const matchLine = unmatched.openLines.find(
+    (line) => unmatched.dialog?.kind === 'match' && line.lineId === unmatched.dialog.lineId,
+  );
+  const undoUnmatched = (): void => {
+    void unmatched.undo().then(
+      () => showToast({ tone: 'success', title: ordersCopy.unmatched.undoDoneTitle, description: ordersCopy.unmatched.undoDone }),
+      (error: unknown) => showToast({ tone: 'error', description: describeApiError(error, 'orders') }),
+    );
+  };
   const nextStep = issues[0] ?? null;
   const issueTabs = new Set(
     issues
@@ -787,9 +809,20 @@ export function OrderDetailPage(): ReactElement {
                 connectionName: ownShopSource?.name ?? null,
                 // Unknown connections read as still marked: the note asserts a change.
                 stillMarked: ownShopSource ? readOwnShopOrdersBypassRouting(ownShopSource.config) : true,
+                changeHref: `/connections/${order.sourceConnectionId}#${OWN_SHOP_PACKING_ANCHOR}`,
               }
             : null
         }
+        routing={{
+          shipped:
+            order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered',
+          blockReason: order.fulfillmentBlockReason ?? null,
+          skipReason:
+            order.fulfillmentRoutingSkipReason &&
+            order.fulfillmentRoutingSkipReason !== 'own-shop-order'
+              ? order.fulfillmentRoutingSkipReason
+              : null,
+        }}
       />
       </OrderDetailCard>
 
@@ -800,6 +833,13 @@ export function OrderDetailPage(): ReactElement {
     sourceConnectionId: order.sourceConnectionId,
     syncStatus: order.syncStatus,
     shippingNotice: order.shippingNotice,
+    // #4465 - each channel gets the number at its own moment; a bought label waits for the handover.
+    onHandoverConnectionIds: new Set(
+      connections.filter((c) => readTrackingNoticeMoment(c.config) === 'on-handover').map((c) => c.id),
+    ),
+    // A return label waiting at `generated` says nothing about the outbound parcel.
+    labelAwaitingHandover:
+      shipmentsQuery.data?.items.some((s) => s.status === 'generated' && s.direction !== 'return') ?? false,
   });
   // Attention dot only, no counts (#4378): one number cannot count two different things.
   const tabEntries: OrderDetailTabEntry[] = [
@@ -1166,13 +1206,20 @@ export function OrderDetailPage(): ReactElement {
         <OrderProgressLine
           input={{
             placedAt: snapshot.placedAt ?? null,
-            paid: snapshot.paymentStatus === 'paid',
+            paymentStatus: snapshot.paymentStatus,
+            paymentMethod: order.paymentMethod,
+            codToCollect: snapshot.codToCollect ?? null,
             syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
             // #4455 — a destination the order does not apply to is not owed a copy.
             syncTotal: order.syncStatus.length - notApplicableDestinations.length,
             packedAt: order.packedAt ?? null,
-            dispatched: fulfillment === 'dispatched' || fulfillment === 'delivered',
-            delivered: fulfillment === 'delivered',
+            // #4542 - a return parcel must not move the order's own progress.
+            shipmentStatuses: (shipmentsQuery.data?.items ?? [])
+              .filter((s) => s.direction !== 'return')
+              .map((s) => s.status),
+            toPickupPoint: snapshot.pickupPoint !== undefined,
+            cancelled: isCancelledOrder,
+            held: order.lifecyclePhase === 'held',
           }}
         />
         </section>
@@ -1189,6 +1236,13 @@ export function OrderDetailPage(): ReactElement {
             documentConnectionId={order.salesDocument?.document?.identity.connectionId ?? null}
             onOpenProduct={setProductPeekId}
             documentNumber={order.salesDocument?.document?.identity.documentNumber ?? null}
+            lineExtra={(item) =>
+              unmatchedOpenIds.has(item.id) ? (
+                <UnmatchedLineBadge state="open" onMatch={() => unmatched.openMatch(item.id)} />
+              ) : unmatchedAcceptedIds.has(item.id) && order.recordStatus === 'ready' ? (
+                <UnmatchedLineBadge state="accepted" onMatch={() => undefined} />
+              ) : null
+            }
           />
         </section>
       ) : null}
@@ -1289,7 +1343,17 @@ export function OrderDetailPage(): ReactElement {
           }
           document={
             <>
-              <SalesDocumentPanel order={order} technicalSlot={technicalSlot} />
+              <SalesDocumentPanel
+                order={order}
+                technicalSlot={technicalSlot}
+                unmatched={{
+                  state: unmatched.cardState,
+                  itemName: unmatched.openLines[0]?.name ?? null,
+                  onMatch: () => unmatched.openMatch(),
+                  onProcess: unmatched.openProcess,
+                  onUndo: undoUnmatched,
+                }}
+              />
               {/* Beside the panel, not inside it: the panel renders from the
                   LIVE invoice query while this reads the snapshot projection the
                   orders row also reads, so the two surfaces state the fact from
@@ -1303,13 +1367,18 @@ export function OrderDetailPage(): ReactElement {
             shippingNoticeRows.length > 0 &&
             shouldShowShippingNotice({
               hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              awaitingHandover: shippingNoticeRows.some((row) => row.state === 'awaiting-handover'),
               pastClose: isPastShippingNoticeClose(order) || isCancelledOrder,
               fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
                 order.syncStatus,
                 fulfilmentOwnedIds,
               ),
             }) ? (
-              <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+              <ShippingNoticeList
+                entries={shippingNoticeRows}
+                showErrorDetail
+                retry={{ internalOrderId: order.internalOrderId }}
+              />
             ) : null
           }
           buyerEmails={<OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />}
@@ -1461,6 +1530,30 @@ export function OrderDetailPage(): ReactElement {
           setProductPeekId(null);
         }}
       />
+      {matchLine ? (
+        <MatchProductDialog
+          internalOrderId={order.internalOrderId}
+          line={matchLine}
+          channelName={cancelSourceName ?? ordersCopy.unmatched.channelFallback}
+          open
+          onOpenChange={(open) => {
+            if (!open) unmatched.closeDialog();
+          }}
+          onProcessWithout={unmatched.openProcess}
+        />
+      ) : null}
+      {unmatched.dialog?.kind === 'process' && unmatched.openLines.length > 0 ? (
+        <ProcessWithoutProductDialog
+          internalOrderId={order.internalOrderId}
+          lines={unmatched.openLines}
+          matchedLineCount={Math.max(0, snapshot.items.length - unmatched.openLines.length)}
+          channelName={cancelSourceName ?? ordersCopy.unmatched.channelFallback}
+          open
+          onOpenChange={(open) => {
+            if (!open) unmatched.closeDialog();
+          }}
+        />
+      ) : null}
     </PageLayout>
   );
 }

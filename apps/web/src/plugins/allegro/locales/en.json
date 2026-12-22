@@ -54,9 +54,18 @@
   "allegroSetupRoute": {
     "crumb": "Connect Allegro"
   },
+  "handoverProtocol": {
+    "note": "Allegro issues a protocol only for DPD and DHL parcels sent with Allegro Standard. Parcels on your own InPost, DPD or DHL contract, or from Furgonetka, get theirs in those connections."
+  },
   "plugin": {
+    "orderReference": {
+      "example": "3e895572-9297-…",
+      "hint": "A code with dashes. The transaction number from the buyer's \"Thank you\" page works too.",
+      "label": "Order ID in Allegro"
+    },
     "setupCard": {
       "description": "Connect an Allegro seller account. Authorization uses OAuth 2.0 - no manual token paste."
-    }
+    },
+    "shippingNoticeEffect": "Status \"Sent\" and the tracking number"
   }
 }

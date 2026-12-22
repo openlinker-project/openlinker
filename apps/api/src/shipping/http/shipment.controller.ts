@@ -53,6 +53,7 @@ import {
   type IShipmentDispatchNotificationService,
   type IShipmentDispatchService,
   type IShipmentLabelService,
+  type IWaybillRelayRetryService,
   type IShipmentQueryService,
   type BulkShipmentDispatchItem,
   type ShipmentDispatchInput,
@@ -62,6 +63,7 @@ import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
+  WAYBILL_RELAY_RETRY_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   DispatchProtocolNotSupportedException,
   InvalidProtocolBatchException,
@@ -77,12 +79,16 @@ import {
   OrderNotDispatchablePaymentStatusException,
   OrderNotDispatchableHeldException,
   ShipmentDispatchContendedException,
+  AdditionalLabelRefusedException,
+  ReplacementCancelFailedException,
 } from '@openlinker/core/shipping';
 import {
   type IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderSummary,
+  readShipTo,
   type OrderSummary,
+  type ShipTo,
 } from '@openlinker/core/orders';
 import { ROLE_PERMISSIONS } from '@openlinker/core/users';
 import { Logger } from '@openlinker/shared/logging';
@@ -98,6 +104,7 @@ import { GenerateProtocolDto } from './dto/generate-protocol.dto';
 import { ListShipmentsQueryDto } from './dto/list-shipments-query.dto';
 import { ShipmentSummaryQueryDto, ShipmentSummaryResponseDto } from './dto/shipment-summary.dto';
 import { NotifyDispatchedResponseDto } from './dto/notify-dispatched-response.dto';
+import { RetryWaybillRelayResponseDto } from './dto/retry-waybill-relay-response.dto';
 import { PaginatedShipmentsResponseDto } from './dto/paginated-shipments-response.dto';
 import { CancelShipmentResponseDto } from './dto/cancel-shipment-response.dto';
 import { REDACTED_ERROR_MESSAGE, ShipmentResponseDto } from './dto/shipment-response.dto';
@@ -125,6 +132,8 @@ export class ShipmentController {
     private readonly label: IShipmentLabelService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
     private readonly orders: IOrderRecordService,
+    @Inject(WAYBILL_RELAY_RETRY_SERVICE_TOKEN)
+    private readonly waybillRetry: IWaybillRelayRetryService,
   ) {}
 
   @AnyRole()
@@ -156,6 +165,7 @@ export class ShipmentController {
           canWrite,
           context?.orderSummary ?? null,
           waybillRelayAlertThreshold,
+          context?.shipTo ?? null,
         );
       }),
       total: page.total,
@@ -224,6 +234,7 @@ export class ShipmentController {
       this.hasShipmentsWrite(user),
       null,
       resolveWaybillRelayThresholdFromEnv(),
+      null,
     );
   }
 
@@ -248,6 +259,7 @@ export class ShipmentController {
       this.hasShipmentsWrite(user),
       null,
       resolveWaybillRelayThresholdFromEnv(),
+      null,
     );
   }
 
@@ -327,6 +339,8 @@ export class ShipmentController {
       // Insurance pass-through (#1542) — caller-supplied; insurance-incapable
       // adapters ignore it, insurance-capable ones (InPost ShipX) translate it.
       insuredValue: dto.insuredValue,
+      // #4467: one more label for an order that already has one.
+      additionalLabel: dto.additionalLabel,
     };
     try {
       const result = await this.dispatch.dispatch(input);
@@ -432,12 +446,30 @@ export class ShipmentController {
           true,
           null,
           resolveWaybillRelayThresholdFromEnv(),
+          null,
         ),
         result.cancelledAfterDispatch,
       );
     } catch (error) {
       throw this.toHttpException(error, true);
     }
+  }
+
+  @Post('orders/:orderId/retry-tracking')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send the tracking number of an order again to the channels that did not take it (#4464).',
+    description:
+      'For every outbound shipment whose waybill relay failed or was given up on, the number ' +
+      'is sent again through the same claim the automatic relay uses, so a racing poll tick ' +
+      'cannot send it twice and a number that already landed is never re-sent. A shipment ' +
+      'still `generated` is skipped: use notify-dispatched for it. Each channel answer is ' +
+      "recorded in the order's shipping notice.",
+  })
+  @ApiResponse({ status: 200, type: RetryWaybillRelayResponseDto })
+  async retryTracking(@Param('orderId') orderId: string): Promise<RetryWaybillRelayResponseDto> {
+    return RetryWaybillRelayResponseDto.fromResult(await this.waybillRetry.retryForOrder(orderId));
   }
 
   @Post(':id/notify-dispatched')
@@ -509,6 +541,7 @@ export class ShipmentController {
       shippingMethod: query.shippingMethod,
       hasTracking: query.hasTracking,
       hasProviderShipmentId: query.hasProviderShipmentId,
+      awaitingHandover: query.awaitingHandover === true ? true : undefined,
       // The boolean is translated to the numeric floor HERE, at the HTTP
       // boundary — which is also where `createdFrom`/`createdTo` are coerced
       // from strings. `false` deliberately applies no filter rather than
@@ -546,7 +579,9 @@ export class ShipmentController {
    */
   private async resolveOrderContext(
     orderIds: string[],
-  ): Promise<Map<string, { customerId: string | null; orderSummary: OrderSummary | null }>> {
+  ): Promise<
+    Map<string, { customerId: string | null; orderSummary: OrderSummary | null; shipTo: ShipTo | null }>
+  > {
     const distinct = [...new Set(orderIds)];
     if (distinct.length === 0) {
       return new Map();
@@ -567,6 +602,7 @@ export class ShipmentController {
           {
             customerId: record?.customerId ?? null,
             orderSummary: buildOrderSummary(record),
+            shipTo: record ? readShipTo(record.orderSnapshot) : null,
           },
         ];
       }),
@@ -610,6 +646,23 @@ export class ShipmentController {
       // left to guess whether a label was bought.
       return codedHttpError(HttpStatus.CONFLICT, 'SHIPMENT_DISPATCH_CONTENDED', error.message, {
         orderId: error.orderId,
+      });
+    }
+    // #4467: one more label was refused before anything was cancelled or
+    // bought. 422 - the request is well-formed, the order's labels refuse it.
+    if (error instanceof AdditionalLabelRefusedException) {
+      return codedHttpError(HttpStatus.UNPROCESSABLE_ENTITY, 'ADDITIONAL_LABEL_REFUSED', error.message, {
+        orderId: error.orderId,
+        refusal: error.refusal,
+      });
+    }
+    // #4467: the carrier did not cancel the label a replacement takes over
+    // from, so no new label was bought. 502 like any carrier refusal; the code
+    // tells the client the old label is still the live one.
+    if (error instanceof ReplacementCancelFailedException) {
+      return codedHttpError(HttpStatus.BAD_GATEWAY, 'REPLACEMENT_CANCEL_FAILED', error.message, {
+        orderId: error.orderId,
+        replacedShipmentId: error.replacedShipmentId,
       });
     }
     if (error instanceof InvalidProtocolBatchException) {
