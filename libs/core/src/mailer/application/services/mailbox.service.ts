@@ -69,6 +69,8 @@ export class MailboxService implements IMailboxService {
       // A mailbox migrated from the old "Mail" settings shares the legacy ref
       // with every other migrated mailbox, so its first own password moves it
       // to a ref of its own instead of changing theirs (#4472).
+      // Two writes, credential first: if the repoint fails, the mailbox keeps
+      // the legacy ref, and a retry overwrites the same `mailbox:{id}`.
       if (existing.credentialsRef === MAILER_SMTP_CREDENTIALS_REF) {
         const ref = mailboxCredentialsRef(id);
         await this.writePassword(ref, password);

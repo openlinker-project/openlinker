@@ -173,10 +173,16 @@ export class DispatchShipmentExecutorService implements AutomationActionExecutor
     const methodFor = this.delegates.resolveExport<typeof resolveCarrierMethod>('@openlinker/core/shipping', 'resolveCarrierMethod');
     const missing = this.delegates.resolveExport<typeof findMissingParcelRequirement>('@openlinker/core/shipping', 'findMissingParcelRequirement');
     if (!integrations || !isReader || !methodFor || !missing) return false;
-    const adapter = await integrations.getCapabilityAdapter<ShippingProviderManagerPort>(carrierId, 'ShippingProviderManager');
-    if (!isReader(adapter)) return false;
-    const method = methodFor(deliveryIntent, adapter.getSupportedMethods());
-    return method !== null && missing(parcel, adapter.getParcelRequirements(method)) !== null;
+    try {
+      const adapter = await integrations.getCapabilityAdapter<ShippingProviderManagerPort>(carrierId, 'ShippingProviderManager');
+      if (!isReader(adapter)) return false;
+      const method = methodFor(deliveryIntent, adapter.getSupportedMethods());
+      return method !== null && missing(parcel, adapter.getParcelRequirements(method)) !== null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Parcel requirements of carrier ${carrierId} could not be read, so the carrier decides: ${message}`);
+      return false;
+    }
   }
 }
 

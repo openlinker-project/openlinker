@@ -104,6 +104,11 @@ describe('MailboxService (#4472)', () => {
       return Promise.resolve();
     });
 
+    // The repoint fails once: the old password still works, and a retry finishes the move.
+    repository.setCredentialsRef.mockRejectedValueOnce(new Error('db'));
+    await expect(service.update('mb-1', {}, 'own-pass')).rejects.toThrow('db');
+    expect((await service.resolveTransport('mb-1'))?.smtpPassword).toBe('shared');
+
     await service.update('mb-1', {}, 'own-pass');
 
     expect(repository.setCredentialsRef).toHaveBeenCalledWith('mb-1', 'mailbox:mb-1');

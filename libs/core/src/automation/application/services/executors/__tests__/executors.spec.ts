@@ -224,6 +224,19 @@ describe('DispatchShipmentExecutorService (#4472)', () => {
     expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'failed', reasonCode: 'shipment-no-dimensions' });
     expect(shipping.dispatch).not.toHaveBeenCalled();
   });
+
+  it('should let the carrier decide when its parcel requirements cannot be read', async () => {
+    const { executor, shipping } = build({}, { weightGrams: 500 }, {
+      services: { INTEGRATIONS_SERVICE_TOKEN: { getCapabilityAdapter: jest.fn().mockRejectedValue(new Error('credentials')) } },
+      exports: {
+        isParcelRequirementsReader: () => true,
+        resolveCarrierMethod: () => 'courier',
+        findMissingParcelRequirement: () => 'dimensions',
+      },
+    });
+    expect(await executor.execute(input(ACTION))).toMatchObject({ status: 'done', reasonCode: 'shipment-label-bought' });
+    expect(shipping.dispatch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('RelayStatusToSourceExecutorService', () => {

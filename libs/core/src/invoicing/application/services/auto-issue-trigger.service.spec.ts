@@ -571,6 +571,23 @@ describe('AutoIssueTriggerService', () => {
       expect(syncJobs.schedule).not.toHaveBeenCalled();
       expect(outcome).toEqual({ kind: 'none', alreadyDocumented: true });
     });
+
+    it('fiscal receipt: issues when explicit, and refuses an order already registered elsewhere', async () => {
+      connectionPort.list.mockResolvedValue([makeFiscalConnection('manual')]);
+      const order = makeOrder({ paymentStatus: 'paid' });
+      const getByOrderId = jest.fn().mockResolvedValue([{ blocksFurtherRegistration: false }]);
+      moduleRef.get.mockReturnValue({ getByOrderId });
+
+      await explicit(order);
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].jobType).toBe('fiscalization.register');
+
+      syncJobs.schedule.mockClear();
+      getByOrderId.mockResolvedValue([{ blocksFurtherRegistration: true }]);
+
+      expect(await explicit(order)).toEqual({ kind: 'none', alreadyDocumented: true });
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+    });
   });
 
   // #3582: each kind reads its own trigger model, with the legacy key as the
