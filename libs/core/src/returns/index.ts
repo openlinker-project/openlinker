@@ -180,6 +180,7 @@ export {
 } from './domain/domain-services/restock-outcome.domain-service';
 export type { RestockOutcome } from './domain/domain-services/restock-outcome.domain-service';
 export {
+  readResolvableOrderLines,
   resolveReturnLineOrderLine,
   suggestReturnLineOrderLine,
   ReturnOrderLineMatchAxisValues,

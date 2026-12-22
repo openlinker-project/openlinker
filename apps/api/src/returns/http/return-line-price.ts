@@ -33,3 +33,25 @@ export function orderTaxIsZero(order: OrderRecord | null | undefined): boolean {
   const totals = order?.orderSnapshot?.['totals'];
   return typeof totals === 'object' && totals !== null && (totals as { tax?: unknown }).tax === 0;
 }
+
+/**
+ * The order's lines a return line can point at, including a line still awaiting
+ * a catalogue mapping (#4624). `OrderRecord.orderItems` drops such a line for
+ * want of a `productId`, so a return on it showed no price; here it keeps its
+ * id, price and SKU, with `productId` empty because there is nothing to look up.
+ */
+export function returnableOrderLines(order: OrderRecord | null | undefined): OrderItem[] {
+  if (order === null || order === undefined) return [];
+  const known = order.orderItems;
+  const ids = new Set(known.map((item) => item.id));
+  const raw = order.orderSnapshot?.['items'];
+  const extra = (Array.isArray(raw) ? raw : []).flatMap((item: unknown): OrderItem[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const line = item as Record<string, unknown>;
+    if (typeof line.id !== 'string' || ids.has(line.id)) return [];
+    if (typeof line.quantity !== 'number' || typeof line.price !== 'number') return [];
+    return [{ ...(line as unknown as OrderItem), productId: typeof line.productId === 'string' ? line.productId : '' }];
+  });
+  return [...known, ...extra];
+}
+

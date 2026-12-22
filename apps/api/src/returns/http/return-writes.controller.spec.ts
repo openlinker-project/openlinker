@@ -903,6 +903,7 @@ describe('ReturnWritesController', () => {
 
     it('should hand the service the lines an order edit removed (E-14)', async () => {
       orderRecords.getOrderRecord.mockResolvedValue({
+        orderItems: [],
         orderSnapshot: { items: [{ id: 'l2', sku: 'B', name: 'Gadget' }] },
         channelSnapshot: {
           items: [

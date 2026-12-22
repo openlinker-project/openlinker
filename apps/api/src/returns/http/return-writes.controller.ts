@@ -135,6 +135,7 @@ import {
 } from '../dto/return-write.dto';
 import { ReturnCorrectionProposalResponseDto } from '../dto/return-correction-proposal.dto';
 import { refundAmountPrecision } from '../../orders/http/orders-errors';
+import { returnableOrderLines } from './return-line-price';
 
 interface BundleReadContext {
   record: NonNullable<Awaited<ReturnType<IReturnsService['getReturn']>>>;
@@ -199,7 +200,7 @@ export class ReturnWritesController {
       internalOrderId: dto.internalOrderId,
       orderLines:
         order === null || order === undefined ? undefined : toRecordReturnOrderLines(order),
-      resolvableOrderLines: order === null || order === undefined ? undefined : order.orderItems,
+      resolvableOrderLines: order === null || order === undefined ? undefined : returnableOrderLines(order),
       acknowledgeOverReturn: dto.acknowledgeOverReturn,
       ...(dto.kind === 'complaint' ? { complaint: { customerWants: dto.customerWants ?? null } } : {}),
       sourceConnectionId: dto.sourceConnectionId,

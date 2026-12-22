@@ -37,7 +37,7 @@ import {
   type OrderItem,
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
-import { grossUnitPrice, orderTaxIsZero } from './return-line-price';
+import { grossUnitPrice, orderTaxIsZero, returnableOrderLines } from './return-line-price';
 import {
   RETURN_CUSTODY_SERVICE_TOKEN,
   RETURNS_SERVICE_TOKEN,
@@ -239,7 +239,7 @@ export class ReturnsController {
       records.map((record): [string, ReturnListSummaryDto] => {
         const own = lines.get(record.id) ?? [];
         const order = record.internalOrderId === null ? null : orderById.get(record.internalOrderId) ?? null;
-        const items = order?.orderItems ?? [];
+        const items = returnableOrderLines(order);
         const itemOf = (lineId: string | null): OrderItem | undefined =>
           lineId === null ? undefined : items.find((i) => i.id === lineId);
         const first = own[0];

@@ -62,6 +62,33 @@ export interface ResolvableOrderLine {
   variantId?: string;
 }
 
+/**
+ * The order lines a return line can be tied to, read straight from an order
+ * snapshot's `items`. Lenient on purpose: a line on an order still awaiting a
+ * catalogue mapping has no `productId`, and `OrderRecord.orderItems` drops it,
+ * yet the tie needs only the line's id, quantity, price and SKU. Without this
+ * such a return got no order line, and so no price (#4624).
+ */
+export function readResolvableOrderLines(items: unknown): ResolvableOrderLine[] {
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item): ResolvableOrderLine[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { id, quantity, price, sku, productId, variantId } = item as Record<string, unknown>;
+    if (typeof id !== 'string' || id === '' || typeof quantity !== 'number' || !Number.isFinite(quantity)) return [];
+    if (typeof price !== 'number' || !Number.isFinite(price)) return [];
+    return [
+      {
+        id,
+        quantity,
+        price,
+        ...(typeof sku === 'string' ? { sku } : {}),
+        ...(typeof productId === 'string' ? { productId } : {}),
+        ...(typeof variantId === 'string' ? { variantId } : {}),
+      },
+    ];
+  });
+}
+
 /** The subset of a returned line this rule reads. */
 export interface ResolvableReturnLine {
   sku: string | null;
