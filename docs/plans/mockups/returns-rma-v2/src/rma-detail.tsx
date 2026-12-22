@@ -116,6 +116,7 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
         <p className="rv-reason"><span className="rv-kind">Rozmiar nie pasuje</span><span className="rv-muted">10.12</span></p>
         <blockquote className="rv-quote">„{RETURN.quote}”</blockquote>
       </section>
+      <Thread messages={MESSAGES} channel="Allegro" />
       <section className="rv-card rv-sec">
         <h2>Zdjęcia z przyjęcia</h2>
         <Photos items={RETURN.photos} />
@@ -133,7 +134,6 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
             { label: 'Korekta faktury', meta: done ? '16.12, wysłana e-mailem' : 'Po zwrocie pieniędzy', state: done ? 'done' : 'next' },
           ]} />
         </section>
-        <Thread messages={MESSAGES} channel="Allegro" />
         <section className="rv-card rv-side">
           <h2>Zamówienie <a className="rv-link" href="#po-zmianie">#A-4471</a></h2>
           <dl className="rv-facts">
@@ -152,9 +152,9 @@ export function ReturnDetail({ state, go }: { state: DetailState; go: Go }): Rea
 
 function Thread({ messages, channel }: { messages: { who: string; when: string; text: string; mine: boolean }[]; channel: string }): ReactElement {
   return (
-    <section className="rv-card rv-side">
+    <section className="rv-card rv-sec">
       <h2>Wiadomości <span className="rv-muted rv-h2-note">{channel}</span> <NewPin n={9} /></h2>
-      <ol className="rv-thread">
+      <ol className="rv-thread rv-thread--wide">
         {messages.map((m) => (
           <li key={m.when} data-mine={m.mine || undefined}>
             <small>{m.who}, {m.when}</small>

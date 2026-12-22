@@ -27,14 +27,14 @@ interface Props {
    * `dispute` puts the thread in the main column as the thing to do (#4624 E4):
    * the buyer escalated a refused return and the channel waits for an answer.
    */
-  variant?: 'aside' | 'dispute';
+  variant?: 'main' | 'dispute';
   /** Fixed clock for the deadline, for tests. */
   now?: Date;
 }
 
 const DAY_MS = 86_400_000;
 
-export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel, canWrite, variant = 'aside', now = new Date() }: Props): ReactElement | null {
+export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel, canWrite, variant = 'main', now = new Date() }: Props): ReactElement | null {
   const copy = useMessages('returns').messages;
   const { showToast } = useToast();
   const contact = useOrderBuyerContactQuery(internalOrderId);
@@ -111,7 +111,7 @@ export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel,
   }
 
   return (
-    <section className="rv-card rv-side">
+    <section className="rv-card rv-sec">
       <h2>
         {copy.title} <span className="rv-muted rv-h2-note">{channel}</span>
       </h2>
@@ -121,7 +121,7 @@ export function ReturnMessagesCard({ internalOrderId, externalReturnId, channel,
         </button>
       ) : null}
       {messages.length > 0 ? (
-        <ol className="rv-thread">
+        <ol className="rv-thread rv-thread--wide">
           {messages.map((m) => (
             <li key={m.externalMessageId} data-mine={m.author === 'seller' || undefined}>
               <small>

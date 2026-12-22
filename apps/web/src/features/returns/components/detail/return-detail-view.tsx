@@ -156,6 +156,15 @@ export function ReturnDetailView(props: Props): ReactElement {
               {view.buyerComment ? <blockquote className="rv-quote">{interpolate(copy.reason.quote, { text: view.buyerComment })}</blockquote> : null}
             </section>
           ) : null}
+          {/* The buyer's messages sit with the return, not in the margin: they are read and answered here. */}
+          {detail.internalOrderId !== null && !inDispute ? (
+            <ReturnMessagesCard
+              internalOrderId={detail.internalOrderId}
+              externalReturnId={detail.externalReturnId}
+              channel={channel}
+              canWrite={props.canWrite}
+            />
+          ) : null}
           <ReturnPhotosCard returnId={detail.id} />
         </div>
         <aside className="rv-page__aside">
@@ -166,14 +175,6 @@ export function ReturnDetailView(props: Props): ReactElement {
               {copy.steps.details}
             </button>
           </section>
-          {detail.internalOrderId !== null && !inDispute ? (
-            <ReturnMessagesCard
-              internalOrderId={detail.internalOrderId}
-              externalReturnId={detail.externalReturnId}
-              channel={channel}
-              canWrite={props.canWrite}
-            />
-          ) : null}
           {order !== null && detail.internalOrderId !== null ? (
             <section className="rv-card rv-side">
               <h2>

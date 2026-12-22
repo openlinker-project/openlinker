@@ -210,6 +210,8 @@ export const RMA_STATES: readonly RmaState[] = [
       await openDetail(page);
       await page.getByRole('button', { name: 'Odmów' }).click();
       await page.getByRole('dialog').waitFor();
+      // The click scrolls a phone to the button; the mockup opens the dialog from the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
   {
@@ -220,6 +222,8 @@ export const RMA_STATES: readonly RmaState[] = [
       await openDetail(page);
       await page.getByRole('button', { name: 'Inne rozwiązanie' }).click();
       await page.getByRole('dialog').waitFor();
+      // The click scrolls a phone to the button; the mockup opens the dialog from the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
   {

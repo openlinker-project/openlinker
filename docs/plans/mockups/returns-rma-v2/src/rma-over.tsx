@@ -34,6 +34,17 @@ export function OverDetail({ state, go }: { state: OverDetailState; go: Go }): R
           {state === 'detail-over-back' && <BackCard go={go} />}
           {state === 'detail-over-sent' && <SentCard />}
           <Refund add={add} quiet={hold} />
+          {hold && (
+            <section className="rv-card rv-sec">
+              <h2>Wiadomości <span className="rv-muted rv-h2-note">Erli</span></h2>
+              <p className="rv-muted">Brak wiadomości.</p>
+              <Textarea rows={2} aria-label="Odpowiedź" placeholder="Odpowiedź" />
+              <div className="rv-thread__foot">
+                <span />
+                <Button tone="secondary" disabled>Wyślij</Button>
+              </div>
+            </section>
+          )}
         </div>
         <aside className="rv-page__aside">
           <section className="rv-card rv-side">
@@ -49,17 +60,6 @@ export function OverDetail({ state, go }: { state: OverDetailState; go: Go }): R
               { label: 'Korekta faktury', meta: 'Po zwrocie pieniędzy', state: 'next' },
             ]} />
           </section>
-          {hold && (
-            <section className="rv-card rv-side">
-              <h2>Wiadomości <span className="rv-muted rv-h2-note">Erli</span></h2>
-              <p className="rv-muted">Brak wiadomości.</p>
-              <Textarea rows={2} aria-label="Odpowiedź" placeholder="Odpowiedź" />
-              <div className="rv-thread__foot">
-                <span />
-                <Button tone="secondary" disabled>Wyślij</Button>
-              </div>
-            </section>
-          )}
           <section className="rv-card rv-side">
             <h2>Zamówienie <a className="rv-link" href="#po-zmianie">#E-2291</a></h2>
             <dl className="rv-facts">
