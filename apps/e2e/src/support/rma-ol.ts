@@ -12,7 +12,8 @@ export interface RmaOl {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<{ status: number; body: T }>;
   patch<T>(path: string, body: unknown): Promise<T>;
-  connectionId(platformType: string): Promise<string>;
+  /** `nameIncludes` picks one when a platform has several connections (Erli: Demo-OL and the own shop). */
+  connectionId(platformType: string, nameIncludes?: string): Promise<string>;
   waitFor<T>(label: string, read: () => Promise<T | undefined>, timeoutMs?: number): Promise<T>;
 }
 
@@ -61,12 +62,17 @@ export function rmaOl(
         `PATCH ${path}`,
       );
     },
-    async connectionId(platformType: string): Promise<string> {
+    async connectionId(platformType: string, nameIncludes?: string): Promise<string> {
       const list = await ol.get<{ items?: ConnectionRow[] } | ConnectionRow[]>('/connections');
       const rows = Array.isArray(list) ? list : (list.items ?? []);
-      const match = rows.find((row) => row.platformType === platformType && row.status === 'active');
+      const match = rows.find(
+        (row) =>
+          row.platformType === platformType &&
+          row.status === 'active' &&
+          (nameIncludes === undefined || row.name.includes(nameIncludes)),
+      );
       if (match === undefined) {
-        throw new Error(`no active ${platformType} connection on this stack`);
+        throw new Error(`no active ${platformType} connection${nameIncludes ? ` named *${nameIncludes}*` : ''} on this stack`);
       }
       return match.id;
     },
@@ -90,6 +96,7 @@ export function rmaOl(
 interface ConnectionRow {
   id: string;
   platformType: string;
+  name: string;
   status: string;
 }
 

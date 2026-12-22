@@ -7,6 +7,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import '../index.css';
+// The app loads this second, in its own main.tsx (phone toolbars scroll sideways there).
+import '../styles/bundle-ux.css';
 import './mockup.css';
 import { loadMessages } from '../shared/i18n/messages';
 import { MockPanel, type MpSection } from './mock-panel';

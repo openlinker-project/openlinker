@@ -6,6 +6,7 @@
  * @module support
  */
 import { readFileSync } from 'node:fs';
+import { PRODUCT_IMAGE } from './rma-list-data';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Route } from '@playwright/test';
@@ -13,15 +14,7 @@ import type { Page, Route } from '@playwright/test';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRODUCTS = resolve(HERE, '../../../../docs/plans/mockups/returns-rma-v2/products');
 
-const IMAGE: Record<string, string> = {
-  'p-shirt': 'OL-ADIDAS-IA4845.jpg',
-  'p-soap': 'OL-SOAP-NATURAL.jpg',
-  'p-soap-lav': 'OL-SOAP-NATURAL-LAV.jpg',
-  'p-soap-rose': 'OL-SOAP-NATURAL-ROSE.jpg',
-  'p-mug': 'OL-MUG-LIN-300.jpg',
-  'p-drill': 'OL-BOSCH-GSR12V15.jpg',
-  'p-canon': 'OL-CANON-SX740LE.jpg',
-};
+const IMAGE = PRODUCT_IMAGE;
 
 interface StubComponent {
   variantId: string;

@@ -3,7 +3,6 @@
 import type { ReactElement } from 'react';
 
 import './rma.css';
-import { route } from './mock-api';
 import type { BeforeAfterPair } from './before-after';
 import type { Crumb } from './shell';
 import { ReturnsList } from './rma-list';
@@ -103,7 +102,6 @@ export const STATES = [
 ] as const;
 export type StateId = (typeof STATES)[number]['value'];
 
-route('GET', /\/returns/, () => ({ items: [], total: 0 }));
 
 export function Proposal({ state, go }: { state: StateId; variant: string; go: (s: StateId) => void }): ReactElement {
   if (state.startsWith('receive')) return <Receive state={state as Parameters<typeof Receive>[0]['state']} go={go} />;

@@ -188,7 +188,7 @@ test.describe('RMA E1 ingestion (#4624)', () => {
     env,
   }, testInfo) => {
     const ol = rmaOl(page.context().request, env.apiUrl, { user: env.adminUser, pass: env.adminPass });
-    const connectionId = await ol.connectionId('erli');
+    const connectionId = await ol.connectionId('erli', 'Demo-OL');
     const key = `erli:${ERLI_ORDER_WITH_RETURN}:0`;
 
     // The operator's "fetch this order now": one GET of the order, never the inbox poll.

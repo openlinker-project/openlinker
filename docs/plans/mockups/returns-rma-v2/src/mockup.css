@@ -93,7 +93,7 @@ body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font
 }
 
 /* motion: everything that appears eases in; nothing bounces; reduced motion turns it off */
-.mk-view > *, .mk-enter { animation: mk-in var(--mk-mid) var(--mk-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.mk-view > *, .mk-enter { animation: mk-in var(--mk-mid) var(--mk-ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
 @keyframes mk-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes mk-grow { from { transform: scaleX(0.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
