@@ -16,6 +16,7 @@ import { BeforeAfter } from './before-after';
 import { Providers, RealShell } from './shell';
 import * as content from './content';
 import { PlanView } from './rma-plan';
+import { FinalRunView } from './rma-final';
 import { CHANGES, FLOW, MOCKUP, NEW, OPEN, PAIRS, PROPOSAL_PAGE, Proposal, STATES, TODAY, UNCHANGED, WHY, type StateId } from './content';
 
 // Optional second axis: alternative designs of the same change (content.tsx may export VARIANTS). Orthogonal to STATES.
@@ -29,6 +30,7 @@ const VIEWS = [
   { id: 'przed-po', label: 'Przed i po' },
   { id: 'zmiany', label: 'Co się zmienia' },
   { id: 'plan', label: 'Plan wdrożenia' },
+  { id: 'testy', label: 'Testy końcowe' },
 ] as const;
 type View = (typeof VIEWS)[number]['id'];
 const readView = (): View => { const h = location.hash.slice(1); return (VIEWS.find((v) => v.id === h)?.id ?? 'po-co'); };
@@ -216,6 +218,7 @@ function App(): ReactElement {
                 {view === 'przed-po' && <PairsView />}
                 {view === 'zmiany' && <ChangesView />}
                 {view === 'plan' && <PlanView />}
+                {view === 'testy' && <FinalRunView />}
               </div>
             </main>
           </Providers>
