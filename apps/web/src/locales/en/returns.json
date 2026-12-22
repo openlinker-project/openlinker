@@ -936,14 +936,15 @@
     },
     "caption": "Returns",
     "channelLabel": "Channel",
+    "clearFilters": "Clear filters",
     "col": {
       "amount": "Amount",
       "channel": "Channel",
       "due": "Due",
-      "next": "Next step",
-      "return": "Return",
       "kind": "Type",
-      "opened": "Opened"
+      "next": "Next step",
+      "opened": "Opened",
+      "return": "Return"
     },
     "complaintMark": "complaint",
     "csv": {
@@ -966,8 +967,21 @@
       "none": "no deadline",
       "today": "today"
     },
+    "emptyByTab": {
+      "closed": "No closed returns yet.",
+      "dispute": "No return is in dispute.",
+      "todo": "Nothing to do on returns.",
+      "transit": "No parcel is on its way."
+    },
+    "emptyFiltered": "No return matches the search and filters.",
+    "emptyHeading": "Nothing here",
     "emptyTitle": "Nothing to do",
     "errorTitle": "Could not load returns",
+    "eyebrow": "Sales",
+    "kind": {
+      "complaint": "Complaint",
+      "return": "Return"
+    },
     "loading": "Loading returns",
     "moreLabel": "Return settings",
     "newReturn": "New return",
@@ -987,16 +1001,24 @@
     "next2": "Next",
     "noProduct": "No lines",
     "noResult": "No results.",
+    "noResultTitle": "No results",
     "prev": "Previous",
     "range": "{from}-{to} of {total}",
     "receive": "Receive parcels",
     "report": "Reasons report",
     "retry": "Try again",
+    "returnFields": "Product, number, buyer and channel",
     "rules": "Rules",
     "searchLabel": "Search returns",
     "searchPlaceholder": "Number, buyer or product",
     "selectAll": "Select all",
     "selectRow": "Select {id}",
+    "sorts": {
+      "amountDesc": "Highest amount",
+      "dueAsc": "Nearest deadline",
+      "openedAsc": "Oldest first",
+      "openedDesc": "Newest first"
+    },
     "tabs": {
       "closed": "Closed",
       "dispute": "In dispute",
@@ -1004,29 +1026,7 @@
       "transit": "On the way"
     },
     "tabsLabel": "Returns by state",
-    "title": "Returns and complaints",
-    "eyebrow": "Sales",
-    "returnFields": "Product, number, buyer and channel",
-    "kind": {
-      "return": "Return",
-      "complaint": "Complaint"
-    },
-    "sorts": {
-      "openedDesc": "Newest first",
-      "openedAsc": "Oldest first",
-      "amountDesc": "Highest amount",
-      "dueAsc": "Nearest deadline"
-    },
-    "clearFilters": "Clear filters",
-    "emptyFiltered": "No return matches the search and filters.",
-    "emptyByTab": {
-      "todo": "Nothing to do on returns.",
-      "dispute": "No return is in dispute.",
-      "transit": "No parcel is on its way.",
-      "closed": "No closed returns yet."
-    },
-    "emptyHeading": "Nothing here",
-    "noResultTitle": "No results"
+    "title": "Returns and complaints"
   },
   "rmaReport": {
     "back": "Returns and complaints",

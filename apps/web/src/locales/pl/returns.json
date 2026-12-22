@@ -938,22 +938,23 @@
       "result": "Zwrócono pieniądze: {done} z {total}.",
       "selected": "Zaznaczono {n}",
       "selectedPlural": {
-        "one": "Zaznaczono {n} zwrot",
         "few": "Zaznaczono {n} zwroty",
         "many": "Zaznaczono {n} zwrotów",
+        "one": "Zaznaczono {n} zwrot",
         "other": "Zaznaczono {n} zwrotu"
       }
     },
     "caption": "Zwroty",
     "channelLabel": "Kanał",
+    "clearFilters": "Wyczyść filtry",
     "col": {
       "amount": "Kwota",
       "channel": "Kanał",
       "due": "Termin",
-      "next": "Co zrobić",
-      "return": "Zwrot",
       "kind": "Rodzaj",
-      "opened": "Zgłoszony"
+      "next": "Co zrobić",
+      "opened": "Zgłoszony",
+      "return": "Zwrot"
     },
     "complaintMark": "reklamacja",
     "csv": {
@@ -978,8 +979,21 @@
       "none": "bez terminu",
       "today": "dziś"
     },
+    "emptyByTab": {
+      "closed": "Nie ma jeszcze zamkniętych zwrotów.",
+      "dispute": "Żaden zwrot nie jest w sporze.",
+      "todo": "Nie ma zwrotów do zrobienia.",
+      "transit": "Żadna paczka nie jest w drodze."
+    },
+    "emptyFiltered": "Żaden zwrot nie pasuje do wyszukiwania i filtrów.",
+    "emptyHeading": "Nic tu nie ma",
     "emptyTitle": "Brak zwrotów do zrobienia",
     "errorTitle": "Nie udało się wczytać zwrotów",
+    "eyebrow": "Sprzedaż",
+    "kind": {
+      "complaint": "Reklamacja",
+      "return": "Zwrot"
+    },
     "loading": "Wczytywanie zwrotów",
     "moreLabel": "Ustawienia zwrotów",
     "newReturn": "Nowy zwrot",
@@ -999,16 +1013,24 @@
     "next2": "Następne",
     "noProduct": "Bez pozycji",
     "noResult": "Brak wyników.",
+    "noResultTitle": "Brak wyników",
     "prev": "Poprzednie",
     "range": "{from}-{to} z {total}",
     "receive": "Przyjmij paczki",
     "report": "Raport powodów",
     "retry": "Spróbuj ponownie",
+    "returnFields": "Produkt, numer, klient i kanał",
     "rules": "Reguły",
     "searchLabel": "Szukaj zwrotu",
     "searchPlaceholder": "Numer, klient albo produkt",
     "selectAll": "Zaznacz wszystkie",
     "selectRow": "Zaznacz {id}",
+    "sorts": {
+      "amountDesc": "Najwyższa kwota",
+      "dueAsc": "Najbliższy termin",
+      "openedAsc": "Najstarsze zgłoszenia",
+      "openedDesc": "Najnowsze zgłoszenia"
+    },
     "tabs": {
       "closed": "Zamknięte",
       "dispute": "W sporze",
@@ -1016,29 +1038,7 @@
       "transit": "W drodze"
     },
     "tabsLabel": "Zwroty według stanu",
-    "title": "Zwroty i reklamacje",
-    "eyebrow": "Sprzedaż",
-    "returnFields": "Produkt, numer, klient i kanał",
-    "kind": {
-      "return": "Zwrot",
-      "complaint": "Reklamacja"
-    },
-    "sorts": {
-      "openedDesc": "Najnowsze zgłoszenia",
-      "openedAsc": "Najstarsze zgłoszenia",
-      "amountDesc": "Najwyższa kwota",
-      "dueAsc": "Najbliższy termin"
-    },
-    "clearFilters": "Wyczyść filtry",
-    "emptyFiltered": "Żaden zwrot nie pasuje do wyszukiwania i filtrów.",
-    "emptyByTab": {
-      "todo": "Nie ma zwrotów do zrobienia.",
-      "dispute": "Żaden zwrot nie jest w sporze.",
-      "transit": "Żadna paczka nie jest w drodze.",
-      "closed": "Nie ma jeszcze zamkniętych zwrotów."
-    },
-    "emptyHeading": "Nic tu nie ma",
-    "noResultTitle": "Brak wyników"
+    "title": "Zwroty i reklamacje"
   },
   "rmaReport": {
     "back": "Zwroty i reklamacje",
