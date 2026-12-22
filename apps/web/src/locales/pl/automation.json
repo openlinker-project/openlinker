@@ -49,9 +49,17 @@
     "title": "Dziennik automatyzacji"
   },
   "aside": {
-    "footer": "Reguła ma najwyżej 3 kroki i zatrzymuje się na pierwszym błędzie. Dwie reguły z tym samym krokiem nie do cofnięcia (obie generują etykietę albo obie wystawiają dokument) blokują się nawzajem dla tego zamówienia.",
-    "title": "Co działa w tej wersji",
-    "works": "Działa."
+    "does": {
+      "add-gift": "Dokłada do paczki wybrany prezent.",
+      "dispatch-shipment": "Kupuje etykietę u przewoźnika z reguł wysyłki. Wagę paczki liczy z produktów.",
+      "issue-sales-document": "Wystawia fakturę albo paragon, zgodnie z ustawieniami dokumentów sprzedaży. Zamówienie nigdy nie dostanie dwóch.",
+      "place-hold": "Zatrzymuje zamówienie, zanim pójdzie dalej.",
+      "relay-status-to-source": "Przekazuje kanałowi sprzedaży nowy status zamówienia.",
+      "release-hold": "Zdejmuje wstrzymanie i puszcza zamówienie dalej. Wstrzymania założonego przez człowieka nie rusza.",
+      "send-email": "Wysyła e-mail do kupującego albo na adres, który wpiszesz."
+    },
+    "footer": "Reguła ma do 3 kroków i wykonuje je po kolei. Gdy jeden się nie uda, kolejne już nie ruszają. Jeśli dwie reguły chcą dla tego samego zamówienia kupić etykietę albo wystawić dokument, żadna tego nie zrobi, żeby nic nie poszło podwójnie.",
+    "title": "Co może zrobić reguła"
   },
   "attention": {
     "hint": "Uruchom ponownie albo oznacz jako obsłużone w dzienniku.",
@@ -83,6 +91,26 @@
     "amountAria": "Kwota",
     "appliesFrom": "Obowiązuje od",
     "cancel": "Anuluj",
+    "channels": {
+      "all": "Wszystkie kanały",
+      "allHint": "Reguła działa na każdym kanale, także na dodanym później.",
+      "clearFound": "Odznacz {n} z listy",
+      "label": "Kanały",
+      "next": "Następna strona",
+      "noMatch": "Żaden kanał nie pasuje.",
+      "noneInScope": "Najpierw zaznacz kanały reguły w sekcji Kanały powyżej.",
+      "page": "{n} z {total}",
+      "pages": "Strony",
+      "pickFound": "Zaznacz {n} z listy",
+      "pickOne": "Reguła działa na {name}",
+      "prev": "Poprzednia strona",
+      "search": "Szukaj kanału",
+      "some": "Wybrane",
+      "someHint": "Wybrano {n} z {total}. To stała lista: kanał dodany później trzeba zaznaczyć samemu.",
+      "tabAll": "Wszystkie",
+      "tabOff": "Niezaznaczone",
+      "tabOn": "Zaznaczone"
+    },
     "chooseCarrier": "Wybierz przewoźnika",
     "chooseConnection": "Wybierz połączenie",
     "chooseReason": "Wybierz powód",
@@ -104,6 +132,34 @@
     "duplicateUnnamed": "Taka reguła już istnieje. Zmień warunek, krok albo daty.",
     "editTitle": "Edytuj regułę",
     "emailAria": "Adres e-mail",
+    "emailContent": {
+      "apply": "Gotowe",
+      "body": "Wiadomość",
+      "bodyRequired": "Wpisz wiadomość.",
+      "cancel": "Anuluj",
+      "description": "Temat i wiadomość tego kroku. Zapisują się razem z regułą.",
+      "edit": "Edytuj treść",
+      "editEmail": "Edytuj e-mail",
+      "fixedAddress": "adres wpisany w kroku",
+      "from": "Od",
+      "insert": "Wstaw:",
+      "noBody": "Brak treści",
+      "noSender": "brak skrzynki",
+      "noSenderHint": "Nie ma skrzynki, z której ten e-mail by wyszedł, więc testu nie da się wysłać.",
+      "noSubject": "Bez tematu",
+      "preview": "Podgląd",
+      "previewFor": "Podgląd dla kanału",
+      "sampleBuyer": "Anna Kowalska <anna.kowalska@example.com>",
+      "seededNote": "Treść i kanały tego e-maila zmieniasz w edytorze e-maila.",
+      "subject": "Temat",
+      "testHint": "Test wysyła dokładnie ten podgląd, na przykładowym zamówieniu.",
+      "testSend": "Wyślij test",
+      "testSentBody": "Ten podgląd, z adresu {from}.",
+      "testSentTitle": "Test poszedł na {to}",
+      "testTo": "Wyślij test na adres",
+      "title": "Treść e-maila",
+      "to": "Do"
+    },
     "fromHintExisting": "Reguła działa na zdarzenia od dnia jej utworzenia ({date}). Edycja ani wyłączenie i włączenie tego nie przesuwa.",
     "fromHintNew": "Reguła zadziała na zdarzenia od chwili zapisania. Zamówienia sprzed niej się nie zmienią.",
     "fromLabel": "Od kiedy",
@@ -159,6 +215,7 @@
     "amountShape": "Kwota: same cyfry, do dwóch miejsc po przecinku, np. 199,99.",
     "bodyRequired": "Wpisz treść wiadomości.",
     "carrierRequired": "Wybierz przewoźnika.",
+    "channelsRequired": "Wybierz co najmniej jeden kanał.",
     "countryShape": "Dwuliterowy kod kraju, np. PL.",
     "currencyShape": "Waluta: trzy litery, np. PLN.",
     "effectiveFromRequired": "Podaj, od kiedy reguła obowiązuje.",
@@ -205,13 +262,20 @@
     "noConditions": "Ta reguła nie ma warunków, więc dotyczy każdego takiego zdarzenia.",
     "noOrders": "Brak zamówień z ostatnich 30 dni, więc na razie nie ma na czym testować.",
     "orderLabel": "Zamówienie",
-    "orderOption": "{number} · {when} · {source}",
     "orderPlaceholder": "Wybierz zamówienie…",
     "ordersFailed": "Nie udało się wczytać ostatnich zamówień. Odśwież stronę.",
     "otherBlock": "zablokowałyby się nawzajem",
     "otherNo": "nie pasuje",
     "otherRuns": "też by się uruchomiła",
     "othersTitle": "Inne reguły tego zdarzenia dla tego zamówienia",
+    "picker": {
+      "label": "Zamówienia do testu",
+      "more": "+{n} więcej",
+      "noItems": "Bez pozycji",
+      "noMatch": "Nic nie pasuje do wyszukiwania.",
+      "search": "Numer, kupujący albo produkt",
+      "unnamedItem": "Produkt bez nazwy"
+    },
     "reasonBlocked": "Powód: kilka reguł z tym samym krokiem nie do cofnięcia pasuje do tego zamówienia, więc zablokowałyby się nawzajem.",
     "reasonConditions": "Powód: nie każdy warunek jest spełniony.",
     "reasonInactive": "Powód: reguła jest wyłączona.",
@@ -283,6 +347,9 @@
   },
   "index": {
     "addRuleFor": "Dodaj regułę: {label}",
+    "canDo": "Może: {list}",
+    "canDoMore": " i {n} więcej",
+    "canDoOff": "jeszcze niegotowe: {n}",
     "eventsTitle": "Zdarzenia",
     "groupAdd": "Dodaj regułę",
     "loadError": "Nie udało się wczytać automatyzacji. Odśwież stronę. Jeśli to się powtarza, sprawdź stan w „Zadania w tle”.",
@@ -295,8 +362,7 @@
     },
     "soonChip": "jeszcze niedostępne",
     "soonNote": "OpenLinker jeszcze nie zgłasza tego zdarzenia. Regułę można zapisać, ale się nie uruchomi.",
-    "soonShort": "Jeszcze niedostępne",
-    "workingSteps": "Działające kroki: {ready} z {total}"
+    "soonShort": "Jeszcze niedostępne"
   },
   "mergeFields": {
     "tokens": {
@@ -356,7 +422,7 @@
     "deleteTitle": "Usunąć regułę?",
     "duplicate": "Duplikuj",
     "edit": "Edytuj",
-    "editInBuyerEmails": "Edytuj w e-mailach do kupującego",
+    "editInBuyerEmails": "Edytuj e-mail",
     "failed": "Zmiana nie została zapisana. Spróbuj ponownie.",
     "hideHistory": "Ukryj historię",
     "more": "Więcej akcji",
@@ -366,6 +432,7 @@
   },
   "ruleCard": {
     "afterHours": "Po {n} h, ",
+    "channels": "Kanały",
     "cond": {
       "connection": "z {name}",
       "country": "dostawa do {country}",
@@ -388,8 +455,8 @@
     "onlyIfAfter": "tylko jeśli",
     "recipientBuyer": "do kupującego",
     "seeded": "E-mail do kupującego",
-    "seededLink": "E-maile do kupujących",
-    "seededNote": "To reguła e-maili do kupujących, dodana automatycznie. Treść, nadawcę i zgodę połączenia zmieniasz na stronie „E-maile do kupujących”.",
+    "seededLink": "Edytuj e-mail",
+    "seededNote": "Treść, test i nadawcę zmieniasz w edytorze e-maila.",
     "stepsLabel": "Kroki",
     "stopFirst": "Ta reguła nie może jeszcze nic zrobić: pierwszy krok nie działa, a reguła zatrzymuje się na pierwszym błędzie. ",
     "stopMany": "Ta reguła wykona kroki 1-{done}, potem zatrzyma się na kroku {next}. ",
@@ -436,19 +503,50 @@
   },
   "stepReasons": {
     "action-unavailable": "Ten krok jeszcze nie działa.",
+    "document-already-issued": "Zamówienie ma już dokument sprzedaży.",
+    "document-blocked": "Dokument nie został wystawiony. Powód jest na stronie zamówienia.",
+    "document-failed": "Wystawienie dokumentu nie powiodło się.",
+    "document-indeterminate": "Nie udało się ustalić, czy wystawić dokument. Spróbuj na stronie zamówienia.",
+    "document-not-for-return": "Dokument sprzedaży dotyczy zamówień, a to zdarzenie dotyczyło zwrotu.",
+    "document-not-routed": "Do tego zamówienia nie pasuje żaden dokument sprzedaży.",
+    "document-order-missing": "Nie znaleziono zamówienia.",
+    "document-sent": "Zamówienie trafiło do wystawienia dokumentu sprzedaży. Jedno zamówienie nigdy nie dostanie dwóch dokumentów.",
+    "document-unavailable": "Dokumenty sprzedaży nie są dostępne w tym procesie.",
     "email-bounced": "Wiadomość wróciła jako niedostarczona.",
     "email-buyer-emails-unavailable": "E-maile do kupujących nie są teraz dostępne.",
     "email-failed": "Nie udało się wysłać wiadomości.",
+    "email-mailbox-off": "Nie wysłano: ta reguła celowo nie wysyła dla połączenia tego zamówienia.",
     "email-no-buyer-address": "Kupujący nie ma adresu e-mail w tym zamówieniu.",
+    "email-no-mailbox": "Nie wysłano: reguła nie ma skrzynki dla połączenia tego zamówienia.",
     "email-no-sender": "Nie skonfigurowano nadawcy e-maili.",
     "email-order-unreadable": "Nie udało się odczytać zamówienia, więc nie ma do kogo wysłać.",
     "email-suppressed": "Wiadomości nie wysłano, bo ten adres jest wykluczony z wysyłki.",
     "email-wrong-step": "Ten krok nie jest krokiem e-mail.",
+    "hold-already-open": "Zamówienie jest już wstrzymane.",
+    "hold-failed": "Nie udało się zmienić wstrzymania.",
+    "hold-none-open": "Zamówienie nie jest wstrzymane.",
+    "hold-not-for-return": "Wstrzymanie dotyczy zamówień, a to zdarzenie dotyczyło zwrotu.",
+    "hold-other-reason": "Zamówienie jest wstrzymane z innego powodu, więc zostaje wstrzymane.",
+    "hold-placed": "Zamówienie zostało wstrzymane.",
+    "hold-placed-by-person": "Zamówienie wstrzymała osoba, więc zwolnić je może tylko osoba.",
+    "hold-released": "Wstrzymanie zostało zdjęte, zamówienie idzie dalej.",
+    "hold-resume-failed": "Wstrzymanie zwolnione, ale nie udało się ponownie wysłać zamówienia dalej. Ponów to na stronie zamówienia.",
+    "hold-unavailable": "Wstrzymania nie są dostępne w tym procesie.",
     "relay-failed": "Nie udało się przekazać statusu do kanału.",
     "relay-no-participant": "To zamówienie nie ma kanału, do którego można przekazać status.",
     "relay-none-accepted": "Żaden kanał nie przyjął statusu.",
     "relay-not-for-return": "Nic do zrobienia przy zwrocie.",
     "relay-unavailable": "Przekazywanie statusu do kanału nie jest teraz dostępne.",
+    "shipment-failed": "Zakup etykiety nie powiódł się.",
+    "shipment-label-bought": "Etykieta nadawcza została kupiona.",
+    "shipment-marketplace-ships": "To zamówienie wysyła sam marketplace, więc etykieta nie jest potrzebna.",
+    "shipment-no-address": "Zamówienie nie ma adresu, na który da się wysłać paczkę.",
+    "shipment-no-dimensions": "Przewoźnik potrzebuje wymiarów paczki, a reguła wysyłki ich nie podaje, więc etykiety nie kupiono. Ustaw karton w regule wysyłki.",
+    "shipment-no-weight": "Któryś produkt w zamówieniu nie ma wagi, więc etykiety nie kupiono. Uzupełnij wagę produktu.",
+    "shipment-not-for-return": "Etykieta dotyczy zamówień, a to zdarzenie dotyczyło zwrotu.",
+    "shipment-order-missing": "Nie znaleziono zamówienia.",
+    "shipment-other-carrier": "Reguły wysyłki kierują to zamówienie do innego przewoźnika niż krok, więc etykiety nie kupiono.",
+    "shipment-unavailable": "Wysyłki nie są dostępne w tym procesie.",
     "skipped-after-failure": "Nie uruchomiono, bo poprzedni krok się nie udał.",
     "unexpected-error": "Krok zatrzymał nieoczekiwany błąd.",
     "unknown-action": "Ta wersja nie zna tego kroku."
@@ -484,6 +582,14 @@
       "description": "Gdy rezerwacje przekroczą stan magazynowy.",
       "label": "Sprzedano więcej, niż jest na stanie"
     },
+    "order.cancelled": {
+      "description": "Gdy kupujący albo kanał sprzedaży anuluje zamówienie. Raz na zamówienie.",
+      "label": "Zamówienie zostaje anulowane"
+    },
+    "order.delivered": {
+      "description": "Gdy przewoźnik potwierdzi doręczenie wszystkich paczek zamówienia.",
+      "label": "Zamówienie zostaje doręczone"
+    },
     "order.dispatch_deadline_near": {
       "description": "Sprawdzane co 15 minut. Raz na zamówienie.",
       "label": "Zbliża się termin nadania"
@@ -511,6 +617,10 @@
     "order.packed": {
       "description": "Ostatni skan na stanowisku albo przełącznik „spakowane” w zamówieniu. Raz na zamówienie.",
       "label": "Zamówienie zostaje oznaczone jako spakowane"
+    },
+    "order.paid": {
+      "description": "Gdy kanał sprzedaży zgłosi, że zamówienie jest opłacone. Raz na zamówienie.",
+      "label": "Zamówienie zostaje opłacone"
     },
     "order.received": {
       "description": "Raz, gdy zamówienie pierwszy raz trafia do OpenLinker.",

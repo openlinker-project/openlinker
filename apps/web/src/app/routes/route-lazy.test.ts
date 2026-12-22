@@ -182,6 +182,11 @@ const lazyRoutes = collectLazyRoutes([
  * the lazy analytics route, from 104 to 105.
  *
  * #831 adds the courier handover page (`shipments/handover`), from 105 to 106.
+ *
+ * #4472 adds the mailboxes page (`settings/mailboxes`), which replaces the old
+ * "Mail" settings dialog, from 106 to 107. Buyer emails then move into
+ * Automations: the two `settings/buyer-emails` routes become redirects and the
+ * email editor (`automations/emails/:template`) is added, from 107 to 106.
  */
 const EXPECTED_LAZY_ROUTE_COUNT = 106;
 

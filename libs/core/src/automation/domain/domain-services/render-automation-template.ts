@@ -212,6 +212,8 @@ export function renderAutomationTemplate(
   template: string,
   context: AutomationTemplateContext,
   fallbacks: AutomationFallbackOverrides = {},
+  // An HTML body escapes each substituted value (#4472), so a buyer name cannot inject markup.
+  encode: (value: string) => string = (value) => value,
 ): string {
   return template.replace(TOKEN_PATTERN, (whole, rawToken: string) => {
     const token = rawToken.trim();
@@ -219,6 +221,6 @@ export function renderAutomationTemplate(
       return whole;
     }
     const value = valueOf(token, context);
-    return value !== undefined && value !== '' ? value : (fallbacks[token] ?? FALLBACKS[token]);
+    return encode(value !== undefined && value !== '' ? value : (fallbacks[token] ?? FALLBACKS[token]));
   });
 }

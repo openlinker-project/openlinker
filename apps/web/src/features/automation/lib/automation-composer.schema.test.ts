@@ -209,8 +209,15 @@ describe('toActionInput', () => {
         action: 'send-email',
         recipientKind: 'buyer',
         body: 'hi',
+        bodyFormat: 'text',
       }),
     ).toEqual({ action: 'send-email', recipient: { kind: 'buyer' }, subject: '', body: 'hi' });
+  });
+
+  it('should mark a body written in the formatted editor as html (#4472)', () => {
+    expect(
+      toActionInput({ ...newActionDraft(), action: 'send-email', recipientKind: 'buyer', body: '<p>hi</p>' }),
+    ).toEqual({ action: 'send-email', recipient: { kind: 'buyer' }, subject: '', body: '<p>hi</p>', bodyFormat: 'html' });
   });
 
   it('should emit no parameters for A1 and A3', () => {
@@ -239,6 +246,8 @@ describe('composer rules added in the redesign (#4402)', () => {
     name: 'Rule',
     trigger: 'order.on_hold_for',
     triggerConfigValue: '48',
+    channelScope: 'all' as const,
+    channelIds: [] as string[],
     conditions: [],
     actions: [{ ...newActionDraft(), action: 'relay-status-to-source' as const }],
     isActive: false,

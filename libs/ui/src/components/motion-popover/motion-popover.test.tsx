@@ -52,6 +52,16 @@ describe('useAnchoredPopover + MotionPopover', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('should render inside a Radix-style dialog it was opened from, not on <body> (#4472)', () => {
+    render(
+      <div role="dialog" data-testid="panel">
+        <Harness />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByTestId('panel')).toContainElement(screen.getByText('Panel'));
+  });
+
   it('should close on a press outside the trigger and the panel', () => {
     render(<Harness />);
     const trigger = screen.getByRole('button', { name: 'Open' });

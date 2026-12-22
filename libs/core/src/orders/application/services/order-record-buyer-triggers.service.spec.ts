@@ -54,7 +54,7 @@ function buildRecord(packedAt: Date | null, packedByUserId: string | null): Orde
 
 describe('OrderRecordService — buyer-email triggers (#3554)', () => {
   let repository: jest.Mocked<
-    Pick<OrderRecordRepositoryPort, 'updateFulfillmentState' | 'findById' | 'claimShippedNotification'>
+    Pick<OrderRecordRepositoryPort, 'updateFulfillmentState' | 'findById' | 'claimShippedNotification' | 'enterDelivered'>
   >;
   let emit: jest.Mock;
   let service: OrderRecordService;
@@ -64,6 +64,7 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
       updateFulfillmentState: jest.fn(),
       findById: jest.fn(),
       claimShippedNotification: jest.fn().mockResolvedValue(true),
+      enterDelivered: jest.fn().mockResolvedValue(false),
     };
     emit = jest
       .fn()
@@ -178,5 +179,84 @@ describe('OrderRecordService — buyer-email triggers (#3554)', () => {
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({ trigger: 'order.document_issued', now: at })
     );
+  });
+
+  describe('order.paid, order.cancelled and order.delivered (#4472)', () => {
+    const NOW = new Date('2026-12-17T10:00:00Z');
+    const PLACED = new Date('2026-12-01T08:00:00Z');
+
+    function withFields(fields: Record<string, unknown>): OrderRecord {
+      const base = buildRecord(null, null);
+      return Object.assign(Object.create(Object.getPrototypeOf(base)), base, {
+        placedAt: PLACED,
+        ...fields,
+      }) as OrderRecord;
+    }
+    const triggers = (): string[] =>
+      (emit.mock.calls as Array<[{ trigger: string }]>).map(([input]) => input.trigger);
+
+    it('should fire order.paid when an ingestion moves the order from awaiting to paid', async () => {
+      const before = withFields({ orderSnapshot: { paymentStatus: 'awaiting' } });
+      const after = withFields({ orderSnapshot: { paymentStatus: 'paid' } });
+
+      await service.notifyIngestionTransitions(before, after, NOW);
+
+      expect(emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'order.paid',
+          facts: expect.objectContaining({ occurredAt: NOW }),
+        })
+      );
+    });
+
+    it('should not fire order.paid again when a re-poll finds the order already paid', async () => {
+      const paid = withFields({ orderSnapshot: { paymentStatus: 'paid' } });
+
+      await service.notifyIngestionTransitions(paid, paid, NOW);
+
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('should date a first ingestion by the placement so a back catalogue does not fire', async () => {
+      const after = withFields({
+        orderSnapshot: { paymentStatus: 'paid' },
+        cancelledAt: new Date('2026-12-02T00:00:00Z'),
+      });
+
+      await service.notifyIngestionTransitions(null, after, NOW);
+
+      expect(triggers()).toEqual(['order.paid', 'order.cancelled']);
+      for (const [call] of emit.mock.calls as Array<[{ facts: { occurredAt: Date } }]>) {
+        expect(call.facts.occurredAt).toEqual(PLACED);
+      }
+    });
+
+    it('should fire order.cancelled only on the call that stamped the cancellation', async () => {
+      const markCancelled = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      (repository as unknown as { markCancelled: jest.Mock }).markCancelled = markCancelled;
+      repository.findById.mockResolvedValue(withFields({}));
+
+      await service.markCancelled(ORDER_ID, NOW);
+      await service.markCancelled(ORDER_ID, NOW);
+
+      expect(triggers()).toEqual(['order.cancelled']);
+    });
+
+    it('should fire order.delivered once, on the write that entered delivered', async () => {
+      repository.findById.mockResolvedValue(withFields({}));
+      repository.claimShippedNotification.mockResolvedValue(false);
+      repository.enterDelivered.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+      await service.updateFulfillmentState(ORDER_ID, 'delivered');
+      await service.updateFulfillmentState(ORDER_ID, 'delivered');
+
+      expect(triggers()).toEqual(['order.delivered']);
+    });
+
+    it('should not try to enter delivered for any other state', async () => {
+      await service.updateFulfillmentState(ORDER_ID, 'dispatched', { trackingKnown: false });
+
+      expect(repository.enterDelivered).not.toHaveBeenCalled();
+    });
   });
 });

@@ -150,7 +150,7 @@ describe('AutomationsController', () => {
       // A trigger missing from the index reads as "not supported" rather than
       // "nothing configured", and only the second is actionable.
       const summary = await controller.getSummary();
-      expect(summary).toHaveLength(11);
+      expect(summary).toHaveLength(14);
       expect(summary.find((row) => row.trigger === 'order.packed')?.ruleCount).toBe(3);
       expect(summary.find((row) => row.trigger === 'return.received')?.ruleCount).toBe(0);
     });
@@ -223,27 +223,18 @@ describe('AutomationsController', () => {
   });
 
   describe('the vocabulary', () => {
-    it('should report every trigger and action, with the 66-cell legality matrix', () => {
+    it('should report every trigger and action, with the 84-cell legality matrix', () => {
       const vocabulary = controller.getVocabulary();
-      expect(vocabulary.triggers).toHaveLength(11);
+      expect(vocabulary.triggers).toHaveLength(14);
       expect(vocabulary.actions).toHaveLength(6);
       const cells = Object.values(vocabulary.legalActions).flatMap((row) => Object.values(row));
-      expect(cells).toHaveLength(66);
+      expect(cells).toHaveLength(84);
     });
 
-    it('should report the four actions that cannot fully run in this build', () => {
-      // The legality matrix says what MAY follow a trigger; it says nothing about
-      // whether the operation ships. Presenting six ready actions is how an
-      // operator arms one and learns the truth from a failed run.
+    it('should report every action as able to run in this build (#4472)', () => {
       const vocabulary = controller.getVocabulary();
       const notReady = vocabulary.actions.filter((a) => a.availability !== 'available');
-      expect(notReady.map((a) => a.action).sort()).toEqual([
-        'dispatch-shipment',
-        'issue-sales-document',
-        'place-hold',
-        'release-hold',
-      ]);
-      expect(notReady.every((a) => typeof a.reason === 'string' && a.reason.length > 0)).toBe(true);
+      expect(notReady).toEqual([]);
     });
 
     it('should mark the two irreversible actions as such', () => {
@@ -256,11 +247,11 @@ describe('AutomationsController', () => {
   });
 
   describe('rule responses', () => {
-    it('should carry per-step availability so a saved rule is never presented as ready', async () => {
-      // The write path deliberately ACCEPTS all six actions, so the response is
-      // where an operator learns what the rule they just saved can actually do.
+    it('should carry per-step availability on a saved rule', async () => {
+      // The response is where an operator learns what the rule they just saved
+      // can actually do; since #4472 every step runs.
       const response = await controller.getRule('rule-1');
-      expect(response.actionAvailability[0].availability).toBe('unavailable');
+      expect(response.actionAvailability[0].availability).toBe('available');
       expect(response.hasIrreversibleAction).toBe(true);
     });
   });

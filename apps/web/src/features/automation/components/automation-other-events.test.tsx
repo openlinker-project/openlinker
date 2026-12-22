@@ -18,7 +18,9 @@ describe('AutomationOtherEvents', () => {
     );
 
     expect(screen.getByText('Other events')).toBeInTheDocument();
-    expect(screen.getByText('Working steps: 2 of 3')).toBeInTheDocument();
+    expect(
+      screen.getByText('Can: notify the sales channel, send an email; not ready yet: 1 more'),
+    ).toBeInTheDocument();
   });
 
   it('should call the list Events when no rule exists at all', () => {

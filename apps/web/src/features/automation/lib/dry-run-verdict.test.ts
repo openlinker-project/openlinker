@@ -122,9 +122,15 @@ describe('fingerprintDraft', () => {
   const base = {
     trigger: 'order.packed',
     triggerConfigValue: '24',
+    channelScope: 'all' as const,
+    channelIds: [] as string[],
     conditions: [],
     actions: [{ ...newActionDraft(), action: 'dispatch-shipment' as const, carrierId: 'c1' }],
   };
+
+  it("should change when the rule's channels change (#4472)", () => {
+    expect(fingerprintDraft(base)).not.toBe(fingerprintDraft({ ...base, channelScope: 'some', channelIds: ['c-1'] }));
+  });
 
   it('should change when an action parameter changes', () => {
     expect(fingerprintDraft(base)).not.toBe(

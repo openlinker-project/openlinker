@@ -168,8 +168,16 @@ export const ApiErrorCodeValues = [
   'BUYER_EMAIL_TEST_ADDRESS_INVALID',
   /** This connection may not send that buyer email template. params: `templateKey`. */
   'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
+  /** #4472: the connection has no default mailbox to send the test from. */
+  'BUYER_EMAIL_NO_MAILBOX',
   /** The test email could not be sent; try again later. */
   'BUYER_EMAIL_TEST_SEND_FAILED',
+  /** #4472: no mailbox with this id. */
+  'MAILBOX_NOT_FOUND',
+  /** #4472: the mailbox still sends something, so it cannot be deleted. params: `mailboxId`; the body's `usage` lists what. */
+  'MAILBOX_IN_USE',
+  /** #4472: the calling user has no email address to send a mailbox test to. */
+  'MAILBOX_TEST_NO_RECIPIENT',
   /** `?phase=` and `?cancelled=` can never both hold. params: `phase`, `cancelled`. */
   'ORDER_FILTERS_CONTRADICTORY',
   /** The pipeline summary's `to` is not after its `from`. */
@@ -988,6 +996,8 @@ export const ApiErrorCodeValues = [
   'mailer-unavailable',
   /** Document email refusal. */
   'send-failed',
+  /** #4472: the order's connection has no default mailbox to send a document email from. */
+  'no-mailbox',
   /** Stock correction refusal. */
   'no-inventory-master',
   /** Stock correction refusal. */

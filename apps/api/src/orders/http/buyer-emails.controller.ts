@@ -68,17 +68,19 @@ export class BuyerEmailsController {
   ): Promise<SendBuyerEmailTestResponseDto> {
     const result = await this.service.sendTest({
       actorUserId: user.id,
-      connectionId: dto.connectionId,
-      templateKey: dto.templateKey,
+      ...(dto.connectionId ? { connectionId: dto.connectionId } : {}),
+      ...(dto.templateKey ? { templateKey: dto.templateKey } : {}),
       to: dto.to.trim(),
       subject: dto.subject,
       text: dto.body,
+      ...(dto.bodyFormat ? { bodyFormat: dto.bodyFormat } : {}),
+      ...(dto.senders ? { senders: dto.senders } : {}),
     });
     if (result.status === 'refused') {
       switch (result.reason) {
         case 'connection-not-found':
           throw codedHttpError(HttpStatus.NOT_FOUND, 'CONNECTION_NOT_FOUND', result.message, {
-            connectionId: dto.connectionId,
+            connectionId: dto.connectionId ?? '',
           });
         case 'rate-limited':
           throw codedHttpError(
@@ -100,7 +102,13 @@ export class BuyerEmailsController {
             HttpStatus.BAD_REQUEST,
             'BUYER_EMAIL_TEMPLATE_NOT_ALLOWED',
             result.message,
-            { templateKey: dto.templateKey }
+            { templateKey: dto.templateKey ?? '' }
+          );
+        case 'no-mailbox':
+          throw codedHttpError(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            'BUYER_EMAIL_NO_MAILBOX',
+            result.message
           );
         default: {
           // A reason this controller does not map must never fall through to

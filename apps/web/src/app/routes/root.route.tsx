@@ -33,7 +33,7 @@ import { inventoryLocationsRoute } from './inventory-locations.route';
 import { inventoryMovementsRoute } from './inventory-movements.route';
 import { orderTagsSettingsRoute } from './order-tags-settings.route';
 import { buyerDataRoute } from './buyer-data.route';
-import { buyerEmailsRoute, buyerEmailEditorRoute } from './buyer-emails.route';
+import { buyerEmailsLegacyRedirects } from './buyer-emails.route';
 import { listingsRoute } from './listings.route';
 import { aiProviderSettingsRoute } from './ai-provider-settings.route';
 import { mcpTokensRoute } from './mcp-tokens.route';
@@ -63,6 +63,7 @@ import { salesDocumentsChannelRoutes } from './sales-documents-channel.route';
 import { sourcingRulesRoute } from './sourcing-rules.route';
 import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
+import { mailboxesRoute } from './mailboxes.route';
 import { whoDecidesRoute } from './who-decides.route';
 import { whatsNewRoute } from './whats-new.route';
 import { helpRoute } from './help.route';
@@ -103,9 +104,8 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     connectionsRoute,
     ...(omsRoutingUiEnabled ? [inventoryLocationsRoute] : []),
     orderTagsSettingsRoute,
-    buyerEmailsRoute,
+    ...buyerEmailsLegacyRedirects,
     buyerDataRoute,
-    buyerEmailEditorRoute,
     adaptersRoute,
     newConnectionRoute,
     advancedNewConnectionRoute,
@@ -126,6 +126,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     ...(omsRoutingUiEnabled ? [sourcingRulesRoute] : []),
     omsOnboardingRoute,
     packingRulesRoute,
+    mailboxesRoute,
     whoDecidesRoute,
     whatsNewRoute,
     helpRoute,

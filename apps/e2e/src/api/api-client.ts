@@ -19,6 +19,9 @@ import type {
   AutomationRuleView,
   AutomationRuleWriteInput,
   BuyerEmailDeliveryView,
+  MailboxListView,
+  MailboxView,
+  MailboxWriteInput,
   DocumentEmailDeliveryView,
   AnalyticsCoverageView,
   AnalyticsRangeQuery,
@@ -500,11 +503,38 @@ export class ApiClient {
     /** `GET /automations/:id` — one rule, its full definition included. */
     getById: (ruleId: string): Promise<AutomationRuleView> =>
       this.request<AutomationRuleView>(`/automations/${ruleId}`),
+    /** `POST /automations` - a new rule (#4472 e2e). */
+    create: (body: AutomationRuleWriteInput & { moneyAcknowledged?: boolean }): Promise<AutomationRuleView> =>
+      this.request<AutomationRuleView>('/automations', { method: 'POST', body: JSON.stringify(body) }),
+    /** `DELETE /automations/:id`. */
+    remove: (ruleId: string): Promise<void> =>
+      this.request<void>(`/automations/${ruleId}`, { method: 'DELETE' }),
+    /** `GET /automations/:id/runs` - the rule's recent firings, each with its step results. */
+    runs: (ruleId: string): Promise<{ runs: Array<{ id: string; outcome: string; subjectId: string; steps: Array<Record<string, unknown>> }> }> =>
+      this.request(`/automations/${ruleId}/runs`),
     /** `PUT /automations/:id` — a full replace; used to arm or disarm a rule. */
     replace: (ruleId: string, body: AutomationRuleWriteInput): Promise<AutomationRuleView> =>
       this.request<AutomationRuleView>(`/automations/${ruleId}`, {
         method: 'PUT',
         body: JSON.stringify(body),
+      }),
+  };
+
+  // ── Mailboxes (#4472) ─────────────────────────────────────────────────
+  mailboxes = {
+    /** `GET /mailer/mailboxes` — every mailbox, what uses it, and the account-email pick. */
+    list: (): Promise<MailboxListView> => this.request<MailboxListView>('/mailer/mailboxes'),
+    /** `POST /mailer/mailboxes` — add one; the password is stored encrypted. */
+    create: (input: MailboxWriteInput): Promise<MailboxView> =>
+      this.request<MailboxView>('/mailer/mailboxes', { method: 'POST', body: JSON.stringify(input) }),
+    /** `DELETE /mailer/mailboxes/:id` — refused with 409 while anything sends from it. */
+    remove: (mailboxId: string): Promise<void> =>
+      this.request<void>(`/mailer/mailboxes/${mailboxId}`, { method: 'DELETE' }),
+    /** `PUT /mailer/account-mailbox` — the mailbox for OpenLinker account emails. */
+    setAccount: (mailboxId: string | null): Promise<{ accountMailboxId: string | null }> =>
+      this.request<{ accountMailboxId: string | null }>('/mailer/account-mailbox', {
+        method: 'PUT',
+        body: JSON.stringify({ mailboxId }),
       }),
   };
 
@@ -854,6 +884,18 @@ export class ApiClient {
       ),
     getById: (internalOrderId: string): Promise<OrderRecord> =>
       this.request<OrderRecord>(`/orders/${internalOrderId}`),
+    /** `POST /orders/:id/holds` - put the order on hold as the signed-in user (#4472 e2e). */
+    placeHold: (internalOrderId: string, reason: string, note?: string): Promise<{ hold: { id: string } }> =>
+      this.request<{ hold: { id: string } }>(`/orders/${internalOrderId}/holds`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, ...(note ? { note } : {}) }),
+      }),
+    /** `POST /orders/:id/holds/:holdId/release` - lift it again. */
+    releaseHold: (internalOrderId: string, holdId: string, note?: string): Promise<unknown> =>
+      this.request<unknown>(`/orders/${internalOrderId}/holds/${holdId}/release`, {
+        method: 'POST',
+        body: JSON.stringify(note ? { note } : {}),
+      }),
     /** Record a refund against an order (#2036); used to drive the DEF-26 gate. */
     recordRefund: (
       internalOrderId: string,
