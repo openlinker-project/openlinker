@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T03:59:25.743Z",
+  "generatedAt": "2026-12-22T05:49:06.782Z",
   "cells": [
     {
       "rows": [
@@ -508,9 +508,89 @@
   ],
   "parity": [
     {
+      "state": "list",
+      "ratio": 0.00118428572103282,
+      "at": "2026-12-22T05:42:18.912Z",
+      "files": {
+        "live": "shots/parity/list--desktop--light-live.png",
+        "mockup": "shots/parity/list--desktop--light-mockup.png",
+        "diff": "shots/parity/list--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-loading",
+      "ratio": 0,
+      "at": "2026-12-22T05:42:27.223Z",
+      "files": {
+        "live": "shots/parity/list-loading--desktop--light-live.png",
+        "mockup": "shots/parity/list-loading--desktop--light-mockup.png",
+        "diff": "shots/parity/list-loading--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-empty",
+      "ratio": 0,
+      "at": "2026-12-22T05:42:33.779Z",
+      "files": {
+        "live": "shots/parity/list-empty--desktop--light-live.png",
+        "mockup": "shots/parity/list-empty--desktop--light-mockup.png",
+        "diff": "shots/parity/list-empty--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-error",
+      "ratio": 0,
+      "at": "2026-12-22T05:42:42.057Z",
+      "files": {
+        "live": "shots/parity/list-error--desktop--light-live.png",
+        "mockup": "shots/parity/list-error--desktop--light-mockup.png",
+        "diff": "shots/parity/list-error--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "list-selected",
+      "ratio": 0.0011869383502444916,
+      "at": "2026-12-22T05:42:49.506Z",
+      "files": {
+        "live": "shots/parity/list-selected--desktop--light-live.png",
+        "mockup": "shots/parity/list-selected--desktop--light-mockup.png",
+        "diff": "shots/parity/list-selected--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "create",
+      "ratio": 0.000605721410657863,
+      "at": "2026-12-22T05:42:59.228Z",
+      "files": {
+        "live": "shots/parity/create--desktop--light-live.png",
+        "mockup": "shots/parity/create--desktop--light-mockup.png",
+        "diff": "shots/parity/create--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "rules",
+      "ratio": 0.0009493177664111538,
+      "at": "2026-12-22T05:43:10.901Z",
+      "files": {
+        "live": "shots/parity/rules--desktop--light-live.png",
+        "mockup": "shots/parity/rules--desktop--light-mockup.png",
+        "diff": "shots/parity/rules--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "report",
+      "ratio": 0.00005429603528134211,
+      "at": "2026-12-22T05:43:19.788Z",
+      "files": {
+        "live": "shots/parity/report--desktop--light-live.png",
+        "mockup": "shots/parity/report--desktop--light-mockup.png",
+        "diff": "shots/parity/report--desktop--light-diff.png"
+      }
+    },
+    {
       "state": "receive-scan",
       "ratio": 0.002022327458151063,
-      "at": "2026-12-21T21:22:34.252Z",
+      "at": "2026-12-22T05:43:28.138Z",
       "files": {
         "live": "shots/parity/receive-scan--desktop--light-live.png",
         "mockup": "shots/parity/receive-scan--desktop--light-mockup.png",
@@ -519,8 +599,8 @@
     },
     {
       "state": "receive-item",
-      "ratio": 0.002382278562053843,
-      "at": "2026-12-21T21:22:44.127Z",
+      "ratio": 0.0017561381606325426,
+      "at": "2026-12-22T05:43:36.261Z",
       "files": {
         "live": "shots/parity/receive-item--desktop--light-live.png",
         "mockup": "shots/parity/receive-item--desktop--light-mockup.png",
@@ -528,9 +608,29 @@
       }
     },
     {
+      "state": "receive-complaint",
+      "ratio": 0.002196747632390801,
+      "at": "2026-12-22T05:43:46.750Z",
+      "files": {
+        "live": "shots/parity/receive-complaint--desktop--light-live.png",
+        "mockup": "shots/parity/receive-complaint--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-complaint--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-exchange",
+      "ratio": 0.002427227214168066,
+      "at": "2026-12-22T05:43:55.407Z",
+      "files": {
+        "live": "shots/parity/receive-exchange--desktop--light-live.png",
+        "mockup": "shots/parity/receive-exchange--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-exchange--desktop--light-diff.png"
+      }
+    },
+    {
       "state": "receive-qty",
-      "ratio": 0.0026221698302964845,
-      "at": "2026-12-21T21:22:54.512Z",
+      "ratio": 0.0016737513607610753,
+      "at": "2026-12-22T05:44:04.050Z",
       "files": {
         "live": "shots/parity/receive-qty--desktop--light-live.png",
         "mockup": "shots/parity/receive-qty--desktop--light-mockup.png",
@@ -539,16 +639,488 @@
     },
     {
       "state": "receive-over",
-      "ratio": 0.0021042653193890292,
-      "at": "2026-12-21T21:23:05.351Z",
+      "ratio": 0.0013431688905258658,
+      "at": "2026-12-22T05:44:14.587Z",
       "files": {
         "live": "shots/parity/receive-over--desktop--light-live.png",
         "mockup": "shots/parity/receive-over--desktop--light-mockup.png",
         "diff": "shots/parity/receive-over--desktop--light-diff.png"
       }
+    },
+    {
+      "state": "receive-over-done-add",
+      "ratio": 0.0026738457873567256,
+      "at": "2026-12-22T05:44:23.700Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-add--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-add--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over-done-back",
+      "ratio": 0.002134551079892675,
+      "at": "2026-12-22T05:44:33.164Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-back--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-back--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-over-done-hold",
+      "ratio": 0.002134551079892675,
+      "at": "2026-12-22T05:44:44.360Z",
+      "files": {
+        "live": "shots/parity/receive-over-done-hold--desktop--light-live.png",
+        "mockup": "shots/parity/receive-over-done-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-over-done-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-hold",
+      "ratio": 0.0014571282937747934,
+      "at": "2026-12-22T05:44:53.885Z",
+      "files": {
+        "live": "shots/parity/detail-over-hold--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-add",
+      "ratio": 0.00009976656659469222,
+      "at": "2026-12-22T05:45:03.057Z",
+      "files": {
+        "live": "shots/parity/detail-over-add--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-add--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-back",
+      "ratio": 0.0017155623685197567,
+      "at": "2026-12-22T05:45:11.790Z",
+      "files": {
+        "live": "shots/parity/detail-over-back--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-back--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-over-sent",
+      "ratio": 0.001985257762697535,
+      "at": "2026-12-22T05:45:22.448Z",
+      "files": {
+        "live": "shots/parity/detail-over-sent--desktop--light-live.png",
+        "mockup": "shots/parity/detail-over-sent--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-over-sent--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-done",
+      "ratio": 0,
+      "at": "2026-12-22T05:45:31.854Z",
+      "files": {
+        "live": "shots/parity/receive-done--desktop--light-live.png",
+        "mockup": "shots/parity/receive-done--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T05:45:42.538Z",
+      "files": {
+        "live": "shots/parity/receive-closed--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-add",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T05:45:54.882Z",
+      "files": {
+        "live": "shots/parity/receive-closed-add--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-add--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-add--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-back",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T05:46:04.613Z",
+      "files": {
+        "live": "shots/parity/receive-closed-back--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-back--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-back--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-closed-hold",
+      "ratio": 0.0014416066821933535,
+      "at": "2026-12-22T05:46:14.366Z",
+      "files": {
+        "live": "shots/parity/receive-closed-hold--desktop--light-live.png",
+        "mockup": "shots/parity/receive-closed-hold--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-closed-hold--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "receive-unknown",
+      "ratio": 0.001334587421831308,
+      "at": "2026-12-22T05:46:25.640Z",
+      "files": {
+        "live": "shots/parity/receive-unknown--desktop--light-live.png",
+        "mockup": "shots/parity/receive-unknown--desktop--light-mockup.png",
+        "diff": "shots/parity/receive-unknown--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-refund",
+      "ratio": 0.0012555852205177892,
+      "at": "2026-12-22T05:46:35.048Z",
+      "files": {
+        "live": "shots/parity/detail-refund--desktop--light-live.png",
+        "mockup": "shots/parity/detail-refund--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-refund--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-company",
+      "ratio": 0.00126520195748681,
+      "at": "2026-12-22T05:46:44.445Z",
+      "files": {
+        "live": "shots/parity/detail-company--desktop--light-live.png",
+        "mockup": "shots/parity/detail-company--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-company--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-exchange",
+      "ratio": 0.0012145200919220713,
+      "at": "2026-12-22T05:46:55.901Z",
+      "files": {
+        "live": "shots/parity/detail-exchange--desktop--light-live.png",
+        "mockup": "shots/parity/detail-exchange--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-exchange--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-exchange-other",
+      "ratio": 0.0012008183760836002,
+      "at": "2026-12-22T05:47:07.455Z",
+      "files": {
+        "live": "shots/parity/detail-exchange-other--desktop--light-live.png",
+        "mockup": "shots/parity/detail-exchange-other--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-exchange-other--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-refuse",
+      "ratio": 0.0005884240932919653,
+      "at": "2026-12-22T05:47:18.697Z",
+      "files": {
+        "live": "shots/parity/detail-refuse--desktop--light-live.png",
+        "mockup": "shots/parity/detail-refuse--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-refuse--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-resolve",
+      "ratio": 0.0005884240932919653,
+      "at": "2026-12-22T05:47:30.403Z",
+      "files": {
+        "live": "shots/parity/detail-resolve--desktop--light-live.png",
+        "mockup": "shots/parity/detail-resolve--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-resolve--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-dispute",
+      "ratio": 0,
+      "at": "2026-12-22T05:47:39.715Z",
+      "files": {
+        "live": "shots/parity/detail-dispute--desktop--light-live.png",
+        "mockup": "shots/parity/detail-dispute--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-dispute--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-done",
+      "ratio": 0.001206900489612121,
+      "at": "2026-12-22T05:47:48.696Z",
+      "files": {
+        "live": "shots/parity/detail-done--desktop--light-live.png",
+        "mockup": "shots/parity/detail-done--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "complaint",
+      "ratio": 0.0016866111798466764,
+      "at": "2026-12-22T05:47:59.604Z",
+      "files": {
+        "live": "shots/parity/complaint--desktop--light-live.png",
+        "mockup": "shots/parity/complaint--desktop--light-mockup.png",
+        "diff": "shots/parity/complaint--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "claim-allegro",
+      "ratio": 0.002063032069641455,
+      "at": "2026-12-22T05:48:08.612Z",
+      "files": {
+        "live": "shots/parity/claim-allegro--desktop--light-live.png",
+        "mockup": "shots/parity/claim-allegro--desktop--light-mockup.png",
+        "diff": "shots/parity/claim-allegro--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "claim-allegro-decide",
+      "ratio": 0.0016866111798466764,
+      "at": "2026-12-22T05:48:17.247Z",
+      "files": {
+        "live": "shots/parity/claim-allegro-decide--desktop--light-live.png",
+        "mockup": "shots/parity/claim-allegro-decide--desktop--light-mockup.png",
+        "diff": "shots/parity/claim-allegro-decide--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-channel-done",
+      "ratio": 0,
+      "at": "2026-12-22T05:48:27.555Z",
+      "files": {
+        "live": "shots/parity/detail-channel-done--desktop--light-live.png",
+        "mockup": "shots/parity/detail-channel-done--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-channel-done--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-request",
+      "ratio": 0,
+      "at": "2026-12-22T05:48:36.194Z",
+      "files": {
+        "live": "shots/parity/detail-request--desktop--light-live.png",
+        "mockup": "shots/parity/detail-request--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-request--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-cancelled",
+      "ratio": 0.0007457416263009669,
+      "at": "2026-12-22T05:48:44.627Z",
+      "files": {
+        "live": "shots/parity/detail-cancelled--desktop--light-live.png",
+        "mockup": "shots/parity/detail-cancelled--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-cancelled--desktop--light-diff.png"
+      }
+    },
+    {
+      "state": "detail-ps",
+      "ratio": 0.0001392167895448191,
+      "at": "2026-12-22T05:48:53.642Z",
+      "files": {
+        "live": "shots/parity/detail-ps--desktop--light-live.png",
+        "mockup": "shots/parity/detail-ps--desktop--light-mockup.png",
+        "diff": "shots/parity/detail-ps--desktop--light-diff.png"
+      }
     }
   ],
   "variants": [
+    {
+      "state": "list",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00118428572103282
+    },
+    {
+      "state": "list",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015213879875880245
+    },
+    {
+      "state": "list",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0003489319278792963
+    },
+    {
+      "state": "list",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003902688113214429
+    },
+    {
+      "state": "list-loading",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-loading",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-empty",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "list-error",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "list-selected",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0011869383502444916
+    },
+    {
+      "state": "list-selected",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001524372195451155
+    },
+    {
+      "state": "list-selected",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0003435044765211036
+    },
+    {
+      "state": "list-selected",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00038370180887995614
+    },
+    {
+      "state": "create",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.000605721410657863
+    },
+    {
+      "state": "create",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005325153142430725
+    },
+    {
+      "state": "create",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0019367545683335156
+    },
+    {
+      "state": "create",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0005373794847479058
+    },
+    {
+      "state": "rules",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0009493177664111538
+    },
+    {
+      "state": "rules",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0009044495137698306
+    },
+    {
+      "state": "rules",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007720270878165615
+    },
+    {
+      "state": "rules",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007550060181639129
+    },
+    {
+      "state": "report",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00005429603528134211
+    },
+    {
+      "state": "report",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000011080823526804512
+    },
+    {
+      "state": "report",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007514277126540427
+    },
+    {
+      "state": "report",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007791727358904996
+    },
     {
       "state": "receive-scan",
       "viewport": "desktop",
@@ -577,73 +1149,793 @@
       "state": "receive-item",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.002382278562053843
+      "ratio": 0.0017561381606325426
     },
     {
       "state": "receive-item",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0030922884855469125
+      "ratio": 0.0021076218829027818
     },
     {
       "state": "receive-item",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0011530062155434401
+      "ratio": 0.0011041370779310028
     },
     {
       "state": "receive-item",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0011820222660008247
+      "ratio": 0.0011255173256364442
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002196747632390801
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0025387783474872124
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0023924758864517903
+    },
+    {
+      "state": "receive-complaint",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.002447396423300038
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002427227214168066
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.002147388333523589
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0011057498994772818
+    },
+    {
+      "state": "receive-exchange",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0011320404565277906
     },
     {
       "state": "receive-qty",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0026221698302964845
+      "ratio": 0.0016737513607610753
     },
     {
       "state": "receive-qty",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.002945217252439008
+      "ratio": 0.0020077702047876845
     },
     {
       "state": "receive-qty",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.0011001634781071885
+      "ratio": 0.0010530346544131725
     },
     {
       "state": "receive-qty",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0011325645443968247
+      "ratio": 0.0010780718420006186
     },
     {
       "state": "receive-over",
       "viewport": "desktop",
       "theme": "light",
-      "ratio": 0.0021042653193890292
+      "ratio": 0.0013431688905258658
     },
     {
       "state": "receive-over",
       "viewport": "desktop",
       "theme": "dark",
-      "ratio": 0.0023635076762640143
+      "ratio": 0.0016112157048041521
     },
     {
       "state": "receive-over",
       "viewport": "phone",
       "theme": "light",
-      "ratio": 0.000916451969083548
+      "ratio": 0.0008771929824561404
     },
     {
       "state": "receive-over",
       "viewport": "phone",
       "theme": "dark",
-      "ratio": 0.0009434425223898909
+      "ratio": 0.0015666789350999876
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0026738457873567256
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.00255473672315694
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-over-done-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002134551079892675
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0020394654235639325
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006526806526806527
+    },
+    {
+      "state": "receive-over-done-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007148407148407148
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002134551079892675
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0020394654235639325
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006526806526806527
+    },
+    {
+      "state": "receive-over-done-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0007148407148407148
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014571282937747934
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0017895529995789288
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0008268059181897302
+    },
+    {
+      "state": "detail-over-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003749079467095133
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00009976656659469222
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000005090130948708787
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0015770928850399049
+    },
+    {
+      "state": "detail-over-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.000717439293598234
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0017155623685197567
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021069454183721727
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0010866077418978442
+    },
+    {
+      "state": "detail-over-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0004900673842653365
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.001985257762697535
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0024391118424777225
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.001314878892733564
+    },
+    {
+      "state": "detail-over-sent",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0005962203886079318
+    },
+    {
+      "state": "receive-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "receive-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000757020757020757
+    },
+    {
+      "state": "receive-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0008547008547008547
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-add",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-back",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0014416066821933535
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001370680952977891
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0002781570828908107
+    },
+    {
+      "state": "receive-closed-hold",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00027309968138370506
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.001334587421831308
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001261502872540546
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "receive-unknown",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012555852205177892
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015531030204968728
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007548620808289317
+    },
+    {
+      "state": "detail-refund",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003399915002124947
+    },
+    {
+      "state": "detail-company",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.00126520195748681
+    },
+    {
+      "state": "detail-company",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.001552501974436309
+    },
+    {
+      "state": "detail-company",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007320459421936136
+    },
+    {
+      "state": "detail-company",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00033398382508568043
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012145200919220713
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0014173054863314423
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005766729427602078
+    },
+    {
+      "state": "detail-exchange",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003056184680874287
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0012008183760836002
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0014167574176979034
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005848591517268353
+    },
+    {
+      "state": "detail-exchange-other",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0003056184680874287
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0005884240932919653
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005421435466285523
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00014368688401837572
+    },
+    {
+      "state": "detail-refuse",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00014065124562362132
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0005884240932919653
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0005421435466285523
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00014368688401837572
+    },
+    {
+      "state": "detail-resolve",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00014065124562362132
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000001051465006193129
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0006275303643724696
+    },
+    {
+      "state": "detail-dispute",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.000708502024291498
+    },
+    {
+      "state": "detail-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.001206900489612121
+    },
+    {
+      "state": "detail-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0015506988362546175
+    },
+    {
+      "state": "detail-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.00036555433704109873
+    },
+    {
+      "state": "detail-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.00041124862917123607
+    },
+    {
+      "state": "complaint",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0016866111798466764
+    },
+    {
+      "state": "complaint",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021679001270838005
+    },
+    {
+      "state": "complaint",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0005602072164327451
+    },
+    {
+      "state": "complaint",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0006324920185530992
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.002063032069641455
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0019025991266572893
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.004373670241933715
+    },
+    {
+      "state": "claim-allegro",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.004272773135048584
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0016866111798466764
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0021679001270838005
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.000503791982665222
+    },
+    {
+      "state": "claim-allegro-decide",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0005687973997833153
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0000014501748910918658
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0008222811671087533
+    },
+    {
+      "state": "detail-channel-done",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009283819628647215
+    },
+    {
+      "state": "detail-request",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0
+    },
+    {
+      "state": "detail-request",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0000014501748910918658
+    },
+    {
+      "state": "detail-request",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0007993124194241513
+    },
+    {
+      "state": "detail-request",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009024495058014611
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0007457416263009669
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.0007457416263009669
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0013257774512890476
+    },
+    {
+      "state": "detail-cancelled",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0013152831706719837
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "desktop",
+      "theme": "light",
+      "ratio": 0.0001392167895448191
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "desktop",
+      "theme": "dark",
+      "ratio": 0.000007250874455459329
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "phone",
+      "theme": "light",
+      "ratio": 0.0020518328789005482
+    },
+    {
+      "state": "detail-ps",
+      "viewport": "phone",
+      "theme": "dark",
+      "ratio": 0.0009253903990746096
     }
   ]
 }
