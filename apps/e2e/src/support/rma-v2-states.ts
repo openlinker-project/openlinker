@@ -228,8 +228,18 @@ export const RMA_STATES: readonly RmaState[] = [
       await scrollTop(page);
     },
   },
-  { id: 'claim-allegro', label: 'Reklamacja Allegro: czy towar wraca', phase: 'E4' },
-  { id: 'claim-allegro-decide', label: 'Reklamacja Allegro: decyzja', phase: 'E4' },
+  {
+    id: 'claim-allegro',
+    label: 'Reklamacja Allegro: czy towar wraca',
+    phase: 'E4',
+    open: (page) => openCase(page, CASES.claimAllegro),
+  },
+  {
+    id: 'claim-allegro-decide',
+    label: 'Reklamacja Allegro: decyzja',
+    phase: 'E4',
+    open: (page) => openCase(page, CASES.claimAllegroDecide),
+  },
   {
     id: 'detail-channel-done',
     label: 'Kanał zwrócił pieniądze sam',

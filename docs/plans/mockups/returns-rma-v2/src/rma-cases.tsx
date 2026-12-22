@@ -130,15 +130,15 @@ function Cancelled({ go }: { go: Go }): ReactElement {
 
 /* ---------- 4. Allegro claim: does the item come back, then the decision ---------- */
 const BACK_OPTS = [
-  { value: 'smart', label: 'Tak, darmowa etykieta Allegro', hint: 'Kupujący ze Smart generuje ją sam' },
-  { value: 'mine', label: 'Tak, nasza etykieta', hint: 'Dołączasz etykietę do wiadomości' },
-  { value: 'custom', label: 'Tak, inny sposób', hint: 'Opisujesz w wiadomości' },
+  { value: 'smart', label: 'Tak, darmowa etykieta Allegro', hint: 'Kupujący generuje ją sam' },
+  { value: 'mine', label: 'Tak, nasza etykieta', hint: 'Wyślesz etykietę w wiadomości' },
+  { value: 'custom', label: 'Tak, inny sposób', hint: 'Opiszesz w wiadomości' },
   { value: 'no', label: 'Nie musi wracać', hint: 'Decyzja bez paczki' },
 ] as const;
 const CLAIM_DEC = [
-  { value: 'repair', label: 'Naprawa' },
   { value: 'exchange', label: 'Wymiana' },
-  { value: 'partial', label: 'Częściowy zwrot pieniędzy' },
+  { value: 'repair', label: 'Naprawa' },
+  { value: 'partial', label: 'Obniżenie ceny' },
   { value: 'refund', label: 'Zwrot pieniędzy' },
   { value: 'reject', label: 'Odrzucenie' },
 ] as const;
@@ -148,7 +148,7 @@ function AllegroClaim({ go, decide }: { go: Go; decide: boolean }): ReactElement
   const [dec, setDec] = useState<(typeof CLAIM_DEC)[number]['value'] | null>(null);
   return (
     <div className="rv">
-      <PageHead back={back(go)} title={<>Reklamacja #A-4588-R1 <NewPin n={23} /></>} sub={<>Tomasz Nowicki, zamówienie <a className="rv-link" href="#po-zmianie">#A-4588</a> z Allegro, rękojmia</>} />
+      <PageHead back={back(go)} title={<>Reklamacja #A-4588-R1 <NewPin n={23} /></>} sub={<>Tomasz Nowicki, zamówienie <a className="rv-link" href="#po-zmianie">#A-4588</a> z Allegro</>} />
       <div className="rv-page">
         <div className="rv-page__main">
           <section className="rv-card rv-now" aria-labelledby="rv-ac-t">
@@ -157,8 +157,8 @@ function AllegroClaim({ go, decide }: { go: Go; decide: boolean }): ReactElement
               <span className="rv-due">do 30.12, za 9 dni</span>
             </header>
             <p className="rv-after-line">Termin decyzji podaje Allegro.</p>
-            <p className="rv-claim"><b>Aparat Canon PowerShot SX740 HS</b><span>1 449,00 zł, kupiony 20.10</span></p>
-            <blockquote className="rv-quote">„Obiektyw nie wysuwa się po włączeniu, na ekranie błąd E18.”<cite>Klient chce naprawy, 20.12</cite></blockquote>
+            <p className="rv-claim"><b>Aparat Canon PowerShot SX740 HS</b><span>1449,00 zł</span></p>
+            <blockquote className="rv-quote">„Obiektyw nie wysuwa się po włączeniu, na ekranie błąd E18.”<cite>Klient chce naprawy, 15.12</cite></blockquote>
             {!decide ? (
               <>
                 <Choice name="ret" label="Czy towar ma wrócić" hideLegend options={BACK_OPTS} value={ret} onChange={setRet} cols={2} />
@@ -168,11 +168,11 @@ function AllegroClaim({ go, decide }: { go: Go; decide: boolean }): ReactElement
               </>
             ) : (
               <>
-                <p className="rv-hint">Towar wraca: darmowa etykieta Allegro, wysłane 21.12. Paczka dotarła 23.12.</p>
+                <p className="rv-hint">Towar: Tak, darmowa etykieta Allegro, wysłane 16.12.</p>
                 <Choice name="dec" label="Decyzja" options={CLAIM_DEC} value={dec} onChange={setDec} cols={2} />
                 <label className="rv-field">
-                  <span>Wiadomość do kupującego (wymagana)</span>
-                  <Textarea rows={3} placeholder={dec === 'reject' ? 'Napisz, dlaczego nie uznajesz reklamacji' : 'Napisz, co kupujący dostanie i kiedy'} />
+                  <span>Wiadomość do klienta (wymagana)</span>
+                  <Textarea rows={3} placeholder={dec === 'reject' ? 'Napisz, dlaczego nie uznajesz reklamacji' : 'Napisz, co klient dostanie i kiedy'} />
                 </label>
                 <footer className="rv-now__foot rv-now__foot--end">
                   <Button tone="primary" disabled={!dec} onClick={() => go('list')}>Wyślij decyzję</Button>
@@ -185,10 +185,10 @@ function AllegroClaim({ go, decide }: { go: Go; decide: boolean }): ReactElement
           <section className="rv-card rv-side">
             <h2>Przebieg</h2>
             <Steps items={[
-              { label: 'Zgłoszona', meta: '20.12, pobrana z Allegro', state: 'done' },
-              { label: 'Czy towar wraca', meta: decide ? '21.12, darmowa etykieta' : 'Teraz', state: decide ? 'done' : 'now' },
-              { label: 'Paczka', meta: decide ? '23.12, przyjęta' : 'Po odpowiedzi', state: decide ? 'done' : 'next' },
-              { label: 'Decyzja', meta: decide ? 'Teraz, do 30.12' : 'Do 30.12', state: decide ? 'now' : 'next' },
+              { label: 'Zgłoszony', meta: '15.12, pobrany z Allegro', state: 'done' },
+              { label: 'Czy towar wraca', meta: decide ? '16.12' : 'Teraz', state: decide ? 'done' : 'now' },
+              ...(decide ? [{ label: 'Paczka przyjęta', meta: '19.12', state: 'done' as const }] : []),
+              { label: 'Decyzja', meta: 'Do 30.12', state: decide ? 'now' : 'next' },
             ]} />
           </section>
         </aside>

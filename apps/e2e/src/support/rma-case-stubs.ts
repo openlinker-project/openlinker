@@ -33,6 +33,7 @@ export interface ReturnCase {
     deadlineEffect: 'deemed-accepted' | 'channel-decides';
     customerWants: 'repair' | 'exchange' | 'refund' | 'partial_refund';
     itemReturn?: 'free_label' | 'seller_label' | 'custom' | 'not_required';
+    itemReturnAt?: string;
   };
   /** The buyer's own words. */
   comment?: string;
@@ -65,7 +66,7 @@ export async function openCase(page: Page, c: ReturnCase): Promise<void> {
           deadlineEffect: c.complaint.deadlineEffect,
           customerWants: c.complaint.customerWants,
           itemReturn: c.complaint.itemReturn ?? null,
-          itemReturnAt: null,
+          itemReturnAt: c.complaint.itemReturnAt ?? null,
           decision: null,
           decisionAt: null,
           decisionMessage: null,
@@ -275,6 +276,53 @@ export const CASES = {
       deadlineAt: '2026-12-24T09:00:00.000Z',
       deadlineEffect: 'deemed-accepted',
       customerWants: 'exchange',
+    },
+  },
+  claimAllegro: {
+    slug: 'a4588',
+    number: 'A-4588-R1',
+    orderNumber: 'A-4588',
+    channel: 'Allegro',
+    buyer: 'Tomasz Nowicki',
+    openedAt: '2026-12-15T09:00:00.000Z',
+    line: {
+      name: 'Aparat Canon PowerShot SX740 HS',
+      sku: 'OL-CANON-SX740LE',
+      image: 'p-canon',
+      price: 1449,
+      qty: 1,
+    },
+    received: 0,
+    comment: 'Obiektyw nie wysuwa się po włączeniu, na ekranie błąd E18.',
+    complaint: {
+      deadlineAt: '2026-12-30T09:00:00.000Z',
+      deadlineEffect: 'channel-decides',
+      customerWants: 'repair',
+    },
+  },
+  claimAllegroDecide: {
+    slug: 'a4588',
+    number: 'A-4588-R1',
+    orderNumber: 'A-4588',
+    channel: 'Allegro',
+    buyer: 'Tomasz Nowicki',
+    openedAt: '2026-12-15T09:00:00.000Z',
+    line: {
+      name: 'Aparat Canon PowerShot SX740 HS',
+      sku: 'OL-CANON-SX740LE',
+      image: 'p-canon',
+      price: 1449,
+      qty: 1,
+    },
+    received: 1,
+    receivedAt: '2026-12-19T09:00:00.000Z',
+    comment: 'Obiektyw nie wysuwa się po włączeniu, na ekranie błąd E18.',
+    complaint: {
+      deadlineAt: '2026-12-30T09:00:00.000Z',
+      deadlineEffect: 'channel-decides',
+      customerWants: 'repair',
+      itemReturn: 'free_label',
+      itemReturnAt: '2026-12-16T09:00:00.000Z',
     },
   },
 } as const satisfies Record<string, ReturnCase>;
