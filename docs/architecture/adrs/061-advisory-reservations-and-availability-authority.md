@@ -106,18 +106,21 @@ install nothing is subtracted for that variant. A spec that shows the router ste
 location whose stock is not promised exercises the reader with a ledger state the write path
 cannot yet produce for that shape.
 
-## Amendment (#3483, 2026-10-01): OL never decrements its own mirror; it asks the master to decrement
+## Amendment (#3483, 2026-10-01): OL never computes a local decrement; it asks the master and writes back the master's answer
 
 The decision that a reservation "never decrements `availableQuantity`" stands. What this amendment
 adds is the rule for the one thing that *does* have to lower stock: the sale itself.
 
 Under the OL-OMS posture an OL-executed routed order is no longer mirrored into the product master
 as an order (see the DESIGN §5.5 amendment). The master would therefore never learn the stock left,
-and OL cannot record it locally, because `inventory_items` is a mirror that every master sync
+and OL cannot compute it locally, because `inventory_items` is a mirror that every master sync
 rewrites: an OL-side decrement would vanish at the next tick and the number published to the
 marketplace would drift back up. So for an OL-executed routed order OL **requests a decrement at the
 master**, one `adjustInventory(-q, reason = order_sale, key = sale:{ownerConnectionId}:{workId}:{lineId})`
-per work line, on the product master that owns that line (#3453). The master stays the authority for
+per work line, on the product master that owns that line (#3453). When the master has answered, OL
+writes **the master's own resulting quantity** to `inventory_items` through `setInventory`, which
+also publishes it to the marketplaces. That write-back is allowed and required; what is ruled out is
+OL subtracting the sold units from the mirror itself. The master stays the authority for
 on-hand stock; the request is idempotent under the #2368 key contract, and cancellation reverses it
 with `order_sale_reversal` under its own key, `sale-reversal:{ownerConnectionId}:{workId}:{lineId}`,
 and only for the decrements that actually applied (#3479).

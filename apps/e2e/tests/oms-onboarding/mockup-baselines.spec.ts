@@ -8,8 +8,8 @@
  * the file is opened over `file://`.
  *
  * Every screenshot is attached to the report with the visible `data-testid`s
- * of that state, which is the list `live-states.spec.ts` holds the live
- * wizard to.
+ * of that state, which is the list `live-step-1.spec.ts` and
+ * `live-walk.spec.ts` hold the live wizard to.
  *
  * @module tests/oms-onboarding
  */

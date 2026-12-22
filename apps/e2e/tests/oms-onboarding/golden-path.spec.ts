@@ -37,6 +37,7 @@ import {
   synthesizeOrder,
 } from '../../src/support/order-synthesis';
 import { pollUntil } from '../../src/support/poller';
+import { stopPackingIfOn } from '../../src/support/stop-packing';
 
 const ATTENDED = process.env.E2E_ATTENDED === '1';
 const ROUTED_TIMEOUT_MS = 5 * 60_000;
@@ -55,9 +56,10 @@ async function requirePackingOn(page: import('@playwright/test').Page): Promise<
   const wizard = new OmsOnboardingPage(page);
   await wizard.goto();
   if ((await wizard.state()) === 'status-off') {
+    // Before the click: a turn-on that worked but was not seen must be undone too.
+    turnedOnHere = true;
     await wizard.byTestId('btn-turn-on').click();
     await wizard.expectState('status-on');
-    turnedOnHere = true;
   }
   const state = await wizard.state();
   test.skip(state !== 'status-on', `packing is not set up (wizard reads ${state}); run the onboarding first`);
@@ -89,18 +91,8 @@ async function prestashopStock(
 }
 
 test.describe('OMS onboarding - orders after packing is on (#3458)', () => {
-  test.afterAll(async ({ browser, baseURL }) => {
-    if (!turnedOnHere) return;
-    const context = await browser.newContext({ baseURL, storageState: '.auth/admin.json' });
-    const page = await context.newPage();
-    const wizard = new OmsOnboardingPage(page);
-    await wizard.goto();
-    if ((await wizard.state()) === 'status-on') {
-      await wizard.byTestId('btn-ask-stop').click();
-      await wizard.byTestId('btn-stop-now').click();
-      await wizard.expectState('status-off');
-    }
-    await context.close();
+  test.afterAll(async ({ browser, env }) => {
+    if (turnedOnHere) await stopPackingIfOn(browser, env);
   });
 
   test('should put an Allegro order on /fulfillment as Unassigned, not in PrestaShop, and lower PrestaShop stock', async ({
@@ -159,10 +151,13 @@ test.describe('OMS onboarding - orders after packing is on (#3458)', () => {
     // PrestaShop stock lowered (#3453): a `sale` movement for every line, and
     // the shop's own number matches what the movement recorded.
     for (const line of lines) {
+      const { variantId } = line;
+      if (variantId === null) {
+        throw new Error(`Order ${order.internalOrderId} has a line with no product variant (product ${line.productId})`);
+      }
       const movement = await pollUntil(
         async () => {
-          if (line.variantId === null) return undefined;
-          const history = await api.inventory.movements({ productVariantId: line.variantId, kind: 'movements', limit: 20 });
+          const history = await api.inventory.movements({ productVariantId: variantId, kind: 'movements', limit: 20 });
           return history.items.find(
             (m) => m.reason === 'sale' && new Date(m.occurredAt).getTime() >= snapshot.takenAt.getTime() - 60_000,
           );
@@ -213,7 +208,9 @@ test.describe('OMS onboarding - orders after packing is on (#3458)', () => {
     expect((await api.fulfillment.listWorksForOrder(order.internalOrderId)).works).toEqual([]);
 
     await page.goto(`/orders/${order.internalOrderId}`);
-    await expect(page.getByText(/Waiting/).first()).toBeVisible();
+    await expect(page.getByTestId('order-waiting-reason')).toHaveText(
+      /^Out of stock\. OpenLinker is holding this order/,
+    );
     const shot = testInfo.outputPath('orders-waiting.png');
     await page.screenshot({ path: shot, fullPage: true });
     await testInfo.attach('orders - waiting with a reason', { path: shot, contentType: 'image/png' });

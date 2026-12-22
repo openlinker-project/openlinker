@@ -14,8 +14,8 @@
  * OpenLinker packing connection and the MAIN warehouse and points the product
  * masters' stock at it; step 3 creates a real `packer` account; step 2 may mark
  * sales documents "not needed"; and packing is turned ON for the length of the
- * walk. The walk ends by stopping packing again, so the stack is left with
- * packing off - but the connection, the warehouse and the packer stay.
+ * walk. The walk ends by stopping packing again, and `afterAll` stops it when
+ * the walk fails before that, so the stack is left with packing off - but the connection, the warehouse and the packer stay.
  * A stack where packing was already set up (status on or off) is skipped:
  * the wizard opens step 1 only while it never was.
  *
@@ -29,14 +29,22 @@
 import { test, expect } from '../../src/fixtures/test';
 import { isProductMaster, OmsOnboardingPage } from '../../src/pages/oms-onboarding.page';
 import { assertMockupParity } from '../../src/support/oms-onboarding-parity';
+import { stopPackingIfOn } from '../../src/support/stop-packing';
 import { LIVE_ONLY_STATES, type MockupSource } from '../../src/pages/oms-onboarding-mockup.page';
 
 const WALK_ENABLED = process.env.E2E_OMS_ONBOARDING_WALK === '1';
+
+/** The walk turned packing on and has not stopped it yet. */
+let leftOn = false;
 
 test.describe.configure({ mode: 'serial' });
 
 test.describe('OMS onboarding - the full live walk (#3458)', () => {
   test.skip(!WALK_ENABLED, 'mutating: set E2E_OMS_ONBOARDING_WALK=1 to run the onboarding walk');
+
+  test.afterAll(async ({ browser, env }) => {
+    if (leftOn) await stopPackingIfOn(browser, env);
+  });
 
   test('should reach every wizard state with the mockup test ids', async ({ page, world }, testInfo) => {
     const masters = world.connections.filter(isProductMaster);
@@ -160,6 +168,7 @@ test.describe('OMS onboarding - the full live walk (#3458)', () => {
       return route.fulfill({ response, json: { ...body, works: body.works.map((w) => ({ ...w, createdAt: now })) } });
     });
 
+    leftOn = true;
     await wizard.byTestId('btn-turn-on').click();
     await wizard.expectState('waiting-first-order');
     await note();
@@ -202,6 +211,7 @@ test.describe('OMS onboarding - the full live walk (#3458)', () => {
     );
     await wizard.byTestId('btn-stop-now').click();
     await wizard.expectState('status-off');
+    leftOn = false;
     await note();
     await assertMockupParity(wizard, page, { source, preset: 'off', mockupState: 'status-off' }, testInfo);
 
