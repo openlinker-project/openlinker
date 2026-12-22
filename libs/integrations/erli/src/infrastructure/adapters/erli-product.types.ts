@@ -106,12 +106,15 @@ export interface ErliExternalAttribute {
  * product id shared by every sibling; Erli renders the siblings as ONE
  * buyer-facing listing. Single/simple products (or siblings with no
  * distinguishing axes) omit it and list ungrouped. `attributes` is required and
- * `minItems: 1`, so a group is only emitted when ≥1 axis exists.
+ * `minItems: 1`, so a group is only emitted when ≥1 axis exists. The adapter
+ * puts `"thumbnail"` first, because Erli's seller panel cannot use a
+ * shop-source axis as a variant parameter (#4626).
  */
 export interface ErliVariantGroupRef {
   id: string;
   source: 'integration' | 'marketplace';
-  attributes: number[];
+  /** `"thumbnail"` (vary by image) is allowed only as the first item (#4626). */
+  attributes: ['thumbnail', ...number[]] | number[];
 }
 
 /**

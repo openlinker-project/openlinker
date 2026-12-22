@@ -1351,9 +1351,12 @@ export class ErliOfferManagerAdapter
       body.externalVariantGroup = {
         id: g.groupId,
         source: 'integration',
-        // Group references ONLY the variant-group axes (NOT the appended
-        // features) — their indexes are unchanged by appending features.
-        attributes: groupAttributes.map((a) => a.index as number),
+        // `"thumbnail"` (vary by image) leads the list because Erli's seller
+        // panel cannot use a shop-source axis as a variant parameter: without it
+        // the panel sees an empty group and its Save silently fails (#4626).
+        // The spec allows `"thumbnail"` only at the start. The indexes after it
+        // reference ONLY the variant-group axes, not the appended features.
+        attributes: ['thumbnail', ...groupAttributes.map((a) => a.index as number)],
       };
     }
     return { body, droppedParamIds };
