@@ -18,6 +18,7 @@ function view(unitPriceGross: number | null): ReturnReceiveView {
     buyerName: 'Anna Kowalska',
     buyerComment: 'Za mała',
     reasonLabel: 'Rozmiar nie pasuje',
+    kind: 'return',
     openedAt: '2026-12-10T10:00:00.000Z',
     waybill: null,
     lines: [

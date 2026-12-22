@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { groupReceivedUnits, planReceiveWrites, type ReceiveUnitDecision } from './receive-plan';
+import {
+  groupReceivedUnits,
+  planReceiveWrites,
+  type ReceiveUnitDecision,
+  DEFECT_VERDICT,
+} from './receive-plan';
 
 describe('planReceiveWrites', () => {
   it('should receive, then restock, one unit in new condition', () => {
@@ -132,5 +137,34 @@ describe('planReceiveWrites for a bundle line', () => {
     expect(
       planReceiveWrites([component('a', 'stock', true), component('b', 'stock', true)])
     ).toEqual([]);
+  });
+});
+
+describe('a complaint unit (#4624 E7)', () => {
+  it('should hold a unit with a visible defect off stock as damaged, and send a service case to repair', () => {
+    const decision = (defect: 'yes' | 'no' | 'service'): ReceiveUnitDecision => ({
+      lineId: 'l1',
+      expected: 1,
+      count: 1,
+      verdict: { defect, ...DEFECT_VERDICT[defect] },
+    });
+
+    expect(planReceiveWrites([decision('yes')])).toEqual([
+      { kind: 'receive', lineId: 'l1', quantity: 1, condition: 'damaged' },
+      { kind: 'set-aside', lineId: 'l1', quantity: 1, reason: 'hold' },
+    ]);
+    expect(planReceiveWrites([decision('no')])).toContainEqual({
+      kind: 'set-aside',
+      lineId: 'l1',
+      quantity: 1,
+      reason: 'hold',
+    });
+    expect(planReceiveWrites([decision('service')])).toContainEqual({
+      kind: 'set-aside',
+      lineId: 'l1',
+      quantity: 1,
+      reason: 'repair',
+    });
+    expect(planReceiveWrites([decision('no')]).some((w) => w.kind === 'dispose')).toBe(false);
   });
 });

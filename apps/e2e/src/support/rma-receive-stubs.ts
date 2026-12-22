@@ -40,6 +40,7 @@ interface StubLine {
   product: keyof typeof IMAGE;
   advised?: number;
   ordered?: number;
+  serial?: string;
 }
 
 function line(l: StubLine): Record<string, unknown> {
@@ -58,7 +59,7 @@ function line(l: StubLine): Record<string, unknown> {
     condition: null,
     setAsideReason: null,
     custodyState: 'in_transit',
-    serialNumbers: [],
+    serialNumbers: l.serial ? [l.serial] : [],
     restockTo: null,
     sourceRestocksOnReturn: false,
     components: (l.components ?? []).map((c) => ({
@@ -80,6 +81,8 @@ function parcel(p: {
   comment: string | null;
   opened: string;
   lines: StubLine[];
+  kind?: 'return' | 'complaint' | 'exchange';
+  reason?: string;
 }): Record<string, unknown> {
   return {
     returnId: p.id,
@@ -88,14 +91,20 @@ function parcel(p: {
     platformType: p.platform.toLowerCase(),
     buyerName: p.buyer,
     buyerComment: p.comment,
-    reasonLabel: null,
+    reasonLabel: p.reason ?? null,
+    kind: p.kind ?? 'return',
     openedAt: p.opened,
     waybill: null,
     lines: p.lines.map(line),
   };
 }
 
-export const RECEIVE_STUB_IDS = { main: 'ret-a4471', mug: 'ret-e2291' } as const;
+export const RECEIVE_STUB_IDS = {
+  main: 'ret-a4471',
+  mug: 'ret-e2291',
+  complaint: 'ret-w1130',
+  exchange: 'ret-s1120',
+} as const;
 
 const QUEUE = [
   parcel({
@@ -151,7 +160,10 @@ const QUEUE = [
     number: 'W-1130-R1',
     platform: 'WooCommerce',
     buyer: 'Piotr Zieliński',
-    comment: null,
+    comment:
+      'Akumulator po tygodniu przestał trzymać ładowanie, wiertarka gaśnie po minucie. Proszę o naprawę albo wymianę.',
+    kind: 'complaint',
+    reason: 'Produkt uszkodzony',
     opened: '2026-12-09T09:00:00Z',
     lines: [
       {
@@ -160,6 +172,7 @@ const QUEUE = [
         sku: 'OL-BOSCH-GSR12V15',
         ean: '3165140871234',
         product: 'p-drill',
+        serial: '3601JG3000 2481',
       },
     ],
   }),
@@ -168,7 +181,9 @@ const QUEUE = [
     number: 'S-1120-W1',
     platform: 'Shoper',
     buyer: 'Ola Nowak',
-    comment: null,
+    comment: 'Poproszę o wymianę na rozmiar L, M jest za ciasna.',
+    kind: 'exchange',
+    reason: 'Zły rozmiar',
     opened: '2026-12-11T09:00:00Z',
     lines: [
       {

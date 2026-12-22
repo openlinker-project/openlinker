@@ -32,7 +32,10 @@ const lineSchema = z.object({
   ean: z.string().nullable(),
   imageUrl: z.string().nullable(),
   quantityOrdered: z.number().nullable(),
-  unitPriceGross: z.number().nullish().transform((v) => v ?? null),
+  unitPriceGross: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? null),
   quantityAdvised: z.number(),
   quantityReceived: z.number(),
   quantityRestocked: z.number(),
@@ -55,6 +58,8 @@ const viewSchema = z.object({
   buyerName: z.string().nullable(),
   buyerComment: z.string().nullable(),
   reasonLabel: z.string().nullable(),
+  // Absent from an older API reads as a return (#4624 E7).
+  kind: z.enum(['return', 'complaint', 'exchange']).catch('return').default('return'),
   openedAt: z.string().nullable(),
   waybill: z.string().nullable(),
   lines: z.array(lineSchema),

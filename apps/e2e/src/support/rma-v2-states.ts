@@ -74,8 +74,18 @@ export const RMA_STATES: readonly RmaState[] = [
     phase: 'E3',
     open: (page) => openReceive(page, RECEIVE_STUB_IDS.main),
   },
-  { id: 'receive-complaint', label: 'Przyjęcie: reklamacja', phase: 'E4' },
-  { id: 'receive-exchange', label: 'Przyjęcie: wymiana', phase: 'E5' },
+  {
+    id: 'receive-complaint',
+    label: 'Przyjęcie: reklamacja',
+    phase: 'E4',
+    open: (page) => openReceive(page, RECEIVE_STUB_IDS.complaint),
+  },
+  {
+    id: 'receive-exchange',
+    label: 'Przyjęcie: wymiana',
+    phase: 'E5',
+    open: (page) => openReceive(page, RECEIVE_STUB_IDS.exchange),
+  },
   {
     id: 'receive-qty',
     label: 'Przyjęcie: 2 sztuki',

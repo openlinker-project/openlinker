@@ -156,8 +156,8 @@ type StepState = 'done' | 'now' | 'later';
 
 const CONTEXT = {
   return: { buyer: 'Anna Kowalska', channel: 'Allegro', quote: 'Koszulka jest za mała, zamówię rozmiar L. Mydła wracają, bo w zestawie było jedno różane, a mam uczulenie.', meta: 'Bez podania przyczyny, 10.12' },
-  complaint: { buyer: 'Piotr Zieliński', channel: 'WooCommerce', quote: 'Akumulator po tygodniu przestał trzymać ładowanie, wiertarka gaśnie po minucie. Proszę o naprawę albo wymianę.', meta: 'Reklamacja, 09.12' },
-  exchange: { buyer: 'Ola Nowak', channel: 'Shoper', quote: 'Poproszę o wymianę na rozmiar L, M jest za ciasna.', meta: 'Wymiana, 11.12' },
+  complaint: { buyer: 'Piotr Zieliński', channel: 'WooCommerce', quote: 'Akumulator po tygodniu przestał trzymać ładowanie, wiertarka gaśnie po minucie. Proszę o naprawę albo wymianę.', meta: 'Produkt uszkodzony, 09.12' },
+  exchange: { buyer: 'Ola Nowak', channel: 'Shoper', quote: 'Poproszę o wymianę na rozmiar L, M jest za ciasna.', meta: 'Zły rozmiar, 11.12' },
   mug: { buyer: 'Kamil Wrona', channel: 'Erli', quote: 'Kubki są mniejsze, niż wyglądały na zdjęciu.', meta: 'Bez podania przyczyny, 14.12' },
 } satisfies Record<string, Ctx>;
 
@@ -232,8 +232,7 @@ function Inspect({ kind, ctx, units, go, startCount = {} }: { kind: 'return' | '
             {unit.serial && (
               <label className="rv-serial">
                 <span>Numer seryjny</span>
-                <Input defaultValue={unit.serial} className="rv-mono" />
-                <span className="rv-serial__ok"><Tick />Zgodny ze sprzedanym<NewPin n={5} /></span>
+                <Input defaultValue={unit.serial} className="rv-mono" readOnly />
               </label>
             )}
           </div>
@@ -253,7 +252,7 @@ function Inspect({ kind, ctx, units, go, startCount = {} }: { kind: 'return' | '
               <Choice name="defect" label="Czy widać wadę?" hideLegend options={DEFECT} value={mine.defect ?? null} onChange={(d) => set({ defect: d })} cols={1} />
             </Step>
             <Step n={2} state={s2} title="Co widzisz">
-              <Textarea aria-label="Co widzisz" rows={3} placeholder="Np. akumulator ładuje się, ale gaśnie po kilku minutach" disabled={s2 === 'later'} />
+              <Textarea aria-label="Co widzisz" rows={3} placeholder="Opisz wadę, którą widać" disabled={s2 === 'later'} />
             </Step>
             <Step n={3} state={s3} title={<>{needPhoto ? 'Zdjęcie wady' : 'Zdjęcie'} <NewPin n={4} /></>} optional={!needPhoto}>
               <PhotoAdd label="Dodaj zdjęcie" disabled={s3 === 'later'} />

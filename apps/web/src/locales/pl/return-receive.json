@@ -27,6 +27,11 @@
     "opened": "Otwarty, bez śladów użycia",
     "used": "Ślady użycia"
   },
+  "defect": {
+    "no": "Nie widać wady",
+    "service": "Trzeba sprawdzić w serwisie",
+    "yes": "Tak, wada jest"
+  },
   "fates": {
     "dispose": {
       "hint": "Odpis ze stanu",
@@ -58,6 +63,10 @@
     "inBox": "w paczce, zgłoszono {advised}, zamówiono {ordered}",
     "inBoxOne": "z 1 w paczce",
     "kind": "Zwrot",
+    "kinds": {
+      "complaint": "Reklamacja",
+      "exchange": "Wymiana"
+    },
     "less": "Mniej",
     "lessSign": "−",
     "missing": "Brak w paczce",
@@ -99,6 +108,10 @@
   },
   "steps": {
     "condition": "W jakim jest stanie?",
+    "defect": "Czy widać wadę?",
+    "defectPhoto": "Zdjęcie wady",
+    "defectPlaceholder": "Opisz wadę, którą widać",
+    "defectSeen": "Co widzisz",
     "fate": "Co z nim zrobić?",
     "fateNote": "Podpowiedź na podstawie stanu.",
     "optional": "nieobowiązkowe",

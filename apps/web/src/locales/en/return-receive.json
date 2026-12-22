@@ -27,6 +27,11 @@
     "opened": "Opened, unused",
     "used": "Signs of use"
   },
+  "defect": {
+    "no": "No defect visible",
+    "service": "Needs a service check",
+    "yes": "Yes, there is a defect"
+  },
   "fates": {
     "dispose": {
       "hint": "Written off stock",
@@ -58,6 +63,10 @@
     "inBox": "in the parcel, {advised} announced, {ordered} ordered",
     "inBoxOne": "of 1 in the parcel",
     "kind": "Return",
+    "kinds": {
+      "complaint": "Complaint",
+      "exchange": "Exchange"
+    },
     "less": "Fewer",
     "lessSign": "−",
     "missing": "Not in the parcel",
@@ -99,6 +108,10 @@
   },
   "steps": {
     "condition": "What condition is it in?",
+    "defect": "Is a defect visible?",
+    "defectPhoto": "Photo of the defect",
+    "defectPlaceholder": "Describe the defect you see",
+    "defectSeen": "What you see",
     "fate": "What should happen to it?",
     "fateNote": "Suggested from the condition.",
     "optional": "optional",

@@ -29,7 +29,25 @@ export interface ReceiveVerdict {
   condition?: ReturnItemCondition;
   fate?: ReceiveFate;
   missing?: boolean;
+  /** A complaint's answer; it sets the condition and the fate it is written with. */
+  defect?: ReceiveDefect;
 }
+
+export const RECEIVE_DEFECT_VALUES = ['yes', 'no', 'service'] as const;
+export type ReceiveDefect = (typeof RECEIVE_DEFECT_VALUES)[number];
+
+/**
+ * A complaint unit waits for the decision off stock (#4624 E7): a visible defect
+ * is recorded damaged and held, no visible defect opened and held, and a unit
+ * that needs a service check goes to repair.
+ */
+export const DEFECT_VERDICT: Readonly<
+  Record<ReceiveDefect, Required<Pick<ReceiveVerdict, 'condition' | 'fate'>>>
+> = {
+  yes: { condition: 'damaged', fate: 'hold' },
+  no: { condition: 'opened', fate: 'hold' },
+  service: { condition: 'damaged', fate: 'repair' },
+};
 
 export interface ReceiveUnitDecision {
   /** The unit being checked: a return line, or one component of a bundle line. */

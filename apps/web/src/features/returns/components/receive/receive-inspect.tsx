@@ -19,10 +19,13 @@ import {
 } from '../../api/return-receive.api';
 import { checkUnits, type CheckUnit } from '../../lib/receive-units';
 import {
+  DEFECT_VERDICT,
+  RECEIVE_DEFECT_VALUES,
   RECEIVE_FATE_VALUES,
   RECEIVE_SURPLUS_VALUES,
   SUGGESTED_FATE,
   isVerdictComplete,
+  type ReceiveDefect,
   type ReceiveFate,
   type ReceiveSurplus,
   type ReceiveUnitDecision,
@@ -147,11 +150,50 @@ export function ReceiveInspect({
     setNoteOpen(false);
   };
 
-  const first = !!mine.condition;
+  const complaint = view.kind === 'complaint';
+  const first = complaint ? !!mine.defect : !!mine.condition;
   const s1: StepState = first ? 'done' : 'now';
-  const s2: StepState = !first ? 'later' : 'done';
+  const s2: StepState = !first ? 'later' : complaint ? 'now' : 'done';
   const s3: StepState = !first ? 'later' : 'now';
-  const needPhoto = mine.condition === 'used' || mine.condition === 'damaged';
+  const needPhoto = complaint
+    ? mine.defect === 'yes'
+    : mine.condition === 'used' || mine.condition === 'damaged';
+  const photoButton = (
+    <>
+      <button
+        type="button"
+        className="rv-photo-add"
+        disabled={s3 === 'later'}
+        onClick={() => photoInput.current?.click()}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M4 6h2.5l1.5-2h4l1.5 2H16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z M10 13.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {(photoCounts[unit.lineId] ?? 0) > 0
+          ? interpolate(copy.photo.added, { count: photoCounts[unit.lineId] ?? 0 })
+          : copy.photo.add}
+      </button>
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onAddPhoto(unit.lineId, file);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+  const defects = RECEIVE_DEFECT_VALUES.map((value) => ({ value, label: copy.defect[value] }));
 
   const conditions = RETURN_ITEM_CONDITION_VALUES.map((value) => ({
     value,
@@ -184,7 +226,9 @@ export function ReceiveInspect({
     <div className="rv-work">
       <section className="rv-card rv-unit" aria-labelledby="rv-unit-name">
         <div className="rv-ctx">
-          <span className="rv-kind">{copy.inspect.kind}</span>
+          <span className="rv-kind">
+            {view.kind === 'return' ? copy.inspect.kind : copy.inspect.kinds[view.kind]}
+          </span>
           {platform || view.channelName ? (
             <span className="rv-kind rv-kind--plain">
               {platform?.displayName ?? view.channelName}
@@ -303,6 +347,39 @@ export function ReceiveInspect({
         )}
         {mine.missing ? (
           <p className="rv-hint rv-missing">{copy.inspect.missingHint}</p>
+        ) : complaint ? (
+          <ol className="rv-steplist" key={key}>
+            <Step n={1} state={s1} title={copy.steps.defect}>
+              <Choice
+                name="defect"
+                label={copy.steps.defect}
+                hideLegend
+                cols={1}
+                options={defects}
+                value={mine.defect ?? null}
+                onChange={(d: ReceiveDefect) => set({ defect: d, ...DEFECT_VERDICT[d] })}
+              />
+            </Step>
+            <Step n={2} state={s2} title={copy.steps.defectSeen}>
+              <Textarea
+                aria-label={copy.steps.defectSeen}
+                rows={3}
+                placeholder={copy.steps.defectPlaceholder}
+                disabled={s2 === 'later'}
+                value={notes[unit.lineId] ?? ''}
+                onChange={(e) => setNotes({ ...notes, [unit.lineId]: e.target.value })}
+              />
+            </Step>
+            <Step
+              n={3}
+              state={s3}
+              title={needPhoto ? copy.steps.defectPhoto : copy.steps.photo}
+              optional={!needPhoto}
+              optionalLabel={copy.steps.optional}
+            >
+              {photoButton}
+            </Step>
+          </ol>
         ) : (
           <>
             {isSplit && (
@@ -358,37 +435,7 @@ export function ReceiveInspect({
                 optional={!needPhoto}
                 optionalLabel={copy.steps.optional}
               >
-                <button
-                  type="button"
-                  className="rv-photo-add"
-                  disabled={s3 === 'later'}
-                  onClick={() => photoInput.current?.click()}
-                >
-                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                    <path
-                      d="M4 6h2.5l1.5-2h4l1.5 2H16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z M10 13.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  {(photoCounts[unit.lineId] ?? 0) > 0
-                    ? interpolate(copy.photo.added, { count: photoCounts[unit.lineId] ?? 0 })
-                    : copy.photo.add}
-                </button>
-                <input
-                  ref={photoInput}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) onAddPhoto(unit.lineId, file);
-                    e.target.value = '';
-                  }}
-                />
+                {photoButton}
               </Step>
             </ol>
           </>
@@ -495,7 +542,7 @@ export function ReceiveInspect({
                 : copy.inspect.waiting
               : a.missing
                 ? copy.inspect.missing
-                : a.fate
+                : a.fate && !complaint
                   ? fateLabel(a.fate)
                   : copy.inspect.checked;
             return (
@@ -523,7 +570,7 @@ export function ReceiveInspect({
             );
           })}
         </ol>
-        {adding ? (
+        {view.kind !== 'return' ? null : adding ? (
           <form
             className="rv-scan__row"
             onSubmit={(e) => {
@@ -551,7 +598,7 @@ export function ReceiveInspect({
           </button>
         )}
         <footer className="rv-box__foot">
-          <p>{copy.box.stockNote}</p>
+          {complaint ? null : <p>{copy.box.stockNote}</p>}
           <Button tone="secondary" disabled={checked < units.length} onClick={finish}>
             {copy.box.close}
           </Button>

@@ -15,7 +15,8 @@ export class ReturnReceiveComponentDto {
   @ApiProperty({ nullable: true }) sku!: string | null;
   @ApiProperty({ nullable: true }) ean!: string | null;
   @ApiProperty({ nullable: true }) imageUrl!: string | null;
-  @ApiProperty({ description: 'Units of this component in one unit of the bundle.' }) perUnit!: number;
+  @ApiProperty({ description: 'Units of this component in one unit of the bundle.' })
+  perUnit!: number;
 }
 
 export class ReturnReceiveLineDto {
@@ -28,16 +29,23 @@ export class ReturnReceiveLineDto {
   @ApiProperty({ nullable: true })
   sku!: string | null;
 
-  @ApiProperty({ nullable: true, description: 'The catalogue variant barcode, when the line resolves to one.' })
+  @ApiProperty({
+    nullable: true,
+    description: 'The catalogue variant barcode, when the line resolves to one.',
+  })
   ean!: string | null;
 
   @ApiProperty({
     nullable: true,
-    description: 'API image path (`/products/:id/images/0`), or null when the product has no picture.',
+    description:
+      'API image path (`/products/:id/images/0`), or null when the product has no picture.',
   })
   imageUrl!: string | null;
 
-  @ApiProperty({ nullable: true, description: 'Units of this product on the order, when the line resolves to one.' })
+  @ApiProperty({
+    nullable: true,
+    description: 'Units of this product on the order, when the line resolves to one.',
+  })
   quantityOrdered!: number | null;
 
   @ApiProperty({
@@ -61,17 +69,22 @@ export class ReturnReceiveLineDto {
   @ApiProperty()
   custodyState!: string;
 
-  @ApiProperty({ type: [String], description: 'Serial numbers the channel reported for this line.' })
+  @ApiProperty({
+    type: [String],
+    description: 'Serial numbers the channel reported for this line.',
+  })
   serialNumbers!: string[];
 
   @ApiProperty({
     nullable: true,
-    description: 'The connection a restock of this line lands in; null on the queue, or when none resolves.',
+    description:
+      'The connection a restock of this line lands in; null on the queue, or when none resolves.',
   })
   restockTo!: string | null;
 
   @ApiProperty({
-    description: 'The restock target is the channel the return came from, and it can restock a return itself.',
+    description:
+      'The restock target is the channel the return came from, and it can restock a return itself.',
   })
   sourceRestocksOnReturn!: boolean;
 
@@ -95,7 +108,10 @@ export class ReturnReceiveViewDto {
   @ApiProperty({ nullable: true })
   platformType!: string | null;
 
-  @ApiProperty({ nullable: true, description: 'The name on the order, as on the label the packer holds.' })
+  @ApiProperty({
+    nullable: true,
+    description: 'The name on the order, as on the label the packer holds.',
+  })
   buyerName!: string | null;
 
   @ApiProperty({ nullable: true, description: 'What the buyer wrote, verbatim.' })
@@ -104,10 +120,20 @@ export class ReturnReceiveViewDto {
   @ApiProperty({ nullable: true, description: "The channel's own reason label." })
   reasonLabel!: string | null;
 
+  @ApiProperty({
+    enum: ['return', 'complaint', 'exchange'],
+    description:
+      'A complaint is checked for the defect; an exchange already has its replacement order.',
+  })
+  kind!: 'return' | 'complaint' | 'exchange';
+
   @ApiProperty({ nullable: true })
   openedAt!: string | null;
 
-  @ApiProperty({ nullable: true, description: "The parcel's waybill, when the channel reported one." })
+  @ApiProperty({
+    nullable: true,
+    description: "The parcel's waybill, when the channel reported one.",
+  })
   waybill!: string | null;
 
   @ApiProperty({ type: [ReturnReceiveLineDto] })

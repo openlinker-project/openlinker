@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Button } from '@openlinker/ui';
 
 import { MUG, UNITS } from './rma-data';
-import { NewPin, Thumb, type Go } from './rma-shared';
+import { Thumb, type Go } from './rma-shared';
 
 export interface Shelf { place: string; where: string; items: { img: string; name: string; note: string }[] }
 export interface Effect { text: ReactNode; sub?: ReactNode }

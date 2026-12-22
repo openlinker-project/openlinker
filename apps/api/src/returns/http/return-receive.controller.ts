@@ -82,8 +82,16 @@ export class ReturnReceiveController {
     const [view] = await this.buildViews([record]);
     // A return recorded in OpenLinker has no channel number; it is shown as the
     // order number with its place among the order's returns (#PS-1042-Z1).
-    if (record.externalReturnId === null && record.internalOrderId !== null && record.externalOrderId) {
-      const siblings = await this.returns.listReturns({ internalOrderId: record.internalOrderId }, 50, 0);
+    if (
+      record.externalReturnId === null &&
+      record.internalOrderId !== null &&
+      record.externalOrderId
+    ) {
+      const siblings = await this.returns.listReturns(
+        { internalOrderId: record.internalOrderId },
+        50,
+        0
+      );
       const ordered = [...siblings].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
       const place = ordered.findIndex((r) => r.id === record.id) + 1;
       if (place > 0) view.displayNumber = `${record.externalOrderId}-Z${place}`;
@@ -133,7 +141,10 @@ export class ReturnReceiveController {
     // An order still awaiting a product mapping has no usable order lines, so
     // the line is never resolved; the channel's own item name, matched on the
     // offer the line names, still tells the operator what came back.
-    const channelItemFor = (record: ReturnRecord, line: ReturnLine): { name: string; price?: number } | null => {
+    const channelItemFor = (
+      record: ReturnRecord,
+      line: ReturnLine
+    ): { name: string; price?: number } | null => {
       if (!line.offerId || record.internalOrderId === null) return null;
       const items = orderById.get(record.internalOrderId)?.orderSnapshot['items'];
       if (!Array.isArray(items)) return null;
@@ -238,6 +249,8 @@ export class ReturnReceiveController {
         buyerComment:
           record.lines.find((l) => l.note !== null && l.note.trim() !== '')?.note ?? null,
         reasonLabel: record.lines.find((l) => l.sourceReasonLabel)?.sourceReasonLabel ?? null,
+        // A complaint is checked for the defect, not for resale (#4624 E7).
+        kind: record.kind === 'complaint' ? 'complaint' : record.exchange ? 'exchange' : 'return',
         openedAt: record.openedAt?.toISOString() ?? null,
         waybill: waybillFor(record),
         lines,
@@ -280,4 +293,3 @@ function serialNumbersFor(record: ReturnRecord, lineIndex: number): string[] {
     ? entry.serialNumbers.filter((s): s is string => typeof s === 'string')
     : [];
 }
-
